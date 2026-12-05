@@ -186,7 +186,7 @@
       `At most 16 addresses.`
       Nothing is sent until all the addresses fit and read. The forge connects with no
       repository made, and the copies wait for Ready;
-    - nothing for now, which makes none. Ready offers "My project" and the
+    - nothing for now, which makes none. Ready offers "my-project" and the
       plain lead.
 
     Refused, the refusal shows above the foot, in the set up's words
@@ -312,12 +312,17 @@
     half made. With no name written, it makes nothing and says "A name
     for it: NAME, or one of yours.", NAME the offered name:
     - *The offered name:* the first repository's (below) or the first
-      copy's with its first letter in capital, "Hello" for `work/hello`,
-      "Widget" for `github.com/acme/widget`, its bytes otherwise
-      as they stand; "My project" when the rows name neither
-      (GitHub, "Nothing for now"), or the name is past jig's 64
-      bytes. It follows the `forges` watch until the person writes in
-      the field; what they wrote, even emptied, is theirs from then on.
+      copy's as it is, "hello" for `work/hello`, "widget" for
+      `github.com/acme/widget`, so that a project's address is its
+      repository's name (`../web/addresses.md`, 1): the characters that
+      can't stand at its ends dropped, cut to jig's 32 bytes, then its
+      ends dropped again, "github" for `.github`
+      (`../../draft/project-addresses.md`, 4); "my-project" when the
+      rows name neither (GitHub, "Nothing for now"), or what is left is
+      empty, out of jig's shape (jig's `domain/model.md`, 6.1) or a word
+      temper reserves (`../web/addresses.md`, 1). It follows the
+      `forges` watch until the person writes in the field; what they
+      wrote, even emptied, is theirs from then on.
     - *Its request:* jig's `MakeProject`, named as written, on policy 1,
       the stock policy (`../../protocol/configuration/stock.md`), in the
       deployment's scope (jig's `domain/people/acts.md`, 1), one keyed
@@ -496,7 +501,7 @@ repository, and the cues the playground's, copied in from its read:
   first project's form, the pane's lines a strong name then what they
   say, the model's naming the account and no model (the request
   `model-check-pane`), its form's
-  name the first repository's in capital, or "My project", until the
+  name the first repository's, or "my-project", until the
   person writes another, "Create your project" and "Rename it whenever
   you like.", the lead naming the repository the project starts with,
   as the mock's Ready does (1).

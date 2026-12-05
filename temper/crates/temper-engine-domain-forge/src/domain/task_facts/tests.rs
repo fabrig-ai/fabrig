@@ -23,6 +23,7 @@ fn copy_context(task: u64, revision: u64, parameter: u64) -> Box<RunContext> {
     context.project = adopted().project;
     context.recipe = Some(b"copy".as_slice().into());
     context.recipes = Some(Box::new(Recipes {
+        origin: None,
         name: b"development".as_slice().into(),
         shown: Box::new([]),
         source: Box::new([]),

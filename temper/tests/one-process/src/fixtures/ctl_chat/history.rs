@@ -114,7 +114,7 @@ impl Harness for History {
         fakes::scripted_provider_at(
             FIRST,
             skein_llm::Credential::key(fixtures::LLM_TOKEN.into()),
-            Box::new([Script { cue: Box::default(), turns }]),
+            Box::new([Script { pace: None, cue: Box::default(), turns }]),
             17,
         )
         .keeping_bodies()

@@ -151,8 +151,24 @@ fn a_goal_report_takes_its_last_left_field() {
         (b"I wrote Left: not a field.\n# Left: also not a field.".as_slice(), None),
         (b"Left: earlier\nRisk: x\n \tLeft:  the switch  \r\nA paragraph", Some(b"the switch".as_slice())),
         (b"Left: earlier\nLeft: ", Some(b"".as_slice())),
+        (b"Left: none\nLeft: the switch.", Some(b"the switch.".as_slice())),
+        (b"Left:   NoNe found.  ", Some(b"NoNe found.".as_slice())),
+        (b"Left: nothing but the switch", Some(b"nothing but the switch".as_slice())),
+        (b"Left: none..", Some(b"none..".as_slice())),
     ] {
         assert_eq!(goal_left(body), expected, "{body:?}");
+    }
+}
+
+#[test]
+fn a_placeholder_clears_the_goal_reports_earlier_left_field() {
+    for body in [
+        b"Left: earlier\nLeft: none".as_slice(),
+        b"Left: earlier\nLeft: None.",
+        b"Left: earlier\nLeft: nothing",
+        b"Left: earlier\n \tLeft:  nOtHiNg.  \r\nA paragraph",
+    ] {
+        assert_eq!(goal_left(body), None, "{body:?}");
     }
 }
 
@@ -166,6 +182,7 @@ fn a_goal_report_takes_its_first_asked_block() {
         ),
         (b"  Asked: causes\nthe cache was cold\nLeft: the switch", causes),
         (b"Asked: causes\nthe cache was cold\n \tLeft: the switch", causes),
+        (b"Asked: causes\nthe cache was cold\n \tLeft: None.\nnot in the block", causes),
         (b"Asked: causes\nthe cache was cold\n  Risk: none", causes),
         (b"Asked: causes\nthe cache was cold\n  Decided: defer", causes),
         (b"Asked: causes\nthe cache was cold", causes),

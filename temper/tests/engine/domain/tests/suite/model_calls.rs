@@ -154,6 +154,7 @@ fn agent(run: &engine::Assignment) -> smith_agent_world::World {
     const PARENT: &[u8] = b"@model-parent";
     let scripts = Box::new([
         Script {
+            pace: None,
             cue: PARENT.into(),
             turns: Box::new([
                 turn(b"sub_agent", br#"{"brief":"@model-child","tools":[],"llm":"research"}"#),
@@ -161,6 +162,7 @@ fn agent(run: &engine::Assignment) -> smith_agent_world::World {
             ]),
         },
         Script {
+            pace: None,
             cue: b"@model-child".as_slice().into(),
             turns: Box::new([smith_agent_world::fixture::says(
                 Box::new([Line::Text { text: b"Research complete".as_slice().into() }]),

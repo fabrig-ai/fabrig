@@ -9,15 +9,18 @@ use serde_json::Value;
 
 use crate::{rust_paths, snapshot::Snapshot};
 
-/// What a check excepts, and the round or milestone that removes it
-/// (skein/docs/foundation/cli.md, 9).
+/// What a check excepts, and when it stops doing so (skein/docs/foundation/cli.md, 9).
 pub struct Exception {
     pub what: &'static str,
     pub until: &'static str,
 }
 
+/// The `until` value for permanent fuzz-target exceptions (skein/docs/foundation/cli.md, 9).
+pub const FUZZ_TARGET_UNTIL: &str = "never: a fuzz target";
+
 /// The findings no exception names, and the exceptions that name no
-/// finding, as one failure message; `None` when both are empty.
+/// finding, as one failure message; `None` when there is no failure.
+/// Unmatched fuzz-target exceptions pass until the HTTP world's targets are built.
 #[must_use]
 pub fn judged(check: &str, findings: &[String], exceptions: &[Exception]) -> Option<String> {
     let mut failures = Vec::new();
@@ -27,7 +30,8 @@ pub fn judged(check: &str, findings: &[String], exceptions: &[Exception]) -> Opt
         }
     }
     for exception in exceptions {
-        if !findings.iter().any(|finding| finding == exception.what) {
+        // Remove the `until` guard when the HTTP world's targets are built (skein/docs/foundation/cli.md, 9).
+        if exception.until != FUZZ_TARGET_UNTIL && !findings.iter().any(|finding| finding == exception.what) {
             failures.push(format!(
                 "{check}: {} (until {}): remove it: the check's exceptions only shrink",
                 exception.what, exception.until

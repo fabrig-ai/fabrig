@@ -28,7 +28,7 @@ pub fn engine_jig() -> jig_protocol_config::Engine {
     assert_eq!(policy.number, 1);
     jig.projects = Box::new([jig_protocol_config::Project {
         number: 1,
-        name: "Project 1".into(),
+        name: "project-1".into(),
         policy: policy.policy.clone(),
         roles: policy.roles.clone(),
         templates: policy.templates.clone(),

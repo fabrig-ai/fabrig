@@ -257,7 +257,7 @@ fn wait_rows_link_tasks_and_keep_the_reads_order() {
     assert_eq!(tree.find(mark).expect("mark").styles.as_slice(), &[look::WAIT_OVERDUE]);
     for (label, path) in [(b"Blocker".as_slice(), b"/tasks/91".as_slice()), (b"T61", b"/tasks/61")] {
         let id = kit::find(page.view.tree(), Role::Link, label).expect("task's title is a link");
-        assert_eq!(view::href(&mut page.view, id).as_deref(), Some(path));
+        assert_eq!(view::href(&mut page.view, id, None).as_deref(), Some(path));
     }
 }
 
@@ -323,10 +323,16 @@ fn waits_filter_links_send_the_address_filters() {
 fn work_links_to_waits_even_before_its_rows_answer() {
     let mut page = Page::start(Address::Work { project: PROJECT, filter: WorkFilter::All }, kit::browser_words());
     page.stream();
-    let id = kit::find(page.view.tree(), Role::Link, b"Waits").expect("Waits chip does not depend on reads");
-    assert_eq!(view::href(&mut page.view, id).as_deref(), Some(b"/projects/1/waits".as_slice()));
+    let tree = page.view.tree();
+    assert!(tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::WORK_KICKER)));
+    assert!(kit::find(tree, Role::Navigation, b"Work's filters").is_none());
     let sent = page.answer(&waits(&[], false));
     assert!(wait_reads(&sent).is_empty(), "Work's own batch reads no waits");
+    assert!(kit::find(page.view.tree(), Role::Navigation, b"Work's filters").is_none());
+
+    page.event(Event::Went { place: Place::Address(address(WaitsFilter::ALL)) });
+    let sent = page.answer(&waits(&[], false));
+    assert_eq!(wait_reads(&sent), [first_read()], "Waits reads at its own address");
 }
 
 #[test]

@@ -14,6 +14,7 @@ fn start(links: Links) -> Start {
     let seeds = documents::seeds(seed);
     let llm = fakes::scripted_provider(
         Box::new([skein_fake_llm_domain::api::Script {
+            pace: None,
             cue: b"Hello".as_slice().into(),
             turns: Box::new([skein_fake_llm_domain::api::Turn {
                 lines: Box::new([skein_fake_llm_domain::api::Line::Text { text: b"Hello back".as_slice().into() }]),

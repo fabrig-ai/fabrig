@@ -569,9 +569,9 @@ Startup also checks the seed policy after enforced landing requirements are join
   twice as many offers behind admitted work.
 - **The watches' rooms follow the streams:** the root's `streams` is
   `clients.streams`, and `core_limits` gives the views `streams` times
-  `WATCHES_PER_STREAM`, 26, one shipped client's bound, in all and to a
-  party, above jig's profiles' 4 (`../protocol/configuration/limits.md`
-  ). The rest of the views'
+  `WATCHES_PER_STREAM`, 48, the largest shipped client's bound, the
+  terminal's, in all and to a party, above jig's small profile's 4
+  (`../protocol/configuration/limits-client.md`, 1). The rest of the views'
   limits are jig's small profile's: 4 runs watched, 65,536 bytes of a
   run's text, 32 subjects marked per change, 32 facts.
 - **The store's fill mark and a read's bytes** are jig's small profile's

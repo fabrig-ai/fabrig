@@ -518,12 +518,7 @@ fn chain_kind_refuses_the_other_kinds_lines_and_deployment_checks() {
 #[test]
 fn deployment_web_and_tui_chain_plans_a_full_session_with_bundle_ports_and_resets() {
     let mut files = deployment_chain();
-    put(
-        &mut files,
-        "child",
-        "recipe",
-        b"recipe 1\nafter \"root\"\nweb reload \"/projects/1\"\ntui see \"Ask temper\"\n",
-    );
+    put(&mut files, "child", "recipe", b"recipe 1\nafter \"root\"\nweb reload \"/Hello\"\ntui see \"Ask temper\"\n");
     let chain = read(&files, "child").expect("deployment accepts web and tui");
     let setups = Path::new("/recipes");
     let base = ["--bin", "/build", "--scratch", "/scratch"];
@@ -541,12 +536,7 @@ fn deployment_web_and_tui_chain_plans_a_full_session_with_bundle_ports_and_reset
     let lines = shown(chain.lines(Some("root")).expect("from root copy"));
     assert_eq!(
         &lines[lines.len() - 4..],
-        [
-            "child:3 web reload \"/projects/1\"",
-            "walk: web reload \"/\"",
-            "walk: tui stop",
-            "child:4 tui see \"Ask temper\""
-        ]
+        ["child:3 web reload \"/Hello\"", "walk: web reload \"/\"", "walk: tui stop", "child:4 tui see \"Ask temper\""]
     );
 }
 

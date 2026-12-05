@@ -181,3 +181,50 @@ fn starts_translate_every_kept_part_kind_and_subagent_attempt() {
         assert_eq!(decoded.parts.as_ref(), expected.as_slice());
     }
 }
+
+#[test]
+fn a_resume_answer_fits_the_workers_retained_history_without_display() {
+    let limits = smith_host_protocol_fixtures::small();
+    let endpoints = endpoints();
+    let mut host_limits = smith_agent_profile::host_limits(
+        &smith_agent_profile::profile::standard(),
+        &smith_agent_profile_fixtures::small(),
+        &[],
+    )
+    .expect("host profile");
+    let answer = |payload: &[u8]| {
+        let length = u32::try_from(payload.len()).expect("synthetic payload length");
+        let mut replay = skein_lib::Writer::new(payload.len().checked_add(7).expect("synthetic envelope length"));
+        replay.put(&[0, 1, 3]).expect("Responses envelope version and provider");
+        replay.put(&length.to_be_bytes()).expect("length");
+        replay.put(payload).expect("synthetic replay");
+        llm::Message { role: llm::Role::Assistant, content: Box::new([llm::Block::Opaque { bytes: replay.finish() }]) }
+    };
+    let mut archived = body().into_value();
+    archived.kind = record::Kind::Ordinary;
+    archived.messages = Box::new([answer(br#"{"type":"reasoning","summary":[]}"#)]);
+    host_limits.transcript_bytes = archived.owned_bytes().expect("ordinary ownership");
+    let ordinary = archived.clone();
+    archived.messages =
+        Box::new([answer(br#"{"type":"reasoning","summary":[{"type":"summary_text","text":"synthetic display"}]}"#)]);
+    assert!(archived.owned_bytes().expect("archive ownership") > host_limits.transcript_bytes);
+    let bytes = smith_protocol_translate::encode_part(&archived, &limits.transcript, &endpoints).expect("saved answer");
+    let start = hub::Start {
+        tell_parts: true,
+        parts: Box::new([KeptPart { attempt: 9, turn: 1, thread: 0, call: 2, kind: PartKind::Answer, body: bytes }]),
+        live: hub::LiveAsk::NONE,
+        workspace: None,
+        charter: charter(),
+        activation: 10,
+        identity: [3; 16],
+        turns: Box::new([]),
+        answered: Box::new([]),
+        messages: Box::new([]),
+        grants: Box::new([]),
+    };
+    let decoded = route::decode(Token::new(17), start, &limits, &host_limits, &endpoints, route::Evidence::Text)
+        .expect("decoded Start");
+    assert_eq!(decoded.parts.len(), 1, "the ordinary answer fits the worker");
+    assert_eq!(decoded.parts[0].body.value(), &ordinary);
+    assert_eq!(decoded.parts[0].call, 2);
+}

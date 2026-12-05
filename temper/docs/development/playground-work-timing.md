@@ -1,0 +1,109 @@
+# Native scripted work timing
+
+Measured on 2026-12-05, following [playground testing](../design/playground.md#9-testing).
+These figures describe the native simulator, not browser, model-provider or real box CI latency.
+
+## Results
+
+Five isolated passes per way, all from one native test build, with world seed **23**.
+Wall and CPU figures are seconds (median and observed range); simulated time and
+step count were identical on all five passes of each path.
+
+| Stock way | Passes | Simulated time | World steps | Host wall, median (min–max) | Test-thread CPU, median (min–max) |
+|---|---:|---:|---:|---:|---:|
+| `change` | 5/5 | 0 s | 4,681 | 1.705 s (1.675–1.773) | 1.692 s (1.670–1.770) |
+| `goal` | 5/5 | 21 s | 9,034 | 3.413 s (3.277–3.622) | 3.415 s (3.274–3.611) |
+
+Wall/CPU seconds, in sample order:
+
+| Sample | Change wall | Change CPU | Goal wall | Goal CPU |
+|---:|---:|---:|---:|---:|
+| 1 | 1.705 | 1.705 | 3.319 | 3.318 |
+| 2 | 1.773 | 1.770 | 3.622 | 3.611 |
+| 3 | 1.712 | 1.692 | 3.277 | 3.274 |
+| 4 | 1.675 | 1.670 | 3.505 | 3.498 |
+| 5 | 1.683 | 1.683 | 3.413 | 3.415 |
+
+Adjacent phases, excluded from work timing (median host wall): setup took
+479 ms for change and 499 ms for goal (both 0 simulated seconds, 1,577 steps).
+Readback took 0.15 ms and 4.30 ms respectively (no world steps). Drain took
+15.82 ms and 14.44 ms (0 simulated seconds, 61 and 47 steps respectively).
+
+Linux x86_64 `6.12.115+deb13.1-cloud-amd64`, AMD EPYC-Genoa (8 visible CPUs),
+Rust `1.101.0-nightly (19833af72 2026-10-20)`, nextest `0.9.148`. The native
+`test` profile was unoptimized with debuginfo and both bundles disabled.
+Cargo reported 11.45 s for the separate incremental build with cached
+dependencies (12.98 s host elapsed including the launcher). Nextest reused
+that build for every sample. Wall is host monotonic elapsed; Linux
+`/proc/thread-self/schedstat` gives CPU for the thread driving the whole
+simulation, not the nextest launcher or runner. These clocks are sampled
+separately; scheduler accounting can put CPU slightly above wall.
+
+## What the timer and assertions cover
+
+Each test starts its own calm simulator and fresh disk, fake Forgejo and
+model peers. Hosted ctl signs in as the synthetic owner, runs `playground
+start` to `running` and checks that `way list` shows stock ways. Both paths
+use the same deployment, repository and README edit (append “Widget prints
+a table.”). The experiment gives both paths the same task and authority
+capacity: Story A's smaller carriers cannot hold the stock goal's
+repository authority and task tree. Story A itself, the stock ways, the
+stock review floor, the product waits and the gate budgets are unchanged.
+The fakes use their normal document readers with `reply_ms` and `ci_ms`
+both `{ "min": 0, "max": 0 }`, including an explicit zero script override
+for the goal. The simulator still honours the product's scheduling waits;
+zero injected pace does not imply zero simulated time.
+
+The timer starts just before enqueuing hosted `work start --way change`
+or `work start --way goal`. It includes the accepted start, hosted agent and
+worker execution, fake wire traffic (including model query recording), and
+the ctl wait and its answer: `change show --until landed` for the change,
+`task show --until ended` for the goal. It stops at receipt of that answer,
+before checking the proof or signalling shutdown. No peer setup, proof
+readback, drain, build or launcher time is part of the work sample.
+
+- **Change:** ctl showed the stock review gate approved and the change
+  landed. The fake forge's PR #1 merged head object 2 into `main` at object 3
+  (`1d0b14e4db018fed000000000000000300000000`). CI was green on the PR head
+  and on the final `main`; the latter contained the exact edited README.
+- **Goal:** the goal delegated its `change` recipe instead of starting one
+  directly on `main`. The goal's ruled script used the captured system task
+  number in a numeric note scope; the recorded model query carried back
+  the host's successful note-write reply. The script writes the note
+  before parking: this stock closer can end the goal as soon as the child
+  has landed, without another goal agent turn. The forge showed child PR
+  #2 merged into `temper/1/g1` at object 3. That same edited object was the
+  head of closer PR #3 from `temper/1/g1` into `main`. The goal ref can be
+  removed on close, but its head remains in the closer's pull record. PR #3
+  merged to object 4 (`6e73e372e2338aca000000000000000400000000`), the final
+  green `main` with the exact same README. The goal wait returned
+  `result: Completed`.
+
+This measures the stock closer, not a direct-to-main proxy or the later
+whiteboard screenplay. It does not measure a second coordinator wake or
+anything above the simulated tier.
+
+## Reproduce
+
+From the repository root, build the two ignored library diagnostics once
+and run one exact selection at a time (each invocation should report one
+pass). The diagnostics are ignored in regular runs; they have no timing
+assertions and do not replace any gated tests.
+
+```sh
+export TEMPER_BUNDLE=none TEMPER_INTERNAL_BUNDLE=none
+tools/tiers/test -p temper-one-process-world --lib \
+  -E 'test(=work_timing::stock_change) | test(=work_timing::stock_goal)' \
+  --run-ignored only --no-run
+for sample in 1 2 3 4 5; do
+  for way in change goal; do
+    printf '\n-- %s sample %s --\n' "$way" "$sample"
+    tools/tiers/test -p temper-one-process-world --lib \
+      -E "test(=work_timing::stock_$way)" --run-ignored only \
+      --success-output immediate || exit
+  done
+done
+```
+
+Use the `timing change` and `timing goal` lines, not nextest's whole-test
+elapsed. The `setup`, `proof` and `drain` lines report the excluded phases.

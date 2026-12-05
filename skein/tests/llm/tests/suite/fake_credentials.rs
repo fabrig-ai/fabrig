@@ -34,6 +34,7 @@ fn issued(provider: Provider, index: u32) -> Credential {
 
 fn scripts(lines: Vec<Line>) -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: CUE.into(),
         turns: Box::new([Turn { lines: lines.into_boxed_slice(), finish: Finish::Stop, tokens: 1 }]),
     }])

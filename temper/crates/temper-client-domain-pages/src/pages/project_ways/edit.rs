@@ -1,7 +1,8 @@
-//! The Settings order edit and its keyed Save (temper/docs/design/client/pages/settings-workflow.md, 1).
-use super::{Handle, Limits, Owner, Request, Told, c, w, wire, wire_limits};
+//! The Settings batch and its keyed write (temper/docs/design/client/pages/settings-workflow.md, 1).
+use super::{Act, Handle, Limits, Owner, Request, Told, c, w, wire, wire_limits};
 use alloc::boxed::Box;
 use jig_client::{Client, Key, Readable, Readout};
+use skein_lib::bytes::copy_of;
 use skein_lib::{List, Queue};
 use w::Record;
 
@@ -9,7 +10,7 @@ use w::Record;
 pub enum Edit {
     Clean,
     Draft(Box<Draft>),
-    Pending(Key),
+    Pending { key: Key, draft: Option<Box<Draft>> },
     Opened(u64),
     Pushed(w::WaysPushed),
     Refused(w::WaysRefused),
@@ -17,8 +18,15 @@ pub enum Edit {
     Unconfirmed,
 }
 
+#[derive(Clone, Debug)]
+pub struct Pick {
+    pub name: Box<[u8]>,
+    pub removed: bool,
+}
+
 #[derive(Debug)]
 pub struct Draft {
+    picks: List<Pick>,
     batch: w::WaysBatchRead,
     preview: Preview,
 }
@@ -26,9 +34,15 @@ pub struct Draft {
 #[derive(Debug)]
 pub enum Preview {
     Reading(Handle),
-    Ready(Handle),
-    Faulted(Box<w::WaysBatchAnswer>),
+    Answered { handle: Handle, answer: Box<w::WaysBatchAnswer> },
     Unavailable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Removal {
+    Allowed,
+    LastExit,
+    Unknown,
 }
 
 impl Draft {
@@ -38,14 +52,33 @@ impl Draft {
     }
 
     #[must_use]
+    pub fn picks(&self) -> &[Pick] {
+        self.picks.as_slice()
+    }
+
+    #[must_use]
     pub fn offer(&self) -> &[Box<[u8]>] {
         self.batch.offer.as_slice()
     }
-}
 
-#[must_use]
-pub fn can_edit(panel: &w::WaysPanel) -> bool {
-    panel.may_change && panel.written_default.is_some() && panel.offered.len() > 1
+    #[must_use]
+    pub fn answer(&self) -> Option<&w::WaysBatchAnswer> {
+        if let Preview::Answered { answer, .. } = &self.preview { Some(answer) } else { None }
+    }
+
+    #[must_use]
+    pub fn ready(&self) -> Option<Handle> {
+        let Preview::Answered { handle, answer } = &self.preview else { return None };
+        if !answer.faults.is_empty() || answer.past != 0 || !same_order(&self.batch.offer, &answer.ways) {
+            return None;
+        }
+        for row in &answer.ways {
+            if !row.faults.is_empty() {
+                return None;
+            }
+        }
+        Some(*handle)
+    }
 }
 
 impl Edit {
@@ -60,50 +93,102 @@ impl Edit {
                 out.push(Request::Client(jig_client::Event::Unwatch { handle }));
             }
             *self = Self::Clean;
+        } else if let Self::Pending { draft, .. } = self {
+            *draft = None;
         }
     }
 
-    pub(super) fn move_earlier(
+    #[must_use]
+    pub fn draft(&self) -> Option<&Draft> {
+        match self {
+            Self::Draft(draft) | Self::Pending { draft: Some(draft), .. } => Some(draft),
+            Self::Clean
+            | Self::Pending { draft: None, .. }
+            | Self::Opened(_)
+            | Self::Pushed(_)
+            | Self::Refused(_)
+            | Self::CoreRefused(_)
+            | Self::Unconfirmed => None,
+        }
+    }
+
+    pub(super) fn room(&self, panel: &w::WaysPanel, offer_limit: u32) -> bool {
+        let count = if let Some(draft) = self.draft() { draft.batch.offer.len() } else { panel.offered.len() };
+        count < offer_limit
+    }
+
+    pub(super) fn removal(&self, panel: &w::WaysPanel, name: &[u8]) -> Removal {
+        if let Some(draft) = self.draft() {
+            let Some(answer) = draft.answer() else { return Removal::Unknown };
+            if !same_order(&draft.batch.offer, &answer.ways) {
+                return Removal::Unknown;
+            }
+            for exit in &answer.exits {
+                if exit.name.as_ref() != name && draft.batch.offer.as_slice().contains(&exit.name) {
+                    return Removal::Allowed;
+                }
+            }
+        } else {
+            for row in &panel.offered {
+                if row.name.as_ref() != name && row.exit.is_some() {
+                    return Removal::Allowed;
+                }
+            }
+        }
+        Removal::LastExit
+    }
+
+    pub(super) fn revise(
         &mut self,
         panel: &w::WaysPanel,
-        name: &[u8],
+        act: Act,
         next: &mut u64,
         limits: Limits,
         out: &mut Queue<Request>,
     ) {
         let Some(default) = &panel.written_default else { return };
-        let offered = match self {
-            Self::Draft(draft) => draft.batch.offer.clone(),
-            Self::Pending(_) => return,
-            Self::Clean
-            | Self::Opened(_)
-            | Self::Pushed(_)
-            | Self::Refused(_)
-            | Self::CoreRefused(_)
-            | Self::Unconfirmed => names(&panel.offered),
+        let Some(bounds) = wire_limits(&limits) else { return };
+        let mut picks = if let Some(draft) = self.draft() { draft.picks.clone() } else { initial_picks(panel) };
+        let room = self.room(panel, bounds.ways_batch_read_offer);
+        let changed = match act {
+            Act::MoveEarlier { name } => move_earlier(&mut picks, &name),
+            Act::Add { name } => room && add(&mut picks, panel, &name),
+            Act::Remove { name } => {
+                self.removal(panel, &name) == Removal::Allowed && set_removed(&mut picks, &name, true)
+            }
+            Act::Restore { name } => room && set_removed(&mut picks, &name, false),
+            Act::Select { .. } | Act::Change { .. } | Act::Keep | Act::Later | Act::Save { .. } => return,
         };
-        let Some(offer) = moved(offered, name) else { return };
+        if !changed {
+            return;
+        }
+        let mut offer = List::with_capacity(bounds.ways_batch_read_offer);
+        for pick in &picks {
+            if !pick.removed {
+                offer.push(pick.name.clone()).expect("picks fit the offer");
+            }
+        }
+        let mut default = default.key.clone();
+        for pick in &picks {
+            if pick.removed && default.as_ref() == Some(&pick.name) {
+                default = None;
+            }
+        }
         self.discard_draft(out);
         if same_order(&offer, &panel.offered) {
             return;
         }
-        let batch = w::WaysBatchRead {
-            project: panel.project,
-            offer,
-            default: default.key.clone(),
-            files: List::with_capacity(0),
-        };
+        let batch = w::WaysBatchRead { project: panel.project, offer, default, files: List::with_capacity(0) };
         let preview = match read(&batch, next, limits, out) {
             Some(handle) => Preview::Reading(handle),
             None => Preview::Unavailable,
         };
-        *self = Self::Draft(Box::new(Draft { batch, preview }));
+        *self = Self::Draft(Box::new(Draft { picks, batch, preview }));
     }
 
     pub(super) fn save(&mut self, preview: Handle, serial: &mut u64, limits: Limits, out: &mut Queue<Request>) {
         let Self::Draft(draft) = self else { return };
-        let Preview::Ready(handle) = draft.preview else { return };
-        if handle != preview {
+        if draft.ready() != Some(preview) {
             return;
         }
         let project = draft.batch.project;
@@ -114,7 +199,8 @@ impl Edit {
         };
         *serial = serial.checked_add(1).expect("page keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: *serial };
-        *self = Self::Pending(key);
+        let Self::Draft(draft) = core::mem::replace(self, Self::Clean) else { unreachable!("ready draft") };
+        *self = Self::Pending { key, draft: Some(draft) };
         out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
 
@@ -122,7 +208,8 @@ impl Edit {
         match told {
             Told::Page { handle, page } => {
                 let Self::Draft(draft) = self else { return false };
-                if !draft.reading(*handle) {
+                let Preview::Reading(held) = draft.preview else { return false };
+                if held != *handle {
                     return false;
                 }
                 draft.preview = preview(page, *handle, &draft.batch, limits);
@@ -153,13 +240,7 @@ impl Edit {
 
     #[must_use]
     pub const fn sending(&self) -> Option<Key> {
-        if let Self::Pending(key) = self { Some(*key) } else { None }
-    }
-}
-
-impl Draft {
-    fn reading(&self, handle: Handle) -> bool {
-        if let Preview::Reading(held) = self.preview { held == handle } else { false }
+        if let Self::Pending { key, .. } = self { Some(*key) } else { None }
     }
 }
 
@@ -177,45 +258,80 @@ fn answered(outcome: Option<w::Outcome>) -> Edit {
     }
 }
 
-fn names(rows: &List<w::WayRow>) -> List<Box<[u8]>> {
-    let mut names = List::with_capacity(rows.len());
-    for row in rows {
-        names.push(row.name.clone()).expect("one name per offered way");
+fn initial_picks(panel: &w::WaysPanel) -> List<Pick> {
+    let mut picks = List::with_capacity(panel.offered.len().checked_add(panel.gallery.len()).expect("bounded rows"));
+    for row in &panel.offered {
+        picks.push(Pick { name: row.name.clone(), removed: false }).expect("one pick per offered way");
     }
-    names
+    picks
 }
 
-fn moved(mut offer: List<Box<[u8]>>, name: &[u8]) -> Option<List<Box<[u8]>>> {
-    let index = offered_at(&offer, name)?;
-    let earlier = index.checked_sub(1)?;
-    let mut item = Box::default();
-    core::mem::swap(offer.get_mut(index).expect("found the named way"), &mut item);
-    core::mem::swap(offer.get_mut(earlier).expect("way before the named way"), &mut item);
-    *offer.get_mut(index).expect("found the named way") = item;
-    Some(offer)
-}
-
-fn offered_at(offer: &List<Box<[u8]>>, name: &[u8]) -> Option<u32> {
-    let mut index = 0_u32;
-    for item in offer {
-        if item.as_ref() == name {
-            return Some(index);
-        }
-        index = index.checked_add(1).expect("bounded offer");
-    }
-    None
-}
-
-pub(super) fn same_offers(old: &List<w::WayRow>, new: &List<w::WayRow>) -> bool {
-    if old.len() != new.len() {
-        return false;
-    }
-    for (old, new) in old.iter().zip(new) {
-        if old.name != new.name {
+fn add(picks: &mut List<Pick>, panel: &w::WaysPanel, name: &[u8]) -> bool {
+    for row in &panel.offered {
+        if row.name.as_ref() == name {
             return false;
         }
     }
+    for row in &panel.gallery {
+        if row.name.as_ref() == name && super::gallery_addable(row) {
+            if let Some(at) = position(picks, name) {
+                let pick = picks.get(at).expect("a named pick");
+                if !pick.removed {
+                    return false;
+                }
+                let mut ordered = List::with_capacity(picks.capacity());
+                for pick in &*picks {
+                    if pick.name.as_ref() != name {
+                        ordered.push(pick.clone()).expect("subset of the picks");
+                    }
+                }
+                *picks = ordered;
+            }
+            picks.push(Pick { name: copy_of(name), removed: false }).expect("one pick per catalogue or gallery entry");
+            return true;
+        }
+    }
+    false
+}
+
+fn set_removed(picks: &mut List<Pick>, name: &[u8], removed: bool) -> bool {
+    let Some(at) = position(picks, name) else { return false };
+    let pick = picks.get_mut(at).expect("a named pick");
+    if pick.removed == removed {
+        return false;
+    }
+    pick.removed = removed;
     true
+}
+
+fn move_earlier(picks: &mut List<Pick>, name: &[u8]) -> bool {
+    let mut index = 0_u32;
+    let mut previous = None;
+    for pick in &*picks {
+        if !pick.removed {
+            if pick.name.as_ref() == name {
+                let Some(earlier) = previous else { return false };
+                let mut item = copy_of(name);
+                core::mem::swap(&mut picks.get_mut(earlier).expect("previous pick").name, &mut item);
+                picks.get_mut(index).expect("named pick").name = item;
+                return true;
+            }
+            previous = Some(index);
+        }
+        index = index.checked_add(1).expect("bounded picks");
+    }
+    false
+}
+
+fn position(picks: &List<Pick>, name: &[u8]) -> Option<u32> {
+    let mut index = 0_u32;
+    for pick in picks {
+        if pick.name.as_ref() == name {
+            return Some(index);
+        }
+        index = index.checked_add(1).expect("bounded picks");
+    }
+    None
 }
 
 fn same_order(offer: &List<Box<[u8]>>, rows: &List<w::WayRow>) -> bool {
@@ -250,13 +366,10 @@ fn preview(page: &Readout, handle: Handle, batch: &w::WaysBatchRead, limits: Lim
     let Readout::Family { family: wire::FORGE, record: Some(bytes) } = page else { return Preview::Unavailable };
     let Some(bounds) = wire_limits(&limits) else { return Preview::Unavailable };
     let Some(answer) = wire::decode_ways_batch_answer(bytes, &bounds) else { return Preview::Unavailable };
-    if !answer.faults.is_empty() || answer.past != 0 {
-        return Preview::Faulted(Box::new(answer));
+    // A whole-batch refusal has no way rows. No other partial or reordered response describes this offer.
+    let refused = answer.ways.is_empty() && (!answer.faults.is_empty() || answer.past != 0);
+    if same_order(&batch.offer, &answer.ways) || refused {
+        return Preview::Answered { handle, answer: Box::new(answer) };
     }
-    for row in &answer.ways {
-        if !row.faults.is_empty() {
-            return Preview::Faulted(Box::new(answer));
-        }
-    }
-    if same_order(&batch.offer, &answer.ways) { Preview::Ready(handle) } else { Preview::Unavailable }
+    Preview::Unavailable
 }

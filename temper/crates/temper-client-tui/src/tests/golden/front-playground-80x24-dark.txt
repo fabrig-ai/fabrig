@@ -1,13 +1,13 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  temper box · a whole deployment on this machine
+ Chats   Needs you   Team   Brief                                  Tab switches
+ ─────
+   No open chats  ·  c shows closed
 
- This is the playground: a scripted model and in-memory forge. Set temper up in
- your browser when you're ready to leave it.
 
- Start
-   /ask   Ask temper
-   /web   Open temper in your browser
+
+
 
 
 
@@ -21,18 +21,18 @@
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Demo · Scripted model                                      playground
+ ● Live · Hello · Scripted model                                     playground
 --
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..cccccccccceeeffffffffffffffffffffffffffffffffff........................
+.ggggg...fffffffff...ffff...fffff..................................ffffffffffff.
+.ggggg..........................................................................
+.ffffffffffffffffffffffffffffffffff.............................................
 ................................................................................
 ................................................................................
 ................................................................................
 ................................................................................
-.ccccc..........................................................................
-...cccccccffffffffff............................................................
-...cccccccfffffffffffffffffffffffffff...........................................
 ................................................................................
 ................................................................................
 ................................................................................
@@ -44,9 +44,9 @@
 ................................................................................
 ................................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-ggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..............................
+hheeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..............................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-.hhhhhheeeffffeeeffffffffffffff......................................ffffffffff.
+.iiiiiieeefffffeeeffffffffffffff.....................................ffffffffff.
 --
 a: fore #1B76FD
 b: fore #00C4FE
@@ -54,6 +54,7 @@ c: bold
 d: fore #8E2CF8
 e: fore #6A655C
 f: fore #9A9388
-g: fore #B1B9F9
-h: fore #8FC28F
+g: fore #B1B9F9 bold
+h: fore #B1B9F9
+i: fore #8FC28F
 cursor 21 2

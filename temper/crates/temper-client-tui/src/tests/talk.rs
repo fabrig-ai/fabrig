@@ -106,7 +106,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
             ]
         );
         assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Tell, Own::Theme]);
-        assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/projects/1/team?role=2".as_slice()));
+        assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/Hello/team?role=2".as_slice()));
     }
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));
     f::event(&mut root, d::Event::Went { place: d::Place::Address(Address::Talk { project: 1, task: 7 }) });
@@ -217,20 +217,17 @@ fn a_proposal_is_accepted_or_set_aside_for_that_card() {
 }
 #[test]
 fn talk_lists_roles_in_team_order_with_areas_or_now() {
-    let root = launchpad::team::root(launchpad::team::Fixture {
+    let mut root = launchpad::team::root(launchpad::team::Fixture {
         roles: Some(&[b"Prover", b"Triager"]),
         areas: true,
         you: true,
     });
     let mut tui = Tui::new(f::ADDRESS);
     assert!(crate::offered_own(&root, &tui).windows(2).any(|items| items == [Own::Talk, Own::Ask]));
+    launchpad::slash_words(&mut root);
     let view = build(&root, &tui);
-    assert!(view.tree().nodes().iter().any(|node| {
-        node.role == Role::Item
-            && f::text(view.tree(), node)
-                .strip_prefix(b"/talk ")
-                .is_some_and(|description| description.trim_ascii_start() == b"a role, about its area")
-    }));
+    let command = f::find(view.tree(), Role::MenuItem, b"/talk");
+    assert_eq!(command.description.as_deref(), Some(b"A role, about its area".as_slice()));
     tui.step(Told::TalkList { open: true });
     let list = foot::read(&root, &tui, &f::words(), WALL).list.unwrap();
     assert_eq!(list.head.as_deref(), Some(b"Talk with a role on Hello".as_slice()));
@@ -277,7 +274,12 @@ fn the_talks_are_their_goldens() {
         footer.project = Some(b"vsr-rs".as_slice().into());
         // Use the chat tree's Markdown depth so the numbered list is parsed as one block.
         let mut view = chat::view();
-        view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot: footer }, &mut Queue::uncapped());
+        view::signed(
+            &mut view,
+            &view::Signed { body: view::Body::Chat(part), foot: footer },
+            &root,
+            &mut Queue::uncapped(),
+        );
         views.push(view).unwrap();
     }
     let checks: Vec<_> = rows
@@ -302,5 +304,5 @@ fn a_named_talk_head_and_its_page_use_the_origin() {
     let tui = Tui::new(&super::origin::named(443));
     let view = build(&root, &tui);
     assert_eq!(f::find(view.tree(), Role::Text, b"dev.fabrig.ai").styles.as_slice(), &[crate::look::ADDRESS]);
-    assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/projects/1/team?role=2".as_slice()));
+    assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/Hello/team?role=2".as_slice()));
 }

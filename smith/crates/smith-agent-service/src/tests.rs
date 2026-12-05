@@ -545,6 +545,7 @@ fn standard_profile_accepts_conversation_history_with_workspace_results() {
         tools: Box::new([]),
         input: input.into_boxed_slice(),
         effort: None,
+        reasoning_summary: true,
         prompt_cache_key: None,
         service_tier: None,
         choice: skein_llm::ToolChoice::Auto,

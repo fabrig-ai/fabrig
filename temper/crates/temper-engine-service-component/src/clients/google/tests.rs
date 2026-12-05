@@ -155,7 +155,7 @@ fn a_members_checked_identity_binds_and_mints_twice_then_refuses_another_subject
             &mut issuer,
             br#"{"email":"SAM@example.com","email_verified":true,"name":"Sam"}"#,
             b"first-sub",
-            b"/sign-in/google?then=%2Fprojects%2F1",
+            b"/sign-in/google?then=%2FDemo",
         );
         assert!(
             peer.received().starts_with(b"HTTP/1.1 303"),
@@ -165,7 +165,7 @@ fn a_members_checked_identity_binds_and_mints_twice_then_refuses_another_subject
             service.engine.as_ref().unwrap().clients.google.as_ref().unwrap().pending.len(),
             service.engine.as_ref().unwrap().domain.ready()
         );
-        assert_eq!(world::header(&peer, "location"), b"/projects/1");
+        assert_eq!(world::header(&peer, "location"), b"/Demo");
         let text = core::str::from_utf8(peer.received()).unwrap();
         assert!(text.contains("jig-sign-in="));
         assert!(text.contains("SameSite=Strict"));

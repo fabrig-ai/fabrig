@@ -449,7 +449,7 @@ impl Judge {
                             "incident-forge",
                         ],
                         vec!["forge", "list", "--until", "connected:1"],
-                        vec!["project", "make", "Earlier work", "--key", "earlier-project"],
+                        vec!["project", "make", "Earlier-work", "--key", "earlier-project"],
                         vec!["account", "declare", "1", "claude_code", LOGIN, "--key", "program-account"],
                         vec![
                             "repository",
@@ -475,7 +475,7 @@ impl Judge {
                     self.target = caller.commands.len();
                     self.stage = Stage::ReadWays;
                 } else {
-                    Self::command(caller, &["project", "make", "Earlier work", "--key", "earlier-project"]);
+                    Self::command(caller, &["project", "make", "Earlier-work", "--key", "earlier-project"]);
                     self.target = 2;
                     self.stage = Stage::Goal;
                 }
@@ -529,7 +529,7 @@ impl Judge {
                         return Ok(());
                     };
                     if let Some(refused) = &revision.refused {
-                        return Err(format!("Earlier work's .temper/: {}", String::from_utf8_lossy(&refused.words)));
+                        return Err(format!("Earlier-work's .temper/: {}", String::from_utf8_lossy(&refused.words)));
                     }
                     self.queue(
                         caller,
@@ -1047,6 +1047,8 @@ fn forge() -> temper_fake_git_hosted::Typed {
             protection: None,
             hooked: false,
             checks: api::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([b"check".as_slice().into()]),
                 latency_min: skein_lib::Duration::ZERO,

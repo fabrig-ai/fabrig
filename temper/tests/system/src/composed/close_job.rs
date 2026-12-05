@@ -94,7 +94,8 @@ impl World {
     /// Let the goal's closer discover the close hook and make its close change.
     #[must_use]
     pub fn close_hook(seed: u64) -> Self {
-        let goal = Script { cue: b"You run one goal.".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) };
+        let goal =
+            Script { pace: None, cue: b"You run one goal.".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) };
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
         world.work_start.entry = Some(super::work_start::work(b"goal", b"Let the close hook settle status.", 600));
         world.scripts.push_back(goal);

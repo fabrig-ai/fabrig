@@ -35,6 +35,7 @@ fn says(text: &[u8], tokens: u64) -> Turn {
 
 fn native_script() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@hosttools".as_slice().into(),
         turns: Box::new([
             calls(vec![call(b"host_action", INPUT)], 17),
@@ -210,6 +211,7 @@ fn utf8_read_feedback_can_be_copied_into_an_edit_in_both_wire_dialects() {
             }]),
         };
         let scripts = Box::new([Script {
+            pace: None,
             cue: Box::new([]),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"utf8.txt"}"#), call(b"read", br#"{"path":"bad.txt"}"#)], 1),
@@ -333,6 +335,7 @@ fn the_descriptions_state_each_effective_workspace_limit_on_both_native_wires() 
         settings.limits.session.completion_blocks = client.output_items;
         settings.limits.session.failure_bytes = client.detail_bytes;
         let scripts = Box::new([Script {
+            pace: None,
             cue: Box::new([]),
             turns: Box::new([calls(
                 vec![call(
@@ -428,6 +431,7 @@ fn namespace_descriptions_and_list_slash_reach_both_native_provider_dialects() {
             settings.limits.session.completion_blocks = client.output_items;
             settings.limits.session.failure_bytes = client.detail_bytes;
             let scripts = Box::new([Script {
+                pace: None,
                 cue: Box::new([]),
                 turns: Box::new([
                     calls(vec![call(b"list", br#"{"path":"/"}"#)], 1),

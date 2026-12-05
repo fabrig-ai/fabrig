@@ -53,7 +53,10 @@ fn the_new_box_is_a_link_to_new_chat() {
             assert_eq!(parts[0].role, Role::Link);
             assert_eq!(parts[0].name.as_deref(), Some(b"New change".as_slice()));
             let id = parts[0].id;
-            assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/new".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+                Some(b"/chats/new".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, id, Act::Press),
                 Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat }))
@@ -261,9 +264,9 @@ fn the_panel_puts_all_projects_first_and_links_after_the_forms() {
             assert_eq!(new.name.as_deref(), Some(b"New project".as_slice()));
             assert_eq!(how.name.as_deref(), Some(b"How work runs for Shop".as_slice()));
             assert_eq!(deployment.name.as_deref(), Some(b"Deployment".as_slice()));
-            let (how, deployment) = (how.id, deployment.id);
-            assert_eq!(crate::href(&mut view, how).as_deref(), Some(b"/projects/1/settings".as_slice()));
-            assert_eq!(crate::href(&mut view, deployment).as_deref(), Some(b"/accounts".as_slice()));
+            let (how, deployment, me) = (how.id, deployment.id, root.pages().me(root.client()));
+            assert_eq!(crate::href(&mut view, how, me).as_deref(), Some(b"/Shop/settings".as_slice()));
+            assert_eq!(crate::href(&mut view, deployment, None).as_deref(), Some(b"/accounts".as_slice()));
             if let Some(id) = all_id {
                 let target = if across || filtered {
                     Address::Inbox { filter: d::address::Filter { project: None, ..filter } }
@@ -480,7 +483,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         let (home, needs) = if address == (Address::Inbox { filter: d::address::Filter::ALL }) {
             (b"/home".as_slice(), b"/needs".as_slice())
         } else {
-            (b"/projects/1".as_slice(), b"/needs?project=1".as_slice())
+            (b"/Shop".as_slice(), b"/needs?project=1".as_slice())
         };
         if team {
             with_people(&mut root, 2);
@@ -509,7 +512,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             assert_eq!(parts[4].styles.as_slice(), [look::RAIL_FOOT]);
             let brand = parts[0].id;
             assert_eq!(
-                crate::href(&mut view, brand).as_deref(),
+                crate::href(&mut view, brand, root.pages().me(root.client())).as_deref(),
                 Some(if browser { b"/home".as_slice() } else { home })
             );
             let nav = children(styled(view.tree(), look::RAIL_NAV));
@@ -530,13 +533,13 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                 "{address:?}"
             );
             let rows: Vec<_> = nav.into_iter().filter(|n| n.role == Role::Link).map(|n| n.id).collect();
-            let mut hrefs = vec![home, needs, b"/projects/1/work"];
+            let mut hrefs = vec![home, needs, b"/Shop/work"];
             if team {
-                hrefs.push(b"/projects/1/team");
+                hrefs.push(b"/Shop/team");
             }
-            hrefs.extend([b"/projects/1/ask".as_slice(), b"/projects/1/settings"]);
+            hrefs.extend([b"/Shop/ask".as_slice(), b"/Shop/settings"]);
             for (id, href) in rows.into_iter().zip(hrefs) {
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(href));
+                assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).as_deref(), Some(href));
             }
             if view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::TABBAR)) {
                 assert!(browser);
@@ -547,8 +550,8 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                 let links = children(styled(view.tree(), look::TABBAR));
                 assert_eq!(f::nodes_text(styled(view.tree(), look::TABBAR)).as_ref(), b"HomeNeedsWorkAsk");
                 let ids: Vec<_> = links.iter().map(|n| n.id).collect();
-                for (id, href) in ids.into_iter().zip([home, needs, b"/projects/1/work", b"/projects/1/ask"]) {
-                    assert_eq!(crate::href(&mut view, id).as_deref(), Some(href));
+                for (id, href) in ids.into_iter().zip([home, needs, b"/Shop/work", b"/Shop/ask"]) {
+                    assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).as_deref(), Some(href));
                 }
                 assert_eq!(
                     children(styled(view.tree(), look::TABBAR))
@@ -667,6 +670,8 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             &mut out,
         );
         d::step(&mut root, &env, Event::Went { place: d::Place::Address(address.clone()) }, &mut out);
+        let ways = f::home::ways_watch(&out).expect("the short rail's project ways watch");
+        f::home::deliver_ways(&mut root, ways, &f::home::starter_ways(false));
         while let Some(request) = out.pop() {
             let d::Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else {
                 continue;
@@ -722,7 +727,10 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         assert_eq!(f::nodes_text(tabs).as_ref(), b"HomeAskDeployment");
         assert_eq!(current_names(view.tree(), look::TABBAR), [current]);
         let deployment = links[2].id;
-        assert_eq!(crate::href(&mut view, deployment).as_deref(), Some(b"/accounts".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, deployment, root.pages().me(root.client())).as_deref(),
+            Some(b"/accounts".as_slice())
+        );
         views.recover(view);
     }
 }
@@ -1055,7 +1063,7 @@ fn the_row_is_a_button_and_a_link_beside_it() {
     let button = parts[0].id;
     let link = f::find(view.tree(), Role::Link, "work/hello ↗".as_bytes()).expect("repository link");
     assert_eq!(
-        crate::href(&mut view, link).as_deref(),
+        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
         Some(b"https://forge.example/user/oauth2/temper?redirect_to=%2Fwork%2Fhello".as_slice())
     );
     assert_eq!(crate::act(&mut view, link, Act::Press), None);
@@ -1140,7 +1148,7 @@ fn no_link_sits_inside_a_button() {
                 .id
         };
         assert_eq!(
-            crate::href(&mut view, link).as_deref(),
+            crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
             Some(b"https://forge.example/user/oauth2/temper?redirect_to=%2Fwork%2Fhello".as_slice())
         );
         let terminal = repository_view(&root, f::words());
@@ -1204,8 +1212,8 @@ fn browser_marks_choose_home_by_all_of_me_not_the_open_project() {
                 .unwrap();
             let home = if projects == 1 { Address::Home { project: f::PROJECT } } else { Address::AllHome };
             assert_eq!(
-                crate::href(&mut view, brand).as_deref(),
-                Some(if projects == 1 { b"/projects/1".as_slice() } else { b"/home".as_slice() })
+                crate::href(&mut view, brand, root.pages().me(root.client())).as_deref(),
+                Some(if projects == 1 { b"/Shop".as_slice() } else { b"/home".as_slice() })
             );
             assert_eq!(
                 crate::act(&mut view, brand, Act::Press),

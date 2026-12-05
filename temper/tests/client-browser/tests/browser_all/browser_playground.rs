@@ -104,7 +104,7 @@ fn story_steps() -> Vec<Step> {
         .flat_map(|(index, step)| {
             vec![Step::Person(match step {
                 PersonStep::Go { address } => {
-                    let path = temper_client_domain::address::print(&address);
+                    let path = temper_client_domain::address::print(&address, None).expect("fixed page path");
                     if index == 0 {
                         assert_eq!(path.as_ref(), b"/welcome");
                         return Vec::new();

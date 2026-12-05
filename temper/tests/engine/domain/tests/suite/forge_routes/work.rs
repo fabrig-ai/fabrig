@@ -826,7 +826,25 @@ fn two_diff_ways(offer: &[u8], ship: &[u8]) -> World {
     )
 }
 
-pub(super) const LAND_FIRST_GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+pub(super) const LAND_FIRST_GOAL: &[u8] = b"headline = 'Build on the change'\nstart = 'goal'\ntakes = ['diff', 'words', 'documents']\n[tasks.goal]\nexecutor = { agent = 'careful' }\ntracked = true\n";
+pub(crate) const DELEGATE_DIFF_OFFER: &[u8] = b"offer = ['land', 'goal', 'milestone']\n";
+const MILESTONE_DEFAULT: &[u8] = b"offer = ['land', 'goal', 'milestone']\ndefault = 'milestone'\n";
+
+pub(crate) fn delegate_diff_ways(world: World, offer: &[u8]) -> World {
+    let milestone = std::str::from_utf8(GATHER)
+        .expect("the gathering fixture is UTF-8 TOML")
+        .replace("[tasks.milestone]", "takes = ['diff', 'words', 'documents']\n[tasks.milestone]");
+    method_world(
+        world,
+        &[
+            (WAY_FILE, offer),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/land.toml", method::STOCK_LAND.text),
+            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
+            (b".temper/ways/milestone.toml", milestone.as_bytes()),
+        ],
+    )
+}
 
 #[test]
 fn unnamed_pushed_work_skips_a_delegate_exit_that_takes_diff() {
@@ -1023,37 +1041,41 @@ fn a_failed_pushed_diff_holds_the_goal_on_its_dependency() {
 }
 
 #[test]
-fn pushed_diff_starts_refuse_a_milestone_and_require_code() {
-    let milestone = std::str::from_utf8(GATHER)
-        .unwrap()
-        .replace("[tasks.milestone]", "takes = ['diff', 'words']\n[tasks.milestone]");
-    let mut world = method_world(
-        unadopted(),
-        &[
-            (WAY_FILE, b"offer = ['land', 'goal', 'milestone']\n"),
-            (CHARTER, CHARTER_WORDS),
-            (b".temper/ways/land.toml", method::STOCK_LAND.text),
-            (b".temper/ways/goal.toml", LAND_FIRST_GOAL),
-            (b".temper/ways/milestone.toml", milestone.as_bytes()),
-        ],
-    );
+fn pushed_diff_starts_still_refuse_a_milestone() {
+    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
     let before = world.root.deployment().tasks;
     let writes = world.writes.len();
-    let without_code = super::ways::start_request(GOAL_BUDGET, SOURCE_WORDS);
-    let without_code = wire::StartWork { way: Some(b"goal".as_slice().into()), ..without_code };
-    for (key, request, words) in [
-        (
-            151,
-            source_request(Some(b"milestone"), PERSON_BRANCH, None),
-            "way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first",
-        ),
-        (152, without_code, "way `goal` lands code you hand in: give --from BRANCH"),
-    ] {
-        assert_eq!(start_source(&mut world, key, request), WorkOutcome::Refused { words: words.as_bytes().into() });
-    }
+    let request = source_request(Some(b"milestone"), PERSON_BRANCH, None);
+    let words = b"way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first";
+    assert_eq!(start_source(&mut world, 151, request), WorkOutcome::Refused { words: words.as_slice().into() });
     assert_eq!(world.root.deployment().tasks, before);
     assert_eq!(world.writes.len(), writes);
     world.close();
+}
+
+#[test]
+fn named_delegate_exits_taking_diff_start_without_code() {
+    const ONLY_WORK: u64 = 1; // One root without a separate landing change.
+    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
+    for (key, name) in [(151, b"goal".as_slice()), (152, b"milestone")] {
+        let before = world.root.deployment().tasks;
+        let (task, _, _) = started(start(&mut world, key, call(Some(name))), name);
+        assert_eq!(world.root.deployment().tasks, before + ONLY_WORK);
+        assert!(world.store.change(task).is_none());
+    }
+    world.close();
+}
+
+#[test]
+fn delegate_exits_taking_diff_are_words_only_defaults() {
+    for (offer, expected) in [(DELEGATE_DIFF_OFFER, b"goal".as_slice()), (MILESTONE_DEFAULT, b"milestone")] {
+        let mut world = delegate_diff_ways(unadopted(), offer);
+        let catalogue = ways(&mut world);
+        let marked: Vec<_> = catalogue.offered.iter().filter(|way| way.default).map(|way| way.name.as_ref()).collect();
+        assert_eq!(marked, [expected]);
+        started(start(&mut world, 151, call(None)), expected);
+        world.close();
+    }
 }
 
 pub(crate) fn source_request(way: Option<&[u8]>, branch: &[u8], at: Option<Box<[u8]>>) -> wire::StartWork {
@@ -1164,10 +1186,10 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
                 (Some(b"milestone".as_slice()), Some(PERSON_BRANCH), "way `milestone` takes no code: leave out --from"),
             ][..],
         ),
-        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "Project 1 offers no way that lands code you hand in")][..]),
+        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "project-1 offers no way that lands code you hand in")][..]),
         (
             &mut no_repository,
-            &[(None, Some(PERSON_BRANCH), "project Project 1 has no repository a change lands into")][..],
+            &[(None, Some(PERSON_BRANCH), "project project-1 has no repository a change lands into")][..],
         ),
     ] {
         world.work_answers = Some(Vec::new());
@@ -1296,7 +1318,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(
         &world.web_replies[replies..],
         &[people::Reply::Refused(people::Refusal::Recipe {
-            words: b"task 1 would be a root of work, which starts in a way; Project 1 offers change, goal, milestone"
+            words: b"task 1 would be a root of work, which starts in a way; project-1 offers change, goal, milestone"
                 .as_slice()
                 .into(),
         })]

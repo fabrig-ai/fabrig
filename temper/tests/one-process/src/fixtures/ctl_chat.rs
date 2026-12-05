@@ -264,6 +264,7 @@ fn peer(start: Start) -> skein_fake_peers::llm::Peer {
         start.address(),
         skein_llm::Credential::key(key.into()),
         Box::new([Script {
+            pace: None,
             cue: Box::default(),
             turns: Box::new([Turn {
                 lines: Box::new([

@@ -6,9 +6,9 @@ use temper_engine_domain_forge_vocabulary::{
     settings::{Held, LandingRule, RuleApproval, RuleGate},
 };
 use temper_engine_domain_ways::{
-    ASKED, Actor, CardCharters, CharterLine, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Opens, Path,
-    PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive, stop_count,
-    way_start,
+    ASKED, Actor, Agent, CardCharters, CharterLine, FACTS, Gathered, Inputs, LABEL, NAME, NESTED_STOPS, OVER, Offer,
+    Opens, Path, PathRules, Repository, Role, STOPS, Start, Step, Stop, VALUE, WHO, WORDS, candidate_start, derive,
+    derive_offered, offered_stop_count, stop_count, way_start,
 };
 
 #[path = "../../src/tests/invariants.rs"]
@@ -336,13 +336,103 @@ contract = "change"
     }
 }
 
-fn offered_path(way: &Way, mut inputs: Inputs, bound: usize) -> Path {
+fn offered_inputs(way: &Way, inputs: Inputs) -> Inputs {
     let ways = read_ways_toml(format!("offer = ['{}']", str::from_utf8(&way.name).unwrap()).as_bytes()).unwrap();
     let start = candidate_start(way, &ways, None, &[]).expect("the offered way lands");
-    inputs.start = Start::Way(Box::new(start));
-    let path = derive(&inputs);
+    Inputs { start: Start::Way(Box::new(start)), ..inputs }
+}
+
+fn offer(way: &Way) -> Offer<'static> {
+    let delegate = temper_protocol_ways::exit_kind(way) == Some(temper_protocol_ways::ExitKind::Delegate);
+    Offer { delegate, delivery_hook: false, chat: None, project_chat: None }
+}
+
+fn offered_path(way: &Way, inputs: Inputs, bound: usize) -> Path {
+    let path = derive_offered(&offered_inputs(way, inputs), offer(way));
     invariants::bounds_at(&path, bound);
     path
+}
+
+#[test]
+fn a_handed_preview_names_the_chat_and_only_includes_a_listed_delivery_check() {
+    let way = read_way(b"land", temper_protocol_ways::STOCK_LAND.text).unwrap();
+    let inputs = offered_inputs(&way, floor());
+    let chat = Agent {
+        charter: GOAL,
+        model: Some(name(b"chat model")),
+        effort: None,
+        usable: true,
+        can: name(b"works in the chat's copy"),
+        asked: name(b"Work together in the chat's copy."),
+    };
+    for delivery_hook in [false, true] {
+        let path = derive_offered(&inputs, Offer { delivery_hook, chat: Some(&chat), ..offer(&way) });
+        assert_eq!(path.stops.len(), offered_stop_count(&inputs, delivery_hook));
+        let (prefix, landing) = path.stops.split_at(if delivery_hook { 4 } else { 3 });
+        let expected = [
+            (Actor::Person, Step::Ask, b"you talk".as_slice(), b"You and the chat work out what to do.".as_slice()),
+            (Actor::Agent, Step::Produce, b"it makes", b"The chat makes the change in its copy, with you."),
+            (Actor::Code, Step::Check, b"check", b"The delivery check runs before you accept the change."),
+            (Actor::Person, Step::Approve, b"you accept", b"People in this role sign off before the change can land."),
+        ];
+        let expected = expected.iter().filter(|(actor, _, _, _)| delivery_hook || *actor != Actor::Code);
+        for (stop, (actor, step, words, line)) in prefix.iter().zip(expected) {
+            assert_eq!(
+                (&stop.actor, &stop.step, stop.words.as_ref(), stop.card.line.as_deref()),
+                (actor, step, *words, Some(*line))
+            );
+            assert!(!stop.needed && stop.over.is_empty());
+        }
+        assert_eq!(prefix[1].opens, Opens::Charter(chat.charter));
+        assert_eq!(prefix[1].card.who.as_ref(), "an agent · makes the change with you".as_bytes());
+        assert!(prefix.last().unwrap().card.facts.is_empty());
+        assert_eq!(prefix.last().unwrap().opens, Opens::Nothing);
+        assert_eq!(landing.first().unwrap().words.as_ref(), b"CI");
+        assert_eq!(landing.last().unwrap().words.as_ref(), b"main");
+    }
+    let recorded = derive(&inputs);
+    assert_eq!(recorded.stops[0].words.as_ref(), b"you ask");
+    assert_eq!(recorded.stops[1].words.as_ref(), b"produce");
+    assert_eq!(recorded.stops[2].words.as_ref(), b"check");
+}
+
+#[test]
+fn the_preview_renames_ci_but_not_its_review_repair_or_tiers() {
+    use temper_engine_domain_forge_vocabulary::Follows;
+    let way = stock(b"goal");
+    let mut inputs = offered_inputs(&way, floor());
+    inputs.repository.as_mut().unwrap().tiers = Box::new([temper_engine_domain_ways::Tier {
+        name: name(b"quality"),
+        follows: Follows::Goals,
+        description: name(b"Run the goal's quality checks"),
+    }]);
+    let path = derive_offered(&inputs, offer(&way));
+    let recorded = derive(&inputs);
+    assert_eq!(recorded.stops.len(), path.stops.len());
+    assert_eq!(path.stops[0].words.as_ref(), b"you talk");
+    assert_eq!(path.stops[0].card.facts[0].value.as_ref(), b"when you accept the chat's offer");
+    assert_eq!((&path.stops[1].step, path.stops[1].words.as_ref()), (&Step::Plan, b"plan".as_slice()));
+    assert_eq!((&path.stops[2].step, path.stops[2].words.as_ref()), (&Step::ProduceMany, "build ×n".as_bytes()));
+    let ci: Box<[_]> = path.stops.iter().enumerate().filter(|(_, stop)| stop.words.as_ref() == b"CI").collect();
+    assert!(ci.len() >= 2);
+    assert_eq!(path.stops[ci[0].0 + 1].step, Step::Review);
+    assert_eq!(path.stops[ci[1].0 - 1].step, Step::Repair);
+    for (recorded, shown) in recorded.stops[3..].iter().zip(&path.stops[3..]) {
+        if shown.card.name.as_ref() == b"CI" {
+            assert_eq!(
+                (&shown.actor, &shown.step, shown.words.as_ref()),
+                (&Actor::Code, &Step::Check, b"CI".as_slice())
+            );
+            assert_eq!(recorded.words.as_ref(), b"check");
+        } else {
+            assert_eq!(shown, recorded);
+        }
+    }
+    assert!(
+        path.stops.iter().any(|stop| stop.opens == Opens::Tier(name(b"quality")) && stop.words.as_ref() == b"check")
+    );
+    assert!(path.stops.iter().any(|stop| stop.words.as_ref() == b"goal branch"));
+    assert_eq!(path.stops.last().unwrap().words.as_ref(), b"main");
 }
 
 #[test]
@@ -351,7 +441,7 @@ fn a_branchless_gathering_repeats_from_plan_to_the_final_bar() {
     let way = stock(b"milestone");
     let path = offered_path(&way, floor(), STOPS);
     let end = path.stops.len() - 1;
-    assert_eq!(path.stops[0].step, Step::Draft);
+    assert_eq!((&path.stops[0].step, path.stops[0].words.as_ref()), (&Step::Ask, b"you talk".as_slice()));
     assert_eq!(path.stops[1].step, Step::Plan);
     assert_eq!((path.stops[end].step.clone(), path.stops[end].words.as_ref()), (Step::Branch, b"main".as_slice()));
     assert_eq!(path.gathered, Some(Gathered { first: 1, end: u32::try_from(end).unwrap(), recipe: name(b"goal") }));

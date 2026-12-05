@@ -287,8 +287,8 @@ not own.
 
 A project is a body of work people steer, kept in the store:
 
-- **its number,** from 1, by which the store, addresses and every
-  request name it, never changed: 0 names no project, but the
+- **its number,** from 1, by which the store and every request name
+  it, never changed: 0 names no project, but the
   deployment's roles (people/README.md, section 3) and a person's task in no
   project (authority.md, 6.1);
 - **its name,** by which people know it, unique in the deployment
@@ -335,20 +335,40 @@ A project's name:
   simple case folding, so "Tally" and "tally" collide. A client can
   then show a person's projects apart, and take a project by its name
   as surely as by its number.
-- **Its shape:** UTF-8 text of 1 to 64 bytes, with no control character
-  and no white space at either end, and never decimal digits alone, so
-  that a name is never mistaken for a number.
+- **Its shape fits an address:** ASCII letters, digits, `-`, `_` and
+  `.`, the characters forge repositories' names use, so that a name
+  taken from a repository fits as it is; a letter or a digit at each
+  end, so that no name is `.`, `..`, `-x` or `x.`; never decimal digits
+  alone, so that a name is never mistaken for a number; at most 32
+  bytes (`NAME_BYTES`), short enough for a switcher and an address bar.
+  A name in the shape is one path segment as it is, with nothing to
+  percent-encode, so that an application may address a project by its
+  name. Every character being ASCII, folding compares it as ASCII's
+  case does.
+- **Not the application's:** an application gives the engine, at its
+  start, the names it reserves, fixed in its binary, beside its own
+  kinds (section 13): the words its own addresses already hold, which a
+  project named so would hide or be hidden by. The engine refuses a
+  reserved name, as names compare, wherever it judges the shape. jig's
+  own clients reserve none. A word an application adds later is added
+  to its list in the release that adds the address, and a project
+  already holding it is renamed before that release.
+- **Judged, in order,** at a seed, a make and a rename: the shape, then
+  the reserved names, each refused as *not well formed* by its rule
+  (`../client/domain/contract/answers.md`, section 1), then another
+  project's name, as *name taken*. Restoring judges neither: the store
+  gives back the names it holds, within its layout's bounds.
 - **Given, where none is chosen:** a project seeded with no name is
-  named "Project N", N its number (`../protocol/configuration-engine.md`,
+  named "project-N", N its number (`../protocol/configuration-engine.md`,
   section 1). A seed's names, configured and given, are checked
-  together, and a collision refuses the start. The store keeps the
-  name with the project's policy (`../protocol/store/keys.md`, 1.4). A
-  project made after the first start is never given one: its maker
-  chooses it (people/acts.md, 1).
+  together, and a collision or a reserved name refuses the start. The
+  store keeps the name with the project's policy
+  (`../protocol/store/keys.md`, 1.4). A project made after the first
+  start is never given one: its maker chooses it (people/acts.md, 1).
 - **Renamed by an owner** (people/acts.md, 1): the engine refuses a name
-  another project holds, as *name taken*, or one out of shape, as it
-  refuses a made project's (`../client/domain/contract/answers.md`, section 1). A rename changes nothing
-  else: the number, the addresses and the tasks stay.
+  as it refuses a made project's. A rename changes nothing else: the
+  number and the tasks stay, and an application that addresses a
+  project by its name follows the new one.
 - **Not a resource's:** a name is the project's own, never read from a
   resource or a home, which may be renamed, replaced or adopted
   elsewhere. An application may offer a resource's name as a

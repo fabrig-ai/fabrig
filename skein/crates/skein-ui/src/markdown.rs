@@ -6,6 +6,7 @@
 //! No platform markup is created from bytes. Unsupported constructs retain
 //! their characters, and copied text is bounded by the builder's limits.
 
+use crate::highlight::Language;
 use crate::{Builder, Role, Run};
 use skein_lib::{List, Stack, usize_of};
 
@@ -18,6 +19,7 @@ struct ListLevel {
 struct Fence {
     start: usize,
     body: usize,
+    language: Option<Language>,
 }
 #[derive(Debug)]
 #[expect(
@@ -140,9 +142,8 @@ fn read_blocks(input: &[u8], heading_base: u8, growing: Option<usize>, builder: 
     if let Some(fence) = blocks.fence {
         if growing.is_some() {
             let end = fence_body_end(input, fence.body);
-            open_block(Role::Code, &mut blocks, builder);
-            builder.text(Run::Code, input.get(fence.body..end).expect("code body is in input"));
-            close_block(&mut blocks, builder);
+            let body = input.get(fence.body..end).expect("code body is in input");
+            code(fence, body, &mut blocks, builder);
         } else {
             builder.open(Role::Paragraph);
             builder.text(Run::Plain, input.get(fence.start..).expect("unclosed fence is in input"));
@@ -150,6 +151,17 @@ fn read_blocks(input: &[u8], heading_base: u8, growing: Option<usize>, builder: 
         }
     }
     blocks
+}
+
+fn code(fence: Fence, body: &[u8], blocks: &mut Blocks, builder: &mut Builder) {
+    open_block(Role::Code, blocks, builder);
+    if builder.limits.styles_per_node > 0
+        && let Some(language) = fence.language
+    {
+        builder.style(language.style());
+    }
+    builder.text(Run::Code, body);
+    close_block(blocks, builder);
 }
 
 fn fence_end(raw: &[u8]) -> bool {
@@ -322,9 +334,7 @@ fn line(input: &[u8], start: usize, end: usize, next: usize, base: u8, blocks: &
                 close_block(blocks, builder);
                 close_block(blocks, builder);
             } else {
-                open_block(Role::Code, blocks, builder);
-                builder.text(Run::Code, body);
-                close_block(blocks, builder);
+                code(fence, body, blocks, builder);
             }
             blocks.fence = None;
         }
@@ -353,10 +363,10 @@ fn line(input: &[u8], start: usize, end: usize, next: usize, base: u8, blocks: &
         close_lists(blocks, builder);
         return;
     }
-    if raw.starts_with(b"```") {
+    if let Some(info) = raw.strip_prefix(b"```") {
         close_paragraph(blocks, builder);
         close_lists(blocks, builder);
-        blocks.fence = Some(Fence { start, body: next });
+        blocks.fence = Some(Fence { start, body: next, language: Language::of_info(info) });
         return;
     }
     if let Some(count) = heading(raw) {

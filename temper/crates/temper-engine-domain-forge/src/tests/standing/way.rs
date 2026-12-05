@@ -7,6 +7,7 @@ use temper_engine_domain_forge_change::Freshness;
 pub(crate) fn policy() -> ChangeWay {
     ChangeWay {
         producer: None,
+        producer_recipe: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([]),
         rules: Box::new([]),
@@ -295,7 +296,7 @@ fn gating_decision(d: &mut Domain) -> change::Decision {
 
 fn report_review(d: &mut Domain, kind: change::Delegate, status: change::Status) {
     const CHILD: u64 = 52;
-    outputs(d, Event::Delegated { task: CHANGE, child: CHILD, kind, close_at: None });
+    outputs(d, Event::Delegated { task: CHANGE, child: CHILD, kind, close_at: None, recipe: None });
     outputs(
         d,
         Event::DelegateResult {

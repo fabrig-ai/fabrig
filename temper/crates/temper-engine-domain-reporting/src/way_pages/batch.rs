@@ -1,6 +1,7 @@
 //! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
 use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
+use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::engine::application::CharterBase;
 use skein_forge::api::Commit;
 use skein_lib::{List, Map, Set, bytes};
@@ -152,6 +153,7 @@ fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
         home: last.home,
         commit: last.commit,
         method: true,
+        delivery_hook: last.delivery_hook,
         files: Box::default(),
         observed: last.observed,
         refused: None,
@@ -281,7 +283,7 @@ fn collect(into: &mut List<Box<[u8]>>, faults: &List<Box<[u8]>>) -> u32 {
 }
 
 #[must_use]
-pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) -> WaysBatchAnswer {
+pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs, facts: &ProjectFacts) -> WaysBatchAnswer {
     let Judged { by_path, faults, omitted, past } = judge(forge, &composed);
     let Composed { revision, offer, .. } = composed;
     let deployment = forge.deployment_charters();
@@ -289,6 +291,7 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
     let defaults = method::read_ways_toml(&catalogue.bytes).ok();
     let files = forge::revision_files(&revision);
     let charters = forge::project_charters(files.as_slice());
+    let preview = project_ways::Preview { delivery_hook: revision.delivery_hook, facts: Some(facts) };
     let mut ways = List::uncapped();
     let mut readable = List::uncapped();
     for name in &offer {
@@ -311,7 +314,7 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
                 && row_faults.is_empty()
                 && !omitted.contains(path.as_ref())
             {
-                row = project_ways::way_row(&way, defaults, deployment.reviewer.as_ref(), &charters, inputs);
+                row = project_ways::way_row(&way, defaults, deployment.reviewer.as_ref(), &charters, inputs, preview);
             } else {
                 row.headline.clone_from(&way.headline);
                 row.line.clone_from(&way.line);
@@ -369,6 +372,7 @@ mod tests {
             home: skein_forge::api::Repository { forge: 1, repository: 1 },
             commit: None,
             method: false,
+            delivery_hook: false,
             files: Box::new([forge::DotTemperFile {
                 path: IMPLEMENTER.into(),
                 bytes: b"Kept words.".as_slice().into(),

@@ -14,7 +14,7 @@ fn two_parties_receive_their_own_me_over_http() {
         world.person(
             client,
             fixtures::sign_in_then(vec![Step::See {
-                find: Find::named(Role::Button, b"Project 1"),
+                find: Find::named(Role::Button, b"project-1"),
                 within: Duration::from_secs(1),
             }]),
         );

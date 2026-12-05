@@ -211,6 +211,7 @@ fn held_home(d: &mut Domain, files: Option<&[u8]>, read: bool) {
                     home: REPO,
                     commit: Some([1; 32]),
                     method: true,
+                    delivery_hook: false,
                     files,
                     observed: 1,
                     refused: None,

@@ -3236,6 +3236,7 @@ fn catching_up_translates_all_counts_and_its_end_on_both_documents() {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            landed_signoffs: None,
             attending: Box::new([]),
             attending_more: 0,
         };
@@ -3256,6 +3257,7 @@ fn changes_document_encodes_and_decodes() {
     let mut value = forge::ChangesView {
         catching_up: None,
         landed_default: Box::new([forge::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -3267,6 +3269,7 @@ fn changes_document_encodes_and_decodes() {
             default_branch: true,
         }]),
         landed_default_more: 2,
+        landed_signoffs: None,
         project: 7,
         landing: Box::from(b"main".as_slice()),
         more: 3,
@@ -3314,6 +3317,7 @@ fn changes_document_encodes_and_decodes() {
             ]),
         }]),
         landed: Box::new([forge::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -3892,11 +3896,13 @@ fn looked_and_status_translate_both_ways() {
         );
     }
 }
-#[test]
-fn the_worst_small_changes_document_fits_its_decision() {
+fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
     const REPOSITORY_BYTES: usize = 2048; // ChangesQueue.repository, the wire ceiling.
     let from = Some(forge::ChangeFrom { task: 1, title: Box::from([b'f'; 256]) });
-    let limits = crate::limits::stock();
+    let work = Some(forge::WorkLanding {
+        piece: forge::ChangeFrom { task: 2, title: Box::from([b'p'; 256]) },
+        inside: Some(forge::ChangeFrom { task: 3, title: Box::from([b'i'; 256]) }),
+    });
     let mut queues = List::with_capacity(32);
     // The view retains at most 32 queues; each train can have a live landing and a waiting change.
     for task in 0..limits.forge.changes.min(32) {
@@ -3949,6 +3955,7 @@ fn the_worst_small_changes_document_fits_its_decision() {
     for task in 0..limits.forge.changes_landed {
         landed
             .push(forge::ChangesLanded {
+                work: work.clone(),
                 goal: from.clone(),
                 chat: from.clone(),
                 milestone: from.clone(),
@@ -3961,10 +3968,23 @@ fn the_worst_small_changes_document_fits_its_decision() {
             })
             .unwrap();
     }
-    let document = forge::Document::Changes(forge::ChangesView {
+    let mut landed_default = List::with_capacity(limits.forge.changes_landed_default);
+    for task in 0..limits.forge.changes_landed_default {
+        let mut row = landed.get(0).expect("stock has all-branch rows").clone();
+        row.task = 1_000 + u64::from(task);
+        landed_default.push(row).unwrap();
+    }
+    let mut signoffs = List::with_capacity(limits.forge.changes_landed);
+    for row in &landed {
+        signoffs
+            .push(forge::ChangesSignOff { task: row.task, at: row.at, signed: Box::new([1; forge::SIGN_OFFS]) })
+            .unwrap();
+    }
+    forge::Document::Changes(forge::ChangesView {
         catching_up: None,
-        landed_default: landed.clone().into_boxed(),
+        landed_default: landed_default.into_boxed(),
         landed_default_more: 0,
+        landed_signoffs: Some(forge::ChangesSignOffHistory { rows: signoffs.into_boxed(), more: 0 }),
         project: 1,
         landing: repeated(b'b', limits.forge.name_bytes),
         queues: queues.into_boxed(),
@@ -3973,15 +3993,55 @@ fn the_worst_small_changes_document_fits_its_decision() {
         landed_more: 0,
         attending: Box::new([]),
         attending_more: 0,
-    });
+    })
+}
+
+#[test]
+fn the_worst_small_changes_document_fits_its_decision() {
+    let limits = crate::limits::stock();
+    let document = worst_changes_document(&limits);
     let bytes = document.owned_bytes();
     // This charges both the shared Document enum's inline storage and the owned rows.
-    assert_eq!(bytes, 204_312, "the stock's worst changes document's measured floor");
+    let bytes_per_landed = size_of::<forge::ChangesLanded>()
+        + 6 * forge::LOGGED_TITLE_BYTES
+        + forge::SIGN_OFFS * (size_of::<forge::ChangesSigned>() + 256);
+    let bytes_per_signoff = size_of::<forge::ChangesSignOff>() + forge::SIGN_OFFS * size_of::<u64>();
+    assert_eq!(
+        bytes,
+        204_312
+            + 2 * usize::try_from(limits.forge.changes_landed).unwrap()
+                * (size_of::<Option<forge::WorkLanding>>() + 2 * forge::LOGGED_TITLE_BYTES)
+            + usize::try_from(limits.forge.changes_landed_default - limits.forge.changes_landed).unwrap()
+                * bytes_per_landed
+            + usize::try_from(limits.forge.changes_landed).unwrap() * bytes_per_signoff
+    );
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
         limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)
     );
+    let jig = jig_protocol_config::stock();
+    let panel_bound = w::ChangesPanel::encoded_bound(&w::CEILINGS).unwrap();
+    assert!(panel_bound <= u64::from(jig.clients.wire.owned_record));
+    let bytes = family::document(document, &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    assert!(u64::try_from(bytes.len()).unwrap() <= panel_bound);
+    let record = jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes };
+    let got = temper_client_domain_forge::forge::changes::panel(
+        &record,
+        temper_client_domain_forge::forge::Limits { field_bytes: 256, checks: 8 },
+    )
+    .unwrap();
+    assert_eq!(got.landed.len(), limits.forge.changes_landed);
+    assert_eq!(got.landed_default.len(), limits.forge.changes_landed_default);
+    assert_eq!(got.landed_default.last().unwrap().task, 999 + u64::from(limits.forge.changes_landed_default));
+    for row in got.landed.iter().chain(&got.landed_default) {
+        let work = row.work.as_ref().expect("piece on both histories");
+        assert_eq!(work.piece.title.as_ref(), &[b'p'; 256]);
+        assert_eq!(work.inside.as_ref().unwrap().title.as_ref(), &[b'i'; 256]);
+    }
+    let history = got.landed_signoffs.unwrap();
+    assert_eq!(history.rows.len(), limits.forge.changes_landed);
+    assert_eq!(history.rows.last().unwrap().signed.as_slice(), &[1; forge::SIGN_OFFS]);
 }
 
 #[test]
@@ -5351,6 +5411,7 @@ fn landed_sign_offs_reach_the_clients_typed_changes_rows() {
         name: Some(b"Reviewer".as_slice().into()),
     };
     let row = forge::ChangesLanded {
+        work: None,
         goal: None,
         chat: None,
         milestone: None,
@@ -5371,6 +5432,7 @@ fn landed_sign_offs_reach_the_clients_typed_changes_rows() {
         landed_more: 0,
         landed_default: Box::new([row]),
         landed_default_more: 0,
+        landed_signoffs: None,
         attending: Box::new([]),
         attending_more: 0,
     });

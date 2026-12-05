@@ -147,6 +147,58 @@ fn an_unsupported_capability_names_its_field() {
     assert_failure(&world, Failure::Unsupported, code, b"temperature");
 }
 
+const SUMMARY_ERROR: &str = r#"{"error":{"message":"option not available","type":"invalid_request_error","param":"reasoning.summary","code":"unsupported_parameter"}}"#;
+
+fn summary_refusal(world: &World, provider: Provider) -> Option<bool> {
+    world.assert_once();
+    world.seen.iter().find_map(|event| match event {
+        client::Event::Failed { evidence, report, .. } => Some(client::is_summary_refusal(provider, *evidence, report)),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_client_error_with_the_exact_parameter_is_summary_refusal_evidence() {
+    for (status, document) in [
+        (400, SUMMARY_ERROR),
+        (499, r#"{"error":{"message":"unrelated prose","type":"invalid_request_error","param":"reasoning.summary"}}"#),
+    ] {
+        let source = response(status, "", document.as_bytes(), false);
+        let world = run_call(public_call(1), limits_for(Provider::OpenAi), source, 1);
+        assert_eq!(summary_refusal(&world, Provider::OpenAi), Some(true));
+        assert_eq!(summary_refusal(&world, Provider::Anthropic), Some(false));
+    }
+}
+
+#[test]
+fn other_http_errors_are_not_summary_refusal_evidence() {
+    for (status, document) in [
+        (399, SUMMARY_ERROR),
+        (500, SUMMARY_ERROR),
+        (400, r#"{"error":{"message":"reasoning.summary","code":"unsupported_parameter"}}"#),
+        (400, r#"{"error":{"message":"reasoning.summary","param":"reasoning.effort","code":"unsupported_parameter"}}"#),
+        (
+            400,
+            r#"{"error":{"message":"reasoning.summary","param":"reasoning.summary.more","code":"unsupported_parameter"}}"#,
+        ),
+        (400, r#"{"error":{"param":"reasoning.summary","code":"unsupported_parameter"}}"#),
+        (400, r#"{"error":{"param":"reasoning.summary""#),
+        (400, r#"{"message":"reasoning.summary","param":"reasoning.summary","code":"unsupported_parameter"}"#),
+    ] {
+        let source = response(status, "", document.as_bytes(), false);
+        let world = run_call(public_call(1), limits_for(Provider::OpenAi), source, 1);
+        assert_eq!(summary_refusal(&world, Provider::OpenAi), Some(false), "HTTP {status}: {document}");
+    }
+}
+
+#[test]
+fn the_same_parameter_in_sse_is_not_pre_stream_evidence() {
+    let document = r#"{"type":"error","message":"option not available","param":"reasoning.summary","code":"unsupported_parameter"}"#;
+    let source = response(200, "Content-Type: text/event-stream\r\n", &events(&[document]), false);
+    let world = run_call(public_call(1), limits_for(Provider::OpenAi), source, 1);
+    assert_eq!(summary_refusal(&world, Provider::OpenAi), Some(false));
+}
+
 #[test]
 fn overloaded_is_a_529_or_a_5xx_overloaded_error() {
     for (status, code, expected) in [

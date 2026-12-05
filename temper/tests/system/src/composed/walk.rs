@@ -81,7 +81,7 @@ impl World {
         forge.seed_repository(setup);
         forge.grant(&name, binding.user, api::Permission::Admin);
         forge.grant(&name, person, api::Permission::Read);
-        let empty = Script { cue: Box::default(), turns: Box::default() };
+        let empty = Script { pace: None, cue: Box::default(), turns: Box::default() };
         let mut world = Self::configured_case(seed, empty, true, config, limits, (forge, binding));
         world.party = signed_in_forge_party(request, party);
         world.repository_name = name;

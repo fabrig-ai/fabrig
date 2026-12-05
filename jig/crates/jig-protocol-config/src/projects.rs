@@ -145,6 +145,7 @@ pub(crate) fn projects(
     path: &Path,
     limits: &crate::Limits,
     configured: &[Model],
+    reserved: &[&str],
     problems: &mut Problems,
 ) -> Option<Projects> {
     let items = domain::items(document, at, limits.core.authority.projects, path, problems)?;
@@ -156,7 +157,7 @@ pub(crate) fn projects(
         let Some(mut object) = check::object(document, *at, &path, problems, "project") else { continue };
         let number = check::count(&mut object, document, b"number", &path, problems);
         let name_at = object.member(document, b"name");
-        let name = project_name(document, name_at, number, &path.member(b"name"), problems);
+        let name = project_name(document, name_at, number, &path.member(b"name"), reserved, problems);
         let policy = project_policy(&mut object, document, &path, limits, configured, problems);
         object.finish(document, &path, problems);
         if let Some(number) = number
@@ -182,16 +183,22 @@ pub(crate) fn projects(
         }
     }
     for (index, project) in projects.iter().enumerate() {
-        for previous in projects.iter().take(index) {
-            if jig_domain_core_vocabulary::people::same_name(&previous.name, &project.name) {
-                let index = u32::try_from(index).expect("bounded project index");
-                problems.push(name_paths.get(index).expect("one path per project").clone(), What::Unique);
-                break;
-            }
+        if duplicate_name(projects.as_slice(), index, &project.name) {
+            let index = u32::try_from(index).expect("bounded project index");
+            problems.push(name_paths.get(index).expect("one path per project").clone(), What::Unique);
         }
     }
     Some(Projects { values: projects.into_boxed(), policies: seed_policies.into_boxed() })
 }
+pub(crate) fn duplicate_name(projects: &[Project], index: usize, name: &str) -> bool {
+    for previous in projects.iter().take(index) {
+        if jig_domain_core_vocabulary::people::same_name(&previous.name, name) {
+            return true;
+        }
+    }
+    false
+}
+
 struct ProjectPolicy {
     value: authority::Policy,
     roles: Box<[PermissionRole]>,
@@ -244,28 +251,32 @@ fn project_name(
     at: Option<u32>,
     number: Option<u32>,
     path: &Path,
+    reserved: &[&str],
     problems: &mut Problems,
 ) -> Option<Box<str>> {
-    if let Some(at) = at {
+    let given;
+    let name = if let Some(at) = at {
         let token = document.token(at).expect("project member token");
         if token.kind != skein_json::document::Kind::String {
             problems.push(path.clone(), What::Kind);
             return None;
         }
         let bytes = document.text(token).expect("JSON string bytes");
-        let name = core::str::from_utf8(bytes).expect("JSON strings are UTF-8");
-        if jig_domain_core_vocabulary::people::name_rule(name).is_some() {
-            problems.push(path.clone(), What::Form);
-            return None;
-        }
-        return Some(Box::from(name));
+        core::str::from_utf8(bytes).expect("JSON strings are UTF-8")
+    } else {
+        let prefix = b"project-";
+        let digits = Decimal::of(u64::from(number?));
+        let mut writer = Writer::new(prefix.len().checked_add(digits.as_bytes().len()).expect("project number length"));
+        writer.put(prefix).expect("measured prefix");
+        writer.put(digits.as_bytes()).expect("measured number");
+        given = writer.finish();
+        core::str::from_utf8(&given).expect("ASCII project name")
+    };
+    if jig_domain_core_vocabulary::people::name_rule(name, reserved).is_some() {
+        problems.push(path.clone(), What::Form);
+        return None;
     }
-    let digits = Decimal::of(u64::from(number?));
-    let mut writer = Writer::new(8_usize.checked_add(digits.as_bytes().len()).expect("project number length"));
-    writer.put(b"Project ").expect("measured prefix");
-    writer.put(digits.as_bytes()).expect("measured number");
-    let bytes = writer.finish();
-    Some(Box::from(core::str::from_utf8(&bytes).expect("ASCII project name")))
+    Some(Box::from(name))
 }
 fn permissions(
     object: &mut read::Object,

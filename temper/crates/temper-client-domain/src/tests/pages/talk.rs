@@ -134,9 +134,10 @@ fn only_live_requesters_with_amend_can_rename_chats() {
 #[test]
 fn talk_address_roundtrips_and_rejects_malformed_tasks() {
     let address = Address::Talk { project: 3, task: 7 };
-    assert_eq!(crate::address::print(&address).as_ref(), b"/projects/3/talk/7");
-    assert_eq!(crate::address::parse(b"/projects/3/talk/7"), Place::Address(address));
-    assert_eq!(crate::address::parse(b"/projects/3/talk/x"), Place::Missing);
+    let Place::Named { name, page } = crate::address::parse(b"/Project-1/talk/7") else { panic!("named talk") };
+    assert_eq!(name.as_ref(), b"Project-1");
+    assert_eq!(page.at(3), address);
+    assert_eq!(crate::address::parse(b"/Project-1/talk/x"), Place::Missing);
 }
 
 #[test]
@@ -146,7 +147,7 @@ fn talk_reads_chat_now_and_findings_and_refreshes_now_one_at_a_time() {
     assert_eq!((talking(&root).project, talking(&root).task), (f::PROJECT, f::chat::TASK));
     let now_token = read(&out, now_read());
     assert_eq!(nows(&out), [now_token]);
-    read(&out, c::Read::Activity { task: f::chat::TASK, before: None });
+    read(&out, c::Read::Activity { task: f::chat::TASK, before: None, thinking: false });
     assert!(
         out.iter().any(|request| {
             if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Open { subject, .. } } } = request {
@@ -305,7 +306,7 @@ fn talking_facts_follow_the_reader_newest_opening_runs_budget_and_lowest_now() {
     assert_eq!(talking(&root).open(), expected.as_ref());
     assert_eq!(talking(&root).spend(), Some((22, 100)));
     assert_eq!((talking(&root).from(), talking(&root).cost()), (None, None));
-    let read = read(&out, c::Read::Activity { task: f::chat::TASK, before: None });
+    let read = read(&out, c::Read::Activity { task: f::chat::TASK, before: None, thinking: false });
     answer(
         &mut root,
         read,

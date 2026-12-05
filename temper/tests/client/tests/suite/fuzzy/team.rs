@@ -541,6 +541,7 @@ fn random_changes(rng: &mut Rng) -> Option<w::ChangesPanel> {
         }
         let at = if rng.chance(200) { WALL.as_nanos() + 1 } else { WALL.as_nanos() - rng.between(0, 9) * DAY };
         rows.push(w::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -563,6 +564,7 @@ fn random_changes(rng: &mut Rng) -> Option<w::ChangesPanel> {
         landed_more: 0,
         landed_default: rows,
         landed_default_more: u32::from(rng.chance(500)),
+        landed_signoffs: None,
         attending: List::with_capacity(0),
         attending_more: 0,
     })

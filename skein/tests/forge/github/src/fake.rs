@@ -119,6 +119,8 @@ impl World {
                     tree: Box::new([]),
                     labels: Box::new([]),
                     checks: a::Checks {
+                        sequence: None,
+                        head_pace: Box::new([]),
                         cues: Box::new([]),
                         contexts: Box::new([boxed(b"ci")]),
                         latency_min: Duration::from_secs(45),

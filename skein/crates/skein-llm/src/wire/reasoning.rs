@@ -83,8 +83,12 @@ pub(crate) fn append(previous: &[u8], item: &[u8], limits: &Limits) -> Result<Bo
     Ok(bytes)
 }
 
+pub(crate) fn share(limits: &Limits) -> u64 {
+    u64::from(limits.output_items).checked_mul(u64::from(limits.reasoning)).expect("u32 product fits u64")
+}
+
 pub(crate) fn charge(total: &mut u64, bytes: usize, limits: &Limits) -> Result<(), DecodeError> {
-    let share = u64::from(limits.output_items).checked_mul(u64::from(limits.reasoning)).expect("u32 product fits u64");
+    let share = share(limits);
     *total = total
         .checked_add(u64::try_from(bytes).expect("usize fits u64"))
         .ok_or(DecodeError::TooLarge { which: crate::Cap::Reasoning, bound: share })?;

@@ -39,6 +39,7 @@ mod open;
 mod opened;
 mod protection;
 mod public;
+mod queue_turn_ci;
 mod readiness;
 mod replay;
 mod restarts;

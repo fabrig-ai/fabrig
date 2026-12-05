@@ -24,9 +24,11 @@ use smith_transcript::{Record, v8 as smith};
 
 mod answer;
 mod brief;
+mod replay;
 mod summary;
+mod thinking;
 mod withhold;
-pub use withhold::{Private, WITHHELD, withhold};
+pub use withhold::{Private, WITHHELD, withhold, withhold_within};
 #[cfg(test)]
 mod tests;
 
@@ -60,12 +62,17 @@ pub enum Undecodable {
 
 /// Decodes a whole record; receiving bounds truncate without losing usage/spend.
 pub fn decode(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
-    Ok(translate(limits.turn, &decode_source(limits, bytes)?, true))
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, true, false))
 }
 
 /// Decode conversation blocks for an activity page, leaving system inspection to a whole-turn read.
 pub fn conversation(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
-    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false))
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false, false))
+}
+
+/// Decode activity conversation blocks with a best-effort display summary.
+pub fn conversation_with_thinking(limits: &Limits, bytes: &[u8]) -> Result<Turn, Undecodable> {
+    Ok(translate(limits.turn, &decode_source(limits, bytes)?, false, true))
 }
 
 fn decode_source(limits: &Limits, bytes: &[u8]) -> Result<smith::Turn, Undecodable> {
@@ -78,10 +85,28 @@ fn decode_source(limits: &Limits, bytes: &[u8]) -> Result<smith::Turn, Undecodab
     }
     let source = match smith_transcript::decode_archived(&limits.smith, bytes) {
         Ok(turn) => turn,
-        Err(problem) => return Err(classify(problem)),
+        Err(problem) => {
+            let why = classify(problem);
+            if why != Undecodable::TooLarge {
+                return Err(why);
+            }
+            // The physical source already fits. Retry a tighter Smith field
+            // allowance only with a shorter, ordinary copy.
+            let copy = replay::ordinary_turn(bytes, &limits.smith).ok_or(why)?;
+            match smith_transcript::decode_archived(&limits.smith, &copy) {
+                Ok(turn) => turn,
+                Err(problem) => return Err(classify(problem)),
+            }
+        }
     };
     summary::validate(&limits.smith, &source)?;
     Ok(source)
+}
+
+/// Return a shorter ordinary archive, if the physically admitted source has display lists.
+#[must_use]
+pub fn ordinary_archive(bytes: &[u8]) -> Option<Box<[u8]>> {
+    replay::ordinary_turn(bytes, &smith::CEILINGS)
 }
 
 /// Render one decoded turn as bounded UTF-8 lines for an agent's brief.
@@ -106,7 +131,7 @@ fn classify(problem: smith::Problem) -> Undecodable {
     }
 }
 
-fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool) -> Turn {
+fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool, thinking: bool) -> Turn {
     let mut budget = Budget { left: limits.text, cut: false };
     let supplied = whole && source.system.is_some();
     let system_fits = supplied && source.messages.len() < limits.messages;
@@ -131,6 +156,9 @@ fn translate(limits: TurnLimits, source: &smith::Turn, whole: bool) -> Turn {
         }
     }
     fill_supplied(source, &mut messages, &mut budget);
+    if thinking {
+        thinking::prepend(source, &mut messages, limits.blocks, budget.left);
+    }
     let usage = &source.usage;
     Turn {
         messages,
@@ -176,7 +204,11 @@ fn translate_block(source: &smith::Turn, block: &smith::Block, budget: &mut Budg
     match block {
         smith::Block::Text(_) | smith::Block::Refusal(_) => Block::Text(empty_text()),
         smith::Block::Opaque(opaque) => {
-            Block::Opaque { dialect: empty_text(), size: len_u64(opaque.bytes.as_ref().len()) }
+            let size = match replay::ordinary_envelope(&opaque.bytes) {
+                Some(copy) => copy.len(),
+                None => opaque.bytes.len(),
+            };
+            Block::Opaque { dialect: empty_text(), size: len_u64(size) }
         }
         smith::Block::Call(call) => Block::Call(Call {
             number: call_number(source, call.id.as_ref()),
@@ -211,6 +243,7 @@ fn fill_block(
     budget: &mut Budget,
 ) {
     match block {
+        Block::Thinking(_) => unreachable!("thinking is added after pricing the source blocks"),
         Block::Text(text) => {
             if price == Price::Texts {
                 match original {
@@ -349,7 +382,9 @@ fn fill_reply(
             if price == Price::Summaries {
                 match block {
                     Block::Result { summary, .. } => *summary = budget.text(b"accepted"),
-                    Block::Text(_) | Block::Opaque { .. } | Block::Call(_) => unreachable!("retained result block"),
+                    Block::Text(_) | Block::Thinking(_) | Block::Opaque { .. } | Block::Call(_) => {
+                        unreachable!("retained result block")
+                    }
                 }
             }
             true

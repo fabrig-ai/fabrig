@@ -3787,8 +3787,23 @@ pub fn changes_signed_to_record(value: &temper_engine_domain_forge::ChangesSigne
     }
 }
 
+#[must_use]
+pub fn work_landing_to_record(value: &temper_engine_domain_forge::WorkLanding) -> temper_client_protocol_wire::v1::WorkLanding {
+    let temper_engine_domain_forge::WorkLanding { piece: field_000000, inside: field_000001 } = value;
+    temper_client_protocol_wire::v1::WorkLanding {
+        piece: change_from_to_record(field_000000),
+        inside: match field_000001 {
+            Some(item) => {
+                let converted = change_from_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLanded) -> Result<temper_client_protocol_wire::v1::ChangesLanded, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesLanded { signed: field_000000, task: field_000001, title: field_000002, at: field_000003, commit: field_000004, default_branch: field_000005, goal: field_000006, chat: field_000007, milestone: field_000008 } = value;
+    let temper_engine_domain_forge::ChangesLanded { signed: field_000000, task: field_000001, title: field_000002, at: field_000003, commit: field_000004, default_branch: field_000005, goal: field_000006, chat: field_000007, milestone: field_000008, work: field_000009 } = value;
     Ok(temper_client_protocol_wire::v1::ChangesLanded {
         signed: {
             let source = field_000000;
@@ -3822,6 +3837,13 @@ pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLande
         milestone: match field_000008 {
             Some(item) => {
                 let converted = change_from_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        work: match field_000009 {
+            Some(item) => {
+                let converted = work_landing_to_record(item);
                 Some(converted)
             }
             None => None,
@@ -4026,8 +4048,43 @@ pub fn changes_attending_to_record(value: &temper_engine_domain_forge::ChangesAt
     }
 }
 
+pub fn changes_sign_off_to_record(value: &temper_engine_domain_forge::ChangesSignOff) -> Result<temper_client_protocol_wire::v1::ChangesSignOff, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::ChangesSignOff { task: field_000000, at: field_000001, signed: field_000002 } = value;
+    Ok(temper_client_protocol_wire::v1::ChangesSignOff {
+        task: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001),
+        signed: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_SIGN_OFF_SIGNED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
+}
+
+pub fn changes_sign_off_history_to_record(value: &temper_engine_domain_forge::ChangesSignOffHistory) -> Result<temper_client_protocol_wire::v1::ChangesSignOffHistory, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain_forge::ChangesSignOffHistory { rows: field_000000, more: field_000001 } = value;
+    Ok(temper_client_protocol_wire::v1::ChangesSignOffHistory {
+        rows: {
+            let source = field_000000;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::CHANGES_SIGN_OFF_HISTORY_ROWS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = changes_sign_off_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        more: *field_000001
+    })
+}
+
 pub fn changes_panel_to_record(value: &temper_engine_domain_forge::ChangesView) -> Result<temper_client_protocol_wire::v1::ChangesPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesView { project: field_000000, landing: field_000001, queues: field_000002, more: field_000003, landed: field_000004, landed_more: field_000005, landed_default: field_000006, landed_default_more: field_000007, catching_up: field_000008, attending: field_000009, attending_more: field_000010 } = value;
+    let temper_engine_domain_forge::ChangesView { project: field_000000, landing: field_000001, queues: field_000002, more: field_000003, landed: field_000004, landed_more: field_000005, landed_default: field_000006, landed_default_more: field_000007, catching_up: field_000008, attending: field_000009, attending_more: field_000010, landed_signoffs: field_000011 } = value;
     Ok(temper_client_protocol_wire::v1::ChangesPanel {
         project: *field_000000,
         landing: field_000001.clone(),
@@ -4081,7 +4138,14 @@ pub fn changes_panel_to_record(value: &temper_engine_domain_forge::ChangesView) 
             }
             translated
         },
-        attending_more: *field_000010
+        attending_more: *field_000010,
+        landed_signoffs: match field_000011 {
+            Some(item) => {
+                let converted = changes_sign_off_history_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

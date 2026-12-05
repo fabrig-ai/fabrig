@@ -105,8 +105,8 @@ pub fn reading_project_settings<F: Front<Test>>(world: &mut World<Test, F>) {
         vec![
             Step::See { find: Find::named(Role::Button, b"Sign in with Test"), within: WITHIN },
             Step::Press { find: Find::named(Role::Button, b"Sign in with Test") },
-            Step::See { find: Find::named(Role::Button, b"Project 1"), within: WITHIN },
-            Step::Press { find: Find::named(Role::Button, b"Project 1") },
+            Step::See { find: Find::named(Role::Button, b"project-1"), within: WITHIN },
+            Step::Press { find: Find::named(Role::Button, b"project-1") },
             Step::See { find: Find::named(Role::Tab, b"Settings"), within: WITHIN },
             Step::Press { find: Find::named(Role::Tab, b"Settings") },
             Step::See { find: Find::text(b"Period spend: 1000"), within: WITHIN },
@@ -161,7 +161,7 @@ pub fn reading_deployment<F: Front<Test>>(world: &mut World<Test, F>) {
     world.person(
         client,
         vec![
-            Step::Press { find: Find::named(Role::Button, b"Project 1") },
+            Step::Press { find: Find::named(Role::Button, b"project-1") },
             Step::See { find: Find::named(Role::Tab, b"Settings"), within: WITHIN },
         ],
     );

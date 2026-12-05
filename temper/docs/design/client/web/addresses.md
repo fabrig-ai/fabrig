@@ -10,21 +10,21 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | Page | Path |
   |---|---|
   | `Inbox { filter }` | `/needs`, and its filter's query |
-  | `Home { project }` | `/projects/<project>` |
+  | `Home { project }` | `/<project>` |
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
-  | `Changes { project }` | `/projects/<project>/changes` |
-  | `Waits { project, filter }` | `/projects/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
-  | `Work { project, filter }` | `/projects/<project>/work` |
-  | `Tasks` | `/projects/<project>/tasks` and `/projects/<project>/tasks/<task>`, with the list's picks and order in the query (`../pages/tasks.md`, 1) |
-  | `Settings { project }` | `/projects/<project>/settings` |
-  | `Repositories { project }` | `/projects/<project>/settings/repositories` |
-  | `Models { project }` | `/projects/<project>/settings/models` |
-  | `Builders { project }` | `/projects/<project>/settings/builders` |
-  | `Role { project, charter }` | `/projects/<project>/settings/roles/<charter>` |
-  | `Rule { project, kind, number }` | `/projects/<project>/settings/rules/<kind>/<number>` |
-  | `Ask { project }` | `/projects/<project>/ask` |
-  | `Goals { project, filter }` | `/projects/<project>/goals`, and its filter's query |
-  | `Team { project, role }` | `/projects/<project>/team`, and `?role=N` for `Some(N)` |
+  | `Changes { project }` | `/<project>/changes` |
+  | `Waits { project, filter }` | `/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
+  | `Work { project, filter }` | `/<project>/work` |
+  | `Tasks` | `/<project>/tasks` and `/<project>/tasks/<task>`, with the list's picks and order in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
+  | `Settings { project }` | `/<project>/settings` |
+  | `Repositories { project }` | `/<project>/settings/repositories` |
+  | `Models { project }` | `/<project>/settings/models` |
+  | `Builders { project }` | `/<project>/settings/builders` |
+  | `Role { project, charter }` | `/<project>/settings/roles/<charter>` |
+  | `Rule { project, kind, number }` | `/<project>/settings/rules/<kind>/<number>` |
+  | `Ask { project }` | `/<project>/ask` |
+  | `Goals { project, filter }` | `/<project>/goals`, and its filter's query |
+  | `Team { project, role }` | `/<project>/team`, and `?role=N` for `Some(N)` |
   | `Chats { filter }` | `/chats`, and its filter's query |
   | `NewChat` | `/chats/new`; a query, `?draft=1` among them, dropped |
   | `Accounts` | `/accounts` |
@@ -32,7 +32,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Limits` | `/deployment/limits` |
   | `Chat { task }` | `/chats/<task>` |
   | `Task { task }` | `/tasks/<task>` |
-  | `Adopt { project }` | `/projects/<project>/adopt` |
+  | `Adopt { project }` | `/<project>/adopt` |
   | `Welcome { step }` | `/welcome`, and its step's query |
   | `Forges` | `/forges` |
   | `ConnectForge { forge }` | `/forges/connect`, and its choice's query |
@@ -40,10 +40,44 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Authorize { query }` | `/oauth/authorize`, and the query as the address carried it, within jig's bound on an authorization's query (`../../protocol/openid-provider.md`, 3) |
   | `Approve { code }` | `/terminal`, and `?code=` the code as shown, `WDJB-MJHT` (`../pages/README.md`, *The approval page*) |
 
-  `<task>` and `<project>` are the task's and the project's numbers in
-  decimal. A later page's path comes with it, in this shape
-  (`/projects/<project>/board`). The
+  `<task>` is the task's number in decimal and `<project>` the
+  project's name, as `me` spells it (below). A later page's path comes
+  with it, in this shape (`/<project>/board`); a later page at a new
+  first segment adds its word to temper's reserved names (below). The
   public pages' paths, under `/public`, are `public.md`'s.
+- **A project's address is its name** (`../../draft/project-addresses.md`,
+  5): every page of a project is under its name, `/fabrig`,
+  `/fabrig/work`, `/fabrig/tasks/12`, never its number.
+  - *Read:* the codec reads a first segment no fixed page holds as a
+    name when it is in jig's shape of a project's name (jig's
+    `domain/model.md`, 6.1), its tail read as a project's page's, and
+    gives `Place::Named`, the name and the tail; a segment out of that
+    shape, or a tail no project's page has, is a path that is no page.
+    The codec reads nothing else: `Place::Named` is resolved by the
+    client once `me` is read, as the root is, the main empty and busy
+    until then (`../view.md`, 1). The name is looked up among `me`'s
+    projects as jig compares names, ASCII's case, the names being
+    ASCII: found, the page opens at that project's number and the
+    address is replaced with the printed one where it differs,
+    `/Fabrig/work` with `/fabrig/work`; not found, a project the person
+    is not in or a name a rename left behind, it is a path that is no
+    page (the user, 2026-12-05).
+  - *Printed:* the codec prints a project's page from the address and
+    `me`, at the name `me` holds for its number. A project `me` doesn't
+    list has no page shown (`../pages/home.md`, 1.1), so a page is never
+    printed by number: the browser's address, the links' hrefs and the
+    terminal client's link to the browser (`../tui/box-web.md`) all
+    print from the `me` the pages draw from.
+  - *Renamed:* `me` bringing a project's new name replaces the open
+    page's address with the new one, and the links' hrefs print it.
+  - *Not a project's:* jig refuses as a project's name each word temper
+    gives it as reserved (jig's `domain/model.md`, 6.1), the first
+    segments of temper's own addresses, so that `/home` is always All
+    projects' Home: the client's `needs`, `home`, `chats`, `tasks`,
+    `accounts`, `forges`, `deployment`, `welcome`, `terminal`, `told`,
+    `remembered`, `oauth` and `public`, and the server's routes `jig`,
+    `bundle`, `robots.txt`, `sw.js`, `manifest.webmanifest` and
+    `sign-in` (`serving.md`, 1).
 - **The root, `/`, opens Home,** never Needs you, whatever waits (the
   user's ask of 2026-11-18). It is no page's address: the codec reads `/`
   whose query sets no field of the inbox's filter (below) as
@@ -73,13 +107,13 @@ The browser's addresses and navigation are split from [the browser overview](REA
   address is replaced with the printed one. It reads numbers, not the
   person's projects: a project the person isn't in shows an empty
   inbox, which its unfiltered address undoes. The inbox's filter, the chats
-  list's (below), the open task on Tasks, the welcome's step,
+  list's (below), the open task and transcript mode on Tasks, the welcome's step,
   `ConnectForge`'s choice, `ConnectModel`'s way (below),
   `Approve`'s code (below) and
   `Authorize`'s query, kept as it came and never printed again, alone
   are in an address, and another page's query is dropped, `/chats/7?x=1`
   replaced with `/chats/7`.
-- **Work's one filter is All,** with no query: `/projects/<project>/work`
+- **Work's one filter is All,** with no query: `/<project>/work`
   is Work whole, and a query, `?show=drafts` among them, is dropped, the
   address replaced with the printed one (`../pages/work.md`, 1). Work's other
   filters are their pages' addresses, Goals' and Changes' (`../pages/README.md`,
@@ -91,7 +125,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   doesn't read as one of the page's, or a field of another name, is dropped,
   and the address replaced with the printed one. `/tasks/9?state=live` reads as
   `/tasks/9`. A filter chosen is a move (below).
-- **The goals' filter is its query,** as the chats list's: `/projects/<project>/goals`
+- **The goals' filter is its query,** as the chats list's: `/<project>/goals`
   is the list whole; `?state=needs` for "Needs you", `?state=live` for
   "Under way" and `?state=ended` for "Ended"; any other value reads as the
   list whole and prints without it. Choosing one is a move.
@@ -162,7 +196,9 @@ The browser's addresses and navigation are split from [the browser overview](REA
   the inbox's filter, a query the engine answers, reads its page anew.
 - **A path that is no page** opens Home as the root does, and the
   address is replaced with that Home's (draft-2's answer of 2026-11-18:
-  a broken path lands where the root does). The codec never prints a path under `/jig`,
+  a broken path lands where the root does). `/projects/<n>/…`, a
+  project's address before its name was, is one: nothing reads it (the
+  user, 2026-12-05). The codec never prints a path under `/jig`,
   `/bundle/`, `/test/` or `/forges/N/github/`, temper's routes for
   GitHub's steps (`../forge/served.md`, 1), nor `/robots.txt`.
 - **Moving** is skein's (skein's `ui/web/README.md`, section 7): a link pressed
@@ -181,7 +217,10 @@ The browser's addresses and navigation are split from [the browser overview](REA
 - **Tasks:** changing picks or order keeps the list's viewport. A task's
   own page is a new history entry, not an in-place selection. Back and
   Forward restore each entry's scroll. A new task page with a transcript
-  follows its end on opening (`../pages/tasks.md`, 3).
+  follows its end on opening (`../pages/tasks.md`, 3). Changing its
+  transcript mode replaces the entry and keeps its viewport and reads;
+  a canonical replacement during a history traversal still restores
+  the destination entry's scroll.
 - **A heading drawn after its page** (the answer of 2026-11-06 to the
   `ui-composer-focus` task `composer-focus`): a new entry whose level-1 heading
   isn't drawn yet, as a chat's isn't until its task is read, has the focus on the

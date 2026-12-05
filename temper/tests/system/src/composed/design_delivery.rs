@@ -16,7 +16,7 @@ fn delivery(passes: bool) -> World {
         call(b"deliver", br#"{"fields":{"title":"Design","body":"Write the goal design."}}"#),
         call(b"finish", &serde_json::to_vec(&serde_json::json!({"report":REPORT})).expect("report JSON")),
     ];
-    let script = Script { cue: b"You run one goal.".as_slice().into(), turns: turns.into() };
+    let script = Script { pace: None, cue: b"You run one goal.".as_slice().into(), turns: turns.into() };
     let mut world = World::configured_with(925, script, true, super::agreement::config);
     world.work_start.entry = Some(super::work_start::work(b"goal", b"Deliver the design", 300));
     world.lanes[0].process.held_query = Some(4);

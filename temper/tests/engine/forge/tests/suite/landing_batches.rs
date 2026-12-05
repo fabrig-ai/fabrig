@@ -432,6 +432,7 @@ fn every_exact_judgement_uses_its_members_prefix_branch_and_survives_restart() {
                 child: 71 + u64::from(member),
                 kind: change::Delegate::Gate { number: 9, head: prefix },
                 close_at: None,
+                recipe: None,
             });
             asked.push(member);
         }

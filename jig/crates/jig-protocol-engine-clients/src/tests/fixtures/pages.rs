@@ -177,6 +177,29 @@ pub fn private_transcript(projected: bool) -> Box<[u8]> {
     writer.finish()
 }
 
+pub const SUMMARY_MARKER: &[u8] = b"private from a previous turn";
+
+pub fn summary_turn(summary: bool, projected: bool) -> jig_domain_core_vocabulary::TurnRecord {
+    use smith_transcript::v8 as s;
+    let mut turn = smith_transcript::decode_archived(&s::CEILINGS, &private_transcript(projected)).unwrap();
+    let json: &[u8] = if summary {
+        br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher","summary":[{"type":"summary_text","text":"private from a previous turn\nwith an escaped \"quote\""}]}"#
+    } else {
+        br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher","summary":[]}"#
+    };
+    let mut envelope = skein_lib::Writer::new(json.len().checked_add(7).unwrap());
+    envelope.put(&[0, 1, 3]).unwrap();
+    envelope.put(&u32::try_from(json.len()).unwrap().to_be_bytes()).unwrap();
+    envelope.put(json).unwrap();
+    let message = turn.messages.get_mut(0).unwrap();
+    let [call] = message.blocks.as_slice() else { panic!("one ordinary call") };
+    message.blocks = List::from_boxed(Box::new([
+        s::Block::Opaque(s::Opaque { dialect: 3, bytes: envelope.finish() }),
+        call.clone(),
+    ]));
+    turn_record(31, 37, 19, Some(0), 23, &turn.encode(&s::CEILINGS).unwrap())
+}
+
 pub fn private() -> crate::Private {
     crate::Private {
         title: Box::from(b"Preferences".as_slice()),

@@ -22,7 +22,7 @@ fn adopting() -> Host {
             event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(frame))),
         },
     });
-    host.went(&print(&Address::Adopt { project: temper_client_view_kit::PROJECT }));
+    host.went(b"/Shop/adopt");
     host.requests();
     host
 }

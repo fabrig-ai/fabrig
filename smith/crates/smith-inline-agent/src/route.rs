@@ -29,9 +29,13 @@ pub(crate) fn route(agent: &mut Domain, env: &Env<Limits>, id: Id<Slot>, out: &m
                 }
             }
             smith::Request::Part { .. } => unreachable!("inline starts ask for no parts"),
-            smith::Request::Turn { host_run, number, spent, read, turn, opens_window, position: _ } => {
+            smith::Request::Turn { host_run, number, spent, read, mut turn, opens_window, position: _, display } => {
                 assert_eq!(slot.logical_run, host_run, "root output preserves its scoped identity and single right");
                 slot.inbox.fence(read);
+                if let Some(mut display) = display {
+                    // The root counted both forms inside the existing typed handoff cap.
+                    let _exchanged = display.exchange(&mut turn);
+                }
                 let body = host::TurnValue::new(turn, u64::MAX).expect("root concrete turns have checked ownership");
                 assert!(
                     slot.turns.insert(number).expect("root respects the acknowledgement window"),

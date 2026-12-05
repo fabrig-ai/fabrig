@@ -98,7 +98,7 @@ fn write(path: &Path, bytes: &str) -> Result<(), Refusal> {
     }
 }
 fn draw(kind: DrawingKind, data: &[u8], width: u16, height: u16, scene: &mut Scene) -> bool {
-    temper_client_view::paths::draw(kind, data, width, height, scene)
+    temper_client_view::paths::draw_any(kind, data, width, height, scene)
 }
 
 /// The same browser view construction used by pages and semantic tests.
@@ -209,13 +209,15 @@ fn page_with(
     let mut ops = Vec::new();
     page.apply(&collected, &mut ops);
     for node in view.tree().nodes() {
-        if node.drawing.as_ref().is_some_and(|drawing| drawing.kind == temper_client_view::paths::KIND) {
+        if node.drawing.as_ref().is_some_and(|drawing| drawing.kind == temper_client_view::paths::KIND)
+            || node.styles.as_slice().contains(&temper_client_view::look::WAY_RAIL_FIGURE)
+        {
             page.resized(node.id, 720, 0, &mut ops);
         }
     }
     let links = page.links().to_vec();
     for node in links {
-        if let Some(href) = temper_client_view::href(&mut view, node) {
+        if let Some(href) = temper_client_view::href(&mut view, node, root.pages().me(root.client())) {
             page.set_href(node, &href, &mut ops);
         }
     }
@@ -231,6 +233,26 @@ fn page_with(
     }
     let title = escape(&skein_ui_web::title::text(&heading(view.tree()), b"temper"));
     let mut html = page.html().replacen("<div", "<div id=\"app\"", 1).replace("<dialog ", "<dialog open ");
+    let open_stop = match sample.name {
+        "how-card" => Some(b"review".as_slice()),
+        "how-rules-card" => Some(b"you (if protocol core)".as_slice()),
+        _ => None,
+    };
+    if let Some(name) = open_stop {
+        // Gallery pages have no browser host. Open the stop's native disclosure for this print.
+        let stop = view
+            .tree()
+            .nodes()
+            .iter()
+            .find(|node| {
+                node.styles.as_slice().contains(&temper_client_view::look::WAY_RAIL_DISCLOSURE)
+                    && node.name.as_deref() == Some(name)
+            })
+            .expect("gallery card disclosure");
+        let closed = format!("<details data-node=\"{}\"", stop.id.0);
+        let opened = format!("<details open data-node=\"{}\"", stop.id.0);
+        html = html.replacen(&closed, &opened, 1);
+    }
     let mut has_narrow = false;
     for node in view.tree().nodes() {
         let Some(drawing) = node.drawing.as_ref().filter(|drawing| drawing.kind == temper_client_view::paths::KIND)
@@ -288,6 +310,13 @@ fn page_with(
             "@media (max-width: 760px) { #app .temper-ways-path[data-drawn] > svg:not([data-gallery-narrow]) { display: none; } }\n",
             "@media (min-width: 761px) { #app .temper-ways-path[data-drawn] > svg[data-gallery-narrow] { display: none; } }\n",
             "</style>",
+        ));
+    }
+    if open_stop.is_some() {
+        styles.push_str(concat!(
+            "<style>#app .temper-way-rail-figure > .temper-way-rail-stops:has(details[open]) { ",
+            "position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; } ",
+            "#app .temper-way-rail-stops:has(details[open]) > li:not(:has(details[open])) { display: none; }</style>"
         ));
     }
     let html = format!(

@@ -85,9 +85,27 @@ fn opened() -> Event {
     ] {
         served.push(w::Served { owner, first: version, last: version }).unwrap();
     }
+    let project = w::MeProject {
+        left_out: 0,
+        project: f::PROJECT,
+        name: jig_client_test_records::wire_text(b"Project-1"),
+        role: w::HeldRole::Owner,
+        pool: None,
+        templates: Box::default(),
+        creating: None,
+        models: List::with_capacity(0),
+        defaults: List::with_capacity(0),
+        public: None,
+        members: 0,
+    };
+    let encoded = project.encode(&w::CEILINGS).expect("encode project");
+    let length = u32::try_from(encoded.len()).expect("bounded project record");
+    let projects = skein_lib::bytes::concat(&[&length.to_be_bytes(), &encoded]);
+    let mut me = jig_client_test_records::frame_record();
+    me.projects = projects;
     let hello = jig_client_test_records::opened_with_layouts(
         w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) },
-        jig_client_test_records::frame_record(),
+        me,
         &[jig_client_test_records::family_layout(
             temper_client_protocol_wire::FORGE,
             temper_client_protocol_wire::CLIENT_LAYOUT,
@@ -104,8 +122,8 @@ fn opened() -> Event {
 fn the_hello_marks_the_previous_forge_layout_not_served() {
     use temper_client_protocol_wire::{CLIENT_VERSION, FORGE};
     const PREVIOUS_LAYOUT: [u8; 32] = [
-        0x32, 0xaa, 0x2a, 0x02, 0x4d, 0x4f, 0x94, 0x6c, 0xda, 0x95, 0xb0, 0x96, 0x0d, 0x7d, 0x9b, 0xfd, 0xd6, 0xbd,
-        0x7b, 0x76, 0x37, 0x06, 0x3d, 0x0e, 0x37, 0x5d, 0x22, 0x2e, 0x75, 0x23, 0x35, 0x90,
+        0x90, 0x72, 0xad, 0x64, 0x7d, 0x12, 0xe5, 0xd5, 0x5a, 0x64, 0xea, 0x17, 0x52, 0x87, 0x46, 0x94, 0xa0, 0x9e,
+        0xb8, 0x7e, 0xcf, 0x50, 0x17, 0xbb, 0xb8, 0xfa, 0x26, 0x75, 0x7e, 0xc6, 0xa1, 0x01,
     ];
     const OWNERS: &[jig_client::Spoken] =
         &[jig_client::Spoken { family: FORGE, version: CLIENT_VERSION, layout: PREVIOUS_LAYOUT }];

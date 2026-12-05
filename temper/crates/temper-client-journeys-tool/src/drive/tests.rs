@@ -385,7 +385,8 @@ fn startup_orders_sign_ins_and_confines_programs() {
         let text = format!("{program:?}");
         assert!(!text.contains("cargo") && !text.contains("scripts/bundle.sh"));
     }
-    let browser = skein_browser::command::command(b"/browser/chromium", b"/scratch/session/browser", false, false);
+    let browser =
+        skein_browser::command::command(b"/browser/chromium", b"/scratch/session/browser", false, false, false);
     assert!(browser.args.iter().any(|a| a.as_ref() == b"--user-data-dir=/scratch/session/browser"));
 }
 #[test]
@@ -411,7 +412,7 @@ fn browser_and_ctl_lines_answer_their_effects() {
     );
     assert_eq!(answer(&step(&mut m, Event::Found(Some(NodeId(9))))).print(), "ok\n");
     assert!(
-        matches!(line(&mut m, r#"web reload "/projects/1?tab=home""#).as_slice(), [Action::Open(url)] if url.as_ref() == b"http://127.0.0.1:9/projects/1?tab=home")
+        matches!(line(&mut m, r#"web reload "/Hello?tab=home""#).as_slice(), [Action::Open(url)] if url.as_ref() == b"http://127.0.0.1:9/Hello?tab=home")
     );
     step(&mut m, Event::FaceDone(Ok(())));
     step(&mut m, Event::Found(Some(NodeId(1))));

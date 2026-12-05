@@ -368,6 +368,7 @@ fn waits_pages_keep_their_first_wall_and_reject_a_foreign_cursor() {
                         phase: None,
                         executor: None,
                         tracked: None,
+                        work_roots: false,
                         order: documents::QueryOrder::Number,
                         parts: List::with_capacity(0),
                     },

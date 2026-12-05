@@ -132,6 +132,7 @@ mod fabrig_ways;
 mod gallery;
 mod owner_ask;
 mod person_links;
+mod restored_starts;
 #[path = "roots_tools.rs"]
 mod roots_tools;
 mod rules_by_path;
@@ -2288,6 +2289,7 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
     let [procedure] = repairs.as_slice() else { panic!("one deployment repair: {repairs:?}") };
     assert_eq!(procedure.spec.words.as_ref(), b"Repair landing branch CI");
     assert_eq!(live_task(&world, repair.task).requester, tasks::Party::Task(procedure.number));
+    assert_eq!(procedure.work, 0, "deployment repair belongs to no way");
     let repair_task = procedure.number;
     // No agent call intervenes: the deployment creates the repair on discovering red CI.
     let repair_branch = repair.workspace.repositories[0].push.as_ref().expect("repair branch").clone();
@@ -2421,6 +2423,14 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
         });
         assert!(words.windows(32).any(|word| word == &id.as_bytes()[..32]), "result names merge");
     }
+    let key = Key::Forge(forge_top::Key::LandingLog { repository: forge_world::REPO });
+    let log = world.store.rows.get(&key).expect("landing log");
+    let Record::Forge { row } = log else { panic!("forge record") };
+    let forge_top::Stored::LandingLog(log) = row.as_ref() else { panic!("landing log") };
+    let main = log.recent_main.as_ref().expect("main capture");
+    let row = main.changes.iter().find(|row| row.task == repair_task).expect("repair's main landing");
+    assert_eq!(row.title, repair_row.title);
+    assert_eq!(row.work, None);
     world.close();
 }
 
@@ -2694,6 +2704,8 @@ fn an_asking_or_readless_charter_gets_no_workspace_and_every_family_keeps_the_ho
                 protection: None,
                 hooked: false,
                 checks: raw::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,
@@ -2772,6 +2784,8 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
             tree: Box::new([]),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

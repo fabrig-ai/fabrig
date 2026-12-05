@@ -16,6 +16,7 @@ fn query() -> TaskQuery {
         phase: Some(PhaseClass::Ended),
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Ended,
     }
 }

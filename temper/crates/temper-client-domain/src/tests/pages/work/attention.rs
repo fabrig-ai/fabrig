@@ -46,8 +46,15 @@ fn reds(owed: u32) -> w::Attention {
 
 fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::goals::line(task, wall(NOW));
-    let record =
-        w::GoalPart { attention, report: None, milestone: None, own_branch: false, closing: w::GoalClosing::None };
+    let record = w::GoalPart {
+        attention,
+        report: None,
+        milestone: None,
+        own_branch: false,
+        closing: w::GoalClosing::None,
+        reds_owed: 0,
+        live_tasks: None,
+    };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("goal part"))]);
     line
 }
@@ -55,7 +62,7 @@ fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
 fn chat_row(attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::chats::chat_line();
     line.chip.task = CHAT;
-    let record = w::ChangePart { attention };
+    let record = w::ChangePart { attention, goal_branch_landing: None, recipe: None };
     line.parts = list(&[
         super::super::chats::document_part(Some(b"Draft")),
         part(record.encode(&w::CEILINGS).expect("change part")),
@@ -87,6 +94,7 @@ fn milestone_row(task: u64, goals: &[c::TaskLine], attention: Option<w::Attentio
         more: 0,
         attention,
         live_goals: None,
+        waiting_goals: None,
     };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("milestone part"))]);
     line
@@ -134,7 +142,7 @@ fn placed(fixture: &Fixture) -> work::Work {
 
 #[test]
 fn work_joins_parts_and_each_routed_need_once() {
-    let mut fixture = Fixture::open(true);
+    let mut fixture = Fixture::at(true, crate::Address::Home { project: f::PROJECT });
     fixture.lists_answering_needs(false);
     fixture.panel();
     fixture.live(fixture.goals, &[goal_row(HELD_GOAL, Some(held(HELD_GOAL, SECOND))), goal_row(WAITING_GOAL, None)]);
@@ -169,12 +177,10 @@ fn work_joins_parts_and_each_routed_need_once() {
         ]
     );
 
-    // Home keeps Work's inputs. Its tile sees the same need before the part's hold.
-    crate::tests::pages::welcome::event(
-        &mut fixture.root,
-        crate::Event::Went { place: crate::Place::Address(crate::Address::Home { project: f::PROJECT }) },
-    );
-    tile_attention(&fixture, work.in_flight.len(), 4, 1);
+    fill_way_roots(&mut fixture);
+    // Home and Work use the same routed needs and WorkParts, excluding the conversation.
+    let total = work.in_flight.len().checked_sub(1).expect("the legacy conversation is not a way root");
+    tile_attention(&fixture, total, 4, 0);
 
     // Only the needs watch changes: the hold is still there when the need clears.
     waiting(&mut fixture, false);
@@ -182,20 +188,76 @@ fn work_joins_parts_and_each_routed_need_once() {
     let goals = matching_cards(&work, Item::Goal(HELD_GOAL));
     let goal = goals.get(0).expect("the held goal");
     assert_eq!(goal.attention, Some(Attention::Part(held(HELD_GOAL, SECOND))));
-    tile_attention(&fixture, work.in_flight.len(), 3, 2);
+    tile_attention(&fixture, total, 3, 1);
+    let flight = work::flight(&fixture.root, f::PROJECT).expect("Work flight");
+    assert!(flight.usable);
+    let mut held = None;
+    for piece in &flight.pieces {
+        assert_ne!(piece.task, CHAT);
+        if piece.task == HELD_GOAL {
+            held = Some(piece.state);
+        }
+    }
+    assert_eq!(held, Some(work::WorkState::Stuck));
+}
+
+fn fill_way_roots(fixture: &mut Fixture) {
+    let ways = documents::offered_ways(f::PROJECT, &[b"goal", b"gather", b"change"]);
+    fixture.up(Up::FamilyDelivered {
+        watch: fixture.ways.expect("ways"),
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::ways_panel(&ways),
+        },
+        digest: [0; 32],
+    });
+    let mut rows = List::uncapped();
+    for (task, way, attention, reds_owed) in [
+        (HELD_GOAL, b"goal".as_slice(), Some(held(HELD_GOAL, SECOND)), 0),
+        (WAITING_GOAL, b"goal", None, 0),
+        (REPAIRING_MILESTONE, b"gather", Some(repairing()), 0),
+        (RED_MILESTONE, b"gather", None, 1),
+        (APPROVAL, b"change", None, 0),
+        (QUIET_CHANGE, b"change", None, 0),
+    ] {
+        let mut row = goal_row(task, None);
+        documents::way_root(&mut row, way);
+        row.parts = list(&[part(
+            w::WorkPart {
+                attention,
+                reds_owed,
+                source_chat: None,
+                closing: w::GoalClosing::None,
+                live_tasks: None,
+                waiting_tasks: 0,
+            }
+            .encode(&w::CEILINGS)
+            .expect("Work part"),
+        )]);
+        rows.push(row).unwrap();
+    }
+    rows.push(chat_row(Some(forge_held(FIRST)))).unwrap();
+    fixture.live(fixture.roots.expect("Work roots"), rows.as_slice());
 }
 
 fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
-    use crate::pages::home::{
-        Status,
-        dashboard::{WorkState, facts},
-    };
-    let tile = facts(&fixture.root, f::PROJECT, &Status::Unknown, wall(NOW)).work.unwrap().unwrap();
+    use crate::pages::home::dashboard::{WorkState, facts};
+    let tile = facts(&fixture.root, f::PROJECT, None).work.unwrap().unwrap();
     assert_eq!(tile.count, total);
     let needs_row = tile.rows.get(0).expect("needs you first");
-    let stuck_row = tile.rows.get(1).expect("stuck second");
     assert_eq!((needs_row.state, needs_row.count), (WorkState::NeedsYou, needs));
-    assert_eq!((stuck_row.state, stuck_row.count), (WorkState::Stuck, stuck));
+    let next = tile.rows.get(1).expect("the next attention row");
+    if stuck == 0 {
+        assert_eq!((next.state, next.count), (WorkState::Repairing, 1));
+        for row in &tile.rows {
+            if row.state == WorkState::Stuck {
+                assert_eq!(row.count, 0);
+            }
+        }
+    } else {
+        assert_eq!((next.state, next.count), (WorkState::Stuck, stuck));
+    }
 }
 
 const ONE_QUESTION: u32 = 1;
@@ -366,6 +428,9 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
     const NEWER_START: u64 = 29;
     const EARLIER_WAIT: u64 = 30;
     const LATER_WAIT: u64 = 31;
+    const INDEPENDENT_REDS: u64 = 32;
+    const ENDED_REDS: u64 = 33;
+    const OWED: u32 = 1; // One uncleared finding on each named piece.
     let mut facts = facts(
         &[
             goal(FIRST_HELD, true),
@@ -375,6 +440,8 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
             goal(NEWER_FAILURE, true),
             goal(OLDER_START, true),
             goal(NEWER_START, true),
+            goal(INDEPENDENT_REDS, true),
+            goal(ENDED_REDS, false),
         ],
         &[queued(LATER_WAIT, 1, Belongs::Nothing), queued(EARLIER_WAIT, 2, Belongs::Nothing)],
         &[],
@@ -392,6 +459,9 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
         (REPAIRING_MILESTONE, repairing()),
         (REDS, reds(1)),
     ]);
+    for task in [FIRST_HELD, INDEPENDENT_REDS, ENDED_REDS] {
+        facts.reds_owed.push((task, OWED)).unwrap();
+    }
     facts.needs = list(&[
         Need { tasks: list(&[LATER_WAIT]), question: false, at: wall(SECOND) },
         Need { tasks: list(&[EARLIER_WAIT]), question: true, at: wall(FIRST) },
@@ -407,6 +477,7 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
             Item::Goal(OLDER_FAILURE),
             Item::Goal(NEWER_FAILURE),
             Item::Milestone(REPAIRING_MILESTONE),
+            Item::Goal(INDEPENDENT_REDS),
             Item::Milestone(REDS),
             Item::Goal(NEWER_START),
             Item::Goal(OLDER_START),
@@ -468,6 +539,7 @@ fn attending_changes_of_listed_goals_and_chats_add_no_card() {
     let (mut fixture, mut panel) = settled();
     let goal_change = panel.landed.get(0).unwrap().clone();
     let chat_change = w::ChangesLanded {
+        work: None,
         task: CHAT_CHANGE,
         goal: None,
         chat: Some(w::ChangeFrom { task: CHAT, title: b"Chat".as_slice().into() }),
@@ -532,18 +604,26 @@ fn busy_parts_keep_each_cards_last_decoded_attention() {
 }
 
 #[test]
-fn decoded_close_attention_has_the_repairing_rank() {
+fn decoded_attention_repairs_share_the_repairing_rank_without_age() {
+    use crate::pages::attention::order;
     const GOAL: u64 = 74;
     let mut fixture = Fixture::open(false);
     fixture.lists();
     fixture.panel();
-    for current in [true, false] {
-        let close = temper_fixtures::client_documents::close_attention(current);
+    let close_attention = temper_fixtures::client_documents::close_attention;
+    for repair in [
+        close_attention(true),
+        close_attention(false),
+        w::Attention::ForgeHeldRepairing(w::AttentionForgeHeld {
+            since: wall(FIRST).as_nanos(),
+            hold: w::Hold::Failed,
+        }),
+    ] {
         fixture.live(
             fixture.goals,
             &[
                 goal_row(RED_GOAL, Some(reds(1))),
-                goal_row(GOAL, Some(close.clone())),
+                goal_row(GOAL, Some(repair.clone())),
                 goal_row(HELD_GOAL, Some(held(HELD_GOAL, FIRST))),
             ],
         );
@@ -558,9 +638,11 @@ fn decoded_close_attention_has_the_repairing_rank() {
             goals.as_slice(),
             [
                 (HELD_GOAL, Some(Attention::Part(held(HELD_GOAL, FIRST)))),
-                (GOAL, Some(Attention::Part(close))),
+                (GOAL, Some(Attention::Part(repair))),
                 (RED_GOAL, Some(Attention::Part(reds(1)))),
             ]
         );
+        let (_, attention) = goals.get(1).expect("repairing goal");
+        assert_eq!(order(attention.as_ref()), order(Some(&Attention::Part(repairing()))));
     }
 }

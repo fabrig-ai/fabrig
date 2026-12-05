@@ -173,6 +173,7 @@ pub fn scripts(readme: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
     let (original, changed) = readme_text(readme, EDIT);
     Box::new([
         Script {
+            pace: None,
             cue: [b"## Task\n\n".as_slice(), CODING_WORDS.as_bytes()].concat().into(),
             turns: Box::new([
                 call(b"read", json!({"path":"README.md"})),
@@ -180,7 +181,7 @@ pub fn scripts(readme: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
                 call(b"finish", change_result()),
             ]),
         },
-        Script { cue: REVIEW_WORDS.as_bytes().into(), turns: Box::new([call(b"finish", verdict())]) },
+        Script { pace: None, cue: REVIEW_WORDS.as_bytes().into(), turns: Box::new([call(b"finish", verdict())]) },
     ])
 }
 

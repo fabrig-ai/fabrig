@@ -20,7 +20,7 @@ fn started() -> Service {
     parsed.engine.projects = Box::new([
         first,
         jig_protocol_config::Project {
-            name: Box::from("Project 2"),
+            name: Box::from("project-2"),
             number: 2,
             roles,
             policy,

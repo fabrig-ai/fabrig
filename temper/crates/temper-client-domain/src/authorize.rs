@@ -51,7 +51,12 @@ pub(crate) fn went(root: &mut Domain, place: &Place) {
         Place::AuthorizeMalformed => {
             Some(Authorization { query: Box::from([]), state: State::Refused(AuthorizeWhy::Malformed) })
         }
-        Place::Approve { .. } | Place::Address(_) | Place::Root | Place::Missing | Place::Public(_) => None,
+        Place::Approve { .. }
+        | Place::Address(_)
+        | Place::Named { .. }
+        | Place::Root
+        | Place::Missing
+        | Place::Public(_) => None,
     };
     changed(root);
 }

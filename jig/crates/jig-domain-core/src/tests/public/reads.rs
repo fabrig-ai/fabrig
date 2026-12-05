@@ -172,7 +172,7 @@ fn a_board_and_a_card_are_projected_from_the_index_alone() {
     };
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
-        name: Box::from("Project 1"),
+        name: Box::from("project-1"),
         live: Box::new([
             PublicGoal { line: line(6, None, Some(1), 0), tree: Box::new([]), folded: 0 },
             PublicGoal {
@@ -291,7 +291,7 @@ fn projects_lists_the_public_projects_alone() {
         document(
             PublicDocument::Projects(PublicProjects {
                 projects: Box::new([
-                    PublicProject { project: 1, name: Box::from("Project 1") },
+                    PublicProject { project: 1, name: Box::from("project-1") },
                     PublicProject { project: 3, name: Box::from("Third") },
                     PublicProject { project: 4, name: Box::from("Fourth") },
                 ]),
@@ -403,7 +403,7 @@ fn a_public_read_commits_and_marks_nothing() {
     let token = wait(start(&mut core, &limits, 92, read(2, None)));
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
-        name: Box::from("Project 1"),
+        name: Box::from("project-1"),
         live: Box::new([]),
         live_folded: 0,
         ended: Box::new([]),

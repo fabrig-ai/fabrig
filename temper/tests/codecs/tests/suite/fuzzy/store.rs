@@ -596,6 +596,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::LandingLog(forge::LandingLog {
+        recent_main: None,
         repository,
         landings: Box::new([forge::LoggedLanding {
             checks: None,
@@ -604,6 +605,7 @@ fn verification_row(
             branch: temper_codecs_world::drawn(rng, LIMITS.name_bytes).into_boxed_slice(),
             at: skein_lib::Wall::from_nanos(rng.next_u64()),
             changes: Box::new([forge::LoggedChange {
+                work: None,
                 fixes: (0..rng.below(9)).map(|_| u32::try_from(rng.below(4_294_967_296)).expect("u32 draw")).collect(),
                 goal: None,
                 milestone: None,
@@ -619,6 +621,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::ChangeCold(Box::new(forge::ChangeCold {
+        work: None,
         person: if rng.below(2) == 0 { None } else { Some(rng.next_u64()) },
         goal_title: optional_goal_words(rng),
         draft: optional_goal_words(rng),
@@ -668,6 +671,7 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
     };
     Some(Box::new(ChangeWay {
         producer: None,
+        producer_recipe: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([WayGate {
             name: b"review".as_slice().into(),

@@ -53,7 +53,7 @@ pub(super) fn confirm(pages: &mut Pages, client: &Client, out: &mut Queue<Reques
         request: jig_client::Ask::Jig(Box::new(ask)),
     }));
 }
-pub(super) fn told(pages: &mut Pages, told: &Told, out: &mut Queue<Request>) -> bool {
+pub(super) fn told(pages: &mut Pages, told: &Told) -> bool {
     let Some(open) = &mut pages.deleting else { return false };
     match told {
         Told::Pending { key } if open.sent == Some(*key) => true,
@@ -65,7 +65,7 @@ pub(super) fn told(pages: &mut Pages, told: &Told, out: &mut Queue<Request>) -> 
                 && *project == open.project
             {
                 pages.deleting = None;
-                out.push(Request::Show { address: crate::Address::AllHome });
+                // The departure follows the membership update, in either order of the answer and `me`.
             } else {
                 open.failed = Some(outcome.clone());
             }

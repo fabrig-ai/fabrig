@@ -1,13 +1,14 @@
 //! A bounded LLM component over skein's connection pool.
 //! It keeps endpoint names, the last charter's account-to-endpoint bindings,
-//! two grant generations per account, and a context
-//! for each accepted call, plus one exact request awaiting its prompt record.
-//! It never knows retry policy, host credentials, or
-//! provider wire grammar. `from_domain`, `from_below`, `fire` and `reclaim`
-//! route one bounded pass; `close` ends the owner's retained connection pool.
+//! two grant generations per account, and a context for each accepted call.
+//! It holds one exact request awaiting its prompt record and tracks Responses
+//! summary refusals. It never knows session retry policy, host credential
+//! acquisition, or provider wire grammar. `from_domain`, `from_below`, `fire`
+//! and `reclaim` route one bounded pass; `close` ends the retained pool.
 //! Accepted calls have one typed terminal.
 //! Contract: protocol/llm.md, sections 1, 6 to 10.
 
+use alloc::boxed::Box;
 use core::fmt;
 
 use skein_io::{Event as IoEvent, Request as IoRequest};
@@ -56,14 +57,86 @@ struct Active {
     provider: skein_llm::Provider,
     observation: Option<crate::Observation>,
     deltas: crate::Deltas,
+    asking: Option<Asking>,
 }
 
-// One translated request waits while its owner encodes the observed new part.
-// The credential stays inside this component and is never an observation.
+// An observed start waits here until its prompt record is encoded. An asking
+// call also keeps a replacement input, with the original grant and deadline.
 struct Prepared {
     owner: Token,
+    endpoint: u32,
+    prompt: skein_llm::Prompt,
+    credential: Option<Credential>,
+    deadlines: connection::Deadlines,
     whole: Time,
-    request: connection::Request,
+    drop_reasoning: bool,
+    reasoning_summary: bool,
+}
+
+struct Asking {
+    account: Option<u32>,
+    replacement: Box<Prepared>,
+}
+
+// Configured endpoint and account (not grant generation), then the exact
+// model bytes from an admitted request. Only typed provider refusals add keys.
+type SummaryRefusals = Map<(u32, Option<u32>), Map<Box<[u8]>, ()>>;
+
+impl Prepared {
+    fn new(
+        owner: Token,
+        prompt: skein_llm::Prompt,
+        credential: Option<Credential>,
+        deadlines: smith_domain::session::Deadlines,
+        options: &EndpointOptions,
+        reasoning_summary: bool,
+    ) -> Prepared {
+        Prepared {
+            owner,
+            endpoint: options.index,
+            prompt,
+            credential,
+            deadlines: connection::Deadlines {
+                connect: Some(options.connect),
+                handshake: Some(options.handshake),
+                head: Some(deadlines.head),
+                idle: Some(deadlines.idle),
+                whole: None,
+            },
+            whole: deadlines.whole,
+            drop_reasoning: options.drop_reasoning(),
+            reasoning_summary,
+        }
+    }
+
+    fn without_summary(&self) -> Prepared {
+        let credential = match &self.credential {
+            Some(credential) => Some(Credential { scheme: credential.scheme, value: credential.value.clone() }),
+            None => None,
+        };
+        Prepared {
+            owner: self.owner,
+            endpoint: self.endpoint,
+            prompt: self.prompt.clone(),
+            credential,
+            deadlines: self.deadlines,
+            whole: self.whole,
+            drop_reasoning: self.drop_reasoning,
+            reasoning_summary: false,
+        }
+    }
+
+    fn request(self, now: Time) -> connection::Request {
+        connection::Request::Start {
+            call: self.owner,
+            endpoint: self.endpoint,
+            prompt: self.prompt,
+            credential: self.credential,
+            deadlines: connection::Deadlines { whole: Some(self.whole.saturating_since(now)), ..self.deadlines },
+            drop_reasoning: self.drop_reasoning,
+            reasoning_summary: self.reasoning_summary,
+        }
+    }
 }
 
 /// Named endpoints, grants and the connection child for active calls.
@@ -78,6 +151,9 @@ pub struct Component {
     events: Queue<connection::Event>,
     measures: Queue<crate::Measure>,
     prepared: Option<Prepared>,
+    replacements: Map<Token, Box<Prepared>>,
+    summary_refusals: SummaryRefusals,
+    closing: bool,
     closed: bool,
 }
 
@@ -196,12 +272,15 @@ impl Component {
             options,
             bindings: Map::with_capacity(limits.llms),
             grants,
-            active: Map::with_capacity(limits.connection.connections),
-            next: Set::with_capacity(limits.connection.connections),
+            active: Map::with_capacity(limits.connection.calls),
+            next: Set::with_capacity(limits.connection.calls),
             connection,
             events: Queue::uncapped(),
             measures: Queue::uncapped(),
             prepared: None,
+            replacements: Map::with_capacity(limits.connection.calls),
+            summary_refusals: Map::uncapped(),
+            closing: false,
             closed: false,
         })
     }
@@ -231,21 +310,9 @@ impl Component {
         to_domain: &mut Queue<ToDomain>,
         io: &mut Queue<IoRequest>,
     ) {
-        let mut prepared = self.prepared.take().expect("one translated request owes its prompt observation");
+        let prepared = self.prepared.take().expect("one translated request owes its prompt observation");
         assert_eq!(prepared.owner, owner, "the observed prompt belongs to the held request");
-        match &mut prepared.request {
-            connection::Request::Start { deadlines, .. } => {
-                deadlines.whole = Some(prepared.whole.saturating_since(env.now));
-            }
-            connection::Request::Next { .. }
-            | connection::Request::Cancel { .. }
-            | connection::Request::Close
-            | connection::Request::Abort => unreachable!("only a Start waits on a prompt observation"),
-        }
-        let child_env = self.child_env(env);
-        self.connection.down(&child_env, prepared.request, &mut self.events, io);
-        self.next.insert(owner).expect("one pending demand per admitted call");
-        self.route(env.now, to_domain);
+        self.submit(env, prepared, to_domain, io);
     }
 
     /// Replace the last start's account-to-endpoint bindings before installing its grants.
@@ -317,6 +384,9 @@ impl Component {
             }
             FromDomain::Yield { .. } | FromDomain::Close { .. } => {}
             FromDomain::Cancel { owner } => {
+                if self.cancel_replacement(owner, to_domain) {
+                    return;
+                }
                 self.next.remove(&owner);
                 let child_env = self.child_env(env);
                 self.connection.down(&child_env, connection::Request::Cancel { call: owner }, &mut self.events, io);
@@ -342,6 +412,10 @@ impl Component {
     /// Advance one bounded pass of deadlines and buffered connection work.
     pub fn fire(&mut self, env: &Env<ComponentLimits>, to_domain: &mut Queue<ToDomain>, io: &mut Queue<IoRequest>) {
         assert!(self.measures.is_empty(), "the owner drains observations before another entrance");
+        if let Some(replacement) = self.pop_replacement() {
+            self.submit(env, replacement, to_domain, io);
+            return;
+        }
         let child_env = self.child_env(env);
         if let Some(call) = self.next.pop_first() {
             self.connection.down(&child_env, connection::Request::Next { call }, &mut self.events, io);
@@ -350,16 +424,27 @@ impl Component {
         self.route(env.now, to_domain);
     }
 
-    /// The next child deadline, if any.
+    /// The next transport or pending replacement deadline, if any.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
-        self.connection.next_deadline()
+        let mut earliest = self.connection.next_deadline();
+        for (_, replacement) in &self.replacements {
+            earliest = Some(match earliest {
+                Some(at) => at.min(replacement.whole),
+                None => replacement.whole,
+            });
+        }
+        earliest
     }
 
     /// Whether buffered child work remains ready without another io answer.
     #[must_use]
     pub fn has_work(&self) -> bool {
-        !self.events.is_empty() || !self.next.is_empty() || self.prepared.is_some() || self.connection.has_work()
+        !self.events.is_empty()
+            || !self.next.is_empty()
+            || self.prepared.is_some()
+            || !self.replacements.is_empty()
+            || self.connection.has_work()
     }
 
     /// Release settled child slots at the service's reclaim point.
@@ -370,6 +455,11 @@ impl Component {
     /// The owner has ended its run; close every retained physical connection.
     pub fn close(&mut self, env: &Env<ComponentLimits>, to_domain: &mut Queue<ToDomain>, io: &mut Queue<IoRequest>) {
         assert!(self.measures.is_empty(), "the owner drains observations before another entrance");
+        self.closing = true;
+        for _ in 0..self.replacements.len() {
+            let replacement = self.pop_replacement().expect("one pending replacement per pass");
+            self.submit(env, replacement, to_domain, io);
+        }
         let child_env = self.child_env(env);
         self.connection.down(&child_env, connection::Request::Close, &mut self.events, io);
         self.route(env.now, to_domain);
@@ -378,6 +468,11 @@ impl Component {
     /// The owner interrupts teardown; abort every retained call and physical connection.
     pub fn abort(&mut self, env: &Env<ComponentLimits>, to_domain: &mut Queue<ToDomain>, io: &mut Queue<IoRequest>) {
         assert!(self.measures.is_empty(), "the owner drains observations before another entrance");
+        self.closing = true;
+        for _ in 0..self.replacements.len() {
+            let (&owner, _) = self.replacements.first().expect("one pending replacement per pass");
+            assert!(self.cancel_replacement(owner, to_domain), "selected pending replacement can be cancelled");
+        }
         let child_env = self.child_env(env);
         self.connection.down(&child_env, connection::Request::Abort, &mut self.events, io);
         self.route(env.now, to_domain);
@@ -435,7 +530,6 @@ impl Component {
             );
             return;
         };
-        let drop_reasoning = options.drop_reasoning();
         let credential = match self.grants.credential(grant, env.now) {
             Ok(credential) => credential,
             Err(GrantError::Missing | GrantError::Lapsed) => {
@@ -466,65 +560,138 @@ impl Component {
             Self::refusal(owner, Error::from_client(error), bounds.max_failure_bytes, to_domain);
             return;
         }
+        let account = match grant {
+            Some(name) => Some(name.account),
+            None => None,
+        };
         if let Some(event) =
             crate::guard::check(purpose, &mut translated, credential.as_ref(), options, owner, bounds.max_failure_bytes)
         {
             Self::domain_event(event, to_domain);
             return;
         }
-        let captured = match observed_prompt(&translated, credential.as_ref(), options, observation) {
-            Ok(captured) => captured,
-            Err(error) => {
-                Self::refusal(owner, error, bounds.max_failure_bytes, to_domain);
-                return;
+        // Validate before copying either the observed part or inputs to a retry.
+        let asks_summary = self.asks_summary(options, account, &translated);
+        let reasoning_summary = if observation.is_some() || asks_summary {
+            match fit_summary(&translated, credential.as_ref(), options, asks_summary) {
+                Ok(keep) => keep,
+                Err(error) => {
+                    Self::refusal(owner, Error::from_client(error), bounds.max_failure_bytes, to_domain);
+                    return;
+                }
             }
+        } else {
+            false
         };
-        match self.active.insert(owner, Active { context, provider: options.provider, observation, deltas }) {
-            Ok(None) => {}
-            Ok(Some(_)) | Err(_) => {
-                Self::local_failure(owner, llm::Failure::ApplicationLimit, bounds.max_failure_bytes, to_domain);
-                return;
-            }
+        if self.active.len() == self.limits.connection.calls {
+            Self::refusal(owner, Error::Limit, bounds.max_failure_bytes, to_domain);
+            return;
         }
-        if let Some(prompt) = captured {
+        let prepared = Prepared::new(owner, translated, credential, deadlines, options, reasoning_summary);
+        // At most one replacement input per logical call slot. Byte, item and
+        // replay bounds are the admitted request's; the grant has its own cap.
+        let asking = if reasoning_summary {
+            Some(Asking { account, replacement: Box::new(prepared.without_summary()) })
+        } else {
+            None
+        };
+        let active = Active { context, provider: options.provider, observation, deltas, asking };
+        self.record_or_submit(env, active, prepared, to_domain, io);
+    }
+
+    fn asks_summary(&self, options: &EndpointOptions, account: Option<u32>, prompt: &skein_llm::Prompt) -> bool {
+        options.provider == skein_llm::Provider::OpenAi
+            && prompt.reasoning_effort.is_some()
+            && match self.summary_refusals.get(&(options.index, account)) {
+                Some(models) => !models.contains_key(prompt.model.as_ref()),
+                None => true,
+            }
+    }
+
+    fn record_or_submit(
+        &mut self,
+        env: &Env<ComponentLimits>,
+        active: Active,
+        prepared: Prepared,
+        to_domain: &mut Queue<ToDomain>,
+        io: &mut Queue<IoRequest>,
+    ) {
+        let owner = prepared.owner;
+        let observation = active.observation;
+        let client = active.context.limits.client;
+        let previous = self.active.insert(owner, active).ok().expect("one context per bounded call slot");
+        assert!(previous.is_none(), "the owner was not already calling");
+        if let Some(observation) = observation {
+            let prompt = crate::capture::prompt(&prepared.prompt, observation, &client)
+                .expect("the owner's cursor and translated replay were admitted");
             self.measures.push(crate::Measure::Prompt { at: env.now, owner, prompt });
+            assert!(self.prepared.is_none(), "the owner releases each prompt before the next entrance");
+            self.prepared = Some(prepared);
+        } else {
+            self.submit(env, prepared, to_domain, io);
         }
-        let whole = deadlines.whole;
-        let deadlines = connection::Deadlines {
-            connect: Some(options.connect),
-            handshake: Some(options.handshake),
-            head: Some(deadlines.head),
-            idle: Some(deadlines.idle),
-            whole: Some(deadlines.whole.saturating_since(env.now)),
-        };
-        let request = connection::Request::Start {
-            call: owner,
-            endpoint: options.index,
-            prompt: translated,
-            credential,
-            deadlines,
-            drop_reasoning,
-        };
-        self.submit(env, Prepared { owner, whole, request }, observation.is_some(), to_domain, io);
     }
 
     fn submit(
         &mut self,
         env: &Env<ComponentLimits>,
         prepared: Prepared,
-        observed: bool,
         to_domain: &mut Queue<ToDomain>,
         io: &mut Queue<IoRequest>,
     ) {
-        if observed {
-            assert!(self.prepared.is_none(), "the owner releases each prompt before the next entrance");
-            self.prepared = Some(prepared);
-            return;
-        }
+        let owner = prepared.owner;
         let child_env = self.child_env(env);
-        self.connection.down(&child_env, prepared.request, &mut self.events, io);
-        self.next.insert(prepared.owner).expect("one pending demand per admitted call");
+        self.connection.down(&child_env, prepared.request(env.now), &mut self.events, io);
+        self.next.insert(owner).expect("one pending demand per admitted call");
         self.route(env.now, to_domain);
+    }
+
+    fn pop_replacement(&mut self) -> Option<Prepared> {
+        let (&owner, _) = self.replacements.first()?;
+        Some(*self.replacements.remove(&owner).expect("the selected replacement"))
+    }
+
+    fn cancel_replacement(&mut self, owner: Token, to_domain: &mut Queue<ToDomain>) -> bool {
+        if self.replacements.remove(&owner).is_none() {
+            return false;
+        }
+        let active = self.active.remove(&owner).expect("the pending replacement still owns the call");
+        self.measures.push(crate::Measure::Terminal { owner, measures: connection::Measures::none() });
+        Self::domain_event(crate::cancelled(active.context), to_domain);
+        true
+    }
+
+    fn summary_fallback(
+        &mut self,
+        now: Time,
+        owner: Token,
+        evidence: skein_llm::client::Evidence,
+        report: &skein_llm::Report,
+    ) -> bool {
+        let Some(active) = self.active.get_mut(&owner) else { return false };
+        if active.asking.is_none() || !skein_llm::client::is_summary_refusal(active.provider, evidence, report) {
+            return false;
+        }
+        let Asking { account, replacement } = active.asking.take().expect("the refused call asked for summaries");
+        let key = (replacement.endpoint, account);
+        if !self.summary_refusals.contains_key(&key) {
+            self.summary_refusals.insert(key, Map::uncapped()).expect("worker-lifetime endpoint and account tuples");
+        }
+        let models = self.summary_refusals.get_mut(&key).expect("the refused endpoint and account");
+        if !models.contains_key(replacement.prompt.model.as_ref()) {
+            models.insert(replacement.prompt.model.clone(), ()).expect("worker-lifetime refused models");
+            self.measures.push(crate::Measure::SummaryUnsupported { at: now });
+        }
+        if self.closing {
+            return false;
+        }
+        // The child's first terminal released its call. Resubmit on a later
+        // entrance so notice handoff, the whole deadline and cancellation
+        // still run before the replacement can send.
+        let previous =
+            self.replacements.insert(owner, replacement).ok().expect("the replacement uses the original call slot");
+        assert!(previous.is_none(), "an asking call can schedule only one replacement");
+        true
     }
 
     fn record_closed(&mut self) {
@@ -593,6 +760,9 @@ impl Component {
                 }
                 connection::Event::Failed { call, failure, evidence, report, detail, measures } => {
                     self.next.remove(&call);
+                    if self.summary_fallback(now, call, evidence, &report) {
+                        continue;
+                    }
                     if let Some(active) = self.active.remove(&call) {
                         self.measures.push(crate::Measure::Terminal { owner: call, measures });
                         match crate::failed(active.context, failure, evidence, detail, report) {
@@ -726,25 +896,23 @@ impl Component {
     }
 }
 
-// Validate the native preparation entrance before copying its observed payload.
-// This is not a transport measurement: bytes remain unobserved until sending.
-fn observed_prompt(
-    translated: &skein_llm::Prompt,
+fn fit_summary(
+    prompt: &skein_llm::Prompt,
     credential: Option<&Credential>,
     options: &EndpointOptions,
-    observation: Option<crate::Observation>,
-) -> Result<Option<smith_events::Prompt>, Error> {
-    match observation {
-        Some(observation) => {
-            match skein_llm::client::measure(translated, credential, &options.endpoint, &options.client) {
-                Ok(_) => {}
-                Err(error) => return Err(Error::from_client(error)),
-            }
-            let prompt = crate::capture::prompt(translated, observation, &options.client)
-                .expect("the owner's cursor and translated replay were admitted");
-            Ok(Some(prompt))
+    asks_summary: bool,
+) -> Result<bool, skein_llm::Error> {
+    let measure = skein_llm::client::measure_with_summary;
+    match measure(prompt, credential, &options.endpoint, &options.client, asks_summary) {
+        Ok(_) => Ok(asks_summary),
+        Err(skein_llm::Error::Limit { which: skein_llm::Cap::Request | skein_llm::Cap::RequestHead, .. })
+            if asks_summary =>
+        {
+            // A local omission is not evidence that the endpoint refuses summaries.
+            measure(prompt, credential, &options.endpoint, &options.client, false)?;
+            Ok(false)
         }
-        None => Ok(None),
+        Err(error) => Err(error),
     }
 }
 

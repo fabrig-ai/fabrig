@@ -44,7 +44,7 @@ impl World {
                 .map(|project| people::InitialOwner { project, identity: owner.key.clone() }),
         );
         let seed = cfg.seed_projects[0].clone();
-        let other = crate::SeedProject { number: OTHER_PROJECT, name: "Project 2".into(), policy: seed.policy.clone() };
+        let other = crate::SeedProject { number: OTHER_PROJECT, name: "project-2".into(), policy: seed.policy.clone() };
         cfg.seed_projects = Box::new([seed, other]);
         let mut engine = Engine::new(cfg, &declarations(), &env.limits).unwrap();
         fixtures::open_core(&mut engine.core, &env);

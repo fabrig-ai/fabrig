@@ -400,9 +400,11 @@ and the goal's closer reads its `Left:` line.
   person reads first*); the numbers are the body's. The paragraphs say what happened and why, in the first person.
   `Left:` what remains: each part it planned and has not cut into changes,
   and what it leaves undone, with why, the line left out where nothing
-  remains, since a goal's closer holds on it before it ends the goal
-  (`../forge/branches-closer.md`, 1); `Risk:` what could go wrong; `Decided:` what it decided
-  itself, each with its time. A message that changes the plan becomes an
+  remains. The page and the closer also read `none` or `nothing`, after
+  trimming and ignoring case and one final period, as no work left. The
+  closer holds on a line that leaves work (`../forge/branches-closer.md`, 1).
+  `Risk:` what could go wrong; `Decided:` what it decided itself, each
+  with its time. A message that changes the plan becomes an
   amendment the goal shows the person first.
 - **What its request asked for in its result:** where the goal's request
   asks to have something in its result (the causes found, figures before

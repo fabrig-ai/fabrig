@@ -629,7 +629,9 @@ impl DecodedActivityLine {
                         for block in &message.blocks {
                             weight = weight.saturating_add(u64::from(LINE_ROOM));
                             match block {
-                                super::Block::Text(text) => weight = weight.saturating_add(byte_weight(text.bytes())),
+                                super::Block::Text(text) | super::Block::Thinking(text) => {
+                                    weight = weight.saturating_add(byte_weight(text.bytes()));
+                                }
                                 super::Block::Opaque { dialect, .. } => {
                                     weight = weight.saturating_add(byte_weight(dialect.bytes()));
                                 }

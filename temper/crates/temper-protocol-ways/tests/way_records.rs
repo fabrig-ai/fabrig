@@ -53,6 +53,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         into: Into::Parent,
         handed: false,
         producer: Some(GateCharter { name: b"fast-build".as_slice().into(), scope: CharterScope::Composed }),
+        producer_recipe: None,
         producer_llm: None,
         priority: None,
         share: None,
@@ -124,6 +125,7 @@ fn branch_record() -> WayChange {
         into: Into::Base,
         producer: None,
         handed: false,
+        producer_recipe: None,
         producer_llm: None,
         priority: None,
         share: None,
@@ -514,7 +516,20 @@ mod fuzzy {
         } else {
             CatchUp::WhenNeeded
         };
-        WayChange { into, producer, producer_llm, handed, questions, landing, gates, rules, priority, share, catch_up }
+        WayChange {
+            into,
+            producer,
+            producer_recipe: None,
+            producer_llm,
+            handed,
+            questions,
+            landing,
+            gates,
+            rules,
+            priority,
+            share,
+            catch_up,
+        }
     }
 
     fn share(rng: &mut Rng) -> Share {

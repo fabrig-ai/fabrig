@@ -25,6 +25,7 @@ mod referee;
 mod render;
 mod replay;
 mod startup_receiving;
+mod summary;
 mod tools;
 mod turn_codec;
 mod window_room;

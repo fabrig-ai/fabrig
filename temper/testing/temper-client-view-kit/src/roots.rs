@@ -1834,6 +1834,8 @@ pub struct ReadPage {
     pub me: Option<Token>,
     pub chats: Option<Token>,
     pub approvals: Option<Token>,
+    pub dismissals: Option<Token>,
+    pub deployment: Option<Token>,
     pub reads: List<(Token, c::Read)>,
 }
 impl ReadPage {
@@ -1849,6 +1851,8 @@ impl ReadPage {
             me: Some(Token::new(0)),
             chats: None,
             approvals: None,
+            dismissals: None,
+            deployment: None,
             reads: List::uncapped(),
         };
         page.event(Event::Start { address, kept: List::with_capacity(0), with: Some(jig_client::With::Transport) });
@@ -1877,6 +1881,17 @@ impl ReadPage {
                     if Some(&subject) == forge::approvals::watch(&domain_limits().forge).as_ref() =>
                 {
                     page.approvals = Some(watch);
+                }
+                Down::Open { watch, subject, .. }
+                    if Some(&subject) == forge::dismissed::watch(&domain_limits().forge).as_ref() =>
+                {
+                    page.dismissals = Some(watch);
+                }
+                Down::Read { read, what: Readable::Family { record, .. } }
+                    if wire::decode_reading(&record.bytes, &w::CEILINGS)
+                        .is_some_and(|record| record.read == w::Read::Deployment) =>
+                {
+                    page.deployment = Some(read);
                 }
                 Down::Open { watch, subject, .. }
                     if Some(subject.clone()) == forge::forges::watch(&domain_limits().forge) =>

@@ -237,11 +237,11 @@ impl Played {
         if !valid_rules(&rules.cued, &cued) || !valid_rules(&rules.asked, &asked) || !crate::slots::valid(&menu.slots) {
             return Err(Error::InvalidRequest);
         }
-        let otherwise = Script { cue: Box::new([]), turns: otherwise };
+        let otherwise = Script { cue: Box::new([]), turns: otherwise, pace: None };
         let fallback = if otherwise.turns.is_empty() { &[][..] } else { core::slice::from_ref(&otherwise) };
         let mut held = limits::rules(rules);
         for group in [&*cued, &*asked, fallback] {
-            if !pieces::valid(group) || !crate::take::valid(group) {
+            if !valid_paces(group) || !pieces::valid(group) || !crate::take::valid(group) {
                 return Err(Error::InvalidRequest);
             }
             held = match limits::scripts(group) {
@@ -313,6 +313,17 @@ impl Played {
         let accounts = crate::accounts::Accounts::new(config, remaining);
         Ok(Played { scripts, cued: cued_count, asked: asked_count, resets, cuts, accounts })
     }
+}
+
+fn valid_paces(scripts: &[Script]) -> bool {
+    for script in scripts {
+        if let Some(pace) = script.pace
+            && (pace.min > pace.max || pace.max > Duration::from_secs(60))
+        {
+            return false;
+        }
+    }
+    true
 }
 
 fn valid_rules(group: &[Box<[Rule]>], scripts: &[Script]) -> bool {
@@ -584,10 +595,11 @@ fn call(
     }
     let config = &env.limits;
     let mut place = None;
+    let mut first_range = None;
     let mut result = if !cache::valid(query) {
         Err(Error::InvalidRequest.into())
     } else if limits::fits(limits::query(query), config.query_bytes) {
-        match respond::with_draws(
+        let (response, first_pace) = respond::with_draws(
             &mut domain.draws,
             &mut domain.minted,
             config,
@@ -596,7 +608,9 @@ fn call(
             &domain.menu,
             query,
             env.now,
-        ) {
+        );
+        first_range = first_pace;
+        match response {
             Ok((answer, position)) if limits::fits(limits::answer(&answer), config.answer_bytes) => {
                 place = position;
                 Ok(answer)
@@ -635,7 +649,20 @@ fn call(
     };
     let call = Call { state };
     let id = domain.calls.insert(call).expect("checked for room above");
-    arm(&mut domain.timers, domain.draws.scheduling(), id, env);
+    match first_range {
+        Some(range) => {
+            let delay = latency(domain.draws.scheduling(), range.min, range.max);
+            let delay = if let Some(place) = place
+                && pieces::starts_held(&domain.played.scripts, place)
+            {
+                Duration::ZERO
+            } else {
+                delay
+            };
+            arm_after(&mut domain.timers, id, env.now, delay);
+        }
+        None => arm(&mut domain.timers, domain.draws.scheduling(), id, env),
+    }
 }
 
 /// Thinking, timer: the answer goes out.
@@ -647,8 +674,16 @@ fn answer(reply_to: ReplyTo, result: Result<Answer, Failure>, out: &mut Queue<Re
 }
 
 fn arm(timers: &mut Deadlines<Id<Call>>, rng: &mut Rng, id: Id<Call>, env: &Env<Config>) {
-    let latency = rng.between(env.limits.latency_min.as_nanos(), env.limits.latency_max.as_nanos());
-    timers.arm(id, env.now.saturating_add(Duration::from_nanos(latency))).expect("one timer per call fits");
+    let delay = latency(rng, env.limits.latency_min, env.limits.latency_max);
+    arm_after(timers, id, env.now, delay);
+}
+
+fn latency(rng: &mut Rng, min: Duration, max: Duration) -> Duration {
+    Duration::from_nanos(rng.between(min.as_nanos(), max.as_nanos()))
+}
+
+fn arm_after(timers: &mut Deadlines<Id<Call>>, id: Id<Call>, now: Time, delay: Duration) {
+    timers.arm(id, now.saturating_add(delay)).expect("one timer per call fits");
 }
 
 fn release(domain: &mut Domain, env: &Env<Config>, name: &[u8]) {

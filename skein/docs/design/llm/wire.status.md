@@ -13,3 +13,4 @@ Later pages remain `README.md`, section 6's deferred work.
   `skein-llm/src/translate.rs`'s `write_request` sends
   `"text":{"verbosity":"low"}` on every Responses request, using
   `openai/request.rs`'s `VERBOSITY`; no reason is recorded.
+

@@ -23,7 +23,7 @@ fn picked_task_address(task: Option<u64>) -> Address {
         states: Box::new([Phase::Queued, Phase::Closing]),
         order: TasksOrder::Recent,
     };
-    Address::Tasks { project: PROJECT, task, view }
+    Address::Tasks { project: PROJECT, task, view, raw: false }
 }
 
 struct World {
@@ -74,7 +74,7 @@ impl World {
     }
 
     fn open(&mut self, project: u32) -> (Token, Token) {
-        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all() })
+        self.open_at(project, Address::Tasks { project, task: None, view: TasksView::all(), raw: false })
     }
 
     fn open_at(&mut self, project: u32, address: Address) -> (Token, Token) {
@@ -116,6 +116,18 @@ impl World {
 
     fn answer(&mut self, read: Token, answer: c::ReadResult) -> Queue<Request> {
         self.up(Up::ReadDone { read, result: Readout::Jig(answer) })
+    }
+
+    fn empty_activity(&mut self, read: Token) {
+        self.answer(
+            read,
+            c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+                rows: List::uncapped(),
+                before: None,
+                after: None,
+                cut: false,
+            }))),
+        );
     }
 
     fn page(&mut self, read: Token, live: List<c::TaskLine>, live_after: Option<c::Cursor>) -> Queue<Request> {
@@ -269,7 +281,7 @@ fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_detail_addre
         Duration::from_secs(100)
     );
     let picked = picked_task_address(None);
-    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all() };
+    let unpicked = Address::Tasks { project: PROJECT, task: None, view: TasksView::all(), raw: false };
     let out = f.step(Event::Act { action: Action::Pages(Act::Go { address: unpicked.clone() }) });
     let mut shown = None;
     for request in &out {
@@ -342,7 +354,7 @@ fn changing_tasks_detail_discards_the_old_selection_reads() {
     let mut task = document(PROJECT, FIRST);
     task.requester = c::Requester::Task(REQUESTER);
     let out = w.deliver(first, c::Delivery::Task(Box::new(task)));
-    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None });
+    let activity = selection_read(&out, &c::Read::Activity { task: FIRST, before: None, thinking: true });
     let reference = selection_read(&out, &c::Read::Task { task: REQUESTER });
     let address = picked_task_address(Some(NEXT));
     let out = w.go(address.clone());
@@ -355,21 +367,49 @@ fn changing_tasks_detail_discards_the_old_selection_reads() {
         }
     }
     assert!(closed, "cancel the old document watch");
-    w.answer(
-        activity,
-        c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
-            rows: List::uncapped(),
-            before: None,
-            after: None,
-            cut: false,
-        }))),
-    );
+    w.empty_activity(activity);
     w.answer(reference, c::ReadResult::Value(c::ReadValue::Task(Box::new(document(PROJECT, REQUESTER)))));
     assert!(w.list().related_task(REQUESTER).is_none());
     assert_eq!(w.root.pages().address(), &address);
     let detail = w.root.pages().task_detail().unwrap();
     assert_eq!(detail.state(), DetailState::Pending);
     assert!(detail.thread().is_none());
+}
+
+#[test]
+fn replacing_tasks_mode_keeps_the_census_and_activity_read() {
+    const SELECTED: u64 = 19;
+    let compact = picked_task_address(Some(SELECTED));
+    let mut raw = compact.clone();
+    let Address::Tasks { raw: mode, .. } = &mut raw else { panic!("a Tasks detail") };
+    *mode = true;
+    let mut w = World::new();
+    let watch = document_watch(&w.go(compact.clone()), SELECTED);
+    let mut task = document(PROJECT, SELECTED);
+    task.activity = 0;
+    let out = w.deliver(watch, c::Delivery::Task(Box::new(task)));
+    let activity = selection_read(&out, &c::Read::Activity { task: SELECTED, before: None, thinking: true });
+    for (from, to) in [(&compact, &raw), (&raw, &compact)] {
+        let out = w.step(Event::Act { action: Action::Pages(Act::TasksRaw) });
+        let mut shown = None;
+        for request in &out {
+            if let Request::Show { address, replace } = request {
+                assert_eq!(shown.replace((address, *replace)), None);
+            }
+            assert!(down(request).is_none());
+        }
+        assert_eq!(shown, Some((to, true)));
+        assert_eq!(w.root.pages().address(), from, "carry the replacement through navigation");
+        let out = w.go(to.clone());
+        assert_eq!(w.root.pages().address(), to);
+        for request in &out {
+            assert!(down(request).is_none(), "no watches or reads change on navigation");
+        }
+    }
+    w.empty_activity(activity);
+    let detail = w.root.pages().task_detail().expect("kept selection");
+    let thread = detail.thread().expect("kept activity thread");
+    assert!(thread.reading.is_none(), "the original activity reply settled the held thread");
 }
 
 #[test]
@@ -422,7 +462,7 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
             shown = Some(address);
         }
     }
-    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all() };
+    let address = Address::Tasks { project: OTHER, task: None, view: TasksView::all(), raw: false };
     assert_eq!(shown, Some(&address));
     let out = f.go(address.clone());
     assert_eq!(f.root.pages().address(), &address);
@@ -450,9 +490,94 @@ fn changing_tasks_project_releases_old_watches_and_ignores_the_late_page() {
     assert_rows(&f, 40..41);
 }
 
+fn recipes(name: &[u8]) -> c::WorkRecipes {
+    c::WorkRecipes {
+        name: name.into(),
+        shown: name.into(),
+        source: b".temper/work.toml".as_slice().into(),
+        revision: 1,
+    }
+}
+
+fn way_line(number: u64, name: &[u8]) -> c::TaskLine {
+    let mut row = line(PROJECT, number);
+    row.chip.title = fixtures::chat::document_text(name);
+    row.flags.conversation = false;
+    row.work = number;
+    row.recipes = Some(recipes(name));
+    row
+}
+
+#[test]
+fn tasks_in_uses_the_census_way_past_a_child_change() {
+    const WAY: u64 = 40;
+    const CHANGE: u64 = 41;
+    const WORKER: u64 = 42;
+    let mut f = World::new();
+    let (_, watch) = f.open(PROJECT);
+    let way = way_line(WAY, b"Release audit");
+    let expected = way.chip.clone();
+    let mut change = line(PROJECT, CHANGE);
+    change.chip.executor = c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 };
+    change.flags.conversation = false;
+    change.work = WAY;
+    change.requester = c::Requester::Task(WAY);
+    let mut worker = line(PROJECT, WORKER);
+    worker.work = WAY;
+    worker.requester = c::Requester::Task(CHANGE);
+    let out = f.window(watch, List::from_boxed(Box::new([way, change, worker])), false);
+    for request in &out {
+        if let Some(Down::Read { what: Readable::Jig(c::Read::Task { task }), .. }) = down(request) {
+            panic!("census requester {task} does not need a keyed read");
+        }
+    }
+    assert_eq!(f.list().in_piece(WORKER), Some(&expected));
+}
+
+#[test]
+fn tasks_in_uses_the_nearest_separately_started_way() {
+    const OUTER: u64 = 40;
+    const INNER: u64 = 41;
+    const WORKER: u64 = 42;
+    let mut f = World::new();
+    let (_, watch) = f.open(PROJECT);
+    let outer = way_line(OUTER, b"Release audit");
+    let mut inner = way_line(INNER, b"Check dependencies");
+    inner.requester = c::Requester::Task(OUTER);
+    let expected = inner.chip.clone();
+    let mut worker = line(PROJECT, WORKER);
+    worker.requester = c::Requester::Task(INNER);
+    f.window(watch, List::from_boxed(Box::new([outer, inner, worker])), false);
+    assert_eq!(f.list().in_piece(WORKER), Some(&expected));
+    assert!(f.list().in_piece(INNER).is_none(), "a piece itself has no In, even with an enclosing way");
+}
+
+#[test]
+fn tasks_in_skips_a_keyed_conversation_with_recipes() {
+    const WAY: u64 = 40;
+    const CHAT: u64 = 41;
+    const WORKER: u64 = 42;
+    let mut f = World::new();
+    let (_, watch) = f.open(PROJECT);
+    let way = way_line(WAY, b"Release audit");
+    let expected = way.chip.clone();
+    let mut worker = line(PROJECT, WORKER);
+    worker.requester = c::Requester::Task(CHAT);
+    let out = f.window(watch, List::from_boxed(Box::new([way, worker])), false);
+    let read = selection_read(&out, &c::Read::Task { task: CHAT });
+    assert!(f.list().in_piece(WORKER).is_none(), "the chain cannot pass an unread requester");
+    let mut chat = document(PROJECT, CHAT);
+    chat.requester = c::Requester::Task(WAY);
+    chat.flags.conversation = true;
+    chat.work = CHAT;
+    chat.recipes = Some(recipes(b"conversation recipe"));
+    f.answer(read, c::ReadResult::Value(c::ReadValue::Task(Box::new(chat))));
+    assert_eq!(f.list().in_piece(WORKER), Some(&expected));
+}
+
 #[test]
 fn tasks_reuses_shared_references_and_keeps_census_usable_while_names_load() {
-    use crate::pages::tasks::{Piece, dependency, question_number};
+    use crate::pages::tasks::{dependency, question_number};
     const REQUESTER: u64 = 44;
     const QUESTION: u64 = 71;
     let mut f = World::new();
@@ -486,14 +611,14 @@ fn tasks_reuses_shared_references_and_keeps_census_usable_while_names_load() {
             assert_eq!(question_read.replace(*read), None);
         }
     }
-    let mut owner = fixtures::chat::task();
-    owner.chip.task = REQUESTER;
-    owner.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 2 };
-    owner.project = PROJECT;
+    let mut owner = document(PROJECT, REQUESTER);
+    owner.work = REQUESTER;
+    owner.flags.conversation = false;
+    owner.recipes = Some(recipes(b"Release audit"));
     let expected = owner.chip.clone();
     f.answer(task_read.expect("missing requester read"), c::ReadResult::Value(c::ReadValue::Task(Box::new(owner))));
     for row in [1, 2] {
-        assert_eq!(f.list().in_piece(row), Some((Piece::Change, &expected)));
+        assert_eq!(f.list().in_piece(row), Some(&expected));
     }
     let words = question_chip.title.clone();
     f.answer(

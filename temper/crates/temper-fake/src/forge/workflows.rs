@@ -2,14 +2,19 @@
 use alloc::boxed::Box;
 use jig_protocol_config::Path;
 use skein_fake_forge_domain::api;
-use skein_lib::{Duration, List};
+use skein_lib::List;
 
 use crate::read::{self, Refusal};
 
 pub(super) const WORKFLOWS: u32 = 8;
 pub(super) const RUNS: u32 = 32;
 
-pub(super) fn decode(d: &skein_json::Document, at: u32, p: &Path, ci_ms: u32) -> Result<Box<[api::Workflow]>, Refusal> {
+pub(super) fn decode(
+    d: &skein_json::Document,
+    at: u32,
+    p: &Path,
+    (latency_min, latency_max): super::Pace,
+) -> Result<Box<[api::Workflow]>, Refusal> {
     let items = match jig_protocol_config::read::list(d, at, WORKFLOWS) {
         Ok(items) => items,
         Err(why) => return Err(read::kind(p, why)),
@@ -31,18 +36,17 @@ pub(super) fn decode(d: &skein_json::Document, at: u32, p: &Path, ci_ms: u32) ->
         let jobs_at = read::required(&mut o, d, b"jobs", &p)?;
         let jobs = jobs(d, jobs_at, &p.member(b"jobs"), file.len())?;
         let cue_at = read::required(&mut o, d, b"cue", &p)?;
-        let ci = super::ci(d, cue_at, &p.member(b"cue"), false)?;
+        let cue = super::ci::workflow_cue(d, cue_at, &p.member(b"cue"))?;
         read::finish(o, d, &p)?;
-        let latency = Duration::from_millis(u64::from(ci_ms));
         workflows
             .push(api::Workflow {
                 file,
                 jobs,
-                latency_min: latency,
-                latency_max: latency,
+                latency_min,
+                latency_max,
                 silent: 0,
                 passes: 1000,
-                cue: super::checks(ci.as_ref()).cue,
+                cue,
                 fails: Box::new([]),
                 flaky: Box::new([]),
                 report: None,

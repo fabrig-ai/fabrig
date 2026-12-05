@@ -253,6 +253,7 @@ fn contract_schemas_reach_the_scripted_byte_peer_in_both_dialects() {
         )
         .expect("contract schema admitted before provider work");
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@contract-schema".as_slice().into(),
             turns: Box::new([smith_protocol_llm_world::fixture::says(
                 Box::new([Line::Text { text: b"ready".as_slice().into() }]),
@@ -300,6 +301,7 @@ fn root_finish_uses_the_admitted_contract_and_corrects_the_fixture_grammar() {
         let mut charter = smith_agent_world::scripted_charter(&settings);
         charter.outcome.report = Some(run::outcome::TextSpec { max: 80, fields: Box::new([field(b"evidence", 20)]) });
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@report".as_slice().into(),
             turns: [
                 br#"{"report":"fixture grammar","evidence":"peer"}"#.as_slice(),

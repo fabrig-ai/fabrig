@@ -266,7 +266,10 @@ impl Core {
         );
         for (index, project) in config.seed_projects.iter().enumerate() {
             assert!(project.number != 0, "seed project numbers start at one");
-            assert!(jig_domain_people::name_rule(&project.name).is_none(), "seed project names are in shape");
+            assert!(
+                jig_domain_people::name_rule(&project.name, config.reserved).is_none(),
+                "seed project names are in shape and not reserved"
+            );
             for previous in config.seed_projects.iter().take(index) {
                 assert!(project.number != previous.number, "seed project numbers are unique");
                 assert!(!jig_domain_people::same_name(&project.name, &previous.name), "seed project names are unique");
@@ -315,7 +318,7 @@ impl Core {
             counters: Counters::bootstrap(config.deployment, config.budgets),
             loads: loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks),
             flights: flight::Flights::new(limits),
-            projects: Projects::new(limits),
+            projects: Projects::new(limits, config.reserved),
 
             public: public::Reading::new(limits),
             calls: runs::calls::Calls::new(limits.call_records),

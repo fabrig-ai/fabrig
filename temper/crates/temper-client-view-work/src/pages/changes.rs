@@ -22,7 +22,7 @@ pub struct LinePart {
     pub words: Box<[u8]>,
     pub red: bool,
 }
-fn queued(panel: &w::ChangesPanel) -> u64 {
+pub(super) fn queued(panel: &w::ChangesPanel) -> u64 {
     let mut count = u64::from(panel.more);
     for queue in &panel.queues {
         count = count.checked_add(u64::from(queue.changes.len())).expect("wire rows fit");

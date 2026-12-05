@@ -159,30 +159,26 @@ them as it does any Forgejo.
 ## 4. Scripts and scripted turns
 
 - **The scripts,** the box's constant, `temper-fake`'s
-  `demo/scripts.json` (`../configuration/providers.md`, 4), in the form
-  `application.demo` had, which a document no longer holds
-  (`../configuration/moved.md`, 3); its `listen`, `provider` and `key`
-  are the scripted provider's port, number and key:
+  `demo/scripts.json` (`../configuration/providers.md`, 4), share the
+  browser's script reader (section 9): `asked`, `cued`, `otherwise` and
+  optional default `pace`. The box supplies the listener, provider and
+  key from its configuration, not from these scripts:
 
   ```
-  "demo": {
-    "llm": {"listen": {"socket": "127.0.0.1:8370"}, "provider": 3,
-            "key": "demo/llm.key",
-            "asked": [{"cue": "Add CSV export to widget",
-                       "turns": ["..."]}],
-            "cued": [{"cue": "Export widget's table as CSV",
-                      "turns": ["..."]}],
-            "otherwise": ["..."]}}
+  {"asked": [{"cue": "Add CSV export to widget", "turns": ["..."]}],
+   "cued": [{"cue": "Export widget's table as CSV", "turns": ["..."]}],
+   "otherwise": ["..."]}
   ```
 
   | Member | Type | Bounds |
   |---|---|---|
-  | `llm.listen` | an address, jig's format | a socket address on loopback; unique among the deployment's listeners and the machine's ports |
-  | `llm.provider` | u32 | the number of one of `engine.llm`'s providers (../configuration/README.md, section 2), whose endpoints are each at `llm.listen`, plaintext, OpenAI's dialect on its public route, and whose source is a key alone |
-  | `llm.key` | a data path (../configuration/directories.md) | a secret's file, 0o600 (`README.md`, section 5): the key is its bytes less a final newline |
-  | `llm.asked` | a list of `{"cue", "turns"}` | at most 8 with `cued`'s; each `cue` non-empty text of at most 256 bytes, unique across `asked` and `cued`, the words of a request the client suggests (`../../client/forge/family.md`, 7, and `../../client/pages/welcome.md`, 2); `turns` 1 to 8 turns (below) |
-  | `llm.cued` | a list of `{"cue", "turns"}`, optional, none when absent | as `asked`'s; the scripts the fake plays and the client never suggests, an agent's, cued by its brief |
-  | `llm.otherwise` | a list of turns | 1 to 8 |
+  | `asked` | a list of `{"cue", "turns"}` with optional `inputs` and `pace` (section 9) | the words of requests the client suggests (`../../client/forge/family.md`, 7, and `../../client/pages/welcome.md`, 2) |
+  | `cued` | as `asked`, optional | the scripts the fake plays and the client never suggests, an agent's, cued by its brief |
+  | `otherwise` | a list of turns | the fallback replies |
+
+  The two cue groups together in the box's embedded file hold at most 40
+  scripts, with no cue repeated across the groups. No deployment document
+  accepts `application.demo` (`../configuration/moved.md`, 3).
 
   The scripts, `asked`, `cued` and `otherwise` together, fit skein's fake LLM's
   `script_bytes` (skein's `testing/fakes/llm.md`), which `temper-fake` sets.
@@ -200,7 +196,8 @@ them as it does any Forgejo.
     `content_filter`; `tokens` a u64, at least 1.
 
   Each is checked as skein checks a script's turns (its section 2.3).
-  No turn holds a hold, a failing line or opaque bytes.
+  A turn may take a value as in section 9. The embedded scripts have no
+  holds, failing lines, drawn stretches or opaque bytes.
 
 ## 5. The playground charter
 
@@ -296,16 +293,17 @@ them as it does any Forgejo.
 
 - **`temper-box fake llm DIRS`,** a long step: skein's fake LLM peer, run
   `without_records` as a peer serving a person is (skein's
-  `testing/fakes/llm.md`), its domain `Domain::played` with `asked` as its asked
-  scripts, `cued` as its system-cued scripts, and `otherwise` as its
-  fallback, no menu. A fresh Open chat's opening user message holds
+  `testing/fakes/llm.md`), with `asked` as its asked scripts, `cued` as
+  its system-cued scripts, `otherwise` as its fallback, and the
+  document's input rules and pace. It has no menu. A fresh Open chat's opening user message holds
   its person's brief, whole; its system text holds its instructions
   (smith's `domain/run-start.md`, 1.4). The chat's suggested requests are
   therefore `asked`; the coding agent's and reviewer's briefs stay in
   system text and are `cued`. Skein chooses a system cue first, then
   a cue in the last user message holding text, then the fallback
-  (skein's `testing/fakes/llm.md`, 2.4). An asked script's turns count the
-  assistant messages after that user message. Tool results, the
+  (skein's `testing/fakes/llm.md`, 2.4). A script with `inputs` chooses
+  its turn from fresh input. Otherwise an asked script's turns count
+  the assistant messages after that user message. Tool results, the
   waking words returned by a pending `wait` among them, keep that
   count: the CSV chat delegates, waits, then reports landing and
   waits again. A new user message holding text selects from its own
@@ -315,8 +313,8 @@ them as it does any Forgejo.
   binds, and refuses to start without it, naming the file; it accepts
   that one credential, and refuses every other request as the provider
   would. It serves `llm.provider`'s models, at their windows and
-  outputs; no failure and no latency is configured, and its limits
-  are `temper-fake`'s constants.
+  outputs; latency comes from its embedded document (sections 4 and
+  9), and its limits are `temper-fake`'s constants.
 - **`temper-box forge prepare DIRS N` on a fake forge,** a once step: its
   directory made private; `admin_token` written when absent, 20 bytes
   from the kernel's random source as 40 lowercase hexadecimal digits,
@@ -326,7 +324,10 @@ them as it does any Forgejo.
 - **`temper-box fake forge DIRS N`,** a long step: skein's fake forge peer,
   `without_records`, at the machine's `fake.listen`. It reads `admin_token` before it
   binds, refusing to start without it, naming the file, and leaves the
-  file for `temper-box serve`. Its seed:
+  file for `temper-box serve`. Its embedded pace document shares the
+  standalone forge's `pace` reader (section 9) and defaults to zero for
+  Widget. The setup file still supplies the machine and repository
+  names. Its seed:
   - *temper's admin,* `temper-admin`, a site admin of the setup's
     routes, its one token the handover's, with every scope (skein's
     `testing/fakes/forgejo.md`, section 1);
@@ -343,12 +344,9 @@ them as it does any Forgejo.
     widget's table, three rows of a name and a count, the file the
     playground's change edits; and `.forgejo/workflows/check.yml`, which
     describes the check the fake's CI stands for and is not run;
-  - *its CI,* `Checks` with one context, `check`, with no latency,
-    silence or rerun: on a repository with a cue, the domain's `Cue { path, green
-    }` (skein's `testing/fakes/forge.md`, 2.3), a head whose file at `path` holds
-    `green` passing and any other failing; on one without, every head
-    passing. The box gives none; the process fixture's form gives each repository's
-    (below).
+  - *its CI,* one passing context, `check`, with the document's pace
+    and no silence or rerun. A standalone document may instead give
+    a check a cue or name several sequential checks (section 9).
 
   The bot is reconcile's, and its access to a repository the adoption's
   collaborator grant, which reaches the fake's domain (skein's
@@ -453,8 +451,8 @@ them as it does any Forgejo.
 | `added_keys` | a list of absolute paths, optional, none when absent | at most 15, each distinct and other than `key`'s: further keys' files, which the fake writes (below), the provider's accepted credentials 1 onward in the list's order, `key`'s being 0 |
   | `tls` | `{"root"}`, or null for plaintext | `root` an absolute path: the test root's file, which the fake writes (below) |
   | `models` | a list of `{"name", "window", "output"}` | 1 to 8, each as a provider's model's members are (../configuration/README.md, section 2) |
-  | `cued` | a list of `{"cue", "turns"}`, each with `inputs` optional | at most 8, as `llm.asked` is; each cue looked for in the system text (skein's `testing/fakes/llm.md`, 2.4) |
-  | `asked`, `otherwise` | as `llm.asked` and `llm.otherwise`, each of `asked` with `inputs` optional | the same, but `otherwise` may be empty: a call no cue selects then takes skein's random answer, or fails under its strict switch (skein's `testing/fakes/llm.md`, 2.4 and 2.5) |
+  | `cued`, `asked` | each a list of `{"cue", "turns"}`, with `inputs` and `pace` optional | at most 40 per group; each cue nonempty, at most 256 bytes and unique in its group; turns as in section 4 with the additions below; cue selection is skein's (`testing/fakes/llm.md`, 2.4) |
+  | `otherwise` | a list of turns | may be empty: a call no cue selects then takes skein's random answer, or fails under its strict switch (skein's `testing/fakes/llm.md`, 2.4 and 2.5) |
   | `control` | an address, jig's format, optional | a socket address on loopback, port 0 for the kernel's; required when a turn holds a piece |
 
   A script's `inputs` are its turn rules (skein's `testing/fakes/llm.md`, 2.4):
@@ -491,9 +489,10 @@ them as it does any Forgejo.
   2.3): a refused document is refused at the start, naming the turn.
 
   A turn's lines may also hold a take, `{"take", "before", "after"}`,
-  here and in `--scripts` alone and never in a deployment's document:
-  skein's `Line::Take` (skein's `testing/fakes/llm.md`, 2.6), `take` its
-  name and `before` and `after` non-empty text. A later line of its turn
+  with optional `"source": "system"` to take only from the system text.
+  Omit `source` for the whole conversation. It is skein's `Line::Take`
+  (skein's `testing/fakes/llm.md`, 2.6), `take` its name and `before`
+  and `after` non-empty text. A later line of its turn
   takes its value where its text, or its call's arguments, hold
   `{{NAME}}`, or where an argument's whole value is the string
   `"{{#NAME}}"`, a JSON number then; so a twin's call names the task,
@@ -530,23 +529,54 @@ them as it does any Forgejo.
   | `listen` | an address, jig's format | a socket address on loopback, port 0 for the kernel's |
   | `admin_token` | an absolute path | the handover's file, which the fake writes (below) |
   | `owner` | a Forgejo login | other than the bot's and `temper-admin` |
-  | `repositories` | a list of `{"name", "landing", "ci"}`, each with `id` and `tree` optional | as `fake.repositories` are; `ci` `{"path", "green"}`, or null for every head passing: `path` a file's path in the repository, relative, none of the seed's, and `green` non-empty text, both within the domain's content limits; `id` and `tree` as `../../testing/fakes.md`, 2, gives them |
+  | `repositories` | a list of `{"name", "landing", "ci"}`, each with `id`, `tree` and `issues` optional | names as `fake.repositories` are; `id` and `tree` as `../../testing/fakes.md`, 2, gives them; `issues` and `ci` below |
+
+  A repository's `issues` are `{"first": N, "entries": [{"title", "body"}, ...]}`.
+  The list is nonempty and fits the repository's item count. `first` is a
+  positive u64 with room for all rows and the next number. Titles are
+  nonempty, at most 256 bytes; bodies can be empty, at most 4096 bytes.
+  The repository's owner authors the issues. Omit `issues` for no seed
+  issues (skein's `testing/fakes/forge.md`, 2.2).
+
+  `ci` is null for one passing `check`, or gives that check its cue:
+  `{"path", "green"}` for a nonempty marker in a relative, non-seed file,
+  or `{"declared": PATH}` to read the head's declaration. Instead,
+  `{"jobs": [...], "head_pace": [...]}` gives a sequence of one to eight
+  jobs, in order, each `{"context", "pace"?, "declared"?}`. The context is
+  nonempty, unique, and at most 256 bytes. A job without a declaration
+  passes; `declared` is a relative file path with no empty, `.` or `..`
+  component. The playground can use `lint`, `unit`, `e2e`, with
+  `"declared": ".ci/e2e"` on `e2e` alone. Optional `head_pace` holds
+  at most 16 `{"path", "pace"}` rules; paths are distinct, with the
+  same restrictions as declarations. All pace members use the forge
+  spelling below (skein's `testing/fakes/forge-ci-sequences.md`, 1).
+  The optional `made_ci` for later repositories accepts the same CI form.
 
   The fake forge holds sixteen repositories, including its sources; it
   refuses a document past that bound and answers `Full` to a repository
-  creation that finds the store full.
+  creation that finds the store full. There is room for 64 files per
+  tree, 64 issues and pulls together per repository, 64 branches per
+  repository (and a separate table of 64 full refs), and 256 commits
+  per forge. Files keep their 32 KiB limit. The fake's Git route and
+  its clients have a 3 MiB body cap so that a maximal tree fits in
+  either direction (skein's `testing/fakes/forge.md`, 3). The JSON
+  seed document's bound and the caps on unrelated lists do not grow.
 
-  The box's derivation gives `cued` none, `tls` and each `ci` null.
+  The stock box gives `tls` and each repository's `ci` null; its
+  scripts and pace come from the embedded documents.
 
-  Both documents may also hold `pace`, here alone and never in a
-  deployment's document, so that a person can follow a story at its
-  speed (`../../playground.md`, 5.1): the LLM's `{"reply_ms"}`, a u32 of
-  milliseconds before each reply's first piece, skein's injected latency
-  with its least and its most alike (skein's `testing/fakes/llm.md`); the forge's
-  `{"ci_ms"}`, a u32 of milliseconds from a head's push to its CI's
-  verdict, the `Checks` latency with its least and its most alike
-  (skein's `testing/fakes/forge.md`, 2.3). Each at most 60000; absent, 0, as the
-  box's fakes and a runner's run.
+  The LLM document (embedded or standalone) may hold `pace` as
+  `{"reply_ms": N}` or `{"reply_ms": {"min": A, "max": B}}`.
+  These are inclusive bounds in milliseconds, ordered and at most
+  60000; a single integer sets both bounds. Absent pace defaults to
+  zero. Each `cued` or `asked` script can give `pace` in the same form,
+  overriding the document for the first delay of each reply, including with an
+  explicit zero (skein's `testing/fakes/llm.md`, 2.2).
+  The forge uses `ci_ms` in place of `reply_ms`, with the same range
+  bounds and zero default. The inherited range is the latency of each
+  CI job; a sequence can override it for each job and then by the head's
+  first matching pace rule. The box's embedded `demo/forge-pace.json`
+  holds only the optional `pace` member.
 
   The forge's document may also hold `held_reads`, here alone and never
   in a deployment's document: a path as a declared cue's PATH

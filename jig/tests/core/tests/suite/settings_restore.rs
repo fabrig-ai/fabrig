@@ -276,7 +276,7 @@ fn a_restore_past_the_whole_set_is_refused_too_large() {
             1,
             jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+                jig_domain_contract::ops::Op::MakeProject { name: "Second-project".into(), policy: 1, maker: None }
             )
         ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })

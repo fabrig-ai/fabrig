@@ -257,6 +257,7 @@ fn follow_up(world: &mut World) {
     );
     assert_eq!(amended, people::Reply::Outcome(people::Outcome::Amended { task: 1, released: false }));
     world.notes_follow_up(api::Script {
+        pace: None,
         // Only the fresh brief's note index holds this cue and its revision.
         cue: INDEX.as_bytes().into(),
         turns: Box::new([call("note", &range(REPLACEMENT, 5, 40, 1)), sentence(REVISED)]),
@@ -282,8 +283,11 @@ fn a_long_document_is_built_in_parts_and_revised_by_a_fresh_run() {
     revised[39] = REPLACEMENT.into();
     let revised_body = revised.join("\n");
     assert!(revised_body.len() >= 30_000);
-    let mut world =
-        World::notes_chat(941, CUE.as_bytes(), api::Script { cue: CUE.as_bytes().into(), turns: script.turns.into() });
+    let mut world = World::notes_chat(
+        941,
+        CUE.as_bytes(),
+        api::Script { pace: None, cue: CUE.as_bytes().into(), turns: script.turns.into() },
+    );
     world.run();
     project(&mut world);
     task(&mut world);
@@ -431,6 +435,7 @@ fn a_persons_message_wakes_a_chat_to_replace_its_whole_note() {
         941,
         DOCUMENT_CUE.as_bytes(),
         api::Script {
+            pace: None,
             cue: DOCUMENT_CUE.as_bytes().into(),
             turns: Box::new([call("note", &document_draft()), sentence(DRAFT_REPLY)]),
         },
@@ -453,6 +458,7 @@ fn a_persons_message_wakes_a_chat_to_replace_its_whole_note() {
     world.resume(
         FOLLOW_UP.as_bytes(),
         api::Script {
+            pace: None,
             cue: FOLLOW_UP.as_bytes().into(),
             turns: Box::new([call("note", &revision), sentence(FOLLOW_UP_REPLY)]),
         },

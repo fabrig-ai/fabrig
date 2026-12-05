@@ -69,11 +69,16 @@ fn names_are_the_promised_ones() {
 fn sheet_entry_links_reach_the_adoption_address() {
     for (name, link) in [("home-add-repository", "Adopt another…"), ("chats-no-repository", "Adopt a repository")] {
         let sample = samples::samples().into_iter().find(|sample| sample.name == name).expect("sheet entry sample");
+        let root = samples::domain(&sample);
         let mut view = view(&sample);
         let node = find(view.tree(), Role::Link, link, name);
         assert_eq!(
-            temper_client_view::href(&mut view, node).as_deref(),
-            Some(temper_client_domain::address::print(&temper_client_domain::Address::Adopt { project: 1 }).as_ref()),
+            temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+            temper_client_domain::address::print(
+                &temper_client_domain::Address::Adopt { project: 1 },
+                root.pages().me(root.client())
+            )
+            .as_deref(),
             "{name}: sheet destination"
         );
     }
@@ -373,7 +378,8 @@ fn asking_gallery_states_list_the_template_and_send_readiness() {
         assert_eq!(root.pages().address(), &temper_client_domain::Address::Ask { project: 1 }, "{name}");
         let facts = temper_client_domain::pages::home::facts(&root, 1, wall);
         assert!(temper_client_domain::pages::home::beginning(&root, 1, wall), "{name}");
-        assert_eq!(facts.left(), 1, "{name}: only the way of working is left");
+        assert_eq!(facts.left(), 2, "{name}: starting a chat and choosing ways are left");
+        assert_eq!((facts.chat, facts.ways), (Some(false), Some(false)), "{name}");
         assert!(matches!(facts.repository, temper_client_domain::pages::home::Repository::In { .. }), "{name}");
         assert!(
             root.pages()

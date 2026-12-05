@@ -740,7 +740,7 @@ fn proposal_fixture(seed: u64, delegate_chip: bool) -> World<Test, Scripted> {
             Wall::EPOCH,
             jig_client_scripted_engine::Change::Source(jig_client_scripted_engine::Source {
                 party: 7,
-                read: Read::Activity { task: 9, before: None },
+                read: Read::Activity { task: 9, before: None, thinking: false },
                 rows: jig_client_scripted_engine::Rows::Activity(vec![crate::stories::turn_event(
                     9,
                     1,

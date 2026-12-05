@@ -1012,6 +1012,7 @@ fn an_application_task_page_carries_each_holds_words() {
             phase: Some(PhaseClass::Held),
             executor: None,
             tracked: None,
+            work_roots: false,
             order: QueryOrder::Number,
             parts: List::uncapped(),
         },

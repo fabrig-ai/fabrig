@@ -348,8 +348,10 @@ pub(super) fn reserve_batch(conversation: &mut Conversation, next: u32, failed: 
         assert!(previous.is_none(), "one share per call in the batch plan");
         reserved = reserved.checked_add(credit).expect("batch credit within room");
     }
-    conversation.reserved =
-        conversation.reserved.checked_add(reserved).expect("batch's new shares fit the session total");
+    let reserved = conversation.reserved.checked_add(reserved).expect("batch's new shares fit the session total");
+    let total = conversation.bytes.checked_add(reserved).expect("ordinary plan fits history");
+    super::accounting::yield_display_room(conversation, total, limits);
+    conversation.reserved = reserved;
     Batch { begin: next, end: batch_end, share, held }
 }
 

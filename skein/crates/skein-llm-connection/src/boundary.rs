@@ -63,6 +63,8 @@ pub enum Request {
         credential: Option<Credential>,
         deadlines: Deadlines,
         drop_reasoning: bool,
+        /// Ask Responses for an automatic summary when effort is set.
+        reasoning_summary: bool,
     },
     /// Demand one more answer event from an accepted call.
     Next { call: Token },

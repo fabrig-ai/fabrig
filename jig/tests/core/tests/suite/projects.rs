@@ -160,7 +160,7 @@ fn a_deployment_owner_makes_a_project_and_finds_it_in_me() {
     let names: Vec<_> = me.projects.iter().map(|row| (row.project, row.role, row.name.bytes.as_ref())).collect();
     assert_eq!(
         names,
-        [(SEED, people::Role::Owner, b"Project 1".as_slice()), (MADE, people::Role::Owner, b"Tally".as_slice())]
+        [(SEED, people::Role::Owner, b"project-1".as_slice()), (MADE, people::Role::Owner, b"Tally".as_slice())]
     );
     let project = project(&mut world, signed);
     assert_eq!(project.policy.period_spend, 700);
@@ -193,7 +193,7 @@ fn a_make_checks_the_configured_policy_before_room() {
     let (config, mut limits) = configuration();
     limits.engine.authority.projects = 1; // Exactly the seed.
     let (mut world, signed) = start(config, limits);
-    assert_eq!(request(&mut world, signed, KEY, make("Project 1", 9)), refused(people::Refusal::Unknown));
+    assert_eq!(request(&mut world, signed, KEY, make("project-1", 9)), refused(people::Refusal::Unknown));
 }
 #[test]
 fn a_full_deployment_checks_room_before_name_taken() {
@@ -201,7 +201,7 @@ fn a_full_deployment_checks_room_before_name_taken() {
     limits.engine.authority.projects = 1; // Exactly the seed.
     let (mut world, signed) = start(config, limits);
     assert_eq!(
-        request(&mut world, signed, KEY, make("Project 1", POLICY)),
+        request(&mut world, signed, KEY, make("project-1", POLICY)),
         refused(people::Refusal::Limit { which: people::LimitKind::Projects })
     );
 }
@@ -247,7 +247,7 @@ fn remove_waiting_for_release(world: &mut World, signed: u64, key: u8, project: 
 fn stalled_deletions_hold_places_under_the_people_limit() {
     let (mut world, signed) = full_rosters_with_a_stalling_connector();
     let mut replies = Vec::new();
-    for (key, project, name) in [(KEY + 1, SEED, "First replacement"), (KEY + 3, MADE, "Second replacement")] {
+    for (key, project, name) in [(KEY + 1, SEED, "First-replacement"), (KEY + 3, MADE, "Second-replacement")] {
         remove_waiting_for_release(&mut world, signed, key, project);
         replies.push(request(&mut world, signed, key + 1, make(name, POLICY)));
     }
@@ -400,6 +400,40 @@ fn a_rename_refuses_an_out_of_shape_name() {
     );
 }
 #[test]
+fn make_and_rename_refuse_bad_and_reserved_names_before_a_collision() {
+    let (config, mut limits) = configuration();
+    // The made project and six retained refusals fit together.
+    limits.engine.people.requests = 7;
+    let (mut world, signed) = start(config, limits);
+    assert_eq!(
+        request(&mut world, signed, KEY, make("Home", POLICY)),
+        people::Reply::Outcome(people::Outcome::ProjectMade { project: MADE })
+    );
+    let (mut config, _) = configuration();
+    config.core.reserved = &["home", "help"];
+    world.restart_with(config);
+    assert_eq!(project(&mut world, signed).name.bytes.as_ref(), b"Home");
+    for (offset, name, rule) in [
+        (1, "Home", people::NameRule::Reserved), // Taken as well as reserved after the restart.
+        (3, "HELP", people::NameRule::Reserved), // No project has this name.
+        (5, "a/b", people::NameRule::Character),
+    ] {
+        let refusal = refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) });
+        assert_eq!(request(&mut world, signed, KEY + offset, make(name, POLICY)), refusal);
+        assert_eq!(request(&mut world, signed, KEY + offset + 1, rename(SEED, name)), refusal);
+    }
+    let long = "a".repeat(33);
+    let refusal = people::Reply::Refused(people::Refusal::NotWellFormed {
+        at: 0,
+        why: people::Malformed::Name(people::NameRule::Long),
+    });
+    assert_eq!(request(&mut world, signed, KEY + 7, make(&long, POLICY)), refusal);
+    assert_eq!(request(&mut world, signed, KEY + 8, rename(SEED, &long)), refusal);
+    assert_eq!(frame(&mut world, signed).projects.len(), 2);
+    assert_eq!(world.domain.core().project_name(SEED), Some("project-1"));
+}
+
+#[test]
 fn a_rename_refuses_another_projects_name_in_another_case() {
     let (mut world, signed) = setup();
     made(&mut world, signed);
@@ -409,7 +443,7 @@ fn a_rename_refuses_another_projects_name_in_another_case() {
 fn a_project_may_change_its_own_names_case() {
     let (mut world, signed) = setup();
     assert_eq!(
-        request(&mut world, signed, KEY, rename(SEED, "PROJECT 1")),
+        request(&mut world, signed, KEY, rename(SEED, "PROJECT-1")),
         people::Reply::Outcome(people::Outcome::Renamed { project: SEED })
     );
 }

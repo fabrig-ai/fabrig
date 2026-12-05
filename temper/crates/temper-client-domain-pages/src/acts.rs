@@ -185,6 +185,8 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::WaysEdit { .. }
         | Act::Home(_)
         | Act::SkipToBegin
+        | Act::OpenNewChatSheet { .. }
+        | Act::CloseNewChatSheet
         | Act::RetryPlayground
         | Act::Playground
         | Act::Suggest { .. }
@@ -192,6 +194,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
+        | Act::TasksRaw
         | Act::GoalsFilter { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),
@@ -238,6 +241,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AddDraft
         | Act::Mode { .. }
         | Act::ShowSection { .. }
+        | Act::ToggleWorkRow { .. }
         | Act::Go { .. } => {
             unreachable!("only deciding acts routed here")
         }

@@ -208,23 +208,15 @@ fn refused(refusal: Refusal) -> (Answer, Vec<Change>) {
     (Answer::Refused { refusal, at: None }, Vec::new())
 }
 
-// Keep the name shape identical to the project's rule (domain/model.md, 6.1).
 fn name_rule(name: &str) -> Option<NameRule> {
-    if name.is_empty() {
-        return Some(NameRule::Empty);
-    }
-    if name.len() > 64 {
-        return Some(NameRule::Long);
-    }
-    if name.chars().any(char::is_control) {
-        return Some(NameRule::Control);
-    }
-    if name.chars().next().is_some_and(char::is_whitespace) || name.chars().next_back().is_some_and(char::is_whitespace)
-    {
-        return Some(NameRule::Space);
-    }
-    if name.chars().all(|c| c.is_ascii_digit()) {
-        return Some(NameRule::Digits);
-    }
-    None
+    use jig_domain_contract::ops::party as project;
+    Some(match project::name_rule(name, &[])? {
+        project::NameRule::Empty => NameRule::Empty,
+        project::NameRule::Long => NameRule::Long,
+        project::NameRule::Control => NameRule::Control,
+        project::NameRule::Space => NameRule::Space,
+        project::NameRule::Digits => NameRule::Digits,
+        project::NameRule::Character => NameRule::Character,
+        project::NameRule::Reserved => NameRule::Reserved,
+    })
 }

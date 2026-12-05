@@ -52,8 +52,8 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
         vec![
             see(Find::exactly_named(Role::Link, b"Needs you")),
             see(Find::text(b"nothing has landed yet")),
-            see(Find::exactly_named(Role::Navigation, b"Work's filters")),
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Nothing in flight yet.")),
+            Step::Gone { find: Find::exactly_named(Role::Navigation, b"Work's filters"), within: fixtures::WITHIN },
         ],
     );
 

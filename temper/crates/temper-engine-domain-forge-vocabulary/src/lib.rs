@@ -120,7 +120,7 @@ pub use follows::{
 };
 pub use forge_user::{FORGE_PROVIDER, key_user, user_key};
 pub use landed_draft_row::{LandedDraft, draft_path};
-pub use landing_log::LOGGED_TITLE_BYTES;
+pub use landing_log::{LOGGED_TITLE_BYTES, SHOWN_RECENT_LANDINGS};
 pub use make::{BOT_EMAIL, BOT_LOGIN};
 pub use making::{
     MakeFailure, MakeFrom, MakeInto, MakeRefusal, MakeStep, MakingFailed, MakingKey, MakingState, RepositoryMaking,
@@ -160,11 +160,12 @@ pub use temper_engine_domain_forge_landing::{
 };
 pub use verification::LandingRed;
 pub use views::{
-    APPROVALS_SUBJECT, ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned,
-    ChangesView, DependencyView, Document, FollowLagEntry, FollowView, FollowsView, GateProof, LandingGate,
-    LandingLine, LandingMember, LandingRound, LandingSearch, LandingSearchTests, LandingStep, LandingTrain,
-    LandingView, LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain, RefusedTrainCause,
-    SearchPass, SearchSelection, TrainLanding, changes_subject, follows_subject, landings_subject,
+    APPROVALS_SUBJECT, ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSignOff,
+    ChangesSignOffHistory, ChangesSigned, ChangesView, DependencyView, Document, FollowLagEntry, FollowView,
+    FollowsView, GateProof, LandingGate, LandingLine, LandingMember, LandingRound, LandingSearch, LandingSearchTests,
+    LandingStep, LandingTrain, LandingView, LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain,
+    RefusedTrainCause, SearchPass, SearchSelection, TrainLanding, WorkLanding, changes_subject, follows_subject,
+    landings_subject,
 };
 
 /// The prepare job (temper/docs/design/domain/worker/jobs.md).
@@ -461,6 +462,14 @@ fn llm_bytes(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Op
         count = count.checked_add(skein_lib::len_u64(later.subagents.len()))?;
     }
     count.checked_mul(u64::try_from(size_of::<jig_domain_core_vocabulary::tasks::ModelEffort>()).ok()?)
+}
+
+fn child_recipe_bytes(children: &[ChildRecipe]) -> Option<u64> {
+    let mut total = u64::try_from(size_of_val(children)).ok()?;
+    for child in children {
+        total = total.checked_add(skein_lib::len_u64(child.name.len()))?;
+    }
+    Some(total)
 }
 
 /// Checked payload bytes of one connector record for its parent's store page.
@@ -1084,6 +1093,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
+            .checked_add(child_recipe_bytes(&row.child_recipes)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
                 Some(Ending::Landed | Ending::NoChange | Ending::Cancelled) | None => 0,
@@ -1102,6 +1112,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(bytes(&row.body))?
             .checked_add(bytes(&row.report))?
+            .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
                 Some(follows) => skein_lib::len_u64(follows.commits.len()).checked_mul(32)?,
                 None => 0,
@@ -1160,6 +1171,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
+            .checked_add(child_recipe_bytes(&row.child_recipes)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
                 Some(Ending::Landed | Ending::NoChange | Ending::Cancelled) | None => 0,
@@ -1236,6 +1248,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(bytes(&row.body))?
             .checked_add(bytes(&row.report))?
+            .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
             .checked_add(llm_bytes(row.review_llm.as_ref())?)?
             .checked_add(match &row.close {

@@ -330,6 +330,8 @@ fn several_repositories_for(work: bool) -> (World, engine::Assignment) {
             tree: Box::new([]),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,
@@ -671,6 +673,8 @@ fn pull_request_ci_world() -> World {
     world.fake_env.limits.limits.content_bytes = 4_096;
     world.fake = fake::Domain::new(&world.fake_env.limits, 71);
     let checks = raw::Checks {
+        sequence: None,
+        head_pace: Box::new([]),
         contexts: Box::new([Box::from(*b"build")]),
         cues: Box::new([]),
         latency_min: Duration::ZERO,

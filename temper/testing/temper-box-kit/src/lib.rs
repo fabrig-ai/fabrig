@@ -657,6 +657,7 @@ pub use temper_real_loop_world::landing::EDIT;
 pub fn ask_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text { text: answer.into() }]),
@@ -671,6 +672,7 @@ pub fn chat_script(answer: &[u8]) -> skein_fake_llm_domain::api::Script {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     let words = std::str::from_utf8(answer).expect("script answer text");
     Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([Turn {
             lines: Box::new([Line::Call {
@@ -858,7 +860,7 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, te
         steps.push(Step::Project {
             scratch: directory.into(),
             client: directory.join("private"),
-            name: "Project 1",
+            name: "project-1",
             number: 1,
         });
     }

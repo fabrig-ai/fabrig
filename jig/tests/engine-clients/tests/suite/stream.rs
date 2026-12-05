@@ -189,6 +189,7 @@ fn a_query_sends_an_advanced_ended_mark_with_the_same_rows() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: w::QueryOrder::Number,
         parts: List::with_capacity(0),
     };

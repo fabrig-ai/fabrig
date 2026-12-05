@@ -2,7 +2,7 @@
 //! No provider ID, assistant position or declared host effect comes from a caller override.
 
 use alloc::boxed::Box;
-use core::mem::size_of;
+use core::mem::{self, size_of};
 
 use skein_lib::{List, bytes};
 use smith_domain::{Event, llm, run};
@@ -12,14 +12,15 @@ use crate::types::Context;
 use crate::{Cause, Error, Refusal};
 
 /// Decode the client's blocks under the retained charter and receiving contract.
-/// Original provider bytes and replay survive decoding. Decoded ownership beyond
+/// Mandatory replay survives with Responses summary lists cleared. Full alternate
+/// envelopes are best effort after every ordinary block fits. Decoded ownership beyond
 /// the secured aggregate becomes `TooLarge`; invalid replay refuses translation.
 pub fn completion(
     context: Context,
     provider: skein_llm::Provider,
     completion: skein_llm::Completion,
 ) -> Result<Event, Error> {
-    let skein_llm::Completion { content, stop, usage, served } = completion;
+    let skein_llm::Completion { mut content, stop, usage, served } = completion;
     let served = match served {
         Some(name) if name.as_ref() == provider.standard_speed() => llm::ServedSpeed::Standard,
         Some(name) => llm::ServedSpeed::Named(name),
@@ -38,15 +39,29 @@ pub fn completion(
     let mut translated = List::with_capacity(count);
     let mut reasoning_dropped = List::with_capacity(count);
     let mut held = 0_u64;
-    for block in content {
-        let block = match block {
+    let mut alternates = 0_u32;
+    for block in &mut content {
+        let said = match block {
             skein_llm::Block::Dropped { bytes } => {
                 held = held.checked_add(u64::try_from(size_of::<u64>()).or(Err(Error::Limit))?).ok_or(Error::Limit)?;
                 if held > context.receiving.max_completion_bytes {
                     return Err(Error::Limit);
                 }
-                reasoning_dropped.push(bytes).expect("one drop per observed block");
+                reasoning_dropped.push(*bytes).expect("one drop per observed block");
                 continue;
+            }
+            skein_llm::Block::Reasoning { replay } if provider == skein_llm::Provider::OpenAi => {
+                let limits = crate::limits::replay_limits(&context.limits.client).ok_or(Error::Limit)?;
+                let (bytes, cleared) = match replay.ordinary_reasoning_bytes(&limits) {
+                    Ok(ordinary) => ordinary,
+                    Err(error) => return Err(Error::from_client(error)),
+                };
+                if cleared {
+                    alternates = alternates.checked_add(1).expect("bounded source items");
+                } else {
+                    *block = translated_place();
+                }
+                llm::Said::Opaque { bytes }
             }
             block @ (skein_llm::Block::Text { .. }
             | skein_llm::Block::Refusal { .. }
@@ -54,15 +69,18 @@ pub fn completion(
             | skein_llm::Block::ToolCall { .. }
             | skein_llm::Block::ToolResult { .. }
             | skein_llm::Block::Oversize { .. }
-            | skein_llm::Block::Cut { .. }) => block,
+            | skein_llm::Block::Cut { .. }) => {
+                block_value(mem::replace(block, translated_place()), &context, &mut decoded_bytes)?
+            }
         };
-        let said = block_value(block, &context, &mut decoded_bytes)?;
         held = held.checked_add(said_bytes(&said)?).ok_or(Error::Limit)?;
         if held > context.receiving.max_completion_bytes {
             return Err(Error::Limit);
         }
         translated.push(said).expect("one translated block per observed input block");
     }
+    let room = context.receiving.max_completion_bytes.checked_sub(held).expect("ordinary completion fits");
+    let display_replay = display_replays(content, alternates, room, &context.limits.client);
     let stop = match stop {
         skein_llm::Stop::EndTurn => llm::Stop::EndTurn,
         skein_llm::Stop::ToolUse => llm::Stop::ToolUse,
@@ -81,12 +99,64 @@ pub fn completion(
         owner: context.owner,
         completion: llm::Completion {
             reasoning_dropped: reasoning_dropped.into_boxed(),
+            display_replay,
             content: translated.into_boxed(),
             stop,
             usage,
             served,
         },
     }))
+}
+
+// Reuse the client's input cells while computing the ordinary total. A moved
+// block still occupies one translated position, unlike a provider drop.
+fn translated_place() -> skein_llm::Block {
+    skein_llm::Block::Text { text: Box::default(), replay: None }
+}
+
+fn display_replays(
+    content: Box<[skein_llm::Block]>,
+    alternates: u32,
+    room: u64,
+    client: &skein_llm::client::Limits,
+) -> Box<[llm::DisplayReplay]> {
+    let Some(limits) = crate::limits::replay_limits(client) else { return Box::default() };
+    let cell = u64::try_from(size_of::<llm::DisplayReplay>()).expect("entry size fits u64");
+    let cells = room.checked_div(cell).expect("nonzero display cell");
+    let capacity = alternates.min(u32::try_from(cells).unwrap_or(u32::MAX));
+    if capacity == 0 {
+        return Box::default();
+    }
+    let mut entries = List::allocated(capacity);
+    let priced = List::<llm::DisplayReplay>::price(capacity).expect("reserved entry cells fit");
+    let mut left = room.checked_sub(priced).expect("reserved entry cells fit");
+    let mut position = 0_u32;
+    for block in content {
+        match block {
+            skein_llm::Block::Dropped { .. } => continue,
+            skein_llm::Block::Reasoning { replay } => {
+                let Some(raw_room) = left.checked_sub(u64::from(skein_llm::REPLAY_HEADER_BYTES)) else { break };
+                let bytes = limits.bytes.min(u32::try_from(raw_room).unwrap_or(u32::MAX));
+                // The envelope comes out of the remaining completion ownership.
+                // Its raw serialization and document scratch use the existing replay transit bound.
+                if let Ok(bytes) = replay.to_bytes(&skein_llm::DocumentLimits { bytes, ..limits }) {
+                    left = left.checked_sub(skein_lib::len_u64(bytes.len())).expect("bounded envelope fits");
+                    entries.push(llm::DisplayReplay { block: position, bytes }).expect("room for this entry");
+                    if entries.room() == 0 {
+                        break;
+                    }
+                }
+            }
+            skein_llm::Block::Text { .. }
+            | skein_llm::Block::Refusal { .. }
+            | skein_llm::Block::ToolCall { .. }
+            | skein_llm::Block::ToolResult { .. }
+            | skein_llm::Block::Oversize { .. }
+            | skein_llm::Block::Cut { .. } => {}
+        }
+        position = position.checked_add(1).expect("bounded translated blocks");
+    }
+    entries.into_boxed()
 }
 
 /// Classify saved answer blocks under the prepared opening, without asking a provider.
@@ -150,6 +220,7 @@ pub fn classify(
     }
     Some(llm::Completion {
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content: decoded.into_boxed(),
         stop: llm::Stop::ToolUse,
         usage: llm::Usage::NONE,

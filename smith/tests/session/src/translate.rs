@@ -195,6 +195,7 @@ fn completion(
     agent::Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content,
         stop,
         usage,

@@ -15,12 +15,16 @@ pub(super) fn group_view(root: &d::Domain, browser: bool) -> crate::View {
 }
 
 fn home_view_at(root: &d::Domain, browser: bool, now: skein_lib::Wall) -> crate::View {
+    let mut view = new_home_view(browser);
+    crate::build(&mut view, root, now, &mut Queue::uncapped());
+    view
+}
+
+fn new_home_view(browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
     let domain = home_limits();
     let limits = crate::Limits::of(&domain, &words).unwrap();
-    let mut view = crate::View::new(&limits, &domain, words, f::FORGE);
-    crate::build(&mut view, root, now, &mut Queue::uncapped());
-    view
+    crate::View::new(&limits, &domain, words, f::FORGE)
 }
 
 #[test]
@@ -322,121 +326,20 @@ fn settings_draws_its_heading_in_both_shells() {
 }
 
 #[test]
-fn unlisted_projects_explain_and_link_to_chats() {
+fn unlisted_projects_draw_home_in_both_shells() {
+    let expected = f::root_at(Address::AllHome, &f::domain_limits()).0;
     for address in [
         Address::Home { project: UNKNOWN },
         Address::Settings { project: UNKNOWN },
         Address::Repositories { project: UNKNOWN },
     ] {
-        let (mut root, read) = missing_project(address, UNKNOWN);
-        answer_missing_project(&mut root, read, c::ReadNone::Unknown);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let main = f::main_text(view.tree());
-            assert!(skein_lib::bytes::find(&main, b"Project 99 is not one of yours.").is_some());
-            let link = main_find(view.tree(), Role::Link, b"Chats");
-            assert_eq!(
-                crate::act(&mut view, link, Act::Press),
-                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chats { filter: ChatsFilter::All } }))
-            );
-        }
-        let view = f::page_view(&root);
-        assert!(skein_lib::bytes::find(&printed(&view), b"Project 99 is not one of yours.").is_some());
-    }
-}
-
-fn missing_project(address: Address, project: u32) -> (d::Domain, Token) {
-    let limits = f::domain_limits();
-    let (mut root, _, _) = f::root_at(Address::AllHome, &limits);
-    let mut out = Queue::uncapped();
-    d::step(
-        &mut root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits },
-        d::Event::Went { place: d::Place::Address(address) },
-        &mut out,
-    );
-    let mut token = None;
-    for request in &out {
-        if let d::Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down:
-                        jig_client::Down::Read {
-                            read,
-                            what: jig_client::Readable::Jig(c::Read::Project { project: number }),
-                        },
-                },
-        } = request
-            && *number == project
-        {
-            assert!(token.replace(*read).is_none(), "one project read");
-        }
-    }
-    (root, token.expect("project read"))
-}
-
-fn answer_missing_project(root: &mut d::Domain, read: Token, why: c::ReadNone) {
-    let mut out = Queue::uncapped();
-    d::step(
-        root,
-        &skein_lib::Env { now: skein_lib::Time::ZERO, wall: f::NOW, limits: f::domain_limits() },
-        d::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::ReadDone { read, result: jig_client::Readout::Jig(c::ReadResult::None(why)) },
-            },
-        },
-        &mut out,
-    );
-}
-
-#[test]
-fn missing_project_pages_wait_then_name_deleted_projects_in_both_shells() {
-    const PROJECT: u32 = 3;
-    for address in [Address::Home { project: PROJECT }, Address::Settings { project: PROJECT }] {
-        let (mut root, read) = missing_project(address, PROJECT);
-        for view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let main = main_nodes(view.tree());
-            let mut headings = 0_u32;
-            for node in main {
-                if node.role == (Role::Heading { level: 1 }) {
-                    headings = headings.checked_add(1).expect("headings fit");
-                }
-                assert!(
-                    node.role != Role::Paragraph
-                        && node.role != Role::Link
-                        && node.role != Role::Button
-                        && node.role != Role::Navigation,
-                    "only the heading while reading, found {:?}",
-                    node.role
-                );
-            }
-            assert_eq!(headings, 1);
-        }
-        answer_missing_project(&mut root, read, c::ReadNone::Gone);
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            let text = f::main_text(view.tree());
-            assert!(skein_lib::bytes::find(&text, b"Project 3 was deleted.").is_some());
-            assert!(skein_lib::bytes::find(&text, b"not one of yours").is_none());
-            assert!(skein_lib::bytes::find(&printed(&view), b"Project 3 was deleted.").is_some());
-            let link = main_find(view.tree(), Role::Link, b"Chats");
-            assert_eq!(
-                crate::act(&mut view, link, Act::Press),
-                Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chats { filter: ChatsFilter::All } }))
-            );
-        }
-    }
-}
-
-#[test]
-fn missing_project_none_answers_other_than_gone_keep_not_yours() {
-    for address in [Address::Home { project: 3 }, Address::Settings { project: 3 }] {
-        for why in [c::ReadNone::Unknown, c::ReadNone::Refused, c::ReadNone::TooLarge { bytes: 1 }] {
-            let (mut root, read) = missing_project(address.clone(), 3);
-            answer_missing_project(&mut root, read, why);
-            for view in [f::page_view(&root), f::browser_page_view(&root)] {
-                let text = f::main_text(view.tree());
-                assert!(skein_lib::bytes::find(&text, b"Project 3 is not one of yours.").is_some());
-                let _link = main_find(view.tree(), Role::Link, b"Chats");
-            }
+        let root = f::root_at(address, &f::domain_limits()).0;
+        assert_eq!(root.pages().address(), &Address::AllHome);
+        for (view, home) in [
+            (f::page_view(&root), f::page_view(&expected)),
+            (f::browser_page_view(&root), f::browser_page_view(&expected)),
+        ] {
+            assert_eq!(f::main_text(view.tree()), f::main_text(home.tree()));
         }
     }
 }
@@ -575,70 +478,79 @@ fn home_foot(tree: &skein_ui::Tree) -> &skein_ui::Node {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic nodes and their event bindings")]
 fn home_ready_headline_and_done_steps_hold_in_both_shells() {
-    for configured in [false, true] {
+    for ways in [false, true] {
         for repository in [false, true] {
             for chat in [false, true] {
                 let (root, _) =
-                    home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, configured, chat);
-                let left = u8::from(!configured) + u8::from(!repository);
-                let headline = b"Shop is ready.";
-                for view in [f::page_view(&root), f::browser_page_view(&root)] {
-                    if left > 0 {
-                        main_find(view.tree(), Role::Heading { level: 1 }, headline);
-                    } else {
+                    home_root(if repository { forge_rows(true) } else { List::with_capacity(0) }, ways, chat);
+                let left = u8::from(!ways) + u8::from(!repository) + u8::from(!chat);
+                for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
+                    if left == 0 {
                         main_find(view.tree(), Role::Button, b"Brief");
                         assert!(!main_nodes(view.tree()).iter().any(|node| node.role == Role::Heading { level: 1 }));
+                        continue;
                     }
-                    assert_eq!(
-                        main_nodes(view.tree())
-                            .iter()
-                            .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_DONE))
-                            .count(),
-                        if left == 0 { 0 } else { usize::from(2 - left) }
-                    );
-                    assert_eq!(
-                        main_nodes(view.tree())
-                            .iter()
-                            .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Start")),
-                        !configured
-                    );
-                    let main = f::main_text(view.tree());
-                    if left > 0 {
-                        assert_eq!(
-                            skein_lib::bytes::find(
-                                &main,
-                                b"In your own words: how you plan, review and land work. temper proposes how it will run that, and nothing changes until you accept."
-                            )
-                            .is_some(),
-                            !configured
+                    main_find(view.tree(), Role::Heading { level: 1 }, b"Shop is ready.");
+                    let steps = children(subtree(view.tree(), styled(view.tree(), crate::look::HOME_STEPS).id));
+                    assert_eq!(steps.len(), 3);
+                    for (step, done) in steps.iter().zip([repository, chat, ways]) {
+                        assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
+                    }
+                    if chat {
+                        assert!(main_nodes(view.tree()).iter().all(|node| node.name.as_deref() != Some(b"New chat")));
+                    } else {
+                        assert_action(
+                            &mut view,
+                            Role::Button,
+                            b"New chat",
+                            d::pages::Act::OpenNewChatSheet { project: f::PROJECT },
                         );
-                        absent(&main, "Start a chat");
-                        absent(&main, "Ask about the code or ask for a change.");
-                        if repository {
-                            contains(&main, "work/hello is in Shop");
-                            absent(&main, "CI ran on main and passed");
-                            contains(&main, "temper can change its code now.");
-                        }
+                    }
+                    if ways {
+                        assert!(
+                            main_nodes(view.tree()).iter().all(|node| node.name.as_deref() != Some(b"See the ways"))
+                        );
+                    } else {
+                        assert_action(
+                            &mut view,
+                            Role::Link,
+                            b"See the ways",
+                            d::pages::Act::Go { address: Address::Settings { project: f::PROJECT } },
+                        );
+                    }
+                    let main = f::main_text(view.tree());
+                    contains(&main, "Start a chat");
+                    contains(
+                        &main,
+                        "One conversation for any size of work: land what you make together, or hand agents a change, a goal or a milestone.",
+                    );
+                    contains(&main, "Choose how work runs");
+                    contains(
+                        &main,
+                        "2 ways come with temper and run as they are. See them, add more from the gallery, or write your own, now or later.",
+                    );
+                    if repository {
+                        contains(&main, "work/hello is in Shop");
+                        absent(&main, "CI ran on main and passed");
+                        contains(&main, "temper can change its code now.");
                     }
                 }
                 let terminal = printed(&f::page_view(&root));
-                if left > 0 {
-                    assert!(terminal.strip_prefix(b"== ").unwrap().starts_with(headline));
-                }
                 absent(&terminal, "Connected");
-                for words in ["To begin", "1. ", "2. "] {
-                    if left > 0 {
+                if left > 0 {
+                    assert!(terminal.starts_with(b"== Shop is ready."));
+                    for words in ["To begin", "1. ", "2. ", "3. "] {
                         contains(&terminal, words);
-                    } else {
-                        absent(&terminal, words);
                     }
+                } else {
+                    absent(&terminal, "To begin");
                 }
             }
         }
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "test assertions inspect semantic nodes and their event bindings")]
+#[expect(clippy::disallowed_methods, reason = "the fixture finds the adoption attempt")]
 fn adopting(root: &mut d::Domain, refused: Option<w::ForgeReason>) {
     let mut out = drive(root, d::Event::Act { action: d::Action::Pages(d::pages::Act::AdoptFirst) });
     let mut stored = drive(root, d::Event::Client { event: jig_client::Event::Stored });
@@ -758,8 +670,8 @@ fn home_repository_states_keep_their_words_and_events() {
             assert_action(
                 &mut view,
                 Role::Button,
-                b"Start",
-                d::pages::Act::Go { address: Address::Ask { project: f::PROJECT } },
+                b"New chat",
+                d::pages::Act::OpenNewChatSheet { project: f::PROJECT },
             );
             assert!(
                 !main_nodes(view.tree())
@@ -851,8 +763,8 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     assert_eq!(begin[2].role, Role::List);
     assert_eq!(begin[2].styles.as_slice(), &[crate::look::HOME_STEPS]);
     let steps = children(subtree(tree, begin[2].id));
-    assert_eq!(steps.len(), 2);
-    for (step, done) in steps.iter().zip([true, false]) {
+    assert_eq!(steps.len(), 3);
+    for (step, done) in steps.iter().zip([true, false, false]) {
         assert_eq!(step.role, Role::Item);
         assert!(step.styles.as_slice().contains(&crate::look::HOME_STEP));
         assert_eq!(step.styles.as_slice().contains(&crate::look::HOME_DONE), done);
@@ -865,7 +777,7 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
         }
     }
     assert_eq!(children(subtree(tree, steps[0].id))[0].name.as_deref(), Some(b"work/hello is in Shop".as_slice()));
-    assert_eq!(children(subtree(tree, steps[1].id))[0].name.as_deref(), Some(b"Tell temper how you work".as_slice()));
+    assert_eq!(children(subtree(tree, steps[1].id))[0].name.as_deref(), Some(b"Start a chat".as_slice()));
     assert_action(&mut view, Role::Button, b"Skip", d::pages::Act::SkipToBegin);
     let mut terminal = f::view();
     let mut sign_in = crate::forge_sign_in::Forges::new();
@@ -875,9 +787,9 @@ fn home_outline_matches_the_requested_main_and_terminal_lines_join() {
     let printed = printed(&terminal);
     contains(&printed, "To begin");
     contains(&printed, "Optional Skip\n");
-    contains(&printed, "2. Tell temper how you work");
+    contains(&printed, "2. Start a chat");
     contains(&printed, "1. Done. work/hello is in Shop");
-    absent(&printed, "3. Start a chat");
+    contains(&printed, "3. Choose how work runs");
     absent(&printed, "Connected");
     absent(&printed, "Change model");
 }
@@ -1047,12 +959,13 @@ fn ask_line_reads_back_types_and_sends_on_both_homes() {
 
 #[test]
 fn home_notes_name_where_the_remaining_steps_stay() {
-    for (configured, repository, note) in [
-        (false, false, "Two steps left. Skip them if you like; they stay in How work runs and Ask temper."),
-        (false, true, "One step left. Skip it if you like; it stays in Ask temper."),
-        (true, false, "One step left. Skip it if you like; it stays in How work runs."),
+    for (ways, repository, chat, note) in [
+        (false, false, false, "Three steps left. Skip them if you like; New chat and How work runs stay in the rail."),
+        (false, true, false, "Two steps left. Skip them if you like; New chat and How work runs stay in the rail."),
+        (false, true, true, "One step left. Skip it if you like; it stays in the rail."),
+        (true, false, true, "One step left. Skip it if you like; it stays in the rail."),
     ] {
-        let (root, _) = home_root(forge_rows(repository), configured, false);
+        let (root, _) = home_root(forge_rows(repository), ways, chat);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let node = styled(view.tree(), crate::look::HOME_NOTE);
             assert_eq!(node.role, Role::Paragraph);
@@ -1062,7 +975,7 @@ fn home_notes_name_where_the_remaining_steps_stay() {
 }
 
 #[test]
-fn home_waits_for_settings_and_dismissals_before_the_card() {
+fn home_waits_for_ways_and_dismissals_before_the_card() {
     for (dismissed, settings) in [(None, true), (Some(&[][..]), false)] {
         let (root, _) = home_documents_with_reads(forge_rows(true), false, false, None, None, dismissed, settings);
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
@@ -1199,7 +1112,10 @@ fn home_more_accounts_names_usable_holdings() {
             assert_eq!(link.role, Role::Link);
             assert_eq!(link.name.as_deref(), Some(label.as_bytes()), "{holdings:?}");
             let id = link.id;
-            assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/accounts".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+                Some(b"/accounts".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, id, Act::Press),
                 Some(d::Action::Pages(d::pages::Act::Go { address: Address::Accounts }))
@@ -1373,7 +1289,10 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         assert!(!links.is_empty(), "the rail links to Ask temper");
         assert!(f::find(view.tree(), Role::MenuItem, b"Ask temper").is_none());
         for &link in &links {
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/9".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/chats/9".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, link, Act::Press),
                 Some(d::Action::Pages(d::pages::Act::Go { address: Address::Chat { task } }))
@@ -1625,13 +1544,13 @@ fn the_foot_links_to_work_and_changes() {
         for (label, url, address) in [
             (
                 b"Work".as_slice(),
-                b"/projects/1/work".as_slice(),
+                b"/Shop/work".as_slice(),
                 Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
             ),
-            (b"Changes".as_slice(), b"/projects/1/changes".as_slice(), Address::Changes { project: f::PROJECT }),
+            (b"Changes".as_slice(), b"/Shop/changes".as_slice(), Address::Changes { project: f::PROJECT }),
         ] {
             let link = main_find(view.tree(), Role::Link, label);
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(url));
+            assert_eq!(crate::href(&mut view, link, root.pages().me(root.client())).as_deref(), Some(url));
             assert_eq!(crate::act(&mut view, link, Act::Press), Some(d::Action::Pages(d::pages::Act::Go { address })));
         }
     }
@@ -1716,6 +1635,9 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::SkipToBegin) });
         }
         let mut out = drive(&mut root, d::Event::Went { place: d::Place::Address(address.clone()) });
+        if let Some(watch) = f::home::ways_watch(&out) {
+            f::home::deliver_ways(&mut root, watch, &f::home::starter_ways(false));
+        }
         settle_home(&mut root, &mut out, None, Some(&chat_fixture(0, 0, false, false)), None);
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             if address == (Address::Home { project: f::PROJECT }) && !skipped {
@@ -1746,10 +1668,12 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             let separator = rows.get(rows.len().checked_sub(2).unwrap()).unwrap();
             assert_eq!(separator.styles.as_slice(), &[crate::look::RAIL_SEP]);
             let how = rows.last().unwrap().id;
-            assert_eq!(
-                view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&crate::look::RAIL_NEW)),
-                !cut
-            );
+            let new_box = styled(view.tree(), crate::look::RAIL_NEW);
+            let new = children(subtree(view.tree(), new_box.id))[0];
+            let name = if cut { b"New chat".as_slice() } else { b"New change" };
+            assert_eq!(new.name.as_deref(), Some(name));
+            assert_eq!(new.role, if cut { Role::Button } else { Role::Link });
+            assert_eq!(new_box.styles.as_slice().contains(&crate::look::RAIL_CHAT), cut);
             let foot = styled(view.tree(), crate::look::RAIL_FOOT);
             assert!(
                 subtree(view.tree(), foot.id)
@@ -1782,6 +1706,115 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
         );
         if cut {
             assert_eq!(f::nodes_text(subtree(view.tree(), links[1].id)).as_ref(), b"Ask");
+        }
+    }
+}
+
+pub(super) fn dismissals(page: &mut f::ReadPage, facts: Box<[w::PersonFact]>) {
+    page.up(jig_client::Up::FamilyDelivered {
+        watch: page.dismissals.expect("session dismissals watch"),
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::dismissals(&w::Dismissals { dismissed: List::from_boxed(facts) }),
+        },
+        digest: [0; 32],
+    });
+}
+
+fn sheet_entry(owned: bool) -> f::ReadPage {
+    let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
+    let deployment = page.deployment.expect("session deployment read");
+    f::deliver_deployment(&mut page.root, deployment, false, owned);
+    dismissals(&mut page, Box::default());
+    page.event(d::Event::Went { place: d::Place::Address(Address::Home { project: f::PROJECT }) });
+    let ways = f::home::ways_watch(&page.out).expect("Home opens ways");
+    f::home::deliver_ways(&mut page.root, ways, &f::home::starter_ways(false));
+    settle_home(&mut page.root, &mut page.out, None, Some(&chat_fixture(0, 0, false, false)), None);
+    page
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "one scenario walks both sheet entries and their shared controls in both shells"
+)]
+fn new_chat_shares_the_sheet_and_copies_the_page_origin() {
+    for (owned, origin, command) in [
+        (true, "http://127.0.0.1:8367", "temper"),
+        (true, "http://127.0.0.1:9367", "temper http://127.0.0.1:9367"),
+        (false, "https://temper.example.invalid", "temper https://temper.example.invalid"),
+    ] {
+        for browser in [true, false] {
+            let mut page = sheet_entry(owned);
+            let words = if browser { f::browser_words() } else { f::words() };
+            let limits = f::domain_limits();
+            let mut view = crate::View::with_sign_in(
+                &crate::Limits::of(&limits, &words).unwrap(),
+                &limits,
+                words,
+                f::FORGE,
+                crate::sign_in::Ways::parse("", origin.as_bytes()),
+            );
+            f::build(&mut view, &page.root);
+            let main = main_find(view.tree(), Role::Button, b"New chat");
+            let rail = children(subtree(view.tree(), styled(view.tree(), crate::look::RAIL_CHAT).id))[0].id;
+            let open = crate::act(&mut view, main, Act::Press).expect("Home's button");
+            assert_eq!(crate::act(&mut view, rail, Act::Press), Some(open.clone()));
+            assert!(
+                drive(&mut page.root, d::Event::Act { action: open.clone() }).is_empty(),
+                "opening issues no request"
+            );
+            assert_eq!(page.root.pages().address(), &(Address::Home { project: f::PROJECT }));
+            f::build(&mut view, &page.root);
+            assert_eq!(skein_ui::outline::check(view.tree()), None);
+            let dialog = f::find(view.tree(), Role::Dialog, b"Chat in your terminal").expect("new chat dialog");
+            let text = f::nodes_text(subtree(view.tree(), dialog));
+            contains(
+                &text,
+                "You work with agents in the terminal. This page shows where things stand and what needs you.",
+            );
+            contains(&text, command);
+            for line in [
+                "In the terminal running temper box, go to Shop with /project, then type at its prompt:",
+                "What do you want to do in Shop?  / for commands",
+                "Or open another terminal and run:",
+            ] {
+                if owned {
+                    contains(&text, line);
+                } else {
+                    absent(&text, line);
+                }
+            }
+            let code = subtree(view.tree(), dialog).iter().find(|node| node.role == Role::Code).expect("command code");
+            assert_eq!(f::nodes_text(subtree(view.tree(), code.id)).as_ref(), command.as_bytes());
+            if browser {
+                let copy = f::find(view.tree(), Role::Button, b"Copy").expect("copy command");
+                let action = crate::act(&mut view, copy, Act::Press).expect("copy act");
+                let mut out = drive(&mut page.root, d::Event::Act { action });
+                let Some(d::Request::Copy { words, .. }) = out.pop() else { panic!("clipboard copy") };
+                assert_eq!(words.as_ref(), command.as_bytes());
+                assert!(out.is_empty());
+            } else {
+                let printed = printed(&view);
+                contains(&printed, "Chat in your terminal");
+                contains(&printed, command);
+                assert!(f::find(view.tree(), Role::Button, b"Copy").is_none());
+            }
+            let done = f::find(view.tree(), Role::Button, b"Done").expect("Done closes the sheet");
+            assert_eq!(view.tree().find(done).unwrap().shortcut, Some(skein_ui::Shortcut::ESCAPE));
+            let action = crate::act(&mut view, done, Act::Press).unwrap();
+            assert!(drive(&mut page.root, d::Event::Act { action }).is_empty());
+            assert_eq!(page.root.pages().new_chat_sheet(), None);
+            drive(&mut page.root, d::Event::Act { action: open });
+            f::build(&mut view, &page.root);
+            let link = f::find(view.tree(), Role::Link, b"Chat in the browser instead").expect("normal New link");
+            let action = crate::act(&mut view, link, Act::Press).unwrap();
+            assert_eq!(action, d::Action::Pages(d::pages::Act::Go { address: Address::NewChat }));
+            let mut out = drive(&mut page.root, d::Event::Act { action });
+            assert_eq!(out.pop(), Some(d::Request::Show { address: Address::NewChat, replace: false }));
+            assert!(out.is_empty());
+            assert_eq!(page.root.pages().new_chat_sheet(), None);
         }
     }
 }
@@ -2607,6 +2640,7 @@ fn progress_goals() -> [c::TaskLine; 2] {
 fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
     let mut changes = f::home::empty_changes();
     changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
+        work: None,
         task: LANDED_PROGRESS_CHANGE,
         title: b"Fix fit".as_slice().into(),
         at: STATUS_NOW - STATUS_MINUTE,
@@ -2959,7 +2993,7 @@ fn home_progress_draws_grouping_rows_only_in_the_browser() {
 }
 
 fn latest_home() -> d::Domain {
-    const SETTINGS_GOAL: u64 = 812;
+    const SETTINGS_PIECE: u64 = 812;
     const SAVE_CHANGE: u64 = 901;
     const SAVE_FOLLOWUP: u64 = 902;
     const FOOT_CHANGE: u64 = 905;
@@ -2969,12 +3003,16 @@ fn latest_home() -> d::Domain {
     const AT_1807: u64 = STATUS_NOW + (18 * 60 + 7) * STATUS_MINUTE;
     const AT_1805: u64 = STATUS_NOW + (18 * 60 + 5) * STATUS_MINUTE;
     const ONE_START: u32 = 1;
-    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let settings = w::WorkLanding {
+        piece: w::ChangeFrom { task: SETTINGS_PIECE, title: b"Settings saving".as_slice().into() },
+        inside: None,
+    };
     let save = w::ChangesLanded {
+        work: Some(settings),
         task: SAVE_FOLLOWUP,
         title: b"Persist settings".as_slice().into(),
         at: AT_1819,
-        goal: Some(settings),
+        goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(0),
@@ -2986,7 +3024,7 @@ fn latest_home() -> d::Domain {
         task: FOOT_CHANGE,
         at: AT_1805,
         title: b"Fix the foot".as_slice().into(),
-        goal: None,
+        work: None,
         ..save.clone()
     };
     let changes =
@@ -3051,10 +3089,16 @@ fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
         assert_eq!(node.styles.as_slice(), &[look::HOME_EMPTY_ROW]);
         assert!(node.text.is_empty());
     }
-    let terminal = printed(&home_view_at(&root, false, wall));
-    for line in ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"]
-    {
-        contains(&terminal, line);
+    let terminal = home_view_at(&root, false, wall);
+    let tree = terminal.tree();
+    let latest = styled(tree, look::HOME_LATEST);
+    let drawn = children(subtree(tree, latest.id));
+    let [_, lines @ ..] = drawn.as_ref() else { panic!("Latest has a heading") };
+    let expected = ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"];
+    assert_eq!(lines.len(), expected.len());
+    for (node, line) in lines.iter().zip(expected) {
+        assert_eq!(node.role, Role::Paragraph);
+        assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), line.as_bytes());
     }
 }
 
@@ -3523,7 +3567,7 @@ fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str],
 
 const WORK_ADDRESS: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
 fn tasks_address() -> Address {
-    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all() }
+    Address::Tasks { project: f::PROJECT, task: None, view: d::address::TasksView::all(), raw: false }
 }
 
 fn work_tile_root(goals: &[c::TaskLine], objects: &[c::ObjectKey]) -> d::Domain {
@@ -3564,9 +3608,9 @@ fn work_tile_goal(
     attention: Option<w::Attention>,
 ) -> c::TaskLine {
     let mut line = progress_goal(task, b"Preferences", phase);
-    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
-        None, None, false, attention, closing,
-    )]));
+    temper_fixtures::client_documents::way_root(&mut line, b"goal");
+    let reds = if let Some(w::Attention::Reds(owed)) = &attention { owed.owed } else { 0 };
+    line.parts = List::from_boxed(Box::new([super::work::work_part(attention, closing, reds)]));
     line
 }
 
@@ -3601,10 +3645,11 @@ fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {
     }
 }
 
-const WORK_STUCK_TITLE: &str = "temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it.";
+const WORK_STUCK_TITLE: &str = "it is held and cannot move on its own. Someone needs to decide what happens next.";
+const WORK_REPAIRING_TITLE: &str = "temper is handling a problem without waiting for someone outside the work.";
 
 #[test]
-fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
+fn dashboard_work_shows_the_same_stuck_title_with_or_without_budgets() {
     use crate::look::{HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE};
     use w::GoalClosing::None as NotLanding;
     const NEEDS_TASK: u64 = 10;
@@ -3616,12 +3661,16 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
         work_tile_goal(STUCK_TASK, active, NotLanding, Some(hold)),
     ];
     let mut root = work_tile_root(&goals, &[c::ObjectKey::Question { task: NEEDS_TASK, message: 1 }]);
-    for (budgets, needs, stuck) in [
-        (c::Budgets::On, "a question, an approval or funds that only you can give.", WORK_STUCK_TITLE),
-        (c::Budgets::Off, "a question or an approval that only you can give.", NO_BUDGET_STUCK_TITLE),
+    for (budgets, needs) in [
+        (c::Budgets::On, "a question, an approval or funds that only you can give."),
+        (c::Budgets::Off, "a question or an approval that only you can give."),
     ] {
         f::set_fixture_budgets(&mut root, budgets);
-        check_work_styles(&f::browser_page_view(&root), &[(needs, &[STATE, SIGNAL]), (stuck, &[STATE, SIGNAL])], true);
+        check_work_styles(
+            &f::browser_page_view(&root),
+            &[(needs, &[STATE, SIGNAL]), (WORK_STUCK_TITLE, &[STATE, SIGNAL])],
+            true,
+        );
         check_work_terminal(&root, "2", &["needs you 1", "stuck 1"]);
     }
 }
@@ -3629,8 +3678,30 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
 const NO_BUDGET_STUCK_TITLE: &str =
     "temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it.";
 
+const WORK_RED_TITLE: &str = "after it landed, tests on main went red and were blamed on it; it owes their repair.";
+
 #[test]
-fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order() {
+fn dashboard_work_draws_red_as_an_unaccented_ring() {
+    use crate::look::{
+        HOME_TILE_WORK_MOVING as MOVING, HOME_TILE_WORK_REPAIRING as RING, HOME_TILE_WORK_STATE as STATE,
+    };
+    const GOAL: u64 = 10;
+    let goal = work_tile_goal(
+        GOAL,
+        c::ChipPhase::Active(c::RunStage::Idle),
+        w::GoalClosing::None,
+        Some(w::Attention::Reds(w::AttentionReds { owed: 1 })),
+    );
+    let root = work_tile_root(&[goal], &[]);
+    let mut view = status_view(&root, true);
+    let lines = ["moving 1", "red after landing 1"];
+    check_tile(&mut view, "Work", "1", &lines, WORK_ADDRESS, true);
+    check_work_styles(&view, &[("under way.", &[STATE, MOVING]), (WORK_RED_TITLE, &[STATE, RING])], false);
+    check_work_terminal(&root, "1", &lines);
+}
+
+#[test]
+fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
     use crate::look::{
         HOME_TILE_NARROW_ONLY as NARROW, HOME_TILE_WIDE_ONLY as WIDE, HOME_TILE_WORK_LANDING as LANDING,
         HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE,
@@ -3638,7 +3709,6 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
     use w::GoalClosing::{Landing, None as NotLanding};
 
     const FIRST: u64 = 10;
-    const WIDE_LINES: usize = 6;
     const MAX_GOALS: u32 = 20; // Largest sum of the case counts below.
     let active = c::ChipPhase::Active(c::RunStage::Idle);
     let waiting = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
@@ -3655,26 +3725,24 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         (&waiting, NotLanding, None),
         (&paused, NotLanding, None),
     ];
-    let signals: [(&str, &[skein_ui::Style]); 4] = [
+    let signals: [(&str, &[skein_ui::Style]); 3] = [
         ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
-        (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
+        (WORK_STUCK_TITLE, &[STATE, SIGNAL, WIDE]),
         (
             "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
             &[STATE, SIGNAL, WIDE],
         ),
-        ("tests went red on main after it landed, and were blamed on it; a repair is owed.", &[STATE, SIGNAL, WIDE]),
     ];
-    let repairing: (&str, &[skein_ui::Style]) = (
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
-        &[STATE, REPAIR, WIDE],
-    );
+    let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR]);
+    let repairing: (&str, &[skein_ui::Style]) = (WORK_REPAIRING_TITLE, &[STATE, REPAIR, WIDE]);
     let landing: (&str, &[skein_ui::Style]) =
         ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
-    for (counts, count, last_lines, tail_styles) in [
-        // Exactly six states, then overflow with a largest count and with a tie.
-        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", ["repairing 3", "landing 5", "other 11"], [repairing, landing]),
-        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", ["landing 5", "other 10", "other 18"], [landing, ("", &[WIDE])]),
-        ([1, 1, 2, 1, 3, 3, 3, 1, 3], "18", ["repairing 3", "other 10", "other 16"], [repairing, ("", &[WIDE])]),
+    for (counts, count, fourth, fourth_style, other, narrow_other, red_line) in [
+        // Exactly six positive states still overflow when reds reserve a line.
+        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", "landing 5", landing, "other 4", "other 12", "red after landing 1"),
+        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", "landing 5", landing, "other 11", "other 19", "red after landing 1"),
+        // Repairing wins a tie with landing and moving in display order.
+        ([1, 1, 2, 1, 4, 4, 3, 1, 1], "18", "repairing 4", repairing, "other 10", "other 17", "red after landing 1"),
     ] {
         let mut goals = List::with_capacity(MAX_GOALS);
         for ((phase, closing, attention), size) in cases.iter().zip(counts) {
@@ -3685,13 +3753,11 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         }
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
-        let [fifth, sixth, narrow_other] = last_lines;
-        let lines = ["needs you 1", "stuck 1", "failed 2", "red on main 1", fifth, sixth, narrow_other];
+        let lines = ["needs you 1", "stuck 1", "failed 2", fourth, other, narrow_other, red_line];
         check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
-        let [needs, stuck, failed, red] = signals;
-        let [fifth, sixth] = tail_styles;
-        check_work_styles(&view, &[needs, stuck, failed, red, fifth, sixth, ("", &[NARROW])], true);
-        check_work_terminal(&root, count, &lines[..WIDE_LINES]);
+        let [needs, stuck, failed] = signals;
+        check_work_styles(&view, &[needs, stuck, failed, fourth_style, ("", &[WIDE]), ("", &[NARROW]), red], true);
+        check_work_terminal(&root, count, &["needs you 1", "stuck 1", "failed 2", fourth, other, red_line]);
     }
 }
 
@@ -3741,7 +3807,24 @@ fn dashboard_work_fades_a_signal_row_without_accenting_the_tile() {
         attention: w::Attention::ForgeHeld(w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Repairs }),
     }]));
     f::home::deliver_changes(&mut page.root, page.changes, &panel);
+    let mut held = work_tile_goal(TILE_WORK, c::ChipPhase::Active(c::RunStage::Idle), w::GoalClosing::None, None);
+    temper_fixtures::client_documents::way_root(&mut held, b"change");
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks {
+            rows: List::from_boxed(Box::new([held])),
+            more: false,
+            ended_mark: 0,
+            live_tail: None,
+        })),
+    );
     check_work_styles(&status_view(&page.root, true), &[(WORK_STUCK_TITLE, &[STATE, SIGNAL])], true);
+    deliver(
+        &mut page.root,
+        page.work,
+        c::Delivery::Tasks(Box::new(c::Tasks { rows: List::uncapped(), more: false, ended_mark: 0, live_tail: None })),
+    );
     f::home::deliver_changes(&mut page.root, page.changes, &f::home::empty_changes());
     let mut view = status_view(&page.root, true);
     check_tile(&mut view, "Work", "0", &["stuck 0"], WORK_ADDRESS, true);
@@ -4060,12 +4143,13 @@ fn dashboard_never_draws_the_blocked_tile() {
             .filter(|node| node.role == Role::Link)
             .map(|node| node.name.as_deref().unwrap())
             .collect();
-        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", b"Landing queue", b"Landed today"]);
+        assert_eq!(links.as_ref(), [b"Work".as_slice(), b"Tasks", QUEUE_LABEL.as_bytes(), LANDED_LABEL.as_bytes()]);
     }
 }
 
 const QUEUE_ADDRESS: Address = Address::Changes { project: f::PROJECT };
 const QUEUE_LABEL: &str = "Landing queue";
+const LANDED_LABEL: &str = "Landed, last 24 h";
 const QUEUE_ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
 const QUEUE_FIRST_TASK: u64 = TILE_WORK + 2;
 
@@ -4405,54 +4489,102 @@ fn landing_queue_styles_the_branch_and_clips_only_long_names() {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the view test inspects every hour in the semantic tree")]
-fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
-    const ZONE: i32 = 60;
-    const MIDNIGHT: u64 = STATUS_NOW - 60 * STATUS_MINUTE;
-    const NOW: u64 = MIDNIGHT + (18 * 60 + 24) * STATUS_MINUTE;
-    const READ_AT: u64 = MIDNIGHT + (18 * 60 + 7) * STATUS_MINUTE;
-    const YESTERDAY: u64 = MIDNIGHT - 10 * STATUS_MINUTE;
-    const COUNTS: [u64; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
-    const PEAK: u64 = 2;
-    for (read, lines, first_good_hour) in [(READ_AT, &["1 since you read it"][..], 18), (YESTERDAY, &[][..], 24)] {
+fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
+    use skein_lib::Wall;
+
+    const ZONE: i32 = 330; // UTC+05:30, so an hour starts at :30 UTC.
+    const HOUR: u64 = 60 * STATUS_MINUTE;
+    const NEXT: u64 = STATUS_NOW - 330 * STATUS_MINUTE; // 00:00 local.
+    const CURRENT: u64 = NEXT - HOUR;
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const READ_AT: u64 = FIRST + 9 * HOUR;
+    const BEFORE: [u64; 24] = [2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+    const AFTER: [u64; 24] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1];
+    for (read, in_window) in [(READ_AT, true), (FIRST - 1, false)] {
         let mut status = dashboard_status();
         status.read = Some(read);
-        status.recent_main = List::from_boxed(Box::new([
-            YESTERDAY,
-            MIDNIGHT + 30 * STATUS_MINUTE,
-            MIDNIGHT + (9 * 60 + 10) * STATUS_MINUTE,
-            MIDNIGHT + (9 * 60 + 40) * STATUS_MINUTE,
-            MIDNIGHT + (18 * 60 + 19) * STATUS_MINUTE,
-        ]));
-        let mut root = status_home(status, true, false, false);
+        status.recent_main = List::with_capacity(0);
+        status.previous = None;
+        status.last_main = None; // No wake from the queue's elapsed span.
+        let mut changes = f::home::empty_changes();
+        changes.landed_default = List::with_capacity(6);
+        for (task, at) in [(10, FIRST - 1), (11, FIRST), (12, FIRST + 1), (13, READ_AT), (14, CURRENT), (15, NEXT)] {
+            changes
+                .landed_default
+                .push(w::ChangesLanded {
+                    work: None,
+                    task,
+                    title: b"Track the day".as_slice().into(),
+                    at,
+                    default_branch: true,
+                    commit: [1; 32],
+                    signed: List::with_capacity(0),
+                    goal: None,
+                    chat: None,
+                    milestone: None,
+                })
+                .unwrap();
+        }
+        let status = StatusFixture {
+            document: Some(status),
+            changes: Some(changes),
+            answered: true,
+            goals: false,
+            shown: false,
+            goal_rows: None,
+            decisions: None,
+        };
+        let (mut root, _) = home_documents_with_status(
+            forge_rows(true),
+            true,
+            true,
+            Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
+            None,
+            Some(&[]),
+            true,
+            Some(&status),
+        );
         root.set_zone_minutes(ZONE);
         for browser in [true, false] {
-            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(NOW));
-            check_tile(&mut view, "Landed today", "4", lines, Address::Changes { project: f::PROJECT }, browser);
-            let tree = view.tree();
-            let tile = subtree(tree, main_find(tree, Role::Link, b"Landed today"));
-            let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
-            if browser {
-                let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
-                assert!(tile.contains(number), "Landed today's number has the good look");
-                assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
-                let direct = children(tile);
-                let [_, _, foot] = direct.as_ref() else { panic!("Landed today has a label, count and foot") };
-                assert_eq!(foot.styles.as_slice(), &[crate::look::HOME_TILE_FOOT]);
-                let parts = children(subtree(tree, foot.id));
-                let [hours, caption] = parts.as_ref() else { panic!("the chart always reserves a caption row") };
-                assert_eq!(hours.styles.as_slice(), &[crate::look::HOME_TILE_HOURS]);
-                assert_eq!(caption.styles.as_slice(), &[crate::look::HOME_TILE_LINE, crate::look::HOME_TILE_CAPTION]);
-                assert_eq!(caption.text.is_empty(), lines.is_empty());
-                assert_eq!(bars.len(), COUNTS.len());
-                for (hour, (bar, count)) in bars.into_iter().zip(COUNTS).enumerate() {
-                    assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: PEAK }));
+            let mut view = new_home_view(browser);
+            for (now, next, count, caption, counts, peak, first_good) in [
+                (NEXT - 1, NEXT, "4", "1 since you read it", BEFORE, 2, 9),
+                // Home's clock refreshes every minute, ahead of the next chart tick.
+                (NEXT, NEXT + STATUS_MINUTE, "3", "2 since you read it", AFTER, 1, 8),
+            ] {
+                crate::build(&mut view, &root, Wall::from_nanos(now), &mut Queue::uncapped());
+                let lines = if in_window { core::slice::from_ref(&caption) } else { &[] };
+                check_tile(&mut view, LANDED_LABEL, count, lines, QUEUE_ADDRESS, browser);
+                assert_eq!(view.next_change(), Some(Wall::from_nanos(next)));
+                let tree = view.tree();
+                let tile = subtree(tree, dashboard_tile(tree, LANDED_LABEL.as_bytes()));
+                let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
+                if browser {
+                    let number = styled(tree, crate::look::HOME_TILE_LANDED_NUMBER);
+                    assert!(tile.contains(number), "the landed count has the good look");
+                    assert!(number.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER));
+                    let direct = children(tile);
+                    let [_, _, foot] = direct.as_ref() else { panic!("the landed tile has a label, count and foot") };
+                    assert_eq!(foot.styles.as_slice(), &[crate::look::HOME_TILE_FOOT]);
+                    let parts = children(subtree(tree, foot.id));
+                    let [hours, caption] = parts.as_ref() else { panic!("the chart always reserves a caption row") };
+                    assert_eq!(hours.styles.as_slice(), &[crate::look::HOME_TILE_HOURS]);
                     assert_eq!(
-                        bar.styles.as_slice().contains(&crate::look::HOME_TILE_AFTER_READ),
-                        hour >= first_good_hour
+                        caption.styles.as_slice(),
+                        &[crate::look::HOME_TILE_LINE, crate::look::HOME_TILE_CAPTION]
                     );
+                    assert_eq!(caption.text.is_empty(), lines.is_empty());
+                    assert_eq!(bars.len(), counts.len());
+                    for (hour, (bar, count)) in bars.into_iter().zip(counts).enumerate() {
+                        assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: peak }));
+                        assert_eq!(
+                            bar.styles.as_slice().contains(&crate::look::HOME_TILE_AFTER_READ),
+                            in_window && hour >= first_good
+                        );
+                    }
+                } else {
+                    assert!(bars.is_empty(), "the terminal does not draw the bars");
                 }
-            } else {
-                assert!(bars.is_empty(), "the terminal does not draw the bars");
             }
         }
     }
@@ -4513,7 +4645,7 @@ fn dashboard_summary_refusal_leaves_the_other_tiles_drawn_and_linked() {
         absent(&words, "stuck 1");
         assert_action(&mut view, Role::Link, b"Tasks", d::pages::Act::Go { address: tasks_address() });
         check_tile(&mut view, QUEUE_LABEL, "4", &["4 waiting", "main moved 1 h ago"], QUEUE_ADDRESS, browser);
-        check_tile(&mut view, "Landed today", "0", &[], QUEUE_ADDRESS, browser);
+        check_tile(&mut view, LANDED_LABEL, "0", &[], QUEUE_ADDRESS, browser);
     }
 }
 
@@ -4628,23 +4760,23 @@ fn all_home_keeps_inbox_decisions_findings_and_follows_refusals_separate() {
 }
 
 #[test]
-fn home_draws_close_repair_with_a_ring_but_no_signal() {
+fn dashboard_work_shows_the_same_repairing_title_for_holds_and_close_checks() {
     use crate::look::{HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_STATE as STATE};
     use temper_fixtures::client_documents::close_attention;
     const GOAL: u64 = 10;
-    const REPAIR_TITLE: &str =
-        "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.";
-    for current in [true, false] {
-        let goal = work_tile_goal(
-            GOAL,
-            c::ChipPhase::Active(c::RunStage::Idle),
-            w::GoalClosing::Closing,
-            Some(close_attention(current)),
-        );
+    let active = c::ChipPhase::Active(c::RunStage::Idle);
+    let held = c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 };
+    let failed = w::AttentionForgeHeld { since: STATUS_NOW, hold: w::Hold::Failed };
+    for (phase, closing, attention) in [
+        (held, w::GoalClosing::None, w::Attention::ForgeHeldRepairing(failed)),
+        (active.clone(), w::GoalClosing::Closing, close_attention(true)),
+        (active, w::GoalClosing::Closing, close_attention(false)),
+    ] {
+        let goal = work_tile_goal(GOAL, phase, closing, Some(attention));
         let root = work_tile_root(&[goal], &[]);
         let mut view = status_view(&root, true);
         check_tile(&mut view, "Work", "1", &["repairing 1"], WORK_ADDRESS, true);
-        check_work_styles(&view, &[(REPAIR_TITLE, &[STATE, REPAIR])], false);
+        check_work_styles(&view, &[(WORK_REPAIRING_TITLE, &[STATE, REPAIR])], false);
         check_work_terminal(&root, "1", &["repairing 1"]);
     }
 }

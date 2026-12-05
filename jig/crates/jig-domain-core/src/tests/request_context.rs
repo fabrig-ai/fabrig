@@ -62,6 +62,7 @@ fn lineage_names_requesters_and_their_work_nearest_first() {
     let agent = tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1));
     let procedure = tasks::RecipeExecutor::Procedure { connector: 2, code: 1 };
     root.recipes = Some(Box::new(tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: b"example work".as_slice().into(),
@@ -365,6 +366,7 @@ fn a_closer_sees_the_goals_recipe_and_bound_charters() {
     start.template.flags = goal.flags;
     start.template.tracked = goal.tracked;
     goal.recipes = Some(Box::new(tasks::Recipes {
+        origin: None,
         name: WAY.into(),
         shown: Box::new([]),
         source: b"closable work".as_slice().into(),

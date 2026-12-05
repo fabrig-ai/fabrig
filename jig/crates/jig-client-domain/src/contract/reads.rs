@@ -129,12 +129,16 @@ pub enum Read {
     Activity {
         task: u64,
         before: Option<Cursor>,
+        /// Local display selection; not sent to the engine.
+        thinking: bool,
     },
     /// The page next to a line of a task's activity, that line left out (client/domain/contract/reads.md, section 1).
     ActivityBeside {
         task: u64,
         position: u64,
         side: Side,
+        /// Local display selection; not sent to the engine.
+        thinking: bool,
     },
     /// One filtered inbox group, with its own continuation. A kind implies its group.
     Inbox {

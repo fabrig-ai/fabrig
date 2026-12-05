@@ -10,6 +10,7 @@ use skein_lib::{Env, List, Map, Queue, Token};
 
 mod delegate_lines;
 pub(super) mod facts;
+pub(crate) mod goal;
 mod history;
 pub(crate) mod retry;
 #[cfg(test)]
@@ -187,6 +188,14 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             Some(task) if task.project == line.project => facts::task(core, &env.limits, task),
             Some(_) | None => facts::from_line(core, &env.limits, line),
         };
+        if line.chip.number == line.work
+            && facts.root.is_some()
+            && let Some(recipes) = core.work(line.work)
+            && let Some(origin) = &recipes.origin
+            && origin.party == pending.party
+        {
+            facts.work_origin_title = Some(origin.title.clone());
+        }
         if let Some(inbox) = &making.inbox {
             let at = u32::try_from(at).expect("bounded live rows");
             let slot = *inbox.live_slots.get(at).expect("one need slot per live row");
@@ -203,6 +212,9 @@ fn start(core: &mut Core, env: &Env<Limits>, name: Token, mut retained: Map<u64,
             };
             rows.push(facts).expect("bounded ended rows");
         }
+    }
+    if let Destination::Watch(watcher) = pending.destination {
+        core.flights.watch_binding_mut(watcher).expect("making watch").goal_inputs = goal::watch_inputs(&rows);
     }
     let mut making = core.loads.read_mut(name).expect("part read").parts.take().expect("making parts");
     making.facts = rows;
@@ -359,6 +371,7 @@ fn watch_page(
     core.watches.unmark_watch(watcher);
     let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
+    binding.goal_inputs = Map::uncapped();
     let (party, sign_in) = (binding.party, binding.sign_in);
     if making.waiting.is_empty() || !core.loads.accepts_new_read() {
         if !making.waiting.is_empty() {

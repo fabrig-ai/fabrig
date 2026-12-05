@@ -6,6 +6,7 @@ use smith_local_process_world::{Files, Placement, World, referee::Ending};
 
 fn write_report(name: &str) -> Box<[api::Script]> {
     Box::new([api::Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: [
             ("write", format!(r#"{{"path":"/{name}/notes.txt","content":"noted\n"}}"#)),

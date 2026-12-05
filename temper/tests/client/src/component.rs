@@ -4,6 +4,7 @@ use jig_client::contract as c;
 use jig_client_kit::harness::ClientId;
 use jig_client_kit::joint::transport::{KeyedOwner, Reply, Transport, Watched};
 use jig_client_protocol_link as link;
+use jig_client_protocol_wire::Record as _;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use jig_protocol_engine_clients::{self as clients, Event, Request};
@@ -56,6 +57,35 @@ pub struct Composition {
 pub struct ReadTrace {
     pub answers: Vec<(ClientId, Token, jig_client::Readout)>,
     pub undecodable_documents: Vec<ClientId>,
+    /// Enable separately for stories that check the unprojected activity carrier.
+    pub activity_wire: Option<Vec<(ClientId, jig_client_protocol_wire::ActivityPage)>>,
+}
+
+impl ReadTrace {
+    fn wire(&mut self, client: ClientId, bytes: &[u8]) {
+        use jig_client_protocol_wire as w;
+        let Some(pages) = &mut self.activity_wire else { return };
+        let Ok(w::ReadAnswer::Value(answer)) = w::ReadAnswer::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes))
+        else {
+            return;
+        };
+        if answer.owner == w::Owner::Jig
+            && let Ok(w::ReadValue::Activity(page)) =
+                w::ReadValue::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&answer.record))
+        {
+            pages.push((client, page));
+        }
+    }
+
+    fn wire_part(&mut self, client: ClientId, bytes: &[u8]) {
+        use jig_client_protocol_wire as w;
+        if self.activity_wire.is_some()
+            && let Ok(part) = w::BatchReply::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes))
+            && let Some(reply) = part.reply
+        {
+            self.wire(client, &reply);
+        }
+    }
 }
 
 impl Composition {
@@ -859,6 +889,9 @@ impl Composition {
             }
             clients::Reply::Record(message) => {
                 if let Some((client, local)) = self.exchanges.remove(&exchange) {
+                    if let Some(trace) = &mut self.read_trace {
+                        trace.wire(client, &message);
+                    }
                     self.link(client, link::Event::Reply { exchange: local, message });
                 }
             }
@@ -878,6 +911,9 @@ impl Composition {
                 clients::ToTransport::Reply { exchange, reply } => self.transport_reply(exchange, reply),
                 clients::ToTransport::Part { exchange, message } => {
                     if let Some((client, local)) = self.exchanges.get(&exchange).copied() {
+                        if let Some(trace) = &mut self.read_trace {
+                            trace.wire_part(client, &message);
+                        }
                         self.link(client, link::Event::Part { exchange: local, message });
                     }
                 }

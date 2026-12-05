@@ -236,6 +236,24 @@ pub(crate) fn parked_task() -> c::Task {
     *task
 }
 
+/// Activity number of the follow-up in the `replied` story (temper/docs/design/client/ctl/tools-waiting.md, 1).
+pub(crate) const REPLY_WAIT_FOLLOW_UP: u64 = 24;
+pub(crate) fn reply_wait_words(by: c::Requester, seen: bool) -> List<c::UnreadWords> {
+    const WORDS: &[u8] = b"And the tests?";
+    let mut unread = List::with_capacity(ONE_NEED);
+    unread
+        .push(c::UnreadWords {
+            message: REPLY_WAIT_FOLLOW_UP,
+            by,
+            at: Wall::EPOCH,
+            seen,
+            head: c::Text::new(WORDS.into(), crate::limits::TEXT).expect("bounded follow-up"),
+            bytes: u32::try_from(WORDS.len()).expect("follow-up bytes"),
+        })
+        .expect("one follow-up");
+    unread
+}
+
 pub(crate) const UNTIL_ENDED: &[&str] = &["--until", "ended"];
 pub(crate) const UNTIL_REPLIED: &[&str] = &["--until", "replied"];
 pub(crate) const UNTIL_RUNNING: &[&str] = &["--until", "phase:running"];

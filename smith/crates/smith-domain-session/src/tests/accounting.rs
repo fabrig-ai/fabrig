@@ -582,6 +582,85 @@ fn an_overflow_answers_compact() {
 }
 
 #[test]
+fn display_replay_yields_to_the_same_full_read_shares() {
+    const BARE: &[u8] = b"ordinary encrypted replay";
+    // The full envelope, including its encrypted bytes, is larger than the spare summary-instruction cell.
+    const RICH: &[u8] = &[b'r'; 256];
+    let content =
+        Box::new([Block::Opaque { bytes: bytes(BARE) }, tool_call(b"a", cat(b"file")), tool_call(b"b", cat(b"file"))]);
+    let base = exact_read_batch_limits(&content[1..], false);
+    let opaque = crate::session::content_cost(&content[..1]).expect("ordinary reasoning block");
+    let extra = skein_lib::len_u64(size_of::<crate::llm::DisplayReplay>() + RICH.len());
+    let mut limits = Limits {
+        completion_bytes: base.completion_bytes + opaque + extra,
+        completion_blocks: 3,
+        history_bytes: base.history_bytes + opaque,
+        ..base
+    };
+    for ample in [false, true] {
+        if ample {
+            limits.history_bytes = LIMITS.history_bytes;
+        }
+        let mut baseline = None;
+        for display in [None, Some(0), Some(1), Some(3)] {
+            let mut h = Harness::new(&limits);
+            let (owner, _) = h.open(1);
+            let mut completed = completion(content.clone(), Stop::ToolUse);
+            if let Some(block) = display {
+                completed.display_replay = Box::new([crate::llm::DisplayReplay { block, bytes: bytes(RICH) }]);
+            }
+            let runs = h.batch(Event::Completed { owner, completion: completed });
+            let &[a, b] = runs.as_slice() else { panic!("two ordinary read shares") };
+            let credit = tools::result_bound(&cat(b"file"), &limits.tools).expect("full result share");
+            assert_eq!(room::held(&h, owner), (2 * credit, None, 2 * credit, 0));
+            assert_eq!(h.step(ran(a, &[b'a'; 4096])), None);
+            let (_, next) = calling(h.step(ran(b, &[b'b'; 4096])));
+            let turn = h.turn_records.get(0).expect("ordinary turn settled before requesting again");
+            assert_eq!(
+                turn.messages[2].content.as_ref(),
+                &[result(b"a", read(&[b'a'; 4096])), result(b"b", read(&[b'b'; 4096]))]
+            );
+            let mut ordinary = turn.clone();
+            let Block::Opaque { bytes: envelope } = &mut ordinary.messages[1].content[0] else {
+                panic!("reasoning position")
+            };
+            assert_eq!(envelope.as_ref(), if ample && display == Some(0) { RICH } else { BARE });
+            *envelope = bytes(BARE);
+            if let Some((expected, prompt)) = &baseline {
+                assert_eq!((&ordinary, &next), (expected, prompt));
+            } else {
+                baseline = Some((ordinary, next.clone()));
+            }
+            if ample {
+                drop(yielded(h.step(Event::Completed { owner, completion: done() })));
+            } else {
+                let crate::llm::Purpose::Compaction { .. } = next.purpose else { panic!("tight window compacts") };
+                let mut summary =
+                    completion(Box::new([Block::Opaque { bytes: bytes(BARE) }, text(b"summary")]), Stop::EndTurn);
+                summary.display_replay = Box::new([crate::llm::DisplayReplay { block: 0, bytes: bytes(RICH) }]);
+                drop(calling(h.step(Event::Completed { owner, completion: summary })));
+            }
+            let second = h.turn_records.get(1).expect("second whole turn");
+            assert_eq!(second.sequence, 2);
+            for message in &second.messages {
+                for block in &message.content {
+                    if let Block::Opaque { .. } = block {
+                        panic!("an attachment cannot leak into the next turn");
+                    }
+                }
+            }
+            let close = h.step(Event::Close { session: owner });
+            if ample {
+                assert_eq!(close, Some(ended(End::Closed, 2)));
+            } else {
+                assert_eq!(close, Some(Request::Cancel { owner }));
+                assert_eq!(h.step(Event::Cancelled { owner }), Some(ended(End::Closed, 2)));
+            }
+        }
+    }
+}
+
+#[test]
 fn a_later_listing_gets_its_share_as_the_lower_byte_cap() {
     let (mut h, session, owner, operation) = later_owned_call(list());
     let Op::List { max_bytes, .. } = operation else { panic!("listing") };

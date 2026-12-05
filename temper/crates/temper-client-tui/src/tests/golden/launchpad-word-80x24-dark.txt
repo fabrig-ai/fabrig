@@ -1,0 +1,64 @@
+
+  ▄█▀▀   temper
+ ▄█▄█▄█  127.0.0.1:8367
+ Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+ ────────
+   Away mode                                        waiting on you  today 08:12
+   csv-export questions                             ✦ Working       today 07:42
+   Why does kache miss on CI?                       Parked          today 07:22
+   Rename the billing tables                        Parked          today 07:21
+   Ask temper                                       Parked          today 07:20
+   Draft: monthly totals page                       Parked          today 07:19
+   Porter's budget                                  Parked          today 07:18
+   Spike: SQLite for the queue                      Parked          today 07:17
+   Review workspace cleanup                         Parked          today 07:16
+   Archive old meetings                             Parked          today 07:15
+   Add a heading to the report                      Parked          today 07:14
+   ↓ 1 more  ·  c shows closed
+
+────────────────────────────────────────────────────────────────────────────────
+❯ t
+────────────────────────────────────────────────────────────────────────────────
+❯ /talk    A role, about its area
+  /tell    Tell temper what's off
+  /theme   Auto, light or dark
+--
+................................................................................
+..abbb...cccccc.................................................................
+.aadddd..eeeeeeeeeeeeee.........................................................
+.ffffffff...eeeeeeeeeggg...eeeeee...eeeee..........................eeeeeeeeeeee.
+.ffffffff.......................................................................
+....................................................hhhhhhhhhhhhhhhheeeeeeeeeee.
+....................................................iiiiiiiiiiiiiiiieeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeee..................................................
+................................................................................
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+hh..............................................................................
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+kklllllkkkkllllllllllllllllllllllmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+ccccccccccceeeeeeeeeeeeeeeeeeeeee...............................................
+ccccccccccceeeeeeeeeeeeeeeeeee..................................................
+--
+a: fore #1B76FD
+b: fore #00C4FE
+c: bold
+d: fore #8E2CF8
+e: fore #9A9388
+f: fore #B1B9F9 bold
+g: fore #F28B82
+h: fore #B1B9F9
+i: fore #8FC28F
+j: fore #6A655C
+k: fore #B1B9F9 back #2D2C2A bold
+l: fore #B1B9F9 back #2D2C2A
+m: back #2D2C2A bold
+cursor 19 3

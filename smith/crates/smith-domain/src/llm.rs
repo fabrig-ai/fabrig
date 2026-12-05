@@ -18,8 +18,8 @@ use smith_domain_run as run;
 use smith_domain_tools as tools;
 
 pub use smith_domain_session::llm::{
-    Affinity, Cap, CompletionName, CompletionPhase, Endpoint, Evidence, Failure, Guard, Limit, Problem, Purpose,
-    Replay, Report, Role, ServedSpeed, Stop, ToolCall, Usage,
+    Affinity, Cap, CompletionName, CompletionPhase, DisplayReplay, Endpoint, Evidence, Failure, Guard, Limit, Problem,
+    Purpose, Replay, Report, Role, ServedSpeed, Stop, ToolCall, Usage,
 };
 
 /// One call to an LLM: everything it needs to produce the next assistant
@@ -207,6 +207,8 @@ pub enum Returned {
 /// The next assistant message.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Completion {
+    /// Optional display-only replay, not part of working content.
+    pub display_replay: Box<[DisplayReplay]>,
     /// Bytes of each opted-in oversized reasoning item, never retained in history.
     pub reasoning_dropped: Box<[u64]>,
     /// Ordered provider-neutral blocks; boxed storage and owned payloads count

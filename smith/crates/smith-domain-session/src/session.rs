@@ -187,6 +187,8 @@ struct Conversation {
     resumed_results: Box<[Block]>,
     waking: Option<Box<[u8]>>,
     cut: bool,
+    /// Best-effort ownership in spare accepted-turn room, never history credit.
+    display: Option<crate::record::TurnDisplay>,
     answer_told: u32,
     backend: crate::record::Backend,
     gone_window: Option<u32>,
@@ -855,7 +857,9 @@ pub(crate) fn yield_completion(domain: &Domain, session: Token, out: &mut Queue<
 
 pub(crate) fn cut(domain: &mut Domain, env: &Env<Limits>, session: Token, out: &mut Queue<Request>) {
     if let Some(id) = addressed(&domain.sessions, session) {
-        domain.sessions.get_mut(id).expect("addressed session").conversation.cut = true;
+        let conversation = &mut domain.sessions.get_mut(id).expect("addressed session").conversation;
+        conversation.cut = true;
+        conversation.display = None;
     }
     close(domain, env, session, out);
 }
@@ -1802,13 +1806,13 @@ fn answered(
         }
     }
     if conversation.final_turn.answering() && tally(&completion.content).0 > 0 {
-        return use_tools(conversation, id, calls, completion.content, env, out);
+        return use_tools(conversation, id, calls, completion, env, out);
     }
     match completion.stop {
-        Stop::ToolUse => use_tools(conversation, id, calls, completion.content, env, out),
-        Stop::EndTurn => pause(conversation, Yield::Done, completion.content, &env.limits, out),
-        Stop::MaxTokens => pause(conversation, Yield::Truncated, completion.content, &env.limits, out),
-        Stop::Refusal => pause(conversation, Yield::Refused, completion.content, &env.limits, out),
+        Stop::ToolUse => use_tools(conversation, id, calls, completion, env, out),
+        Stop::EndTurn => pause(conversation, Yield::Done, completion, &env.limits, out),
+        Stop::MaxTokens => pause(conversation, Yield::Truncated, completion, &env.limits, out),
+        Stop::Refusal => pause(conversation, Yield::Refused, completion, &env.limits, out),
     }
 }
 
@@ -1834,8 +1838,13 @@ fn answered_late(
         let end = compaction::accept(conversation, completion, limits, out).unwrap_or(end);
         return State::Closing { end, waiting: Waiting { completion: false, ..waiting }, tools: None };
     }
-    let Some(place) = receive_completion(conversation, &completion.content, tally(&completion.content).0, limits)
-    else {
+    let Some(place) = receive_completion(
+        conversation,
+        &completion.content,
+        completion.display_replay,
+        tally(&completion.content).0,
+        limits,
+    ) else {
         clear_pending(conversation);
         return State::Closing {
             end: history::completion_limit(conversation, &completion.content, limits),
@@ -1863,15 +1872,16 @@ fn use_tools(
     conversation: &mut Conversation,
     id: Id<Session>,
     calls: &mut ToolCalls,
-    content: Box<[Block]>,
+    completion: Completion,
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
-    let (count, _) = tally(&content);
+    let (count, _) = tally(&completion.content);
     if count == 0 {
-        return pause(conversation, Yield::Malformed, content, &env.limits, out);
+        return pause(conversation, Yield::Malformed, completion, &env.limits, out);
     }
-    let Some(place) = receive_completion(conversation, &content, count, &env.limits) else {
+    let Completion { content, display_replay, .. } = completion;
+    let Some(place) = receive_completion(conversation, &content, display_replay, count, &env.limits) else {
         clear_pending(conversation);
         return finish(history::completion_limit(conversation, &content, &env.limits));
     };
@@ -2125,12 +2135,13 @@ fn finish_tools(
 fn pause(
     conversation: &mut Conversation,
     stop: Yield,
-    content: Box<[Block]>,
+    completion: Completion,
     limits: &Limits,
     out: &mut Queue<Request>,
 ) -> State {
     // A session continues from its transcript, so the message must fit there.
-    let Some(place) = receive_completion(conversation, &content, tally(&content).0, limits) else {
+    let Completion { content, display_replay, .. } = completion;
+    let Some(place) = receive_completion(conversation, &content, display_replay, tally(&content).0, limits) else {
         clear_pending(conversation);
         return finish(history::completion_limit(conversation, &content, limits));
     };
@@ -2446,6 +2457,7 @@ fn admit(
         resumed_results: Box::default(),
         waking: None,
         cut: false,
+        display: None,
         answer_told: 0,
         backend: spec.backend,
         gone_window: None,
@@ -2718,6 +2730,7 @@ fn receiving_reserve(conversation: &Conversation, limits: &Limits) -> Option<u64
 }
 
 fn clear_pending(conversation: &mut Conversation) {
+    conversation.display = None;
     conversation.cursor.pending = None;
 }
 

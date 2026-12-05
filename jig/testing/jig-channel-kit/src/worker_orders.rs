@@ -205,6 +205,7 @@ fn run_story(cancel: bool, calls: bool) -> Outcome {
     harness.spawn(|| {
         Proc::Peer(Box::new(fixtures::provider(
             Box::new([skein_fake_llm_domain::api::Script {
+                pace: None,
                 cue: Box::default(),
                 turns: fixtures::provider_turns(&script),
             }]),

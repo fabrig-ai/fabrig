@@ -432,7 +432,7 @@ fn deployment_judge_carries_every_project_roster_and_member_identity() {
     use contract::settings::{Member, PartyKind, Roster};
     let mut configured = application_config();
     let first = configured.seed_projects[0].clone();
-    let second = SeedProject { number: 2, name: Box::from("Second project"), ..first.clone() };
+    let second = SeedProject { number: 2, name: Box::from("Second-project"), ..first.clone() };
     configured.seed_projects = Box::new([first, second]);
     let service = contract::lifecycle::IdentityKey {
         provider: configured.settings.deployment_provider,
@@ -511,7 +511,7 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
     const OTHER_PROJECT: u32 = 2;
     const APP_KIND: u32 = 1;
     const APP_NUMBER: u32 = 1;
-    const OTHER_NAME: &str = "Second project";
+    const OTHER_NAME: &str = "Second-project";
     const PERSON_BYTES: u32 = 8; // One big-endian party number in the connector's opaque value.
     let mut configured = application_config();
     configured.kinds[0].scope = KindScope::Project;
@@ -559,7 +559,7 @@ fn proposal_judge_carries_staged_templates_and_scoped_members() {
     assert_eq!(facts.staged.as_ref().unwrap().templates.as_ref(), &[staged]);
     assert_eq!(
         facts.projects.as_ref(),
-        &[(MEMBER_PROJECT, "Project 1"), (OTHER_PROJECT, OTHER_NAME)].map(|(number, name)| {
+        &[(MEMBER_PROJECT, "project-1"), (OTHER_PROJECT, OTHER_NAME)].map(|(number, name)| {
             contract::settings::Project {
                 number,
                 name: Some(Box::from(name)),

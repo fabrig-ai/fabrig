@@ -1,8 +1,8 @@
 //! The segments in order (temper/docs/design/domain/forge/change/branch-path.md).
-use super::{Actor, Card, Gathered, Inputs, NESTED_STOPS, Opens, STOPS, Start, Step, Stop};
+use super::{Actor, Card, Gathered, Inputs, NESTED_STOPS, Offer, Opens, STOPS, Start, Step, Stop};
 use super::{
     approvals,
-    cards::{agent_card, append, card, coordinator_card, fact, number, stop, text},
+    cards::{agent_card, append, card, coordinator_card, fact, number, role_card, stop, text},
     rules,
     scopes::Coverage,
     way::{self, Branch, BranchKind, Landing, Plan, WayStart},
@@ -119,6 +119,7 @@ struct Drawing {
     stops: List<Stop>,
     repaired: bool,
     draw: bool,
+    offered: bool,
     stop_limit: usize, // room set aside for bars yet to be drawn
     count: usize,
 }
@@ -186,7 +187,8 @@ impl Drawing {
             facts.into_boxed(),
             b"CI runs the repository's checks at the change's head.",
         );
-        let mut drawn = stop(Actor::Code, Step::Check, b"check", opens, card);
+        let words = if self.offered { b"CI".as_slice() } else { b"check" };
+        let mut drawn = stop(Actor::Code, Step::Check, words, opens, card);
         drawn.over = coverage.over(inputs);
         self.push(drawn);
     }
@@ -305,7 +307,18 @@ impl Drawing {
     }
 
     /// Draw the way's start and return the index of its plan, if drawn.
-    fn way_start(&mut self, inputs: &Inputs, start: &WayStart) -> Option<usize> {
+    fn way_start(&mut self, inputs: &Inputs, start: &WayStart, offer: Option<Offer<'_>>) -> Option<usize> {
+        if let Some(offer) = offer {
+            self.push(talk(offer.delegate));
+            if start.handed {
+                self.push(chat_makes(inputs, offer));
+                if offer.delivery_hook {
+                    self.push(delivery_check());
+                }
+                self.push(accept());
+                return None;
+            }
+        }
         let mut target = Segment::Base;
         for (index, branch) in start.held.iter().enumerate() {
             for landing in &branch.landings {
@@ -319,7 +332,9 @@ impl Drawing {
             }
         }
         if let Some(plan) = start.plan() {
-            self.push(draft());
+            if offer.is_none() {
+                self.push(draft());
+            }
             let first = self.stops.as_slice().len();
             self.push(plan_stop(
                 inputs,
@@ -330,13 +345,25 @@ impl Drawing {
             ));
             if target != Segment::Base || start.base.len() > 1 {
                 let (opens, card) = target.producer(inputs, "agents · make the goal's changes, in parallel".as_bytes());
-                self.push(stop(Actor::Agent, Step::ProduceMany, "produce ×n".as_bytes(), opens, card));
+                let offered_words;
+                let words = if self.offered
+                    && let Some(name) = producer_name(target, inputs)
+                {
+                    offered_words = bytes::concat(&[name, " ×n".as_bytes()]);
+                    offered_words.as_ref()
+                } else {
+                    "produce ×n".as_bytes()
+                };
+                self.push(stop(Actor::Agent, Step::ProduceMany, words, opens, card));
             }
             (first < self.stops.as_slice().len()).then_some(first)
         } else {
-            self.push(ask());
+            if offer.is_none() {
+                self.push(ask());
+            }
             let (opens, card) = target.producer(inputs, "an agent · makes the change".as_bytes());
-            self.push(stop(Actor::Agent, Step::Produce, b"produce", opens, card));
+            let words = if self.offered { producer_name(target, inputs).unwrap_or(b"produce") } else { b"produce" };
+            self.push(stop(Actor::Agent, Step::Produce, words, opens, card));
             None
         }
     }
@@ -690,20 +717,77 @@ fn draft() -> Stop {
     stop(Actor::Person, Step::Draft, b"draft", Opens::Nothing, card)
 }
 
+fn producer_name(segment: Segment, inputs: &Inputs) -> Option<&[u8]> {
+    for landing in segment.landings(inputs) {
+        if let Some(producer) = &landing.producer {
+            return Some(producer);
+        }
+    }
+    None
+}
+
+fn talk(delegate: bool) -> Stop {
+    let facts: Box<[_]> =
+        if delegate { Box::from([fact(b"Starts", b"when you accept the chat's offer")]) } else { Box::from([]) };
+    let card = card(
+        "a person · works it out with the chat".as_bytes(),
+        b"you",
+        facts,
+        b"You and the chat work out what to do.",
+    );
+    stop(Actor::Person, Step::Ask, b"you talk", Opens::Nothing, card)
+}
+
+fn chat_makes(inputs: &Inputs, offer: Offer<'_>) -> Stop {
+    let who = "an agent · makes the change with you".as_bytes();
+    let (opens, mut card) = if let Some(recipe) = offer.project_chat
+        && let Some(chat) = way::project_chat_card(inputs, recipe, who)
+    {
+        if let Some(base) = offer.chat { (Opens::Charter(base.charter), chat.1) } else { chat }
+    } else if let Some(chat) = offer.chat {
+        (Opens::Charter(chat.charter), role_card(chat, who, b"the chat"))
+    } else {
+        (Opens::Nothing, card(who, b"the chat", Box::default(), crate::AGENT_LINE))
+    };
+    card.line = Some(b"The chat makes the change in its copy, with you.".as_slice().into());
+    stop(Actor::Agent, Step::Produce, b"it makes", opens, card)
+}
+
+fn delivery_check() -> Stop {
+    let card = card(
+        "code · runs the delivery check as the chat offers".as_bytes(),
+        b"the delivery check",
+        Box::default(),
+        b"The delivery check runs before you accept the change.",
+    );
+    stop(Actor::Code, Step::Check, b"check", Opens::Nothing, card)
+}
+
+fn accept() -> Stop {
+    let card = card("a person · decides whether it lands".as_bytes(), b"you", Box::default(), approvals::SIGN_OFF_LINE);
+    stop(Actor::Person, Step::Approve, b"you accept", Opens::Nothing, card)
+}
+
 pub(super) struct Drawn {
     pub(super) stops: Box<[Stop]>,
     pub(super) count: usize,
     pub(super) gathered: Option<Gathered>,
 }
 
-pub(super) fn stops(inputs: &Inputs, draw: bool) -> Drawn {
+pub(super) fn stops(inputs: &Inputs, draw: bool, offer: Option<Offer<'_>>) -> Drawn {
     let nested = match &inputs.start {
         Start::Way(start) => start.held.len() > 1,
         Start::Chat | Start::Goal { .. } => false,
     };
     let bound = if nested { NESTED_STOPS } else { STOPS };
-    let mut drawing =
-        Drawing { stops: List::uncapped(), repaired: false, draw, stop_limit: bound.saturating_sub(1), count: 0 };
+    let mut drawing = Drawing {
+        stops: List::uncapped(),
+        repaired: false,
+        draw,
+        offered: offer.is_some(),
+        stop_limit: bound.saturating_sub(1),
+        count: 0,
+    };
     let repeat = match inputs.start {
         Start::Chat => {
             drawing.push(ask());
@@ -758,7 +842,7 @@ pub(super) fn stops(inputs: &Inputs, draw: bool) -> Drawn {
             if nested {
                 drawing.stop_limit = drawing.stop_limit.saturating_sub(held);
             }
-            let first = drawing.way_start(inputs, start);
+            let first = drawing.way_start(inputs, start, offer);
             let mut end = None;
             for (index, branch) in start.held.iter().enumerate() {
                 let before_catch_up = drawing.segment(inputs, Segment::WayHeld(index));

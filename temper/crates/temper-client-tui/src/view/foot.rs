@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, copy, front, text, too_large, working};
+use super::{Binds, chat as conversation, copy, front, pane, text, too_large, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -51,6 +51,7 @@ pub(crate) struct Foot {
     pub closed: Option<Box<[u8]>>,
     pub columns: u16,
     pub pane: Option<chat::document::Mode>,
+    pub copy_pane: Option<pane::changes::Quiet>,
     pub goal_refusal: Option<TooLarge>,
     pub list: Option<Options>,
     pub projects_open: bool,
@@ -160,7 +161,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(task) => Some(task.project),
         None => root.pages().project(),
     };
-    let rename = root.pages().chat_name();
+    let name = root.pages().chat_name();
+    let renaming = name.is_some();
+    let rename = if chat.is_some() { name } else { None };
     let value = if let Some(name) = rename {
         copy_of(name.words())
     } else {
@@ -218,7 +221,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     let signing_in = root.client().link().state == Link::SignedOut && tui.local() != Local::Signing;
     let (mut list, projects_open, project_tick) = if signing_in {
         (None, false, None)
-    } else if rename.is_some() {
+    } else if renaming {
         (front::quit(root, tui, words), false, None)
     } else {
         match lists::read(root, tui, words, &value, wall) {
@@ -315,11 +318,26 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         false
     };
+    let pane = if place.is_none() {
+        match chat {
+            Some(chat) => pane::shown(chat, tui.columns()),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let copy_pane = if let Some(chat) = chat
+        && let Some(mode) = pane
+    {
+        pane::changes::quiet(root, chat, mode, words)
+    } else {
+        None
+    };
     Foot {
         projects_open,
         project_tick,
         row_close: root.pages().row_close_prepared(),
-        renaming: rename.is_some(),
+        renaming,
         talk_name,
         talk_session: match talking {
             Some(talking) => super::talk::session(root, talking, words, wall),
@@ -394,14 +412,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             None
         },
         columns: tui.columns(),
-        pane: if place.is_some() {
-            None
-        } else {
-            match chat {
-                Some(chat) => super::pane::shown(chat, tui.columns()),
-                None => None,
-            }
-        },
+        pane,
+        copy_pane,
         goal_refusal: match chat {
             Some(chat) if in_chat => chat.goal_refusal(root.client()),
             Some(_) | None => None,
@@ -492,6 +504,7 @@ fn rule_part(b: &mut Builder, bytes: &[u8], paint: Style) {
 enum QuietPart {
     Calls,
     PaneKey,
+    PaneScroll,
     Keep,
 }
 
@@ -521,7 +534,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     } else {
         Box::default()
     };
-    let mut right = List::with_capacity(12);
+    let mut right = List::with_capacity(13);
     if let Some(notice) = &part.notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else if let Some(keys) = row_keys {
@@ -547,7 +560,15 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
                 .push((shared::say(words.view(), TerminalWord::Paused), look::HINT, QuietPart::Keep))
                 .expect("quiet line parts fit");
         }
-        if let Some(mode) = part.pane {
+        if let Some(pane) = &part.copy_pane {
+            right.push((copy_of(&pane.line), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
+            if pane.scroll {
+                right
+                    .push((words.say(Word::CopyScroll, &[]), look::HINT, QuietPart::PaneScroll))
+                    .expect("quiet line parts fit");
+            }
+            right.push((words.say(pane.key, &[]), look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
+        } else if let Some(mode) = part.pane {
             let (state, key) = match mode {
                 chat::document::Mode::Chat => (Word::PaneFolded, Word::PaneOpens),
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
@@ -589,7 +610,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     let separator_width = width(&separator);
     let mut keep_from = QuietPart::Calls;
     let mut total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
-    for next in [QuietPart::PaneKey, QuietPart::Keep] {
+    for next in [QuietPart::PaneKey, QuietPart::PaneScroll, QuietPart::Keep] {
         if total <= room {
             break;
         }
@@ -633,7 +654,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             }
             if drawn {
                 let style = match part {
-                    QuietPart::PaneKey => look::HINT,
+                    QuietPart::PaneKey | QuietPart::PaneScroll => look::HINT,
                     QuietPart::Calls | QuietPart::Keep => look::FAINT,
                 };
                 text(b, Role::Text, &separator, Some(style));
@@ -664,6 +685,7 @@ pub(crate) fn draw(
     words: &Words,
     binds: &mut Binds,
     row_keys: Option<Word>,
+    keys_shown: bool,
 ) -> Option<Event> {
     let Some(composer) = &part.composer else {
         bottom(b, &part.state, part.style, words);
@@ -712,7 +734,8 @@ pub(crate) fn draw(
             }
             b.close();
         }
-        quiet(b, part, words, row_keys);
+        let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
+        quiet(b, part, words, key_hint);
         part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
     };
     b.close();

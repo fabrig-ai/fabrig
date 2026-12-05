@@ -55,6 +55,7 @@ fn a_builtin_call_is_a_workspace_tool_event() {
                 }]),
                 served: llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 stop: llm::Stop::ToolUse,
                 usage: llm::Usage::ZERO,
             },

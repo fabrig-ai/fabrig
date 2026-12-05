@@ -2833,7 +2833,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::JobSuspended { task, child, attempt } => {
             crate::job_history::suspended(d, env, task, child, attempt, out);
         }
-        Event::Delegated { task, child, kind, close_at } => delegated(d, env, task, child, kind, close_at, out),
+        Event::Delegated { task, child, kind, close_at, recipe } => {
+            delegated(d, env, task, child, kind, (close_at, recipe), out);
+        }
         Event::DelegateRefused { task, child } => delegate_refused(d, env, task, child, out),
         Event::DelegateAdmissionRefused { task, kind } => delegate_admission_refused(d, env, task, kind, out),
         Event::DelegateResult {
@@ -3669,6 +3671,12 @@ fn outcome_facts(
                 None => Box::new([]),
             };
             if !turn {
+                if let Some(kept) = d.entries.get(&entry)
+                    && let skein_forge_client::Condition::Merge { base } = &kept.entry.effect.condition
+                {
+                    let base = base.clone();
+                    crate::landing_log::observe_goal_branch(d, task, &base, env.wall, out);
+                }
                 crate::landing_log::landed(d, env.wall, commit, task, signed, out);
                 if !d.releases.contains_key(&task) {
                     crate::verification::landed(d, commit, task, out);
@@ -4674,7 +4682,7 @@ fn delegated(
     task: u64,
     child: u64,
     kind: change::Delegate,
-    close_at: Option<change::CloseAt>,
+    (close_at, recipe): (Option<change::CloseAt>, Option<Box<[u8]>>),
     out: &mut Queue<Request>,
 ) {
     let base = delegate_base(d, task, &kind);
@@ -4706,6 +4714,16 @@ fn delegated(
         | change::Delegate::Gate { .. } => {}
     }
     row.delegate = Some((child, kind.clone()));
+    // The display account never changes admission or evicts a name already kept.
+    if let Some(name) = recipe
+        && row.child_recipes.len() < skein_lib::usize_of(crate::CHILD_RECIPES)
+        && row.child_recipe(child).is_none()
+    {
+        let mut children = List::from_boxed(core::mem::replace(&mut row.child_recipes, Box::new([])));
+        children.raise(crate::CHILD_RECIPES);
+        children.push(crate::ChildRecipe { task: child, name }).expect("room in the child recipe account");
+        row.child_recipes = children.into_boxed();
+    }
     if kind == change::Delegate::Close {
         row.close_refresh = None;
     }
@@ -7982,7 +8000,16 @@ fn decide_step(
                     // A turn already asked for the record when it handed the landed prefix.
                     match facts.ask {
                         Some(change::Handed { ask: change::Ask::Landed { .. }, .. }) => {}
-                        Some(_) | None => crate::goal_plan::landed(d, &row),
+                        Some(_) | None => {
+                            let destination = match &pending.pull {
+                                Some(pull) if pull.merged == Some(commit) => pull.base.as_ref(),
+                                Some(_) | None => row.base.as_ref(),
+                            };
+                            crate::landing_log::observe_goal_branch(d, row.task, destination, env.wall, out);
+                            row.goal_branch_landing =
+                                d.changes.get(&row.task).expect("landed change").goal_branch_landing;
+                            crate::goal_plan::landed(d, &row);
+                        }
                     }
                     crate::landing_log::landed(d, env.wall, commit, row.task, Box::new([]), out);
                 }

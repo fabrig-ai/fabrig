@@ -56,7 +56,7 @@ pub(super) fn query(messages: Box<[Message]>) -> Query {
 }
 
 pub(super) fn script(cue: &[u8], turns: Box<[Turn]>) -> Script {
-    Script { cue: copy_of(cue), turns }
+    Script { pace: None, cue: copy_of(cue), turns }
 }
 
 pub(super) fn says(text: &[u8]) -> Turn {
@@ -119,7 +119,10 @@ impl Playback {
         step(&mut self.domain, &self.env, Event::Call { reply_to: ReplyTo::new(call), call, query }, &mut self.out);
     }
     fn fire(&mut self, seconds: u64) -> Option<Request> {
-        self.env.now = Time::ZERO.saturating_add(Duration::from_secs(seconds));
+        self.fire_at(Time::ZERO.saturating_add(Duration::from_secs(seconds)))
+    }
+    fn fire_at(&mut self, at: Time) -> Option<Request> {
+        self.env.now = at;
         fire(&mut self.domain, &self.env, &mut self.out);
         self.out.pop()
     }
@@ -127,6 +130,8 @@ impl Playback {
         step(&mut self.domain, &self.env, Event::Release { name: copy_of(name) }, &mut self.out);
     }
 }
+
+mod pace;
 
 #[test]
 fn a_held_piece_waits_with_no_timer_until_released() {

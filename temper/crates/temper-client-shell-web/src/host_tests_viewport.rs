@@ -5,12 +5,14 @@ use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
 use skein_ui_web::history::History;
 use temper_client_view_kit::first_run as run;
 
-const LIST: &[u8] = b"/projects/7/tasks?kind=job&state=closing&order=kind";
-const DETAIL: &[u8] = b"/projects/7/tasks/19?kind=job&state=closing&order=kind";
-const NEXT_DETAIL: &[u8] = b"/projects/7/tasks/20?kind=job&state=closing&order=kind";
-const LEGACY_DETAIL: &[u8] = b"/projects/7/tasks?task=19&order=kind&state=closing&x=1&kind=job";
+const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=kind";
+const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind";
+const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind&raw";
+const LEGACY_RAW_DETAIL: &[u8] = b"/playground-widget/tasks?raw&task=19&order=kind&state=closing&kind=job";
+const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing&order=kind";
+const LEGACY_DETAIL: &[u8] = b"/playground-widget/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
-const OTHER_PROJECT: &[u8] = b"/projects/4/tasks";
+const OTHER_PROJECT: &[u8] = b"/other/tasks";
 const VISIBLE: (f64, f64) = (4.0, 320.0);
 const RECORDED: (f64, f64) = (10.0, 120.0);
 const TASK: u64 = 19;
@@ -25,10 +27,12 @@ struct World {
     page: Page<'static>,
     history: History,
     tasks: viewport::Tasks,
+    starting_watch: Option<Token>,
 }
 
 struct Draw {
     entry: Option<Entry>,
+    viewport: Option<Viewport>,
     checkpoint: Option<Position>,
     scroll: Option<Position>,
     effects: &'static [Effect],
@@ -38,9 +42,25 @@ struct Draw {
 impl World {
     fn at(path: &[u8]) -> Self {
         let mut host = tasks_host();
+        let mut me = host.root.pages().me(host.root.client()).unwrap().clone();
+        let mut other = me.projects.get(0).unwrap().clone();
+        other.project = 4;
+        other.name = temper_client_view_kit::goal::text(b"other");
+        me.projects = List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), other]));
+        host.client(jig_client::Event::Up {
+            up: Up::Watched { watch: Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
+        });
         host.went(path);
+        let starting_watch = if let Address::Tasks { task: Some(TASK), .. } = host.root.pages().address() {
+            Some(detail_watch(&host))
+        } else {
+            None
+        };
+        let initial = host.report(Report::Start);
+        assert_eq!(initial.show, None, "the opening path is already canonical");
         let page = page(&host.bounds.tree, Primary::Control);
-        let mut world = Self { host, page, history: History::default(), tasks: viewport::Tasks::default() };
+        let mut world =
+            Self { host, page, history: History::default(), tasks: viewport::Tasks::default(), starting_watch };
         world.patch();
         world
     }
@@ -48,6 +68,12 @@ impl World {
     fn patch(&mut self) -> viewport::Plan {
         self.host.draw(&mut self.page, &mut Vec::new());
         self.tasks.paint(self.host.task_frame())
+    }
+
+    fn awaiting_activity(&mut self, tail: u64) -> (Token, Token) {
+        let watch = self.starting_watch.expect("selected document watch at startup");
+        self.document(watch, agent_document(tail));
+        (watch, self.reading(None))
     }
 
     fn document(&mut self, watch: Token, task: c::Task) {
@@ -61,7 +87,7 @@ impl World {
     }
 
     fn reading(&self, before: Option<c::Cursor>) -> Token {
-        let expected = Readable::Jig(c::Read::Activity { task: TASK, before });
+        let expected = Readable::Jig(c::Read::Activity { task: TASK, before, thinking: true });
         self.host
             .out
             .iter()
@@ -79,7 +105,10 @@ impl World {
     }
 
     fn activity(&mut self, read: Token, rows: &[u64], before: Option<c::Cursor>) {
-        let rows = rows.iter().copied().map(turn).collect::<Box<[_]>>();
+        self.activity_rows(read, rows.iter().copied().map(turn).collect(), before);
+    }
+
+    fn activity_rows(&mut self, read: Token, rows: Box<[c::DecodedActivityLine]>, before: Option<c::Cursor>) {
         let page = c::ActivityPage { rows: List::from_boxed(rows), before, after: None, cut: false };
         self.up(Up::ReadDone {
             read,
@@ -96,8 +125,36 @@ impl World {
             .map(|node| node.id)
     }
 
+    fn run_anchor(&self) -> NodeId {
+        self.host
+            .tree()
+            .nodes()
+            .iter()
+            .find(|node| node.styles.as_slice().contains(&temper_client_view::look::TURN))
+            .expect("keyed run slot")
+            .id
+    }
+
+    fn request_earlier(&mut self) -> Token {
+        self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksEarlier) });
+        self.reading(Some(earlier_cursor()))
+    }
+
     fn go(&mut self, to: &[u8]) -> Draw {
-        let Place::Address(address) = parse(to) else { panic!("a page's address") };
+        let address = match parse(to) {
+            Place::Address(address) => address,
+            Place::Named { name, page } => {
+                let root = &self.host.root;
+                let me = root.pages().me(root.client()).expect("typed address fixture has me");
+                page.at(root::address::project_named(me, &name).expect("named address fixture lists the project"))
+            }
+            other @ (Place::Approve { .. }
+            | Place::Authorize { .. }
+            | Place::AuthorizeMalformed
+            | Place::Missing
+            | Place::Root
+            | Place::Public(_)) => panic!("a page's address: {other:?}"),
+        };
         self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Go { address }) });
         self.report(Report::Start)
     }
@@ -131,13 +188,17 @@ impl World {
                 Effect::Heading { .. } | Effect::CancelHeading => {}
             }
         }
-        Draw { entry, checkpoint, scroll, effects, motion: plan.motion }
+        Draw { entry, viewport: duties.viewport, checkpoint, scroll, effects, motion: plan.motion }
     }
 }
 
 fn turn(position: u64) -> c::DecodedActivityLine {
-    let words = run::message(c::Speaker::Assistant, &[c::Block::Text(run::text(b"Committed turn"))]);
-    let mut row = run::turn(position, 9, u32::try_from(position).expect("fixture turn number"), &[words], 128);
+    turn_with(position, &[c::Block::Text(run::text(b"Committed turn"))])
+}
+
+fn turn_with(position: u64, blocks: &[c::Block]) -> c::DecodedActivityLine {
+    let message = run::message(c::Speaker::Assistant, blocks);
+    let mut row = run::turn(position, 9, u32::try_from(position).expect("fixture turn number"), &[message], 128);
     row.source.task = TASK;
     row.decoded.as_mut().expect("fixture turn archive").task = TASK;
     row
@@ -150,16 +211,16 @@ fn earlier_cursor() -> c::Cursor {
 
 #[test]
 fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
-    const PICKED: &[u8] = b"/projects/7/tasks?kind=job&state=closing&order=recent";
+    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=recent";
     let mut world = World::at(LIST);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.go(PICKED);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), PICKED);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), PICKED);
     assert_eq!(entry, Some(Entry::Show { path: PICKED.into(), replace: false, keep: true }));
     assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
     assert_eq!(effects, &[Effect::CancelHeading]);
 
     let Draw { entry, checkpoint, scroll, .. } = world.pop(LIST);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), LIST);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), LIST);
     assert_eq!(entry, None);
     assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
 }
@@ -170,7 +231,7 @@ fn tasks_detail_links_start_distinct_entries_at_the_top() {
     for (from, to) in [(LIST, DETAIL), (DETAIL, LIST), (DETAIL, NEXT_DETAIL)] {
         let mut world = World::at(from);
         let Draw { entry, checkpoint, scroll, effects, .. } = world.go(to);
-        assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
+        assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), to);
         assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
         assert_eq!(checkpoint, None);
         assert_eq!(scroll, Some((0.0, 0.0)));
@@ -183,7 +244,7 @@ fn tasks_detail_history_waits_at_the_destination_not_the_list() {
     let mut world = World::at(DETAIL);
     assert_eq!(world.pop(LIST).scroll, Some(RECORDED));
     let draw = world.pop(DETAIL);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!((draw.entry, draw.checkpoint, draw.scroll), (None, None, None));
     assert!(draw.effects.contains(&Effect::Restore));
 }
@@ -214,13 +275,44 @@ fn a_page_traversal_outside_the_census_restores_its_entry() {
 }
 
 #[test]
+fn replacing_tasks_mode_keeps_the_viewport_and_pending_restore() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    world.pop(LEGACY_RAW_DETAIL);
+
+    world.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksRaw) });
+    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.report(Report::Start);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
+    assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
+    assert_eq!(viewport, Some(Viewport::InPlace));
+    assert_eq!((checkpoint, scroll, motion), (None, None, Motion::None));
+
+    world.activity(read, &[TAIL], None);
+    let draw = world.report(Report::Start);
+    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED), Motion::None));
+    assert_eq!(world.report(Report::Start).scroll, None, "restore the destination only once");
+}
+
+#[test]
+fn traversal_to_raw_canonicalizes_and_restores_its_entry() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    world.activity(read, &[TAIL], None);
+    world.report(Report::Start);
+
+    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.pop(LEGACY_RAW_DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), RAW_DETAIL);
+    assert_eq!((checkpoint, scroll, motion), (None, Some(RECORDED), Motion::None));
+    assert_eq!(entry, Some(Entry::Show { path: RAW_DETAIL.into(), replace: true, keep: false }));
+    assert_eq!(viewport, Some(Viewport::Restore));
+}
+
+#[test]
 fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (_, read) = world.awaiting_activity(TAIL);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.pop(LEGACY_DETAIL);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));
     assert!(effects.contains(&Effect::Restore));
@@ -234,9 +326,7 @@ fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
 #[test]
 fn an_opening_detail_waits_for_real_committed_turns() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (watch, read) = world.awaiting_activity(TAIL);
     assert_eq!(world.report(Report::Start).motion, Motion::None);
     assert!(world.turn_nodes().next().is_none());
 
@@ -257,21 +347,68 @@ fn an_opening_detail_waits_for_real_committed_turns() {
 }
 
 #[test]
+fn earlier_in_raw_keeps_the_existing_whole_turn() {
+    let mut world = World::at(RAW_DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let committed = turn_with(
+        TAIL,
+        &[run::call(1, b"check", b"{}", Some(b"Checked.")), c::Block::Text(run::text(b"Committed turn"))],
+    );
+    world.activity_rows(read, Box::new([committed]), Some(earlier_cursor()));
+    world.report(Report::Start);
+    let tail = world.turn_nodes().next().expect("marked tail turn");
+    let raw = node(&world.host, Role::Button, b"Raw");
+    let earlier = node(&world.host, Role::Button, b"Earlier turns");
+    let nodes = world.host.tree().nodes();
+    let raw_at = nodes.iter().position(|node| node.id == raw).expect("Raw chip");
+    let earlier_at = nodes.iter().position(|node| node.id == earlier).expect("Earlier control");
+    assert!(raw_at < earlier_at);
+    assert!(nodes[raw_at].states.as_slice().contains(&skein_ui::State::Pressed));
+    let html = world.page.html();
+    assert!(html.find("Committed turn").expect("agent words") < html.find("Checked.").expect("call outcome"));
+    assert!(!html.contains("temper-work-run"));
+
+    let read = world.request_earlier();
+    world.activity(read, &[EARLIER], None);
+    assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
+    assert_eq!(world.turn_nodes().last(), Some(tail));
+}
+
+#[test]
 fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
     let mut world = World::at(DETAIL);
-    let watch = detail_watch(&world.host);
-    world.document(watch, agent_document(TAIL));
-    let read = world.reading(None);
+    let (_, read) = world.awaiting_activity(TAIL);
     world.activity(read, &[TAIL], Some(earlier_cursor()));
     world.report(Report::Start);
     let tail = world.turn_nodes().next().expect("marked tail turn");
 
-    let earlier = node(&world.host, Role::Button, b"Earlier turns");
-    world.host.act(earlier, Act::Press);
-    let read = world.reading(Some(earlier_cursor()));
+    let read = world.request_earlier();
     world.activity(read, &[EARLIER], None);
     assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
     assert_eq!(world.turn_nodes().last(), Some(tail));
+}
+
+#[test]
+fn earlier_extends_the_leading_run_without_replacing_its_anchor() {
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let latest = turn_with(TAIL, &[run::call(1, b"check", b"{}", Some(b"Checked."))]);
+    world.activity_rows(read, Box::new([latest]), Some(earlier_cursor()));
+    assert_eq!(world.report(Report::Start).motion, Motion::OpenTail);
+    let anchor = world.run_anchor();
+    let disclosure = node(&world.host, Role::Disclosure, b"check");
+
+    let read = world.request_earlier();
+    let previous = turn_with(
+        EARLIER,
+        &[c::Block::Text(run::text(b"Before the run")), run::call(1, b"plan", b"{}", Some(b"Planned."))],
+    );
+    world.activity_rows(read, Box::new([previous]), None);
+    assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
+    assert_eq!(world.run_anchor(), anchor);
+    assert_eq!(node(&world.host, Role::Disclosure, b"plan, check"), disclosure);
+    let html = world.page.html();
+    assert!(html.find("Planned.").expect("earlier call") < html.find("Checked.").expect("retained call"));
 }
 
 #[test]
@@ -279,9 +416,7 @@ fn an_empty_or_failed_opening_does_not_follow_the_first_late_turn() {
     const EMPTY: &[u64] = &[];
     for failed in [false, true] {
         let mut world = World::at(DETAIL);
-        let watch = detail_watch(&world.host);
-        world.document(watch, agent_document(0));
-        let read = world.reading(None);
+        let (watch, read) = world.awaiting_activity(0);
         if failed {
             world.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)) });
         } else {
@@ -308,7 +443,7 @@ fn a_job_or_refused_document_is_ready_without_activity() {
     wrong_project.project = 4;
     for task in [job, wrong_project] {
         let mut world = World::at(DETAIL);
-        let watch = detail_watch(&world.host);
+        let watch = world.starting_watch.expect("selected document watch at startup");
         world.document(watch, task);
         let plan = world.patch();
         assert_eq!((plan.ready, plan.motion), (true, Motion::None));

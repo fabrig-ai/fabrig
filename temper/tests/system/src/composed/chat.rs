@@ -27,7 +27,7 @@ fn chat(turns: Vec<Turn>) -> World {
 }
 
 fn requested_chat(turns: Vec<Turn>, request: &[u8]) -> World {
-    let script = Script { cue: CUE.into(), turns: turns.into_boxed_slice() };
+    let script = Script { pace: None, cue: CUE.into(), turns: turns.into_boxed_slice() };
     let mut world =
         World::configured_limits(923, script.clone(), true, agreement::config, |limits| limits.fleet.slots = 1);
     report_way(&mut world);
@@ -144,7 +144,7 @@ fn started_change() -> (World, String) {
         offer("Add tier walk line", &words),
         text_script(b"Offer 1 is ready for acceptance.").turns[0].clone(),
     ];
-    world.scripts = super::VecDeque::from([Script { cue: CUE.into(), turns: turns.into_boxed_slice() }]);
+    world.scripts = super::VecDeque::from([Script { pace: None, cue: CUE.into(), turns: turns.into_boxed_slice() }]);
     (world, words)
 }
 
@@ -200,6 +200,7 @@ fn a_stock_chat_reads_then_starts_a_durable_change_without_a_workspace_edit() {
 fn a_stock_chats_delegate_reports_the_landed_pull_and_merge_without_invented_checks() {
     let (mut world, _) = started_change();
     world.next_script(Script {
+        pace: None,
         cue: b"Run only what your change needs".as_slice().into(),
         turns: Box::new([
             call(b"read", br#"{"path":"README.md"}"#),
@@ -376,6 +377,7 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
     let hex = main_commit(&world);
     let first_reply = text_script(b"Offer 1 is ready for acceptance.").turns[0].clone();
     let script = Script {
+        pace: None,
         cue: CUE.into(),
         turns: Box::new([
             call(b"read_forge", br#"{"what":"branch","branch":"main"}"#),
@@ -396,6 +398,7 @@ fn echo_change(mut world: World, request: &str, path: &str, content: &str) -> Wo
     world.scripts = super::VecDeque::from([
         script,
         Script {
+            pace: None,
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
                 call(b"write", format!(r#"{{"path":"{path}","content":"{content}"}}"#).as_bytes()),

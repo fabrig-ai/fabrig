@@ -14,7 +14,7 @@ const NEED: &[u8] = b"Which label should we use?";
 
 #[test]
 fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
-    hidden_project(b"/projects/7", |tree, shown| {
+    hidden_project(b"/playground-widget", |tree, shown| {
         let count = if shown { b"Needs you 1".as_slice() } else { b"Needs you".as_slice() };
         let links =
             tree.nodes().iter().filter(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(count));
@@ -25,23 +25,23 @@ fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
 
 #[test]
 fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
-    hidden_project(b"/projects/7/work", |tree, shown| {
+    hidden_project(b"/playground-widget/work", |tree, shown| {
         let title = if shown { AFTER } else { BEFORE };
-        let card = tree
+        let row = tree
             .nodes()
             .iter()
             .enumerate()
-            .filter(|(_, node)| node.styles.as_slice().contains(&view::look::WORK_CARD))
+            .filter(|(_, node)| node.styles.as_slice().contains(&view::look::FLIGHT_LINE))
             .map(|(index, _)| node_text(tree, index))
             .find(|text| contains(text, title))
-            .expect("the goal's Work card");
-        assert_eq!(contains(&card, b"Waits on you: one question."), shown, "Work shows the new wait after drawing");
+            .expect("the goal's Work line");
+        assert_eq!(contains(&row, b"needs you"), shown, "Work shows the new wait after drawing");
     });
 }
 
 #[test]
 fn web_visibility_resumes_the_keyed_home_look_without_redrawing() {
-    let (mut host, opened) = opened_project(b"/projects/7");
+    let (mut host, opened) = opened_project(b"/playground-widget");
     // Settle Home's last opening fact while the browser is hidden.
     quiet(&mut host, Report::Visibility(Hidden));
     quiet(&mut host, opened.forges);
@@ -105,8 +105,8 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     let main = main_text(host.tree());
     assert!(contains(&main, BEFORE) && !contains(&main, AFTER));
     assert_need(host.tree(), false);
-    let goals = host.root.pages().goals().expect("page has goals");
-    assert!(goals.needs_known() && !goals.needs_person(GOAL));
+    let work = path.ends_with(b"/work");
+    assert_project_row(&host, work, BEFORE, false);
     assert!(host.draws_turn(), "the open page is shown");
     assert!(!host.needs_draw(), "its first drawing is current");
 
@@ -114,15 +114,13 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     assert!(!host.draws_turn(), "the turn taking Hidden does not draw");
     assert_eq!(host.tree().nodes(), before);
 
-    quiet(&mut host, jig_delivery(goal, &tasks(Some(AFTER)), 2));
-    let goals = host.root.pages().goals().expect("page has goals");
-    let live = goals.live(host.root.client()).expect("live goal watch");
-    assert!(matches!(live.as_slice(), [row] if row.chip.title.bytes() == AFTER), "the goal update was taken");
+    quiet(&mut host, jig_delivery(goal, &tasks(Some(AFTER), work), 2));
+    assert_project_row(&host, work, AFTER, false);
     assert!(!host.draws_turn(), "a goal delivery does not draw while hidden");
     assert_eq!(host.tree().nodes(), before);
 
     quiet(&mut host, jig_delivery(inbox, &needs(true), 2));
-    assert!(host.root.pages().goals().expect("page has goals").needs_person(GOAL), "the new need was taken");
+    assert_project_row(&host, work, AFTER, true);
     assert!(!host.draws_turn(), "a need delivery does not draw while hidden");
     assert_eq!(host.tree().nodes(), before);
 
@@ -133,6 +131,23 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     let main = main_text(host.tree());
     assert!(contains(&main, AFTER) && !contains(&main, BEFORE));
     assert_need(host.tree(), true);
+}
+
+fn assert_project_row(host: &Host, work: bool, title: &[u8], needed: bool) {
+    if work {
+        use root::pages::work::{WorkState, flight};
+        assert!(host.root.pages().goals().is_none(), "Work has no legacy goals list");
+        let list = flight(&host.root, PLAYGROUND_PROJECT).expect("settled Work flight");
+        assert!(list.usable);
+        let [row] = list.pieces.as_slice() else { panic!("one way root") };
+        assert_eq!((row.task, row.title.as_ref(), row.state == WorkState::NeedsYou), (GOAL, title, needed));
+    } else {
+        let goals = host.root.pages().goals().expect("Home has goals");
+        let live = goals.live(host.root.client()).expect("live goal list");
+        assert!(matches!(live.as_slice(), [row] if row.chip.title.bytes() == title));
+        assert!(goals.needs_known());
+        assert_eq!(goals.needs_person(GOAL), needed);
+    }
 }
 
 fn contains(text: &[u8], words: &[u8]) -> bool {
@@ -174,13 +189,13 @@ fn opened_project(path: &[u8]) -> (Host, OpenedProject) {
         })
         .expect("the hello sends the page's startup batch");
     quiet(&mut host, Report::Carried { reports: Vec::new(), writes: opened.writes });
-    let opened = answer_startup(&mut host, id, batch);
+    let opened = answer_startup(&mut host, id, batch, path.ends_with(b"/work"));
     assert!(host.root.forge().playground_running());
     assert!(!build(&mut host).is_empty(), "draw the open page");
     (host, opened)
 }
 
-fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> OpenedProject {
+fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch, work: bool) -> OpenedProject {
     quiet(host, Report::Heard(Heard::Begun { exchange, status: 200 }));
     let mut goal = None;
     let mut inbox = None;
@@ -189,7 +204,7 @@ fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> OpenedProj
     for (place, member) in batch.members.into_boxed().into_iter().enumerate() {
         let reply = match member {
             w::Member::Open(open) => {
-                if let Some(report) = initial_document(open, &mut goal, &mut inbox, &mut forges) {
+                if let Some(report) = initial_document(open, work, &mut goal, &mut inbox, &mut forges) {
                     deliveries.push(report);
                 }
                 w::OpenAnswer::Admitted.encode(&w::CEILINGS)
@@ -205,7 +220,7 @@ fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> OpenedProj
         quiet(host, delivery);
     }
     OpenedProject {
-        goal: goal.expect("project goals watch"),
+        goal: goal.expect("the page’s primary work or goals watch"),
         inbox: inbox.expect("project needs watch"),
         forges: forges.expect("forges watch"),
     }
@@ -232,6 +247,7 @@ fn project_read(read: w::Owned) -> w::ReadAnswer {
 )]
 fn initial_document(
     open: w::Open,
+    work: bool,
     goal: &mut Option<u64>,
     inbox: &mut Option<u64>,
     forges: &mut Option<Report>,
@@ -241,12 +257,14 @@ fn initial_document(
     match &open.subject.owner {
         w::Owner::Jig => match w::Subject::decode(&w::CEILINGS, &mut Reader::new(subject)).expect("jig watch") {
             w::Subject::Tasks(tasks_subject) => {
-                let is_goal = tasks_subject.query.project == Some(PLAYGROUND_PROJECT)
-                    && tasks_subject.query.parts.iter().any(|part| part.kind == wire::GOAL_PART);
-                if is_goal {
+                let query = tasks_subject.query;
+                let root = query.project == Some(PLAYGROUND_PROJECT) && query.work_roots;
+                let listed = query.project == Some(PLAYGROUND_PROJECT)
+                    && query.parts.iter().any(|part| part.kind == wire::GOAL_PART);
+                if (work && root) || (!work && listed) {
                     assert!(goal.replace(watch).is_none());
                 }
-                Some(jig_delivery(watch, &tasks(is_goal.then_some(BEFORE)), 1))
+                Some(jig_delivery(watch, &tasks((root || listed).then_some(BEFORE), root), 1))
             }
             w::Subject::Inbox(subject) if subject.project == Some(PLAYGROUND_PROJECT) => {
                 assert!(inbox.replace(watch).is_none());
@@ -279,6 +297,7 @@ fn initial_document(
                     landed_more: 0,
                     landed_default: List::with_capacity(0),
                     landed_default_more: 0,
+                    landed_signoffs: None,
                     attending: List::with_capacity(0),
                     attending_more: 0,
                 }),
@@ -299,6 +318,16 @@ fn initial_document(
                     return None;
                 }
                 f::Watch::Status(_) => wire::project_status(&status()),
+                f::Watch::Ways(subject) => {
+                    assert_eq!(subject.project, PLAYGROUND_PROJECT);
+                    let mut panel = if work {
+                        temper_fixtures::client_documents::offered_ways(subject.project, &[b"goal"])
+                    } else {
+                        temper_client_view_kit::home::starter_ways(false)
+                    };
+                    panel.project = subject.project;
+                    wire::ways_panel(&panel)
+                }
                 f::Watch::Dismissed => wire::dismissals(&f::Dismissals {
                     dismissed: List::from_boxed(Box::new([f::PersonFact::ToBegin(f::ToBegin {
                         project: PLAYGROUND_PROJECT,
@@ -344,14 +373,41 @@ fn status() -> f::ProjectStatus {
     }
 }
 
-fn tasks(title: Option<&[u8]>) -> w::DeliveryValue {
+fn tasks(title: Option<&[u8]>, root: bool) -> w::DeliveryValue {
     let mut rows = Vec::new();
     if let Some(title) = title {
         let mut row = records::task_line_record_with_chip(playground_chip(GOAL, title));
         row.project = PLAYGROUND_PROJECT;
         row.label = jig_client::shapes::GOAL;
         row.tracked = Some(1);
-        row.parts = List::from_boxed(Box::new([w::RowPart::Unknown]));
+        row.parts = List::from_boxed(Box::new([if root {
+            row.work = GOAL;
+            row.flags.conversation = false;
+            row.recipes = Some(w::WorkRecipes {
+                name: b"goal".as_slice().into(),
+                shown: b"goal".as_slice().into(),
+                source: b"fixture.way".as_slice().into(),
+                revision: 1,
+            });
+            w::RowPart::Value(w::Owned {
+                owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+                version: wire::CLIENT_VERSION,
+                record: f::Record::encode(
+                    &f::WorkPart {
+                        source_chat: None,
+                        closing: f::GoalClosing::None,
+                        attention: None,
+                        live_tasks: None,
+                        waiting_tasks: 0,
+                        reds_owed: 0,
+                    },
+                    &f::CEILINGS,
+                )
+                .expect("Work part"),
+            })
+        } else {
+            w::RowPart::Unknown
+        }]));
         wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("goal row"));
     }
     w::DeliveryValue::Tasks(w::Tasks { live_tail: None, ended_mark: 0, rows: rows.into_boxed_slice(), more: false })

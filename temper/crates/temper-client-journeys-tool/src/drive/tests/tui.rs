@@ -15,7 +15,7 @@ fn approve_with_save(m: &mut Machine, source: &str, save: Box<[u8]>) -> Vec<Acti
     assert!(matches!(line(m, source).as_slice(), [Action::StartTui { .. }]));
     step(m, Event::TuiReady);
     step(m, Event::TuiSaved(save));
-    step(m, Event::BrowserAddress(b"http://127.0.0.1:9/projects/3?tab=home".as_slice().into()));
+    step(m, Event::BrowserAddress(b"http://127.0.0.1:9/fabrig?tab=home".as_slice().into()));
     step(m, Event::FaceDone(Ok(())));
     step(m, Event::Found(Some(NodeId(5))));
     step(m, Event::FaceDone(Ok(())));
@@ -53,7 +53,7 @@ fn journey_tui_sees_and_marks_without_implied_approval_even_after_stop() {
 #[test]
 fn journey_tui_approve_is_a_kept_line_on_a_new_or_running_tui() {
     let mut m = journey_ready();
-    let back = b"http://127.0.0.1:9/projects/3?tab=home";
+    let back = b"http://127.0.0.1:9/fabrig?tab=home";
     for fresh in [true, false] {
         let actions = line(&mut m, "tui approve");
         if fresh {
@@ -93,7 +93,7 @@ fn journey_tui_approval_has_one_thirty_second_bound_and_returns_on_failure() {
     line(&mut m, "tui approve");
     m.step(Event::TuiReady, Time::from_nanos(5_000_000_000));
     m.step(Event::TuiSaved(saves().1), Time::from_nanos(6_000_000_000));
-    let back = b"http://127.0.0.1:9/projects/3";
+    let back = b"http://127.0.0.1:9/fabrig";
     m.step(Event::BrowserAddress(back.as_slice().into()), Time::from_nanos(7_000_000_000));
     m.step(Event::FaceDone(Ok(())), Time::from_nanos(8_000_000_000));
     m.step(Event::Found(None), Time::from_nanos(9_000_000_000));
@@ -163,7 +163,7 @@ fn first_tui_line_starts_confined_and_approves_before_acting() {
     assert!(step(&mut m, Event::TuiSaved(saves().0)).is_empty(), "no browse yet");
     assert!(matches!(m.step(Event::Deadline, Time::from_nanos(50_000_000)).as_slice(), [Action::SaveTui]));
     assert!(matches!(step(&mut m, Event::TuiSaved(saves().1)).as_slice(), [Action::BrowserAddress]));
-    let back = b"http://127.0.0.1:9/projects/3?tab=home";
+    let back = b"http://127.0.0.1:9/fabrig?tab=home";
     assert!(matches!(step(&mut m, Event::BrowserAddress(back.as_slice().into())).as_slice(), [Action::Open(url)]
         if url.as_ref() == b"http://127.0.0.1:9/terminal?code=WDJB-MJHT"));
     assert!(matches!(step(&mut m, Event::FaceDone(Ok(()))).as_slice(), [Action::Find(find)]
@@ -277,7 +277,7 @@ fn exit_and_failed_approval_leave_session_usable() {
     line(&mut m, "tui key enter");
     step(&mut m, Event::TuiReady);
     step(&mut m, Event::TuiSaved(saves().1));
-    let back = b"http://127.0.0.1:9/projects/3";
+    let back = b"http://127.0.0.1:9/fabrig";
     step(&mut m, Event::BrowserAddress(back.as_slice().into()));
     let actions = step(&mut m, Event::FaceDone(Err("approval page failed".into())));
     assert!(actions.iter().any(|a| matches!(a, Action::Open(url) if url.as_ref() == back)));

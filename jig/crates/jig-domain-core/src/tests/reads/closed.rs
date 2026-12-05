@@ -356,6 +356,7 @@ fn no_document_lists_a_closed_project_or_its_tasks() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Number,
     };
     let Document::Lines(lines) = make(&core, &limits, 1, &Subject::Query { query }, &window(), Wall::EPOCH).unwrap()
@@ -400,6 +401,7 @@ fn no_document_lists_a_closed_project_or_its_tasks() {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: QueryOrder::Number,
         };
         let Document::Lines(lines) =

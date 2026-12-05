@@ -120,7 +120,10 @@ impl OneShot {
             Parsed::Call { call, .. } => arguments::class(call),
             Parsed::File { .. } => Class::Help,
         };
-        let root = root::Root::new(&limits.root, startup.seed)?;
+        let mut root = root::Root::new(&limits.root, startup.seed)?;
+        if arguments::activity_thinking(&call.parsed) {
+            root.show_activity_thinking();
+        }
         let mut io = io::Io::new(&limits.io);
         let output = Output::new(&mut io, startup.stdout, startup.stderr, limits.io.output);
         let stdin = Some(io.adopt_read_pipe(startup.stdin).expect("stdin slot"));

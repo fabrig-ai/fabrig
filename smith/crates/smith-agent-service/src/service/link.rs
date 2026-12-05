@@ -127,13 +127,14 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
         domain::Request::Part { host_run: _, number, turn, part } => {
             frame.channel.send_part(number, turn, &part, token, &mut service.channel_events, &mut service.channel_below)
         }
-        domain::Request::Turn { host_run: _, number, position: _, read, spent, opens_window, turn } => {
-            frame.channel.send_turn(
+        domain::Request::Turn { host_run: _, number, position: _, read, spent, opens_window, mut turn, display } => {
+            frame.channel.send_archive_turn(
                 number,
                 read,
                 spent,
                 opens_window,
-                &turn,
+                &mut turn,
+                display,
                 token,
                 &mut service.channel_events,
                 &mut service.channel_below,

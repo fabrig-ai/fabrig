@@ -71,6 +71,7 @@ fn judged_by_the_engine(stored: &w::ProjectAreas, items: &List<c::SettingItem>) 
         number: u64::from(REVISION),
         commit: Some(COMMIT),
         method: true,
+        delivery_hook: false,
         files: Box::new([forge::DotTemperFile { path: b".temper/areas.toml".as_slice().into(), bytes: FILE.into() }]),
         observed: u64::from(REVISION),
         refused: None,

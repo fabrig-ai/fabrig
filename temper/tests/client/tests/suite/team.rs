@@ -33,7 +33,7 @@ fn people(world: &Clients, who: ClientId, expected: &[[&[u8]; 3]]) {
     };
     let mut face = TreeFace::subtree(tree, main).expect("main column");
     for (role, name) in [
-        (Role::Heading { level: 1 }, b"Who owns what on Project 1".as_slice()),
+        (Role::Heading { level: 1 }, b"Who owns what on project-1".as_slice()),
         (Role::Paragraph, b"Two of you.".as_slice()),
         (Role::Heading { level: 2 }, b"People".as_slice()),
     ] {

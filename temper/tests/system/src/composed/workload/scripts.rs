@@ -15,7 +15,7 @@ pub(super) fn change_cue(change: &Change) -> String {
 }
 
 pub(super) fn idle() -> Script {
-    Script { cue: b"@unassigned@".as_slice().into(), turns: Box::default() }
+    Script { pace: None, cue: b"@unassigned@".as_slice().into(), turns: Box::default() }
 }
 fn turn(name: &[u8], value: &Value) -> skein_fake_llm_domain::api::Turn {
     call(name, &serde_json::to_vec(value).expect("script JSON"))
@@ -27,7 +27,7 @@ pub(super) fn continuing(world: &World, task: u64) -> bool {
 
 pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Script {
     if continuing(world, assignment.task) {
-        return Script { cue: Box::default(), turns: Box::new([call(b"wait", b"{}")]) };
+        return Script { pace: None, cue: Box::default(), turns: Box::new([call(b"wait", b"{}")]) };
     }
     let waiting_for_room = world.defer_branch_load(assignment.task);
     let row = test_access::core(world.root.test_engine()).tasks.task(assignment.task).expect("assigned task");
@@ -65,7 +65,7 @@ pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Sc
                 turns.push(person_task(person, &format!("@latch:{}@ Release the ready train.", goal.name)));
             }
             turns.extend([turn(b"start", &json!({"batch":changes})), call(b"wait", b"{}")]);
-            return Script { cue: goal_cue(goal).into_bytes().into(), turns: turns.into() };
+            return Script { pace: None, cue: goal_cue(goal).into_bytes().into(), turns: turns.into() };
         }
         for change in &goal.changes {
             let failed = format!("Failed test: {} ", change.name);
@@ -144,5 +144,5 @@ fn change_run(change: &Change, person: Option<u64>, repair: bool, park: bool, pr
         turns.push(super::super::stretches::ended_recipient_probe());
     }
     turns.push(turn(b"finish", &json!({"outcome":{"form":"change","fields":fields}})));
-    Script { cue: change_cue(change).into_bytes().into(), turns: turns.into() }
+    Script { pace: None, cue: change_cue(change).into_bytes().into(), turns: turns.into() }
 }

@@ -5,7 +5,8 @@ nodes by a bounded reader of skein-ui's own:
 
 - **the subset:** paragraphs and line breaks; headings, below the levels
   the caller gives; emphasis, strong and inline code; fenced code, of
-  which a flow is a drawing (1); lists,
+  which a flow is a drawing (1), its language a style token
+  (`highlight.md`, 1); lists,
   nested to the limit; quotes; tables (below); links whose target is a
   checked `http` or `https` URL, shown as text otherwise;
 - **emphasis and strong,** by either delimiter: `*` or `_` around words

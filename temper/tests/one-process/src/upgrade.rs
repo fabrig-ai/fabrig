@@ -546,9 +546,12 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "writes"),
     (Owner::Application, "temper-store", "kept_documents"),
     (Owner::Application, "temper-store", "documents"),
+    // The delivery-hook hint defaults to false at the earlier layout.
+    (Owner::Application, "temper-store", "dot_temper_revision"),
     (Owner::Application, "temper-store", "pending_documents_change"),
     (Owner::Application, "temper-store", "pending_offer_documents"),
     (Owner::Application, "temper-store", "dismissed"), // PersonFact can hold Ways.
+    (Owner::Application, "temper-store", "landing_log"), // The recent-main capture defaults to none.
     (Owner::Application, "temper-store", "project_facts"), // Recent main landings default to empty.
     (Owner::Application, "temper-store", "looked"),    // The brief's read mark defaults to absent.
     (Owner::Application, "temper-store", "person_brief"), // The sentence becomes the first point.

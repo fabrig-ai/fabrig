@@ -28,6 +28,7 @@ pub struct Reading {
     pub project: Option<u32>,
     pub specification: Option<super::specification::Specification>,
     pub chat_request_read: bool,
+    pub activity_thinking: bool,
     pub thread: Option<Thread>,
     pub talk: Option<super::talk::Reply>,
     pub questions: BTreeMap<(u64, u64), Option<Box<c::Question>>>,
@@ -56,6 +57,7 @@ impl Reading {
             project: None,
             specification: None,
             chat_request_read: false,
+            activity_thinking: false,
             thread: None,
             talk: None,
             questions: BTreeMap::new(),
@@ -227,7 +229,7 @@ fn start_overview(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut r
                 watch(runner, &mut reading, 3, c::Subject::Tree { task, window: env.limits.rows }, out);
             }
             if number(&reading.called.call, 2).is_some() {
-                read(runner, &mut reading, 2, c::Read::Activity { task, before: None }, out);
+                read(runner, &mut reading, 2, c::Read::Activity { task, before: None, thinking: false }, out);
             }
             if value(&reading.called.call, 3).is_some() {
                 watch(runner, &mut reading, 4, c::Subject::Run { task, turn: None, offset: 0 }, out);
@@ -262,9 +264,11 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
     let task = number(&reading.called.call, 0).unwrap_or(0);
     match reading.called.call.tool {
         4 | rows::ROLE_TALK_AT => thread_start(runner, env, &mut reading, task, out),
-        5 => {
+        rows::ACTIVITY_AT => {
             let before = cursor(&reading.called.call, 1);
-            read(runner, &mut reading, 1, c::Read::Activity { task, before }, out);
+            let thinking = runner.activity_thinking.is_some() && reading.called.json;
+            reading.activity_thinking = thinking;
+            read(runner, &mut reading, 1, c::Read::Activity { task, before, thinking }, out);
         }
         rows::ROLE_LIST_AT => {
             let Some(me) = super::acts::me(runner, client) else { return };
@@ -283,6 +287,7 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: c::QueryOrder::Number,
             };
             let live = cursor(&reading.called.call, 1);
@@ -1027,6 +1032,7 @@ pub fn task_query(call: &Call, me: &c::Me) -> Option<c::TaskQuery> {
         phase: if ended { Some(c::PhaseClass::Ended) } else { None },
         executor: None,
         tracked: if value(call, 2).is_some() { Some(true) } else { None },
+        work_roots: false,
         order: match value(call, 5) {
             Some(Value::Order(order)) => *order,
             _ => c::QueryOrder::Number,

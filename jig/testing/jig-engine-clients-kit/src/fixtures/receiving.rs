@@ -97,6 +97,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         hub_turns: 2,
         owners: Box::new([]),
         grants: Box::new([]),
+        reserved: &[],
         seed_projects: Box::new([]),
         connectors: Box::new([]),
         settings: core::Settings {

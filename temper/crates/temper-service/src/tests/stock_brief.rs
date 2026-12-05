@@ -646,6 +646,7 @@ fn measure_turn(number: u32) {
                     completion: smith_domain::llm::Completion {
                         served: smith_domain::llm::ServedSpeed::Unreported,
                         reasoning_dropped: Box::default(),
+                        display_replay: Box::default(),
                         content: Box::new([smith_domain::llm::Said::Text {
                             text: b"measured first turn".as_slice().into(),
                             replay: None,

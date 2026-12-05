@@ -143,6 +143,7 @@ pub fn configuration() -> Config {
             hub_turns: 2,
             grants: Box::new([]),
             owners: Box::new([]),
+            reserved: &[],
             seed_projects: Box::new([]),
             connectors: Box::new([1, 2]),
             settings: core::Settings {

@@ -165,6 +165,7 @@ fn a_written_record_marks_only_its_task_subject() {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: QueryOrder::Number,
             },
         },
@@ -182,6 +183,7 @@ fn a_written_record_marks_only_its_task_subject() {
                 window: window(),
                 inbox_tasks: tasks.clone(),
                 inbox_needs: List::with_capacity(0),
+                goal_inputs: Map::uncapped(),
                 parts: crate::reads::parts::retry::Wait::None,
             },
         });

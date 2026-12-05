@@ -54,6 +54,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
                 key_bytes: s.key_bytes,
                 redirect_bytes: s.redirect_bytes,
             },
+            reserved: &[],
             seed_projects: c
                 .seed_projects
                 .iter()

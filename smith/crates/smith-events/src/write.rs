@@ -929,6 +929,7 @@ fn validate_notice(value: &Notice, limits: &Limits) -> Result<(), Error> {
         NoticeKind::ReasoningDropped if value.bytes.is_none() => Err(Error::Shape),
         NoticeKind::CredentialUnauthorized | NoticeKind::AccountLimited if value.account.is_none() => Err(Error::Shape),
         NoticeKind::ReasoningDropped
+        | NoticeKind::SummaryUnsupported
         | NoticeKind::CredentialUnauthorized
         | NoticeKind::AccountLimited
         | NoticeKind::AccountRefused
@@ -1498,6 +1499,7 @@ fn encode_notice(json: &mut Encoder, value: &Notice) {
                 json.null();
             }
             NoticeKind::ReasoningDropped
+            | NoticeKind::SummaryUnsupported
             | NoticeKind::CredentialUnauthorized
             | NoticeKind::AccountLimited
             | NoticeKind::AccountRefused

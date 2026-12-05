@@ -417,6 +417,7 @@ pub(super) fn prepare(
         }
         event @ (Event::Started
         | Event::Root
+        | Event::Named { .. }
         | Event::Left
         | Event::AccountKey { .. }
         | Event::SignInAddress { .. }
@@ -448,7 +449,7 @@ pub(super) fn prepare(
             }
             Some(Event::Act { act })
         }
-        event @ (Event::Started | Event::Root | Event::Left) => {
+        event @ (Event::Started | Event::Root | Event::Named { .. } | Event::Left) => {
             if pages.listing.take().is_some() {
                 pages.redraw();
             }

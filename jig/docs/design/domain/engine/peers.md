@@ -90,17 +90,26 @@ jig's task numbers (the draft's 6.7).
   task is waiting and whether it is an application delegate. A gathering's
   own live delegates can thus be selected and counted by state before the
   separate bound on the delegate lines it draws. A live descendant's
-  hold also says whether its escalation awaits a task in the project
+  hold also says whether its escalation awaits a live task in the project
   (by task number), awaits a decision elsewhere (without an identity),
-  or was rejected. It carries no rejection words. A changed holder or
-  decision refreshes the ancestor's parts as a changed task does. A
-  connector can distinguish an escalation its own piece of work can
-  resolve from one now needing someone outside it.
+  or was rejected. It carries no rejection words. The row and its live
+  descendants can name their nearest live goal in the project, with that
+  goal's hold and the identity of its live closer, if any. This uses the
+  live records, including ancestors above the selected row, not the cut
+  of displayed lines. An ended or absent goal cannot supply these facts.
+  A changed holder or decision refreshes the ancestor's parts as a changed
+  task does; changes to the goal or closer facts also refresh watched work
+  that depends on them for a current hold.
 - **A task's context is its facts.** The contract's `RunContext`, a task as an activation
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its
   phase and hold with their revisions and walls, why it is due, its offered inbox's position,
-  its questions, and its delegates' executors, contracts and phases.
+  its questions, and its delegates' executors, contracts and phases. A
+  connector's procedure context can name the task's work root and the
+  other work roots on that root's live, same-project requester chain,
+  nearest first. These name tasks by number, bounded title and flags;
+  work identity is independent of requester root. This is projection
+  evidence, not a basis for delegation or authority.
 - **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure
   tasks' lifecycle, each with the task's context, their delegates' moves from phase to phase,
   each with the procedure task's context again, and each step's outcome

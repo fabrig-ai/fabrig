@@ -202,6 +202,40 @@ fn an_activity_page_carries_each_turn_s_bytes() {
     }
 }
 #[test]
+fn activity_reserves_whole_ordinary_rows_and_cursors_before_summary_bytes() {
+    let answer = |summary, withheld, limits: w::Limits| {
+        let mut page = fixtures::activity_page();
+        page.before = Some(reads::Cursor::Store { scope: reads::Scope::Activity { task: 7 }, after: None });
+        let reads::PageRow::Activity { turn, .. } = page.rows.get_mut(0).unwrap() else { panic!("first turn") };
+        let record = fixtures::summary_turn(summary, false);
+        *turn = Some(if withheld { reads::PageTurn::Withheld(record) } else { reads::PageTurn::Carried(record) });
+        let mut exchange = fixtures::read_exchange();
+        exchange.env.limits.wire = limits;
+        let (owner, reply, _) = exchange.read(&w::Read::Activity(w::ReadActivity { task: 7, before: None }));
+        exchange.release_read(reply, reads::Answer::Page(Box::new(page)));
+        exchange.read_answer(owner)
+    };
+    let w::ReadAnswer::Value(ordinary) = answer(false, false, w::CEILINGS) else { panic!("ordinary page") };
+    let ordinary_turn = u32::try_from(fixtures::summary_turn(false, false).transcript.len()).unwrap();
+    let rich_turn = u32::try_from(fixtures::summary_turn(true, false).transcript.len()).unwrap();
+    let owned = u32::try_from(ordinary.record.len()).unwrap();
+    assert!(rich_turn > ordinary_turn);
+    for (limits, withheld) in [
+        (w::Limits { turn_carried_bytes: ordinary_turn, ..w::CEILINGS }, false),
+        (w::Limits { owned_record: owned, ..w::CEILINGS }, false),
+        (w::Limits { turn_carried_bytes: ordinary_turn, owned_record: owned, ..w::CEILINGS }, true),
+    ] {
+        assert_eq!(answer(true, withheld, limits), w::ReadAnswer::Value(ordinary.clone()));
+    }
+    let richer = w::Limits { owned_record: owned + rich_turn - ordinary_turn, ..w::CEILINGS };
+    let w::ReadAnswer::Value(display) = answer(true, false, richer) else { panic!("richer reply fits exactly") };
+    assert_eq!(u32::try_from(display.record.len()).unwrap(), richer.owned_record);
+    assert!(skein_lib::bytes::find(&display.record, fixtures::SUMMARY_MARKER).is_some());
+    let too_small = w::Limits { owned_record: owned - 1, ..w::CEILINGS };
+    assert_eq!(answer(true, false, too_small), fixtures::read_none(w::ReadNone::Malformed));
+}
+
+#[test]
 fn a_turn_past_the_page_crosses_as_its_size() {
     let limits = fixtures::wire_limits();
     let source = fixtures::oversized_turn_page();

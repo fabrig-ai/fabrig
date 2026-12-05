@@ -538,10 +538,19 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
     for ask in &value.asks {
         asks.push(map::landing_handed_to_record(ask).expect(FITS)).expect(FITS);
     }
+    let mut child_recipes = List::with_capacity(u32::try_from(value.child_recipes.len()).expect(FITS));
+    for child in &value.child_recipes {
+        child_recipes.push(map::child_recipe_to_record(child)).expect(FITS);
+    }
     w::ChangeHot {
+        child_recipes,
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
+        goal_branch_landing: match &value.goal_branch_landing {
+            Some(landing) => Some(map::goal_branch_landing_to_record(landing)),
+            None => None,
+        },
         copy_update: match &value.copy_update {
             Some(update) => Some(map::copy_update_to_record(update)),
             None => None,
@@ -686,10 +695,19 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
     for ask in value.asks.into_boxed() {
         asks.push(map::landing_handed_to_domain(ask)).expect(FITS);
     }
+    let mut child_recipes = List::with_capacity(value.child_recipes.len());
+    for child in value.child_recipes.into_boxed() {
+        child_recipes.push(map::child_recipe_to_domain(child)).expect(FITS);
+    }
     Ok(top::ChangeHot {
+        child_recipes: child_recipes.into_boxed(),
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
+        goal_branch_landing: match value.goal_branch_landing {
+            Some(landing) => Some(map::goal_branch_landing_to_domain(landing)),
+            None => None,
+        },
         copy_update: match value.copy_update {
             Some(update) => Some(Box::new(map::copy_update_to_domain(update))),
             None => None,

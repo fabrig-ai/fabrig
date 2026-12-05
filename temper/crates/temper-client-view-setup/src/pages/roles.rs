@@ -15,38 +15,36 @@ use temper_client_protocol_wire::v1 as w;
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, pages: &mut Bindings, project: u32) {
     settings::main(b);
     settings::open(b, root, words, pages, project, Tab::HowWorkRuns);
-    if !settings::missing(b, root, words, pages, project) {
+    b.open(Role::Slot);
+    if words.shell == crate::words::Shell::Browser {
         b.open(Role::Slot);
-        if words.shell == crate::words::Shell::Browser {
-            b.open(Role::Slot);
-            b.style(look::SETTINGS_PATH);
-            b.open(Role::Navigation);
-            b.style(look::CRUMBS);
-            let name = words.say(Word::SettingsHowTab, &[]);
-            crate::bindings::link(b, &name, pages.insert(Act::Go { address: Address::Settings { project } }));
-            b.style(look::BACK);
-            b.text(Run::Plain, &name);
-            b.close();
-            b.close();
-            b.close();
-        }
-        let read = match root.pages().roles() {
-            Some(page) => page.read(),
-            None => Read::Reading,
-        };
-        match read {
-            Read::Drawn(w::View::Charter(view)) => card(b, &view.card),
-            Read::Drawn(w::View::Rule(view)) => card(b, &view.card),
-            Read::Reading => message(b, root.pages().address(), words, true),
-            Read::Unreadable
-            | Read::Drawn(
-                w::View::Roles(_) | w::View::NotDrawn(_) | w::View::Way(_) | w::View::Path(_) | w::View::Proposal(_),
-            ) => {
-                message(b, root.pages().address(), words, false);
-            }
-        }
+        b.style(look::SETTINGS_PATH);
+        b.open(Role::Navigation);
+        b.style(look::CRUMBS);
+        let name = words.say(Word::SettingsHowTab, &[]);
+        crate::bindings::link(b, &name, pages.insert(Act::Go { address: Address::Settings { project } }));
+        b.style(look::BACK);
+        b.text(Run::Plain, &name);
+        b.close();
+        b.close();
         b.close();
     }
+    let read = match root.pages().roles() {
+        Some(page) => page.read(),
+        None => Read::Reading,
+    };
+    match read {
+        Read::Drawn(w::View::Charter(view)) => card(b, &view.card),
+        Read::Drawn(w::View::Rule(view)) => card(b, &view.card),
+        Read::Reading => message(b, root.pages().address(), words, true),
+        Read::Unreadable
+        | Read::Drawn(
+            w::View::Roles(_) | w::View::NotDrawn(_) | w::View::Way(_) | w::View::Path(_) | w::View::Proposal(_),
+        ) => {
+            message(b, root.pages().address(), words, false);
+        }
+    }
+    b.close();
     b.close();
     b.close();
 }

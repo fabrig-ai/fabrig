@@ -301,6 +301,7 @@ fn selection_takes_whole_units_and_passes_refusals() {
 pub(super) fn recorded(way: Option<&[u8]>, share: Option<ChangeShare>) -> ChangeWay {
     ChangeWay {
         producer: None,
+        producer_recipe: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([]),
         rules: Box::new([]),

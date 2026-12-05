@@ -34,6 +34,8 @@ skein-sim.workspace = true
 [dev-dependencies]
 jig-test-domain.workspace = true
 jig-protocol-config-fixtures.workspace = true
+jig-protocol-store-kit.workspace = true
+smith-protocol-channel-fixtures.workspace = true
 jig-protocol-accounts.workspace = true
 jig-test-profile.workspace = true
 jig-protocol-config.workspace = true

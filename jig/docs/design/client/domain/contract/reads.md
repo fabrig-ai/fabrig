@@ -183,7 +183,14 @@ party reads is therefore never lost by a crash.
 - **A task query** selects tasks by a fixed set of keys, any conjunction
   of them: project; requester (a party, or a task); root; parent;
   label; phase class (working, waiting, held, closing, ended); executor
-  kind; tracked. It orders by number, ascending; last change or last
+  kind; tracked; work roots only. Work roots are tasks that identify
+  themselves as their work and carry its recipes' names
+  (`../../../domain/tasks/recipes.md`, 8), not requester-tree roots.
+  The key is off by default; it filters both groups before rows are taken
+  and is part of the cursor's query. It gives the ended group no new index.
+  The client wire and opaque cursor add the key at their current versions
+  with default false; no stored task layout changes for it.
+  It orders by number, ascending; last change or last
   activity, latest first; priority, ascending, tracked tasks before
   untracked; or ended at, latest first, its live group, which has no
   end, by number ascending. Ties go by number, ascending. It reads

@@ -271,7 +271,7 @@ fn a_connected_forge_in_the_page_facts_opens_through_temper() {
     f::build(&mut view, &root);
     let link = f::find(view.tree(), Role::Link, "Open Forgejo ↗".as_bytes()).expect("forge sign-in link");
     assert_eq!(
-        crate::href(&mut view, link).as_deref(),
+        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
         Some(b"https://forge.example:3000/user/oauth2/temper".as_slice())
     );
     assert!(
@@ -293,7 +293,10 @@ fn an_owned_forge_opens_at_the_public_origin_in_the_page_facts() {
     view.forge_sign_in(facts);
     f::build(&mut view, &root);
     let link = f::find(view.tree(), Role::Link, "Open Forgejo ↗".as_bytes()).expect("forge sign-in link");
-    assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"https://git.example.com/user/oauth2/temper".as_slice()));
+    assert_eq!(
+        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+        Some(b"https://git.example.com/user/oauth2/temper".as_slice())
+    );
 }
 
 fn owned_row(mode: w::Mode, connection: w::Connection, runner: Option<&[u8]>) -> w::ForgeRow {
@@ -534,7 +537,7 @@ fn remove_confirms_with_the_kinds_words_then_sends() {
         if kind == w::Kind::Github {
             let link = f::find(view.tree(), Role::Link, b"the App's settings").unwrap();
             assert_eq!(
-                crate::href(&mut view, link).as_deref(),
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
                 Some(b"https://forge.example/settings/apps".as_slice())
             );
         }

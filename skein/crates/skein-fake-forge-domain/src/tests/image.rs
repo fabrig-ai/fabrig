@@ -5,7 +5,7 @@ use crate::{
     image::Refusal,
 };
 
-fn restored(h: &Harness) -> Harness {
+pub(super) fn restored(h: &Harness) -> Harness {
     Harness {
         domain: Domain::from_image(&h.env.limits, &h.domain.image().unwrap()).unwrap(),
         env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: h.env.limits.clone() },
@@ -96,6 +96,20 @@ fn story() -> (Harness, u64, u64) {
 fn same_read(h: &Harness, other: &Harness, input: Read) {
     assert_eq!(h.inspect(&input), other.inspect(&input), "{input:?}");
 }
+#[test]
+fn seeded_issues_and_their_sequence_survive_an_image() {
+    let mut h = Harness::new(calm());
+    issues::seed(&mut h, 12);
+    let mut other = restored(&h);
+    for number in [11, 12, 13, 14] {
+        same_read(&h, &other, Read::Item { number, after: 0, since: None });
+    }
+    for page in [1, 2] {
+        same_read(&h, &other, issues::seeded_page(page, Order::LeastUpdated));
+    }
+    assert_eq!(other.issue(PERSON, b"next"), 15);
+}
+
 #[test]
 fn an_image_round_trips_the_lasting_forge_and_rebuilds_its_indexes() {
     let (h, head, pull) = story();

@@ -267,7 +267,15 @@ fn project_name_refusals_say_the_failed_rule_and_projects_limit() {
     let mut goldens = Goldens::new("tree/refusal_facts/project_name_refusals");
     goldens.check(&render(Refusal::NameTaken));
     goldens.check(&render(Refusal::Limit { which: Limit::Admission { which: AdmissionLimit::Projects } }));
-    for rule in [NameRule::Empty, NameRule::Long, NameRule::Control, NameRule::Space, NameRule::Digits] {
+    for rule in [
+        NameRule::Empty,
+        NameRule::Long,
+        NameRule::Control,
+        NameRule::Space,
+        NameRule::Digits,
+        NameRule::Character,
+        NameRule::Reserved,
+    ] {
         goldens.check(&render(Refusal::Malformed { at: 0, why: Malformed::Name(rule) }));
     }
 }

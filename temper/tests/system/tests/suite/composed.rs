@@ -75,6 +75,7 @@ fn an_open_chat_reads_then_replies_and_waits() {
 
     let reply = b"Hello there.";
     let script = Script {
+        pace: None,
         cue: b"Complete the task within its authority.".as_slice().into(),
         turns: Box::new([
             call(b"read", br#"{"path":"README.md"}"#),
@@ -196,6 +197,7 @@ fn an_open_chats_reply_reaches_its_run_watch_in_pieces_before_its_turn_commits()
     let mut world = World::open_chat_in_pieces(
         918,
         Script {
+            pace: None,
             cue: Box::from(&b"Complete the task within its authority."[..]),
             turns: Box::new([Turn {
                 lines: Box::new([Line::Text { text: reply.as_slice().into() }]),
@@ -319,6 +321,7 @@ fn a_parked_smith_run_resumes_from_the_prefix_restored_through_both_roots() {
     let mut world = World::open_chat(
         915,
         Script {
+            pace: None,
             cue: Box::from(&b"Complete the task within its authority."[..]),
             turns: Box::new([
                 Turn {
@@ -450,6 +453,7 @@ fn plan_script(reads: bool) -> skein_fake_llm_domain::api::Script {
         .push(call(b"message", br#"{"target":1,"form":"question","words":"Add CSV export with a header. Go ahead?"}"#));
     turns.push(call(b"wait", b"{}"));
     skein_fake_llm_domain::api::Script {
+        pace: None,
         cue: b"Help the person with their work.".as_slice().into(),
         turns: turns.into_boxed_slice(),
     }
@@ -474,6 +478,7 @@ fn agreed_goal_walk(seed: u64, reads: bool) {
     world.hold_goal(skein_lib::Duration::from_secs(121));
     world.pending_plan();
     world.next_script(Script {
+        pace: None,
         cue: b"Run only what your change needs".as_slice().into(),
         turns: Box::new([
             call(b"write", br#"{"path":"export.csv","content":"fruit,count\n"}"#),
@@ -483,6 +488,7 @@ fn agreed_goal_walk(seed: u64, reads: bool) {
     world.answer_goal(
         b"Go ahead. The CSV's first line must be the header fruit,count.",
         Script {
+            pace: None,
             cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
                 call(b"start", br#"{"words":"Add export.csv containing fruit,count and a newline"}"#),
@@ -633,12 +639,17 @@ fn unfinished_review() -> skein_fake_llm_domain::api::Script {
         finish: skein_fake_llm_domain::api::Finish::Stop,
         tokens: 0,
     });
-    skein_fake_llm_domain::api::Script { cue: b"Review the change".as_slice().into(), turns: turns.into_boxed_slice() }
+    skein_fake_llm_domain::api::Script {
+        pace: None,
+        cue: b"Review the change".as_slice().into(),
+        turns: turns.into_boxed_slice(),
+    }
 }
 
 fn approve_review() -> skein_fake_llm_domain::api::Script {
     use temper_system_world::composed::call;
     skein_fake_llm_domain::api::Script {
+        pace: None,
         cue: b"Review the change".as_slice().into(),
         turns: Box::new([call(b"finish", br#"{"verdict":"1","body":"The CSV header is correct."}"#)]),
     }
@@ -647,6 +658,7 @@ fn approve_review() -> skein_fake_llm_domain::api::Script {
 fn failed_review_model() -> skein_fake_llm_domain::api::Script {
     use skein_fake_llm_domain::api::{Error, Finish, Line, Report, Script, Turn};
     Script {
+        pace: None,
         cue: b"Review the change".as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Fail {
@@ -752,8 +764,11 @@ fn forge_reads_fit_the_receiving_agents_reply_bound() {
         ));
     }
     turns.extend(report_script(false).turns);
-    let script =
-        skein_fake_llm_domain::api::Script { cue: b"@system".as_slice().into(), turns: turns.into_boxed_slice() };
+    let script = skein_fake_llm_domain::api::Script {
+        pace: None,
+        cue: b"@system".as_slice().into(),
+        turns: turns.into_boxed_slice(),
+    };
     for refused in [false, true] {
         let mut world = World::forge_reads(956, script.clone(), &content, refused);
         world.run();

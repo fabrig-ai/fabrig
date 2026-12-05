@@ -1,6 +1,6 @@
 recipe 1
 after "project-landing"
-web reload "/projects/1"
+web reload "/Hello"
 tui see "Ask temper"
 tui key char "/"
 tui see "Start a new chat"

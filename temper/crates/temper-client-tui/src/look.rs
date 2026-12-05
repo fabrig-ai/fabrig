@@ -43,7 +43,7 @@ pub const SPACED: Style = Style { owner: OWNER, token: 23 };
 /// Command names use plain weight while active, with descriptions kept in their own paint.
 pub const COMMAND: Style = Style { owner: OWNER, token: 24 };
 pub const BULLETS: Style = Style { owner: OWNER, token: 25 };
-pub const LEFT_OFF: Style = Style { owner: OWNER, token: 26 };
+pub const ROWS: Style = Style { owner: OWNER, token: 26 };
 pub const PICKED: Style = Style { owner: OWNER, token: 27 };
 pub const RULE_TITLE: Style = Style { owner: OWNER, token: 28 };
 pub const STEP_DONE: Style = Style { owner: OWNER, token: 29 };
@@ -60,6 +60,30 @@ pub const OFFER: Style = Style { owner: OWNER, token: 38 };
 pub const STRONG: Style = Style { owner: OWNER, token: 39 };
 pub const EMPHASIS: Style = Style { owner: OWNER, token: 40 };
 pub const NEED_PATH: Style = Style { owner: OWNER, token: 41 };
+pub const CODE: Style = Style { owner: OWNER, token: 42 };
+pub const CODE_BLOCK: Style = Style { owner: OWNER, token: 43 };
+pub const KEYWORD: Style = Style { owner: OWNER, token: 44 };
+pub const STRING: Style = Style { owner: OWNER, token: 45 };
+pub const COMMENT: Style = Style { owner: OWNER, token: 46 };
+pub const ADDED: Style = Style { owner: OWNER, token: 47 };
+pub const REMOVED: Style = Style { owner: OWNER, token: 48 };
+pub const LINK_LABEL: Style = Style { owner: OWNER, token: 49 };
+pub const QUOTE: Style = Style { owner: OWNER, token: 50 };
+pub const HUNK_RULE: Style = Style { owner: OWNER, token: 51 };
+pub const TURN_MARK: Style = Style { owner: OWNER, token: 52 };
+pub const TABS: Region = Region { owner: OWNER, number: 11 };
+pub const TAB: Style = Style { owner: OWNER, token: 53 };
+pub const TAB_OPEN: Style = Style { owner: OWNER, token: 54 };
+pub const TAB_COUNT: Style = Style { owner: OWNER, token: 55 };
+pub const TAB_OVERDUE: Style = Style { owner: OWNER, token: 56 };
+pub const CHAT_WAITING: Style = Style { owner: OWNER, token: 57 };
+pub const CHAT_WORKING: Style = Style { owner: OWNER, token: 58 };
+pub const CHAT_IDLE: Style = Style { owner: OWNER, token: 59 };
+pub const CHAT_CLOSED: Style = Style { owner: OWNER, token: 60 };
+pub const NEED_QUESTION: Style = Style { owner: OWNER, token: 61 };
+pub const NEED_MONEY: Style = Style { owner: OWNER, token: 62 };
+pub const NEED_SIGN_OFF: Style = Style { owner: OWNER, token: 63 };
+pub const NEED_OTHER: Style = Style { owner: OWNER, token: 64 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -90,7 +114,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-spaced",
         b"tui-command",
         b"tui-bullets",
-        b"tui-left-off",
+        b"tui-rows",
         b"tui-picked",
         b"tui-rule-title",
         b"tui-step-done",
@@ -106,6 +130,29 @@ pub const NAMES: Names<'static> = Names {
         b"tui-strong",
         b"tui-emphasis",
         b"tui-path",
+        b"tui-code",
+        b"tui-code-block",
+        b"tui-keyword",
+        b"tui-string",
+        b"tui-comment",
+        b"tui-added",
+        b"tui-removed",
+        b"tui-link",
+        b"tui-quote",
+        b"tui-hunk-rule",
+        b"tui-turn-mark",
+        b"tui-tab",
+        b"tui-tab-open",
+        b"tui-tab-count",
+        b"tui-tab-overdue",
+        b"tui-chat-waiting",
+        b"tui-chat-working",
+        b"tui-chat-idle",
+        b"tui-chat-closed",
+        b"tui-need-question",
+        b"tui-need-money",
+        b"tui-need-sign-off",
+        b"tui-need-other",
     ],
     regions: &[
         b"tui-top",
@@ -119,6 +166,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-header-line",
         b"tui-sign-in-line",
         b"tui-box-row",
+        b"tui-tabs",
     ],
 };
 /// The link field's binding token under OWNER.

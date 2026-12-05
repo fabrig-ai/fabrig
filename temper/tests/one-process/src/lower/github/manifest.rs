@@ -476,6 +476,7 @@ fn push_provider() -> skein_fake_peers::llm::Peer {
     };
     fixtures::scripted_provider(Box::new([
         Script {
+            pace: None,
             cue: b"@edit Update README".as_slice().into(),
             turns: Box::new([
                 call(b"read", json!({"path":"README.md"})),

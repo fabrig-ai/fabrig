@@ -284,6 +284,9 @@ pub struct RunContext {
     pub recipes: Option<Box<Recipes>>,
     /// Root of this task's work, which may differ from its tree root.
     pub work_root: Option<u64>,
+    /// For a procedure, its live work root followed by the other live non-conversation
+    /// work roots on that root's same-project requester chain, nearest first.
+    pub work_lineage: Box<[WorkRootContext]>,
     /// The work's charter set revision for future creations; zero if the work has no set.
     pub work_charters: Option<u64>,
     /// Bounded result contract root includes in the brief.
@@ -300,6 +303,17 @@ pub struct RunContext {
     pub tasks_left: u32,
     pub subscriptions: Box<[Subscription]>,
 }
+
+/// A work root named by a procedure context (jig/docs/design/domain/engine/peers.md, 5.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkRootContext {
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub flags: Flags,
+}
+
+/// The UTF-8 byte bound of the first line in a work root context.
+pub const WORK_ROOT_TITLE_BYTES: u32 = 256;
 
 /// One requester task and its work binding.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

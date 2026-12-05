@@ -22,10 +22,10 @@ use temper_client_domain::{
 
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &Times) {
     let Some(census) = root.pages().tasks() else { return };
-    let Address::Tasks { task, view: addressed, .. } = root.pages().address() else { return };
+    let Address::Tasks { task, view: addressed, raw, .. } = root.pages().address() else { return };
     let view = Census { tasks: census, words, me: root.pages().me(root.client()), project, addressed };
     if let Some(number) = task {
-        detail::draw(b, &view, root.pages().task_detail(), *number, bindings, times);
+        detail::draw(b, &view, root.pages().task_detail(), *number, *raw, bindings, times);
     } else {
         view.list(b, bindings);
     }
@@ -41,7 +41,7 @@ struct Census<'a> {
 
 impl Census<'_> {
     fn address(&self, task: Option<u64>) -> Address {
-        Address::Tasks { project: self.project, task, view: self.addressed.clone() }
+        Address::Tasks { project: self.project, task, view: self.addressed.clone(), raw: false }
     }
 
     fn kicker(&self) -> Box<[u8]> {
@@ -51,7 +51,7 @@ impl Census<'_> {
     }
 
     fn piece_title(&self, task: u64) -> Option<Box<[u8]>> {
-        let (_, parent) = self.tasks.in_piece(task)?;
+        let parent = self.tasks.in_piece(task)?;
         facts::named_piece(parent)
     }
 

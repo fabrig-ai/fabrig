@@ -351,11 +351,26 @@
     (`../../domain/forge/change/gates.md`, 2, *Sign-offs kept at
     landing*);
   - `landed_more`, what `landed` cut;
-  - `landed_default`, the rows of `landed`'s kind whose `default_branch` is
-    set, at most `forge.changes_landed`, newest first, so that landings
-    into goal branches never push them out (`../pages/work.md`, 1, *Work*);
-    a landing with no change, a push from outside temper, gives no row;
-  - `landed_default_more`, what `landed_default` cut;
+  - `landed_default`, rows of `landed`'s kind with `default_branch` set,
+    from the preceding 26 hours (an age of 26 hours is outside), newest
+    first, at most `forge.changes_landed_default`. Use each repository's
+    recent landing-branch history and any still-retained matching log
+    entries missing from it, by repository, commit and member task
+    (`../../domain/after-landing-storage.md`, 1). The recent history
+    supplies the row when both lists have it. Goal-branch churn and a
+    commit's reuse across branches do not hide a landing into main.
+    A push from outside temper with no change has no row. The client's
+    decoder has this row bound on its own, not the general list-row limit.
+    Work and Home use these rows (`../pages/work.md`, 1; `../pages/home.md`, 1);
+  - `landed_default_more`, the number of eligible retained rows cut by
+    that document's row bound, not a count of rows outside its age window;
+  - `landed_signoffs`, an optional `ChangesSignOffHistory` for Team's
+    weekly figures: `rows`, the verification log's newest landing-branch
+    rows before the age cut used for `landed_default`, up to the
+    `forge.changes_landed` bound; and `more`, what it cut. Each row
+    carries the change task, time and at most eight signer party
+    numbers, not review heads or names. On a document
+    from before it, Team reads `landed_default` and its `more` as before;
   - `attending`, at most 32, each change of the project in its held or
     repairing step whose row names no goal and no chat (*Where each row
     came from*), the step begun first first, then the lower task, each a
@@ -629,8 +644,8 @@
     empty here, since the last good tree has none, and filled only by the
     read `WaysBatch` (below). `ways.toml`'s `[chat]` is no way and has no
     row. No rows where the home's `.temper/` is unread or no catalogue
-    reads. The stock ways, `ways`, stay beside them until W14's pages
-    retire them (`../../draft/ways.execution.md`, W14).
+    reads. Legacy readers of the panel still have `ways`; How work
+    runs reads `offered` and `gallery` (`../pages/settings-workflow.md`, 1).
   - `gallery`, at most 32, `[]` when absent, the gallery's entries in its
     order (`../../protocol/way-gallery.md`, 2), each a `GalleryRow`:
     `name`, at most 32 bytes; `kind`, `GalleryKind`: `way`, `defaults`,

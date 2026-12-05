@@ -122,6 +122,7 @@ fn a_project_s_tasks_section_watches_one_query_by_last_change() {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: QueryOrder::Changed
             },
             window: test::limits().client.domain.rows

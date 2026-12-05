@@ -14,6 +14,7 @@ fn web_host(project: bool, printed: bool) -> (Host, u64) {
         let bytes = skein_codec::piece::split(&mut Reader::new(&me.projects)).unwrap().unwrap();
         let mut row = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
         row.project = 1;
+        row.name = records::wire_text(b"fabrig");
         me.projects = pieces(&[project_bytes(&row)]);
     }
     let hello = hello_for_me(&host, me);
@@ -46,7 +47,7 @@ fn web_linked(host: &mut Host, watch: u64, linked: bool) {
 fn web_pressed_or_sent_opens_the_live_link_then_home_and_a_fresh_link() {
     for sent in [false, true] {
         let (mut host, watch) = web_host(true, true);
-        for (name, expected) in [("live", WEB_LINK), ("spent", b"http://127.0.0.1:8367/projects/1".as_slice())] {
+        for (name, expected) in [("live", WEB_LINK), ("spent", b"http://127.0.0.1:8367/fabrig".as_slice())] {
             if name == "spent" {
                 web_linked(&mut host, watch, true);
                 assert!(host.state().live_link().is_none());
@@ -107,7 +108,7 @@ fn web_opener_outcomes_choose_the_link_or_page_note() {
             assert_eq!(host.state().link_not_opened(), link && !opened);
             assert_eq!(
                 host.state().not_opened(),
-                if !link && !opened { Some(b"http://127.0.0.1:8367/projects/1".as_slice()) } else { None }
+                if !link && !opened { Some(b"http://127.0.0.1:8367/fabrig".as_slice()) } else { None }
             );
             let after = text(&mut host);
             if opened {
@@ -123,7 +124,7 @@ fn web_opener_outcomes_choose_the_link_or_page_note() {
                 give(&mut host, Event::Act { act: Act::Go { address: Address::Home { project: 1 } } });
                 assert!(!host.state().link_not_opened(), "the next screen lowers it");
             } else {
-                assert!(after.contains("Open http://127.0.0.1:8367/projects/1 in your browser."));
+                assert!(after.contains("Open http://127.0.0.1:8367/fabrig in your browser."));
             }
         }
     }
@@ -138,7 +139,7 @@ enum Screen {
 
 fn at(screen: Screen) -> Host {
     match screen {
-        Screen::Home => one_chat_host(false),
+        Screen::Home => one_chat_host(),
         Screen::Chat => {
             let mut host = home_host(false);
             person_chat(&mut host);
@@ -279,7 +280,7 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
 fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
     for (command, from, label, expected) in [(Own::Ask, Address::Home { project: 3 }, 7, b"fix the README".as_slice())]
     {
-        let mut host = one_chat_host(false);
+        let mut host = one_chat_host();
         give(&mut host, Event::Own { command });
         for character in "fix the README".chars() {
             host.frame();
@@ -360,7 +361,7 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
         assert_eq!(host.root.pages().address(), &address, "{screen:?}: not Leave");
         assert!(host.state().notice().is_none());
     }
-    let mut host = one_chat_host(false);
+    let mut host = one_chat_host();
     key_words(&mut host, "/ask");
     host.report(Report::Key(Key::Enter));
     host.frame();
@@ -430,6 +431,10 @@ fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
 }
 
 pub(super) fn picker_host() -> Host {
+    picker_host_with_speeds(List::with_capacity(0))
+}
+
+pub(super) fn picker_host_with_speeds(speeds: List<w::SettingSpeed>) -> Host {
     let (mut host, watch, _) = signed_host(true);
     let model = w::MeModel {
         new_until: None,
@@ -447,7 +452,7 @@ pub(super) fn picker_host() -> Host {
         shown: None,
         accounts: List::from_boxed(Box::new([1])),
         picker: true,
-        speeds: List::with_capacity(0),
+        speeds,
         speed: None,
     };
     let mut me = launchpad_me(true);

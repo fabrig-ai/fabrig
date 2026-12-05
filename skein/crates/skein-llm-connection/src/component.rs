@@ -126,6 +126,7 @@ impl Component {
         prompt: Prompt,
         credential: Option<Credential>,
         drop_reasoning: bool,
+        reasoning_summary: bool,
     ) -> Result<llm::client::MeasuredRequest, Refusal> {
         match self.lifecycle {
             Lifecycle::Live => {}
@@ -143,7 +144,12 @@ impl Component {
             }
         }
         let input = Call { owner: call, prompt, credential, endpoint: destination.llm.clone() };
-        let mut request = match llm::client::measure_request(input, &destination.limits, drop_reasoning) {
+        let mut request = match llm::client::measure_request_with_summary(
+            input,
+            &destination.limits,
+            drop_reasoning,
+            reasoning_summary,
+        ) {
             Ok(request) => request,
             Err(error) => return Err(Refusal::Client(error)),
         };
@@ -269,8 +275,19 @@ impl Component {
                 self.request_close(true);
                 self.fire(env, up, io);
             }
-            Request::Start { call, endpoint, prompt, credential, deadlines, drop_reasoning } => {
-                self.start(env, call, endpoint, prompt, credential, deadlines, drop_reasoning, up, io);
+            Request::Start { call, endpoint, prompt, credential, deadlines, drop_reasoning, reasoning_summary } => {
+                self.start(
+                    env,
+                    call,
+                    endpoint,
+                    prompt,
+                    credential,
+                    deadlines,
+                    drop_reasoning,
+                    reasoning_summary,
+                    up,
+                    io,
+                );
             }
             Request::Next { call } => {
                 for index in 0..self.waiting.len() {
@@ -560,10 +577,11 @@ impl Component {
         credential: Option<Credential>,
         deadlines: crate::Deadlines,
         drop_reasoning: bool,
+        reasoning_summary: bool,
         up: &mut Queue<Event>,
         io: &mut Queue<IoRequest>,
     ) {
-        let request = match self.measure_start(call, endpoint, prompt, credential, drop_reasoning) {
+        let request = match self.measure_start(call, endpoint, prompt, credential, drop_reasoning, reasoning_summary) {
             Ok(request) => request,
             Err(why) => {
                 up.push(Event::Refused { call, why });
@@ -820,7 +838,7 @@ impl Component {
         credential: Option<Credential>,
         drop_reasoning: bool,
     ) -> Result<llm::client::Client, Refusal> {
-        let request = self.measure_start(call, endpoint, prompt, credential, drop_reasoning)?;
+        let request = self.measure_start(call, endpoint, prompt, credential, drop_reasoning, true)?;
         match llm::client::Client::prepare_measured(request) {
             Ok(mut client) => {
                 self.take_body(call, endpoint, &mut client);
@@ -852,6 +870,7 @@ mod link_tests {
                 credential: Some(credential()),
                 deadlines: crate::Deadlines::none(),
                 drop_reasoning: false,
+                reasoning_summary: true,
             },
             &mut up,
             &mut io,
@@ -930,6 +949,7 @@ mod memory_tests {
                     credential: Some(credential()),
                     deadlines: crate::Deadlines::none(),
                     drop_reasoning: false,
+                    reasoning_summary: true,
                 },
                 &mut up,
                 &mut io,

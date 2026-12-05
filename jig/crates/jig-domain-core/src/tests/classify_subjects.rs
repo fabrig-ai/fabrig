@@ -62,6 +62,7 @@ fn rows() -> Box<[Row]> {
                     phase: None,
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: QueryOrder::Number,
                 },
             },
@@ -114,6 +115,7 @@ fn watched(subject: Subject) -> (Core, Token) {
             window: window(),
             inbox_tasks: List::with_capacity(0),
             inbox_needs: List::with_capacity(0),
+            goal_inputs: Map::uncapped(),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

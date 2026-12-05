@@ -210,8 +210,8 @@ pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
             dependencies.sort();
             assert_eq!(
                 dependencies,
-                ["jig-client-domain", "skein-lib", "smith-transcript"],
-                "transcript links only its three roles"
+                ["jig-client-domain", "skein-lib", "skein-llm", "smith-transcript"],
+                "transcript links its client vocabulary, bounded replay accessor and turn codec"
             );
         }
         for dependency in &manifest.dependencies {
@@ -224,7 +224,8 @@ pub fn client_transcript_is_the_client_only_smith_link(input: &Inventory<'_>) {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-pub fn scripted_engine_links_only_the_client_codecs_and_foundation(input: &Inventory<'_>) {
+/// The scripted engine shares the domain contract's name rule without linking the engine core.
+pub fn scripted_engine_links_only_client_codecs_foundation_and_the_shared_name_rule(input: &Inventory<'_>) {
     let engines: Vec<_> = input
         .manifests()
         .iter()
@@ -241,6 +242,7 @@ pub fn scripted_engine_links_only_the_client_codecs_and_foundation(input: &Inven
                 "jig-client-domain",
                 "jig-client-protocol-wire",
                 "jig-client-protocol-link",
+                "jig-domain-contract",
                 "smith-transcript",
             ]
             .contains(&name.as_str())),
@@ -454,7 +456,10 @@ pub(crate) fn smith_breaches(manifests: &[CrateManifest]) -> Vec<String> {
                 "jig-protocol-charter" => {
                     ["smith-domain-run", "smith-charter", "smith-channel"].contains(&dependency.as_str())
                 }
-                "jig-protocol-transcript" | "jig-protocol-store" => dependency == "smith-transcript",
+                "jig-protocol-transcript" => dependency == "smith-transcript",
+                // The store's ordinary archive sizing uses a sans-IO leaf: the turn
+                // vocabulary, skein replay and low-level helpers (goal contracts, section 5).
+                "jig-protocol-store" => ["smith-transcript", "smith-protocol-replay"].contains(&dependency.as_str()),
                 "jig-protocol-worker-wire" => {
                     ["smith-channel", "smith-charter", "smith-transcript"].contains(&dependency.as_str())
                 }

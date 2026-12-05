@@ -97,9 +97,8 @@ and its rises in ink, a person's ring and its rises the signal's,
 code's square grey, each rise a fade of skein's (skein's `ui/scenes.md`,
 2), the legend with an agent when needed; and in a box under 360 the
 narrow path is a scene 360 wide scaled to the box, as the request's
-picture is. How work runs draws its path with Ask temper's drawing,
-legend, tabs, card and act, shared in the view's `pages/ways.rs`, and
-Roles, a disclosure a role of the view `roles`, read as the page opens
+picture is. Roles on How work runs is a disclosure a role of the view
+`roles`, read as the page opens
 and again at a newer revision. The view's `tests/ask.rs`, `tests/how.rs`
 and `tests/views.rs`, the fuzzy suite's
 `parts_and_drawing_follow_only_the_current_facts` and the gallery's
@@ -109,3 +108,4 @@ the page's walk remain `../README.md`, section 5's after-landing work.
 - **Not yet:** the subject `approvals`: `ApprovalRow`'s `size` and `ApprovalSize` on the wire [in flight: change 533].
 - **Not yet:** the subject `approvals`: `size` filled from the change's approval evidence [in flight: change 534].
 - **Not yet:** the whole document: the first-usable-model real-box walk remains `../pages/accounts-words.status.md`, 1.
+

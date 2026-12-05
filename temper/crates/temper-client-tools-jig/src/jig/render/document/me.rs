@@ -44,6 +44,8 @@ pub(super) fn encode_malformed(value: jig_client::contract::Malformed, out: &mut
                 jig_client::contract::NameRule::Control => b"control",
                 jig_client::contract::NameRule::Space => b"space",
                 jig_client::contract::NameRule::Digits => b"digits",
+                jig_client::contract::NameRule::Character => b"character",
+                jig_client::contract::NameRule::Reserved => b"reserved",
             });
             out.object_end();
         }

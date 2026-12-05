@@ -4559,6 +4559,20 @@ fn producer_refusal(
     words.clone()
 }
 
+fn admitting_delegate(kind: super::forge_change::Delegate) -> super::ChangeStep {
+    super::ChangeStep {
+        delegate: Some(temper_engine_domain_procedures::relay::AdmittingDelegate {
+            kind,
+            close_at: None,
+            recipe: None,
+        }),
+        relayed: None,
+        refusal: None,
+        released: false,
+        passing: None,
+    }
+}
+
 #[test]
 fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
     use super::{Work, forge, forge_change};
@@ -4592,19 +4606,7 @@ fn a_changes_refused_model_holds_the_role_that_needed_its_delegate() {
         offer_fixture_procedure(&mut domain, task);
         let (connector, _, step) = domain.forge.offered_step(task).expect("due change");
         let context = domain.forge.procedure_context(task).unwrap().clone();
-        domain
-            .forge_delegating
-            .insert(
-                (task, step),
-                super::ChangeStep {
-                    delegate: Some((kind, None)),
-                    relayed: None,
-                    refusal: None,
-                    released: false,
-                    passing: None,
-                },
-            )
-            .unwrap();
+        domain.forge_delegating.insert((task, step), admitting_delegate(kind)).unwrap();
         let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
         super::super::asks::ask(
             &mut domain,
@@ -4960,19 +4962,7 @@ fn a_live_room_refusal_rearms_the_change_delegate() {
     let (mut domain, env, context) = change_start_fixture();
     let task = context.task;
     let (connector, _, step) = test_access::core(&domain.engine).tasks.procedure_due(task).expect("due change");
-    domain
-        .forge_delegating
-        .insert(
-            (task, step),
-            super::ChangeStep {
-                delegate: Some((forge_change::Delegate::Produce, None)),
-                relayed: None,
-                refusal: None,
-                released: false,
-                passing: None,
-            },
-        )
-        .unwrap();
+    domain.forge_delegating.insert((task, step), admitting_delegate(forge_change::Delegate::Produce)).unwrap();
     let problem = tasks::Problem::capacity(
         Some(task),
         tasks::Refusal::Live,

@@ -405,6 +405,73 @@ fn responses_activity_counts_output_at_dispatch_and_ignores_status_and_extension
 }
 
 #[test]
+fn responses_summary_progress_does_not_count_as_activity() {
+    let mut world = World::started_with(provider_call(Provider::OpenAi));
+    world.feed(HEAD);
+    let native = [
+        br#"{"type":"response.output_item.added","output_index":0,"item":{"id":"r","type":"reasoning"}}"#.as_slice(),
+        br#"{"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":0,"delta":"not visible"}"#,
+        br#"{"type":"response.reasoning_summary_part.done","output_index":0}"#,
+        br#"{"type":"response.reasoning_summary_text.done","output_index":0}"#,
+    ];
+    for event in native {
+        assert!(!dispatch_without_next(&mut world, event, 0));
+    }
+}
+
+#[test]
+fn responses_completed_summary_checks_decoded_prose_across_deliveries() {
+    const VALUE: &[u8] = b"synthetic\"key\\value";
+    const FRAMES: &[&str] = &[
+        r#"{"type":"response.output_item.added","output_index":0,"item":{"id":"r","type":"reasoning"}}"#,
+        r#"{"type":"response.reasoning_summary_text.delta","output_index":0,"summary_index":0,"delta":"synthetic\"key\\value"}"#,
+        r#"{"item":{"summary":[{"text":"heard: synthetic\u0022key\u005cvalue","type":"summary_text"}],"type":"reasoning","id":"r","encrypted_content":"cipher"},"type":"response.output_item.done","output_index":0}"#,
+        r#"{"type":"response.completed","response":{"status":"completed"}}"#,
+    ];
+    let input = Call { credential: Some(Credential::bearer(bytes::copy_of(VALUE))), ..call() };
+    let mut world = World::started_with(input);
+    let mut body = Vec::new();
+    for frame in FRAMES {
+        body.extend_from_slice(b"data: ");
+        body.extend_from_slice(frame.as_bytes());
+        body.extend_from_slice(b"\n\n");
+    }
+    let mut head = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: ".to_vec();
+    head.extend_from_slice(Decimal::of(u64::try_from(body.len()).unwrap()).as_bytes());
+    head.extend_from_slice(b"\r\n\r\n");
+    world.feed(&head);
+    for byte in &body {
+        if world.client.waiting() == Waiting::Next {
+            world.down(Request::Next);
+        }
+        world.feed(core::slice::from_ref(byte));
+    }
+    if world.client.waiting() == Waiting::Next {
+        world.down(Request::Next);
+    }
+    let [
+        Event::Block { block: Block::Reasoning { replay: part }, .. },
+        Event::Completed { completion, .. },
+        Event::Reusable,
+    ] = world.events.as_slice()
+    else {
+        panic!(
+            "expected one block, one terminal and reuse, with no summary delta: {:?}, {:?}",
+            world.events,
+            world.client.waiting()
+        )
+    };
+    let [Block::Reasoning { replay }] = completion.content.as_ref() else { panic!("mandatory reasoning") };
+    assert!(replay.reasoning_summary(crate::REASONING_SUMMARY_BYTES).is_empty());
+    assert_eq!(replay, part);
+    let document = world.env.limits.native().document();
+    assert_eq!(
+        replay.value.to_bytes(&document).unwrap().as_ref(),
+        br#"{"summary":[],"type":"reasoning","id":"r","encrypted_content":"cipher"}"#
+    );
+}
+
+#[test]
 fn anthropic_activity_counts_output_at_dispatch_and_ignores_pings() {
     let mut input = call();
     input.endpoint = Endpoint::anthropic();

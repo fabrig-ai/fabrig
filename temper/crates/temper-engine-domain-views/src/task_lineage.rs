@@ -15,6 +15,8 @@ pub struct TaskRow {
     pub requester: tasks::Party,
     pub executor: tasks::Executor,
     pub tracked: bool,
+    pub work: u64,
+    pub piece: bool,
     pub ended: Option<forge::DecidedEnd>,
 }
 
@@ -40,6 +42,8 @@ impl TaskRow {
             requester: task.requester,
             executor: task.executor,
             tracked: task.priority.is_some(),
+            work: task.work,
+            piece: is_piece(task.chip.number, task.work, task.recipes.is_some(), task.flags.conversation),
             ended,
         })
     }
@@ -53,6 +57,11 @@ impl TaskRow {
     pub const fn ended_at(&self) -> Option<Wall> {
         if let Some(end) = &self.ended { Some(end.at) } else { None }
     }
+}
+
+/// A recipe set's root is a piece unless it is a conversation.
+pub(crate) const fn is_piece(task: u64, work: u64, has_recipes: bool, conversation: bool) -> bool {
+    task == work && has_recipes && !conversation
 }
 
 pub(crate) fn fit(bytes: &[u8]) -> Box<[u8]> {

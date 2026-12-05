@@ -3,7 +3,10 @@ use crate::domain::{Domain, record};
 use crate::placed::Owner;
 use crate::{DelegateState, Executor, Party, Phase, Recipes, Request, RunContext, TaskRecord, Was, Word};
 use alloc::boxed::Box;
-use jig_domain_contract::ops::{AncestorContext, ChatContext, GoalContext, QuestionContext, Reasons, WorkBinding};
+use jig_domain_contract::ops::{
+    AncestorContext, ChatContext, GoalContext, QuestionContext, Reasons, WORK_ROOT_TITLE_BYTES, WorkBinding,
+    WorkRootContext,
+};
 use jig_domain_contract::parts::ExecutorKind;
 use jig_domain_contract::procedures::Ask;
 use skein_lib::{List, Queue};
@@ -171,6 +174,7 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         recipe: task.recipe.clone(),
         recipes,
         work_root,
+        work_lineage: work_lineage(domain, task, work_root),
         work_charters,
         contract: task.contract.clone(),
         requester: task.requester,
@@ -180,6 +184,38 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
         tasks_left: tasks_left(task).unwrap_or(0),
         subscriptions: task.subscriptions.clone(),
     }))
+}
+
+fn work_lineage(domain: &Domain, task: &TaskRecord, root: Option<u64>) -> Box<[WorkRootContext]> {
+    if let Executor::Procedure { .. } = task.executor()
+        && let Some(number) = root
+        && let Some(mut row) = live_task(domain, number)
+        && row.project == task.project
+    {
+        let mut roots = List::with_capacity(row.depth.saturating_add(1));
+        for _ in 0..=row.depth {
+            if row.work == row.number
+                && (row.number == number || !row.flags.conversation)
+                && domain.work_record(row.number).is_some()
+            {
+                let words = &row.spec.words;
+                let end = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
+                let line = words.get(..end).expect("first line prefix");
+                let title = skein_lib::bytes::utf8_prefix(line, skein_lib::usize_of(WORK_ROOT_TITLE_BYTES));
+                roots
+                    .push(WorkRootContext { task: row.number, title: title.into(), flags: row.flags })
+                    .expect("bounded requester chain");
+            }
+            let Party::Task(parent) = row.requester else { break };
+            let Some(parent) = live_task(domain, parent) else { break };
+            if parent.project != task.project {
+                break;
+            }
+            row = parent;
+        }
+        return roots.into_boxed();
+    }
+    Box::new([])
 }
 
 fn placed_person(domain: &Domain, placed: Option<u64>) -> Option<u64> {

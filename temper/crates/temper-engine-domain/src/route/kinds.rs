@@ -565,6 +565,7 @@ fn limit_holds(
             phase: Some(PhaseClass::Held),
             executor: None,
             tracked: None,
+            work_roots: false,
             order: QueryOrder::Number,
             parts: List::with_capacity(0),
         };

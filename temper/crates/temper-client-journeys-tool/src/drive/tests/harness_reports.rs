@@ -98,7 +98,7 @@ fn recorded_reports_answer_web_requests_in_two_waves() {
                 load: b"load".as_slice().into(),
                 document: true,
                 method: b"GET".as_slice().into(),
-                url: b"http://127.0.0.1:9/projects/1/work".as_slice().into(),
+                url: b"http://127.0.0.1:9/Hello/work".as_slice().into(),
             },
         ),
         (10, Report::Answered { id: b"document".as_slice().into() }),

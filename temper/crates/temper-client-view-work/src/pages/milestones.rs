@@ -195,12 +195,6 @@ fn name(line: &c::TaskLine) -> Box<[u8]> {
 fn noun(words: &Words, total: u64) -> Box<[u8]> {
     words.say(if total == 1 { Word::MsGoalOne } else { Word::MsGoalMany }, &[])
 }
-pub(super) fn work_count(words: &Words, count: Count) -> Box<[u8]> {
-    words.say(
-        Word::MsGoals,
-        &[Hole::Number(count.done), Hole::Number(count.total), Hole::Name(noun(words, count.total))],
-    )
-}
 fn sentence(words: &Words, count: Count) -> Box<[u8]> {
     let noun = Hole::Name(noun(words, count.total));
     if count.done == 0 {

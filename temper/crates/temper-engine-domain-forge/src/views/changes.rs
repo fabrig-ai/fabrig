@@ -1,11 +1,12 @@
 //! A project's whole queues and retained titles (temper/docs/design/domain/forge/queues.md;
 //! temper/docs/design/client/forge/records.md; temper/docs/design/client/forge/README.md, 3).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
+use crate::landing_log::{RECENT_LANDINGS, recent_at};
 use crate::parts::{self, ChangeFact};
-use crate::{ChangeRow, Domain, LandingRed, Limits};
+use crate::{ChangeRow, Domain, LandingRed, Limits, SignOff};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use skein_forge::api::Repository;
+use skein_forge::api::{Commit, Repository};
 use skein_lib::{List, Map, Set, Wall};
 use temper_engine_domain_forge_change::{Ready, Way};
 pub use temper_engine_domain_forge_vocabulary::views::changes::*;
@@ -13,6 +14,67 @@ pub use temper_engine_domain_forge_vocabulary::views::changes::*;
 const QUEUES: u32 = 32;
 
 type Branches = Map<(Box<[u8]>, Box<[u8]>, Repository), u64>;
+type HistoryKey = ((Reverse<Wall>, Repository, Commit), u64);
+
+// Keep only the best rows while counting all eligible rows, regardless of repository order.
+struct RecentChanges {
+    rows: Map<HistoryKey, ChangesLanded>,
+    more: u32,
+}
+
+impl RecentChanges {
+    fn new(bound: u32) -> Self {
+        Self { rows: Map::with_capacity(bound), more: 0 }
+    }
+
+    fn add(
+        &mut self,
+        key: HistoryKey,
+        title: &[u8],
+        signs: &[SignOff],
+        default_branch: bool,
+        work: Option<&WorkLanding>,
+    ) -> Option<()> {
+        if self.rows.len() == self.rows.capacity() {
+            self.more = self.more.checked_add(1)?;
+            let Some((last, _)) = self.rows.last() else { return Some(()) };
+            if key >= *last {
+                return Some(());
+            }
+            let last = *last;
+            self.rows.remove(&last);
+        }
+        let ((Reverse(at), _, commit), task) = key;
+        self.rows
+            .insert(
+                key,
+                ChangesLanded {
+                    work: work.cloned(),
+                    goal: None,
+                    chat: None,
+                    milestone: None,
+                    signed: signed(signs),
+                    task,
+                    title: title.into(),
+                    at,
+                    commit,
+                    default_branch,
+                },
+            )
+            .ok()?;
+        Some(())
+    }
+
+    fn into_rows(mut self) -> Option<Box<[ChangesLanded]>> {
+        let mut rows = List::with_capacity(self.rows.len());
+        for _ in 0..self.rows.len() {
+            let (key, _) = self.rows.first()?;
+            let key = *key;
+            rows.push(self.rows.remove(&key)?).ok()?;
+        }
+        Some(rows.into_boxed())
+    }
+}
 
 /// Mutually exclusive lists: a ready owner and a ready repair occupy one row each.
 struct Members {
@@ -132,10 +194,11 @@ impl Domain {
             landed_more: 0,
             landed_default: Box::new([]),
             landed_default_more: 0,
+            landed_signoffs: None,
             attending: self.changes_attending(project, limits)?,
             attending_more: 0,
         };
-        self.changes_history(&mut view, limits)?;
+        self.changes_history(&mut view, now, limits)?;
         Some(view)
     }
 
@@ -271,19 +334,34 @@ impl Domain {
         }
         None
     }
-    fn changes_history(&self, view: &mut ChangesView, limits: &Limits) -> Option<()> {
-        let mut recent = Map::with_capacity(
-            limits
-                .repositories
-                .checked_mul(limits.landings_kept.checked_add(limits.landings_pending)?)?
-                .checked_mul(limits.landing_members)?,
-        );
+    fn changes_history(&self, view: &mut ChangesView, now: Wall, limits: &Limits) -> Option<()> {
+        let mut landed = RecentChanges::new(limits.changes_landed);
+        let mut main = RecentChanges::new(limits.changes_landed_default);
+        // Team reads the verification log's main rows, independently of the recent capture and its age cut.
+        let mut signoffs = Map::with_capacity(limits.changes_landed);
+        let mut signoff_count = 0_u32;
         let mut newest = None;
         let mut landing: Box<[u8]> = Box::default();
         for (repository, log) in &self.landing_logs {
             let adopted = self.repositories.get(repository)?;
             if adopted.project != view.project {
                 continue;
+            }
+            let mut captured = Set::with_capacity(RECENT_LANDINGS);
+            if let Some(recent) = &log.recent_main
+                && recent.branch == adopted.landing
+            {
+                for change in &recent.changes {
+                    if captured.insert((change.commit, change.task)).ok()? && recent_at(change.at, now) {
+                        main.add(
+                            ((Reverse(change.at), *repository, change.commit), change.task),
+                            &change.title,
+                            &change.signed,
+                            true,
+                            change.work.as_ref(),
+                        )?;
+                    }
+                }
             }
             for logged in &log.landings {
                 let key = (Reverse(logged.at), *repository, logged.commit);
@@ -295,23 +373,31 @@ impl Domain {
                     newest = Some(key);
                     landing.clone_from(&logged.branch);
                 }
+                let default_branch = logged.branch == adopted.landing;
                 for change in &logged.changes {
-                    recent
-                        .insert(
-                            (key, change.task),
-                            ChangesLanded {
-                                goal: None,
-                                chat: None,
-                                milestone: None,
-                                signed: signed(&change.signed),
-                                task: change.task,
-                                title: change.title.clone(),
-                                at: logged.at,
-                                commit: logged.commit,
-                                default_branch: logged.branch == adopted.landing,
-                            },
-                        )
-                        .ok()?;
+                    landed.add(
+                        (key, change.task),
+                        &change.title,
+                        &change.signed,
+                        default_branch,
+                        change.work.as_ref(),
+                    )?;
+                    if default_branch {
+                        if recent_at(logged.at, now) && !captured.contains(&(logged.commit, change.task)) {
+                            main.add((key, change.task), &change.title, &change.signed, true, change.work.as_ref())?;
+                        }
+                        signoff_count = signoff_count.checked_add(1)?;
+                        let key = (key, change.task);
+                        if signoffs.len() == signoffs.capacity() {
+                            let Some((last, _)) = signoffs.last() else { continue };
+                            if key >= *last {
+                                continue;
+                            }
+                            let last = *last;
+                            signoffs.remove(&last);
+                        }
+                        signoffs.insert(key, change.signed.as_ref()).ok()?;
+                    }
                 }
             }
         }
@@ -325,29 +411,21 @@ impl Domain {
                 }
             }
         }
-        let mut landed = List::with_capacity(limits.changes_landed);
-        let mut landed_more = 0_u32;
-        let mut landed_default = List::with_capacity(limits.changes_landed);
-        let mut landed_default_more = 0_u32;
-        for (_, change) in &recent {
-            if change.default_branch {
-                if landed_default.room() == 0 {
-                    landed_default_more = landed_default_more.checked_add(1)?;
-                } else {
-                    landed_default.push(change.clone()).ok()?;
-                }
-            }
-            if landed.room() == 0 {
-                landed_more = landed_more.checked_add(1)?;
-            } else {
-                landed.push(change.clone()).ok()?;
-            }
-        }
         view.landing = landing;
-        view.landed = landed.into_boxed();
-        view.landed_more = landed_more;
-        view.landed_default = landed_default.into_boxed();
-        view.landed_default_more = landed_default_more;
+        view.landed_more = landed.more;
+        view.landed = landed.into_rows()?;
+        view.landed_default_more = main.more;
+        view.landed_default = main.into_rows()?;
+        let mut rows = List::with_capacity(signoffs.len());
+        for (((Reverse(at), _, _), task), signs) in &signoffs {
+            let mut parties = List::with_capacity(u32::try_from(crate::SIGN_OFFS).ok()?);
+            for sign in *signs {
+                parties.push(sign.person).ok()?;
+            }
+            rows.push(ChangesSignOff { task: *task, at: *at, signed: parties.into_boxed() }).ok()?;
+        }
+        view.landed_signoffs =
+            Some(ChangesSignOffHistory { more: signoff_count.checked_sub(rows.len())?, rows: rows.into_boxed() });
         Some(())
     }
 
@@ -415,7 +493,7 @@ impl Domain {
         false
     }
 }
-pub(crate) fn signed(signs: &[crate::SignOff]) -> Box<[ChangesSigned]> {
+pub(crate) fn signed(signs: &[SignOff]) -> Box<[ChangesSigned]> {
     let mut rows = List::with_capacity(u32::try_from(signs.len()).expect("bounded sign-offs"));
     for sign in signs {
         rows.push(ChangesSigned { person: sign.person, head: sign.head, at: sign.at, name: None })

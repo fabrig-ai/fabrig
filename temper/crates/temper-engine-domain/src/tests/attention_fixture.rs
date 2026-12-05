@@ -16,7 +16,7 @@ pub(super) fn signed_in(role: Option<people::Role>, deleting: bool) -> (Domain, 
     let seed = config.core.seed_projects.first().unwrap();
     let first =
         jig_domain_core::SeedProject { number: seed.number, name: seed.name.clone(), policy: seed.policy.clone() };
-    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    let second = jig_domain_core::SeedProject { number: 2, name: "project-2".into(), policy: first.policy.clone() };
     config.core.seed_projects = Box::new([first, second]);
     let mut limits = super::resume_fixture::limits();
     limits.authority.projects = 2;

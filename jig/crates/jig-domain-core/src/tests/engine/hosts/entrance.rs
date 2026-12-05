@@ -38,7 +38,7 @@ fn a_whole_run_proposal_asks_before_room_and_refuses_without_changing_state() {
     assert!(ask.roles.is_none() && out.is_empty());
     let facts = ask.settings.expect("a run's settings facts");
     assert_eq!(facts.items.as_ref(), &[item]);
-    assert_eq!(facts.names.as_ref(), &[(1, "Project 1".into())]);
+    assert_eq!(facts.names.as_ref(), &[(1, "project-1".into())]);
     assert!(facts.values.preview().charter(1, &[], &env.limits).is_some());
     let out = step(
         &mut engine,

@@ -74,6 +74,7 @@ pub const LIMITS: d::Limits = d::Limits {
     landings_pending: 64,
     changes_rows: 32,
     changes_landed: 8,
+    changes_landed_default: 256,
     gates: 2,
     receipts_per_gate: 4,
     ignored_paths: 4,
@@ -189,6 +190,7 @@ fn entry(repository: Repository, number: u64, head: [u8; 32], parked: bool) -> d
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u8; 32]>) -> d::Stored {
     d::Stored::Change(Box::new(d::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,
@@ -198,6 +200,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         source_head: None,
         prepared_base: None,
         goal_base_released: false,
+        goal_branch_landing: None,
         kept: None,
         copy_update: None,
         regate: None,
@@ -259,6 +262,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: d::ChangeResult::empty(),
         gate_remarks: Box::new([]),

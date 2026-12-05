@@ -74,7 +74,7 @@ fn finish_change() -> Turn {
 }
 
 fn script(cue: &[u8], turns: Vec<Turn>) -> Script {
-    Script { cue: cue.into(), turns: turns.into() }
+    Script { pace: None, cue: cue.into(), turns: turns.into() }
 }
 
 fn workspace(fixture: &Fixture) -> run::Workspace {

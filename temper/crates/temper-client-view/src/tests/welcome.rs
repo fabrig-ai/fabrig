@@ -112,7 +112,10 @@ fn choice_cards(tree: &skein_ui::Tree) -> Vec<&[u8]> {
 fn the_forge_step_shows_choices_after_reset() {
     let root = f::forge_root(Address::Welcome { step: Step::Forge { forge: None } }, skein_lib::List::with_capacity(0));
     assert!(root.forge().playground().is_none());
-    assert_eq!(d::address::print(root.pages().address()).as_ref(), b"/welcome?at=forge");
+    assert_eq!(
+        d::address::print(root.pages().address(), None).expect("fixed page path").as_ref(),
+        b"/welcome?at=forge"
+    );
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert_eq!(choice_cards(view.tree()), [b"Local".as_slice(), b"GitHub"]);
         let github = node(view.tree(), Role::Button, "Connect GitHub");
@@ -152,7 +155,10 @@ fn start(root: &mut d::Domain, start: d::forge::forges::Start) {
 #[test]
 fn the_sheet_opens_over_the_forge_choices() {
     let root = sheet_root();
-    assert_eq!(d::address::print(root.pages().address()).as_ref(), b"/welcome?at=forge&forge=owned");
+    assert_eq!(
+        d::address::print(root.pages().address(), None).expect("fixed page path").as_ref(),
+        b"/welcome?at=forge&forge=owned"
+    );
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert_eq!(choice_cards(view.tree()), [b"Local".as_slice(), b"GitHub"]);
         assert_eq!(skein_ui::outline::check(view.tree()), None);
@@ -500,7 +506,7 @@ fn the_welcome_frame_is_the_brand_the_steps_and_the_link_alone() {
     let root = f::welcome_root(Step::Welcome, true);
     let mut view = f::page_view(&root);
     let brand = f::find(view.tree(), Role::Link, b"temper").unwrap();
-    assert_eq!(crate::href(&mut view, brand).as_deref(), Some(b"/needs".as_slice()));
+    assert_eq!(crate::href(&mut view, brand, root.pages().me(root.client())).as_deref(), Some(b"/needs".as_slice()));
     let tree = view.tree();
     assert!(
         tree.nodes()
@@ -733,7 +739,12 @@ fn the_steps_mark_the_current_one() {
             ]) {
                 assert_eq!(label.as_ref(), expected.as_bytes());
                 let address = Address::Welcome { step };
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(d::address::print(&address).as_ref()));
+                assert_eq!(
+                    crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+                    Some(
+                        d::address::print(&address, root.pages().me(root.client())).expect("listed page path").as_ref()
+                    )
+                );
                 assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(pages::Act::Go { address })));
             }
         }
@@ -803,7 +814,7 @@ fn the_welcome_brand_goes_home_in_the_browser_and_to_the_inbox_in_the_terminal()
             (f::browser_page_view(&root), Address::AllHome, b"/home".as_slice()),
         ] {
             let brand = node(view.tree(), Role::Link, "temper");
-            assert_eq!(crate::href(&mut view, brand).as_deref(), Some(path));
+            assert_eq!(crate::href(&mut view, brand, root.pages().me(root.client())).as_deref(), Some(path));
             assert_eq!(crate::act(&mut view, brand, Act::Press), Some(d::Action::Pages(pages::Act::Go { address })));
         }
     }
@@ -1697,7 +1708,7 @@ fn ready_offers_forgejo_sign_in_only_when_its_owned_forge_is_connected() {
             assert_eq!(link.is_some(), offered && facts_present);
             if let Some(link) = link {
                 assert_eq!(
-                    crate::href(&mut view, link).as_deref(),
+                    crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
                     Some(b"http://127.0.0.1:3000/user/oauth2/temper".as_slice())
                 );
                 forge::words_in_order(view.tree(), &["Create your project", "Forgejo", "Open Forgejo ↗", "Account 2"]);
@@ -1769,7 +1780,7 @@ fn ready_making_and_its_endings_keep_one_retry_act() {
             }
         }
         let view = f::page_view(&root);
-        let id = node(view.tree(), Role::Button, "Creating My project…");
+        let id = node(view.tree(), Role::Button, "Creating my-project…");
         assert!(view.tree().disabled(id));
         let field = node(view.tree(), Role::TextField, "Your first project");
         assert!(view.tree().disabled(field));
@@ -1915,7 +1926,7 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
                 assert_eq!(
                     *request,
                     jig_client::Ask::Jig(Box::new(c::Ask::MakeProject {
-                        name: c::Text::new(b"My project".as_slice().into(), 64).unwrap(),
+                        name: c::Text::new(b"my-project".as_slice().into(), 64).unwrap(),
                         policy: 1,
                     }))
                 );
@@ -1932,7 +1943,7 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
     project.project = 77;
     let templates = f::chat::messaging_root();
     project.templates = templates.pages().me(templates.client()).unwrap().projects.get(0).unwrap().templates.clone();
-    project.name = c::DocumentText::complete(c::Text::new(b"My project".as_slice().into(), 64).unwrap());
+    project.name = c::DocumentText::complete(c::Text::new(b"my-project".as_slice().into(), 64).unwrap());
     me.projects = skein_lib::List::with_capacity(2);
     me.projects.push(existing).unwrap();
     me.projects.push(project).unwrap();
@@ -1966,10 +1977,28 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
             ended: c::EndedGroup::Rows { rows: skein_lib::List::uncapped(), after: None, cut: false },
         },
     };
+    let ways = pages::project_ways::watch(77, &f::domain_limits().forge).expect("the new project's ways subject");
+    let watch = out
+        .iter()
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
+            } = request
+                && *subject == ways
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("Home opens the new project's ways");
+    let mut panel = f::home::starter_ways(false);
+    panel.project = 77;
+    f::home::deliver_ways(&mut root, watch, &panel);
     super::home::settle_home(&mut root, &mut out, None, Some(&chats), None);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        node(view.tree(), Role::Heading { level: 1 }, "My project is ready.");
-        let project = node(view.tree(), Role::Button, "My project");
+        node(view.tree(), Role::Heading { level: 1 }, "my-project is ready.");
+        let project = node(view.tree(), Role::Button, "my-project");
         assert!(
             view.tree().nodes().iter().find(|n| n.id == project).unwrap().states.as_slice().contains(&State::Pressed)
         );
@@ -1981,8 +2010,8 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
 #[test]
 fn ready_names_its_first_project_in_a_form() {
     for (rows, offered, unnamed) in [
-        (owned_adopted_rows(), "My project", "A name for it: My project, or one of yours."),
-        (forge::first_rows(forge::connected(), forge::made()), "Hello", "A name for it: Hello, or one of yours."),
+        (owned_adopted_rows(), "my-project", "A name for it: my-project, or one of yours."),
+        (forge::first_rows(forge::connected(), forge::made()), "hello", "A name for it: hello, or one of yours."),
     ] {
         let mut root = ready_root(rows);
         let mut view = f::page_view(&root);
@@ -1990,7 +2019,7 @@ fn ready_names_its_first_project_in_a_form() {
         node(
             tree,
             Role::Paragraph,
-            if offered == "Hello" {
+            if offered == "hello" {
                 "Everything is connected. Create your first project, with work/hello in it, and start working."
             } else {
                 "Everything is connected. Create your first project and start working."
@@ -2909,7 +2938,7 @@ fn ready_copies_name_the_project_and_lead_in_both_shells() {
                 .iter()
                 .find(|node| node.role == Role::TextField && node.name.as_deref() == Some(b"Your first project"))
                 .unwrap();
-            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"Widget");
+            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"widget");
             let text = String::from_utf8_lossy(&f::text(view.tree())).into_owned();
             assert!(!text.contains(" made"));
             assert!(!text.contains("Copying"));

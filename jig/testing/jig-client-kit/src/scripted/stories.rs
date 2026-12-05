@@ -20,7 +20,7 @@ pub(super) fn two_projects(front: &mut Scripted, party: u64) {
         members: 0,
         defaults: skein_lib::List::with_capacity(0),
         project,
-        name: DocumentText::complete(fixture::text(if project == 1 { b"Tally" } else { b"Project 2" })),
+        name: DocumentText::complete(fixture::text(if project == 1 { b"Tally" } else { b"project-2" })),
         role: HeldRole::Owner,
         pool: None,
         creating: None,
@@ -50,7 +50,7 @@ pub(super) fn two_projects(front: &mut Scripted, party: u64) {
 pub(super) fn profile(front: &mut Scripted) {
     let mut frame = fixture::frame(1);
     frame.deployment_role = Some(HeldRole::Owner);
-    frame.projects.get_mut(0).expect("project").name = DocumentText::complete(fixture::text(b"Project 1"));
+    frame.projects.get_mut(0).expect("project").name = DocumentText::complete(fixture::text(b"project-1"));
     let mut project = fixture::project();
     project.policy.period_spend = 1000;
     project.policy.escalation_role = Some(0);
@@ -79,7 +79,7 @@ pub(super) fn park_with_reply(task: &mut Task, party: u64, reply: &[u8]) -> Chan
     };
     Change::Source(Source {
         party,
-        read: Read::Activity { task: task.chip.task, before: None },
+        read: Read::Activity { task: task.chip.task, before: None, thinking: false },
         rows: Rows::Activity(vec![fixture::turn_event(
             task.chip.task,
             1,
@@ -188,7 +188,8 @@ pub(super) fn request(front: &mut Scripted, party: u64, ask: &Ask, wall: Wall) {
                 .iter()
                 .find_map(|source| match &source.rows {
                     Rows::Activity(rows)
-                        if source.party == party && source.read == (Read::Activity { task: *task, before: None }) =>
+                        if source.party == party
+                            && source.read == (Read::Activity { task: *task, before: None, thinking: false }) =>
                     {
                         Some(rows.clone())
                     }
@@ -223,7 +224,7 @@ pub(super) fn request(front: &mut Scripted, party: u64, ask: &Ask, wall: Wall) {
                     },
                     Change::Source(Source {
                         party,
-                        read: Read::Activity { task: *task, before: None },
+                        read: Read::Activity { task: *task, before: None, thinking: false },
                         rows: Rows::Activity(rows),
                     }),
                 ],
@@ -280,7 +281,7 @@ fn proposal_for(front: &mut Scripted, proposer: u64, holders: &[u64], words: &[u
         }),
         Change::Source(Source {
             party: proposer,
-            read: Read::Activity { task: 1, before: None },
+            read: Read::Activity { task: 1, before: None, thinking: false },
             rows: Rows::Activity(vec![
                 DecodedActivityLine {
                     source: Box::new(ActivityLine {
@@ -377,7 +378,7 @@ fn proposal_request(front: &mut Scripted, party: u64, ask: &Ask) -> bool {
         .truth()
         .sources
         .iter()
-        .find(|source| source.read == (Read::Activity { task, before: None }))
+        .find(|source| source.read == (Read::Activity { task, before: None, thinking: false }))
         .expect("proposal activity")
         .clone();
     let Rows::Activity(rows) = &mut source.rows else { unreachable!("activity source") };

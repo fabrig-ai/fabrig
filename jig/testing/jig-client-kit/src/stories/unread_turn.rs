@@ -47,7 +47,7 @@ pub fn world(seed: u64) -> World<Test, Scripted> {
             Wall::EPOCH,
             jig_client_scripted_engine::Change::Source(jig_client_scripted_engine::Source {
                 party: 7,
-                read: Read::Activity { task: 9, before: None },
+                read: Read::Activity { task: 9, before: None, thinking: false },
                 rows: jig_client_scripted_engine::Rows::Activity(vec![
                     readable(3, b"After the malformed turn"),
                     unread,

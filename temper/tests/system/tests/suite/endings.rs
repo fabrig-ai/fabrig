@@ -80,7 +80,7 @@ fn hear(driver: &mut Driver, task: u64, results: &[(u64, &[u8])], report: &[u8])
     let input = format!("{{\"report\":\"{}\"}}", std::str::from_utf8(report).expect("report"));
     let mut agent = world::scripted_agent_for(
         &assignment,
-        Script { cue: Box::new([]), turns: Box::new([call(b"finish", input.as_bytes())]) },
+        Script { pace: None, cue: Box::new([]), turns: Box::new([call(b"finish", input.as_bytes())]) },
     );
     world::run_assignment(driver, &assignment, &mut agent);
     assert_ne!(agent.prompts(), []);

@@ -14,11 +14,14 @@ const GOAL: u64 = 7;
 const CHAT: u64 = 6;
 
 fn fixture() -> (Domain, Token) {
-    let mut root = crate::unlinked(&f::limits(), f::SEED);
+    fixture_with_limits(&f::limits())
+}
+fn fixture_with_limits(limits: &crate::Limits) -> (Domain, Token) {
+    let mut root = crate::unlinked(limits, f::SEED);
     let me = f::start(&mut root, List::with_capacity(0));
     deliver(&mut root, me, c::Delivery::Me(Box::new(f::chats::me())));
     let out = go(&mut root, Address::Changes { project: f::PROJECT });
-    let subject = forge::changes::watch(f::PROJECT, &f::limits().forge).unwrap();
+    let subject = forge::changes::watch(f::PROJECT, &limits.forge).unwrap();
     let watch = opened(&out, &subject).expect("changes subject opened");
     up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
     (root, watch)
@@ -72,6 +75,7 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
     let mut rows = List::with_capacity(32);
     for task in landed {
         rows.push(w::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -88,6 +92,7 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
         catching_up: None,
         landed_default: List::with_capacity(0),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues,
@@ -99,18 +104,18 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
     }
 }
 fn show(root: &mut Domain, watch: Token, panel: &w::ChangesPanel) -> Queue<Request> {
-    up(
-        root,
-        Up::FamilyDelivered {
-            watch,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(panel),
-            },
-            digest: [0; 32],
+    up(root, delivered(watch, panel))
+}
+fn delivered(watch: Token, panel: &w::ChangesPanel) -> Up {
+    Up::FamilyDelivered {
+        watch,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::changes_panel(panel),
         },
-    )
+        digest: [0; 32],
+    }
 }
 fn reads(out: &Queue<Request>) -> Box<[(u64, Token)]> {
     let mut reads = List::uncapped();
@@ -136,6 +141,31 @@ fn closed(out: &Queue<Request>) -> Box<[Token]> {
     }
     closed.into_boxed()
 }
+#[test]
+fn a_small_client_accepts_the_recent_main_rows_independently_of_list_rows() {
+    let mut limits = f::limits();
+    limits.client.domain.rows = 16;
+    let (mut root, watch) = fixture_with_limits(&limits);
+    let mut parts = panel(&[], &[FIRST]);
+    let row = parts.landed.get(0).unwrap().clone();
+    let mut main = List::with_capacity(42);
+    for task in 100..142 {
+        main.push(w::ChangesLanded { task, ..row.clone() }).unwrap();
+    }
+    parts.landed_default = main;
+    crate::step(
+        &mut root,
+        &f::env(&limits),
+        Event::Client { event: jig_client::Event::Up { up: delivered(watch, &parts) } },
+        &mut Queue::uncapped(),
+    );
+    let State::Shown(shown) = root.pages().changes().unwrap().state() else {
+        panic!("recent main panel was not accepted")
+    };
+    assert_eq!(shown.landed_default, parts.landed_default);
+    assert_eq!(shown.landed, parts.landed);
+}
+
 #[test]
 fn changes_watch_is_project_scoped_and_leaves_with_the_page() {
     let subject = forge::changes::watch(f::PROJECT, &f::limits().forge).unwrap();
@@ -268,6 +298,7 @@ fn list_for_default(tasks: &[u64]) -> List<w::ChangesLanded> {
     let mut rows = List::with_capacity(32);
     for task in tasks {
         rows.push(w::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,

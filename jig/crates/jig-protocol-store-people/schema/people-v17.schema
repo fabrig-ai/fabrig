@@ -279,7 +279,7 @@ record RefusalLimit { which: LimitKind }
 record RefusalMoved { now: Moved }
 record RefusalEnded { how: Ending }
 record RefusalTaken { by: u64 }
-enum NameRule { empty, long, control, space, digits }
+enum NameRule { empty, long, control, space, digits, character, reserved }
 record MalformedName { rule: NameRule }
 enum Malformed { name: MalformedName, cycle, as_allowed_twice, conversation, proposed_as_allowed, ended_by, settings: MalformedSettings, settings_unchanged, running }
 record RefusalNotWellFormed { at: u32 why: Malformed }

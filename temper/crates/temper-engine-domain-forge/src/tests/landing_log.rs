@@ -21,6 +21,17 @@ fn a_merge_logs_its_change_with_its_title() {
         let out = merged(&mut d, CHANGE, FIRST);
         let expected = LandingLog {
             repository: REPO,
+            recent_main: Some(RecentMain {
+                branch: b"main".as_slice().into(),
+                changes: Box::new([RecentLanding {
+                    work: None,
+                    at: env().wall,
+                    commit: FIRST,
+                    task: CHANGE,
+                    title: title.clone(),
+                    signed: Box::new([]),
+                }]),
+            }),
             landings: Box::new([LoggedLanding {
                 checks: None,
                 tiers: Box::new([]),
@@ -28,6 +39,7 @@ fn a_merge_logs_its_change_with_its_title() {
                 branch: Box::from(b"main".as_slice()),
                 at: env().wall,
                 changes: Box::new([LoggedChange {
+                    work: None,
                     fixes: Box::new([]),
                     goal: None,
                     milestone: None,
@@ -218,13 +230,155 @@ fn a_commit_logged_already_gains_the_change() {
     );
     assert_eq!(saved(&out).len(), 1);
     assert!(saved(&merged(&mut d, SECOND, FIRST)).is_empty());
-    assert!(saved(&merged(&mut d, OLDER_REPAIR, FIRST)).is_empty());
+    assert_eq!(saved(&merged(&mut d, OLDER_REPAIR, FIRST)).len(), 1, "main capture does not need verdict member room");
     let row = d.landing_log(REPO).unwrap();
     assert_eq!(row.landings.len(), 1);
     assert_eq!(row.landings[0].at, env().wall);
     assert_eq!(row.landings[0].changes.len(), 2);
     assert_eq!(row.landings[0].changes[0].task, CHANGE);
     assert_eq!(row.landings[0].changes[1].task, SECOND);
+}
+
+#[test]
+fn a_main_observation_of_a_goal_commit_is_saved_once_beside_its_verdict() {
+    use crate::tests::outputs;
+    use jig_tasks_kit::work_lineage::{NESTED, NESTED_TITLE, OUTER, OUTER_TITLE};
+
+    let context = jig_tasks_kit::work_lineage::nested();
+    let work = Some(WorkLanding {
+        piece: ChangeFrom { task: NESTED, title: NESTED_TITLE.into() },
+        inside: Some(ChangeFrom { task: OUTER, title: OUTER_TITLE.into() }),
+    });
+
+    for member_room in [false, true] {
+        let goal = b"goal/7";
+        let mut d = configured_domain(&[(TIER, None)]);
+        d.landing.limits.landing_members = if member_room { 2 } else { 1 };
+        d.landing.projects.get_mut(&PROJECT).unwrap().1[0].tiers[0].follows = Follows::Branch(goal.as_slice().into());
+        add_change(&mut d, CHANGE, goal);
+        let prior = saved(&merged(&mut d, CHANGE, FIRST))[0].clone();
+        assert!(prior.recent_main.is_none());
+        assert_eq!(prior.landings[0].tiers[0].verdict, LoggedVerdict::Verifying);
+
+        add_change(&mut d, SECOND, b"main");
+        let title = b"Land the goal".as_slice();
+        let mut change = d.changes.get(&SECOND).unwrap().clone();
+        change.title = title.into();
+        change.work = WorkLanding::from_context(&context);
+        let (cold, hot) = change.split();
+        assert_eq!(cold.work, work, "registration keeps both task names in the cold part");
+        d.changes.insert(SECOND, ChangeRow::join(cold, hot)).unwrap();
+        let sign = SignOff { person: 7, head: HEAD, at: env().wall };
+        let later = Wall::from_nanos(env().wall.as_nanos() + 1);
+        let mut out = Queue::uncapped();
+        landing_log::landed(&mut d, later, FIRST, SECOND, Box::new([sign]), &mut out);
+        let mut marked = false;
+        for request in &out {
+            if let Request::Marked { tasks } = request {
+                marked |= tasks.contains(&changes_subject(PROJECT));
+            }
+        }
+        assert!(marked, "capture marks the changes subject even without a new verdict-log member");
+        let saved_rows = saved(&out);
+        let [row] = saved_rows.as_ref() else { panic!("one saved repository log") };
+        assert_eq!(row.landings.len(), 1);
+        let landing = &row.landings[0];
+        assert_eq!(
+            (&landing.branch, landing.at, &landing.tiers),
+            (&prior.landings[0].branch, env().wall, &prior.landings[0].tiers)
+        );
+        assert_eq!(landing.changes.len(), if member_room { 2 } else { 1 });
+        assert_eq!(landing.changes[0], prior.landings[0].changes[0]);
+        if member_room {
+            assert_eq!(landing.changes[1].work, work);
+        }
+        assert_eq!(
+            row.recent_main,
+            Some(RecentMain {
+                branch: b"main".as_slice().into(),
+                changes: Box::new([RecentLanding {
+                    work: work.clone(),
+                    at: later,
+                    commit: FIRST,
+                    task: SECOND,
+                    title: title.into(),
+                    signed: Box::new([sign])
+                }]),
+            })
+        );
+
+        let change = d.changes.get_mut(&SECOND).unwrap();
+        change.title = b"Replay".as_slice().into();
+        change.work = None;
+        let mut replay = Queue::uncapped();
+        landing_log::landed(&mut d, Wall::from_nanos(later.as_nanos() + 1), FIRST, SECOND, Box::new([]), &mut replay);
+        assert!(saved(&replay).is_empty());
+        assert_eq!(d.landing_log(REPO), Some(row));
+
+        let mut cold = domain();
+        outputs(&mut cold, Event::Restore { record: Stored::Repository(adopted()) });
+        outputs(&mut cold, Event::Restore { record: Stored::LandingLog(row.clone()) });
+        let panel = cold.changes_view(PROJECT, later, &LIMITS).unwrap();
+        let [shown] = panel.landed_default.as_ref() else { panic!("one main landing") };
+        assert_eq!((shown.task, shown.title.as_ref(), shown.at, shown.commit), (SECOND, title, later, FIRST));
+        assert!(shown.default_branch);
+        assert_eq!(shown.work, work);
+        assert_eq!(
+            shown.signed.as_ref(),
+            &[ChangesSigned { name: None, person: sign.person, head: sign.head, at: sign.at }]
+        );
+        for row in &panel.landed {
+            assert_eq!(row.at, env().wall);
+            assert!(!row.default_branch);
+            assert_eq!(row.work, if row.task == SECOND { work.clone() } else { None });
+        }
+    }
+}
+
+#[test]
+fn a_main_capture_discards_expired_rows_and_caps_the_repository_history() {
+    let bound = landing_log::RECENT_LANDINGS;
+    for expires in [false, true] {
+        let mut d = configured_domain(&[]);
+        let span = RECENT_SPAN.as_nanos();
+        let mut changes = List::with_capacity(bound);
+        for task in 1..=bound {
+            let at = Wall::from_nanos(u64::from(task));
+            changes
+                .push(RecentLanding {
+                    work: None,
+                    at,
+                    commit: FIRST,
+                    task: u64::from(task),
+                    title: b"Previous".as_slice().into(),
+                    signed: Box::new([]),
+                })
+                .unwrap();
+        }
+        d.landing_logs
+            .insert(
+                REPO,
+                LandingLog {
+                    repository: REPO,
+                    landings: Box::new([]),
+                    recent_main: Some(RecentMain { branch: b"main".as_slice().into(), changes: changes.into_boxed() }),
+                },
+            )
+            .unwrap();
+        add_change(&mut d, CHANGE, b"main");
+        let wall = Wall::from_nanos(if expires { span + 2 } else { u64::from(bound) + 1 });
+        let mut out = Queue::uncapped();
+        landing_log::landed(&mut d, wall, LAST, CHANGE, Box::new([]), &mut out);
+        let logs = saved(&out);
+        let rows = &logs[0].recent_main.as_ref().unwrap().changes;
+        let first = if expires { 3 } else { 2 };
+        assert_eq!(rows.len(), usize::try_from(bound + 2 - first).unwrap());
+        for (row, task) in rows.iter().zip(first..=bound) {
+            assert_eq!(row.task, u64::from(task));
+        }
+        let newest = rows.last().unwrap();
+        assert_eq!((newest.at, newest.commit, newest.task), (wall, LAST, CHANGE));
+    }
 }
 
 #[test]
@@ -556,5 +710,115 @@ fn a_restore_infers_verifying_from_ranges_and_drops_removed_tiers() {
             "a removed tier's in-flight run still judges"
         );
         assert_eq!(saved(&out).as_ref(), core::slice::from_ref(row));
+    }
+}
+
+const GOAL_BRANCH: &[u8] = b"temper/7/g7";
+const GOAL_TASK: u64 = 7;
+
+fn held_goal_destination(d: &mut Domain) {
+    let name = domain::writes::branch(&env().limits, REPO, GOAL_BRANCH).expect("goal branch name");
+    tests::outputs(
+        d,
+        Event::Restore {
+            record: Stored::Hold(Hold {
+                beside: None,
+                caught_up: None,
+                start_head: None,
+                dot_goal: DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+                name,
+                task: GOAL_TASK,
+                writer: None,
+                drift: None,
+            }),
+        },
+    );
+}
+
+fn observed_destination(d: &mut Domain, base: &[u8], at: Wall) -> Queue<Request> {
+    let mut entry = merging_entry();
+    entry.task = CHANGE;
+    entry.effect.condition = skein_forge_client::Condition::Merge { base: base.into() };
+    tests::outputs(d, Event::Restore { record: Stored::Entry { entry, held: false } });
+    let mut out = Queue::uncapped();
+    let mut env = env();
+    env.wall = at;
+    outcome_facts(
+        d,
+        &env,
+        OPEN,
+        CHANGE,
+        skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Merged(FIRST), found: false },
+        &mut out,
+    );
+    out
+}
+
+#[test]
+fn a_goal_branch_clock_survives_finishing_log_churn_and_restart() {
+    use crate::tests::outputs;
+    let mut d = configured_domain(&[]);
+    held_goal_destination(&mut d);
+    add_change(&mut d, CHANGE, GOAL_BRANCH);
+    let at = env().wall;
+    let later = Wall::from_nanos(at.as_nanos() + 1);
+    observed_destination(&mut d, GOAL_BRANCH, at);
+    let expected = Some(GoalBranchLanding { goal: GOAL_TASK, at });
+    assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
+    let finished = advance(&mut d, CHANGE, later, true);
+    let row = d.change(CHANGE).unwrap();
+    assert_eq!(row.change.state, change::State::Uncleared { merge: FIRST });
+    let (cold, _) = row.clone().split();
+    let mut hot = None;
+    for request in &finished {
+        if let Request::Save { record: Stored::ChangeHot(row), .. } = request {
+            hot = Some(row.clone());
+        }
+    }
+    let hot = hot.expect("finishing saves the change");
+
+    add_change(&mut d, SECOND, b"main");
+    let limit = u8::try_from(d.landing.limits.landings_kept).expect("fixture ring fits u8");
+    for number in 0..limit {
+        landing_log::landed(&mut d, later, [number + 100; 32], SECOND, Box::new([]), &mut Queue::uncapped());
+    }
+    let log = d.landing_log(REPO).unwrap();
+    for entry in &log.landings {
+        assert_ne!(entry.commit, FIRST, "the first landing left the verdict log");
+    }
+    assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
+
+    let mut restarted = domain();
+    for record in [
+        Stored::Repository(adopted()),
+        Stored::ChangeCold(Box::new(cold)),
+        Stored::ChangeHot(hot),
+        Stored::LandingLog(log.clone()),
+    ] {
+        outputs(&mut restarted, Event::Restore { record });
+    }
+    outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    assert_eq!(restarted.change(CHANGE).unwrap().goal_branch_landing, expected);
+    held_goal_destination(&mut restarted);
+    observed_destination(&mut restarted, GOAL_BRANCH, later);
+    assert_eq!(restarted.change(CHANGE).unwrap().goal_branch_landing, expected);
+}
+
+#[test]
+fn a_landing_clock_requires_the_observed_held_goal_destination() {
+    let at = env().wall;
+    let held = Some(GoalBranchLanding { goal: GOAL_TASK, at });
+    for (branch, expected) in [
+        (GOAL_BRANCH, held),
+        (b"main".as_slice(), None),
+        (b"topic".as_slice(), None),
+        (b"temper/8/g8".as_slice(), None),
+    ] {
+        let mut d = configured_domain(&[]);
+        held_goal_destination(&mut d);
+        add_change(&mut d, CHANGE, GOAL_BRANCH);
+        observed_destination(&mut d, branch, at);
+        assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
     }
 }

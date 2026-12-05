@@ -105,6 +105,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
                 .min(engine.limits.clients.wire.keyed_value_some),
             llm_providers: accounts::Providers { providers: llm_providers.into_boxed() },
         },
+        reserved: engine.reserved,
         seed_projects: seed_projects.into_boxed(),
         connectors: engine.connectors.clone(),
     }

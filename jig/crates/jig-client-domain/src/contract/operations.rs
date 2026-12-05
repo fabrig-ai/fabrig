@@ -27,7 +27,7 @@ pub enum Malformed {
     Name(NameRule),
 }
 
-/// The project name shape rule that failed (domain/model.md, 6.1).
+/// The name rule that failed (domain/model.md, 6.1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NameRule {
     Empty,
@@ -35,6 +35,8 @@ pub enum NameRule {
     Control,
     Space,
     Digits,
+    Character,
+    Reserved,
 }
 
 /// A dependency names a place in this batch or an existing task.

@@ -13,8 +13,8 @@ use jig_domain_core_vocabulary::tasks::{
 use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharter, ProjectCharters, RECURRING};
 use skein_lib::{List, Stack, bytes};
 use temper_protocol_temper_dir::{
-    self as dir, AgentCharter, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, WayChange,
-    WayLlm, read_change, read_llm, stock_defaults,
+    self as dir, AgentCharter, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, Producer,
+    WayChange, WayLlm, read_change, read_llm, stock_defaults,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -22,6 +22,7 @@ pub struct WayStart {
     pub(super) held: Box<[Branch]>,
     pub(super) base: Box<[Landing]>,
     pub(super) gathered: Option<RecipeName>,
+    pub(super) handed: bool,
     project_lines: Box<[CharterLine]>,
     composed_lines: Box<[CharterLine]>,
 }
@@ -75,6 +76,7 @@ pub(super) struct Plan {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(super) struct Landing {
     pub name: RecipeName,
+    pub producer: Option<RecipeName>,
     pub change: WayChange,
     pub shared_gate: Option<usize>,
     pub branch: Option<BranchKind>,
@@ -130,7 +132,7 @@ pub fn way_start(
                 gathering,
                 agent: matches_agent(&recipe.template.executor),
                 change: is_change(recipe),
-                landing: make_landing(&recipe.name, kind, change, reviewer.as_ref(), charters),
+                landing: make_landing(&recipe.name, kind, change, reviewer.as_ref(), charters, None),
             })
             .expect("recorded recipes");
     }
@@ -230,7 +232,17 @@ pub fn candidate_start(
                 gathering,
                 agent,
                 change,
-                landing: make_landing(&recipe.name, kind, text, reviewer.as_ref(), charters),
+                landing: make_landing(
+                    &recipe.name,
+                    kind,
+                    text,
+                    reviewer.as_ref(),
+                    charters,
+                    match &recipe.producer {
+                        Some(Producer::Recipe(name)) => Some(name.clone()),
+                        Some(Producer::Handed) | None => None,
+                    },
+                ),
             })
             .expect("parsed recipes");
     }
@@ -287,13 +299,14 @@ fn make_landing(
     change: Option<WayChange>,
     reviewer: Option<&ReviewerWords<'_>>,
     charters: &[ProjectCharter],
+    producer: Option<RecipeName>,
 ) -> Option<Landing> {
     let change = change?;
     let shared_gate = match reviewer {
         Some(reviewer) => shared_gate(&change, reviewer, charters),
         None => None,
     };
-    Some(Landing { name: name.into(), change, shared_gate, branch: kind })
+    Some(Landing { name: name.into(), producer, change, shared_gate, branch: kind })
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the bounded recipes without a closure")]
@@ -351,10 +364,12 @@ fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
     if base.is_empty() {
         return None;
     }
+    let handed = if let Some(landing) = &start.landing { start.change && landing.change.handed } else { false };
     Some(WayStart {
         held,
         base: base.into_boxed(),
         gathered,
+        handed,
         project_lines: Box::default(),
         composed_lines: Box::default(),
     })
@@ -528,4 +543,12 @@ fn charter_line<'a>(inputs: &'a Inputs, charter: &GateCharter) -> Option<&'a [u8
         CharterScope::Deployment => named_line(&inputs.card_charters.deployment, name),
         CharterScope::Composed => named_line(&start?.composed_lines, name),
     }
+}
+
+/// A chat recipe uses the project's charter. Its agenda is not the change producer's.
+pub(super) fn project_chat_card(inputs: &Inputs, recipe: &dir::Recipe, who: &[u8]) -> Option<(Opens, Card)> {
+    let Executor::Agent { llm, .. } = &recipe.executor else { return None };
+    let charter = gate_charter(None, &recipe.name, recipe, false).ok()?;
+    let card = agent_card(inputs, &charter, llm.as_ref(), None, who);
+    Some((Opens::Recipe(recipe.name.clone()), card))
 }

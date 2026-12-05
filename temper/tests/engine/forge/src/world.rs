@@ -72,6 +72,7 @@ pub const LIMITS: top::Limits = top::Limits {
     landings_pending: 64,
     changes_rows: 32,
     changes_landed: 8,
+    changes_landed_default: 256,
     gates: 2,
     receipts_per_gate: 4,
     ignored_paths: 4,
@@ -882,6 +883,8 @@ impl World {
                 tree: Box::new([]),
                 labels: Box::new([]),
                 checks: head_checks.unwrap_or_else(|| raw::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: if turn { Box::new([]) } else { Box::new([Box::from(&b"build"[..])]) },
                     latency_min: Duration::ZERO,
@@ -1188,6 +1191,8 @@ impl World {
                 protection: None,
                 hooked: false,
                 checks: raw::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

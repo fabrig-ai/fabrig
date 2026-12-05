@@ -17,10 +17,16 @@ use skein_fake_llm_domain::api;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 mod empty_forge;
+mod forge_document;
+mod forge_room;
 mod gates;
 mod scripts;
 mod stretches;
 mod take;
+
+// protocol/setup/playground.md, 4 and 9: cue groups and inclusive pace range.
+const SCRIPT_BOUND: usize = 40;
+const PACE_MAX_MS: u64 = 60_000;
 
 fn llm_document() -> Value {
     json!({"listen":{"socket":"127.0.0.1:0"},"key":"/tmp/key","tls":null,
@@ -143,8 +149,8 @@ fn llm_document_checks() {
         ("/models/0/output", json!(4097), "models[0].output: must not exceed window\n"),
         ("/models/0", json!({"name":"qa","window":1,"output":1,"extra":0}), "models[0].extra: unknown member\n"),
         ("/models", Value::Array((0..2).map(|_| models[0].clone()).collect()), "models[1].name: must be unique\n"),
-        ("/cued", Value::Array((0..17).map(|_| scripts[0].clone()).collect()), "cued: past its bound\n"),
-        ("/asked", Value::Array((0..17).map(|_| scripts[0].clone()).collect()), "asked: past its bound\n"),
+        ("/cued", json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1]), "cued: past its bound\n"),
+        ("/asked", json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1]), "asked: past its bound\n"),
         ("/asked", json!([{"cue":"","turns":["x"]}]), "asked[0].cue: must be non-empty\n"),
         ("/cued", json!([{"cue":"x".repeat(257),"turns":["x"]}]), "cued[0].cue: past its bound\n"),
         ("/asked", Value::Array((0..2).map(|_| scripts[0].clone()).collect()), "asked[1].cue: must be unique\n"),
@@ -497,6 +503,41 @@ fn forge_document_checks() {
     forge::Document::decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
 }
 #[test]
+fn a_forge_seed_tree_bounds_file_count_and_content() {
+    // The standalone profile (playground.md, 9).
+    const FILES: u32 = 64;
+    const FILE_BYTES: usize = 32_768;
+    for (count, file_bytes, expected) in [
+        (FILES, FILE_BYTES, Ok((FILES, FILE_BYTES))),
+        (FILES + 1, FILE_BYTES, Err(b"repositories[0].tree: past its bound\n".as_slice())),
+        (FILES, FILE_BYTES + 1, Err(b"repositories[0].tree[0].content: past its bound\n".as_slice())),
+    ] {
+        let mut doc = forge_document();
+        doc["repositories"][0]["tree"] =
+            Value::Array((0..count).map(|i| json!({"path":format!("file-{i:02}"), "content":"x"})).collect());
+        doc["repositories"][0]["tree"][0]["content"] = json!("x".repeat(file_bytes));
+        let seeded = forge::Document::decode(&serde_json::to_vec(&doc).unwrap()).map(|doc| {
+            let (fake, _) = doc.seed(23);
+            let head = fake.domain.branch(b"fake/widget", b"main").unwrap();
+            let tree = &fake.domain.object(head).unwrap().tree;
+            (tree.len(), tree.get(b"file-00".as_slice()).unwrap().len())
+        });
+        assert_eq!(seeded.map_err(|why| why.line()), expected.map_err(Box::from));
+    }
+}
+
+#[test]
+fn a_forge_seed_document_keeps_its_one_mib_bound() {
+    const DOCUMENT_BYTES: usize = 1 << 20;
+    let mut bytes = serde_json::to_vec(&forge_document()).unwrap();
+    for (size, expected) in [(DOCUMENT_BYTES, None), (DOCUMENT_BYTES + 1, Some(b"document: invalid JSON\n".as_slice()))]
+    {
+        bytes.resize(size, b' ');
+        assert_eq!(forge::Document::decode(&bytes).err().map(|why| why.line()).as_deref(), expected);
+    }
+}
+
+#[test]
 fn turns_spellings() {
     for (text, tokens) in [("", 0_u64), ("a", 1), ("abcd", 1), ("abcde", 2)] {
         let bytes = serde_json::to_vec(&text).unwrap();
@@ -742,6 +783,9 @@ fn ci_cue() {
 
 #[test]
 fn constants_fit() {
+    use skein_fake_forge_http::git;
+    const BODY: u32 = 3 << 20;
+
     let models = (0..16).map(|i| json!({"name":format!("qa-{i}"),"window":4096,"output":1024})).collect::<Vec<_>>();
     let scripts =
         |prefix: &str| (0..16).map(|i| json!({"cue":format!("{prefix}-{i}"),"turns":vec!["x";16]})).collect::<Vec<_>>();
@@ -768,7 +812,24 @@ fn constants_fit() {
     assert_eq!(issued.user, admin.id);
     assert_eq!(issued.secret.expose(), &token);
     assert_eq!(issued.scopes.as_ref(), &[Box::<[u8]>::from(b"all".as_slice())]);
-    assert!(skein_fake_forge_http::git::fits(&crate::wire::forge_limits().git(), &forge::limits().limits));
+    let domain = forge::limits().limits;
+    assert_eq!(
+        (domain.repositories, domain.items, domain.branches, domain.commits, domain.files),
+        (16, 64, 64, 256, 64)
+    );
+    assert_eq!(domain.content_bytes, 32_768);
+    assert_eq!(crate::DOCUMENT_BYTES, 1 << 20);
+
+    let wire = forge::git_limits().git();
+    assert_eq!(wire.http.body, u64::from(BODY));
+    assert_eq!(wire.documents.body_bytes, BODY);
+    assert_eq!(wire.documents.json.length, BODY);
+    assert_eq!(wire.documents.json.string, BODY);
+    assert_eq!(wire.documents.writer.length, BODY);
+    assert_eq!(wire.documents.inner, 64);
+    let bound = git::tree_bound(&domain).expect("maximal individual tree is representable");
+    assert_eq!((bound.request, bound.answer), (2_825_796, 2_825_856));
+    assert!(git::fits(&wire, &domain));
     assert_eq!(plain.observations(), []);
     assert_eq!(peer.observations(), []);
 }
@@ -821,7 +882,7 @@ fn standalone_pieces_and_control() {
         let checked = llm::Document::decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
         assert_eq!(checked.control(), Some("[::1]:0".parse().unwrap()));
         let d = crate::read::document(&serde_json::to_vec(&doc["otherwise"][0]).unwrap()).unwrap();
-        let turn = turn::into_skein(turn::Turn::read_standalone(&d, 0, &Path::root(), Some(1)).unwrap());
+        let turn = turn::into_skein(turn::Turn::read_script(&d, 0, &Path::root(), Some(1)).unwrap());
         let api::Line::Pieces { pieces } = &turn.lines[0] else { panic!("pieces preserved") };
         assert_eq!(pieces.len(), 8);
         assert_eq!(pieces[0].text.as_ref(), b"delta");

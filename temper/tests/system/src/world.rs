@@ -432,6 +432,7 @@ pub fn turn(
         read,
         spent,
         turn: record.clone(),
+        display: None,
     };
     let mut configured = skein_lib::List::with_capacity(1);
     configured

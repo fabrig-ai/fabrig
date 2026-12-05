@@ -476,30 +476,45 @@ pub fn gather(
 fn signed_count(changes: Option<&w::ChangesPanel>, party: u64, wall: Wall) -> Option<Signed> {
     let changes = changes?;
     let start = Wall::from_nanos(wall.as_nanos().saturating_sub(Duration::from_secs(604_800).as_nanos()));
-    let mut tasks = Set::with_capacity(changes.landed_default.len());
     let mut oldest = None;
-    for row in &changes.landed_default {
-        let at = Wall::from_nanos(row.at);
-        oldest = Some(match oldest {
-            Some(held) => at.min(held),
-            None => at,
-        });
-        if at < start || at > wall {
-            continue;
-        }
-        for signer in &row.signed {
-            if signer.party == party {
+    let (tasks, more) = if let Some(history) = &changes.landed_signoffs {
+        let mut tasks = Set::with_capacity(history.rows.len());
+        for row in &history.rows {
+            if in_signoff_week(row.at, start, wall, &mut oldest) && row.signed.as_slice().contains(&party) {
                 tasks.insert(row.task).expect("one key per listed change");
-                break;
             }
         }
-    }
-    let floor = changes.landed_default_more > 0
+        (tasks, history.more)
+    } else {
+        let mut tasks = Set::with_capacity(changes.landed_default.len());
+        for row in &changes.landed_default {
+            if !in_signoff_week(row.at, start, wall, &mut oldest) {
+                continue;
+            }
+            for signer in &row.signed {
+                if signer.party == party {
+                    tasks.insert(row.task).expect("one key per listed change");
+                    break;
+                }
+            }
+        }
+        (tasks, changes.landed_default_more)
+    };
+    let floor = more > 0
         && match oldest {
             Some(at) => at >= start && at <= wall,
             None => false,
         };
     Some(Signed { count: tasks.len(), floor })
+}
+
+fn in_signoff_week(nanos: u64, start: Wall, wall: Wall, oldest: &mut Option<Wall>) -> bool {
+    let at = Wall::from_nanos(nanos);
+    *oldest = Some(match *oldest {
+        Some(held) => at.min(held),
+        None => at,
+    });
+    at >= start && at <= wall
 }
 
 /// Team's open project and its bounded reads (client/pages/README.md, Team, Its reads).
@@ -704,6 +719,7 @@ impl Team {
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: c::QueryOrder::Activity,
             };
             out.push(Request::Client(jig_client::Event::Watch {
@@ -993,29 +1009,6 @@ pub fn shown_at(root: &dyn Root, project: u32, wall: Wall) -> Shown {
         }
     }
 }
-/// An unlisted project's read outcome (client/pages/home.md, 1, A deleted project).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Missing {
-    Reading,
-    Deleted,
-    NotOurs,
-}
-
-/// Home and How work runs share the rail's project read, including its answer
-/// while the address keeps the same project.
-#[must_use]
-pub fn missing(root: &dyn Root, project: u32) -> Missing {
-    let state = &root.pages().team;
-    if state.project != Some(project) {
-        return Missing::Reading;
-    }
-    match state.reading {
-        Reading::Asked | Reading::Refresh => Missing::Reading,
-        Reading::Gone => Missing::Deleted,
-        Reading::Idle | Reading::Failed => Missing::NotOurs,
-    }
-}
-
 /// The project's people counted for the rail while its document is read.
 #[must_use]
 pub fn people(root: &dyn Root, project: u32) -> Option<u32> {

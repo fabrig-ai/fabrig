@@ -1,6 +1,6 @@
 # conversation: status
 
-2026-12-03. Where the tree's code lags or departs from [conversation.md](conversation.md).
+2026-12-05. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
 
 
@@ -25,3 +25,4 @@ then reads. The browser's story 14 (`../../web/testing.md`, 6) checks it after
 landing; its later failures are `../../web/testing.status.md`'s, 3 and 6.
 
 - **Departs:** 2, *While a read is out*: the failed-head retry gap remains `skein/docs/design/ui/web/README.status.md`, 7.
+

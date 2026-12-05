@@ -220,7 +220,7 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
             1,
             jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MakeProject { name: "Second project".into(), policy: 1, maker: None }
+                jig_domain_contract::ops::Op::MakeProject { name: "Second-project".into(), policy: 1, maker: None }
             )
         ),
         people::Reply::Outcome(people::Outcome::ProjectMade { project: SECOND })

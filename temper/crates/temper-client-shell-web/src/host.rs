@@ -7,7 +7,7 @@ use skein_ui::{Act, NodeId, Patch};
 use skein_ui_web::{Look, mapping::Primary, page::Page};
 use temper_client_domain::{
     self as root, Address, Event, Place, Request,
-    address::{Filter, parse, print},
+    address::{Filter, parse, print, project_name},
 };
 use temper_client_view as view;
 
@@ -48,6 +48,7 @@ pub enum Viewport {
     Top,
     Restore,
     Keep,
+    InPlace,
 }
 
 /// What the host asks after one report.
@@ -83,7 +84,8 @@ pub struct Host {
     out: Queue<Request>,
     patches: Queue<Patch>,
     address: Address,
-    root_pending: bool,
+    waiting_path: bool,
+    path: Option<Box<[u8]>>,
     hidden: bool,
     mapping: jig_client_protocol_http::Mapping,
     stream: jig_client_protocol_http::Stream,
@@ -101,6 +103,11 @@ pub struct Host {
 fn tasks_list_project(address: &Address) -> Option<u32> {
     let Address::Tasks { project, task: None, .. } = address else { return None };
     Some(*project)
+}
+
+fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
+    let Address::Tasks { project, task: Some(task), raw, .. } = address else { return None };
+    Some((*project, *task, *raw))
 }
 
 impl Host {
@@ -124,7 +131,8 @@ impl Host {
             out: Queue::uncapped(),
             patches: Queue::with_capacity(bounds.tree.patches),
             address: Address::AllHome,
-            root_pending: false,
+            waiting_path: false,
+            path: None,
             hidden: false,
             mapping: jig_client_protocol_http::Mapping::new(b"/jig").expect("mapping prefix"),
             stream: jig_client_protocol_http::Stream::new(&limits::stream().expect("stream bounds")),
@@ -166,12 +174,12 @@ impl Host {
         if let Some(look) = look {
             self.event(Event::LookKept { look });
         }
-        if parse(path) == Place::AuthorizeMalformed {
+        let place = parse(path);
+        if place == Place::AuthorizeMalformed {
             self.event(Event::Went { place: Place::AuthorizeMalformed });
             return;
         }
-        let place = parse(path);
-        self.address = self.opened(path);
+        self.opened(path, &place);
         let with = match secret {
             Some(bytes) => jig_client::With::Link { secret: Secret::new(bytes), held: None },
             None => jig_client::With::Transport,
@@ -184,37 +192,52 @@ impl Host {
             self.event(Event::Went { place });
         }
     }
-    // The page a path names; a path that prints otherwise is replaced by the printed one.
-    fn opened(&mut self, path: &[u8]) -> Address {
-        self.root_pending = false;
-        let address = match parse(path) {
-            Place::Root | Place::Missing => {
-                self.root_pending = true;
-                return Address::AllHome;
+    // Keep the entry's spelling until a named place can be resolved and printed with `me`.
+    fn opened(&mut self, path: &[u8], place: &Place) {
+        self.waiting_path = false;
+        self.path = None;
+        match place {
+            Place::Root | Place::Missing | Place::Named { .. } => {
+                self.waiting_path = true;
+                self.path = Some(path.into());
+                self.address = Address::AllHome;
             }
             Place::Approve { code } => {
-                let printed = root::address::print_approve(code);
-                if *printed != *path {
+                let printed = root::address::print_approve(*code);
+                if printed.as_ref() != path {
                     self.show = Some((printed, true));
                 }
-                return self.address.clone();
             }
-            Place::Authorize { .. } | Place::AuthorizeMalformed => return self.address.clone(),
-            Place::Address(address) => address,
-            Place::Public(_) => Address::Inbox { filter: Filter::ALL },
-        };
-        let printed = print(&address);
-        if *printed != *path {
-            self.show = Some((printed, true));
+            Place::Authorize { .. } | Place::AuthorizeMalformed => {}
+            Place::Address(address) => self.opened_fixed(path, address.clone()),
+            Place::Public(_) => self.opened_fixed(path, Address::Inbox { filter: Filter::ALL }),
         }
-        address
+    }
+    fn opened_fixed(&mut self, path: &[u8], address: Address) {
+        self.path = Some(path.into());
+        if let Some(printed) = self.path(&address) {
+            self.show_path(printed, true);
+        }
+        self.address = address;
     }
     fn went(&mut self, path: &[u8]) {
-        self.address = self.opened(path);
-        self.event(Event::Went { place: parse(path) });
+        let place = parse(path);
+        self.opened(path, &place);
+        self.event(Event::Went { place });
     }
     fn href(&mut self, node: NodeId) -> Option<Box<[u8]>> {
-        view::href(&mut self.view, node)
+        view::href(&mut self.view, node, self.root.pages().me(self.root.client()))
+    }
+    /// A page's path from the same project names the host draws.
+    #[must_use]
+    pub fn path(&self, address: &Address) -> Option<Box<[u8]>> {
+        print(address, self.root.pages().me(self.root.client()))
+    }
+    fn show_path(&mut self, path: Box<[u8]>, replace: bool) {
+        if self.path.as_deref() != Some(&path) {
+            self.path = Some(path.clone());
+            self.show = Some((path, replace));
+        }
     }
     pub fn clocks(&mut self, now: Time, wall: Wall) {
         self.env.now = now;
@@ -222,6 +245,7 @@ impl Host {
     }
     pub fn report(&mut self, report: Report) -> Duties {
         let before = tasks_list_project(&self.address);
+        let detail = tasks_detail_mode(&self.address);
         let traversed = matches!(report, Report::Place { .. });
         let returned = matches!(report, Report::Returned { .. });
         match report {
@@ -237,8 +261,9 @@ impl Host {
             Report::Act { node, act } => self.act(node, act),
             Report::Place { path } => self.went(&path),
             Report::Returned { path } => {
-                self.address = self.opened(&path);
-                self.event(Event::Returned { place: parse(&path) });
+                let place = parse(&path);
+                self.opened(&path, &place);
+                self.event(Event::Returned { place });
             }
             Report::Heard(heard) => self.heard(heard),
             Report::Visibility(report) => match report {
@@ -257,10 +282,15 @@ impl Host {
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
         let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
-        let list_picks = !traversed && pushed && before.is_some() && before == tasks_list_project(&self.address);
+        let list_picks = pushed && before.is_some() && before == tasks_list_project(&self.address);
+        let toggled = show.as_ref().is_some_and(|(_, replace)| *replace)
+            && detail
+                .is_some_and(|(project, task, raw)| tasks_detail_mode(&self.address) == Some((project, task, !raw)));
         let viewport = (traversed || show.is_some()).then_some({
-            if !returned && list_picks {
+            if !traversed && !returned && list_picks {
                 Viewport::Keep
+            } else if !traversed && !returned && toggled {
+                Viewport::InPlace
             } else if pushed {
                 Viewport::Top
             } else {
@@ -458,14 +488,18 @@ impl Host {
                     self.carry(request, &mut asked);
                 }
                 Request::Show { address, replace } => {
-                    if address != self.address || self.root_pending || self.root.authorization().is_some() {
-                        let path = print(&address);
-                        if path != print(&self.address) || self.root_pending || self.root.authorization().is_some() {
-                            self.show = Some((path, replace));
+                    let authorizing = self.root.authorization().is_some();
+                    if address != self.address || self.waiting_path || authorizing {
+                        self.waiting_path = false;
+                        if self.root.pages().address() != &address || authorizing {
+                            self.event(Event::Went { place: Place::Address(address.clone()) });
                         }
-                        self.root_pending = false;
-                        self.address = address.clone();
-                        self.event(Event::Went { place: Place::Address(address) });
+                        if self.root.pages().address() == &address {
+                            if let Some(path) = self.path(&address) {
+                                self.show_path(path, replace);
+                            }
+                            self.address = address;
+                        }
                     }
                 }
                 Request::Leave { to, replace } => {
@@ -487,7 +521,24 @@ impl Host {
             self.carry(request, &mut asked);
         }
         root::take(&mut self.root, &self.env, &mut self.out);
+        self.renamed();
         (asked, writes, tab)
+    }
+    // A rename changes the path without reopening the page. Unchanged paths need no reprint.
+    fn renamed(&mut self) {
+        if self.waiting_path {
+            return;
+        }
+        let Some(path) = self.path.as_deref() else { return };
+        let Some(project) = self.address.project() else { return };
+        let Some(me) = self.root.pages().me(self.root.client()) else { return };
+        let Some(name) = project_name(me, project) else { return };
+        let segment = path.strip_prefix(b"/").and_then(|path| path.split(|&byte| byte == b'/').next());
+        if segment != Some(name)
+            && let Some(path) = self.path(&self.address)
+        {
+            self.show_path(path, true);
+        }
     }
     #[expect(
         clippy::wildcard_enum_match_arm,

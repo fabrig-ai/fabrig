@@ -125,6 +125,8 @@ impl Config {
             rate_window: Duration::from_secs(10),
             ci: 3,
             made_checks: crate::api::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,
@@ -742,7 +744,7 @@ fn call(
     domain.timers.arm(Alarm::Call(id), at).expect("a timer per call fits");
 }
 
-/// Makes the call, as `user`, observing a write or a git call refused.
+/// Makes the call as `user` and handles any refusal.
 fn make(
     domain: &mut Domain,
     env: &Env<Config>,
@@ -905,8 +907,8 @@ fn authorized_read(
     reads::read(domain, config, id, read)
 }
 
-/// A write or a git call on `repository` was refused: observed, if the
-/// forge has the repository.
+/// Observes a refused write or git call on a known repository, except
+/// creation refused because no item number remains.
 fn refused(
     domain: &mut Domain,
     repository: &[u8],
@@ -919,8 +921,14 @@ fn refused(
     let Some(&id) = domain.names.get(repository) else {
         return;
     };
-    let name = copy_of(&domain.repositories.get(id).expect("a named repository").name);
-    let observation = Observation::Refused { repository: name, what, number, commit, error, by };
+    let repository = domain.repositories.get(id).expect("a named repository");
+    if error == Error::Full
+        && (what == Operation::CreateIssue || what == Operation::OpenPull)
+        && repository.item_numbers_spent()
+    {
+        return;
+    }
+    let observation = Observation::Refused { repository: copy_of(&repository.name), what, number, commit, error, by };
     domain.observations.push(observation);
 }
 

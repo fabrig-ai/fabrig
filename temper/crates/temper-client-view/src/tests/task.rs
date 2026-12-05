@@ -47,7 +47,7 @@ fn the_task_header_names_the_playground_project_by_its_record() {
     let (mut root, _, watch, _, _) = fixtures::root_at_with_playground(
         temper_client_domain::Address::Task { task: TASK },
         &fixtures::domain_limits(),
-        b"Project 1",
+        b"Project-1",
         Some((fixtures::PROJECT, true)),
     );
     let mut task = f::document();
@@ -77,7 +77,7 @@ fn the_task_header_names_the_playground_project_by_its_record() {
             }
         }
         let heading = heading.expect("task header");
-        assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Project 1").is_some());
+        assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Project-1").is_some());
         assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Playground").is_none());
     }
 }

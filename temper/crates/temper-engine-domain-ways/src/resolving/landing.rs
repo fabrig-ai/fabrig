@@ -79,12 +79,16 @@ pub(crate) fn resolve_with(
         None => None,
     };
     let questions = row.questions.or(project_questions).unwrap_or(input.questions);
-    let (producer, producer_llm) = match &row.producer {
+    let (producer, producer_recipe, producer_llm) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&way.tasks, name)?;
-            (Some(template::gate_charter(input.bindings, &way.name, producer, input.stock_way)?), models(producer))
+            (
+                Some(template::gate_charter(input.bindings, &way.name, producer, input.stock_way)?),
+                Some(producer.name.clone()),
+                models(producer),
+            )
         }
-        Some(Producer::Handed) | None => (None, None),
+        Some(Producer::Handed) | None => (None, None, None),
     };
     let handed = row.producer == Some(Producer::Handed);
     let mut gates = List::with_capacity(17);
@@ -138,6 +142,7 @@ pub(crate) fn resolve_with(
     Ok(WayChange {
         into,
         producer,
+        producer_recipe,
         producer_llm,
         handed,
         questions,

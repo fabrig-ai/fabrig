@@ -2557,6 +2557,8 @@ pub fn name_rule_to_record(value: &jig_domain_core_vocabulary::people::NameRule)
         jig_domain_core_vocabulary::people::NameRule::Control => crate::people_v17::NameRule::Control,
         jig_domain_core_vocabulary::people::NameRule::Space => crate::people_v17::NameRule::Space,
         jig_domain_core_vocabulary::people::NameRule::Digits => crate::people_v17::NameRule::Digits,
+        jig_domain_core_vocabulary::people::NameRule::Character => crate::people_v17::NameRule::Character,
+        jig_domain_core_vocabulary::people::NameRule::Reserved => crate::people_v17::NameRule::Reserved,
     }
 }
 
@@ -2568,6 +2570,8 @@ pub fn name_rule_to_domain(record: crate::people_v17::NameRule) -> jig_domain_co
         crate::people_v17::NameRule::Control => jig_domain_core_vocabulary::people::NameRule::Control,
         crate::people_v17::NameRule::Space => jig_domain_core_vocabulary::people::NameRule::Space,
         crate::people_v17::NameRule::Digits => jig_domain_core_vocabulary::people::NameRule::Digits,
+        crate::people_v17::NameRule::Character => jig_domain_core_vocabulary::people::NameRule::Character,
+        crate::people_v17::NameRule::Reserved => jig_domain_core_vocabulary::people::NameRule::Reserved,
     }
 }
 

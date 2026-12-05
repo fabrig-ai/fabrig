@@ -141,9 +141,34 @@ Illustrative (the request's 03, with the look request
     head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
     its mockups do (the user's request of 2026-12-01); a heading, of any
     level, is its words alone, bold, without its `#`s (`../theme.md`, 2,
-    *Its headings*). Strong runs are bold and emphasis runs italic
-    (`../theme.md`, 2, *Inline Markdown*). The words being written are
-    read inside the same group, with the same paints while they grow;
+    *Its headings*). Strong runs are bold and emphasis runs italic;
+    inline code is teal, with no backticks; a fenced block stands behind
+    a faint bar, coloured by its language where skein's lexer knows it;
+    a diff's lines are green and red; a link's label is in the accent
+    and underlined, its address faint after it; a quote's bar is faint
+    and its words italic; a bullet is faint (`../theme.md`, 2, *Inline
+    Markdown*). The words being written are read inside the same group,
+    with the same paints while they grow. Illustrative, the user's mock
+    of 2026-12-05, each line's paints named at its end:
+
+    ```
+    ✦ The key includes RUSTFLAGS, and CI sets -C debuginfo=1     code teal
+      only on x86_64. See the cache doc and tools/kache/key.rs:  link accent
+
+      ▎fn key(flags: &str) -> Key {                              bar faint, fn violet
+      ▎    // the target's flags are part of the key             comment dim italic
+      ▎    Key::of("rustflags", flags)                           string gold
+      ▎}
+
+      ▎- RUSTFLAGS: "-C debuginfo=1"                             red
+      ▎+ RUSTFLAGS: ""                                           green
+
+      ▎ Both runners then share one key.                         bar faint, italic
+    ```
+
+    The mock shows a link's label alone; its address stays after it,
+    faint (the user's word of 2026-12-05), since the terminal makes no
+    link a person can open, and the address is otherwise lost to them;
     - *Its blocks stand apart* (the user's request of 2026-12-01: "the
       spacing is often a bit tight"): the group carries `tui-spaced`
       too, as the conversation's list does, so that one blank row stands
@@ -592,8 +617,8 @@ Illustrative (the request's 03, with the look request
     section 1, *Leaving*), and gives the notice (`README.md`, section 1,
     *The notice*) "Closed TN · TITLE", the chat's number and title as
     `/chats` lists them (`shared::chats`), " · TITLE" left out where the
-    chat has none. Where you left off no longer lists it, from that
-    frame on (`launchpad.md`, 4).
+    chat has none. Chats no longer lists it among its open chats, from
+    that frame on (`launchpad.md`, 4).
   - *Answered otherwise,* refused or lost, the chat stays, as it does
     today, and the state keeps it no longer.
   - *Left first:* another screen gone to before the answer, by `/new`,
@@ -625,8 +650,8 @@ Illustrative (the request's 03, with the look request
     brings it. *Refused,* the rename stays, the box keeping the words,
     and the notice says why, the refusal in the view's words
     (`chats::outcome_text`).
-  - The same rename runs on the launchpad from a chat's row
-    (`launchpad.md`, 7, *On a chat's row*).
+  - The same rename runs on the launchpad on a chat's row, the row's
+    title its field (`keys.md`, 4).
 
 ## 2. The chat's question
 

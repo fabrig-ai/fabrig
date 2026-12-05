@@ -66,6 +66,15 @@ the committed length. The next open cuts the file to its committed length
 
 ## 3. Read back
 
+- **Ordinary size first.** After checking and converting an admitted
+  frame, use the transcript protocol's summary-free copy to decide
+  whether the turn fits. The physical frame remains the unit of IO,
+  integrity and cursor movement. The window and brief tail carry only
+  the summary-free copy. A party read can keep the extra display bytes
+  only in room left after the same ordinary rows fit; when it needs
+  that room, clear the summaries before cutting a turn or its page.
+  This is a bounded projection, not a rewrite or a new format
+  (smith's `protocol/transcript.md`, 4).
 - **Resuming:** a run that resumes is given its current window's turns,
   from the window's first turn to the end, within the resume limit
   (`../../domain/engine/executors-transcripts.md`, 1), read forwards a page at a time while the

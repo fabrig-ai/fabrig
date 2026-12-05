@@ -81,26 +81,27 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         Some("how-draft" | "how-reaches" | "how-rules" | "how-rules-card" | "how-follows") => 2,
         _ => 1,
     };
+    let path = match name {
+        Some("how-rules" | "how-rules-card") => rules_path(false),
+        Some("how-team") => rules_path(true),
+        _ if yours => own(),
+        _ => delivered_path(path_fixture, name),
+    };
+    let (offered, selected) = if let Some(name) = name.filter(|name| is_how(name)) {
+        catalogue(name, yours, &path)
+    } else {
+        (List::with_capacity(0), None)
+    };
     let panel = w::WaysPanel {
         rules: rules(name),
         project,
-        own: match name {
-            Some("how-rules" | "how-rules-card") => rules_path(false),
-            Some("how-team") => rules_path(true),
-            _ => {
-                if yours {
-                    own()
-                } else {
-                    delivered_path(path_fixture, name)
-                }
-            }
-        },
+        own: path,
         may_change: name != Some("ask-ways-member"),
         files: files(name),
-        offered: List::with_capacity(0),
+        offered,
         gallery: List::with_capacity(0),
         writing: None,
-        own_ways: false,
+        own_ways: yours,
         written_default: None,
         classes: Some(classes_record(&reaches(name)).expect("the story's classes fit")),
     };
@@ -118,6 +119,54 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
     ] {
         step(root, Event::Client { event: jig_client::Event::Up { up } }, out);
     }
+    if let Some(name) = selected {
+        act(
+            root,
+            Act::WaysEdit {
+                project,
+                act: temper_client_domain::pages::project_ways::Act::Select { name: name.as_bytes().into() },
+            },
+            out,
+        );
+    }
+}
+
+fn catalogue(name: &str, yours: bool, path: &w::BranchPath) -> (List<w::WayRow>, Option<&'static str>) {
+    let own = [match name {
+        "how-rules" | "how-rules-card" => ("local", "Draft first, with the protocol core asking you", None),
+        "how-team" => ("local", "Shop's way", None),
+        _ => ("local", "Hello's way", Some("Hello runs settings of its own.")),
+    }];
+    let stock = [
+        (
+            "land",
+            "Land what you and the agent made",
+            Some("The change you made together, checked by CI, lands in main."),
+        ),
+        ("change", "Change", Some("Describe a change. One agent writes it, another reviews it, and temper lands it.")),
+        ("goal", "Goal", Some("Build one goal on its own branch and land it when done.")),
+        ("milestone", "Milestone", Some("Design first. Each goal is built on its own branch and lands when done.")),
+    ];
+    let (rows, selected): (&[_], _) = if yours {
+        (&own, "local")
+    } else if is_draft(name) {
+        (&stock, "goal")
+    } else {
+        (&stock, "change")
+    };
+    let rows = rows
+        .iter()
+        .map(|&(name, headline, line)| w::WayRow {
+            name: name.as_bytes().into(),
+            headline: headline.as_bytes().into(),
+            line: line.map(|line| line.as_bytes().into()),
+            exit: None,
+            takes: List::with_capacity(0),
+            path: (name == selected).then(|| path.clone()),
+            faults: List::with_capacity(0),
+        })
+        .collect();
+    (List::from_boxed(rows), Some(selected))
 }
 
 fn files(name: Option<&str>) -> List<w::RepositoryFile> {
@@ -299,8 +348,8 @@ fn act(root: &mut Domain, action: Act, out: &mut Queue<Request>) {
 
 pub(super) fn press(root: &mut Domain, name: &str, out: &mut Queue<Request>) {
     let stop = match name {
-        "ask-ways-card" | "how-card" => Some(w::PathStep::Review),
-        "ask-ways-card-person" | "how-rules-card" => Some(w::PathStep::Approve),
+        "ask-ways-card" => Some(w::PathStep::Review),
+        "ask-ways-card-person" => Some(w::PathStep::Approve),
         _ => None,
     };
     if let Some(stop) = stop {

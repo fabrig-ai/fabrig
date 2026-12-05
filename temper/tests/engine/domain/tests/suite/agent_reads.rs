@@ -88,7 +88,7 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
                 key: [91; 16],
             },
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Settings project".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Settings-project".into(), policy: 1, maker: None },
         )),
         carrying: None,
         models: Box::new([]),

@@ -11,14 +11,14 @@ chosen.
 On Model, "Continue with ChatGPT" opens the world's sign-in tab,
 carried to the fake issuer and back to the engine's callback. The welcome
 stays open and advances to Ready by its accounts watch
-(`../../../journey-walks-world.md`, 1.5). "Create your project" creates Hello
-and adopts `work/hello`. Once Home says "work/hello is in Hello", the
-walk reloads `/projects/1`, waits for "Hello is ready." and marks it.
+(`../../../journey-walks-world.md`, 1.5). "Create your project" creates `hello`
+and adopts `work/hello`. Once Home says "work/hello is in hello", the
+walk reloads `/hello`, waits for "hello is ready." and marks it.
 
-- `01.html`: Home in Hello, with "Hello is ready.", the ChatGPT plan
+- `01.html`: Home in `hello`, with "hello is ready.", the ChatGPT plan
   and Forgejo on this machine. To begin has one step left, "Tell temper
   how you work", after the repository's done step, "work/hello is in
-  Hello" and "temper can change its code now.". "Skip" and "Add Claude
+  hello" and "temper can change its code now.". "Skip" and "Add Claude
   or another plan" remain available. The project menu's `work/hello ↗`
   link opens the forge at `127.0.0.1:10002` through temper sign-in in a
   new tab.

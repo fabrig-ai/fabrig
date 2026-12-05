@@ -4,12 +4,13 @@ use super::super::super::{
     work_documents::{edit, record, save},
 };
 use super::{
-    delegate::{chat, refuse_finish},
+    delegate::{chat, close_handover, refuse_finish},
     milestone::{act, unadopted_milestone},
     multiple::{GOALS, deliver_exit},
     *,
 };
 use forge_top::{CopyOfferState as State, LandRefusal};
+use jig_domain_contract::recipes::WorkOrigin;
 use temper_protocol_temper_dir::{read_change, write_change};
 
 const GOAL_WAY: &[u8] = b"goal";
@@ -203,6 +204,9 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     let no_goals: &[u64] = &[];
     assert_eq!(goals, no_goals);
     assert_eq!(goal, change + 1);
+    let origin = WorkOrigin { task: holder, party: 1, title: b"Fix a typo in the docs".as_slice().into() };
+    assert_origin(&world, change, &origin);
+    assert_origin(&world, goal, &origin);
 
     let copy_row = copy(&world, holder);
     let offer = copy_row.offer(1).unwrap();
@@ -253,7 +257,38 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
         next.workspace.repositories[0].start,
         engine::ForgeStart::Replay { branch: copy_ref.into(), from: head, onto }
     );
+    close_handover(&mut world, holder);
+    goal_landing::finish_run(&mut world, &next, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    for _ in 0..BOUND {
+        if goal_landing::ended(&world, holder).is_some()
+            && !world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(holder)))
+        {
+            break;
+        }
+        world.tick();
+    }
+    assert!(goal_landing::ended(&world, holder).is_some(), "source chat closed");
+    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(holder))));
+    assert_eq!(live_task(&world, goal).requester, tasks::Party::Person(1));
+    let goal_way = [b"takes = ['diff', 'words']\n".as_slice(), GOAL, b"\n# Next revision\n"].concat();
+    let revision = observe_revision(&mut world, &[(GOAL_PATH, &goal_way)]);
+    assert_eq!(
+        application(&mut world, 190, 190, Application::MoveWork { task: goal }),
+        ApplicationAnswer::Work(WorkOutcome::Moved { revision })
+    );
+    assert_origin(&world, goal, &origin);
+    let key = Key::Core(core::Key::Tasks(tasks::Key::Work(goal)));
+    let Some(Record::Core(core::Record::Tasks(tasks::Stored::Work(saved)))) = world.store.rows.get(&key) else {
+        panic!("the moved delegate's work was saved");
+    };
+    assert_eq!(saved.recipes.revision, revision);
+    assert_eq!(saved.recipes.origin, Some(origin));
     world.close();
+}
+
+fn assert_origin(world: &World, task: u64, origin: &WorkOrigin) {
+    let work = test_access::core(world.root.test_engine()).work(task).expect("live work");
+    assert_eq!(work.origin.as_ref(), Some(origin), "start snapshot of work {task}");
 }
 
 fn set_left(world: &mut World, key: u8, left: u64) {

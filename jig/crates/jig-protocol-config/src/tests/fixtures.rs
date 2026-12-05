@@ -78,6 +78,9 @@ pub const ENGINE_SMALL: &[u8] = br#"{
 }}]
 }"#;
 pub fn engine(bytes: &[u8]) -> Result<crate::Engine, crate::Problems> {
+    engine_with(bytes, &crate::Fixed::NONE)
+}
+pub fn engine_with(bytes: &[u8], fixed: &crate::Fixed) -> Result<crate::Engine, crate::Problems> {
     let limits = DocumentLimits { bytes: 8192, tokens: 1536, depth: 16 };
     let document = match crate::document(bytes, &limits) {
         Ok(document) => document,
@@ -87,7 +90,7 @@ pub fn engine(bytes: &[u8]) -> Result<crate::Engine, crate::Problems> {
             return Err(problems);
         }
     };
-    crate::engine(&document, 0, &crate::Directories::working(), crate::Defaults::Document, &crate::Fixed::NONE)
+    crate::engine(&document, 0, &crate::Directories::working(), crate::Defaults::Document, fixed)
 }
 pub fn with(document: &[u8], from: &[u8], to: &[u8]) -> Box<[u8]> {
     let at = skein_lib::bytes::find(document, from).expect("fixture replacement exists");

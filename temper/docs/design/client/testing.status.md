@@ -1,8 +1,6 @@
 # testing: status
 
-2026-12-03. Where the tree's code lags or departs from [testing.md](testing.md).
-
-
+2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
 
 - **Not yet:** the whole document: a walk through planning, a live report and
   delegate tasks, Pause, Resume, a message and Close, which the request

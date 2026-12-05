@@ -36,6 +36,7 @@ fn a_synthetic_echo_heavy_completion_decodes_under_tiny_retained_limits() {
             refusal: false,
         }]),
         effort: None,
+        reasoning_summary: true,
         prompt_cache_key: None,
         service_tier: None,
         choice: skein_llm::ToolChoice::Auto,
@@ -211,4 +212,203 @@ fn responses_served_tier_is_optional_on_both_terminal_kinds() {
             if completion.stop == stop && completion.usage.output == Some(9) && completion.served.as_deref() == served)),
             "{tier:?}/{stop:?}: {:?}", world.seen);
     }
+}
+
+#[test]
+fn only_completed_typed_entries_supply_display_text() {
+    use super::summaries as s;
+    use skein_llm::Delta;
+    const DELTA_BYTES: usize = 8192; // The tiny reasoning share is sixteen 128-byte items (2048 bytes).
+    const TYPED: &str = r#"{"text":"one","type":"summary_text"},null,{"type":"future","text":"no"},{"type":"summary_text","text":[]},{"type":"summary_text","text":"bad","text":"duplicate"},{"type":"summary_text","text":"é"}"#;
+    let delta = "d".repeat(DELTA_BYTES);
+    for (entries, visible) in [("", ""), (TYPED, "one\né")] {
+        let documents = [
+            r#"{"item":{"summary":[{"type":"summary_text","text":"not completed"}],"id":"r","type":"reasoning"},"type":"response.output_item.added","output_index":0}"#.to_owned(),
+            format!(r#"{{"delta":"{delta}","summary_index":0,"output_index":0,"type":"response.reasoning_summary_text.delta"}}"#),
+            format!(r#"{{"type":"response.reasoning_summary_part.done","item":{{"content":"{delta}"}},"delta":"{delta}"}}"#),
+            s::reasoning(0, "r", "cipher", entries),
+        ];
+        let world = s::run(&documents, tiny(), 21, 17);
+        let [block] = s::completed(&world).content.as_ref() else { panic!("one reasoning block") };
+        assert_eq!(s::display(block).as_ref(), visible.as_bytes());
+        assert!(
+            !world
+                .seen
+                .iter()
+                .any(|event| matches!(event, client::Event::Delta { delta: Delta::Reasoning { .. }, .. }))
+        );
+        assert!(
+            world
+                .seen
+                .iter()
+                .any(|event| matches!(event, client::Event::Block { block: Block::Reasoning { replay }, .. }
+            if replay.reasoning_summary(skein_llm::REASONING_SUMMARY_BYTES).is_empty()))
+        );
+    }
+}
+
+#[test]
+fn summary_room_is_independent_of_mandatory_event_admission() {
+    use super::summaries as s;
+    const EVENT_TOKENS: u32 = 18; // Root has seven records; the empty-list item has eleven.
+    const EVENT_TEXT: u32 = 92; // Key and scalar bytes for this completed reasoning fixture.
+    const TEXT_BYTES: usize = 128;
+    let base = tiny();
+    let empty = s::reasoning(0, "r", "cipher", "");
+    let clipped = "x".repeat(usize::try_from(base.strings).unwrap());
+    for (bounds, text, expected) in [
+        (client::Limits { tokens: EVENT_TOKENS, ..base }, "short".to_owned(), b"".as_slice()),
+        (client::Limits { retained: EVENT_TEXT, ..base }, "short".to_owned(), b""),
+        (client::Limits { reasoning: 512, ..base }, "x".repeat(TEXT_BYTES), clipped.as_bytes()),
+        (client::Limits { reasoning: 96, ..base }, "this does not fit the item encoding".to_owned(), b""),
+        (base, "short".to_owned(), b"short"),
+    ] {
+        let opened = s::opened(0, "reasoning", "r");
+        let quiet = s::run(&[opened.clone(), empty.clone()], bounds, 9, 3);
+        let loud = s::run(&[opened, s::reasoning(0, "r", "cipher", &s::entry(&text))], bounds, 9, 3);
+        let [block] = s::completed(&loud).content.as_ref() else { panic!("one reasoning block") };
+        assert_eq!(s::display(block).as_ref(), expected, "{bounds:?}");
+        let mut normalized = s::completed(&loud).clone();
+        let [Block::Reasoning { replay }] = normalized.content.as_mut() else { panic!("one reasoning block") };
+        *replay = replay.clone().without_reasoning_summary(&bounds.native().document()).unwrap();
+        assert_eq!(&normalized, s::completed(&quiet));
+    }
+}
+
+#[test]
+fn clipped_credential_echo_leaves_the_tight_mandatory_trace_intact() {
+    use super::summaries as s;
+    use skein_llm::Credential;
+    // The collector can hold 170 decoded bytes. The event then leaves only
+    // 58 bytes (170 - 92 base - 20 entry). Both cuts cross the second entry.
+    const RETAINED: u32 = 170;
+    const TOKENS: u32 = 26; // Fits the message and the augmented reasoning item.
+    const TOOL_PAYLOAD: &str = r#"{"p":1}"#;
+    const SAFE_PAD: usize = 34; // Leaves 21 bytes of the echo visible at the event cut.
+    const ECHO_PAD: usize = 116; // Alone fits, but following the first entry crosses the collector's cut.
+    let mut bounds = tiny();
+    bounds.tokens = TOKENS;
+    bounds.retained = RETAINED;
+    bounds.input = u32::try_from(TOOL_PAYLOAD.len()).unwrap();
+    bounds.reasoning = 320; // Raises the collector's string cap without limiting optional replay encoding.
+    bounds.output_items = 3; // Reasoning, words and call, with no spare block slot.
+    let first = format!("{}é", "x".repeat(SAFE_PAD));
+    let value = format!("synthetic-private-prefix-{}", "y".repeat(ECHO_PAD));
+    let entries = [s::entry(&first), s::entry(&value)].join(",");
+    let response_with = |entries| {
+        let mut documents = vec![s::opened(0, "reasoning", "r"), s::reasoning(0, "r", "cipher", entries)];
+        documents.extend(s::words(1));
+        documents.extend(s::tool(2));
+        let mut frames: Vec<_> = documents.iter().map(String::as_str).collect();
+        frames.push(TERMINAL);
+        response(200, "Content-Type: text/event-stream\r\n", &events(&frames), true)
+    };
+    let run = |entries, credential: &str| {
+        let mut input = call(1);
+        input.credential = Some(Credential::bearer(credential.as_bytes().into()));
+        s::run_input(input, bounds, response_with(entries), 22, 1)
+    };
+    let quiet = run("", &value);
+    let echoed = run(&entries, &value);
+    assert_eq!(echoed.seen, quiet.seen);
+    let completion = s::completed(&echoed);
+    assert_eq!(completion.usage.input, Some(8)); // Input excludes the four cached tokens.
+    assert_eq!(completion.usage.output, Some(3));
+    assert_eq!(completion.usage.cache_read, Some(4));
+    let [
+        Block::Reasoning { replay },
+        Block::Text { text, replay: Some(message) },
+        Block::ToolCall { id, name, arguments, replay: Some(tool) },
+    ] = completion.content.as_ref()
+    else {
+        panic!("reasoning, ordinary words, and the tool call in order")
+    };
+    assert_eq!(
+        (text.as_ref(), id.as_ref(), name.as_ref(), arguments.as_ref()),
+        (b"hello".as_slice(), b"call|id".as_slice(), b"read".as_slice(), TOOL_PAYLOAD.as_bytes())
+    );
+    let document = bounds.native().document();
+    assert_eq!(message.value.to_bytes(&document).unwrap().as_ref(), br#"{"id":"m","phase":"final_answer"}"#);
+    assert_eq!(tool.value.to_bytes(&document).unwrap().as_ref(), br#"{"item_id":"item|id"}"#);
+    let envelope = replay.to_bytes(&document).unwrap();
+    let replay = skein_llm::Replay::from_bytes(&envelope, &document).unwrap();
+    assert!(replay.reasoning_summary(skein_llm::REASONING_SUMMARY_BYTES).is_empty());
+    assert_eq!(
+        replay.value.to_bytes(&document).unwrap().as_ref(),
+        br#"{"summary":[],"encrypted_content":"cipher","id":"r","type":"reasoning"}"#
+    );
+
+    let other_call = run(&entries, "another-synthetic-value");
+    assert_eq!(
+        s::display(&s::completed(&other_call).content[0]).as_ref(),
+        format!("{first}\nsynthetic-private-pre").as_bytes()
+    );
+}
+
+#[test]
+fn a_shared_utf8_prefix_respects_item_and_run_order() {
+    use super::summaries as s;
+    use skein_llm::{REASONING_SUMMARY_BYTES, Stop};
+    const FIRST: usize = 7000;
+    const SECOND: usize = 8000;
+    let ceiling = usize::try_from(REASONING_SUMMARY_BYTES).unwrap();
+    // Leave room for the second object's one-byte separator, the next run's
+    // separator, and only the first whole character of the next string.
+    let third = format!("{}é猫not displayed", "z".repeat(ceiling - FIRST - SECOND - 5));
+    let mut documents = vec![
+        s::opened(0, "reasoning", "r0"),
+        s::reasoning(0, "r0", "opaque-a", &s::entry(&"a".repeat(FIRST))),
+        s::opened(1, "reasoning", "r1"),
+        s::reasoning(1, "r1", "opaque-b", &s::entry(&"b".repeat(SECOND))),
+    ];
+    documents.extend(s::words(2));
+    documents.extend([
+        s::opened(3, "reasoning", "r3"),
+        s::reasoning(3, "r3", "opaque-c", &s::entry(&third)),
+        s::opened(4, "reasoning", "r4"),
+        s::reasoning(4, "r4", "opaque-d", &s::entry("also not displayed")),
+    ]);
+    documents.extend(s::words(5));
+    documents.extend(s::tool(6));
+    let mut bounds = limits();
+    bounds.reasoning = 20_000;
+    bounds.strings = 20_000;
+    bounds.retained = 22_000;
+    bounds.output_items = 7;
+    let world = s::run(&documents, bounds, 38, 37);
+    let completion = s::completed(&world);
+    assert_eq!(completion.stop, Stop::ToolUse);
+    let [
+        first,
+        Block::Text { text: between, .. },
+        second,
+        Block::Text { text, replay: Some(message) },
+        Block::ToolCall { id, name, arguments, replay: Some(tool) },
+    ] = completion.content.as_ref()
+    else {
+        panic!("expected two reasoning runs, two messages and the tool call: {:?}", completion.content);
+    };
+    assert_eq!(s::display(first).as_ref(), format!("{}\n{}", "a".repeat(FIRST), "b".repeat(SECOND)).as_bytes());
+    let other = s::display(second);
+    assert_eq!(other.as_ref(), format!("{}é", "z".repeat(ceiling - FIRST - SECOND - 5)).as_bytes());
+    assert_eq!(s::display(first).len() + 1 + other.len(), ceiling - 1);
+    for (block, clear) in [
+        (first, br#"[{"summary":[],"encrypted_content":"opaque-a","id":"r0","type":"reasoning"},{"summary":[],"encrypted_content":"opaque-b","id":"r1","type":"reasoning"}]"#.as_slice()),
+        (second, br#"[{"summary":[],"encrypted_content":"opaque-c","id":"r3","type":"reasoning"},{"summary":[],"encrypted_content":"opaque-d","id":"r4","type":"reasoning"}]"#),
+    ] {
+        let Block::Reasoning { replay } = block else { unreachable!() };
+        let document = bounds.native().document();
+        let envelope = replay.to_bytes(&document).unwrap();
+        let reread = skein_llm::Replay::from_bytes(&envelope, &document).unwrap();
+        assert_eq!(reread.reasoning_summary(REASONING_SUMMARY_BYTES), s::display(block));
+        assert_eq!(reread.without_reasoning_summary(&document).unwrap().value.to_bytes(&document).unwrap().as_ref(), clear);
+    }
+    let document = bounds.native().document();
+    assert_eq!(between.as_ref(), b"hello");
+    assert_eq!(text.as_ref(), b"hello");
+    assert_eq!(message.value.to_bytes(&document).unwrap().as_ref(), br#"{"id":"m","phase":"final_answer"}"#);
+    assert_eq!(id.as_ref(), b"call|id");
+    assert_eq!(name.as_ref(), b"read");
+    assert_eq!(arguments.as_ref(), br#"{"p":1}"#);
+    assert_eq!(tool.value.to_bytes(&document).unwrap().as_ref(), br#"{"item_id":"item|id"}"#);
 }

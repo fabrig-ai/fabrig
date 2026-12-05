@@ -197,6 +197,8 @@ fn raw_request(arguments: &[u8]) -> openai::Request {
             arguments: arguments.into(),
         }]),
         effort: None,
+        // Without effort the wire omits the option, and the decoder reads it as false.
+        reasoning_summary: false,
         prompt_cache_key: None,
         service_tier: None,
         choice: skein_llm::ToolChoice::Auto,

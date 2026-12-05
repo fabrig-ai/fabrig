@@ -30,6 +30,14 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             crate::pages::launchpad::projects(&mut root.pages, env, &root.client, open, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
+        Event::Brief { shown } => {
+            let mut requests = Queue::uncapped();
+            crate::pages::launchpad::brief(&mut root.pages, env, &root.client, shown, &mut requests);
+            route_pages(root, env, &mut requests, out);
+            if shown && root.pages.launchpad_brief().is_some() {
+                crate::pages::home::look(&mut Routed { root, out }, env);
+            }
+        }
         Event::ScreenLeft => pages(
             root,
             env,
@@ -98,16 +106,14 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
     crate::authorize::went(root, &place);
     crate::approve::went(root, &place);
     match place {
-        Place::Address(address) => {
-            let event = if returned {
-                crate::pages::Event::Returned { address: address.clone() }
+        Place::Address(address) => went_address(root, env, address, returned, out),
+        Place::Named { name, page } => {
+            if let Some(me) = crate::pages::accounts::current_me(&root.client) {
+                let address = crate::pages::resolve_name(me, &name, page);
+                went_address(root, env, address.clone(), returned, out);
+                out.push(Request::Show { address, replace: true });
             } else {
-                crate::pages::Event::Went { address: address.clone() }
-            };
-            pages(root, env, event, out);
-            if let Address::Adopt { project } = address {
-                forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
-            } else {
+                pages(root, env, crate::pages::Event::Named { name, page }, out);
                 forge(root, env, forge::Event::Left, out);
             }
         }
@@ -119,6 +125,16 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
             pages(root, env, crate::pages::Event::Left, out);
             forge(root, env, forge::Event::Left, out);
         }
+    }
+}
+fn went_address(root: &mut Domain, env: &Env<Limits>, address: Address, returned: bool, out: &mut Queue<Request>) {
+    let event =
+        if returned { crate::pages::Event::Returned { address } } else { crate::pages::Event::Went { address } };
+    pages(root, env, event, out);
+    if let Address::Adopt { project } = *root.pages.address() {
+        forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
+    } else {
+        forge(root, env, forge::Event::Left, out);
     }
 }
 pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::Event, out: &mut Queue<Request>) {
@@ -138,6 +154,7 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         crate::pages::Event::Push(_)
         | crate::pages::Event::Started
         | crate::pages::Event::Root
+        | crate::pages::Event::Named { .. }
         | crate::pages::Event::Left
         | crate::pages::Event::SignInKept { .. }
         | crate::pages::Event::SignInAddress { .. }
@@ -148,7 +165,23 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         | crate::pages::Event::Told { .. }
         | crate::pages::Event::Link { .. } => false,
     };
+    let me_changed = if let crate::pages::Event::Told { told: jig_client::Told::Changed { handle } } = &event {
+        *handle == crate::pages::me_handle()
+    } else {
+        false
+    };
+    let resolving_link = if let crate::pages::Event::Link { .. } = &event { root.pages.root_pending() } else { false };
+    let adopting = if let Address::Adopt { project } = root.pages.address() { Some(*project) } else { None };
     crate::pages::routed_step(&mut Routed { root, out }, env, event, &mut child);
+    if me_changed || resolving_link {
+        if let Address::Adopt { project } = *root.pages.address() {
+            if adopting != Some(project) {
+                forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
+            }
+        } else if adopting.is_some() {
+            forge(root, env, forge::Event::Left, out);
+        }
+    }
     route_pages(root, env, &mut child, out);
     let subject = match root.pages.task() {
         Some(task) => task.panel(&root.client, root.forge_number()),

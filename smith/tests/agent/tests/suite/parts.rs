@@ -25,6 +25,7 @@ fn finishing() -> World {
     charter.brief.sections = Box::default();
     charter.conventions = None;
     let script = Script {
+        pace: None,
         cue: b"@kept-part".as_slice().into(),
         turns: Box::new([smith_agent_world::fixture::calls(
             Box::new([Line::Call {

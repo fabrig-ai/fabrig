@@ -99,6 +99,7 @@ pub(super) fn seed_check_change(service: &mut crate::Service, task: u64) {
 fn check_change_row(task: u64) -> forge::ChangeRow {
     use temper_engine_domain_forge_change as change;
     forge::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,
@@ -108,6 +109,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         source_head: None,
         prepared_base: None,
         goal_base_released: false,
+        goal_branch_landing: None,
         kept: None,
         copy_update: None,
         regate: None,
@@ -146,6 +148,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         gate_remarks: Box::new([]),

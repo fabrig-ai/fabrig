@@ -143,8 +143,10 @@ The TUI's host and seam are split from [the TUI](README.md).
   (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
   every call's, on a chat or a talk (`temper_client_tui::calls_key`,
   `pages/chat.md`, 1, *Every call shown*); on the
-  launchpad, Up or Down from the box into its list and the list's keys while it
-  holds the focus (`pages/launchpad.md`, 7, *The list*); and Left itself,
+  launchpad, the keys from the box into its list, Tab and Shift-Tab
+  from the box while no list stands under it, `?` on its empty box, and
+  every key while the list holds the focus or the keys stand
+  (`pages/keys.md`, 1, 2 and 6); and Left itself,
   never Ctrl-b, which `alias` gives as Left, with
   the host's caret at 0 in the box, where the view says it goes back
   (`pages/README.md`, 1, *← at its start*); in the box, a paste, and
@@ -169,6 +171,17 @@ The TUI's host and seam are split from [the TUI](README.md).
   `ui/screen.md`, section 5). After each report the host has already
   built its view from the root and the TUI's state, so `Host::tree` is
   the tree the next key reads.
+  - *The body's rows:* laying a frame measures the rows its body has,
+    what the top and bottom bands leave of the window (skein's
+    `Focus::rows`, `ui/screen.md`, 5.2). Where they differ from the
+    rows the TUI's state holds, `Tui::body_rows()`, 0 before the first
+    frame, the host tells the TUI (`Told::Body { rows }`), builds its
+    view again and lays it again before the frame is written, so that
+    no frame written draws the launchpad's list for another body
+    (`pages/launchpad.md`, 1, *The window*). The body's rows follow
+    from the bands alone, never from the body's tree, so the second
+    laying measures what the first did; a resize, the box growing a
+    row or a list standing under it each change them.
 - **Its pages:** the root starts at `Inbox { filter: ALL }`, as `temper-box
   open`'s does, and the host moves it:
   - *to the launchpad,* `Went(Home { project })`, the project last
@@ -228,11 +241,16 @@ The TUI's host and seam are split from [the TUI](README.md).
   report, a theme of the root's look other than the one drawn is the
   theme drawn from then on (`theme.md`).
 - **The launchpad's reads:** right after that first `LookKept` the host
-  gives the root `Event::Launchpad`, once, so that the root's Home
-  holds the launchpad's reads (`pages/launchpad.md`, 2); and
+  gives the root `Event::Launchpad`, once, so that the root holds the
+  launchpad's reads, kept for its run, whatever page stands
+  (`pages/launchpad.md`, 2, *Read once, then kept by watches*); and
   `Event::Projects { open }` as the list of projects comes and goes
-  (`pages/launchpad.md`, 7, *Another project*). No other shell gives
-  either.
+  (`pages/projects.md`, 1); and `Event::Brief { shown }` as the
+  launchpad's Brief tab comes and goes on the screen, `true` in the
+  report after which it first stands, `false` in the one after which
+  it no longer does, another tab, another page or the launchpad left
+  among them (`pages/launchpad.md`, 3, *Read on demand*). No other
+  shell gives any of them.
 - **The TUI's events** and what the host does with each, by screen (`pages/README.md`; `pages/launchpad.md`):
 
   | Event | Does |
@@ -242,17 +260,20 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `TypeCode` | at a name, the sign-in screen's "Type a code instead" pressed while a one-click ask waits (`pages/sign-in.md`, 3): the duty `unlisten`, and a typed code's ask, `Event::AskApproval { port: None }`, for which no tab opens |
   | `Send` | the box's Enter (`pages/README.md`, 1, *The box*): before the sign-in lands, words that begin a command offered then (`/theme`, `/help`, `/log` in front only, or `/quit`) press it as once signed in, with `/exit` sent whole as `/quit`. Any other words give only the notice "Still signing in" and stay in the box (`pages/README.md`, 1, *Typed before the sign-in lands*); words that begin a command the TUI offers press it, as `Command` or `Own`, `/exit` whole as `/quit`, or on a talk as `Leave`; the name of `/ask` or `/tell`, where the screen offers it, followed by white space alone, as that name pressed, `Own { command }`; in a place not yet started, words that begin no command as that place's `NAME WORDS` on the screen under it, and empty words or white space alone nothing (`pages/README.md`, 2, *Not yet started*); words that begin with "/", hold no white space and begin none, `terminal::Act::Dismiss` and the TUI's notice of an unknown command (`pages/README.md`, 1, *The notice*); the chat's question standing, `needs::Act::OpenReply`, `Act::CardWords` and `needs::Act::SendReply` for its object, then `Act::MessageWords` with no words; with no project, nothing; else `Act::StartChat` on the launchpad, `Act::Send` on a chat or a talk |
   | `Command { command }` | `Exit`, the TUI's `/quit`, closes (4); `New` goes to the launchpad; any other `Act::Terminal(terminal::Act::Run { command })`, `Pause` from Esc on a chat too (`pages/README.md`, 1, *← at its start* and *Esc*) |
-  | `Act { act }` | a list's choice, the root's act as the view bound it: `choice::Act::Model` or `Effort`, `Act::Go`, `Act::Confirm` or `Cancel`, `needs::Act::Choose`; `Act::Confirm` taken on a chat's `/close` keeps the chat as closed by the person, and the root's answer done to that close goes to the launchpad, `Went(Home { project })`, with the chat closed's notice (`pages/chat.md`, 1, *Closing*); Enter or Right on a chat's row of the launchpad's list, `Act::Go` to its `Chat { task }`, or on a role's, to its `Talk { project, task }` (`pages/launchpad.md`, 7, *The list*); and Enter on the list of projects, `Act::Go` to that project's `Home { project }`, the box cleared (`pages/launchpad.md`, 7, *Another project*) |
+  | `Act { act }` | a list's choice, the root's act as the view bound it: `choice::Act::Model` or `Effort`, `Act::Go`, `Act::Confirm` or `Cancel`, `needs::Act::Choose`; `Act::Confirm` taken on a chat's `/close` keeps the chat as closed by the person, and the root's answer done to that close goes to the launchpad, `Went(Home { project })`, with the chat closed's notice (`pages/chat.md`, 1, *Closing*); Enter or Right on a chat's row of the launchpad's list, `Act::Go` to its `Chat { task }`, or on a role's, to its `Talk { project, task }` (`pages/keys.md`, 3); and Enter on the list of projects, `Act::Go` to that project's `Home { project }`, the box cleared (`pages/projects.md`, 1) |
   | `Aside { object }` | "Tell it something else", or Esc or words typed on the chat's question: the TUI sets that question aside (`pages/README.md`); "Not now", Esc or words typed on a talk's proposal: the TUI sets that card aside (`pages/talk.md`) |
   | `Accept { object, revision }` | "Accept it" on a talk's proposal: the root's `Act::Decide { object, revision, act: Accept }`, then `Act::Confirm` (`pages/talk.md`, 1, *A proposal in place*) |
   | `Leave` | Left at a talk's box's start with no list the person opened, or `/exit` sent whole on a talk: the notice of a talk left while the person's talk is open, then `Went(Home { project })`, the talk's project (`pages/talk.md`, 1, *Leaving*) |
   | `Dismiss` | Esc on a command's list: `Act::Terminal(terminal::Act::Dismiss)`, clearing the launchpad's row picked too |
-  | `Picked { row }` | on the launchpad, Up or Down from the box into its list and the list's moves, `Some(ROW)` the row they reach, the list holding the focus; Esc there, Up at its first row, Down past its last row, a key that types there, or a row no longer drawn, `None`, the focus back in the box, but words typed beginning with "/" keep the row as the object in focus (`pages/launchpad.md`, 7, *The list*) |
+  | `Picked { row }` | on the launchpad, a key from the box into its list and the list's moves, `Some(ROW)` the row they reach, the list holding the focus; Esc there, Up at its first row, Down past its last row, `/` or `n` there, or a row no longer drawn, `None`, the focus back in the box, but words typed beginning with "/" keep the row as the object in focus (`pages/keys.md`, 1 and 2) |
   | `WalkFrom { object }` | Enter or Right on a need's row of the launchpad's list: the walk, that need first (`pages/launchpad.md`, 6) |
-  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), `Own::Draft`, `Change`, `Ask` or `Tell` going to its place not yet started, the screen's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Brief` the note, `Needs` the walk, `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*); Enter or Right on a Start row of the launchpad's list makes its command's `Own` |
+  | `Tab { tab }` | on the launchpad, Tab or Shift-Tab, from its list or from its box while no list stands under it, `1` to `4` from its list, `/brief`, or Left from a chat wanting its row: the tab opened (`temper_client_tui::Tab`: `Chats`, `Needs`, `Team`, `Brief`), and from the list the focus on its first row, or in the box where it has none (`pages/keys.md`, 2) |
+  | `ClosedChats { shown }` | `c` on Chats while the list holds the focus: the closed chats shown or hidden, the pick kept but on a closed chat hidden (`pages/launchpad.md`, 4, *The closed chats*) |
+  | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), or on a chat's row of the launchpad's list `Rename` by `r` and `Close` by `d`, Delete or Backspace (`pages/keys.md`, 3), `Own::Draft`, `Change`, `Ask` or `Tell` going to its place not yet started, the screen's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Brief` the launchpad's Brief tab opened (`pages/launchpad.md`, 3), `Needs` the walk, `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*) |
   | `Back` | Left at a place not yet started's box's start with no list standing: the place ends, starting nothing, and a root its refused start left at `NewChat` goes to `Home { project }` (`pages/README.md`, 2, *Not yet started*); Left at a chat's box's start, an ended chat's among it: to the launchpad as `New` does, wanting the chat's row (`pages/launchpad.md`, 7, *Back from a chat*) |
   | `Theme { choice }` | on the theme's list, `Some(choice)` taken: the host draws in it, keeps it (`theme.md`, *The theme chosen*) and gives its notice; `None`, Esc there: the list lowered |
-  | `Open { address }` | a page opened through the opener, the whole address the view made: Enter or Right on the goal's row of the launchpad's list, a sign-off's "Review on FORGE ↗", "Open it on the web" (`pages/launchpad.md`, 4 and 6) |
+  | `Open { address }` | a page opened through the opener, the whole address the view made: Enter or Right on the goal's row of the launchpad's list, and `o` on any of its rows, the row staying picked (`pages/keys.md`, 3, *Its page on the web*); a sign-off's "Review on FORGE ↗", "Open it on the web" (`pages/launchpad.md`, 4 and 6) |
+  | `Keys { shown }` | on the launchpad, `?` from its list or its empty box, `true`: the keys screen stands in the body's place; `?` or Esc while it stands, or the launchpad left, `false` (`pages/keys.md`, 6) |
   | `Walk { object, step }` | a choice on the walk's prompt for the need `object` (`pages/launchpad.md`, 6): `Choose { words }`, `needs::Act::Choose`; `Open { address }`, the page opened as by `Open`; `Next`; each then marks the need shown |
   | `EndWalk` | Esc on the walk's prompt: the walk ends |
   | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/chat.md`, 1, *Every call shown*) |
@@ -279,7 +300,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   `WalkFrom`, `Own`, `Back`, `Open`, `Walk`, `EndWalk`, `Theme` or `Calls` marks the frame it acts on
   in a recording, and typing marks none
   (`journeys.md`, 3.3). Words typed on the launchpad but those beginning
-  with "/", and leaving it, clear the row picked.
+  with "/" clear the row picked; leaving it keeps the row for the
+  return, and `/new` clears it (`pages/launchpad.md`, 7, *Coming back*).
 - **The notice's time:** the TUI's notice (`pages/README.md`, 1, *The notice*) stands
   `limits::NOTICE`, 6 seconds, from the report that gave it, a newer
   one replacing it and its time. The host keeps its end, which

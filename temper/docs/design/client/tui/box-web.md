@@ -50,9 +50,7 @@ and `/web`'s note, with no opener):
   screen. It is the TUI's own, `Own::Web`, never the root's; its words
   "Open temper in your browser". In the commands' list and in `/help`'s
   note it comes right after `/open`, and first on the welcome, which
-  offers no `/open` (`pages/README.md`, 2, *The TUI's own commands*);
-  on the launchpad with a project it is Start's last row too
-  (`pages/launchpad.md`, 7, *Start*).
+  offers no `/open` (`pages/README.md`, 2, *The TUI's own commands*).
 - **The printed link's life:** the TUI's state holds the printed link,
   the URL of the box's latest `link` line (*The box's lines*), and
   whether it is **live**, no sign-in by it seen since its line. A `link`
@@ -79,9 +77,10 @@ and `/web`'s note, with no opener):
     printed link*);
   - *spent, or none printed yet:* the duty `open` carries the web's
     Home, as `/open` opens it with no row selected: `http://HOST:PORT`
-    and `address::print`'s `/projects/P`, P the screen's project, the
-    launchpad's or the chat's or talk's; on the welcome, with no project,
-    the web's root, `/`. A browser has signed in by the link, so the
+    and `address::print`'s `/P`, P the name `me` holds for the screen's
+    project, the launchpad's or the chat's or talk's
+    (`../web/addresses.md`, 1); on the welcome, with no project, or a
+    project `me` doesn't list, the web's root, `/`. A browser has signed in by the link, so the
     page opens signed in.
 - **The opener's end,** `Opened { opened }` (`host.md`, 1): a link or
   a Home opened draws nothing more, as `/open` draws nothing for a page

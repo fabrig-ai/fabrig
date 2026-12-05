@@ -149,7 +149,10 @@ impl Harness {
                     assert_eq!((spent, own_spent), (0, 0));
                     self.prices_reported = self.prices_reported.checked_add(1).expect("bounded fixture prices");
                 }
-                Request::Turn { turn, .. } => {
+                Request::Turn { mut turn, display, .. } => {
+                    if let Some(mut display) = display {
+                        assert!(display.exchange(&mut turn));
+                    }
                     assert_eq!(turn.version, crate::record::VERSION);
                     assert_eq!((turn.endpoint, turn.dialect), (Some(spec().endpoint), 1));
                     assert_eq!(turn.spent, 0);
@@ -552,6 +555,7 @@ fn completion(content: Box<[Block]>, stop: Stop) -> Completion {
     Completion {
         served: crate::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content,
         stop,
         usage: USAGE,

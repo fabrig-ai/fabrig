@@ -60,6 +60,7 @@ pub(crate) fn files(files: &mut temper_service::settings::Files) {
 fn provider() -> skein_fake_peers::llm::Peer {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     fixtures::scripted_provider(Box::new([Script {
+        pace: None,
         cue: b"@push".as_slice().into(),
         turns: Box::new([
             Turn {

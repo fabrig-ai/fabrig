@@ -94,14 +94,14 @@ fn the_forges_side_learns_its_party_from_its_own_me_handle() {
     let limits = fixtures::limits();
     let mut root = crate::unlinked(&limits, fixtures::SEED);
     let watch = fixtures::start(&mut root, List::with_capacity(0));
-    crate::route::forge(
+    crate::step(
         &mut root,
         &fixtures::env(&limits),
-        forge::Event::Went { address: forge::Address::Adopt { project: fixtures::PROJECT } },
+        Event::Went { place: crate::Place::Address(Address::Adopt { project: fixtures::PROJECT }) },
         &mut Queue::uncapped(),
     );
     assert!(!root.forge().form().expect("adoption page").confirmed);
-    fixtures::confirm(&mut root, watch, fixtures::PARTY, &mut Queue::uncapped());
+    fixtures::confirm_project(&mut root, watch, fixtures::PARTY, &mut Queue::uncapped());
     assert!(root.client().document(forge::me::handle()).is_some());
     assert!(root.forge().form().expect("adoption page").confirmed);
     crate::route::told(

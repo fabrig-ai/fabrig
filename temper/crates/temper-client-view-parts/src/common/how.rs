@@ -5,7 +5,6 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use skein_lib::bytes::concat;
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -15,15 +14,30 @@ use temper_client_domain::{
     },
 };
 
-pub(crate) fn head(root: &Domain, w: &Words, project: u32) -> (Box<[u8]>, Box<[u8]>) {
-    let change = w.say(Word::HowChange, &[]);
+pub(crate) struct Intro {
+    pub(crate) heading: Box<[u8]>,
+    pub(crate) lede: Box<[u8]>,
+    pub(crate) optional: bool,
+}
+
+pub(crate) fn head(root: &Domain, w: &Words, project: u32) -> Intro {
+    let name = project_name(root, w, project);
     match how::parts(&how::facts(root, project)).head {
-        Head::Reading => (w.say(Word::SettingsHowHeading, &[Hole::Name(project_name(root, w, project))]), change),
-        Head::Own => {
-            let headline = w.say(Word::HowOwn, &[]);
-            let lede = w.say(Word::HowOwnLine, &[Hole::Name(project_name(root, w, project))]);
-            (headline, concat(&[&lede, b" ", &change]))
-        }
+        Head::Reading => Intro {
+            heading: w.say(Word::SettingsHowHeading, &[Hole::Name(name)]),
+            lede: w.say(Word::HowChange, &[]),
+            optional: false,
+        },
+        Head::Own if temper_client_domain::pages::home::project_ways_step(root, project) == Some(false) => Intro {
+            heading: w.say(Word::BeginSettingsHeading, &[]),
+            lede: w.say(Word::BeginSettingsLede, &[]),
+            optional: true,
+        },
+        Head::Own => Intro {
+            heading: w.say(Word::HowOwn, &[]),
+            lede: w.say(Word::HowOwnLine, &[Hole::Name(name)]),
+            optional: false,
+        },
     }
 }
 

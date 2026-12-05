@@ -162,6 +162,7 @@ fn a_delegates_interval_open_at_the_changes_end_closes_once() {
         child: CHILD,
         kind: change::Delegate::Repair(change::Repair::Ci),
         close_at: None,
+        recipe: None,
     });
     world.event(top::Event::ChangeEnding { task: TASK, ending: top::Ending::Cancelled });
     let before = world.history(TASK);
@@ -319,6 +320,7 @@ fn a_conflicting_update_and_its_resolution_have_distinct_intervals() {
         child: CHILD,
         kind: change::Delegate::Resolve { base },
         close_at: None,
+        recipe: None,
     });
     world.restart();
     world.event(top::Event::Delegated {
@@ -326,6 +328,7 @@ fn a_conflicting_update_and_its_resolution_have_distinct_intervals() {
         child: CHILD,
         kind: change::Delegate::Resolve { base },
         close_at: None,
+        recipe: None,
     });
     world.resolve(BRANCH, b"settled both sides");
     let head = translate::commit(world.branch(BRANCH));
@@ -401,7 +404,7 @@ fn repair_and_judgement_results_record_their_own_outcomes_once() {
             world.status(BRANCH, raw::Check::Failed);
         }
         assert_eq!(step(&mut world, 70), change::Decision::Delegate(kind.clone()));
-        world.event(top::Event::Delegated { task: TASK, child: CHILD, kind, close_at: None });
+        world.event(top::Event::Delegated { task: TASK, child: CHILD, kind, close_at: None, recipe: None });
         if outcome == h::Answer::Pushed {
             world.push(BRANCH, b"repair");
             report(&mut world);
@@ -429,7 +432,13 @@ fn repair_and_judgement_results_record_their_own_outcomes_once() {
 #[test]
 fn a_lost_push_found_again_and_restarted_is_written_once_per_head() {
     let mut world = queued();
-    world.event(top::Event::Delegated { task: TASK, child: CHILD, kind: change::Delegate::Produce, close_at: None });
+    world.event(top::Event::Delegated {
+        task: TASK,
+        child: CHILD,
+        kind: change::Delegate::Produce,
+        close_at: None,
+        recipe: None,
+    });
     // The queued change already has a recorded head for the first delivery.
     let commit = translate::commit(world.branch(BRANCH));
     world.event(top::Event::Restore {
