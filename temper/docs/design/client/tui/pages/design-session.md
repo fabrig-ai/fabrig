@@ -91,7 +91,8 @@ no "drafter", as the web reads it.
   - *not drawn:* the web's tint, its note "Changed by T4 just now" and
     "Show"; the path's `docs/design/draft/`; and in the conversation a
     write's line (`chat.md`, section 1, *not drawn*).
-- **A reply's choices,** on a chat whose pane can show, as its agent
+- **A reply's choices,** on a chat whose pane can show a document, not
+  a chat in a copy for its changes alone, as its agent
   asks them: one question at a time, as numbered choices, the
   recommendation first with its reason, "Tell me something else" last:
   - *Which:* the chat's last committed agent text, with no words of the
