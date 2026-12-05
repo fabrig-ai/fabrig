@@ -21,7 +21,6 @@ owner's identity, not an order. The deployment's abort is attributed
 to that cause by reading and by those rows; its evidence is outside
 the repository, and no deployment run since landing is on record.
 
-- **Not yet:** 1.5, 1.6: skip notices before init and report specific, bounded handshake rejections. [in flight: change 35231]
 - **Not yet:** 1.1, 1.5: what the program offers is not read from
   `system/init`'s `capabilities`: `checked_init`
   (`smith-protocol-program/src/backend/stream.rs`) checks its tools and
