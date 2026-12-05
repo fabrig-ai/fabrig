@@ -2,10 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [work.md](work.md).
 
-- **Not yet:** 1, *In flight*: read, classify, draw and open live way roots [in flight: change 34535].
-- **Not yet:** 1, *Name*: identify accepted work's source chat in the hover [in flight: change 34536].
-- **Not yet:** 1, *The landing window*: select and draw the newest main landing per actual piece [in flight: change 34541].
-- **Not yet:** 1, *Opening a line*: join the writer's and review's recorded recipe names [in flight: change 34542].
 
 
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's

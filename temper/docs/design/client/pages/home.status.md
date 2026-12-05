@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [home.md](home.md).
 
-- **Not yet:** 1.1, *Work*: count and classify Work's actual live pieces, without words for old kinds [in flight: change 34535].
-- **Not yet:** 1.1, *Landed* and *Latest*: use the same actual pieces and titles as Work's recent window [in flight: change 34541].
 
 
 
