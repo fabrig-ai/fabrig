@@ -3,6 +3,9 @@
 2026-11-30. Where the tree's code lags or departs from [branches-closer.md](branches-closer.md).
 
 
+- **Not yet:** 1, *What its goal's report leaves holds it first*: `none`
+  and `nothing` are still held as work left [in flight: change 34170].
+
 - **Not yet:** 1, *Room and admission*: the relay's message room is
   `tasks.batch`. With a batch of one, both relays require two places to
   send a held answer and its delivery notice together. The change keeps

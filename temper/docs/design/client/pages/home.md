@@ -254,7 +254,7 @@
       3. *failed:* its attention is a goal ended failed.
       4. *repairing:* its attention is a change repairing before landing
           or a goal repairing for its close check (`../forge/parts.md`, 4).
-      5. *red on main:* its attention is reds owed after landing.
+      5. *red after landing:* its attention is reds owed after landing.
       6. *landing:* a goal's `closing` is `landing`; a change is in a
          landing train (on a chat card, its changes on their way); or a
          milestone has live goals and all of them are landing.
@@ -274,7 +274,7 @@
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
       | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
       | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
-      | red on main | `--gf-signal` | `--gf-signal` | tests went red on main after it landed, and were blamed on it; a repair is owed. |
+      | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
       | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, gate or review refused a change or the goal's close check refused its branch, and temper is fixing it by itself. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
@@ -284,14 +284,14 @@
       Each dot is 7 px, 7 px before its word, at `vertical-align: 1px`;
       a ring is unfilled with a 1.5 px border within that size. The tile
       itself takes a `--gf-signal-line` border and `--gf-signal` label
-      and number only while any of needs you, stuck, failed or red on
-      main has a positive count. No ages. A state at zero lingers as a
-      Tasks name does, and refusal or a missing answer makes no zeros.
+      and number only while stuck has a positive count. No ages. A state
+      at zero lingers as a Tasks name does, and refusal or a missing
+      answer makes no zeros.
       Up to six lines wide (seven do not fit at the 205 px minimum),
       three narrow. Where the positive states would overflow, reserve
-      the last line for "other N", the sum left out. Take signal states
-      first, then the largest counts, breaking ties by the fixed display
-      order; where not all signal states fit, take them in that order.
+      the last line for "other N", the sum left out. Take needs you,
+      stuck and failed first, in that order, then the largest counts,
+      breaking ties by the fixed display order.
       Draw the chosen states in display order. Lingered zeros fill only
       spare lines in display order. Mark the rows the narrow cut leaves
       out as wide-only, with its own "other N" where needed.

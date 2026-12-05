@@ -4,6 +4,9 @@
 
 
 
+- **Not yet:** 3, *A goal's report*: the page and the closer still show
+  `none` or `nothing` as work left [in flight: change 34170].
+
 - **Not yet:** 3, *What a document draws*: `chat.txt` and `drafter.txt`
   draw a flow only where a sequence says more drawn, with no example and
   no word on one path a flow or options in a table; `ask.txt`'s
