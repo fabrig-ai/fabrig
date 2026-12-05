@@ -17,6 +17,6 @@
 - **Not yet:** 1, *Goals*, *One stable list*: a delivery whose rows' parts aren't made draws every goal's fallback headline, its milestone "open" with no count or strip, and the milestone's goals as rows of their own [in flight: change 8572].
 
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
-- **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
+- **Not yet:** 1.1, *Home*: a project's page for a project `me` doesn't list opens Home by the root's rule, its address replaced, and Home and How work runs no longer say "Project N is not one of yours." or "Project N was deleted." [in flight: change 34724].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
 

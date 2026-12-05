@@ -1,8 +1,8 @@
 # welcome: status
 
-2026-12-03. Where the tree's code lags or departs from [welcome.md](welcome.md).
+2026-12-05. Where the tree's code lags or departs from [welcome.md](welcome.md).
 
-
+- **Not yet:** 1, *The offered name*: Ready offers "my-project", and a repository's name as it is, its ends trimmed, cut to 32 bytes, "my-project" when nothing fits or the name is reserved [in flight: change 34723].
 - **Not yet:** 1: two endings leave nothing under "Model none yet"
   (`temper-client-view`'s `pages/connect_model.rs`, `welcome_end`), and no
   test holds either: a sign-in `Made` or `Renewed`, not declined, with no
