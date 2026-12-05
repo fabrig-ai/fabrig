@@ -18,6 +18,9 @@ looks for.
 
 - **Not yet:** 9: the hosted walk's fake forge starts fresh on each
   Start over `[in flight: change 35728]`.
+- **Not yet:** 9: Whiteboard's two-client terminal tour walk, through
+  the pair tour's landing, a web-started step, and reset
+  `[in flight: change 35730]`.
 - **Not yet:** 9 and 10: a passing run of the pair walk in Chromium, measured and reported after landing as the browser tier runs.
 - **Not yet:**
   - 6: the playground forge's links shown as text.
