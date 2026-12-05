@@ -340,4 +340,3 @@ later work; the phone keeps its hidden byline.
   the unfinished-forge name remains `../forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `../forge/records.status.md` (Not yet).
    the App-not-installed reason remains `../forge/family.status.md`, 6.
 
-- **Not yet:** 1: the browser has a list and separate need and decision pages, not an inline card pager [in flight: change 34899].

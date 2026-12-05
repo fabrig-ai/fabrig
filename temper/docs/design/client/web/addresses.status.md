@@ -54,4 +54,3 @@ reads the rules, whose effect is rendered; that comparison is `README.md`, secti
   the empty busy main, nor reaches the wait for a main not yet drawn: `focus.rs`
   compiles for wasm32, and no browser story walks either.
 
-- **Not yet:** 1: the Needs detail codec, initial load and list/detail history [in flight: change 34896].

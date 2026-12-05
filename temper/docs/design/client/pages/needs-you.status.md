@@ -18,4 +18,3 @@
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
 
-- **Not yet:** 1, **Needs you**: the Work-style list, Answered and the need page in place of the desktop sheet and phone pager [in flight: change 34899].

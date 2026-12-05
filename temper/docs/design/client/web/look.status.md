@@ -2,7 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [look.md](look.md).
 
-- **Not yet:** 7, *The project's frame*: the Needs list and detail pages keep the ordinary frame on a phone, without the pager and its bar [in flight: change 34899].
 
 - **Not yet:** *Day and night*, *The switch*: the `night-switch-top`
   request's rendered comparison follows landing on main, owned by temper/ui
