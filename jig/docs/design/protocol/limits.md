@@ -315,6 +315,34 @@
   `../domain/people/acts.md`, 1). Whether a host's agent takes messages that
   large, and runs the engine's charters, is the fleet's to check at its
   hello, never configuration's (`../domain/engine/fleet.md`).
+- **A person's words** (`people.words`; the user's request of
+  2026-12-05: "I think the default limit should be changed to be
+  reasonably large", a 10 kB paste refused at 8,192): what one message
+  to an agent holds, so that whatever a person may type an agent takes.
+  - *Its figure:* by default the deployment's message bound,
+    `tasks.message_bytes`, as it stands once the configuration's
+    overrides are read, up to the formats' ceiling below; a
+    configuration that names `people.words` keeps its own. So
+    `standard` takes 262,144, a box from `temper-box init` 106,462, its
+    derived message bound, and fabrig's own development, whose document
+    sets the message bound and names no `people.words`
+    (`temper-engine-service-vocabulary`'s `limits/development.rs`), that
+    bound. A named figure is never above the message bound, as before:
+    the start is refused, naming both.
+  - *What it bounds,* as before: a person's opening words and a spec
+    they write, a message, a question's reply, an escalation's
+    rejection and a settings proposal's reason, each refused past it in
+    the people child's words; `Me`'s `words_bytes` gives it to clients.
+  - *The formats' ceiling,* 262,144 bytes, `standard`'s message bound:
+    every field of a stored or sent format that carries what it bounds
+    holds that many, the people store's words, core's escalation
+    rejection reason and the client wire's person texts. Each is a bound
+    widened in place, the family keeping its version and its layout a
+    new fingerprint: the engine converts the stored values as it reads
+    them, and a client of the earlier layout is refused at its hello and
+    reloads, by the plan the two layouts derive (skein's
+    `data/codec/layouts.md`, 2). The people codec's envelope (below) is
+    checked at the new ceilings with the shipped profiles' other limits.
 - **Settings' limits,** the core's (`../domain/engine/settings.md`, 8): the
   revisions held besides the newest, and the charter versions they read
   besides the newest's, each priced in the core's worst case, the tasks

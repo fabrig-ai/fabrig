@@ -192,17 +192,17 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   `said_text` holds the payload there (the first question). A message
   past one offer, about 140,062 bytes at the stock agent's endpoints,
   fits no offer.
-  A spec a person writes stops at `people.words`, 8,192, people-v14's
-  ceiling, past which the format would change, below the largest seen,
-  19 kB; `tasks.spec_bytes`, 131,072, is reached only by a payload past
-  106,464. Default: as they stand, `standard` holding 262,144 for a
-  deployment whose agent admits more. The user's to choose, with no
-  answer yet: smith's messages and host answers take a bound of their
-  own, an offer's (smith's `protocol/limits.md`, 13), so a box's results
-  reach about 140 kB while a call stays within the payload; or the
-  transcript's ceiling rises (the first question); or this default
-  stays. Past `people.words`, people-v14's ceilings
-  change in place (jig's `protocol/configuration.md`, section 8).
+  What a person writes, a spec among it, stops at `people.words`, which
+  follows the message bound, 106,462 on a box and 262,144 in `standard`
+  (jig's `protocol/limits.md`, 9, *A person's words*; the user's request
+  of 2026-12-05), past the largest spec seen, 19 kB; `tasks.spec_bytes`,
+  131,072, is reached only by a payload past 106,464. Default: as they
+  stand, `standard` holding 262,144 for a deployment whose agent admits
+  more. The user's to choose, with no answer yet: smith's messages and
+  host answers take a bound of their own, an offer's (smith's
+  `protocol/limits.md`, 13), so a box's results reach about 140 kB while
+  a call stays within the payload; or the transcript's ceiling rises
+  (the first question); or this default stays.
 
 - **A brief past the host part's room** (`stock.md`). The same request sizes a
   run's brief at 1 MB, where `standard`'s `root.brief.brief_bytes`,

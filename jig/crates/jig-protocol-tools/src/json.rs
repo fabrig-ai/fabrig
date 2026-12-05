@@ -225,6 +225,7 @@ fn field_name(key: &[u8]) -> &'static [u8] {
         b"batch",
         b"before",
         b"body",
+        b"headline",
         b"budget",
         b"change_kind",
         b"charter",

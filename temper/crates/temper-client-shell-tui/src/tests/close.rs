@@ -311,8 +311,10 @@ fn opened_task(number: u64, task: w::Task) -> (Host, u64) {
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: number } } });
     let duties = admit_watches(&mut host, duties);
     let watched = watch(&duties, &w::Subject::Task(w::SubjectTask { task: number }));
+    let activity = read_exchange(&duties, "activity");
     let duties = delivery(&mut host, watched, &w::DeliveryValue::Task(Box::new(task)));
     admit(&mut host, duties);
+    follow::read_activity(&mut host, activity, &[]);
     (host, watched)
 }
 

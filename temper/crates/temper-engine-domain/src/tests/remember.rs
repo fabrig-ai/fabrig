@@ -55,6 +55,7 @@ fn note(name: u64, text: &[u8], references: List<u64>, recalled: Option<u32>) ->
             author: notes::Author::Task { task: 0, attempt: 0 },
         },
         recalled,
+        headline: None,
         records: Box::new([]),
     }
 }

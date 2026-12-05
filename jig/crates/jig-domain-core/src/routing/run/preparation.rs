@@ -460,7 +460,7 @@ pub(crate) fn start_brief(core: &mut Core, env: &Env<Limits>, work: &mut Queue<W
         crate::routing::effect::note::wait_for_notes(core, work, task, crate::runs::preparation::NoteBrief::Operation);
         return out;
     }
-    if super::preferences::gather(core, env, work, task) || super::now::gather(core, env, work, task) {
+    if super::preferences::gather(core, env, work, task) || super::now::gather(core, work, task) {
         return out;
     }
     let context = core.preparation.context(task).expect("current preparation context");

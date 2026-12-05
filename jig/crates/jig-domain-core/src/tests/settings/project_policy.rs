@@ -129,9 +129,18 @@ fn propose(core: &mut Core, limits: &Limits, items: Box<[s::Item]>) -> Box<[Outp
     propose_as(core, limits, SIGN_IN, items)
 }
 fn propose_as(core: &mut Core, limits: &Limits, sign_in: u64, items: Box<[s::Item]>) -> Box<[Output]> {
+    propose_with_reason(core, limits, sign_in, items, b"review".as_slice().into())
+}
+fn propose_with_reason(
+    core: &mut Core,
+    limits: &Limits,
+    sign_in: u64,
+    items: Box<[s::Item]>,
+    reason: Box<[u8]>,
+) -> Box<[Output]> {
     let against = core.settings.current().newest();
     send(core, limits, {
-        let change = Box::new(s::Proposed { against, reason: b"review".as_slice().into(), items });
+        let change = Box::new(s::Proposed { against, reason, items });
         CoreEvent::Act {
             act: Box::new(ops::Act::one(
                 ops::Actor::Party { reply: ReplyTo::new(Token::new(92)), sign_in, key: [2; 16] },
@@ -385,6 +394,33 @@ fn a_proposal_of_a_project_policy_no_party_owns_both_of_is_refused_at_entrance()
         })
     );
     assert!(core.settings.proposals().is_empty());
+}
+
+#[test]
+fn a_settings_proposal_keeps_its_hundred_kb_reason() {
+    const MESSAGE_BYTES: u32 = 106_462;
+    let (mut core, mut limits) = fixture();
+    limits.tasks.message_bytes = MESSAGE_BYTES;
+    limits.people.words = MESSAGE_BYTES;
+    let value = replacement(&core);
+    let mut reason = skein_lib::bytes::zeroed(100_000);
+    reason.fill(b'r');
+    let output = propose_with_reason(&mut core, &limits, SIGN_IN, Box::new([item(value)]), reason.clone());
+    let number = proposal(&output);
+    for request in &output {
+        if let Output::Port(Request::Write(Write::Save(Record::People(people::Stored::Answer {
+            intent,
+            outcome: people::Outcome::Proposed { proposal, .. },
+            ..
+        })))) = request
+            && *proposal == number
+        {
+            let [ops::Op::Propose { reason: stored, .. }] = intent.ops.as_slice() else { panic!("kept proposal") };
+            assert_eq!(stored, &reason);
+            return;
+        }
+    }
+    panic!("proposal's answer was not kept");
 }
 
 #[test]

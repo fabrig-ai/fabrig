@@ -159,6 +159,21 @@ fn every_declared_form_projects_its_whole_form() {
         let name = core::str::from_utf8(spec.name).unwrap();
         let whole = json::parse(spec.whole()).unwrap();
         root_projection(spec.schema, &whole, name, &[]);
+        if spec.name == b"note" {
+            let declared = json::parse(spec.schema).unwrap();
+            for schema in [&declared, &whole] {
+                let headline = schema.required(b"properties").unwrap().required(b"headline").unwrap();
+                assert_eq!(headline.required(b"type").unwrap().text(b"type").unwrap().as_ref(), b"string");
+                assert_eq!(headline.required(b"maxLength").unwrap().small(b"maxLength"), Ok(80));
+                assert!(
+                    schema.required(b"required").unwrap().array(b"required").unwrap().iter().all(|member| member
+                        .text(b"required")
+                        .unwrap()
+                        .as_ref()
+                        != b"headline")
+                );
+            }
+        }
         if spec.name == b"goal" {
             let tool = super::declaration(spec, Duration::from_secs(1), false, false);
             root_projection(&tool.schema, &whole, "non-standing goal", &ROLE_START_MEMBERS);

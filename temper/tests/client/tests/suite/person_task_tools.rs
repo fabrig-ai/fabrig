@@ -268,6 +268,9 @@ fn role_configuration() -> engine::Config {
     policy.roles[0].authority.delegation.kinds.clone_from(&ceiling.delegation.kinds);
     policy.roles[0].authority.notes = Scopes::GOAL;
     policy.roles[0].authority.tools = stock_policy.roles[0].authority.tools;
+    let mut maintainer = policy.roles[0].clone();
+    maintainer.number = jig_domain_people::Role::Maintainer.number();
+    policy.roles = Box::new([policy.roles[0].clone(), maintainer]);
     config
 }
 
@@ -295,7 +298,7 @@ fn parked_role_with_timer(timer: bool) -> (Ctl, u64) {
     let run = ctl.front.assignments.last().expect("standing role assigned").clone();
     assert_eq!(run.task, task);
     let input = format!(
-        r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"now","body":"Tests are green.\nWaiting for a change, then check its tests."}}"#
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"now","headline":"Tests are green.","body":"Waiting for a change, then check its tests."}}"#
     );
     let (answer, failed) =
         temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &run, 1, b"note", input.as_bytes());
@@ -319,6 +322,27 @@ pub(super) fn parked_role() -> (Joint, u64) {
     let (ctl, task) = parked_role_ctl();
     (ctl.front, task)
 }
+/// A printed link for a second person who may talk to the owner's standing role.
+pub(super) fn role_for_maintainer(limits: temper_client_domain::Limits) -> (Joint, u64) {
+    use jig_client_kit::harness::ClientId;
+    const SUBJECT: u64 = 8;
+    let (mut ctl, task) = parked_role_ctl();
+    let maintainer = sign_in_stranger(&mut ctl);
+    assert_ne!(maintainer, fixtures::PARTY);
+    let mut front = ctl.front;
+    front.add_project_role(ClientId(0), maintainer, 1, jig_domain_people::Role::Maintainer);
+    front.offer_printed_link_as(
+        limits,
+        &role_configuration(),
+        jig_domain_people::Identity {
+            key: temper_engine_domain_forge::user_key(1, SUBJECT),
+            login: b"other".as_slice().into(),
+            name: b"Other".as_slice().into(),
+        },
+    );
+    (front, task)
+}
+
 #[test]
 fn a_person_starts_a_standing_role_that_writes_now_and_reads_it_next_run() {
     let (mut ctl, task) = parked_role_ctl();
@@ -496,7 +520,7 @@ fn role_now(ctl: &mut Ctl, run: &engine::Assignment, words: &str) {
         Some(row) => panic!("Now note: {row:?}"),
     };
     let input = format!(
-        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","body":"{words}"{revise}}}"#,
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","headline":"{words}","body":""{revise}}}"#,
         run.task
     );
     let (answer, failed) =
@@ -887,6 +911,7 @@ fn standing_ctl(budgets_on: bool) -> Ctl {
     let mut bounds = engine_limits();
     bounds.tasks.charters = 13;
     bounds.people.initial_owners = 2;
+    bounds.authority.roles = 2;
     // Start, three talks, the rule's acceptance and leaving each retain an answer.
     bounds.people.requests = 6;
     // Keep room for the talk's unread words and its proposal's decision reservation.

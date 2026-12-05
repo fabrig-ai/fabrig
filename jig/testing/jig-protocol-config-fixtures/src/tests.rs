@@ -30,6 +30,8 @@ fn small_limits_pass_the_engine_reader_checks() {
     // The reader derives two streams plus four ordinary exchanges.
     expected.clients.exchanges = 6;
     expected.core.brief_core_budgets.holdings = HOLDINGS_BYTES;
+    // With no explicit people.words override, the reader follows the message bound.
+    expected.core.people.words = 4_096;
     assert_eq!(parsed.limits, expected);
 }
 

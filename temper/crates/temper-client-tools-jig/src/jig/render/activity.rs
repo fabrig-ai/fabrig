@@ -99,7 +99,7 @@ fn owner(row: &c::ActivityLine, out: &mut Text) {
             out.number(*revision);
         }
         c::Activity::NowWritten { line, .. } => {
-            out.put(b"Wrote its Now: ");
+            out.put(b"Updated its status: ");
             out.put(line.bytes());
         }
         c::Activity::Stood { .. } | c::Activity::Kept { .. } => out.put(b"parked"),

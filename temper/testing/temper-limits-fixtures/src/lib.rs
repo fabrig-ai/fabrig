@@ -412,6 +412,8 @@ pub fn reference_over(jig: &mut jig_protocol_config::Limits, own: &mut Limits) {
     ] {
         jig_protocol_config::overrides::apply(jig, name, value).expect("reference jig figure");
     }
+    // The typed fixture bypasses override resolution, so apply its words default here.
+    jig.core.people.words = jig_protocol_config::profile::default_people_words(jig.core.tasks.message_bytes);
     for (name, value) in [
         (b"forge.change_policy.questions".as_slice(), 4_u64),
         (b"checkout.message_bytes".as_slice(), 63_740_u64),

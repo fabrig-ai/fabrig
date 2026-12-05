@@ -871,6 +871,16 @@ fn note_refused(why: &jig_domain_core_vocabulary::notes::Refusal) -> Rendered {
             );
         }
         jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted => b"revision exhausted",
+        jig_domain_core_vocabulary::notes::Refusal::Headline => {
+            return text(
+                &[
+                    b"Note refused: write the note again; for your own Now only, give headline as one line of at most ",
+                    Decimal::of(u64::from(jig_domain_core_vocabulary::tasks::NOW_HEADLINE)).as_bytes(),
+                    b" characters, with at least one non-space character; omit headline for other notes",
+                ],
+                true,
+            );
+        }
     };
     text(&[b"Note refused: ", why], true)
 }

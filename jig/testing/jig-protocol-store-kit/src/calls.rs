@@ -110,6 +110,7 @@ pub fn call_parts() -> Box<[core::CallPart]> {
         C::NoteRefused(jig_domain_notes::Refusal::Moved { revision: 7 }),
         C::NoteRefused(jig_domain_notes::Refusal::PastEnd { lines: 64 }),
         C::NoteRefused(jig_domain_notes::Refusal::PastBound { bytes: 70000, bound: 65536 }),
+        C::NoteRefused(jig_domain_notes::Refusal::Headline),
         C::Unavailable,
     ])
 }

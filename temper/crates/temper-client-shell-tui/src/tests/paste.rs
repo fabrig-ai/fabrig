@@ -1,7 +1,8 @@
 //! The paste's path from a key to the displayed box and the root's request (client/tui/pages/paste.md, 1).
 use super::*;
 
-const BOUND: usize = 8192; // The fixture's Me.words_bytes.
+const BOUND: usize = 8192; // The chat fixture's Me.words_bytes.
+const BOX_MESSAGE_BYTES: u32 = 106_462; // temper-box init's Me.words_bytes.
 const TWO: &[u8] = b"M1\nM2";
 const THREE: &[u8] = b"L1\nL2\nL3";
 const MARK_TWO: &[u8] = b"[Pasted text #1 +2 lines]";
@@ -25,7 +26,7 @@ fn type_text(host: &mut Host, words: &str) {
     }
 }
 
-fn sent(host: &mut Host, expected: &[u8]) {
+fn send(host: &mut Host) -> w::Ask {
     let duties = press(host, Key::Enter);
     let mut duties = admit(host, duties);
     if sent_ask(&duties).is_empty() {
@@ -33,9 +34,36 @@ fn sent(host: &mut Host, expected: &[u8]) {
         host.clocks(due, host.env.wall);
         duties.asked.extend(host.report(Report::Due).asked);
     }
-    let asks = sent_ask(&duties);
-    let [(_, w::Ask::Message(message))] = asks.as_slice() else { panic!("one chat message: {asks:?}") };
+    let mut asks = sent_ask(&duties);
+    assert_eq!(asks.len(), 1, "one composer request: {asks:?}");
+    asks.pop().unwrap().1
+}
+
+fn sent(host: &mut Host, expected: &[u8]) {
+    let w::Ask::Message(message) = send(host) else { panic!("one chat message") };
     assert_eq!(message.words.as_ref(), expected);
+}
+
+#[test]
+fn a_hundred_kb_paste_into_a_talk_is_sent_and_drawn_whole() {
+    let mut host = talk::talk_host_with_words(BOX_MESSAGE_BYTES);
+    let line = vec![b'x'; 100_000];
+    paste(&mut host, &line);
+    assert_eq!(host.words(), b"[Pasted text #1 +1 line]");
+    assert!(text(&mut host).contains("[Pasted text #1 +1 line]"));
+    let w::Ask::Talk(talk) = send(&mut host) else { panic!("one talk message") };
+    assert_eq!(talk.words.as_ref(), line);
+    host.frame();
+    assert!(host.tree().nodes().iter().any(|node| node.text.iter().any(|run| run.text.as_ref() == line.as_slice())));
+}
+
+#[test]
+fn a_talk_refuses_a_paste_past_the_box_message_bound() {
+    let mut host = talk::talk_host_with_words(BOX_MESSAGE_BYTES);
+    let past = vec![b'x'; usize::try_from(BOX_MESSAGE_BYTES).unwrap() + 3200];
+    paste(&mut host, &past);
+    assert_eq!(host.words(), b"");
+    assert!(text(&mut host).contains("Not pasted: that's 3,200 characters over what one message holds."));
 }
 
 #[test]

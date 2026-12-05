@@ -250,6 +250,7 @@ pub fn render(tree: &Tree, theme: &crate::Theme, size: Size, focus: &mut Focus, 
     let size = frame.size();
     if size.rows == 0 || size.columns == 0 {
         focus.scroll = 0;
+        focus.anchor = None;
         frame.set_scroll(0);
         return;
     }
@@ -332,13 +333,16 @@ fn lay_body(
     frame: &mut Frame,
 ) {
     let mut measured = Canvas::new(columns, theme.base, Viewport::measure(), tree.len());
+    let continues = body_logs(tree, info, focus);
+    if !focus.follow && view.height != 0 {
+        measured.measure_items();
+    }
     if view.height != 0 && pin::has_candidate(info) {
         measured.measure_pins(tree.len());
     }
     walk(tree, info, None, theme, focus, &mut measured, frame);
     let last = measured.rows().saturating_sub(u32::from(view.height.max(1)));
-    let continues = body_logs(tree, info, focus);
-    let start = if focus.follow { last } else { focus.scroll.min(last) };
+    let start = if focus.follow { last } else { measured.anchored_row(focus).unwrap_or(focus.scroll).min(last) };
     view.first = keep_focus(start, view.height, measured.focus_rows());
     let following_end = view.first == last && !continues && measured.rows() > u32::from(view.height);
     if following_end {
@@ -357,6 +361,7 @@ fn lay_body(
         }
     }
     focus.scroll = view.first;
+    focus.anchor = if focus.follow || view.height == 0 { None } else { measured.anchor_at(view.first) };
     frame.set_scroll(focus.scroll);
     let mut canvas = Canvas::new(columns, theme.base, view, tree.len());
     walk(tree, info, None, theme, focus, &mut canvas, frame);
@@ -459,6 +464,7 @@ fn reserve(band: &mut Band, left: &mut u16) {
 #[derive(Debug)]
 struct Parent {
     pin: Option<u32>,
+    item: Option<canvas::ItemStart>,
     end: u32,
     indent: u16,
     next: Option<u64>,
@@ -501,6 +507,7 @@ fn walk(
             if let Some(region) = parent.region {
                 out.leave_region(region, frame);
             }
+            out.end_item(parent.item);
         }
         let n = tree.get(at).expect("preorder node exists");
         let data = *info.get(at).expect("node information exists");
@@ -536,6 +543,7 @@ fn walk(
             skip = until;
             continue;
         }
+        let item = out.start_item(n.key);
         let mut region = data.look;
         if let Some(look) = region {
             let look = match look.place {
@@ -559,6 +567,7 @@ fn walk(
             if look.arrange == Arrange::Spread {
                 spread(tree, at, info, theme, focus, out, frame);
                 out.leave_region(look, frame);
+                out.end_item(item);
                 skip = until;
                 continue;
             }
@@ -607,6 +616,7 @@ fn walk(
                 parents
                     .push(Parent {
                         pin: data.pin,
+                        item,
                         end: until,
                         indent,
                         next,
@@ -630,6 +640,7 @@ fn walk(
                 if let Some(look) = region.take() {
                     out.leave_region(look, frame);
                 }
+                out.end_item(item);
                 skip = until;
             }
         }
@@ -642,6 +653,7 @@ fn walk(
         if let Some(region) = parent.region {
             out.leave_region(region, frame);
         }
+        out.end_item(parent.item);
     }
     out.finish(frame);
 }
@@ -1317,6 +1329,7 @@ fn first_child_line(
                 parents
                     .push(Parent {
                         pin: None,
+                        item: None,
                         end: child.saturating_add(n.size),
                         indent,
                         next,

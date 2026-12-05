@@ -731,7 +731,7 @@ fn range_write_with(
     recalled: u32,
     range: crate::LineRange,
 ) -> Box<[Request]> {
-    let asked = h.step(Event::WriteLines { owner: Token::new(51), entry: updated, recalled, range });
+    let asked = h.step(Event::WriteLines { first_line: None, owner: Token::new(51), entry: updated, recalled, range });
     let [Request::Load { owner, range: Range::Entry { name: 20 } }] = &*asked else {
         panic!("range entry lookup: {asked:?}")
     };
@@ -894,6 +894,7 @@ fn a_body_past_its_bound_says_so_in_either_form() {
         let updated = range_new(&[b'x'; 33]);
         let event = if range {
             Event::WriteLines {
+                first_line: None,
                 owner: Token::new(51),
                 entry: updated,
                 recalled: 1,
@@ -993,6 +994,7 @@ fn a_partys_line_and_body_are_bounded_for_every_writer() {
         }
         let mut h = Harness::with_limits(limits);
         let got = h.step(Event::WriteLines {
+            first_line: None,
             owner: Token::new(51),
             entry,
             recalled: 1,

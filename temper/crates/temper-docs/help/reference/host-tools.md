@@ -380,14 +380,15 @@ Offered where the run's charter names the decide family and its authority holds 
 
 ## note
 
-Write or revise a note, whole or by lines; read_docs host-tools.
+Write or revise a note; headline required only for your Now (one line, at most 80 characters).
 
 A write.
 Offered where the run's charter names the note family and its authority holds it.
 
 - `scope`: object; required. {kind}: deployment; project:+project; goal:+project,goal; resources:+project,connector,pattern.
 - `description`: text; required. What a search reads.
-- `body`: text; required. New text or range replacement.
+- `headline`: text. Your Now only (required): status in one line of at most 80 characters.
+- `body`: text; required. New text or range replacement; for a Now, the rest after its headline.
 - `records`: array. Words recorded once written: message numbers.
 - `references`: array. Task numbers.
 - `name`: integer >=1. Revise: name; omit: new.

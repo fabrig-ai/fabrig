@@ -5,7 +5,7 @@ use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
 use skein_lib::{Duration, Env, List, Queue, Secret, Set, Time, Token, Wall};
 use skein_ui::Patch;
-use skein_ui_screen::{Cell, Focus, Frame, Rgb, Size, Theme};
+use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
     self as root, Address, Event, Place,
@@ -186,7 +186,7 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
-    behind_keys: Option<(u32, bool)>,
+    behind_keys: Option<(u32, bool, Option<Anchor>)>,
     deleted: Box<[u8]>,
     frame: Frame,
     #[cfg(test)]
@@ -665,12 +665,13 @@ impl Host {
         self.patches.clear();
         let keys_are_shown = self.view.keys_shown();
         if keys_are_shown && !keys_were_shown {
-            self.behind_keys = Some((self.focus.scroll, self.focus.follow));
+            self.behind_keys = Some((self.focus.scroll, self.focus.follow, self.focus.anchor.take()));
             self.focus.scroll = 0;
             self.focus.follow = false;
-        } else if !keys_are_shown && let Some((scroll, follow)) = self.behind_keys.take() {
+        } else if !keys_are_shown && let Some((scroll, follow, anchor)) = self.behind_keys.take() {
             self.focus.scroll = scroll;
             self.focus.follow = follow;
+            self.focus.anchor = anchor;
         }
         #[cfg(test)]
         {
@@ -2180,7 +2181,9 @@ impl Host {
         self.laid_for.clear();
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            let conversation = self.root.pages().chat().map(|chat| chat.document);
+            // The head and box can stand before the transcript has an end to follow.
+            let conversation =
+                self.root.pages().chat().and_then(|chat| (!chat.opening_history()).then_some(chat.document));
             let changed = conversation != self.conversation;
             if changed {
                 // End requests count from zero in each conversation.
@@ -2191,6 +2194,7 @@ impl Host {
                 self.focus.follow = conversation.is_some() && !draft;
                 if changed || draft {
                     self.focus.scroll = 0;
+                    self.focus.anchor = None;
                 }
                 self.draft_shown = draft;
             }

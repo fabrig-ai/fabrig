@@ -1140,7 +1140,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
         (
             9,
             13,
-            settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its Now")),
+            settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its status")),
         ),
         (9, 14, settings::Value::CharterWords(bytes::copy_of(b"Routes what comes in to its area's owner, and triages what fits no area."))),
         (

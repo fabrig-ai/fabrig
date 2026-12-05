@@ -1536,6 +1536,7 @@ fn step_with_approvals(
             pages.team.me_changed(&pages.address, client);
             if let Some(chat) = &mut pages.chat {
                 chat.me_changed(client, out);
+                chat.see(client, &mut pages.serial, out);
             }
         }
         Event::Link { link: changed } => {
@@ -3161,13 +3162,15 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
         return task_told(task, &mut pages.inbox, env, client, told, out);
     }
     if let Some(chat) = &mut pages.chat {
-        let moved = match &told {
-            Told::Answered { outcome, .. } => seen_answered(outcome),
-            Told::Changed { .. } | Told::Text { .. } | Told::Page { .. } => true,
+        let check_seen = match &told {
+            Told::Answered { key, .. } => chat.pending.as_slice().contains(&(*key, chat::Sending::Seen)),
+            Told::Changed { handle } => *handle == chat.document,
+            Told::Page { handle, .. } => *handle == chat.document || *handle == chat.activity,
             Told::Link { .. }
             | Told::Pending { .. }
             | Told::Kept { .. }
             | Told::Dropped { .. }
+            | Told::Text { .. }
             | Told::Ended { .. } => false,
         };
         if let Some(inbox) = &pages.inbox {
@@ -3198,8 +3201,8 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
             chat.restarting = false;
         }
         // Pages owns the shared key sequence, including automatic conversation reads.
-        if moved {
-            chat.see(&mut pages.serial, out);
+        if check_seen {
+            chat.see(client, &mut pages.serial, out);
         }
         return true;
     }

@@ -339,6 +339,7 @@ pub fn engine(limits: &mut Limits, sources: Sources) -> Result<(), jig_protocol_
         .ok_or(failure(b"core.resume_bytes", b"cannot derive from the agent's largest turn (T)"))?;
     limits.core.tasks.message_bytes = message(sources.payload)
         .ok_or(failure(b"tasks.message_bytes", b"cannot derive from the agent's tool payload (P)"))?;
+    limits.core.people.words = jig_protocol_config::profile::default_people_words(limits.core.tasks.message_bytes);
     limits.core.tasks.result_bytes = message(sources.payload)
         .ok_or(failure(b"tasks.result_bytes", b"cannot derive from the agent's tool payload (P)"))?;
     limits.core.tasks.inbox_bytes = inbox(sources.payload, sources.inbox)

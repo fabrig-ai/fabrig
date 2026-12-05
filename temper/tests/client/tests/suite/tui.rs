@@ -363,6 +363,79 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     assert!(!shown.contains("talking with Owns the tests"), "back to the launchpad: {shown}");
 }
 
+#[test]
+fn reopening_an_idle_role_talk_does_not_repeat_seen_or_documents() {
+    use jig_client_protocol_wire::{self as wire, Record as _};
+    const REPLY: &str = "The focused suite passed.";
+    const IDLE: Duration = Duration::from_secs(8);
+    let (front, task) =
+        super::person_task_tools::role_for_maintainer(temper_client_shell_tui::limits::tui().native.client);
+    let mut world: World<Temper, Joint> =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    world.randomness(0, 0, 0);
+    let mut tui = Tui::start(&mut world, TUI, None);
+    tui.press(&mut world, vec![Key::Paste(front::printed_link()), Key::Enter]);
+    tui.run(&mut world, LAUNCHPAD_WAIT);
+    choose_idle_role(&mut tui, &mut world);
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    let before = world.front().assignments.len();
+    tui.type_words(&mut world, "What passed?");
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    assert_eq!(world.front().assignments.len(), before + 1, "{}", tui.text());
+    let role = world.front().engine.task(task).expect("standing role");
+    assert_ne!(role.talk().expect("maintainer's talk").party, fixtures::PARTY);
+    super::person_task_tools::scripted_talk_reply(world.front(), task, REPLY.as_bytes());
+    tui.run(&mut world, fixtures::WITHIN);
+    let role = world.front().engine.task(task).expect("standing role");
+    assert_eq!(role.last_reply(), 1, "{}", tui.text());
+    assert!(matches!(role.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle)));
+
+    // Close the first stream without leaving the talk at the engine.
+    let now = world.now();
+    world.front().carry(TUI, now, jig_client::Request::CloseStream);
+    let mut tui = Tui::start(&mut world, SECOND_TUI, tui.credential().cloned());
+    tui.run(&mut world, LAUNCHPAD_WAIT);
+    choose_idle_role(&mut tui, &mut world);
+    tui.traffic = Some(temper_client_world::tui::Traffic::default());
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    assert!(tui.text().contains(REPLY), "{}", tui.text());
+    let opened = tui.traffic.take().expect("observed traffic while opening");
+    let limits = temper_client_shell_tui::limits::tui().native.client.client.domain;
+    let link = jig_client_protocol_link::Limits::new(limits, limits.requests.requests).expect("link limits");
+    let task_documents = opened.documents.iter().filter_map(|delivery| {
+        if delivery.document.owner != wire::Owner::Jig {
+            return None;
+        }
+        let wire::DeliveryValue::Task(document) =
+            wire::DeliveryValue::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&delivery.document.record))
+                .expect("jig document")
+        else {
+            return None;
+        };
+        let task = jig_client_protocol_link::translate::documents::task(*document, &link).expect("task document");
+        Some(task.chip.task)
+    });
+    assert_eq!(task_documents.collect::<Vec<_>>(), [task], "one task document on opening the talk");
+
+    tui.traffic = Some(temper_client_world::tui::Traffic::default());
+    tui.run(&mut world, IDLE);
+    let idle = tui.traffic.take().expect("observed traffic while idle");
+    assert_eq!(
+        (opened.seen.len(), idle.requests, idle.documents.len()),
+        (0, 0, 0),
+        "opening Seen, idle requests, idle documents for another person's role",
+    );
+}
+
+fn choose_idle_role(tui: &mut Tui, world: &mut World<Temper, Joint>) {
+    tui.type_words(world, "/talk");
+    tui.press(world, vec![Key::Enter]);
+    assert!(tui.text().contains("Owns the tests"), "{}", tui.text());
+}
+
 fn assert_said_before_answer(tui: &mut Tui, question: &str, answer: &str) {
     let text = tui.text();
     let said = text.lines().position(|line| line.trim() == format!("❯ {question}"));
