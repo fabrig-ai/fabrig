@@ -51,7 +51,7 @@ impl Census<'_> {
     }
 
     fn piece_title(&self, task: u64) -> Option<Box<[u8]>> {
-        let (_, parent) = self.tasks.in_piece(task)?;
+        let parent = self.tasks.in_piece(task)?;
         facts::named_piece(parent)
     }
 

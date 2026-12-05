@@ -154,6 +154,23 @@ fn change(number: u64, name: &[u8]) -> c::TaskLine {
     line
 }
 
+fn way_recipes() -> c::WorkRecipes {
+    c::WorkRecipes {
+        name: b"audit".as_slice().into(),
+        shown: b"audit".as_slice().into(),
+        source: b".temper/work.toml".as_slice().into(),
+        revision: 1,
+    }
+}
+
+fn way(number: u64, title: &[u8]) -> c::TaskLine {
+    let mut line = row(number, title, b"auditor", running());
+    line.work = number;
+    line.flags.conversation = false;
+    line.recipes = Some(way_recipes());
+    line
+}
+
 fn running() -> c::ChipPhase {
     c::ChipPhase::Active(c::RunStage::Running { attempt: 1 })
 }
@@ -201,9 +218,16 @@ fn tasks_agent_row_keeps_specific_observations_without_repeating_its_phase_title
     const TITLE: &[u8] = b"Check release";
     let (mut w, me) = World::with_me();
     f::set_budgets(&mut w.root, me, c::Budgets::On);
-    let (list, _) = handles(&w.go(tasks_address(None)));
-    let change = change(12, TITLE);
+    let mut address = tasks_address(None);
+    let Address::Tasks { view, .. } = &mut address else { panic!("Tasks list") };
+    view.kinds = Box::new([b"implementer".as_slice().into()]);
+    let (list, _) = handles(&w.go(address));
+    let mut audit = way(10, TITLE);
+    let mut change = change(12, b"Update release files");
+    change.work = audit.chip.task;
+    change.requester = c::Requester::Task(audit.chip.task);
     let mut agent = row(19, TITLE, b"implementer", running());
+    agent.work = audit.chip.task;
     agent.requester = c::Requester::Task(change.chip.task);
     agent.budget.numbers.spent = 71;
     let mut view = f::view_of(f::browser_words());
@@ -224,11 +248,17 @@ fn tasks_agent_row_keeps_specific_observations_without_repeating_its_phase_title
             }),
             None => None,
         };
-        w.window(list, &[change.clone(), agent.clone()]);
-        assert_eq!(w.root.pages().tasks().unwrap().in_piece(19).unwrap().1.task, 12);
+        w.window(list, &[audit.clone(), change.clone(), agent.clone()]);
+        assert_eq!(w.root.pages().tasks().unwrap().in_piece(19).unwrap().task, 10);
         let text = row_text(w.shown(&mut view), TITLE);
         assert_eq!(text.as_ref(), skein_lib::bytes::concat(&[b"implementer", TITLE, why, b"running40 s"]).as_ref());
     }
+    audit.chip.title = f::goal::text(b"Audit the release");
+    w.window(list, &[audit, change, agent]);
+    assert_eq!(
+        row_text(w.shown(&mut view), TITLE).as_ref(),
+        "implementerCheck releaseread_file · in Audit the releaserunning40 s".as_bytes()
+    );
 }
 
 #[test]
@@ -257,7 +287,7 @@ fn tasks_close_job_uses_its_goal_through_the_change_requester() {
     goal.chip.title = f::goal::text(GOAL_TITLE);
     goal.label = goal_label;
     w.answer(read, c::ReadResult::Value(c::ReadValue::Task(Box::new(goal))));
-    assert_eq!(w.root.pages().tasks().unwrap().in_piece(19).unwrap().1.task, 12);
+    assert!(w.root.pages().tasks().unwrap().in_piece(19).is_none(), "legacy job titles are not In roots");
     assert_eq!(row_text(w.shown(&mut view), GOAL_TITLE).as_ref(), b"jobShip the releasecloserunning40 s");
 }
 
@@ -715,7 +745,7 @@ fn tasks_detail_does_not_repeat_its_heading_in_facts() {
     let mut w = World::new();
     let opened = w.go(tasks_address(Some(19)));
     let (list, _) = handles(&opened);
-    w.window(list, &[change(PIECE, HEADING)]);
+    w.window(list, &[way(PIECE, HEADING)]);
     let mut task = document(false);
     task.requester = c::Requester::Task(PIECE);
     w.deliver(detail_watch(&opened), c::Delivery::Task(Box::new(task)));
@@ -752,15 +782,20 @@ fn tasks_direct_ended_detail_resolves_its_requester_chain() {
     }
     let immediate = immediate.expect("keyed requester read independent of the census delivery");
     let mut requester = document(false);
-    requester.chip = row(REQUESTER, REQUESTER_TITLE, b"alpha", running()).chip;
+    requester.chip = change(REQUESTER, REQUESTER_TITLE).chip;
     requester.requester = c::Requester::Task(PIECE);
+    requester.work = PIECE;
     let out = w.reply(immediate, c::ReadResult::Value(c::ReadValue::Task(Box::new(requester))));
     let parent = take_read(&out, &c::Read::Task { task: PIECE });
     let mut piece = document(false);
-    piece.chip = change(PIECE, PIECE_TITLE).chip;
+    piece.chip = row(PIECE, PIECE_TITLE, b"auditor", running()).chip;
+    piece.flags.conversation = false;
+    piece.work = PIECE;
+    piece.recipes = Some(way_recipes());
     w.answer(parent, c::ReadResult::Value(c::ReadValue::Task(Box::new(piece))));
     let browser = f::browser_page_view(&w.root);
     let tree = browser.tree();
+    assert!(f::find(tree, Role::Text, b"In").is_some());
     assert!(contains(tree, PIECE_TITLE));
     assert!(contains(tree, "Task 15 · Plan the release".as_bytes()));
     let terminal = terminal_text(&f::page_view(&w.root));
