@@ -751,6 +751,7 @@ fn check_startup_commands(
         Some(b"Enter sends".as_slice()),
         Some(b"Tab completes a command"),
         root.pages().project().is_some().then_some(b"? shows the keys"),
+        root.pages().project().is_some().then_some(b"5 opens Config, your preferences"),
         Some(b"PgUp and PgDn read back"),
         Some(b"Esc closes a list"),
         Some(if front { b"Ctrl+C closes temper and stops the box" } else { b"Ctrl+C closes temper" }),
