@@ -1,9 +1,12 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
-use super::{Pages, Request, Root, Routing, all_home::ACROSS, chats, home, inbox, needs, needs::Need, team};
+use super::{
+    Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, needs, needs::Need, project_ways,
+    team, work,
+};
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Key, Latest, Outcome, Told, Watchable, contract as c, shapes};
-use skein_lib::{Env, List, Queue, Wall};
+use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, contract as c, shapes};
+use skein_lib::{Env, List, Queue, Time, Wall};
 
 /// The launchpad's page reads while another page stands. The foreground owns
 /// its own Home, inbox, composer and team slots.
@@ -103,7 +106,7 @@ impl Kept {
             chats.configure(me, Some(kept.project), &env.limits, out);
             chats.reconcile(client);
         }
-        if client.link().state == jig_client::Link::Live
+        if client.link().state == Link::Live
             && let Some(me) = me
         {
             kept.team.configure(
@@ -132,6 +135,11 @@ impl Kept {
         {
             return false;
         }
+        if let Some(brief) = &mut kept.home.brief
+            && brief.told(told, client, env, &mut pages.next, out)
+        {
+            return true;
+        }
         if kept.home.told(told, client, env.limits.forge, env.now, out)
             || kept.team.told(env, client, told, out)
             || super::receive_project_needs(&mut kept.needs, &mut kept.inbox, &mut pages.next, client, told, out)
@@ -153,25 +161,29 @@ impl Kept {
         false
     }
 
-    pub(super) fn fire(
-        &mut self,
-        now: skein_lib::Time,
-        link: jig_client::Link,
-        next: &mut u64,
-        out: &mut Queue<Request>,
-    ) {
+    pub(super) fn fire_brief(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+        if let Some(brief) = &mut self.home.brief {
+            brief.fire(now, link, next, out);
+        }
+    }
+
+    pub(super) fn fire(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
         self.team.fire(now, out);
         if let Some(chats) = &mut self.chats {
             chats.live_list.fire(now, link, next, out);
         }
     }
 
-    pub(super) fn next_deadline(&self) -> Option<skein_lib::Time> {
+    pub(super) fn next_deadline(&self) -> Option<Time> {
+        let brief = match &self.home.brief {
+            Some(brief) => brief.next_deadline(),
+            None => None,
+        };
         let chats = match &self.chats {
             Some(chats) => chats.live_list.next_deadline(),
             None => None,
         };
-        super::activity::earliest(self.team.next_deadline(), chats)
+        super::activity::earliest(self.team.next_deadline(), super::activity::earliest(brief, chats))
     }
 }
 
@@ -440,67 +452,102 @@ fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
 #[derive(Debug)]
 pub struct Brief {
     pub(super) shown: bool,
-    goals: Handle,
-    query: Option<c::TaskQuery>,
+    work: Option<Box<WorkReads>>,
 }
+
+#[derive(Debug)]
+struct WorkReads {
+    roots: work::roots::Roots,
+    ways: project_ways::ProjectWays,
+    changes: changes::Changes,
+}
+
 impl Brief {
-    pub(super) fn new(next: &mut u64) -> Self {
-        let goals = Handle { asker: Owner::Pages.asker(), number: *next };
-        *next = next.checked_add(1).expect("page handles fit");
-        Self { shown: true, goals, query: None }
+    pub(super) const fn new() -> Self {
+        Self { shown: true, work: None }
     }
+
+    /// The live line of a piece on Brief's complete root list.
     #[must_use]
-    pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        let document = client.document(self.goals)?;
-        if document.state == jig_client::State::Ended || document.too_large.is_some() {
-            return None;
+    pub fn line(&self, client: &Client, task: u64) -> Option<&c::TaskLine> {
+        let roots = &self.work.as_ref()?.roots;
+        for row in roots.lines(client) {
+            if row.chip.task == task {
+                return roots.is_root(row).then_some(row);
+            }
         }
-        match document.latest {
-            Some(Latest::Jig(c::Delivery::Tasks(tasks))) => Some(tasks),
-            Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
-        }
+        None
     }
+
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
-        client.document(self.goals)?.too_large
+        let reads = self.work.as_ref()?;
+        reads.roots.too_large(client).or(reads.ways.too_large(client)).or(reads.changes.too_large(client))
     }
-    pub(super) fn configure(&mut self, project: u32, me: &c::Me, limits: &Limits, out: &mut Queue<Request>) {
-        let query = match shapes::template(me, project, shapes::GOAL) {
-            Some(template) => Some(c::TaskQuery {
-                parts: List::with_capacity(0),
-                project: Some(project),
-                requester: Some(c::Requester::Person(me.party.number)),
-                root: None,
-                parent: None,
-                label: Some(template.label),
-                phase: None,
-                executor: None,
-                tracked: Some(true),
-                work_roots: false,
-                order: c::QueryOrder::Activity,
-            }),
-            None => None,
-        };
-        if self.query == query {
-            return;
-        }
-        self.leave(out);
-        self.query.clone_from(&query);
-        if let Some(query) = query {
-            out.push(Request::Client(jig_client::Event::Watch {
-                handle: self.goals,
-                subject: Watchable::Jig(c::Subject::Tasks { query, window: limits.client.domain.rows }),
-            }));
+
+    pub(super) fn configure(
+        &mut self,
+        project: u32,
+        _me: &c::Me,
+        next: &mut u64,
+        limits: &Limits,
+        out: &mut Queue<Request>,
+    ) {
+        if self.work.is_none() {
+            let roots = work::roots::Roots::open(project, limits, next, out);
+            let ways = project_ways::ProjectWays::new(project, next, limits.forge, out);
+            let mut changes = changes::Changes::new(project);
+            changes.configure(next, limits.forge, out);
+            self.work = Some(Box::new(WorkReads { roots, ways, changes }));
         }
     }
-    pub(super) fn owns(&self, handle: Handle) -> bool {
-        self.goals == handle
+
+    pub(super) fn told(
+        &mut self,
+        told: &Told,
+        client: &Client,
+        env: &Env<Limits>,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) -> bool {
+        let Some(reads) = &mut self.work else { return false };
+        if reads.roots.told(client, told, out) || reads.roots.list.page(told, env, next, out) {
+            reads.roots.retain_parts();
+            return true;
+        }
+        reads.ways.told(told, client, env.limits.forge, out) || reads.changes.told(told, client, env.limits.forge, out)
     }
-    pub(super) fn leave(&self, out: &mut Queue<Request>) {
-        if self.query.is_some() {
-            out.push(Request::Client(jig_client::Event::Unwatch { handle: self.goals }));
+
+    pub(super) fn fire(&mut self, now: Time, link: Link, next: &mut u64, out: &mut Queue<Request>) {
+        if let Some(reads) = &mut self.work {
+            reads.roots.list.fire(now, link, next, out);
         }
     }
+
+    pub(super) fn next_deadline(&self) -> Option<Time> {
+        self.work.as_ref()?.roots.list.next_deadline()
+    }
+
+    pub(super) fn leave(self, out: &mut Queue<Request>) {
+        if let Some(mut reads) = self.work {
+            reads.roots.leave(out);
+            reads.ways.leave(out);
+            reads.changes.leave(out);
+        }
+    }
+}
+
+/// The person's pieces in flight on the project's launchpad, in Work's order.
+#[must_use]
+pub fn work(root: &dyn Root, project: u32) -> Option<List<work::Piece>> {
+    let pages = root.pages();
+    if pages.project() != Some(project) {
+        return None;
+    }
+    let person = pages.me(root.client())?.party.number;
+    let reads = pages.launchpad_brief()?.work.as_ref()?;
+    let flight = work::roots::project_flight(root, project, &reads.roots, &reads.ways, &reads.changes, Some(person))?;
+    Some(flight.pieces)
 }
 
 /// Open Brief's reads once and change whether the tab is visible.
@@ -521,7 +568,7 @@ pub fn brief(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool,
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
     }
-    home.brief = Some(Brief::new(&mut pages.next));
+    home.brief = Some(Brief::new());
     if let Some(me) = me {
         home.configure(me, &mut pages.next, &env.limits, out);
     }

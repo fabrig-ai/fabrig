@@ -1,4 +1,4 @@
-//! Chats' and goals' rows (temper/docs/design/client/tui/pages/launchpad.md, 3–4).
+//! Chats' and work's rows (temper/docs/design/client/tui/pages/launchpad.md, 3–4).
 use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, refused_lines, span};
 use crate::{
     Row, Tab, Tui, look,
@@ -10,10 +10,13 @@ use core::cmp::Reverse;
 use jig_client::contract as c;
 use skein_lib::{
     List, Wall,
-    bytes::{concat, copy_of},
+    bytes::{concat, is_utf8, utf8_replaced},
 };
 use skein_ui::{Builder, Role, Style, phrases::Hole};
-use temper_client_domain::{Domain, pages::chats};
+use temper_client_domain::{
+    Domain,
+    pages::{chats, work},
+};
 use temper_client_view_parts::shared::{self, ChatState};
 use temper_client_view_words::words::TimeForm;
 
@@ -21,6 +24,7 @@ use temper_client_view_words::words::TimeForm;
 pub(crate) struct Activity {
     pub row: Row,
     pub title: Box<[u8]>,
+    pub tag: Option<Tag>,
     pub state: Box<[u8]>,
     pub paint: Style,
     pub delegates: Box<[u8]>,
@@ -29,8 +33,14 @@ pub(crate) struct Activity {
     pub closable: bool,
 }
 
+#[derive(Debug)]
+pub(crate) struct Tag {
+    pub words: Box<[u8]>,
+    pub paint: Style,
+}
+
 #[expect(clippy::disallowed_methods, reason = "sort borrowed bounded rows without changing either read or its order")]
-pub(super) fn newest(rows: &List<c::TaskLine>) -> Box<[&c::TaskLine]> {
+fn newest(rows: &List<c::TaskLine>) -> Box<[&c::TaskLine]> {
     let mut ordered = List::with_capacity(rows.len());
     for row in rows {
         ordered.push(row).expect("source rows counted");
@@ -67,7 +77,7 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
                 continue;
             }
             let task = row.chip.task;
-            let mut entry = read(row, Row::Chat { task }, false, me, words, part.wall);
+            let mut entry = chat(row, task, false, me, words, part.wall);
             entry.closable = pages.closable_chat(client, task).is_some();
             part.entries.push(Entry::Activity(entry)).expect("launchpad open chats");
         }
@@ -85,7 +95,7 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
             if row.project != project {
                 continue;
             }
-            let entry = read(row, Row::Chat { task: row.chip.task }, true, me, words, part.wall);
+            let entry = chat(row, row.chip.task, true, me, words, part.wall);
             part.entries.push(Entry::Activity(entry)).expect("launchpad closed chats");
         }
     }
@@ -107,7 +117,44 @@ fn open(row: &c::TaskLine, project: u32, tui: &Tui) -> bool {
     row.project == project && row.ended_at.is_none() && !chats::ended(&row.chip) && !tui.closed_chat(row.chip.task)
 }
 
-pub(super) fn read(line: &c::TaskLine, row: Row, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
+fn chat(line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, wall: Wall) -> Activity {
+    read(line, Row::Chat { task }, shared::chat_row_title(&line.chip), closed, me, words, wall)
+}
+
+pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
+    let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, false, me, words, wall);
+    let way = if is_utf8(&piece.way) { piece.way } else { utf8_replaced(&piece.way) };
+    entry.tag = Some(Tag { words: way, paint: tag_paint(piece.place) });
+    if line.delegates_total > 0 {
+        entry.delegates = words.say(
+            Word::DirectTasks,
+            &[Hole::Number(u64::from(line.delegates_done)), Hole::Number(u64::from(line.delegates_total))],
+        );
+    }
+    entry
+}
+
+const fn tag_paint(place: u32) -> Style {
+    match place {
+        1 => look::WAY_1,
+        2 => look::WAY_2,
+        3 => look::WAY_3,
+        4 => look::WAY_4,
+        5 => look::WAY_5,
+        6 => look::WAY_6,
+        _ => look::HINT,
+    }
+}
+
+fn read(
+    line: &c::TaskLine,
+    row: Row,
+    title: Box<[u8]>,
+    closed: bool,
+    me: &c::Me,
+    words: &Words,
+    wall: Wall,
+) -> Activity {
     let (at, mut tick) = words.view().time(TimeForm::Dated, line.last_activity, wall);
     let (state, paint) = if closed {
         (Box::default(), look::CHAT_CLOSED)
@@ -122,43 +169,37 @@ pub(super) fn read(line: &c::TaskLine, row: Row, closed: bool, me: &c::Me, words
             ChatState::Idle => (words, look::CHAT_IDLE),
         }
     };
-    let (title, delegates) = match row {
-        Row::Goal { .. } => {
-            let delegates = if line.delegates_total == 0 {
-                Box::default()
-            } else {
-                words.say(
-                    Word::GoalTasks,
-                    &[Hole::Number(u64::from(line.delegates_done)), Hole::Number(u64::from(line.delegates_total))],
-                )
-            };
-            (copy_of(line.chip.title.bytes()), delegates)
-        }
-        Row::Chat { .. } => (shared::chat_row_title(&line.chip), Box::default()),
-        Row::Need { .. } | Row::Role { .. } => unreachable!("activity is a chat or goal"),
-    };
-    Activity { row, title, state, paint, delegates, at, tick, closable: false }
+    Activity { row, title, tag: None, state, paint, delegates: Box::default(), at, tick, closable: false }
 }
 
-pub(super) fn widths(entries: &List<Entry>) -> (usize, usize, usize) {
-    let mut states = 0;
-    let mut delegates = 0;
-    let mut times = 0;
+#[derive(Clone, Copy)]
+pub(super) struct Widths {
+    tags: usize,
+    states: usize,
+    delegates: usize,
+    times: usize,
+}
+
+pub(super) fn widths(entries: &List<Entry>) -> Widths {
+    let mut widths = Widths { tags: 0, states: 0, delegates: 0, times: 0 };
     for entry in entries {
         if let Entry::Activity(row) = entry {
-            states = states.max(columns(&row.state));
-            delegates = delegates.max(columns(&row.delegates));
-            times = times.max(columns(&row.at));
+            if let Some(tag) = &row.tag {
+                widths.tags = widths.tags.max(columns(&tag.words));
+            }
+            widths.states = widths.states.max(columns(&row.state));
+            widths.delegates = widths.delegates.max(columns(&row.delegates));
+            widths.times = widths.times.max(columns(&row.at));
         }
     }
-    (states, delegates, times)
+    widths
 }
 
 const fn gap(width: usize) -> usize {
     if width == 0 { 0 } else { 2 }
 }
 
-pub(super) fn draw(b: &mut Builder, row: &Activity, widths: (usize, usize, usize), part: &Launchpad, words: &Words) {
+pub(super) fn draw(b: &mut Builder, row: &Activity, widths: Widths, part: &Launchpad, words: &Words) {
     let picked = part.picks(row.row);
     let room = part.room();
     item(b, picked);
@@ -168,7 +209,16 @@ pub(super) fn draw(b: &mut Builder, row: &Activity, widths: (usize, usize, usize
         span(b, &padded(&title, space.saturating_add(2)), Some(row.paint));
         span(b, &row.at, Some(row.paint));
     } else {
-        let (states, delegates, times) = widths;
+        let Widths { tags, states, delegates, times } = widths;
+        // Leave the time, a title cell and both gaps, even for an unusually wide tag.
+        let tags = tags.min(room.saturating_sub(times).saturating_sub(5));
+        if tags != 0
+            && let Some(tag) = &row.tag
+        {
+            let (name, _) = cut(&tag.words, tags, words);
+            span(b, &padded(&name, tags.saturating_add(2)), Some(tag.paint));
+        }
+        let room = room.saturating_sub(tags).saturating_sub(gap(tags));
         // Keep the time whole and leave a title column. Drop the delegate column first on narrow screens.
         let state_room = room.saturating_sub(times).saturating_sub(5);
         let states = states.min(state_room);

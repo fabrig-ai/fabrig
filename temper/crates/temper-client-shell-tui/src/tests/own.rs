@@ -174,7 +174,7 @@ fn an_own_name_opens_its_empty_place() {
             assert_eq!(host.state().place(), Some(command), "{screen:?}, sent={sent}");
             assert_eq!(host.root.pages().address(), &address);
             assert!(host.root.pages().tell().is_none());
-            assert_eq!(host.words(), []);
+            assert_eq!(host.words(), b"");
             assert_eq!(host.state().picked(), None);
             assert!(host.state().walk().is_none());
             assert!(text(&mut host).contains("or ← to go back."));
@@ -229,7 +229,7 @@ fn an_unoffered_name_with_space_is_a_chats_message() {
     let asks = sent_ask(&duties);
     let [(_, w::Ask::Message(message))] = asks.as_slice() else { panic!("chat message: {asks:?}") };
     assert_eq!(message.words.as_ref(), b"/change ");
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
 }
 
 #[test]

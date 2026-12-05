@@ -92,7 +92,7 @@ impl Roots {
             && is_piece(row.chip.task, row.work, row.recipes.is_some(), row.flags.conversation)
     }
 
-    fn too_large(&self, client: &Client) -> Option<TooLarge> {
+    pub(in crate::pages) fn too_large(&self, client: &Client) -> Option<TooLarge> {
         client.document(self.handle)?.too_large
     }
 }
@@ -140,30 +140,39 @@ pub fn flight_refusals(root: &dyn Root, project: u32) -> [Option<TooLarge>; 3] {
 #[must_use]
 pub fn flight(root: &dyn Root, project: u32) -> Option<Flight> {
     let pages = root.pages();
+    if pages.project() != Some(project) {
+        return None;
+    }
+    project_flight(root, project, pages.work_roots.as_ref()?, pages.project_ways()?, pages.changes()?, None)
+}
+
+/// Place either Work's whole list or the reader's pieces on Brief, using the
+/// same foreground project needs and each surface's own work reads.
+pub(in crate::pages) fn project_flight(
+    root: &dyn Root,
+    project: u32,
+    roots: &Roots,
+    ways: &project_ways::ProjectWays,
+    changes: &changes::Changes,
+    person: Option<u64>,
+) -> Option<Flight> {
     let client = root.client();
-    let roots = pages.work_roots.as_ref()?;
-    let ways = pages.project_ways()?;
-    let changes = pages.changes()?;
-    let needs = pages.needs().project.as_ref()?;
-    if pages.project() != Some(project)
-        || roots.project != project
-        || changes.project != project
-        || needs.number != project
-        || !roots.list.settled()
-    {
+    let needs = root.pages().needs();
+    let watch = needs.project.as_ref()?;
+    if roots.project != project || changes.project != project || watch.number != project || !roots.list.settled() {
         return None;
     }
     let ways_refused = ways.too_large(client).is_some();
     let changes_refused = changes.too_large(client).is_some();
-    let needs_refused = pages.needs().project_too_large(client, project).is_some();
-    let needs_usable = !needs.ended
+    let needs_refused = needs.project_too_large(client, project).is_some();
+    let needs_usable = !watch.ended
         && !needs_refused
-        && needs.latest(client).is_some()
-        && match client.document(needs.handle) {
+        && watch.latest(client).is_some()
+        && match client.document(watch.handle) {
             Some(document) => document.state != State::Ended,
             None => false,
         };
-    if (!needs_usable && !needs.ended && !needs_refused)
+    if (!needs_usable && !watch.ended && !needs_refused)
         || (ways.state() == &project_ways::State::Loading && !ways_refused)
         || !changes_answered(changes.state(), changes_refused)
     {
@@ -175,7 +184,7 @@ pub fn flight(root: &dyn Root, project: u32) -> Option<Flight> {
     };
     let offered = if ways_refused { &[] } else { ways.offered() };
     let usable = roots.usable(client) && needs_usable && !ways_refused && matches_ways(ways.state()) && panel.is_some();
-    Some(Flight { pieces: pieces(root, roots, project, offered, panel), usable })
+    Some(Flight { pieces: pieces(root, roots, project, offered, panel, person), usable })
 }
 
 const fn matches_ways(state: &project_ways::State) -> bool {
@@ -198,6 +207,7 @@ fn pieces(
     project: u32,
     offered: &[w::WayRow],
     panel: Option<&w::ChangesPanel>,
+    person: Option<u64>,
 ) -> List<Piece> {
     let rows = roots.lines(root.client());
     let needs = attention::needs(root, project);
@@ -209,6 +219,16 @@ fn pieces(
         let Some(recipes) = &row.recipes else { continue };
         let task = row.chip.task;
         let part = roots.parts.get(&task);
+        let source_chat = match part {
+            Some(part) => part.source_chat.as_ref(),
+            None => None,
+        };
+        if let Some(person) = person
+            && row.requester != c::Requester::Person(person)
+            && source_chat.is_none()
+        {
+            continue;
+        }
         let (queued, attending) = queue(panel, task);
         let (state, rank) = super::state::piece(row, part, attention::waits(&needs, task), queued, attending);
         let reds_owed = match part {
@@ -220,10 +240,7 @@ fn pieces(
             way: recipes.name.clone(),
             place: place(offered, &recipes.name),
             title: copy_of(row.chip.title.bytes()),
-            source_chat: match part {
-                Some(part) => part.source_chat.clone(),
-                None => None,
-            },
+            source_chat: source_chat.cloned(),
             state,
             reds_owed,
             progress: progress(row, part),

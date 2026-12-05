@@ -1,6 +1,7 @@
 use super::fixtures as f;
 use crate::words::Word;
 use crate::{Refusal, Told, Tui, View, look};
+use skein_lib::List;
 use skein_ui::{Role, Tree, phrases::Hole};
 
 const WIRE_STOPS: u32 = temper_client_protocol_wire::v1::CEILINGS.branch_path_stops;
@@ -139,7 +140,7 @@ fn the_trees_fit_their_limits() {
         let notice = crate::Notice::Unknown { words: raw.as_bytes().into() };
         assert_eq!(words.notice(&notice).as_ref(), format!("Unknown command {cut} · /help lists them").as_bytes());
     }
-    let mut failures = skein_lib::List::with_capacity(91);
+    let mut failures = List::with_capacity(91);
     for (word, holes, want) in [
         (Word::UnknownNotice, &[Hole::Name(title.as_bytes().into())][..], skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()]).as_ref()),
         (Word::SigningInNotice, &[][..], b"Still signing in".as_slice()),
@@ -200,7 +201,6 @@ fn the_trees_fit_their_limits() {
         (Word::KeyCloseFront, &[][..], "Ctrl+C closes temper and stops the box".as_bytes()),
         (Word::Separator, &[][..], " · ".as_bytes()),
         (Word::Between, &[][..], " / ".as_bytes()),
-        (Word::Byline, &[Hole::Name(Box::from(*b"00:00"))][..], "written by the status agent 00:00".as_bytes()),
         (Word::NeedsYou, &[][..], "Needs you".as_bytes()),
         (Word::Question, &[][..], "?".as_bytes()),
         (Word::OtherNeed, &[][..], "•".as_bytes()),
@@ -308,35 +308,29 @@ fn the_trees_fit_their_limits() {
         fits(view.tree(), &bounds);
         assert_eq!(f::count(view.tree(), Role::TextField), 0);
     }
-    // Brief's whole lede and a full tab of rows fit before the host measures the body.
+    // Brief at its point count and byte bounds and a full tab of rows fit before the host measures the body.
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
-    let first_point = usize::try_from(forge.status_brief_points_item).unwrap();
-    let rest = usize::try_from(forge.status_brief_points - 1).unwrap();
-    let more = rest * first_point + rest.saturating_sub(1);
+    let point = "b".repeat(usize::try_from(forge.status_brief_points_item).unwrap());
+    let mut points = List::with_capacity(forge.status_brief_points);
+    for _point in 0..forge.status_brief_points {
+        points.push(point.as_bytes()).unwrap();
+    }
+    let root = super::launchpad::brief_with_points(points.as_slice());
     for tab in [crate::Tab::Brief, crate::Tab::Needs] {
         use crate::view::{self, launchpad};
-        let root = super::launchpad::home(Some(true), &[]);
         tui.step(Told::Tab { tab });
         let mut part = launchpad::read(&root, &tui, &words, f::NOW);
         part.project = Some(name.into());
         if tab == crate::Tab::Brief {
-            for length in [first_point, more] {
-                part.before
-                    .push(launchpad::Line {
-                        role: Role::Paragraph,
-                        words: "b".repeat(length).as_bytes().into(),
-                        style: None,
-                    })
-                    .unwrap();
-            }
             for task in 0..domain.client.domain.rows {
                 part.entries
                     .push(launchpad::Entry::Activity(launchpad::Activity {
                         row: crate::Row::Goal { task: u64::from(task) },
                         title: title.as_bytes().into(),
+                        tag: Some(launchpad::Tag { words: b"milestone".as_slice().into(), paint: look::WAY_1 }),
                         at: b"Fri 18:40".as_slice().into(),
                         state: b"waiting on you".as_slice().into(),
-                        delegates: b"2 of 3 tasks".as_slice().into(),
+                        delegates: b"2 of 3".as_slice().into(),
                         paint: look::CHAT_WAITING,
                         closable: false,
                         tick: None,

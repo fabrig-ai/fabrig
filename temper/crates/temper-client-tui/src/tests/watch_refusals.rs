@@ -153,3 +153,26 @@ fn a_talk_task_refusal_stays_in_the_head() {
     assert!(contains(log(nodes), COMMITTED));
     assert!(named(nodes, Role::TextArea, b"Message").is_some());
 }
+
+#[test]
+fn a_roots_refusal_stands_under_your_work_in_flight() {
+    use super::launchpad::{WORK_HEADING, build, on, work_roots_watch};
+    let (mut root, watch) = work_roots_watch();
+    f::client(
+        &mut root,
+        jig_client::Event::Up {
+            up: Up::Watched { watch, event: c::WatchEvent::TooLarge { refused: DOCUMENT, digest: Some(DIGEST) } },
+        },
+    );
+
+    let view = build(&root, &on(crate::Tab::Brief));
+    let tree = view.tree();
+    let heading = f::find(tree, Role::Paragraph, WORK_HEADING);
+    assert_eq!(heading.styles.as_slice(), [crate::look::HEAD]);
+    let at = f::index(tree, heading.id) + usize::try_from(heading.size).unwrap();
+    let message = tree.nodes().get(at).expect("notice follows the heading");
+    assert_eq!(message.role, Role::Paragraph);
+    assert_eq!(f::text(tree, message).as_ref(), NOTICE);
+    let detail = tree.nodes().get(at + usize::try_from(message.size).unwrap()).expect("refusal detail");
+    assert_eq!(f::text(tree, detail).as_ref(), b"Your work in flight: Owned.record passes its bound of 16.");
+}

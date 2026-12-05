@@ -59,5 +59,6 @@ pub(crate) fn draw(b: &mut Builder, front: bool, plain: bool, version: &[u8], ad
     }
     b.close();
     b.close();
+    text(b, Role::Paragraph, b"", None);
     b.close();
 }

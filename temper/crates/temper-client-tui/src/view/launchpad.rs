@@ -11,6 +11,8 @@ use crate::{
     Row, Tab, Tui, look,
     words::{Word, Words},
 };
+#[cfg(test)]
+pub(crate) use activity::Tag;
 use alloc::boxed::Box;
 use jig_client::{Link, contract as c};
 use skein_lib::{
@@ -39,6 +41,7 @@ pub(crate) struct Launchpad {
     pub playground: bool,
     pub before: List<Line>,
     pub after: List<Line>,
+    summary: brief::Summary,
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
@@ -314,6 +317,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         playground: front::playground(root, number),
         before: List::uncapped(),
         after: List::uncapped(),
+        summary: brief::Summary::new(),
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
@@ -331,7 +335,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         notes: foot::read_notes(root, tui, words),
         tick: None,
         wall,
-        window: Window { first: 0, after: 0 },
+        window: Window::new(0, 0),
         rename: None,
     };
     if root.client().link().state == Link::OutOfDate {
@@ -468,7 +472,7 @@ fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
     let team = team::widths(&part.entries);
     let mut list = false;
     for (index, entry) in part.entries.as_slice().iter().enumerate().take(part.window.after).skip(part.window.first) {
-        if part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
+        if part.window.closed && part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
             if list {
                 b.close();
                 list = false;
@@ -507,21 +511,25 @@ fn lines(b: &mut Builder, lines: &List<Line>) {
 fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Region);
     b.region(look::SECTIONS);
-    if part.tab.is_none() && (!part.before.is_empty() || part.alert.is_some() || part.notes.present()) {
-        text(b, Role::Paragraph, b"", None);
-    }
     b.open(Role::Group);
     b.style(look::SPACED);
     b.open(Role::Region);
-    if part.window.first > 0 {
-        text(b, Role::Paragraph, &above(part.window.first, words), Some(look::HINT));
+    part.summary.draw(b);
+    if part.window.top {
+        if part.window.first > 0 {
+            text(b, Role::Paragraph, &above(part.window.first, words), Some(look::HINT));
+        } else if part.tab == Some(Tab::Chats) {
+            text(b, Role::Paragraph, &words.say(Word::OpenHead, &[]), Some(look::HEAD));
+        }
     }
     lines(b, &part.before);
     entries(b, part, words);
     lines(b, &part.after);
-    let lower = part.below(part.window.after, words);
-    if !lower.is_empty() {
-        text(b, Role::Paragraph, &lower, Some(look::HINT));
+    if part.window.lower {
+        let lower = part.below(part.window.after, words);
+        if !lower.is_empty() {
+            text(b, Role::Paragraph, &lower, Some(look::HINT));
+        }
     }
     if let Some(alert) = &part.alert {
         text(b, Role::Alert, alert, Some(look::REFUSED));

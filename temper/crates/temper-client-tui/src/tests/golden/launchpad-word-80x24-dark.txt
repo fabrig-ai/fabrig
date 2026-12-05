@@ -1,8 +1,10 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
+
  Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
  ────────
+ Open
    Away mode                                        waiting on you  today 08:12
    csv-export questions                             ✦ Working       today 07:42
    Why does kache miss on CI?                       Parked          today 07:22
@@ -13,9 +15,7 @@
    Spike: SQLite for the queue                      Parked          today 07:17
    Review workspace cleanup                         Parked          today 07:16
    Archive old meetings                             Parked          today 07:15
-   Add a heading to the report                      Parked          today 07:14
-   ↓ 1 more  ·  c shows closed
-
+   ↓ 2 more  ·  c shows closed
 ────────────────────────────────────────────────────────────────────────────────
 ❯ t
 ────────────────────────────────────────────────────────────────────────────────
@@ -26,8 +26,10 @@
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
+................................................................................
 .ffffffff...eeeeeeeeeggg...eeeeee...eeeee..........................eeeeeeeeeeee.
 .ffffffff.......................................................................
+.cccc...........................................................................
 ....................................................hhhhhhhhhhhhhhhheeeeeeeeeee.
 ....................................................iiiiiiiiiiiiiiiieeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
@@ -38,9 +40,7 @@
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
-....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 .eeeeeeeeeeeeeeeeeeeeeeeeeeeee..................................................
-................................................................................
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 hh..............................................................................
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
