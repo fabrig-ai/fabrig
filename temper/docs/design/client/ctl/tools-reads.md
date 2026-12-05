@@ -190,8 +190,11 @@ watch's subject, its digest (4). It needs no key.
     parts leave). The first line that doesn't fit ends it with `read on
     with: task output TASK --process A.P [--after CURSOR] --from
     OFFSET`: the line's process, the cursor the page holding its start
-    was read from, none for a process's first page, and the line's
-    offset, so the call that reads on prints from that line, its
+    was read from, its start being the first byte its first character
+    needs, which a pipe's character cut across pages can put on an
+    earlier page than its offset, none for a process's first page, and
+    the line's offset, so the call that reads on decodes from that
+    page and prints from that line, its
     process's later lines and the processes after it. A line longer
     than a page's whole room prints cut at a character, then `rest of
     the line not shown`, and its page reads on from the next line.
