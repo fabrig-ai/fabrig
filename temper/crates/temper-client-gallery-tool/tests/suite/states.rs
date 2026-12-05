@@ -237,10 +237,12 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Region, name: "Tell temper" },
             Part::Named { role: Role::TextArea, name: "Something off?" },
-            Part::Named { role: Role::Paragraph, name: "About shop · the page you were on, Prover" },
-            Part::Named { role: Role::Paragraph, name: "Goes to Prover, tests's owner" },
-            Part::Named { role: Role::Button, name: "File it" },
+            Part::Named {
+                role: Role::Paragraph,
+                name: "About shop · the page you were on, Prover · goes to tests's owner",
+            },
             Part::Named { role: Role::Button, name: "Ask temper instead" },
+            Part::Named { role: Role::Button, name: "File it" },
         ],
     },
     Holds {

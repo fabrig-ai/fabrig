@@ -425,11 +425,32 @@ fn a_browser_chat_card_hides_its_steps() {
 }
 
 #[test]
+fn project_tell_keeps_the_field_and_footer_in_the_column() {
+    assert_eq!(property_values(".temper-work-section-head", "border-bottom"), ["1px solid var(--gf-line)"]);
+    for (property, value) in
+        [("width", "100%"), ("min-height", "72px"), ("border", "1px solid var(--gf-line-2)"), ("border-radius", "8px")]
+    {
+        assert_eq!(property_values(".temper-tell-field", property), [value]);
+    }
+    assert_eq!(property_values(".temper-tell > .temper-tell-field", "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(".temper-tell-foot", "display"), ["flex"]);
+    assert_eq!(property_values(".temper-tell-foot", "flex-wrap"), ["wrap"]);
+    let meta = ".temper-tell-foot > .temper-tell-meta";
+    assert_eq!(property_values(meta, "font-size"), ["12px"]);
+    assert_eq!(property_values(meta, "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(".temper-tell-foot > .temper-tell-acts", "margin-left"), ["auto"]);
+    assert_eq!(property_values(".temper-tell .temper-tell-acts > button", "min-height"), ["34px"]);
+    let acts = ":is(.temper-tell, .temper-tell-page) .temper-tell-acts";
+    assert_eq!(property_values(&format!("{acts} > button"), "border"), ["1px solid var(--gf-line-2)"]);
+    assert_eq!(property_values(&format!("{acts} > .temper-ask-quiet"), "border-color"), ["transparent"]);
+}
+
+#[test]
 fn phone_tell_rules_keep_the_controls_usable() {
     for rule in [
         ".temper-tell-page .temper-tell-acts > button { min-height: 44px; }",
         ".temper-tell-top > a, .temper-tell-link { display: inline-flex; align-items: center; min-height: 44px; }",
-        "#app > .temper-needs > .temper-tell { display: none; }",
+        "#app > .temper-needs .temper-tell { display: none; }",
         ".temper-tell-page .temper-tell-field { min-height: 120px; }",
     ] {
         assert!(CSS.contains(rule), "phone Tell rule: {rule}");
