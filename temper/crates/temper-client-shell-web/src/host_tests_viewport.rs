@@ -598,7 +598,6 @@ fn a_page_return_canonicalizes_the_legacy_detail_address() {
 }
 
 const NEEDS_LIST: &[u8] = b"/needs";
-const PROJECT_NEEDS: &[u8] = b"/needs?project=7";
 const PROJECT_SETTINGS: &[u8] = b"/playground-widget/settings";
 const REACHES: &[u8] = b"What reaches you";
 const FIRST_NEED: u64 = 3;
@@ -636,7 +635,7 @@ fn open_reaches(world: &mut World) -> Draw {
 
 #[test]
 fn a_section_reveal_wins_over_the_new_entry_top() {
-    let mut world = World::at(PROJECT_NEEDS);
+    let mut world = World::at(NAMED_NEEDS_LIST);
     let draw = open_reaches(&mut world);
     let heading = node(&world.host, Role::Heading { level: 2 }, REACHES);
     assert_eq!(draw.entry, Some(Entry::Show { path: PROJECT_SETTINGS.into(), replace: false, keep: false }));
@@ -647,9 +646,9 @@ fn a_section_reveal_wins_over_the_new_entry_top() {
 
 #[test]
 fn reaches_navigation_does_not_repeat_on_history_traversal() {
-    let mut world = World::at(PROJECT_NEEDS);
+    let mut world = World::at(NAMED_NEEDS_LIST);
     open_reaches(&mut world);
-    let back = world.pop(PROJECT_NEEDS);
+    let back = world.pop(NAMED_NEEDS_LIST);
     let forward = world.pop(PROJECT_SETTINGS);
     let heading = node(&world.host, Role::Heading { level: 2 }, REACHES);
     assert!(!forward.ops.contains(&Op::Reveal { node: heading }));
