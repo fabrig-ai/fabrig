@@ -5,8 +5,6 @@
 
 - **Not yet:** 2: at `forge.judge_projects` revision rows, a new
   project's `.temper` revision read is neither queued nor refused.
-- **Not yet:** 4.1: the stock's composition serves the batch alone, not
-  a chat's copy [in flight: change 35586].
 
 - **Design departs:** 2: a home without method is not watched for moves; a
   first `.temper/ways.toml` added from outside temper is read at the next

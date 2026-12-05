@@ -13,9 +13,7 @@
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
-- **Not yet:** 3, *The addresses*: the engine answers `way NAME` as an address it doesn't serve [in flight: change 35585].
 
-- **Not yet:** 3, *The addresses*: the engine answers `way NAME tN` as an address it doesn't serve [in flight: change 35587].
 
 - **Not yet:** 2: the whole-bound manual reading check remains `../../web/testing.status.md`, 3; the failed-head retry remains `skein/docs/design/ui/web/README.status.md`, 7.
 
