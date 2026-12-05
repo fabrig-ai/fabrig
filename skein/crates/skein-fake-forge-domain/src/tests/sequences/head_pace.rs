@@ -72,6 +72,35 @@ fn first_changed_rule_sets_pace_but_not_e2es_verdict() {
     }
 }
 
+fn publish_merge(h: &mut Harness, first: u64, last: u64) -> u64 {
+    let tree = files(&[(SLOW, b"hello"), (FAST, CHANGED), (b"notes", CHANGED)]);
+    let head = crate::merge_commit(&mut h.domain, &h.env.limits, first, last, tree, b"").unwrap();
+    h.push(ENGINE, WORK, head).unwrap();
+    head
+}
+
+#[test]
+fn a_merge_inherits_pace_when_main_carries_the_rule_file() {
+    let (config, setup) = paced();
+    let mut h = Harness::with(config, setup);
+    let work = h.commit(FIRST, &[(b"notes", CHANGED)]);
+    let main = h.commit(FIRST, &[(FAST, CHANGED)]);
+    let head = publish_merge(&mut h, work, main);
+    assert_checks(&h, head, &[Check::Pending; 3]);
+    assert_eq!(h.domain.next_deadline(), Some(at(5)));
+}
+
+#[test]
+fn a_merge_uses_rule_pace_when_work_carries_the_rule_file() {
+    let (config, setup) = paced();
+    let mut h = Harness::with(config, setup);
+    let work = h.commit(FIRST, &[(FAST, CHANGED)]);
+    let main = h.commit(FIRST, &[(b"notes", CHANGED)]);
+    let head = publish_merge(&mut h, work, main);
+    assert_checks(&h, head, &[Check::Pending; 3]);
+    assert_eq!(h.domain.next_deadline(), Some(at(0)));
+}
+
 #[test]
 fn a_root_head_has_no_first_parent_delta() {
     let (config, setup) = paced();

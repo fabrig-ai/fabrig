@@ -615,7 +615,7 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
         "change"
     );
     let broken = push(&mut forge, &env, root, &tree);
-    sequence(&mut forge, &mut env, broken, f::Check::Failed);
+    sequence(&mut forge, &mut env, broken, f::Check::Failed, PINS_PACE_MS);
     let brief = task_brief("Keep the work that passed.", "Repair CI at 000000000000: / e2e (pull_request)");
     let paths =
         calls(&reply(&doc, &brief, vec![], true)).into_iter().map(|(_, args)| args["path"].clone()).collect::<Vec<_>>();
@@ -627,8 +627,67 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
     apply(&mut tree, &step(&doc, &brief, &["removed"], true));
     assert_eq!(one(&step(&doc, &brief, &["file written", "file created"], true), b"finish")["form"], "change");
     let repaired = push(&mut forge, &env, broken, &tree);
-    sequence(&mut forge, &mut env, repaired, f::Check::Passed);
+    sequence(&mut forge, &mut env, repaired, f::Check::Passed, PINS_PACE_MS);
     assert!(forge.domain.object(repaired).expect("repaired object").tree.get(b".ci/e2e".as_slice()).is_none());
+}
+
+const QUEUE_EDIT: (&[u8], &[u8]) = (
+    b"client/src/sync/queue.ts",
+    b"export const pending: string[] = [];\nexport const enqueue = (op: string) => pending.push(op);\n",
+);
+const TRANSLATIONS: (&[u8], &[u8]) = (b"client/src/i18n/ja.json", "{\"untitled\":\"無題\"}\n".as_bytes());
+
+#[test]
+fn whiteboard_queue_update_does_not_inherit_the_translations_pace() {
+    let (mut forge, mut env, head) = update_with_main(QUEUE_EDIT, TRANSLATIONS);
+    // The screenplay supplies no default CI delay.
+    sequence(&mut forge, &mut env, head, f::Check::Passed, 0..=0);
+}
+
+#[test]
+fn whiteboard_translations_update_keeps_the_translations_pace() {
+    let (mut forge, mut env, head) = update_with_main(TRANSLATIONS, QUEUE_EDIT);
+    // whiteboard.json's `client/src/i18n/ja.json` rule.
+    sequence(&mut forge, &mut env, head, f::Check::Passed, 52_000..=60_000);
+}
+
+fn update_with_main(work: (&[u8], &[u8]), main: (&[u8], &[u8])) -> (Forge, Env<fake::Config>, u64) {
+    const WORK: &[u8] = b"work";
+    let mut forge = seeded(&load().expect("story"));
+    let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: forge.config.clone() };
+    fake::grant(&mut forge.domain, REPO, forge::OWNER, f::Permission::Write);
+    let root = forge.domain.branch(REPO, MAIN).expect("landing branch");
+    call(&mut forge, &env, f::Op::Write(f::Write::CreateBranch { branch: WORK.into(), commit: root }));
+    for (branch, (path, content)) in [(WORK, work), (MAIN, main)] {
+        fake::advance(&mut forge.domain, &env, REPO, branch, path, content, forge::OWNER).expect("branch edit");
+    }
+    let f::Answer::Created(number) = call(
+        &mut forge,
+        &env,
+        f::Op::Write(f::Write::OpenPull {
+            title: b"Whiteboard work".as_slice().into(),
+            body: Box::new([]),
+            head: WORK.into(),
+            base: MAIN.into(),
+            opens_empty: false,
+        }),
+    ) else {
+        panic!("a pull to update");
+    };
+    // Settle both parents' checks before observing the updated head's run.
+    let mut out = Queue::uncapped();
+    while let Some(at) = forge.domain.next_deadline() {
+        env.now = at;
+        fake::fire(&mut forge.domain, &env, &mut out);
+        out.clear();
+        forge.domain.reclaim();
+    }
+    assert_eq!(
+        call(&mut forge, &env, f::Op::Write(f::Write::Update { number, style: f::UpdateStyle::Merge })),
+        f::Answer::Done
+    );
+    let head = forge.domain.branch(REPO, WORK).expect("updated branch");
+    (forge, env, head)
 }
 
 fn apply(tree: &mut Vec<f::File>, answer: &m::Answer) {
@@ -656,28 +715,37 @@ fn push(forge: &mut Forge, env: &Env<fake::Config>, base: u64, tree: &[f::File])
     let commit = fake::commit(&mut forge.domain, &forge.config, base, tree.into(), b"pins")
         .expect("new object")
         .expect("changed tree");
+    let op = f::Op::Git(f::Git::Push { branch: MAIN.into(), commit, expected: Some(base) });
+    let f::Answer::Pushed { .. } = call(forge, env, op) else { panic!("a push answered") };
+    commit
+}
+
+fn call(forge: &mut Forge, env: &Env<fake::Config>, op: f::Op) -> f::Answer {
     let mut out = Queue::uncapped();
     fake::step(
         &mut forge.domain,
         env,
-        fake::Event::Call {
-            reply_to: ReplyTo::new(Token::new(1)),
-            user: forge::OWNER,
-            repository: REPO.into(),
-            op: f::Op::Git(f::Git::Push { branch: MAIN.into(), commit, expected: Some(base) }),
-        },
+        fake::Event::Call { reply_to: ReplyTo::new(Token::new(1)), user: forge::OWNER, repository: REPO.into(), op },
         &mut out,
     );
-    if forge.domain.is_due(env.now) {
+    if out.is_empty() && forge.domain.is_due(env.now) {
         fake::fire(&mut forge.domain, env, &mut out);
     }
-    let Some(fake::Request::Reply { result, .. }) = out.pop() else { panic!("push answered") };
-    let f::Answer::Pushed { .. } = result.expect("accepted push") else { panic!("a push answered") };
+    let Some(fake::Request::Reply { result, .. }) = out.pop() else { panic!("forge answered") };
     forge.domain.reclaim();
-    commit
+    result.expect("accepted call")
 }
 
-fn sequence(forge: &mut Forge, env: &mut Env<fake::Config>, head: u64, e2e: f::Check) {
+// whiteboard.json's `client/src/canvas/pins.ts` rule.
+const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 6_000..=10_000;
+
+fn sequence(
+    forge: &mut Forge,
+    env: &mut Env<fake::Config>,
+    head: u64,
+    e2e: f::Check,
+    pace_ms: core::ops::RangeInclusive<u64>,
+) {
     use f::Check::{Passed, Pending};
     assert_status(forge, head, [Pending; 3]);
     for states in [[Passed, Pending, Pending], [Passed, Passed, Pending], [Passed, Passed, e2e]] {
@@ -695,11 +763,9 @@ fn sequence(forge: &mut Forge, env: &mut Env<fake::Config>, head: u64, e2e: f::C
                 break at;
             }
         };
-        assert!(
-            (start.saturating_add(Duration::from_millis(6000))..=start.saturating_add(Duration::from_millis(10_000)))
-                .contains(&run),
-            "tour jobs have their own range"
-        );
+        let earliest = start.saturating_add(Duration::from_millis(*pace_ms.start()));
+        let latest = start.saturating_add(Duration::from_millis(*pace_ms.end()));
+        assert!((earliest..=latest).contains(&run), "job finished at {run:?}, expected {earliest:?}..={latest:?}");
         assert_status(forge, head, states);
     }
     let mut out = Queue::uncapped();
