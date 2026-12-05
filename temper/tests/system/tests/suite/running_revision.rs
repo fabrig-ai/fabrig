@@ -133,6 +133,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     }))
     .expect("amend arguments");
     let script = Script {
+        pace: None,
         cue: b"Direct the owner".as_slice().into(),
         turns: Box::new([temper_system_world::composed::call(b"amend", &arguments)]),
     };
@@ -157,6 +158,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     let mut agent = world::scripted_agent_for(
         &amended,
         Script {
+            pace: None,
             cue: b"@amended-owner".as_slice().into(),
             turns: Box::new([temper_system_world::composed::call(
                 b"finish",
@@ -330,5 +332,5 @@ fn waiting(cue: &[u8], preceding: usize) -> Script {
             tokens: 20,
         });
     }
-    Script { cue: cue.into(), turns: turns.into_boxed_slice() }
+    Script { pace: None, cue: cue.into(), turns: turns.into_boxed_slice() }
 }

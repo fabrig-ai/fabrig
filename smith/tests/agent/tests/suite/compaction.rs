@@ -94,7 +94,7 @@ fn world_with_history(refused: bool, immediate: bool, saved: smith_domain::Trans
         Some(saved),
         Some(workspace),
         disk,
-        Box::new([Script { cue: b"@report".as_slice().into(), turns }]),
+        Box::new([Script { pace: None, cue: b"@report".as_slice().into(), turns }]),
         charter,
     )
 }

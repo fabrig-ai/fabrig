@@ -494,6 +494,17 @@ pub struct Script {
     /// request's start; past the last turn the answer is "done". Input rules
     /// select a turn directly instead of counting.
     pub turns: Box<[Turn]>,
+    /// First-reply delay, or the configured latency when absent.
+    pub pace: Option<Pace>,
+}
+
+/// Inclusive first-reply delays, from zero through 60 seconds.
+///
+/// Contract: docs/design/testing/fakes/llm.md, section 2.2.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Pace {
+    pub min: Duration,
+    pub max: Duration,
 }
 
 /// One scripted answer: what it says, why it stops, and the tokens it takes
@@ -514,6 +525,17 @@ pub struct Turn {
     ///
     /// Contract: docs/design/testing/fakes/llm.md, sections 2–5; programming-model.md, section 4.4.
     pub tokens: u64,
+}
+
+/// Where a take looks for its value.
+///
+/// Contract: docs/design/testing/fakes/llm.md, section 2.6.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TakeSource {
+    /// Newest eligible conversation part first, then system text.
+    Conversation,
+    /// Only system text, even when a conversation part has the pattern.
+    System,
 }
 
 /// A piece of a scripted answer. The fake names its calls.
@@ -537,6 +559,8 @@ pub enum Line {
         before: Box<[u8]>,
         /// Nonempty suffix of at most 256 bytes, ending the captured value.
         after: Box<[u8]>,
+        /// Which text may supply the value.
+        source: TakeSource,
     },
     /// Ends the turn for the named credential indices, or every call when empty.
     Fail {

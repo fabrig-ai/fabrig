@@ -144,6 +144,8 @@ fn no_overwrite_referee_observes_and_rejects_a_divergent_push() {
             tree: Box::new([]),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

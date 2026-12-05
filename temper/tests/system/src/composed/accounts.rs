@@ -43,6 +43,7 @@ impl World {
     #[must_use]
     pub fn provider_hold(seed: u64, error: skein_fake_llm_domain::api::Error) -> Self {
         let director = Script {
+            pace: None,
             cue: b"@system".as_slice().into(),
             turns: Box::new([
                 call(
@@ -54,6 +55,7 @@ impl World {
             ]),
         };
         let child = Script {
+            pace: None,
             cue: b"@held".as_slice().into(),
             turns: Box::new([Turn {
                 lines: Box::new([
@@ -260,6 +262,7 @@ fn config(seed: u64) -> engine::Config {
 
 fn script() -> Script {
     Script {
+        pace: None,
         cue: b"@accounts".as_slice().into(),
         turns: Box::new([
             Turn {

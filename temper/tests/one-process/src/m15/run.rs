@@ -31,6 +31,7 @@ fn call(name: &[u8], args: &[u8]) -> Turn {
 }
 pub(crate) fn review() -> Script {
     Script {
+        pace: None,
         cue: temper_fixtures::landing_story::REVIEW_WORDS.as_bytes().into(),
         turns: Box::new([call(
             b"finish",
@@ -51,7 +52,7 @@ fn provider(renew: bool) -> skein_fake_peers::llm::Peer {
         br#"{"form":"change","text":"","fields":{"title":"Fix the file","body":"The file is fixed."}}"#,
     ));
     fixtures::scripted_provider(Box::new([
-        Script { cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
+        Script { pace: None, cue: b"@edit".as_slice().into(), turns: edits.into_boxed_slice() },
         review(),
     ]))
 }

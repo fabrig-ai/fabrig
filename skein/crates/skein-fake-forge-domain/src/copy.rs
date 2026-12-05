@@ -42,6 +42,7 @@ pub(crate) fn start(
         last = last.max(repository.id);
     }
     let id = last.checked_add(1).ok_or(Error::Full)?;
+    crate::ci::validate_sequence(&env.limits.made_checks, limits)?;
     let checks = env.limits.made_checks.clone();
     let mut destination = Repository::empty(limits, copy_of(&full), copy_of(&default), checks, None, false);
     destination.workflows.clone_from(&env.limits.made_workflows);

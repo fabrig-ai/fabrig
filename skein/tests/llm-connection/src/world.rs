@@ -161,6 +161,7 @@ impl Peer {
                 &config,
                 seed,
                 Box::new([api::Script {
+                    pace: None,
                     cue: b"close-world".as_slice().into(),
                     turns: Box::new([api::Turn {
                         lines: Box::new([api::Line::Text { text: b"scripted answer".as_slice().into() }]),

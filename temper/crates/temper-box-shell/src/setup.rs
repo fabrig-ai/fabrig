@@ -73,14 +73,13 @@ pub fn check_over(
 }
 /// The box's playground facts, never read from a document member.
 pub(crate) fn playground(demo: &temper_fake::demo::Demo) -> temper_service::settings::Demo {
-    let scripts = temper_fake::demo::scripts().expect("the embedded scripts were checked");
     temper_service::settings::Demo {
         provider: demo.provider(),
         key_file: demo.llm().key().into(),
         owner: b"playground".as_slice().into(),
         name: b"widget".as_slice().into(),
         landing: b"main".as_slice().into(),
-        cues: scripts.asked.into_vec().into_iter().map(|script| script.cue).collect(),
+        cues: demo.llm().asked().iter().map(|script| script.cue.clone()).collect(),
     }
 }
 pub fn check(bytes: &[u8], directories: &config::Directories) -> Result<Deployment, String> {

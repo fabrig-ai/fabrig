@@ -50,7 +50,7 @@ fn assigned(root: &Driver, task: u64) -> engine::Assignment {
 }
 
 fn script(turns: Box<[skein_fake_llm_domain::api::Turn]>) -> Script {
-    Script { cue: CUE.into(), turns }
+    Script { pace: None, cue: CUE.into(), turns }
 }
 
 #[expect(

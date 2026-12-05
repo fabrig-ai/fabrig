@@ -71,7 +71,7 @@ fn park(root: &mut Driver, run: &engine::Assignment) {
 }
 
 fn script(cue: &[u8], turns: Vec<skein_fake_llm_domain::api::Turn>) -> Script {
-    Script { cue: cue.into(), turns: turns.into_boxed_slice() }
+    Script { pace: None, cue: cue.into(), turns: turns.into_boxed_slice() }
 }
 
 fn words(query: &Query, needle: &[u8]) -> usize {

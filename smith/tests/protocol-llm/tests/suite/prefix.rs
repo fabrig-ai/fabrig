@@ -242,6 +242,7 @@ fn five_native_completions_keep_the_wire_prefix_and_replay_each_previous_answer(
         settings.limits.session.completion_blocks = bounds.client.output_items;
         settings.limits.session.failure_bytes = bounds.client.detail_bytes;
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@brief-native".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"data.txt"}"#)], 2),
@@ -337,6 +338,7 @@ fn anthropic_breakpoints_account_for_thinking_and_a_large_tool_batch() {
     // Each read asks a window its whole result fits, so every result stays below the line (smith/docs/design/domain/session-context.md, 1.1).
     let read = || call(b"read", br#"{"path":"data.txt","window":64}"#);
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@brief-native".as_slice().into(),
         turns: Box::new([
             calls(vec![Line::Opaque { bytes: THINKING.into() }, read()], 2),
@@ -394,6 +396,7 @@ fn anthropic_breakpoints_account_for_thinking_and_a_large_tool_batch() {
 fn affinity_scripts() -> Box<[Script]> {
     Box::new([
         Script {
+            pace: None,
             cue: b"@brief-native".as_slice().into(),
             turns: Box::new([
                 calls(vec![Line::Text { text: FIRST.into() }, call(b"wait", b"{}")], 3),
@@ -401,7 +404,11 @@ fn affinity_scripts() -> Box<[Script]> {
                 calls(vec![Line::Text { text: LAST.into() }, call(b"wait", b"{}")], 3),
             ]),
         },
-        Script { cue: b"@affinity-child".as_slice().into(), turns: Box::new([says(b"Child retains the run key.", 3)]) },
+        Script {
+            pace: None,
+            cue: b"@affinity-child".as_slice().into(),
+            turns: Box::new([says(b"Child retains the run key.", 3)]),
+        },
     ])
 }
 
@@ -550,6 +557,7 @@ fn responses_requests_ultrafast_on_both_sides_of_compaction() {
     let mut world = speed_world(
         smith_protocol_llm_world::fixture::Dialect::OpenAi,
         Box::new([Script {
+            pace: None,
             cue: b"@speed".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"data.txt"}"#)], 2),
@@ -588,13 +596,14 @@ fn anthropic_requests_the_childs_speed_and_omits_it_for_main() {
         smith_protocol_llm_world::fixture::Dialect::Anthropic,
         Box::new([
             Script {
+                pace: None,
                 cue: b"@speed".as_slice().into(),
                 turns: Box::new([
                     calls(vec![call(b"sub_agent", br#"{"brief":"@named-child","tools":[],"llm":"fake-2"}"#)], 4),
                     calls(vec![call(b"finish", FINISH_INPUT)], 4),
                 ]),
             },
-            Script { cue: b"@named-child".as_slice().into(), turns: Box::new([says(b"Child answer.", 4)]) },
+            Script { pace: None, cue: b"@named-child".as_slice().into(), turns: Box::new([says(b"Child answer.", 4)]) },
         ]),
         false,
     );

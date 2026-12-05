@@ -15,6 +15,7 @@ pub(super) fn hold_repair(scripts: &mut Vec<Script>) {
     // Stop after the repair is asked. This delegate never finishes or pushes a
     // new head, so the blamed change cannot re-enter the train in this story.
     scripts.push(Script {
+        pace: None,
         cue: b"Repair the failed landing gate".as_slice().into(),
         turns: Box::new([Turn { lines: Box::new([hold(b"batch-repair")]), finish: Finish::Stop, tokens: 20 }]),
     });

@@ -80,6 +80,7 @@ fn edit_and_deliver() -> Box<[skein_fake_llm_domain::api::Script]> {
         ("finish", r#"{"form":"change","fields":{"title":"Updated result","body":"Created the result file"}}"#),
     ];
     Box::new([Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: calls
             .into_iter()

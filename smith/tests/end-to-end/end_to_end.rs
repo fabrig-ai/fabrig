@@ -222,6 +222,7 @@ fn smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers() {
         smith_agent_world::fixture::calls(Box::new([Line::Call { name: name.into(), arguments: arguments.into() }]), 1)
     };
     let script = Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([
             calls(b"shell", arguments.to_string().as_bytes()),

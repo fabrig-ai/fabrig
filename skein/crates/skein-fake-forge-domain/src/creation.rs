@@ -48,6 +48,7 @@ pub fn create_repository(
             return Err(Error::Exists);
         }
     }
+    crate::ci::validate_sequence(&config.made_checks, limits)?;
     let mut tree = Map::with_capacity(limits.files);
     tree.insert(copy_of(b"README.md"), readme).expect("room for readme");
     let first = domain.store(Object {
@@ -87,6 +88,7 @@ pub fn create_empty_repository(domain: &mut Domain, config: &Config, name: &[u8]
         last = last.max(repository.id);
     }
     let id = last.checked_add(1).ok_or(Error::Full)?;
+    crate::ci::validate_sequence(&config.made_checks, limits)?;
     let checks = config.made_checks.clone();
     let mut stored = Repository::empty(limits, copy_of(name), copy_of(b"main"), checks, None, false);
     stored.workflows.clone_from(&config.made_workflows);

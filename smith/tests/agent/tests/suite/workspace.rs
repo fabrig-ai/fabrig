@@ -83,8 +83,11 @@ fn remove_and_offset_read_decode_like_the_session_on_both_paths() {
         llm::Decoded::Owned { .. }
     ));
     let lines = calls.into_iter().map(|(name, input)| call(name, input)).chain([call(b"remove", &oversized)]).collect();
-    let scripts =
-        Box::new([Script { cue: Box::from(b"@decode".as_slice()), turns: Box::new([self::calls(lines, 1)]) }]);
+    let scripts = Box::new([Script {
+        pace: None,
+        cue: Box::from(b"@decode".as_slice()),
+        turns: Box::new([self::calls(lines, 1)]),
+    }]);
     let mut typed = Typed::scripted(&settings, scripts);
     let owner = Token::new(1);
     let request = Request::Lower(Lower::Complete {
@@ -178,6 +181,7 @@ fn mixed_disk() -> (Checkout, run::Workspace) {
 fn mixed_scripts() -> Box<[Script]> {
     Box::new([
         Script {
+            pace: None,
             cue: b"@midreport".as_slice().into(),
             turns: vec![
                 calls(vec![call(b"write", br#"{"path":"../notes/data.txt","content":"premature"}"#)], 1),
@@ -196,6 +200,7 @@ fn mixed_scripts() -> Box<[Script]> {
             .into(),
         },
         Script {
+            pace: None,
             cue: b"@mixed-read".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"../reference/data.txt"}"#)], 1),
@@ -207,6 +212,7 @@ fn mixed_scripts() -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: b"@mixed-write".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"write", br#"{"path":"../notes/data.txt","content":"unread-child"}"#)], 1),
@@ -311,7 +317,7 @@ fn delivery_check_story(finishing: bool, attempts: Vec<run::Ran>, feedback: Opti
         turns.push(calls(vec![call(b"finish", br#"{"report":"Done.","source":"workspace"}"#)], 1));
     }
     let cue = if finishing { b"@coding".as_slice() } else { b"@midreport" };
-    let scripts = Box::new([Script { cue: cue.into(), turns: turns.into() }]);
+    let scripts = Box::new([Script { pace: None, cue: cue.into(), turns: turns.into() }]);
     let count = attempts.len();
     let mut world = World::with_workspace_scripts(settings, None, Some(workspace), disk, scripts);
     world.script_checks(attempts);
@@ -406,6 +412,7 @@ fn a_delivery_to_three_directories_failing_in_the_second_names_that_directory() 
     settings.limits.run.directories = 3;
     settings.limits.session.tools.repos = 3;
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@midreport".as_slice().into(),
         turns: Box::new([
             calls(vec![call(b"deliver", br#"{"ticket":"three-directory-tree"}"#)], 1),

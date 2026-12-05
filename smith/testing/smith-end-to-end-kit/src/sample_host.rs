@@ -138,6 +138,7 @@ fn host(outcome: &real::Outcome<Process>) -> &HostService {
 
 fn peer_script() -> Script {
     Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([smith_agent_world::fixture::says(
             Box::new([Line::Text { text: b"Hello".as_slice().into() }]),

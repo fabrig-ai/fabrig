@@ -71,6 +71,25 @@ fn a_github_document_installs_each_accounts_installation() {
 }
 
 #[test]
+fn a_github_seeded_issue_is_authored_by_its_repository_account() {
+    let mut doc = document();
+    doc["repositories"] = json!([
+        {"name":"widget","landing":"main","ci":null,"issues":{"first":7,"entries":[{"title":"Org issue","body":""}]}},
+        {"owner":"umbra","name":"widget","landing":"main","ci":null,
+            "issues":{"first":7,"entries":[{"title":"User issue","body":""}]}}
+    ]);
+    let (fake, _) = checked(&doc).seed(23);
+    for (repository, author) in [(b"acme/widget".as_slice(), 22_u64), (b"umbra/widget", 23)] {
+        let answer = fake
+            .domain
+            .inspect(&fake.config, repository, &domain::api::Read::Item { number: 7, after: 0, since: None })
+            .unwrap();
+        let domain::api::Answer::Item { item, .. } = answer else { panic!("issue") };
+        assert_eq!(item.author, author);
+    }
+}
+
+#[test]
 fn a_github_document_with_an_unknown_owner_or_key_is_refused() {
     for (pointer, value, path) in [
         ("/owner", json!("absent"), "repositories[0].owner"),

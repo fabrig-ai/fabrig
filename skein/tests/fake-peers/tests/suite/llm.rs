@@ -264,6 +264,7 @@ const FUTURE_CREDENTIAL: u32 = 1; // Peer::new accepts index 0; accept adds inde
 
 fn anthropic_reset_script() -> api::Script {
     api::Script {
+        pace: None,
         cue: b"hi".as_slice().into(),
         turns: Box::new([api::Turn {
             lines: Box::new([api::Line::Fail {
@@ -329,6 +330,7 @@ fn an_exhausted_account_gets_reset_evidence_then_its_turns_reply() {
     const DELAY: Duration = Duration::from_secs(2);
     let endpoint = Endpoint::openai();
     let script = api::Script {
+        pace: None,
         cue: b"limited".as_slice().into(),
         turns: Box::new([api::Turn {
             lines: Box::new([
@@ -672,6 +674,7 @@ fn responses_function_output_and_user_text_select_the_same_input_turn() {
     };
     let scripts = api::Scripts {
         cued: Box::new([api::Script {
+            pace: None,
             cue: b"input script".as_slice().into(),
             turns: Box::new([text_turn(b"wait"), text_turn(b"selected")]),
         }]),

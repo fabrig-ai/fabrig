@@ -145,6 +145,8 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
                 protection: None,
                 hooked: false,
                 checks: raw::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

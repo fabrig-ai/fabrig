@@ -92,7 +92,7 @@ pub fn provider_fault_world(
         workspace,
         disk,
         (configuration, limits),
-        Box::new([skein_fake_llm_domain::api::Script { cue: b"@report".as_slice().into(), turns }]),
+        Box::new([skein_fake_llm_domain::api::Script { pace: None, cue: b"@report".as_slice().into(), turns }]),
         charter,
     )
 }

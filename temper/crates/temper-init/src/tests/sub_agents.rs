@@ -27,6 +27,7 @@ fn calls(lines: Box<[Line]>) -> Turn {
 
 fn scripts() -> Box<[Script]> {
     let [first, second] = FILES.map(|(path, finding)| Script {
+        pace: None,
         cue: path.as_bytes().into(),
         turns: Box::new([
             calls(Box::new([call(b"read", &json!({"path": path}))])),
@@ -35,6 +36,7 @@ fn scripts() -> Box<[Script]> {
     });
     Box::new([
         Script {
+            pace: None,
             cue: b"@parent".as_slice().into(),
             turns: Box::new([
                 calls(

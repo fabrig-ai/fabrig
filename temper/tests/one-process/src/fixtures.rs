@@ -167,6 +167,7 @@ pub(crate) fn seeds() -> temper_service::settings::Seeds {
 pub(crate) fn provider() -> skein_fake_peers::llm::Peer {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     scripted_provider(Box::new([Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([Turn {
             lines: Box::new([
@@ -191,6 +192,7 @@ pub(crate) fn read_then_wait(hold: Option<&[u8]>) -> skein_fake_peers::llm::Peer
         Some(name) => Line::Pieces { pieces: Box::new([Piece { text: ANSWER.into(), hold: Some(name.into()) }]) },
     };
     scripted_provider(Box::new([Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([
             Turn {

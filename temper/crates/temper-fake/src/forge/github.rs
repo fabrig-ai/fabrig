@@ -156,6 +156,10 @@ impl Github {
     pub(super) const fn bot(&self) -> u64 {
         self.bot
     }
+    pub(super) fn owner_id(&self, login: &[u8]) -> u64 {
+        self.account(login).expect("checked repository owner").id
+    }
+
     pub(super) fn check(&self, repositories: &[Repository]) -> Result<(), Refusal> {
         for (i, repository) in repositories.iter().enumerate() {
             if self.account(&repository.owner).is_none() {
@@ -309,10 +313,11 @@ impl Github {
 /// Bounds the layer's retained git-call ring and thus the process's observation stream.
 #[must_use]
 pub fn limits() -> layer::Limits {
-    let mut wire = super::git_limits();
+    let body = crate::limits::GITHUB_BODY;
+    let mut wire = crate::wire::forge_limits(body);
     wire.http.response = crate::limits::BUFFER;
     layer::Limits {
-        deliveries: layer::delivery::Limits { entries: 64, payload_bytes: crate::limits::FORGE_BODY },
+        deliveries: layer::delivery::Limits { entries: 64, payload_bytes: body },
         http: wire.http,
         github: skein_forge::github::limits::Limits {
             json: wire.documents.json,
@@ -329,8 +334,8 @@ pub fn limits() -> layer::Limits {
         },
         pages: layer::pages::Limits { states: crate::ENTRIES, manifest_bytes: 8192 },
         page: 32,
-        body: crate::limits::FORGE_BODY,
-        response: crate::limits::FORGE_BODY,
+        body,
+        response: body,
         blob_records: 16,
         git_records: 128,
     }

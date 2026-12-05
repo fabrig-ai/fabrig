@@ -214,6 +214,7 @@ impl skein_world::Referee<Proc> for Judge {
 fn reply_provider() -> skein_fake_peers::llm::Peer {
     use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
     fixtures::scripted_provider(Box::new([Script {
+        pace: None,
         cue: Box::default(),
         turns: Box::new([Turn {
             lines: Box::new([

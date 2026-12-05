@@ -76,6 +76,8 @@ fn repository(world: &mut World) {
             tree: tree.into_boxed_slice(),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 contexts: Box::new([]),
                 cues: Box::new([]),
                 latency_min: Duration::ZERO,

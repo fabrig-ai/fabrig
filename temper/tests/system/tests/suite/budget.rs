@@ -20,11 +20,11 @@ fn tool(name: &[u8], args: &serde_json::Value) -> Turn {
 fn waiting(mut turns: Vec<Turn>) -> Script {
     turns.push(call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#));
     turns.push(call(b"wait", b"{}"));
-    Script { cue: Box::default(), turns: turns.into() }
+    Script { pace: None, cue: Box::default(), turns: turns.into() }
 }
 
 fn finish() -> Script {
-    Script { cue: Box::default(), turns: Box::new([tool(b"finish", &json!({"report":"Done."}))]) }
+    Script { pace: None, cue: Box::default(), turns: Box::new([tool(b"finish", &json!({"report":"Done."}))]) }
 }
 
 fn run(root: &mut Driver, assignment: &engine::Assignment, script: Script) -> Agent {
@@ -201,6 +201,7 @@ fn one_advisor_reads_the_report_and_returns_its_cause_once() {
         &mut root,
         &advisor,
         Script {
+            pace: None,
             cue: b::REPORT.into(),
             turns: Box::new([tool(b"finish", &json!({"report":String::from_utf8_lossy(b::ADVICE)}))]),
         },

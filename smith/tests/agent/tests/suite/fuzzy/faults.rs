@@ -21,6 +21,7 @@ const WINDOW_SEEDS: [u64; 2] = [0, 1];
 
 fn world(settings: &Settings, history: Option<Transcript>, read_bytes: u64) -> World {
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@report".as_slice().into(),
         turns: Box::new([
             fixture::calls(

@@ -81,8 +81,11 @@ fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
         &serde_json::json!({"target":director.task,"form":"question","words":String::from_utf8_lossy(QUESTION)}),
     )
     .expect("question arguments");
-    let script =
-        Script { cue: b"@owner".as_slice().into(), turns: Box::new([call(b"message", &args), call(b"wait", b"{}")]) };
+    let script = Script {
+        pace: None,
+        cue: b"@owner".as_slice().into(),
+        turns: Box::new([call(b"message", &args), call(b"wait", b"{}")]),
+    };
     let mut asking = world::scripted_waiting_agent_for(&owner, None, script);
     world::run_assignment(&mut root, &owner, &mut asking);
     assert!(matches!(asking.answer(), smith_domain_run::Answer::Parked { .. }));
@@ -96,7 +99,7 @@ fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
     let mut hearing = world::scripted_waiting_agent_for(
         &receiving,
         None,
-        Script { cue: b"@director".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) },
+        Script { pace: None, cue: b"@director".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) },
     );
     world::run_assignment(&mut root, &receiving, &mut hearing);
     assert!(matches!(hearing.answer(), smith_domain_run::Answer::Parked { .. }));
@@ -145,7 +148,7 @@ fn a_plan_question_and_its_answer_are_sent_and_delivered_once_in_order() {
     let mut continuing = world::scripted_waiting_agent_for(
         &answered,
         None,
-        Script { cue: b"@owner".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) },
+        Script { pace: None, cue: b"@owner".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) },
     );
     world::run_assignment(&mut root, &answered, &mut continuing);
     assert!(matches!(continuing.answer(), smith_domain_run::Answer::Parked { .. }));

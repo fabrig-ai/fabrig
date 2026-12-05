@@ -23,8 +23,10 @@ fn a_chat_answers_through_a_smith_run_and_a_committed_root_result() {
     };
     let finish =
         Turn { tokens: 40, ..call(b"finish", br#"{"report":"Answer: 42; checks expect 43.","source":"README.md"}"#) };
-    let mut world =
-        world::report(b"@report", Script { cue: b"@report".as_slice().into(), turns: Box::new([inspect, finish]) });
+    let mut world = world::report(
+        b"@report",
+        Script { pace: None, cue: b"@report".as_slice().into(), turns: Box::new([inspect, finish]) },
+    );
     world.run();
     let run::Answer::Accepted { outcome: run::outcome::Declared::Report(report), .. } = world.agent.answer() else {
         panic!("Smith did not answer with a report: {:?}", world.agent.answer());
@@ -105,6 +107,7 @@ fn a_smith_host_call_uses_the_roots_committed_answer() {
     world.agent = world::scripted_agent_for(
         &world.assignment,
         Script {
+            pace: None,
             cue: b"@bridge".as_slice().into(),
             turns: Box::new([
                 Turn {

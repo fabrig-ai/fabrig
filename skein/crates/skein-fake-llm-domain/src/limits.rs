@@ -125,7 +125,7 @@ pub(crate) fn scripts(scripts: &[Script]) -> Option<u64> {
                             .checked_add(array(credentials.len(), size_of::<u32>())?)?
                             .checked_add(resets)?
                     }
-                    Line::Take { name, before, after } => {
+                    Line::Take { name, before, after, .. } => {
                         bytes(name)?.checked_add(bytes(before)?)?.checked_add(bytes(after)?)?
                     }
                     Line::Text { text } | Line::Served { name: text } => bytes(text)?,

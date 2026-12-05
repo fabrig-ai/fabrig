@@ -410,6 +410,8 @@ fn user_repos_harness(all_repositories: bool) -> fixtures::Harness {
                 tree: Box::from([]),
                 labels: Box::from([]),
                 checks: a::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::from([]),
                     latency_min: Duration::ZERO,

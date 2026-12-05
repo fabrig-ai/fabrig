@@ -757,6 +757,8 @@ pub mod copy_stories {
                 tree: Box::new([api::File { path: b"README.md".as_slice().into(), content: README.into() }]),
                 labels: Box::new([]),
                 checks: api::Checks {
+                    sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

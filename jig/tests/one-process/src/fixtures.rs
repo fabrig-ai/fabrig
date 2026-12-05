@@ -142,7 +142,7 @@ pub(crate) fn provider(chat: Chat, seed: u64) -> skein_fake_peers::llm::Peer {
             .into_boxed_slice()
     };
     channel::provider(
-        Box::new([skein_fake_llm_domain::api::Script { cue: Box::default(), turns }]),
+        Box::new([skein_fake_llm_domain::api::Script { pace: None, cue: Box::default(), turns }]),
         skein_llm::Credential::bearer(channel::TOKEN.into()),
         skein_lib::Duration::ZERO,
         skein_fake_peers::Transport::Plaintext,

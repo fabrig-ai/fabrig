@@ -9,6 +9,7 @@ fn a_line_naming_another_index_lets_the_call_through() {
     let mut input = call(1);
     input.prompt.instructions = b"caller-script".as_slice().into();
     let script = Script {
+        pace: None,
         cue: b"caller-script".as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([
@@ -53,6 +54,7 @@ fn exchange(provider: Provider, lines: Box<[Line]>) -> Exchange {
         input,
         limits(),
         Box::new([Script {
+            pace: None,
             cue: b"caller-script".as_slice().into(),
             turns: Box::new([Turn { lines, finish: Finish::Stop, tokens: 1 }]),
         }]),
