@@ -209,7 +209,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `rail-person-menu` | the rail's person with its menu open |
 | `rail-new-change` | a project offering no drafts, as at Pair: the rail's "+ New change", a link, no menu |
 | `rail-all-projects` | a person in two projects, the switcher open: "All projects", "2 projects", first; on a wide page its acts end at "Rename PROJECT" and "New project"; at 760 px and under "Team for PROJECT" where Team shows, "How work runs for PROJECT" and "Deployment" follow, in that order (`../view-navigation.md`, 1) |
-| `rail-across` | *Needs you* across projects, a need in each of two projects: the switcher names "All projects"; the rail's "Needs you 2", current, counting both, its Home to `AllHome`, and the phone's Home and "Needs 2" the same; its Work and How work runs the project last open (`../view-navigation.md`, 1, *All projects*) |
+| `rail-across` | *Needs you* across projects, a need in each of two projects: the switcher names "All projects"; the rail's "Needs you 2", current, counting both, its Home to `AllHome`, and the phone's Home and "Needs 2" the same; its How work runs opens in the project last open (`../view-navigation.md`, 1, *All projects*) |
 | `work` | Home on Dashboard with in-flight work and recent landings below the tiles |
 | `work-pair` | Home on Dashboard in a Pair project, drafts not offered; the rail's "+ New change" |
 | `work-goals` | the same project's Goals page with its filters and list |

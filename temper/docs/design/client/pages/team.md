@@ -435,7 +435,7 @@
       decoded as `temper_client_protocol_wire::v1::ProjectAreas`; the
       roles' watch for the sheet's roles; and `me` for whether the person
       reading owns the project.
-  - *In the rail* (`../view-navigation.md`, 1): "Team", after "Work", while the project has two
+  - *In the rail* (`../view-navigation.md`, 1): "Team", after "Needs you", while the project has two
     people or more or a standing role, current on `Team` whatever its
     `role`. Its count of people is the project's document's, and its
     count of roles the roles' watch's, both read on every project page for

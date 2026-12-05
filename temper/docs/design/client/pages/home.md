@@ -52,12 +52,11 @@
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
     watch, which Progress, the Dashboard's Work sections and its tiles read
-    (`work.md`, 1, *Its reads*); cursor reads for cut live lists follow the
-    batch, as on Work;
+    (`work.md`, 1, *Its reads*); cursor reads for cut live lists follow
+    the batch;
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
     1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
-    Work's live root list, ways and needs, in the same batch. A move
-    between Home and Work keeps their shared watches open. The look, sent beside the
+    the live root list, ways and needs, in the same batch. The look, sent beside the
     batch, is outside the count as kept requests are. To begin may wait for further
     closed-chat pages to settle whether this person has a chat here
     (`home-to-begin.md`, 1); neither the frame nor the other first
@@ -452,7 +451,7 @@
       14 px, in the first row's room, unruled: "Nothing in flight.";
       nothing at the head's right.
     - *One to four:* a row each, its piece's (*A piece's row*); at the
-      head's right "Work", a link to `Work { project, filter: All }`, as
+      head's right "Work", a link opening Home on Dashboard, as
       Latest's head has it. They need no `status` and are live: each
       delivery of the lists draws them anew.
     - *More than four,* once `status` is delivered: with a purpose in the
@@ -462,7 +461,7 @@
       that names no purpose (a brief written before purposes, or a run
       that named none), the first three pieces' rows; then a fourth row,
       the note's line in its room: "N more in flight · Work", N the
-      pieces past three, "Work" a link to `Work { project, filter: All }`;
+      pieces past three, "Work" a link opening Home on Dashboard;
       and "Work" at the head's right, as with one to four; but while a
       brief is being written, "Being grouped" at the head's right and
       three pale rows (`home-writing.md`, 1, *Progress, being grouped*).
@@ -547,8 +546,7 @@
     same function's, from `queued`, `last_main`, `branch` and `red`:
     "3 queued · last landed 6 min ago"; "main last moved 1 h ago ·
     nothing queued"; "nothing has landed yet"; then " · main red" in the
-    signal's colour while `red`; then " · " and "Work", a link to `Work {
-    project, filter: All }`, then " · " and "Changes", a link to
+    signal's colour while `red`; then " · " and "Changes", linking to
     `Changes`. BRANCH is `branch`, "landing" where it is empty. No green
     time is kept, so none is said. Not drawn before `status` is delivered.
   - *The Ask temper line,* the page's last part, as Home on All projects
@@ -558,7 +556,7 @@
     for you*, which stay on the Needs you page (`needs-you.md`, 1;
     `home-decisions.md`, 1) and on Home on All projects
     (`home-across-projects.md`, 1), and *Where things stand*, whose
-    pieces of work Work's In flight draws (`work.md`, 1); the headline's
+    pieces of work Dashboard's In flight draws (`work.md`, 1); the headline's
     needs sentence, the brief's lede paragraph, and "you last looked".
     The rail's "Needs you" count says what needs the person.
 
