@@ -8,8 +8,9 @@ the view addresses `way NAME tN` and `way NAME`
 (`../../client/pages/chat/conversation.md`, 3). This document is the
 read of the copy's tree, the one judgement it shares with the batch and
 the check, and the view's answer; the chat page's drawing is the
-conversation's, and a run's own read of its copy takes the same
-judgement (`../../draft/describe-a-way.md`, 4).
+conversation's, and a run's own read of its copy, `read_ways`' `copy`,
+takes the same judgement and the same kept trees
+(`../agent/tools-ways.md`, 3).
 
 ## 1. In one page
 
