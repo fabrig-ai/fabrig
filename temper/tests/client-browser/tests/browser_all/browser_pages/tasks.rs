@@ -25,7 +25,7 @@ fn tasks_document_follows_only_from_its_live_tail() {
     steps.extend(open_and_return());
     steps.extend(earlier_and_follow(&tier));
     let mut reader = Script::new(steps.into_boxed_slice());
-    let mut harness = temper_client_browser_world::harness(tier.held_setup());
+    let mut harness = temper_client_browser_world::harness(tier.held_setup()).without_smooth_scrolling();
     stories.assert_done(harness.run(&mut [&mut ctl, &mut reader]));
 
     tail_in_view(&harness, "opened");
@@ -42,7 +42,7 @@ fn tasks_document_follows_only_from_its_live_tail() {
 fn open_and_return() -> Vec<Step> {
     let row = || Find::exactly_named(Role::Link, reading::TASKS_TITLE.as_bytes());
     let head = || Find::exactly_named(Role::Heading { level: 2 }, b"Transcript, as each turn commits");
-    let tail = || reply(reading::TASKS_INITIAL);
+    let tail = || reply_paragraph(reading::TASKS_INITIAL);
     vec![
         Step::Viewport { width: WIDTH, height: HEIGHT },
         go(LIST),
@@ -50,7 +50,7 @@ fn open_and_return() -> Vec<Step> {
         mark(row(), "list-before"),
         Step::Person(PersonStep::Press { find: row() }),
         address(DETAIL),
-        see(tail()),
+        see(reply(reading::TASKS_INITIAL)),
         gone(Find::named(Role::Log, b"")),
         mark(tail(), "opened"),
         mark(head(), "head-at-tail"),
@@ -67,14 +67,14 @@ fn open_and_return() -> Vec<Step> {
         mark(row(), "list-back"),
         Step::Forward,
         address(DETAIL),
-        see(tail()),
+        see(reply(reading::TASKS_INITIAL)),
         mark(tail(), "detail-forward"),
     ]
 }
 
 fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
     let earlier = || Find::exactly_named(Role::Button, b"Earlier turns");
-    let tail = || reply(reading::TASKS_INITIAL);
+    let tail = || reply_paragraph(reading::TASKS_INITIAL);
     let mut steps = vec![
         see(earlier()),
         Step::Key(Key::PageDown),
@@ -91,12 +91,17 @@ fn earlier_and_follow(tier: &Tier) -> Vec<Step> {
     steps.extend([see(reply(reading::TASKS_AWAY)), mark(tail(), "away-after")]);
     steps.extend((0..TO_TAIL).map(|_| Step::Key(Key::PageDown)));
     steps.extend(tier.ctl_messages(TASK, reading::TASKS_TAIL, &[&reading::tasks_input(reading::TASKS_TAIL)]));
-    steps.extend([see(reply(reading::TASKS_TAIL)), mark(reply(reading::TASKS_TAIL), "followed")]);
+    steps.extend([see(reply(reading::TASKS_TAIL)), mark(reply_paragraph(reading::TASKS_TAIL), "followed")]);
     steps
 }
 
 fn reply(turn: u32) -> Find {
     Find::text(reading::tasks_reply(turn).as_bytes())
+}
+
+// Measure the reply's paragraph, whose bottom is the committed tail.
+fn reply_paragraph(turn: u32) -> Find {
+    Find::paragraph_text(reading::tasks_reply_paragraph(turn).as_bytes())
 }
 
 fn mark(find: Find, name: &str) -> Step {

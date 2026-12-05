@@ -1,5 +1,5 @@
 //! The Tasks document viewport, sampled on either side of keyed DOM replay.
-use super::{Band, Motion, surviving_turn_delta};
+use super::{Anchor, Band, Motion, surviving_turn_delta};
 use crate::host::Viewport;
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, Window};
@@ -18,7 +18,7 @@ pub(crate) struct Patched {
 pub(crate) enum Correction {
     None,
     Tail,
-    Earlier(Box<[(Element, f64)]>),
+    Earlier(Box<[(Element, Anchor)]>),
 }
 
 impl Correction {
@@ -42,8 +42,8 @@ impl Correction {
                 // replay is still the same element, even if its neighbors were dropped.
                 let anchors = (0..turns.length()).filter_map(|at| {
                     let turn: Element = turns.item(at)?.dyn_into().ok()?;
-                    let before = span(&turn);
-                    band.sees(before).then_some((turn, before.top))
+                    let anchor = band.turn_anchor(span(&turn))?;
+                    Some((turn, anchor))
                 });
                 Self::Earlier(anchors.collect())
             }
@@ -63,7 +63,7 @@ impl Correction {
             }
             Self::Earlier(turns) => {
                 let Some(delta) = surviving_turn_delta(
-                    turns.iter().map(|(turn, top)| (*top, turn.is_connected().then(|| span(turn).top))),
+                    turns.iter().map(|(turn, anchor)| (*anchor, turn.is_connected().then(|| span(turn)))),
                 ) else {
                     return;
                 };
