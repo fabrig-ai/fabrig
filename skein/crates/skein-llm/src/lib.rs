@@ -29,7 +29,7 @@ mod tests;
 
 pub use derive::{Declared, ESCAPE, Limits, Rule, TOKEN_BYTES, Violation};
 pub use document::DocumentLimits;
-pub use replay::{REPLAY_HEADER_BYTES, replay_bound, replay_bytes};
+pub use replay::{REASONING_SUMMARY_BYTES, REPLAY_HEADER_BYTES, replay_bound, replay_bytes};
 pub use translate::decode as document_error;
 pub use types::{
     Affinity, Block, CAUSE_BYTES, Call, Cap, Completion, Credential, Delta, Encoding, Endpoint, Error, Failure,

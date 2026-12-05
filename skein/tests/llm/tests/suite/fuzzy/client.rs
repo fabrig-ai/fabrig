@@ -223,36 +223,89 @@ fn randomized_receiving_limits_name_the_cap_and_the_bound_that_was_passed() {
     .unwrap_or_else(|case| panic!("{case}"));
 }
 
+fn responses_replay_item(rng: &mut skein_lib::Rng, id: &str, words: &[&str]) -> (String, String) {
+    let entries = words
+        .iter()
+        .map(|text| {
+            if rng.chance(500) {
+                format!(r#"{{"text":"{text}","type":"summary_text"}}"#)
+            } else {
+                format!(r#"{{"type":"summary_text","text":"{text}"}}"#)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let summary = format!(r#""summary":[{entries}]"#);
+    let id = format!(r#""id":"{id}""#);
+    let mut members = [
+        (id.as_str(), id.as_str()),
+        (r#""type":"reasoning""#, r#""type":"reasoning""#),
+        (r#""encrypted_content":"cipher""#, r#""encrypted_content":"cipher""#),
+        (summary.as_str(), r#""summary":[]"#),
+    ];
+    let positions = u64::try_from(members.len()).expect("fixed field count");
+    members.rotate_left(usize::try_from(rng.below(positions)).expect("bounded member rotation"));
+    let retained = members.map(|(retained, _)| retained).join(",");
+    let withheld = members.map(|(_, withheld)| withheld).join(",");
+    (format!("{{{retained}}}"), format!("{{{withheld}}}"))
+}
+
 #[test]
 fn seeded_replay_order_and_wire_cuts_keep_normalized_writer_parity() {
-    use skein_llm::{Block, Json, Message, Provider, Replay, Role, openai};
+    use skein_llm::{Block, Json, Message, Provider, REASONING_SUMMARY_BYTES, Replay, Role, openai};
 
     const SEEDS: u64 = 64;
-    const SUMMARY_BYTES: u64 = 256; // The stored summary stays inside the fixture's document bounds.
+    const SUMMARY_BYTES: u64 = 256; // Long entries stay within the fixture's document bounds.
+    const SHORT_REPEATS: u64 = 7; // Up to 35 UTF-8 bytes from repeating the two glyphs.
+    const SMALL_BOUND: u64 = 24; // Clips inside entries and around the intervening newline.
     const MAX_CUT: u64 = 73; // Within the fixture's 256-byte reads, with cuts inside fields.
     const ROOM_DELAY: u32 = 3;
     let test = this_test!("seeded_replay_order_and_wire_cuts_keep_normalized_writer_parity");
     cases(test, 1..=SEEDS, |seed| {
         let mut rng = skein_lib::Rng::new(seed);
-        let words = "r".repeat(usize::try_from(rng.below(SUMMARY_BYTES) + 1).expect("bounded summary"));
-        let summary = format!(r#""summary":[{{"type":"summary_text","text":"{words}"}}]"#);
-        let mut members = [
-            (br#""id":"r""#.as_slice(), br#""id":"r""#.as_slice()),
-            (br#""type":"reasoning""#, br#""type":"reasoning""#),
-            (br#""encrypted_content":"cipher""#, br#""encrypted_content":"cipher""#),
-            (summary.as_bytes(), br#""summary":[]"#),
-        ];
-        let positions = u64::try_from(members.len()).expect("fixed field count");
-        members.rotate_left(usize::try_from(rng.below(positions)).expect("bounded rotation"));
-        let encode_item = |members: &[&[u8]]| [b"{", members.join(&b',').as_slice(), b"}"].concat();
-        let retained = encode_item(&members.map(|(retained, _)| retained));
-        let normalized = encode_item(&members.map(|(_, normalized)| normalized));
+        let long = "r".repeat(usize::try_from(rng.below(SUMMARY_BYTES) + 1).expect("bounded summary"));
+        let short = "猫é".repeat(usize::try_from(rng.below(SHORT_REPEATS) + 1).expect("bounded summary"));
+        let mut items = [("left", ["", "é猫", long.as_str()]), ("right", [short.as_str(), "", "done"])];
+        for (_, entries) in &mut items {
+            let positions = u64::try_from(entries.len()).expect("fixed entry count");
+            entries.rotate_left(usize::try_from(rng.below(positions)).expect("bounded entry rotation"));
+            if rng.chance(500) {
+                entries.reverse();
+            }
+        }
+        if rng.chance(500) {
+            items.reverse();
+        }
+        let joined = items
+            .iter()
+            .flat_map(|(_, entries)| entries)
+            .copied()
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let [(first, first_cleared), (second, second_cleared)] =
+            items.map(|(id, entries)| responses_replay_item(&mut rng, id, &entries));
+        let retained = format!("[{first},{second}]");
+        let normalized = format!("[{first_cleared},{second_cleared}]");
         let bounds = limits();
         let native_bounds = bounds.native();
+        let document = native_bounds.document();
         let replay = Replay {
             provider: Provider::OpenAi,
-            value: Json::from_bytes(&retained, &native_bounds.document()).expect("bounded retained item"),
+            value: Json::from_bytes(retained.as_bytes(), &document).expect("bounded retained run"),
         };
+        let stored = replay.to_bytes(&document).expect("archive envelope");
+        let decoded = Replay::from_bytes(&stored, &document).expect("decode archive envelope");
+        let small = u32::try_from(rng.below(SMALL_BOUND)).expect("bounded display bytes");
+        for bound in [small, REASONING_SUMMARY_BYTES] {
+            let end = joined.floor_char_boundary(usize::try_from(bound).expect("bounded display bytes"));
+            assert_eq!(decoded.reasoning_summary(bound).as_ref(), &joined.as_bytes()[..end]);
+        }
+        let withheld = decoded.without_reasoning_summary(&document).expect("withheld copy");
+        assert_eq!(
+            withheld.value.to_bytes(&document).expect("bounded withheld payload").as_ref(),
+            normalized.as_bytes()
+        );
         let mut input = call(seed);
         input.prompt.affinity = None;
         input.prompt.reasoning_effort = Some(b"low".as_slice().into());
@@ -284,7 +337,7 @@ fn seeded_replay_order_and_wire_cuts_keep_normalized_writer_parity() {
         let head = skein_lib::bytes::find(&world.sent, b"\r\n\r\n").expect("request head") + b"\r\n\r\n".len();
         let body = world.sent.get(head..).expect("written body");
         assert_eq!(body, expected.as_ref());
-        assert!(skein_lib::bytes::find(body, &normalized).is_some());
+        assert!(skein_lib::bytes::find(body, normalized.as_bytes()).is_some());
         Ok::<(), Infallible>(())
     })
     .unwrap_or_else(|case| panic!("{case}"));
