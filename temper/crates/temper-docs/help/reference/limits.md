@@ -106,6 +106,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.collaborators` | count | 8 | next start | Bounds collaborators retained by the forge connector. |
 | `forge.changes_rows` | count | 32 | next start | Bounds queued rows across the changes document's queues. |
 | `forge.changes_landed` | count | 8 | next start | Bounds recent landed changes in the changes document. |
+| `forge.changes_landed_default` | count | 256 | next start | Bounds recent changes landed into each project's adopted landing branches. |
 | `forge.landings_kept` | count | 16 | next start | Bounds retained landings per repository. |
 | `forge.landings_pending` | count | 64 | next start | Bounds landings kept per repository until every tier following their branch has judged them. |
 | `forge.landings` | count | 32 | next start | Bounds live landing procedure rows. |

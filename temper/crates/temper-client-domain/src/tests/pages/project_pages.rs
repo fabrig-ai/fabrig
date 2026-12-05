@@ -352,7 +352,25 @@ struct WorkReads {
     goal_handles: [Handle; 3],
     chat_handles: [Handle; 3],
     change: Handle,
+    status: Option<Handle>,
     chat_query: c::TaskQuery,
+}
+
+fn page_watch(opened: &List<Request>, wanted: &Watchable) -> Option<Handle> {
+    let mut watch = None;
+    for request in opened {
+        if let Request::Client(jig_client::Event::Watch { handle, subject }) = request
+            && subject == wanted
+        {
+            assert!(watch.replace(*handle).is_none(), "one watch for {wanted:?}");
+        }
+    }
+    watch
+}
+
+fn branch_watch(opened: &List<Request>, project: u32) -> Option<Handle> {
+    let subject = crate::forge::status::watch(project, &fixtures::limits().forge).expect("status subject");
+    page_watch(opened, &subject)
 }
 
 fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
@@ -442,20 +460,36 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
         assert!(opened.as_slice().contains(request), "{address:?}: missing {request:?}, got {opened:?}");
     }
     let subject = crate::forge::changes::watch(project, &fixtures::limits().forge).expect("changes watch");
-    let mut change = None;
-    for request in &opened {
-        if let Request::Client(jig_client::Event::Watch { handle, subject: watched }) = request
-            && *watched == subject
-        {
-            assert!(change.replace(*handle).is_none(), "one changes watch");
-        }
+    let change = page_watch(&opened, &subject).expect("changes watch opened");
+    let status = branch_watch(&opened, project);
+    if let Address::Work { .. } = address {
+        assert!(status.is_some(), "Work watches status");
+    } else {
+        assert!(status.is_none(), "Goals and Changes do not watch status");
     }
-    let change = change.expect("changes watch opened");
     let mut handles = alloc::collections::BTreeSet::new();
-    for handle in goal_handles.into_iter().chain(chat_handles).chain([change]) {
+    for handle in goal_handles.into_iter().chain(chat_handles).chain([change]).chain(status) {
         assert!(handles.insert(handle.number), "independent page handles");
     }
-    WorkReads { goal_handles, chat_handles, change, chat_query }
+    WorkReads { goal_handles, chat_handles, change, status, chat_query }
+}
+
+// Status follows the Work page; the three shared lists make no requests on these moves.
+fn move_with_shared_reads(f: &mut Fixture, address: &Address, project: u32, status: &mut Option<Handle>) {
+    event(f, Event::Went { address: address.clone() });
+    let moved = requests(f);
+    if let Address::Work { .. } = address {
+        if status.is_none() {
+            assert_eq!(moved.len(), 1, "only the branch watch opens: {moved:?}");
+            *status = Some(branch_watch(&moved, project).expect("Work watches status"));
+        } else {
+            assert!(moved.is_empty(), "staying on Work keeps every read: {moved:?}");
+        }
+    } else if let Some(handle) = status.take() {
+        assert_eq!(moved.as_slice(), &[Request::Client(jig_client::Event::Unwatch { handle })]);
+    } else {
+        assert!(moved.is_empty(), "{address:?}: shared reads stay open: {moved:?}");
+    }
 }
 
 #[test]
@@ -466,25 +500,23 @@ fn works_addresses_open_and_keep_the_three_reads() {
         deliver(&mut f, work_me());
         requests(&mut f);
         event(&mut f, Event::Went { address: address.clone() });
-        let WorkReads { goal_handles, chat_handles, change, chat_query } = work_reads(&mut f, &address);
+        let WorkReads { goal_handles, chat_handles, change, mut status, chat_query } = work_reads(&mut f, &address);
         for destination in work_addresses(project) {
-            event(&mut f, Event::Went { address: destination.clone() });
-            assert!(f.out.is_empty(), "{address:?} to {destination:?}: {out:?}", out = f.out);
+            move_with_shared_reads(&mut f, &destination, project, &mut status);
             assert_eq!(f.pages.goals().unwrap().live, goal_handles[0]);
             assert_eq!(f.pages.chats().unwrap().live, chat_handles[0]);
             assert_eq!(f.pages.changes().unwrap().project, project);
             if let Address::Goals { filter, .. } = destination {
                 assert_eq!(f.pages.goals().unwrap().filter, filter);
             }
-            event(&mut f, Event::Went { address: address.clone() });
-            assert!(f.out.is_empty(), "return to {address:?} keeps reads");
+            move_with_shared_reads(&mut f, &address, project, &mut status);
         }
         event(&mut f, Event::Went { address: Address::Chats { filter: ChatsFilter::All } });
         assert!(f.pages.goals().is_none());
         assert!(f.pages.changes().is_none());
         assert_eq!(f.pages.chats().unwrap().filter, ChatsFilter::All);
         let left = requests(&mut f);
-        for handle in goal_handles.into_iter().chain(chat_handles).chain([change]) {
+        for handle in goal_handles.into_iter().chain(chat_handles).chain([change]).chain(status) {
             assert!(
                 left.as_slice().contains(&Request::Client(jig_client::Event::Unwatch { handle })),
                 "released {handle:?}"

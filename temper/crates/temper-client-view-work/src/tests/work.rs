@@ -1549,7 +1549,8 @@ fn sections_wait_for_their_reads_in_both_shells() {
             }
             assert!(has(&initial, "Shop · Work"));
             assert!(!has(&initial, "Everything on Shop"));
-            assert_eq!(styled(&initial, look::WORK_CHIP).len(), 2, "All and Waits");
+            assert!(styled(&initial, look::WORK_CHIP).is_empty());
+            assert!(styled(&initial, look::WORK_FILTERS).is_empty());
             section_trees(&initial)
         });
         for (index, (rank, up)) in order.iter().enumerate() {
@@ -1569,7 +1570,17 @@ fn sections_wait_for_their_reads_in_both_shells() {
             let (tree, _) = page.tree(words);
             assert_eq!(before.len(), 2);
             assert!(has(&tree, "Three in flight, one landed in the last 24 hours."));
-            assert!(has(&tree, "Goals · 1"));
+            assert!(styled(&tree, look::WORK_CHIP).is_empty());
+            assert!(styled(&tree, look::WORK_FILTERS).is_empty());
+            let landed = before.get(1).expect("Landed follows In flight");
+            let mut link = false;
+            for node in landed {
+                if node.role == Role::Link && node.name.as_deref() == Some(b"Changes") {
+                    assert!(!link, "one Changes link");
+                    link = true;
+                }
+            }
+            assert!(link, "Landed links to Changes");
         }
     }
 }

@@ -568,9 +568,14 @@ fn status_reads_the_kept_count_without_building_landing_history() {
     add_change(&mut d, SECOND, b"main");
     landing_log::landed(&mut d, env().wall, HEAD, SECOND, Box::new([]), &mut Queue::uncapped());
     assert_eq!(d.landing_log(REPO).unwrap().landings.len(), 1);
-    // The history builder can't size its working table with these presentation limits.
-    let limits = Limits { landings_pending: u32::MAX, ..LIMITS };
     let scope = ApplicationScope::Project(PROJECT);
+    let Some(Document::Changes(changes)) = d.document(changes_subject(PROJECT), scope, PARTY, env().wall, &LIMITS)
+    else {
+        panic!("the fixture has a changes document at its admitted limits");
+    };
+    assert_eq!(changes.landed.len(), 1);
+    // Keep the admitted queue and history, but give the changes builder no room for the queue.
+    let limits = Limits { changes: 0, ..LIMITS };
     assert!(d.document(changes_subject(PROJECT), scope, PARTY, env().wall, &limits).is_none());
     let Some(Document::Status(status)) = d.document(status_subject(PROJECT), scope, PARTY, env().wall, &limits) else {
         panic!("status has no dependency on the changes document");
