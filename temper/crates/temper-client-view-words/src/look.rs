@@ -1851,8 +1851,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-status",
         b"temper-catalogue-note",
         b"temper-catalogue-guard",
-        b"temper-reserved-1041",
-        b"temper-reserved-1042",
+        b"temper-need-body",
+        b"temper-need-answered-status",
         b"temper-reserved-1043",
         b"temper-reserved-1044",
         b"temper-reserved-1045",
@@ -2796,8 +2796,8 @@ pub const NEED_ROW_SOURCE: Style = Style { owner: owner(), token: 1016 };
 pub const NEED_UNREAD: Style = Style { owner: owner(), token: 1017 };
 pub const NEED_AGE: Style = Style { owner: owner(), token: 1018 };
 pub const NEED_FACT_WIDE: Style = Style { owner: owner(), token: 1019 };
-pub const NEED_BODY: Style = Style { owner: owner(), token: 1020 };
-pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1021 };
+pub const NEED_BODY: Style = Style { owner: owner(), token: 1041 };
+pub const NEED_ANSWERED_STATUS: Style = Style { owner: owner(), token: 1042 };
 
 #[cfg(test)]
 mod tests {

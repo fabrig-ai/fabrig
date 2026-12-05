@@ -58,6 +58,9 @@ fn a_partys_amendment_draws_its_target_specification_authorities_and_offered_wit
             key.proposer,
         );
         for words in [fixtures::words(), fixtures::browser_words()] {
+            if words.shell == crate::words::Shell::Browser {
+                super::needs::open(&mut root, c::ObjectKey::Proposal(key));
+            }
             let mut view = fixtures::view_of(words);
             fixtures::build(&mut view, &root);
             let text = fixtures::text(view.tree());
@@ -107,30 +110,48 @@ fn a_partys_amendment_draws_its_target_specification_authorities_and_offered_wit
 }
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test locates the proposal's read, controls and send")]
-fn withdrawing_an_open_amendment_confirms_then_leaves_no_sheet_when_its_row_goes() {
+fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_goes() {
     use jig_client::{Down, UnlinkedRequest, Up};
     use skein_lib::{List, Wall};
     use skein_ui::Shortcut;
     use temper_client_domain::{
-        Action, Request,
-        pages::{self, needs},
+        Action, Place, Request,
+        address::{InboxDetail, NeedKey},
+        pages,
     };
 
     const AMEND: &[u8] = b"Amend task 9";
     let (key, document) = party_amendment(true);
     let object = c::ObjectKey::Proposal(key);
-    let mut page = fixtures::ReadPage::new(Address::Inbox { filter: Filter::ALL });
+    let filter = Filter::ALL;
+    let list = Address::Inbox { filter };
+    let detail = Address::InboxDetail {
+        filter,
+        detail: InboxDetail::Need(NeedKey::PartyProposal { party: fixtures::chat::PARTY, number: key.number }),
+    };
+    let mut page = fixtures::ReadPage::new(list.clone());
     let rows = List::from_boxed(Box::new([super::documents::entry(object, fixtures::PROJECT, 1, Wall::EPOCH, None)]));
     page.deliver_inbox(super::documents::inbox(rows, 1, c::Count { value: 0, limited: false }, 0, false));
     page.collect();
     let read = page.reads.iter().find(|(_, what)| *what == c::Read::Proposal { proposal: key }).unwrap().0;
     page.answer(read, c::ReadResult::Value(document));
-    page.event(Event::Act { action: Action::Pages(pages::Act::Needs(needs::Act::Open { object })) });
+    let mut view = fixtures::browser_page_view(&page.root);
+    let row = &view.tree().nodes()[styled(view.tree(), look::NEED_ROW)];
+    assert_eq!(row.role, Role::Link);
+    let row = row.id;
+    let me = page.root.pages().me(page.root.client());
+    assert_eq!(crate::href(&mut view, row, me), temper_client_domain::address::print(&detail, me));
+    let action = crate::act(&mut view, row, Act::Press).unwrap();
+    assert_eq!(action, Action::Pages(pages::Act::Go { address: detail.clone() }));
+    page.event(Event::Went { place: Place::Address(detail.clone()) });
 
     let mut view = fixtures::browser_page_view(&page.root);
     assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_some());
-    let close = fixtures::find(view.tree(), Role::Button, b"Close").unwrap();
-    assert_eq!(view.tree().find(close).unwrap().shortcut, Some(Shortcut::ESCAPE));
+    let back = &view.tree().nodes()[styled(view.tree(), look::WORK_KICKER)];
+    assert_eq!(back.role, Role::Link);
+    assert_eq!(back.shortcut, Some(Shortcut::ESCAPE));
+    let back = back.id;
+    assert_eq!(crate::act(&mut view, back, Act::Press), Some(Action::Pages(pages::Act::Go { address: list.clone() })));
     let withdraw = fixtures::find(view.tree(), Role::Button, b"Withdraw").unwrap();
     page.event(Event::Act { action: crate::act(&mut view, withdraw, Act::Press).unwrap() });
 
@@ -170,15 +191,31 @@ fn withdrawing_an_open_amendment_confirms_then_leaves_no_sheet_when_its_row_goes
         })))),
         why: None,
     });
+    assert_eq!(page.root.pages().address(), &detail);
     let view = fixtures::browser_page_view(&page.root);
-    let close = fixtures::find(view.tree(), Role::Button, b"Close").unwrap();
-    assert_eq!(view.tree().find(close).unwrap().shortcut, Some(Shortcut::ESCAPE), "the card stays open with its row");
+    let nav = &view.tree().nodes()[styled(view.tree(), look::NEED_NAV)];
+    assert_eq!(nav.role, Role::Group);
+    let back = &view.tree().nodes()[styled(view.tree(), look::WORK_KICKER)];
+    assert_eq!(back.shortcut, Some(Shortcut::ESCAPE), "the card stays open with its row");
 
-    page.refresh_inbox();
+    page.out.clear();
+    let mut empty = super::documents::inbox(List::with_capacity(0), 0, c::Count { value: 0, limited: false }, 0, false);
+    empty.party = fixtures::chat::PARTY;
+    page.deliver_inbox(empty);
     let inbox = page.root.pages().inbox().unwrap();
     let open = page.root.pages().needs().open_all(inbox, page.root.forge().approvals());
     assert!(open.is_none());
+    assert!(
+        page.out.iter().any(|request| {
+            if let Request::Show { address, replace: true } = request { address == &list } else { false }
+        }),
+        "a missing need replaces its detail address with the list"
+    );
+    page.event(Event::Went { place: Place::Address(list.clone()) });
+    assert_eq!(page.root.pages().address(), &list);
     let view = fixtures::browser_page_view(&page.root);
+    let main = &view.tree().nodes()[styled(view.tree(), look::NEEDS)];
+    assert_eq!(main.role, Role::Main);
     assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::NEED_NAV)));
     assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_none());
 }
@@ -190,8 +227,12 @@ fn a_refused_card_draws_withdraw_for_the_signed_in_maker_alone() {
         c::Proposer::Party(fixtures::OTHER_PARTY),
         c::Proposer::Task(fixtures::INBOX_TASK),
     ] {
-        let root = fixtures::inbox_with_refused_proposer(proposer);
+        let mut root = fixtures::inbox_with_refused_proposer(proposer);
         for words in [fixtures::words(), fixtures::browser_words()] {
+            if words.shell == crate::words::Shell::Browser {
+                let key = c::ProposalKey { proposer, number: fixtures::INBOX_QUESTION };
+                super::needs::open(&mut root, c::ObjectKey::Proposal(key));
+            }
             let mut view = fixtures::view_of(words);
             fixtures::build(&mut view, &root);
             assert_eq!(

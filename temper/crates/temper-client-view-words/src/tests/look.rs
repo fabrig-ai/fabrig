@@ -97,6 +97,8 @@ fn asking_opening_and_needs_have_their_css_names() {
         (NEEDS, b"temper-needs"),
         (WHY, b"temper-why"),
         (NEED_BOX, b"temper-need-box"),
+        (NEED_BODY, b"temper-need-body"),
+        (NEED_ANSWERED_STATUS, b"temper-need-answered-status"),
         (NEED_NAV, b"temper-need-nav"),
     ] {
         assert_eq!(NAMES.style(style), Some(name));

@@ -230,11 +230,11 @@ fn tasks_detail_uses_work_width_and_document_transcript() {
     assert!(property_values(detail, "max-width").is_empty(), "the shared Work width applies");
     let facts = ".temper-tasks-detail-facts";
     assert_eq!(property_values(facts, "grid-template-columns"), ["repeat(2, minmax(0, 1fr))", "minmax(0, 1fr)"]);
-    let phone = media_blocks("@media (max-width: 760px)")
+    let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
         .into_iter()
-        .find(|body| body.contains(facts))
-        .expect("Tasks phone rules");
-    assert_eq!(property_values_in(phone, facts, "grid-template-columns"), ["minmax(0, 1fr)"]);
+        .flat_map(|body| property_values_in(body, facts, "grid-template-columns"))
+        .collect();
+    assert_eq!(phone, ["minmax(0, 1fr)"]);
     let head = ".temper-tasks-transcript-head";
     assert_eq!(property_values(head, "position"), ["sticky"]);
     assert_eq!(property_values(head, "background"), ["var(--gf-paper)"]);

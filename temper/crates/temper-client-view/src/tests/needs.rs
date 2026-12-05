@@ -1214,7 +1214,7 @@ fn addressed_object(root: &d::Domain, object: c::ObjectKey) -> Address {
     need_address(inbox.filter, need.key().unwrap())
 }
 
-fn open(root: &mut d::Domain, object: c::ObjectKey) {
+pub(super) fn open(root: &mut d::Domain, object: c::ObjectKey) {
     let address = addressed_object(root, object);
     went(root, address);
 }

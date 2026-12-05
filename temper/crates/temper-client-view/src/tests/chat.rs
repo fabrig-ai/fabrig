@@ -2663,9 +2663,10 @@ fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     roots.push(agent_root).expect("five composers");
     roots.push(goal_root).expect("five composers");
     if browser {
-        roots
-            .push(super::needs::fixture("Which path?", false, 1, false, temper_client_domain::address::Filter::ALL))
-            .expect("five composers");
+        let mut need =
+            super::needs::fixture("Which path?", false, 1, false, temper_client_domain::address::Filter::ALL);
+        super::needs::open(&mut need, super::needs::object(fixtures::INBOX_QUESTION));
+        roots.push(need).expect("five composers");
     }
     roots.into_boxed()
 }
