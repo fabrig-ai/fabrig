@@ -151,3 +151,54 @@ fn a_cut_stream_is_retried_not_failed() {
     }
     assert!(findings.is_empty(), "{}", findings.join("\n"));
 }
+
+#[test]
+fn a_second_summary_refusal_is_an_ordinary_failure() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY};
+    use skein_lib::Token;
+    use smith_protocol_llm::ToDomain;
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    const FINAL_DETAIL: &str = "the replacement also failed";
+    let mut peer = Peer::configured(1, 1);
+    summary::start(&mut peer, OWNER);
+    let _first = summary::request(&mut peer);
+    peer.bytes(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, false));
+    let _second = summary::request(&mut peer);
+    peer.bytes(SOCKET, &summary::refusal(SUMMARY, FINAL_DETAIL, false));
+    peer.advance(summary::WHOLE);
+
+    assert!(matches!(peer.terminals.as_slice(), [ToDomain::Failed {
+        owner, failure: llm::Failure::Invalid, evidence: llm::Evidence::Response { status: Some(400) }, report, detail,
+    }] if *owner == Token::new(OWNER) && report.field.as_ref() == SUMMARY.as_bytes()
+        && detail.as_ref() == FINAL_DETAIL.as_bytes()));
+    assert!(peer.sent.is_empty(), "the replacement is never itself replayed");
+}
+
+#[test]
+fn unrelated_failures_neither_retry_nor_teach_the_tuple() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET};
+    use skein_lib::Token;
+    use smith_protocol_llm::{Measure, ToDomain};
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    for (response, status) in
+        [(summary::refusal("reasoning.effort", PRIVATE_DETAIL, false), 400), (summary::stream_error(), 200)]
+    {
+        let mut peer = Peer::configured(1, 1);
+        summary::start(&mut peer, OWNER);
+        let _first = summary::request(&mut peer);
+        peer.bytes(SOCKET, &response);
+        assert!(peer.sent.is_empty(), "HTTP {status} must not start a replacement");
+        summary::start(&mut peer, OWNER + 1);
+        let next = summary::request(&mut peer);
+        peer.complete(SOCKET);
+
+        assert!(matches!(peer.terminals.as_slice(), [
+            ToDomain::Failed { owner: failed, evidence: llm::Evidence::Response { status: Some(code) }, .. },
+            ToDomain::Completed { owner: completed, .. },
+        ] if *failed == Token::new(OWNER) && *code == status && *completed == Token::new(OWNER + 1)));
+        assert_eq!(next.summary(), "auto");
+        assert!(!peer.measures.iter().any(|measure| matches!(measure, Measure::SummaryUnsupported { .. })));
+    }
+}

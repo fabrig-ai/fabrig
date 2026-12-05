@@ -457,6 +457,22 @@ impl Sinks {
                     self.record(record);
                 }
             }
+            smith_protocol_llm::Measure::SummaryUnsupported { at } => {
+                self.record(&Record {
+                    t_ms: crate::responses::millis(at, origin),
+                    event: Event::Notice(smith_events::Notice {
+                        kind: smith_events::NoticeKind::SummaryUnsupported,
+                        level: smith_events::Level::Warning,
+                        code: None,
+                        run: None,
+                        account: None,
+                        reset_ms: None,
+                        bytes: None,
+                        exit: None,
+                        forced: None,
+                    }),
+                });
+            }
             smith_protocol_llm::Measure::Terminal { owner, measures } => {
                 self.responses.measured(owner, measures);
             }
@@ -1030,6 +1046,7 @@ fn authoritative(event: &Event) -> bool {
         Event::Notice(notice) => match notice.kind {
             smith_events::NoticeKind::TeardownAborted => true,
             smith_events::NoticeKind::ReasoningDropped
+            | smith_events::NoticeKind::SummaryUnsupported
             | smith_events::NoticeKind::CredentialUnauthorized
             | smith_events::NoticeKind::AccountLimited
             | smith_events::NoticeKind::AccountRefused

@@ -5,20 +5,20 @@ playground's composition, with both shipped clients: no box or terminal
 (`../../../journey-walks-world.md`, 1, and `../../../journey-walks.md`, 6). Hello has its owned Forgejo
 repository `work/hello` and the ChatGPT plan with the `fake` model.
 The TUI starts signed out; the browser approves the address it asks to
-browse. The walk waits for the launchpad's status and project commands,
+browse. The walk waits for the launchpad's Chats tab,
 opens the commands with `/`, closes them with Escape, and sends a
 question to Ask temper with `/ask`. Its `scripts.json` supplies the answer to that
 question, not a fallback. The walk then pastes three CR-separated lines
 into the reply box, sees their placeholder, and sends the lines.
 
 - `01.html` and `01.txt`: temper's mark and build `0.0.0 (000000000000)`,
-  the service address `127.0.0.1:10001`, "Hello is ready.", and Start
-  with `/ask`. The empty box offers "What do you want to do
+  the service address `127.0.0.1:10001`, and Chats with "No open chats".
+  The empty box offers "What do you want to do
   in Hello?" and `/ for commands`; the foot says
   "Live · Hello · fake". `/` types into the box to open the commands;
   it is not a key link on this page.
 - `02.html` and `02.txt`: the launchpad with `/` in the box and the
-  commands below it, including "Start a new chat". Escape is the key
+  commands below it, including "Ask temper" and "Start a new chat". Escape is the key
   link to the next page, closing the commands.
 - `03.html` and `03.txt`: the launchpad with `/ask What can you tell me
   about Hello?` in the box. Enter is the key link, sending the question.

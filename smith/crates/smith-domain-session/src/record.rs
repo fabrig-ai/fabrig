@@ -3,7 +3,7 @@
 
 use crate::{
     Spec,
-    llm::{Affinity, Endpoint, Message, Usage},
+    llm::{Affinity, Block, DisplayReplay, Endpoint, Message, Role, Usage},
 };
 use alloc::boxed::Box;
 
@@ -135,8 +135,8 @@ pub struct Cut {
     /// The answer's messages counted from the previous whole turn.
     pub messages: u32,
     /// Fresh classifications, retaining the answer's provider blocks and positions.
-    pub content: Box<[crate::llm::Block]>,
-    pub results: Box<[crate::llm::Block]>,
+    pub content: Box<[Block]>,
+    pub results: Box<[Block]>,
 }
 
 /// A window's declared model and rates, supplied by the root for its compaction.
@@ -221,6 +221,80 @@ pub struct Turn {
     /// Highest job number issued across the conversation; zero before its first.
     pub jobs: u32,
     pub messages: Box<[Message]>,
+}
+
+/// Optional replay carried beside a whole turn handoff, never in the record schema.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TurnDisplay {
+    pub(crate) message: u32,
+    replay: Box<[DisplayReplay]>,
+    bytes: u64,
+}
+
+impl TurnDisplay {
+    /// Accept ordered, distinct attachment positions on the source's opaque blocks.
+    #[must_use]
+    pub fn new(message: u32, replay: Box<[DisplayReplay]>, source: &[Block]) -> Option<TurnDisplay> {
+        if replay.is_empty() || replay.len() > source.len() {
+            return None;
+        }
+        let mut bytes = skein_lib::len_u64(replay.len()).checked_mul(skein_lib::len_u64(size_of::<DisplayReplay>()))?;
+        let mut next = 0;
+        for entry in &replay {
+            if entry.block < next {
+                return None;
+            }
+            next = entry.block.checked_add(1)?;
+            match source.get(usize::try_from(entry.block).ok()?)? {
+                Block::Opaque { bytes } if bytes.len() < entry.bytes.len() => {}
+                Block::Opaque { .. }
+                | Block::Text { .. }
+                | Block::Refusal { .. }
+                | Block::ToolCall(_)
+                | Block::ToolResult { .. } => return None,
+            }
+            bytes = bytes.checked_add(skein_lib::len_u64(entry.bytes.len()))?;
+        }
+        Some(TurnDisplay { message, replay, bytes })
+    }
+
+    /// Full alternate ownership before publication, not just the extra display text.
+    #[must_use]
+    pub const fn owned_bytes(&self) -> u64 {
+        self.bytes
+    }
+
+    /// Swap envelopes in the archival copy, keeping the ordinary bytes for a possible fallback.
+    /// A mismatched turn is left untouched. Call again to undo a successful swap.
+    #[must_use]
+    pub fn exchange(&mut self, turn: &mut Turn) -> bool {
+        match &turn.kind {
+            Kind::Window(_) => return false,
+            Kind::First(_) | Kind::Ordinary => {}
+        }
+        let Some(message) = turn.messages.get_mut(skein_lib::usize_of(self.message)) else { return false };
+        if message.role != Role::Assistant {
+            return false;
+        }
+        for entry in &self.replay {
+            match message.content.get(skein_lib::usize_of(entry.block)) {
+                Some(Block::Opaque { .. }) => {}
+                Some(Block::Text { .. } | Block::Refusal { .. } | Block::ToolCall(_) | Block::ToolResult { .. })
+                | None => {
+                    return false;
+                }
+            }
+        }
+        for entry in &mut self.replay {
+            match message.content.get_mut(skein_lib::usize_of(entry.block)).expect("validated archival position") {
+                Block::Opaque { bytes } => core::mem::swap(bytes, &mut entry.bytes),
+                Block::Text { .. } | Block::Refusal { .. } | Block::ToolCall(_) | Block::ToolResult { .. } => {
+                    unreachable!("validated archival block")
+                }
+            }
+        }
+        true
+    }
 }
 
 /// A turn's answer, one call result, or a sub-agent's window (domain/turn-parts.md, section 2).

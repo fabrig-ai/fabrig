@@ -53,6 +53,7 @@ fn compaction_answer(book: &mut crate::responses::Book, owner: skein_lib::Token,
             usage,
             served: llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::new([]),
+            display_replay: Box::default(),
         },
     );
     book.fact(

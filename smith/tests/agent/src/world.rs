@@ -1199,7 +1199,10 @@ impl<B: Backend> World<B> {
                     self.stage.push(Event::PartKept { run, number });
                 }
             }
-            Request::Turn { host_run, number, position, read, spent, opens_window, turn } => {
+            Request::Turn { host_run, number, position, read, spent, opens_window, mut turn, display } => {
+                if let Some(mut display) = display {
+                    assert!(display.exchange(&mut turn), "whole handoff names the copied assistant block");
+                }
                 assert_eq!(host_run, self.host_run);
                 assert_eq!(usize::try_from(number).expect("bounded output number"), self.turns.len() + 1);
                 assert_eq!(position, turn.sequence);

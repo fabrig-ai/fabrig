@@ -89,6 +89,21 @@ fn the_public_route_sends_affinity_in_the_body_and_the_session_field() {
 }
 
 #[test]
+fn default_responses_upload_asks_for_summary_only_with_effort() {
+    for (effort, expected) in [(Some(b"low".as_slice()), Some(b"auto".as_slice())), (None, None)] {
+        let mut input = public_call(1);
+        input.prompt.reasoning_effort = effort.map(Into::into);
+        let world = sent(input);
+        let json = Json::from_bytes(body(&world), &limits().native().document()).expect("request document");
+        let document = json.document();
+        let options = document.member(0, b"reasoning");
+        assert_eq!(options.is_some(), effort.is_some());
+        let summary = options.and_then(|options| document.member(options, b"summary"));
+        assert_eq!(summary.and_then(|summary| document.text(document.token(summary).unwrap())), expected);
+    }
+}
+
+#[test]
 fn a_call_without_a_credential_sends_no_authorization() {
     let mut input = public_call(1);
     input.credential = None;
@@ -99,6 +114,42 @@ fn a_call_without_a_credential_sends_no_authorization() {
     }
     assert_eq!(usize::try_from(measured.body).expect("body length"), body(&world).len());
     assert_eq!(usize::try_from(measured.head).expect("head length"), world.sent.len() - body(&world).len());
+}
+
+#[test]
+fn summary_matching_is_private_to_each_public_call() {
+    use super::summaries as s;
+    use skein_llm::Block;
+    const ECHO: &str = "heard fixture-one";
+    let documents =
+        [s::opened(0, "reasoning", "r"), s::reasoning(0, "r", "cipher", &s::entry(r"heard fixture\u002done"))];
+    let cases = [(1, Some(b"fixture-one".as_slice())), (2, Some(b"fixture-two".as_slice())), (3, None)];
+    let mut worlds = cases.map(|(owner, value)| {
+        let mut input = public_call(owner);
+        input.credential = value.map(|value| Credential::key(value.into()));
+        let mut world = World::new(input, limits(), s::wire(&documents, true), 1);
+        world.fragmentation(1, 0);
+        world.request(client::Request::Start);
+        world
+    });
+    for _ in 0..10_000 {
+        let mut advanced = false;
+        for world in &mut worlds {
+            advanced |= world.tick(true);
+        }
+        if !advanced {
+            break;
+        }
+    }
+    for (world, expected) in worlds.iter().zip(["", ECHO, ECHO]) {
+        world.assert_once();
+        assert_eq!(world.machine.waiting(), client::Waiting::Idle);
+        let [Block::Reasoning { replay }] = s::completed(world).content.as_ref() else { panic!("completed reasoning") };
+        let document = limits().native().document();
+        let envelope = replay.to_bytes(&document).unwrap();
+        let read = skein_llm::Replay::from_bytes(&envelope, &document).unwrap();
+        assert_eq!(read.reasoning_summary(skein_llm::REASONING_SUMMARY_BYTES).as_ref(), expected.as_bytes());
+    }
 }
 
 fn drawn_call(seed: u64) -> Call {

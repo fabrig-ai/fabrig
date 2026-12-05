@@ -2,6 +2,7 @@ use super::*;
 use smith_transcript::Record;
 
 mod answers;
+mod thinking;
 mod withhold;
 
 const DIALECT: u32 = 3;
@@ -123,9 +124,10 @@ fn assert_text_budget(turn: &Turn, limit: u32) {
     for message in &turn.messages {
         for block in &message.blocks {
             let length = match block {
-                Block::Text(text) | Block::Opaque { dialect: text, .. } | Block::Result { summary: text, .. } => {
-                    text.bytes().len()
-                }
+                Block::Text(text)
+                | Block::Thinking(text)
+                | Block::Opaque { dialect: text, .. }
+                | Block::Result { summary: text, .. } => text.bytes().len(),
                 Block::Call(call) => {
                     let outcome = match &call.outcome {
                         Some(text) => text.bytes().len(),
@@ -185,7 +187,7 @@ fn texts_are_priced_after_names_and_before_the_rest() {
     for (block, expected) in [(2, b"answer".as_slice()), (3, b"no"), (4, b"3")] {
         match turn.messages.get(0).unwrap().blocks.get(block).unwrap() {
             Block::Text(text) | Block::Opaque { dialect: text, .. } => assert_eq!(text.bytes(), expected),
-            Block::Call(_) | Block::Result { .. } => panic!("text or dialect expected"),
+            Block::Call(_) | Block::Result { .. } | Block::Thinking(_) => panic!("text or dialect expected"),
         }
     }
     assert_eq!((call_at(&turn, 0, 0).outcome.as_ref().unwrap().bytes()).len(), 0);
@@ -367,14 +369,14 @@ fn whole_turn_preserves_blocks_and_joins_results_to_calls() {
             assert!(call.objects.is_empty());
             assert!(call.parts.is_empty());
         }
-        Block::Text(_) | Block::Opaque { .. } | Block::Result { .. } => panic!("call expected"),
+        Block::Text(_) | Block::Thinking(_) | Block::Opaque { .. } | Block::Result { .. } => panic!("call expected"),
     }
     match &turn.messages.get(0).unwrap().blocks.get(3).unwrap() {
         Block::Opaque { dialect, size } => {
             assert_eq!(dialect.bytes(), b"3");
             assert_eq!(*size, 2);
         }
-        Block::Text(_) | Block::Call(_) | Block::Result { .. } => panic!("opaque expected"),
+        Block::Text(_) | Block::Thinking(_) | Block::Call(_) | Block::Result { .. } => panic!("opaque expected"),
     }
     match &turn.messages.get(1).unwrap().blocks.get(0).unwrap() {
         Block::Result { call, summary, failed } => {
@@ -382,7 +384,7 @@ fn whole_turn_preserves_blocks_and_joins_results_to_calls() {
             assert_eq!(summary.bytes(), b"Read 2 of 9 lines; skipped 1; content cut");
             assert!(!failed);
         }
-        Block::Text(_) | Block::Call(_) | Block::Opaque { .. } => panic!("result expected"),
+        Block::Text(_) | Block::Thinking(_) | Block::Call(_) | Block::Opaque { .. } => panic!("result expected"),
     }
 }
 
@@ -497,7 +499,7 @@ fn assert_result(returned: smith::Returned, expected: &[u8], failed: bool) {
             assert_eq!(summary.bytes(), expected);
             assert_eq!(*value, failed);
         }
-        Block::Text(_) | Block::Call(_) | Block::Opaque { .. } => panic!("result expected"),
+        Block::Text(_) | Block::Thinking(_) | Block::Call(_) | Block::Opaque { .. } => panic!("result expected"),
     }
 }
 

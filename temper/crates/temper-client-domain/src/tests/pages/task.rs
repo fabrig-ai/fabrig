@@ -39,7 +39,7 @@ fn opening_a_task_watches_task_and_tree_and_reads_activity() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle: page.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false }),
         }))
     );
     assert!(out.is_empty());
@@ -400,7 +400,7 @@ fn activity_page(position: u64) -> jig_client::Readout {
 fn activity_read(page: &Task) -> Request {
     Request::Client(Event::Read {
         handle: page.activity,
-        read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None }),
+        read: Readable::Jig(c::Read::Activity { task: f::TASK, before: None, thinking: false }),
     })
 }
 #[test]
@@ -629,7 +629,12 @@ fn latest_on_an_agents_page_reads_newer() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle,
-            read: Readable::Jig(c::Read::ActivityBeside { task: f::TASK, position: f::POSITION, side: c::Side::Later }),
+            read: Readable::Jig(c::Read::ActivityBeside {
+                task: f::TASK,
+                position: f::POSITION,
+                side: c::Side::Later,
+                thinking: false
+            }),
         }))
     );
     assert!(out.is_empty());
@@ -647,7 +652,12 @@ fn latest_on_an_agents_page_reads_newer() {
         out.pop(),
         Some(Request::Client(Event::Read {
             handle,
-            read: Readable::Jig(c::Read::ActivityBeside { task: f::TASK, position: f::POSITION, side: c::Side::Later }),
+            read: Readable::Jig(c::Read::ActivityBeside {
+                task: f::TASK,
+                position: f::POSITION,
+                side: c::Side::Later,
+                thinking: false
+            }),
         }))
     );
     assert!(out.is_empty(), "the newer read is retried through asking");
@@ -1101,7 +1111,7 @@ fn older_on_an_agents_page_reads_the_cursor_before_its_window() {
         fixture.out.pop(),
         Some(Request::Client(Event::Read {
             handle: page.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
         }))
     );
 }
@@ -1629,7 +1639,12 @@ fn newer_reads_only_on_an_agents_page() {
         page.act(&fixtures::env(&fixtures::limits()), &fixture.client, Act::Newer, &mut 0, &mut fixture.out);
         let read = Request::Client(Event::Read {
             handle: page.activity,
-            read: Readable::Jig(c::Read::ActivityBeside { task: f::TASK, position: f::POSITION, side: c::Side::Later }),
+            read: Readable::Jig(c::Read::ActivityBeside {
+                task: f::TASK,
+                position: f::POSITION,
+                side: c::Side::Later,
+                thinking: false,
+            }),
         });
         assert_eq!(fixture.out.pop(), expected.then_some(read), "{shape:?}");
         assert!(fixture.out.is_empty());
@@ -1660,7 +1675,7 @@ fn an_empty_agents_page_with_more_reads_on() {
         fixture.out.pop(),
         Some(Request::Client(Event::Read {
             handle: page.activity,
-            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor), thinking: false }),
         }))
     );
     assert!(fixture.out.is_empty());

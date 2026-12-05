@@ -1,24 +1,24 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
+ Chats 12   Needs you 4+   Team 4   Brief                                                        Tab switches
+ ────────
+   Away mode                                                                      waiting on you  today 08:12
+   csv-export questions                                                           ✦ Working       today 07:42
+   Why does kache miss on CI?                                                     Parked          today 07:22
+   Rename the billing tables                                                      Parked          today 07:21
+   Ask temper                                                                     Parked          today 07:20
+   Draft: monthly totals page                                                     Parked          today 07:19
+   Porter's budget                                                                Parked          today 07:18
+   Spike: SQLite for the queue                                                    Parked          today 07:17
+   Review workspace cleanup                                                       Parked          today 07:16
+   Archive old meetings                                                           Parked          today 07:15
+   Add a heading to the report                                                    Parked          today 07:14
+   Write release notes                                                            Parked          today 07:13
+   c shows closed
 
- Three pieces of work landed since you last looked. Four things need you.
- 3 changes landed overnight.
-                                                                   written by the status agent 07:42 · /brief
 
- Where you left off
-   Away mode, a chat · today 08:12 · waiting on you
-   csv-export, a goal · today 07:42 · Working
 
- Needs you
-   ? csv-export: comma or semicolon? · asked 20 min ago · overdue
-   $ Porter: raise its weekly budget? · asked 20 min ago
-   ✓ Monthly totals: ready for review · asked 20 min ago · overdue
-   • Proposal: review the new way · asked 20 min ago                                        /needs walks them
-   Also 2 in shop · /project shop
-
- Start
-   /ask   Ask temper
 
 
 
@@ -29,47 +29,49 @@
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                                                  4 need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                                                 4+ need you · /needs
 --
 ..............................................................................................................
 ..abbb...cccccc...............................................................................................
 .aadddd..eeeeeeeeeeeeee.......................................................................................
-..............................................................................................................
-..............................................................................................................
-..............................................................................................................
-...................................................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-..............................................................................................................
-.cccccccccccccccccc...........................................................................................
-............eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee...........................................................
-.............eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.................................................................
-..............................................................................................................
-.ccccccccc....................................................................................................
-...f................................eeeeeeeeeeeeeeeeeeeffffffffff.............................................
-...f.................................eeeeeeeeeeeeeeeeeee......................................................
-...f.................................eeeeeeeeeeeeeeeeeeeffffffffff............................................
-...f.............................eeeeeeeeeeeeeeeeeee........................................eeeeeeeeeeeeeeeee.
-.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.............................................................................
-..............................................................................................................
-.ccccc........................................................................................................
-...ccccccceeeeeeeeee..........................................................................................
-..............................................................................................................
+.ffffffff...eeeeeeeeeggg...eeeeee...eeeee........................................................eeeeeeeeeeee.
+.ffffffff.....................................................................................................
+..................................................................................hhhhhhhhhhhhhhhheeeeeeeeeee.
+..................................................................................iiiiiiiiiiiiiiiieeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+..................................................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
+.eeeeeeeeeeeeeeee.............................................................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-ffgggggggggggggggggggggggggggggggggggggggggggggggg............................................................
-gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
-.hhhhhhgggeeeeegggeeeeeeeeeeeeeeeeeeeeee..................................................ffffffffffgggeeeeee.
+..............................................................................................................
+..............................................................................................................
+..............................................................................................................
+..............................................................................................................
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+hhjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj............................................................
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+.iiiiiijjjeeeeejjjeeeeeeeeeeeeeeeeeeeeee.................................................hhhhhhhhhhhjjjeeeeee.
 --
 a: fore #1B76FD
 b: fore #00C4FE
 c: bold
 d: fore #8E2CF8
 e: fore #9A9388
-f: fore #B1B9F9
-g: fore #6A655C
-h: fore #8FC28F
+f: fore #B1B9F9 bold
+g: fore #F28B82
+h: fore #B1B9F9
+i: fore #8FC28F
+j: fore #6A655C
 cursor 29 2

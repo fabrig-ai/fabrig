@@ -1,4 +1,5 @@
 //! Paged census under reordered watch delivery and navigation (client/pages/tasks.md, 1).
+mod transcript;
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Rng, Time, Token, Wall};
 use std::ops::Range;
@@ -71,9 +72,15 @@ impl World {
         out
     }
 
-    fn move_to(&mut self, act: Act, expected: &Address) -> Queue<Request> {
+    fn move_to(&mut self, act: Act, expected: &Address, replace: bool) -> Queue<Request> {
         let out = self.event(Event::Act { action: Action::Pages(act) });
-        assert!(out.iter().any(|r| matches!(r, Request::Show { address, replace: false } if address == expected)));
+        assert!(
+            out.iter().any(
+                |r| matches!(r, Request::Show { address, replace: mode } if address == expected && *mode == replace)
+            ),
+            "seed {}: the act requests the expected address and history operation",
+            self.seed
+        );
         assert!(out.iter().all(|r| down(r).is_none()), "the act only requests a move");
         self.go(expected)
     }
@@ -93,7 +100,7 @@ impl World {
     }
 
     fn open(&mut self, project: u32, released: Option<Watches>) -> Watches {
-        let out = self.go(&Address::Tasks { project, task: None, view: TasksView::all() });
+        let out = self.go(&Address::Tasks { project, task: None, view: TasksView::all(), raw: false });
         let mut summary = None;
         let mut rows = None;
         let mut closed = Vec::new();
@@ -297,12 +304,12 @@ fn sweep(seed: u64) {
         states: Box::new([Phase::Queued]),
         order: if navigation.chance(500) { TasksOrder::Kind } else { TasksOrder::Recent },
     };
-    let picked_list = Address::Tasks { project, task: None, view: picked.clone() };
-    let out = w.move_to(Act::Go { address: picked_list.clone() }, &picked_list);
+    let picked_list = Address::Tasks { project, task: None, view: picked.clone(), raw: false };
+    let out = w.move_to(Act::Go { address: picked_list.clone() }, &picked_list, false);
     w.same_census(&out, watches);
     match move_kind {
         0 => {
-            let out = w.go(&Address::Tasks { project, task: Some(19), view: picked });
+            let out = w.go(&Address::Tasks { project, task: Some(19), view: picked, raw: false });
             w.same_census(&out, watches);
             let out = w.event(Event::Returned { place: Place::Address(picked_list.clone()) });
             assert_eq!(w.root.pages().address(), &picked_list);
@@ -355,5 +362,40 @@ fn sweep(seed: u64) {
 fn tasks_census_settles_under_independent_cuts_delivery_order_and_project_moves() {
     for seed in 0..SEEDS {
         sweep(seed);
+    }
+}
+
+#[test]
+fn tasks_raw_replacements_keep_census_paging_and_open_watches() {
+    const HEAD: u64 = 1;
+    const SELECTED: u64 = 19;
+    const MODES: [bool; 4] = [true, false, true, false];
+    for seed in 0..SEEDS {
+        let mut cuts = Rng::new(seed ^ 0xc07);
+        let mut delivery = Rng::new(seed ^ 0xd311);
+        let total = cuts.between(9, 15);
+        let cut = cuts.between(1, total - 1);
+        let page_rows = cuts.between(1, 6);
+        let mut w = World::new(seed);
+        let watches = w.open(FIRST, None);
+        let count = u32::try_from(total).expect("fixture fact");
+        let counts_first = delivery.chance(500);
+        let read = w.first_cut(watches, FIRST, HEAD..HEAD + cut, count, counts_first);
+        let mut detail = Address::Tasks { project: FIRST, task: Some(SELECTED), view: TasksView::all(), raw: false };
+        w.go(&detail);
+        // The outstanding census read answers between replacements, in either mode.
+        let page_after = delivery.below(3);
+        for (index, raw) in (0_u64..).zip(MODES) {
+            let Address::Tasks { raw: mode, .. } = &mut detail else { panic!("a Tasks detail") };
+            *mode = raw;
+            let out = w.move_to(Act::TasksRaw, &detail, true);
+            assert!(out.iter().all(|r| down(r).is_none()), "seed {seed}: a mode change keeps every handle");
+            if index == page_after {
+                w.finish_traversal(read, FIRST, HEAD..HEAD + total, page_rows, false);
+            }
+        }
+        // A summary received after the cut schedules another paced pass.
+        let expected = if counts_first { RowsState::Current } else { RowsState::CatchingUp };
+        assert_eq!(w.root.pages().tasks().expect("fixture fact").rows_state(), expected, "seed {seed}");
     }
 }

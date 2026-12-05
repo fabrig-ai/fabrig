@@ -1786,7 +1786,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-tasks-turn-input",
         b"temper-tasks-turn-input-whole",
         b"temper-tasks-turn-words",
-        b"temper-reserved-976",
+        b"temper-tasks-turn-thinking",
         b"temper-reserved-977",
         b"temper-reserved-978",
         b"temper-reserved-979",
@@ -2515,6 +2515,7 @@ pub const TASKS_TURN_BODY: Style = Style { owner: owner(), token: 972 };
 pub const TASKS_TURN_INPUT: Style = Style { owner: owner(), token: 973 };
 pub const TASKS_TURN_INPUT_WHOLE: Style = Style { owner: owner(), token: 974 };
 pub const TASKS_TURN_WORDS: Style = Style { owner: owner(), token: 975 };
+pub const TASKS_TURN_THINKING: Style = Style { owner: owner(), token: 976 };
 pub const TASKS_DETAIL: Style = Style { owner: owner(), token: 980 };
 pub const TASKS_DETAIL_HEAD: Style = Style { owner: owner(), token: 981 };
 pub const TASKS_DETAIL_TITLE: Style = Style { owner: owner(), token: 982 };

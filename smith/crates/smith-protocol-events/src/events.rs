@@ -496,6 +496,7 @@ impl Producer {
         notice.run = match notice.kind {
             smith_events::NoticeKind::ForcedExit => self.activation,
             smith_events::NoticeKind::ReasoningDropped
+            | smith_events::NoticeKind::SummaryUnsupported
             | smith_events::NoticeKind::CredentialUnauthorized
             | smith_events::NoticeKind::AccountLimited
             | smith_events::NoticeKind::AccountRefused

@@ -2,6 +2,10 @@
 //! Shared fixtures: smith/docs/design/testing.md, section 7.
 #![no_std]
 
+extern crate alloc;
+
+pub mod transcript;
+
 use smith_channel::Record;
 use smith_protocol_channel::Limits;
 

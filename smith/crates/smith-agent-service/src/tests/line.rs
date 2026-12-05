@@ -63,6 +63,7 @@ fn read_prompt(calls: u8, line: u64, usage: llm::Usage) -> (llm::Prompt, Vec<usi
             completion: session::llm::Completion {
                 served: llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::new([]),
+                display_replay: Box::default(),
                 content,
                 stop: llm::Stop::ToolUse,
                 usage,

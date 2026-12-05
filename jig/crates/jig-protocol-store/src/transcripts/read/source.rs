@@ -69,7 +69,7 @@ pub(super) fn start(store: &mut Store, owner: Token, mut read: Read, above: &mut
         | Step::Evicting { .. }
         | Step::Length { .. }
         | Step::Header { .. }
-        | Step::Sized { .. }
+        | Step::Anchor { .. }
         | Step::Frame { .. } => Err(()),
     };
     settle(store, owner, read, ready, above);
@@ -142,6 +142,6 @@ fn record(
         return Err(());
     }
     let length = u32::try_from(record.end.checked_sub(record.at).ok_or(())?).or(Err(()))?;
-    let (turn, size) = frame::read_body(store, &mut body).or(Err(()))?;
-    super::complete(store, read, record.at, length, turn, size, below)
+    let body = frame::read_body(store, &mut body, super::display_room(store, read)).or(Err(()))?;
+    super::complete(store, read, record.at, length, body, below)
 }

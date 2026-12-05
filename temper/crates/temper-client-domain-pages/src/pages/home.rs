@@ -7,7 +7,9 @@ mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
 use super::{
-    Request, welcome,
+    Request,
+    launchpad::Brief,
+    welcome,
     work::recent::{self, Input},
 };
 use crate::pages::{Root, Routing};
@@ -39,6 +41,8 @@ const LOOK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 pub struct Home {
     pub settings: Handle,
     project: u32,
+    pub(super) launchpad: bool,
+    pub(super) brief: Option<Brief>,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
@@ -81,11 +85,13 @@ pub(super) enum Look {
     Answered,
 }
 impl Home {
-    pub(super) fn new(project: u32) -> Self {
+    pub(super) fn new(project: u32, launchpad: bool) -> Self {
         Self {
             add: None,
             settings: forge::ways::handle(),
             project,
+            launchpad,
+            brief: None,
             status: StatusWatch::Waiting,
             dashboard: None,
             document: None,
@@ -104,6 +110,23 @@ impl Home {
     pub(super) const fn pause_looks(&mut self) {
         self.look_at = None;
     }
+    pub(super) fn hide_brief(&mut self) {
+        if let Some(brief) = &mut self.brief {
+            brief.shown = false;
+        }
+        self.pause_looks();
+    }
+    pub(super) fn configure(&mut self, me: &c::Me, next: &mut u64, limits: &crate::Limits, out: &mut Queue<Request>) {
+        if !self.launchpad || self.brief.is_some() {
+            self.watch_status(next, limits.forge, out);
+        }
+        if let Some(brief) = &mut self.brief {
+            brief.configure(self.project, me, limits, out);
+        }
+        if !self.launchpad {
+            self.watch_dashboard(next, out);
+        }
+    }
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
         if self.status != StatusWatch::Waiting {
             return;
@@ -117,12 +140,15 @@ impl Home {
             StatusWatch::Ended
         };
     }
-    pub(super) fn watch_dashboard(&mut self, next: &mut u64, out: &mut Queue<Request>) {
+    fn watch_dashboard(&mut self, next: &mut u64, out: &mut Queue<Request>) {
         if self.dashboard.is_none() {
             self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
+        if let Some(brief) = &self.brief {
+            brief.leave(out);
+        }
         if let Some(reads) = &self.dashboard {
             reads.leave(out);
         }
@@ -259,6 +285,11 @@ impl Home {
                 true
             }
             Told::Changed { handle } | Told::Ended { handle, .. } => {
+                if let Some(brief) = &self.brief
+                    && brief.owns(*handle)
+                {
+                    return true;
+                }
                 *handle == self.settings || self.dashboard_told(told, client, now, out)
             }
             Told::Pending { key } if Some(*key) == self.skip => true,
@@ -368,12 +399,6 @@ impl Home {
     pub(super) fn status_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         let StatusWatch::Watching(handle) = self.status else { return None };
         client.document(handle)?.too_large
-    }
-    pub(super) const fn status_answered(&self) -> bool {
-        if let Look::ToBegin = self.look {
-            return true;
-        }
-        self.document.is_some()
     }
     pub(super) fn copying(&self) -> bool {
         !self.copies.is_empty()
@@ -1033,7 +1058,7 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
     }
 }
 
-/// Send this entry's look once the facts and dismissals settle and To begin is gone.
+/// Reconcile the current Home's look, including the launchpad's visible Brief.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     super::all_home::look(root, env);
     project_look(root, env);
@@ -1146,8 +1171,15 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Adopt { .. } => return,
     };
     let Some(home) = root.pages().home.as_ref() else { return };
+    // Only the launchpad's drawn Brief counts as a look, and only with delivered status.
     if home.look_at.is_some() {
         return;
+    }
+    if home.launchpad {
+        let Some(brief) = &home.brief else { return };
+        if !brief.shown || home.document.is_none() {
+            return;
+        }
     }
     let entry = match home.look {
         Look::NotSent | Look::ToBegin => true,
@@ -1155,13 +1187,14 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     };
     let facts = facts(&*root, project, env.wall);
     let to_begin = facts.to_begin();
-    let settled = root.forge().settled();
+    // Browser Home waits for its facts and dismissals; Brief has already shown its status.
+    let ready = home.launchpad || (facts.delivered && root.forge().settled());
     let pages = root.pages_mut();
     let home = pages.home.as_mut().expect("Home is open");
     if entry {
         home.look = if to_begin { Look::ToBegin } else { Look::NotSent };
     }
-    if !facts.delivered || !settled || to_begin {
+    if !ready || to_begin {
         return;
     }
     let Some(request) = forge::status::ask(project, &env.limits.forge) else { return };

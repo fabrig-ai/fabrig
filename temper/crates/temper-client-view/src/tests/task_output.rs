@@ -289,6 +289,7 @@ fn tasks_detail_shows_output_of_the_selected_process() {
         project: fixtures::PROJECT,
         task: Some(f::TASK),
         view: temper_client_domain::address::TasksView::all(),
+        raw: false,
     };
     let mut page = Page::job_at(address, None, None, false);
     let first = place(ATTEMPT, PROCESS, b"Merge", bytes, None);

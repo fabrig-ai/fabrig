@@ -225,7 +225,7 @@ fn unwatch_and_a_credential_boundary_discard_queued_reads_before_slots_are_reuse
         let occupied = client.read(Handle { number: 100, ..TASK });
         client.step(Event::Read {
             handle: TASK,
-            read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None }),
+            read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None, thinking: false }),
         });
         assert_eq!((client.requests()).len(), 0);
         if signing_in {
@@ -273,7 +273,7 @@ fn peer_refusals_and_an_exhausted_loss_end_an_admitted_read() {
         let occupied = client.read(Handle { number: 100, ..TASK });
         client.step(Event::Read {
             handle: TASK,
-            read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None }),
+            read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None, thinking: false }),
         });
         assert_eq!((client.requests()).len(), 0);
         client.step(Event::Reply { exchange: occupied, message: fixtures::unknown_read() });
@@ -301,7 +301,7 @@ fn a_peer_version_refusal_ends_queued_reads_instead_of_admitting_them() {
     let occupied = client.read(Handle { number: 100, ..TASK });
     client.step(Event::Read {
         handle: TASK,
-        read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None }),
+        read: Readable::Jig(c::Read::Activity { task: SUBJECT_TASK, before: None, thinking: false }),
     });
     assert_eq!((client.requests()).len(), 0);
     let answer = w::ReadAnswer::NotServed(w::NotServed { owner: w::Owner::Jig, served: List::with_capacity(0) });

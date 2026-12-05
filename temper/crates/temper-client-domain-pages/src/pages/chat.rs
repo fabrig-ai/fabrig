@@ -166,7 +166,7 @@ impl Chat {
             subject: Watchable::Jig(c::Subject::Task { task }),
         }));
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task, before: None }, out);
+        asking.ask(activity, c::Read::Activity { task, before: None, thinking: false }, out);
         Self {
             mode: Mode::Chat,
             talking: None,
@@ -693,7 +693,7 @@ impl Chat {
             ask_activity(
                 &mut self.asking,
                 self.activity,
-                Some(c::Read::Activity { task: self.task, before: None }),
+                Some(c::Read::Activity { task: self.task, before: None, thinking: false }),
                 out,
             );
         } else if why.transient() {
@@ -963,7 +963,7 @@ impl Chat {
                     match block {
                         c::Block::Call(call) => delegation::delegated(call, &mut called),
                         c::Block::Result { summary, .. } => delegation::results(summary.bytes(), &mut called),
-                        c::Block::Text(_) | c::Block::Opaque { .. } => continue,
+                        c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } => continue,
                     }
                     for task in &called {
                         if !tasks.as_slice().contains(task) && tasks.push(*task).is_err() {
@@ -1515,6 +1515,7 @@ impl Chat {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::ClosedChats

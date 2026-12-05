@@ -107,6 +107,15 @@ pub fn new(seed: u64) -> (Root, View) {
         View::Agent { render: Box::new(skein_ui::View::new(&tree_limits)), limits: tree_limits },
     )
 }
+/// The tools root after the direct `task activity --json` host has selected its projection.
+#[must_use]
+pub fn direct_activity_json(seed: u64) -> (Root, View) {
+    let (mut root, view) = new(seed);
+    let Root::Agent(agent) = &mut root else { unreachable!("tools constructor") };
+    agent.root.show_activity_thinking();
+    (root, view)
+}
+
 fn environment(env: &Env<domain::Limits>) -> Env<root::Limits> {
     env.with(root::Limits::new(env.limits, temper_client_tools::limits::tools()))
 }

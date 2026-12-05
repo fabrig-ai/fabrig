@@ -43,11 +43,7 @@ fn ctrl_c_uses_the_last_read_chat_facts() {
     let documents = LIFE
         .iter()
         .enumerate()
-        .map(|(at, &read)| {
-            let mut row = chat_row(read, FIRST_ACTIVITY + u64::try_from(at).expect("activity"));
-            row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
-            chat_document(&row)
-        })
+        .map(|(at, &read)| chat_document(&chat_row(read, FIRST_ACTIVITY + u64::try_from(at).expect("activity"))))
         .collect::<Vec<_>>();
     for seed in 1..=2 * SEEDS_PER_FAMILY {
         let (life, first, covered) = if seed <= SEEDS_PER_FAMILY {
@@ -100,7 +96,7 @@ fn ctrl_c_asks_after_the_delegate_wait_is_drawn_with_passing_facts_unread() {
     let mut covered = [false; CASES];
     let hosts = Hosts::new(SCREEN);
     let hello = hello();
-    let left_off = chat_document(&chat_row(Read::Starting, FIRST_ACTIVITY));
+    let live_chat = chat_document(&chat_row(Read::Starting, FIRST_ACTIVITY));
     let starting = task_document(Read::Starting, FIRST_ACTIVITY);
     let passing: [_; PASSING.len()] = core::array::from_fn(|at| {
         task_document(PASSING[at], FIRST_ACTIVITY + 1 + u64::try_from(at).expect("activity"))
@@ -111,7 +107,7 @@ fn ctrl_c_asks_after_the_delegate_wait_is_drawn_with_passing_facts_unread() {
     for seed in 1..=u64::try_from(CASES).expect("number of cases") {
         let case = draw_cut(seed, &mut covered);
         let omit = case / 2;
-        let (mut host, watch) = host_with_open_chat(&hosts, seed, &hello, &left_off);
+        let (mut host, watch) = host_with_open_chat(&hosts, seed, &hello, &live_chat);
         read_document(&mut host, watch, &starting, seed, Read::Starting);
         for (bit, (&read, fact)) in PASSING.iter().zip(&passing).enumerate() {
             if omit & (1 << bit) == 0 {
@@ -162,12 +158,9 @@ fn host_with_live_chats(hosts: &Hosts, seed: u64, hello: &[u8]) -> (Host, u64) {
     (host, watch)
 }
 
-fn host_with_open_chat(hosts: &Hosts, seed: u64, hello: &[u8], left_off: &w::Owned) -> (Host, u64) {
-    let (mut host, duties) = signed_front(hosts, seed, hello);
-    let watch = watch_where(&duties, |subject| {
-        matches!(subject, w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.parts.is_empty() && tasks.query.label == Some(LABEL))
-    }).unwrap_or_else(|| panic!("seed {seed}: no left-off chat watch"));
-    read_document(&mut host, watch, left_off, seed, Read::Starting);
+fn host_with_open_chat(hosts: &Hosts, seed: u64, hello: &[u8], live_chat: &w::Owned) -> (Host, u64) {
+    let (mut host, watch) = host_with_live_chats(hosts, seed, hello);
+    read_document(&mut host, watch, live_chat, seed, Read::Starting);
     // Only the chat rows are delivered; the other start reads wait to the bound.
     let wait = Duration::from_secs(3);
     host.clocks(Time::ZERO.saturating_add(wait), Wall::from_nanos(wait.as_nanos()));
@@ -275,6 +268,7 @@ fn chat_row(read: Read, at: u64) -> w::TaskLine {
     row.label = LABEL;
     row.tracked = None;
     row.requester = w::Requester::Person(w::RequesterPerson { value: 7 });
+    row.parts = List::from_boxed(Box::new([w::RowPart::Unknown, w::RowPart::Unknown]));
     row.waits_on = waits_on;
     row.changed = at;
     row.last_activity = at;

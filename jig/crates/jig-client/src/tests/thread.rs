@@ -46,7 +46,7 @@ fn new_tail_staging_stops_at_its_bytes() {
     assert!(thread.moved(8).is_some());
     assert_eq!(
         thread.page(sized_page(&[8, 7], Some(b"bridge"), None)),
-        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"bridge")) })
+        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"bridge")), thinking: false })
     );
     assert_eq!(thread.page(sized_page(&[6, 5], Some(b"past"), None)), None);
     assert_eq!(positions(&thread).as_ref(), &[8, 7]);
@@ -63,7 +63,12 @@ fn reading_older_lets_the_newest_go_and_reading_newer_the_oldest() {
         assert_eq!(thread.lines.edges.before, Edge::Dropped);
         assert_eq!(
             thread.newer(),
-            Some(Read::ActivityBeside { task: fixtures::SUBJECT_TASK, position: 4, side: Side::Later })
+            Some(Read::ActivityBeside {
+                task: fixtures::SUBJECT_TASK,
+                position: 4,
+                side: Side::Later,
+                thinking: false
+            })
         );
         assert_eq!(thread.page(sized_page(&[5, 6], None, None)), None);
         assert_eq!(positions(&thread).as_ref(), &[6, 5]);
@@ -154,7 +159,12 @@ fn the_end_comes_back_after_enough_older() {
         let held = thread.lines.rows.get(0).unwrap().source.position;
         assert_eq!(
             thread.newer(),
-            Some(Read::ActivityBeside { task: fixtures::SUBJECT_TASK, position: held, side: Side::Later })
+            Some(Read::ActivityBeside {
+                task: fixtures::SUBJECT_TASK,
+                position: held,
+                side: Side::Later,
+                thinking: false
+            })
         );
         assert_eq!(thread.page(sized_page(&positions, None, after)), None);
         let expected = sized_page(&positions, None, after);
@@ -166,7 +176,7 @@ fn the_end_comes_back_after_enough_older() {
     assert_eq!(returned.as_slice(), &[3, 4, 5, 6, 7, 8]);
     assert_eq!(thread.lines.edges.before, Edge::End);
     assert_eq!(thread.loaded, 8);
-    assert_eq!(thread.moved(9), Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: None }));
+    assert_eq!(thread.moved(9), Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: None, thinking: false }));
 }
 #[test]
 fn a_page_alone_past_the_bound_stays() {
@@ -182,12 +192,12 @@ fn older_past_a_dropped_edge_reads_beside_the_oldest_line() {
     assert!(thread.moved(6).is_some());
     assert_eq!(
         thread.page(sized_page(&[6, 5], Some(b"bridge"), None)),
-        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"bridge")) })
+        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"bridge")), thinking: false })
     );
     assert_eq!(thread.page(sized_page(&[4, 3], None, None)), None);
     assert_eq!(
         thread.older(),
-        Some(Read::ActivityBeside { task: fixtures::SUBJECT_TASK, position: 5, side: Side::Earlier })
+        Some(Read::ActivityBeside { task: fixtures::SUBJECT_TASK, position: 5, side: Side::Earlier, thinking: false })
     );
 }
 #[test]
@@ -195,7 +205,7 @@ fn latest_replaces_the_window() {
     let mut thread = window_at_end(&[4, 3], Some(b"older"));
     assert!(thread.older().is_some());
     assert_eq!(thread.page(sized_page(&[2, 1], None, None)), None);
-    assert_eq!(thread.latest(), Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: None }));
+    assert_eq!(thread.latest(), Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: None, thinking: false }));
     assert_eq!(thread.latest(), None);
     assert_eq!(thread.page(sized_page(&[6], Some(b"latest"), None)), None);
     assert_eq!(positions(&thread).as_ref(), &[6]);
@@ -354,18 +364,21 @@ fn a_line_weighs_its_bytes_and_its_room() {
 #[test]
 fn activity_reads_newest_then_older_and_returns_beside_the_window() {
     let mut c = Thread::new(9, &crate::thread::Limits { lines: 3, bytes: 65536, text: 4096, live: 4096 });
-    assert_eq!(c.moved(6), Some(Read::Activity { task: 9, before: None }));
+    assert_eq!(c.moved(6), Some(Read::Activity { task: 9, before: None, thinking: false }));
     assert_eq!(c.moved(6), None);
     assert_eq!(c.accept(page(&[6, 5, 4], Some(b"older"), None)), None);
     assert_eq!(positions(&c).as_ref(), &[6, 5, 4]);
-    assert_eq!(c.older(), Some(Read::Activity { task: 9, before: Some(cursor(b"older")) }));
+    assert_eq!(c.older(), Some(Read::Activity { task: 9, before: Some(cursor(b"older")), thinking: false }));
     assert_eq!(c.accept(page(&[3, 2, 1], None, Some(b"newer"))), None);
     assert_eq!(positions(&c).as_ref(), &[3, 2, 1]);
     assert_eq!(c.lines.edges.before, Edge::Dropped);
     assert_eq!(c.older(), None);
     assert_eq!(c.moved(7), None);
-    assert_eq!(c.newer(), Some(Read::ActivityBeside { task: 9, position: 3, side: Side::Later }));
-    assert_eq!(c.accept(page(&[6, 5, 4], Some(b"older"), None)), Some(Read::Activity { task: 9, before: None }));
+    assert_eq!(c.newer(), Some(Read::ActivityBeside { task: 9, position: 3, side: Side::Later, thinking: false }));
+    assert_eq!(
+        c.accept(page(&[6, 5, 4], Some(b"older"), None)),
+        Some(Read::Activity { task: 9, before: None, thinking: false })
+    );
     assert_eq!(c.accept(page(&[7, 6, 5], Some(b"older"), None)), None);
     assert_eq!(positions(&c).as_ref(), &[7, 6, 5]);
 }
@@ -378,7 +391,7 @@ fn activity_document_movement_reads_only_new_lines_and_bridges_small_pages() {
     assert!(c.moved(5).is_some());
     assert_eq!(
         c.accept(page(&[5, 4], Some(b"tail"), None)),
-        Some(Read::Activity { task: 9, before: Some(cursor(b"tail")) })
+        Some(Read::Activity { task: 9, before: Some(cursor(b"tail")), thinking: false })
     );
     assert_eq!(c.accept(page(&[3, 2], Some(b"past"), Some(b"reverse"))), None);
     assert_eq!(positions(&c).as_ref(), &[5, 4, 3, 2]);
@@ -389,7 +402,7 @@ fn activity_document_movement_reads_only_new_lines_and_bridges_small_pages() {
     assert!(c.moved(6).is_some());
     assert_eq!(
         c.accept(page(&[11, 10], Some(b"remaining"), None)),
-        Some(Read::Activity { task: 9, before: Some(cursor(b"remaining")) })
+        Some(Read::Activity { task: 9, before: Some(cursor(b"remaining")), thinking: false })
     );
     assert_eq!(c.accept(page(&[9, 8, 7], Some(b"overflow"), Some(b"back"))), None);
     assert_eq!(positions(&c).as_ref(), &[11, 10]);
@@ -499,7 +512,7 @@ fn a_live_turn_stays_until_its_staged_commit_merges() {
     };
     assert_eq!(
         thread.page(newest),
-        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"older")) })
+        Some(Read::Activity { task: fixtures::SUBJECT_TASK, before: Some(cursor(b"older")), thinking: false })
     );
     assert_eq!(positions(&thread).as_ref(), &[2, 1]);
     assert_eq!(thread.fresh.rows.len(), 2);
@@ -787,4 +800,47 @@ fn words_read_free_their_bytes() {
     assert_eq!(thread.words.rows.len(), 1);
     assert_eq!(thread.words.rows.get(0).unwrap().words.bytes(), b"next");
     assert_eq!(thread.words.bytes(), KEPT_WORD_BYTES);
+}
+
+fn thinking_page(positions: &[u64], older: Option<&[u8]>, newer: Option<&[u8]>) -> ActivityPage {
+    let mut page = sized_page(positions, older, newer);
+    for row in page.rows.iter_mut() {
+        let TurnRead::Decoded(turn) = &mut row.decoded.as_mut().unwrap().turn else { panic!("sized turn") };
+        let blocks = &mut turn.messages.get_mut(0).unwrap().blocks;
+        *blocks = List::from_boxed(Box::new([
+            Block::Thinking(Text::new(Box::new([b's'; 129]), 129).unwrap()),
+            blocks.get(0).unwrap().clone(),
+        ]));
+    }
+    page
+}
+
+#[test]
+fn thinking_yields_before_the_refresh_stops_and_never_spends_ordinary_row_room() {
+    const BYTES: u64 = 3 * 193;
+    let task = fixtures::SUBJECT_TASK;
+    let mut thread = bounded_window(BYTES, 8).with_thinking();
+    assert_eq!(thread.moved(2), Some(Read::Activity { task, before: None, thinking: true }));
+    thread.page(thinking_page(&[2], None, None));
+    assert_eq!(thread.lines.rows.get(0).unwrap().weight(), 2 * 193);
+    assert_eq!(thread.moved(5), Some(Read::Activity { task, before: None, thinking: true }));
+    let continuation = Some(Read::Activity { task, before: Some(cursor(b"bridge")), thinking: true });
+    assert_eq!(thread.page(thinking_page(&[5, 4], Some(b"bridge"), None)), continuation);
+    let first = thread.fresh.rows.get(0).unwrap().weight();
+    let next = thread.fresh.rows.get(1).unwrap().weight();
+    assert_eq!(first.checked_add(next), Some(BYTES));
+    assert_eq!(thread.page(thinking_page(&[3, 2], None, None)), None);
+    assert_eq!(positions(&thread).as_ref(), &[5, 4, 3]);
+    assert_eq!(thread.lines.rows, sized_page(&[5, 4, 3], None, None).rows);
+
+    let mut thread = bounded_window(BYTES, 8).with_thinking();
+    assert!(thread.latest().is_some());
+    thread.page(thinking_page(&[4], Some(b"older"), None));
+    let older = Some(Read::Activity { task, before: Some(cursor(b"older")), thinking: true });
+    assert_eq!(thread.older(), older);
+    thread.failed();
+    assert_eq!(thread.older(), older);
+    assert_eq!(thread.page(thinking_page(&[3, 2], None, Some(b"newer"))), None);
+    assert_eq!(thread.lines.rows, sized_page(&[4, 3, 2], None, None).rows);
+    assert!(thread.lines.edges.reaches(crate::thread::window::End::Before));
 }

@@ -365,9 +365,19 @@ pub enum ServedSpeed {
     Unreported,
 }
 
+/// A provider-admitted alternate envelope for one opaque block of the assistant answer.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DisplayReplay {
+    /// Zero-based index in the translated assistant content.
+    pub block: u32,
+    pub bytes: Box<[u8]>,
+}
+
 /// The next assistant message.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Completion {
+    /// Optional display-only replay, not part of working content.
+    pub display_replay: Box<[DisplayReplay]>,
     /// Bytes of each opted-in oversized reasoning item, never retained in history.
     pub reasoning_dropped: Box<[u64]>,
     /// Ordered provider-neutral blocks; boxed storage and owned payloads count

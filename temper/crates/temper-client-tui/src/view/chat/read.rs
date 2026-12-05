@@ -157,7 +157,7 @@ fn committed<'a>(
                         }
                     }
                 }
-                c::Block::Opaque { .. } => {}
+                c::Block::Thinking(_) | c::Block::Opaque { .. } => {}
             }
         }
     }
@@ -341,7 +341,10 @@ pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
                     for block in &message.blocks {
                         match block {
                             c::Block::Text(text) => reply = Some((name, text.bytes().into())),
-                            c::Block::Call(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
+                            c::Block::Call(_)
+                            | c::Block::Result { .. }
+                            | c::Block::Thinking(_)
+                            | c::Block::Opaque { .. } => {}
                         }
                     }
                 }

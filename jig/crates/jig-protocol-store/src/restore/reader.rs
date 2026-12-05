@@ -3,7 +3,7 @@ use super::{Arithmetic, Cause, DecodeFailure, Failure, JoinFailure, RangeFailure
 use crate::{Cursor, Restore, Row, Store, codec, intervals, keys, pages};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
-use jig_domain_core_vocabulary::{Key, Record};
+use jig_domain_core_vocabulary::{CoreRecord, Key, Record};
 use skein_lib::{List, Token, length::len_u64};
 
 #[derive(Debug)]
@@ -90,11 +90,19 @@ pub(crate) fn decode_row(store: &mut Store, raw: &[u8], value: Box<[u8]>) -> Res
     if let Key::Tasks(tasks::Key::Live(number)) = key {
         return live(store, number, &value);
     }
-    let record = match decode_value(store, &key, &value) {
+    let mut record = match decode_value(store, &key, &value) {
         Ok(record) => record,
         Err(failure) => return Err(Cause::Decode(failure)),
     };
-    let size = len_u64(value.len());
+    let mut size = len_u64(value.len());
+    drop(value);
+    if let Record::Core(CoreRecord::Part(part)) = &mut record
+        && let Some(copy) = crate::transcripts::frame::ordinary(&part.body)
+    {
+        let saved = len_u64(part.body.len().checked_sub(copy.len()).expect("shorter copy"));
+        size = size.checked_sub(saved).ok_or(Cause::Arithmetic(Arithmetic::RowBytes))?;
+        part.body = copy;
+    }
     Ok((Row::Jig(record), size))
 }
 

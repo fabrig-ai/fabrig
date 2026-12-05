@@ -19,6 +19,7 @@ macro_rules! encode {
         writer.finish()
     }};
 }
+pub mod activity;
 mod batch;
 pub mod changes;
 pub mod charter;
@@ -119,6 +120,7 @@ pub struct Frame {
     wait_task: Option<u64>,
     stopping: Option<()>,
     change: bool,
+    activity: Option<activity::Read>,
     chat: Option<chat::Read>,
     read_unreachable: bool,
     stream: Option<Fd>,
@@ -256,6 +258,7 @@ impl Frame {
             wait_task: None,
             stopping: None,
             change: false,
+            activity: None,
             chat: None,
             read_unreachable: false,
             stream: None,
@@ -864,6 +867,7 @@ impl Frame {
             w::Owned::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&request[body_at..])).expect("owned read");
         match read.owner {
             w::Owner::Family(_) => self.read_forge(fd, read),
+            w::Owner::Jig if self.activity.is_some() => self.read_activity(fd, &read.record),
             w::Owner::Jig if self.chat.is_some() => self.read_chat(fd, &read.record),
             w::Owner::Jig if self.charter.is_some() => self.read_charter_setting(fd, &read.record),
             w::Owner::Jig => self.read_setup_or_task(fd, &read.record),

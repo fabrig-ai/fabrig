@@ -428,3 +428,58 @@ fn the_sessions_time_ending_fails_once_without_a_retry() {
     assert!(peer.terminals.is_empty());
     assert_eq!(peer.connections(), 0);
 }
+
+fn awaiting_summary_refusal() -> Peer {
+    let mut peer = Peer::configured(1, 1);
+    crate::summary::start(&mut peer, crate::summary::OWNER);
+    peer.sent.clear();
+    peer
+}
+
+#[test]
+fn a_replacement_in_flight_expires_at_the_original_deadline() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY, WHOLE};
+
+    let mut peer = awaiting_summary_refusal();
+    peer.advance(WHOLE - 1);
+    peer.bytes(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, true));
+    let _second = summary::request(&mut peer);
+    peer.bytes(SOCKET, &head_for(body().len()));
+    peer.advance(WHOLE);
+
+    assert!(matches!(peer.terminals.as_slice(), [ToDomain::Failed {
+        owner, failure: llm::Failure::TimedOut { phase: llm::CompletionPhase::Whole },
+        evidence: llm::Evidence::Response { status: Some(200) }, ..
+    }] if *owner == Token::new(OWNER)));
+    peer.advance(2 * WHOLE);
+    assert_eq!(peer.terminals.len(), 1, "both transports settle under one owner");
+}
+
+#[test]
+fn a_cancel_between_transports_keeps_the_replacement_unsent() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY, WHOLE};
+
+    let mut peer = awaiting_summary_refusal();
+    peer.bytes_until_summary_notice(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, false));
+    peer.cancel(OWNER);
+    peer.advance(WHOLE);
+
+    assert!(peer.sent.is_empty(), "the cancellation prevented every replacement byte");
+    assert!(matches!(peer.terminals.as_slice(), [ToDomain::Cancelled { owner }] if *owner == Token::new(OWNER)));
+}
+
+#[test]
+fn a_pending_replacement_can_expire_without_sending() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY, WHOLE};
+
+    let mut peer = awaiting_summary_refusal();
+    peer.advance(WHOLE - 1);
+    peer.bytes_until_summary_notice(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, false));
+    peer.advance(WHOLE);
+    peer.advance(2 * WHOLE);
+
+    assert!(peer.sent.is_empty(), "the elapsed deadline prevented every replacement byte");
+    assert!(matches!(peer.terminals.as_slice(), [ToDomain::Failed {
+        owner, failure: llm::Failure::TimedOut { phase: llm::CompletionPhase::Whole }, evidence: llm::Evidence::Unsent, ..
+    }] if *owner == Token::new(OWNER)));
+}

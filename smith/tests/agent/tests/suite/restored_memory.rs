@@ -755,6 +755,7 @@ impl Counted {
             completion: llm::Completion {
                 served: smith_domain::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::new([]),
+                display_replay: Box::default(),
                 content: Box::new([content]),
                 stop: if waiting { llm::Stop::ToolUse } else { llm::Stop::EndTurn },
                 usage: llm::Usage { input_tokens: Some(0), output_tokens: Some(1), ..llm::Usage::NONE },

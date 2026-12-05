@@ -38,15 +38,14 @@ fn each_act_is_its_event() {
 
 #[test]
 fn up_and_down_enter_the_launchpad_list_but_not_on_other_screens() {
-    use crate::{Arrow, Own, Row};
+    use crate::{Arrow, Row};
     use temper_client_domain::{Address, Event as DomainEvent, Place};
-    let mut launchpad = f::live(Some(f::me(&[b"Hello"]))).0;
-    f::event(&mut launchpad, DomainEvent::Went { place: Place::Address(Address::Home { project: 1 }) });
+    let launchpad = super::launchpad::home(Some(false), &[super::launchpad::line(9, b"A chat", 1, false)]);
     let mut chat = f::live(Some(f::me(&[b"Hello"]))).0;
     f::event(&mut chat, DomainEvent::Went { place: Place::Address(Address::Chat { task: 9 }) });
     for (root, up) in [
         (&f::signed_out(), None),
-        (&launchpad, Some(Event::Picked { row: Some(Row::Start { command: Own::Ask }) })),
+        (&launchpad, Some(Event::Picked { row: Some(Row::Chat { task: 9 }) })),
         (&chat, None),
     ] {
         let mut view = f::view();

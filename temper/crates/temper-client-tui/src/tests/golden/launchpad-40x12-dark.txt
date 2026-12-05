@@ -1,35 +1,37 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
-
- Three pieces of work landed since you
- last looked. One thing needs you.
- 3 changes landed overnight.
-    written by the status agent 07:42 ·
+ Chats 12   Needs you 4+   Team 4
+ Brief
+ ────────
+   Away…    waiting on you  today 08:12
+   ↓ 11 more  ·  c shows closed
 ────────────────────────────────────────
 ❯ What do you want to do in Hello?  / fo
 ────────────────────────────────────────
- ● Live · Hello             1 needs you
+ ● Live · Hello             4+ need you
 --
 ........................................
 ..abbb...cccccc.........................
 .aadddd..eeeeeeeeeeeeee.................
-........................................
-........................................
-........................................
-........................................
-....eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-ffffffffffffffffffffffffffffffffffffffff
-ggffffffffffffffffffffffffffffffffffffff
-ffffffffffffffffffffffffffffffffffffffff
-.hhhhhhfffeeeee.............ggggggggggg.
+.ffffffff...eeeeeeeeeggg...eeeeee.......
+.eeeee..................................
+.ffffffff...............................
+............hhhhhhhhhhhhhhhheeeeeeeeeee.
+.eeeeeeeeeeeeeeeeeeeeeeeeeeeeee.........
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+hhiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+.jjjjjjiiieeeee.............hhhhhhhhhhh.
 --
 a: fore #1B76FD
 b: fore #00C4FE
 c: bold
 d: fore #8E2CF8
 e: fore #9A9388
-f: fore #6A655C
-g: fore #B1B9F9
-h: fore #8FC28F
+f: fore #B1B9F9 bold
+g: fore #F28B82
+h: fore #B1B9F9
+i: fore #6A655C
+j: fore #8FC28F
 cursor 9 2

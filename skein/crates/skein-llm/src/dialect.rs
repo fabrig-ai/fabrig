@@ -60,12 +60,14 @@ impl Decoder {
         &mut self,
         name: &[u8],
         document: Document,
+        summary: Box<[u8]>,
         limits: &openai::Limits,
         wall: Wall,
         status: u16,
         rate: openai::RateLimit,
         out: &mut Queue<Output>,
     ) -> Result<(), openai::DecodeError> {
+        let summary = openai::response::summary::event_supplement(summary, &document, limits);
         let json = openai::Json::collected(document);
         let long = receive_long(&json, self, limits)?;
         match self {
@@ -87,7 +89,7 @@ impl Decoder {
                     | openai::Event::Completed { .. }
                     | openai::Event::Progress
                     | openai::Event::Unknown) => {
-                        decoder.received(event, long, limits, wall, &mut raw);
+                        decoder.received(event, long, summary, limits, wall, &mut raw);
                         responses_outputs(*provider, &mut raw, limits, out);
                     }
                 }
@@ -120,6 +122,12 @@ impl Decoder {
             }
         }
         Ok(())
+    }
+    pub(crate) fn complete_summaries(&self, content: &mut [Block], mandatory: u64, limits: &openai::Limits) {
+        match self {
+            Self::Responses(_, decoder) => decoder.summaries().apply(content, mandatory, limits),
+            Self::Anthropic(_) => {}
+        }
     }
     pub(crate) fn end(&mut self, limits: &openai::Limits, out: &mut Queue<Output>) {
         match self {
@@ -242,6 +250,17 @@ pub(crate) fn event_filter(provider: Provider) -> collector::Filter {
         Provider::OpenAi => openai::filter::EVENT,
         Provider::Anthropic => anthropic::filter::EVENT,
     }
+}
+
+pub(crate) fn collector_limits(provider: Provider, limits: &client::Limits) -> collector::Limits {
+    let mut bounds = filter::collector(limits);
+    match provider {
+        Provider::OpenAi => {
+            bounds.tokenizer.string = bounds.tokenizer.string.max(openai::filter::DISPATCH.ignored_tag_bytes());
+        }
+        Provider::Anthropic => {}
+    }
+    bounds
 }
 
 /// Total receive failure translation; named text caps retain their owner.
@@ -376,7 +395,7 @@ fn receive_long(
 /// and provider request/response ownership.
 #[must_use]
 pub fn anthropic_decoded_bound(limits: &openai::Limits) -> Option<u64> {
-    openai::decoded_bound(limits)?
+    openai::decoded_base_bound(limits)?
         .checked_add(anthropic::decoder_bound(limits)?)?
         .checked_add(skein_lib::List::<anthropic::Mark>::price(4)?.checked_mul(2)?)
 }

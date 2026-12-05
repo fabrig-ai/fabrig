@@ -267,6 +267,9 @@ fn channel_bodies(domain: &domain::Limits, policy: &Policy) -> Result<smith_chan
     // One completion, every result it can cause, and its first/window opening
     // share a turn. A window's earlier settled completions are not this turn.
     // Binary lengths fit their owned cells; payload has no escape multiplier.
+    // The session keeps display only from spare completion and history
+    // ownership, so substitution uses this same payload allowance. The
+    // channel measures the candidate against the selected carrier before send.
     let payload = session::completion_reserve(&session)
         .ok_or(refusal)?
         .checked_add(results.max(delegated))

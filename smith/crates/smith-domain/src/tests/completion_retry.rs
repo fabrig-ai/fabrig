@@ -117,6 +117,7 @@ fn empty_text_and_a_completion_without_text_retain_their_retry_identity() {
                 usage: USAGE,
                 served: crate::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
             },
         })));
         if has_text {

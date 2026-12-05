@@ -189,7 +189,7 @@ fn observe_fill(out: &mut Queue<Request>, observed: &mut [Seen]) -> Option<Asked
                 assert_eq!(usage, Usage::ZERO);
                 observed[usize::try_from(opener.raw()).expect("bounded opener")].used += 1;
             }
-            Request::Turn { opener, turn } => {
+            Request::Turn { opener, turn, .. } => {
                 let row = &mut observed[usize::try_from(opener.raw()).expect("bounded opener")];
                 row.recorded += 1;
                 assert_eq!(
@@ -351,6 +351,7 @@ fn received(content: Box<[Block]>, stop: Stop) -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content,
         stop,
         usage: Usage::ZERO,
@@ -394,6 +395,7 @@ fn fill_service_tail(
                 completion: Completion {
                     served: smith_domain::llm::ServedSpeed::Unreported,
                     reasoning_dropped: Box::default(),
+                    display_replay: Box::default(),
                     content,
                     stop: Stop::EndTurn,
                     usage: Usage::ZERO
@@ -597,6 +599,7 @@ fn recorded_delegated_turns_cut_results_and_hold_history_for_compaction() {
         completion: Completion {
             served: smith_domain::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: Box::new([
                 Block::Opaque { bytes: bytes(1) },
                 Block::ToolCall(ToolCall {
@@ -975,6 +978,7 @@ fn read_completion(width: u32) -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content: blocks.into_boxed_slice(),
         stop: Stop::ToolUse,
         usage: Usage::ZERO,
@@ -1146,6 +1150,7 @@ fn maximum_admissible_backoff_preserves_the_exact_next_provider_credit() {
             completion: Completion {
                 served: smith_domain::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content: Box::new([Block::Text { text: bytes(1), replay: None }]),
                 stop: Stop::EndTurn,
                 usage: Usage::ZERO,
@@ -1251,6 +1256,7 @@ fn missing_completion(field: u64) -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content: Box::new([Block::ToolCall(ToolCall {
             id: bytes(1),
             name: bytes(1),
@@ -1336,6 +1342,7 @@ fn the_four_message_cap_asks_for_compaction_before_provider_growth() {
                         completion: Completion {
                             served: smith_domain::llm::ServedSpeed::Unreported,
                             reasoning_dropped: Box::default(),
+                            display_replay: Box::default(),
                             content: Box::new([Block::Text { text: bytes(1), replay: None }]),
                             stop: Stop::EndTurn,
                             usage: Usage::ZERO,

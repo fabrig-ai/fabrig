@@ -595,18 +595,13 @@ impl Pruned<'_> {
         self.tokens.push(Compact { kind, start, len: u32::try_from(bytes.len()).expect("a generated bounded string") });
         Ok(())
     }
-    fn tag_variant(
-        &self,
-        at: usize,
-        end: usize,
-        tag: &'static skein_json::collector::Tagged,
-    ) -> Result<Option<&'static skein_json::collector::Variant>, skein_json::collector::Error> {
+    fn tag_value(&self, at: usize, end: usize, tag: &[u8]) -> Result<Option<&[u8]>, skein_json::collector::Error> {
         use skein_json::collector::Error;
         let mut tag_value = None;
         let mut child = at + 1;
         while child < end - 1 {
             let Token::Key(key) = &self.parser.tokens[child] else { unreachable!() };
-            if key.as_ref() == tag.tag {
+            if key.as_ref() == tag {
                 if tag_value.is_some() {
                     return Err(Error::Duplicate);
                 }
@@ -623,7 +618,7 @@ impl Pruned<'_> {
                 .expect("the independent parser recorded every value")
                 .end_token;
         }
-        Ok(tag.known.iter().find(|variant| Some(variant.value) == tag_value))
+        Ok(tag_value)
     }
 
     fn unknown(
@@ -650,6 +645,33 @@ impl Pruned<'_> {
         Ok(end)
     }
 
+    fn children(
+        &self,
+        at: usize,
+        end: usize,
+        keep: skein_json::collector::Keep,
+    ) -> Result<(&'static [skein_json::collector::Node], Option<&'static [u8]>), skein_json::collector::Error> {
+        use skein_json::collector::Keep;
+        Ok(match keep {
+            Keep::Into(nodes) => (nodes, None),
+            Keep::Tagged(tag) => {
+                let tag_value = self.tag_value(at, end, tag.tag)?;
+                if let Some(variant) = tag.known.iter().find(|variant| Some(variant.value) == tag_value) {
+                    (variant.children, Some(tag.tag))
+                } else {
+                    (&[], None)
+                }
+            }
+            Keep::Dispatch(dispatch) => {
+                let kind = self.tag_value(at, end, dispatch.tag)?;
+                let children =
+                    if kind.is_some_and(|kind| dispatch.ignore.contains(&kind)) { &[] } else { dispatch.children };
+                (children, Some(dispatch.tag))
+            }
+            Keep::Value | Keep::Text(_) | Keep::Supplement(_) => unreachable!(),
+        })
+    }
+
     fn value(&mut self, at: usize, keep: skein_json::collector::Keep) -> Result<usize, skein_json::collector::Error> {
         use skein_json::collector::{Error, Keep, Key};
         let span =
@@ -660,6 +682,14 @@ impl Pruned<'_> {
                 self.push(token, false)?;
             }
             return Ok(span.end_token);
+        }
+        if let Keep::Supplement(_) = keep {
+            self.push(&Token::ArrayStart, false)?;
+            self.push(&Token::ArrayEnd, false)?;
+            return Ok(span.end_token);
+        }
+        if matches!(keep, Keep::Tagged(_) | Keep::Dispatch(_)) && !matches!(token, Token::ObjectStart) {
+            return Err(Error::NotTagged);
         }
         match token {
             Token::String(bytes) => {
@@ -672,21 +702,12 @@ impl Pruned<'_> {
                 if let Keep::Text(_) = keep {
                     return self.value(at, Keep::Value);
                 }
-                let (nodes, tag_field) = match keep {
-                    Keep::Into(nodes) => (nodes, None),
-                    Keep::Tagged(tag) => {
-                        if !matches!(token, Token::ObjectStart) {
-                            return Err(Error::NotTagged);
-                        }
-                        let variant = self.tag_variant(at, span.end_token, tag)?;
-                        if let Some(variant) = variant {
-                            (variant.children, Some(tag.tag))
-                        } else {
-                            return self.unknown(at, span.end_token, tag.unknown);
-                        }
-                    }
-                    Keep::Value | Keep::Text(_) => unreachable!(),
-                };
+                let (nodes, tag_field) = self.children(at, span.end_token, keep)?;
+                if let Keep::Tagged(tag) = keep
+                    && tag_field.is_none()
+                {
+                    return self.unknown(at, span.end_token, tag.unknown);
+                }
                 self.push(token, false)?;
                 let object = matches!(token, Token::ObjectStart);
                 let mut child = at + 1;
@@ -704,7 +725,15 @@ impl Pruned<'_> {
                     });
                     let value = child + usize::from(object);
                     let selected_keep = if key == tag_field && tag_field.is_some() {
-                        Some(Keep::Value)
+                        match keep {
+                            Keep::Dispatch(dispatch) => {
+                                let ignored = self
+                                    .tag_value(at, span.end_token, dispatch.tag)?
+                                    .is_some_and(|kind| dispatch.ignore.contains(&kind));
+                                Some(if ignored { Keep::Value } else { Keep::Text(dispatch.tag_cap) })
+                            }
+                            _ => Some(Keep::Value),
+                        }
                     } else {
                         selected.map(|node| node.keep)
                     };

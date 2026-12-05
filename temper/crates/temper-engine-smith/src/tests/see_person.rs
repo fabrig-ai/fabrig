@@ -1201,6 +1201,63 @@ fn person_answers_read_as_named_bounded_lines() {
     }
 }
 
+fn turn_with_replay(summary: bool, padding: [usize; 2]) -> jig_domain_core::TurnRecord {
+    use smith_transcript::v8 as s;
+    let mut record = remembering_record();
+    let mut source = smith_transcript::decode_archived(&s::CEILINGS, &record.transcript).unwrap();
+    let json: &[u8] = if summary {
+        br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher","summary":[{"type":"summary_text","text":"Private reasoning marker"}]}"#
+    } else {
+        br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher","summary":[]}"#
+    };
+    let mut replay = skein_lib::Writer::new(json.len().checked_add(7).unwrap());
+    replay.put(&[0, 1, 3]).unwrap();
+    replay.put(&u32::try_from(json.len()).unwrap().to_be_bytes()).unwrap();
+    replay.put(json).unwrap();
+    let message = source.messages.get_mut(0).unwrap();
+    let mut blocks = List::with_capacity(message.blocks.len().checked_add(3).unwrap());
+    blocks.push(s::Block::Opaque(s::Opaque { dialect: 3, bytes: replay.finish() })).unwrap();
+    for block in &message.blocks {
+        blocks.push(block.clone()).unwrap();
+    }
+    for bytes in padding {
+        blocks.push(s::Block::Opaque(s::Opaque { dialect: 1, bytes: vec![0; bytes].into_boxed_slice() })).unwrap();
+    }
+    message.blocks = blocks;
+    record.transcript = source.encode(&s::CEILINGS).unwrap();
+    record
+}
+
+#[test]
+fn see_renders_the_same_words_and_opaque_size_after_summary_enrichment() {
+    let carried = skein_lib::usize_of(jig_client_protocol_wire::CEILINGS.turn_carried_bytes);
+    let space = carried.checked_sub(turn_with_replay(false, [0; 2]).transcript.len()).unwrap();
+    let half = space.checked_div(2).unwrap();
+    let padding = [half, space.checked_sub(half).unwrap()];
+    let render = |record, withheld| {
+        let answer = SeeAnswer::Person(Box::new(SeePerson {
+            read: SeeRead::Turn { number: 41, attempt: 3, turn: 2, read: turn_answer(record, withheld) },
+            names: names(),
+        }));
+        let (bytes, error) =
+            crate::see_answer(b"task 41 turn 3.2", 0, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
+                .into_parts();
+        assert!(!error);
+        assert!(skein_lib::bytes::find(&bytes, b"I will read the charter.").is_some());
+        assert!(skein_lib::bytes::find(&bytes, b"opaque 3:").is_some());
+        assert!(skein_lib::bytes::find(&bytes, b"Private reasoning marker").is_none());
+        bytes
+    };
+    let ordinary = turn_with_replay(false, padding);
+    let rich = turn_with_replay(true, padding);
+    assert_eq!(ordinary.transcript.len(), carried);
+    assert!(rich.transcript.len() > carried);
+    assert_eq!(render(rich, false), render(ordinary, false));
+    for withheld in [false, true] {
+        assert_eq!(render(turn_with_replay(false, [0; 2]), withheld), render(turn_with_replay(true, [0; 2]), withheld));
+    }
+}
+
 #[test]
 fn a_persons_task_names_its_own_question_after_its_phase() {
     let mut task = row();

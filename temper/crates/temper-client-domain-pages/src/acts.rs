@@ -192,6 +192,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::MoreWaits
         | Act::RefreshWaits
         | Act::TasksEarlier
+        | Act::TasksRaw
         | Act::GoalsFilter { .. }
         | Act::ChatFilter { .. }
         | Act::ClosedChats => unreachable!("chat acts routed to chats"),

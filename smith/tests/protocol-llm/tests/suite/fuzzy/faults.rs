@@ -115,3 +115,47 @@ fn provider_faults_fall_on_the_direct_backend() {
     }
     sweep.check_fell().expect("every configured provider fault fell");
 }
+
+#[test]
+fn replacement_waits_remain_cancellable_and_expire_unsent() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY, WHOLE};
+    use skein_lib::Token;
+    use smith_domain::llm;
+    use smith_protocol_llm::ToDomain;
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    // Exercise both terminal decisions at different seeded fragment sizes and refusal times.
+    for (seed, cancel) in [(0, true), (3, false), (7, false), (10, true)] {
+        let mut rng = Streams::new(seed).rng(Stream::Faults, "summary refusal");
+        let mut peer = Peer::configured(1, 1);
+        peer.hold_closes();
+        summary::start(&mut peer, OWNER);
+        let _first = summary::request(&mut peer);
+        peer.advance(rng.below(WHOLE - 1));
+        let response = summary::refusal(SUMMARY, PRIVATE_DETAIL, true);
+        for part in response.chunks(usize::try_from(rng.below(32) + 1).expect("bounded fragment")) {
+            peer.bytes(SOCKET, part);
+        }
+        if cancel {
+            peer.cancel(OWNER);
+        } else {
+            peer.advance(WHOLE);
+        }
+        peer.release_closes();
+        peer.advance(2 * WHOLE);
+
+        assert!(peer.sent.is_empty(), "seed {seed}: the held transport never released a replacement upload");
+        match &peer.terminals[..] {
+            [ToDomain::Cancelled { owner }] if cancel => assert_eq!(*owner, Token::new(OWNER)),
+            [
+                ToDomain::Failed {
+                    owner,
+                    failure: llm::Failure::TimedOut { phase: llm::CompletionPhase::Whole },
+                    evidence: llm::Evidence::Unsent,
+                    ..
+                },
+            ] if !cancel => assert_eq!(*owner, Token::new(OWNER)),
+            other => panic!("seed {seed}: expected the selected single terminal, got {other:?}"),
+        }
+    }
+}

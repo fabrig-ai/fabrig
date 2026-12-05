@@ -48,6 +48,7 @@ pub enum Viewport {
     Top,
     Restore,
     Keep,
+    InPlace,
 }
 
 /// What the host asks after one report.
@@ -101,6 +102,11 @@ pub struct Host {
 fn tasks_list_project(address: &Address) -> Option<u32> {
     let Address::Tasks { project, task: None, .. } = address else { return None };
     Some(*project)
+}
+
+fn tasks_detail_mode(address: &Address) -> Option<(u32, u64, bool)> {
+    let Address::Tasks { project, task: Some(task), raw, .. } = address else { return None };
+    Some((*project, *task, *raw))
 }
 
 impl Host {
@@ -222,6 +228,7 @@ impl Host {
     }
     pub fn report(&mut self, report: Report) -> Duties {
         let before = tasks_list_project(&self.address);
+        let detail = tasks_detail_mode(&self.address);
         let traversed = matches!(report, Report::Place { .. });
         let returned = matches!(report, Report::Returned { .. });
         match report {
@@ -257,10 +264,15 @@ impl Host {
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
         let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
-        let list_picks = !traversed && pushed && before.is_some() && before == tasks_list_project(&self.address);
+        let list_picks = pushed && before.is_some() && before == tasks_list_project(&self.address);
+        let toggled = show.as_ref().is_some_and(|(_, replace)| *replace)
+            && detail
+                .is_some_and(|(project, task, raw)| tasks_detail_mode(&self.address) == Some((project, task, !raw)));
         let viewport = (traversed || show.is_some()).then_some({
-            if !returned && list_picks {
+            if !traversed && !returned && list_picks {
                 Viewport::Keep
+            } else if !traversed && !returned && toggled {
+                Viewport::InPlace
             } else if pushed {
                 Viewport::Top
             } else {

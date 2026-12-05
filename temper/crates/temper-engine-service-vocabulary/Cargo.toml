@@ -74,6 +74,7 @@ jig-domain-accounts.workspace = true
 jig-domain-authority.workspace = true
 skein-world.workspace = true
 smith-protocol-channel.workspace = true
+smith-protocol-channel-fixtures.workspace = true
 temper-client-domain-forge.workspace = true
 temper-engine-service-stock.workspace = true
 

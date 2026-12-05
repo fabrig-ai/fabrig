@@ -319,7 +319,10 @@ impl Scripted {
                 self.delegated.push(owner);
                 self.origins.push(origin);
             }
-            session::Request::Turn { opener, turn } => {
+            session::Request::Turn { opener, mut turn, display } => {
+                if let Some(mut display) = display {
+                    assert!(display.exchange(&mut turn), "whole handoff names the copied assistant block");
+                }
                 assert_eq!(opener, Token::new(31));
                 for block in turn.messages.iter().flat_map(|message| &message.content) {
                     match block {
@@ -410,6 +413,7 @@ impl Scripted {
             completion: llm::Completion {
                 served: smith_domain::llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content,
                 stop,
                 usage,

@@ -886,7 +886,7 @@ fn agent_code_keeps_its_paint_while_growing() {
     let size = MARKDOWN_FRAME;
     for scheme in [Scheme::Dark, Scheme::Light] {
         let theme = inline_theme(scheme);
-        let [_, _, _, (_, faint), _, _, _, (_, code), (_, keyword), _] = crate::theme::palette(scheme);
+        let [_, _, _, (_, faint), .., (_, code), (_, keyword), _] = crate::theme::palette(scheme);
         let bar = Paint { fore: Some(faint), ..theme.base };
         let code = Paint { fore: Some(code), ..theme.base };
         let keyword = Paint { fore: Some(keyword), ..theme.base };

@@ -588,6 +588,7 @@ fn read_notice_kind(tokens: &[Token], limits: &Limits) -> Result<NoticeKind, Err
     let value = word(tokens, limits.string.max(64))?;
     Ok(match value {
         b"reasoning_dropped" => NoticeKind::ReasoningDropped,
+        b"summary_unsupported" => NoticeKind::SummaryUnsupported,
         b"credential_unauthorized" => NoticeKind::CredentialUnauthorized,
         b"account_limited" => NoticeKind::AccountLimited,
         b"account_refused" => NoticeKind::AccountRefused,
@@ -1324,6 +1325,7 @@ fn read_notice(tokens: &[Token], limits: &Limits) -> Result<Notice, Error> {
             Err(Error::Shape)
         }
         NoticeKind::ReasoningDropped
+        | NoticeKind::SummaryUnsupported
         | NoticeKind::CredentialUnauthorized
         | NoticeKind::AccountLimited
         | NoticeKind::AccountRefused
