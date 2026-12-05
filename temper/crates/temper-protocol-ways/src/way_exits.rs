@@ -29,6 +29,14 @@ pub fn lands_first(way: &Way) -> bool {
     exit_kind(way) == Some(ExitKind::Delegate) && way.takes.contains(&Take::Diff)
 }
 
+impl Exit {
+    /// Whether this exit's way lands first, as [`lands_first`] says of the way.
+    #[must_use]
+    pub fn lands_first(&self) -> bool {
+        self.kind == ExitKind::Delegate && self.takes.contains(&Take::Diff)
+    }
+}
+
 /// The chat's exits from a catalogue of ways in `offer` order.
 #[must_use]
 pub fn exits(offered: &[Way]) -> Box<[Exit]> {

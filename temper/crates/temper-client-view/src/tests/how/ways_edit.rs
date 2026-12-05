@@ -447,6 +447,24 @@ fn the_long_way_headline_is_whole_in_name_and_hover_text() {
     assert_eq!(headline.hint.as_deref(), Some(HEADLINE));
 }
 
+#[test]
+fn the_long_way_line_is_whole_in_name_and_in_the_browsers_hover_text() {
+    const LINE: &[u8] = b"Design first, then build each goal on its own branch, have it reviewed twice, and land it once its checks pass.";
+    let mut world = World::open(Some(w::WrittenDefault { key: None }));
+    let first = world.panel.offered.get_mut(0).unwrap();
+    first.line = Some(LINE.into());
+    let tab = if first.headline.is_empty() { first.name.clone() } else { first.headline.clone() };
+    world.publish_panel();
+    world.select(&tab);
+    for browser in [true, false] {
+        let page = view(&world.root, browser);
+        let around = super::styled(page.tree(), if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS });
+        let line = super::named(around, Role::Paragraph, LINE);
+        assert!(line.styles.as_slice().contains(&crate::look::CATALOGUE_LINE));
+        assert_eq!(line.hint.as_deref(), if browser { Some(LINE) } else { None });
+    }
+}
+
 fn gallery(name: &[u8], kind: w::GalleryKind, needs: Option<&[u8]>) -> w::GalleryRow {
     w::GalleryRow {
         name: name.into(),

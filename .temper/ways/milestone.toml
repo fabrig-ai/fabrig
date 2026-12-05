@@ -1,5 +1,5 @@
 headline = "Milestone"
-line = "Land what you made first, then design. Each goal is built on its own branch and lands when done."
+line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
 takes = ["diff", "words", "documents"]
 
