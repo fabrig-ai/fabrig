@@ -592,7 +592,7 @@ fn own_commands(words: &crate::words::Words) {
             ] {
                 assert!(notes.lines.iter().any(|found| found.as_ref() == line), "help padding and words: {line:?}");
             }
-            assert!(notes.lines.iter().any(|line| line.as_ref() == "↑ reaches the list".as_bytes()));
+            assert!(notes.lines.iter().any(|line| line.as_ref() == b"? shows the keys"));
         }
     }
     let mut root = root(true, true, false, false, false, true);
@@ -750,7 +750,7 @@ fn check_startup_commands(
     for key in [
         Some(b"Enter sends".as_slice()),
         Some(b"Tab completes a command"),
-        root.pages().project().is_some().then_some("↑ reaches the list".as_bytes()),
+        root.pages().project().is_some().then_some(b"? shows the keys"),
         Some(b"PgUp and PgDn read back"),
         Some(b"Esc closes a list"),
         Some(if front { b"Ctrl+C closes temper and stops the box" } else { b"Ctrl+C closes temper" }),

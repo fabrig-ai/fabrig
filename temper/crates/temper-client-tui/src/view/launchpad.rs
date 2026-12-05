@@ -1,6 +1,7 @@
 //! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
 mod activity;
 mod brief;
+mod keys;
 mod needs;
 mod team;
 pub(super) mod window;
@@ -16,7 +17,7 @@ use skein_lib::{
     Decimal, List, Wall, Writer,
     bytes::{concat, copy_of},
 };
-use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
+use skein_ui::{Binding, Builder, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{launchpad, needs::Count},
@@ -45,6 +46,7 @@ pub(crate) struct Launchpad {
     pub open_chats: usize,
     pub no_open_chats: bool,
     pub closed_shown: bool,
+    pub keys_shown: bool,
     pub chat_return_seen: bool,
     pub needs_count: Count,
     pub overdue: bool,
@@ -55,6 +57,28 @@ pub(crate) struct Launchpad {
     pub tick: Option<Wall>,
     pub wall: Wall,
     window: Window,
+    rename: Option<RowName>,
+}
+
+/// The root's name editor in place of its chat's row (temper/docs/design/client/tui/pages/keys.md, 4).
+#[derive(Debug)]
+struct RowName {
+    row: Row,
+    value: Box<[u8]>,
+    focus: u64,
+}
+
+impl RowName {
+    fn draw(&self, b: &mut Builder, words: &Words) {
+        b.open(Role::TextField);
+        b.style(look::FIELD);
+        b.name(&words.say(Word::RenameCommand, &[]));
+        b.state(State::SubmitsOnEnter);
+        b.value(&self.value, 0);
+        b.focus(self.focus);
+        b.bind(Binding { owner: look::OWNER, token: super::ROW_NAME });
+        b.close();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -97,16 +121,26 @@ impl Launchpad {
     }
 
     pub(crate) fn row_keys(&self, row: Row) -> Word {
-        for entry in &self.entries {
-            if let Entry::Activity(activity) = entry
-                && activity.row == row
-                && activity.paint != look::CHAT_CLOSED
-                && let Row::Chat { .. } = row
-            {
-                return if activity.closable { Word::ClosableChatRowKeys } else { Word::ChatRowKeys };
+        match row {
+            Row::Chat { .. } => {
+                for entry in &self.entries {
+                    if let Entry::Activity(activity) = entry
+                        && activity.row == row
+                        && activity.paint != look::CHAT_CLOSED
+                    {
+                        return if activity.closable { Word::ClosableChatRowKeys } else { Word::ChatRowKeys };
+                    }
+                }
+                Word::ClosedChatRowKeys
             }
+            Row::Need { .. } => Word::NeedRowKeys,
+            Row::Role { .. } => Word::RoleRowKeys,
+            Row::Goal { .. } => Word::GoalRowKeys,
         }
-        Word::ListKeys
+    }
+
+    pub(super) const fn renaming(&self) -> bool {
+        self.rename.is_some()
     }
 
     fn picks(&self, row: Row) -> bool {
@@ -287,6 +321,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         open_chats: 0,
         no_open_chats: false,
         closed_shown: tui.closed_chats_shown(),
+        keys_shown: tui.keys_shown(),
         chat_return_seen: true,
         needs_count: Count::default(),
         overdue: false,
@@ -297,6 +332,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         tick: None,
         wall,
         window: Window { first: 0, after: 0 },
+        rename: None,
     };
     if root.client().link().state == Link::OutOfDate {
         push(&mut part.before, Role::Paragraph, &words.view().say(Shared::OutOfDateMain, &[]), None);
@@ -323,7 +359,27 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         );
     }
     part.seat(tui.window_first(), usize::from(tui.body_rows()), words);
+    part.rename = row_name(&part, root, tui);
     part
+}
+
+fn row_name(part: &Launchpad, root: &Domain, tui: &Tui) -> Option<RowName> {
+    let name = root.pages().chat_name()?;
+    let row = Row::Chat { task: name.task() };
+    if part.tab != Some(Tab::Chats)
+        || !part.picks(row)
+        || root.pages().address() != &(Address::Home { project: name.project() })
+        || tui.quitting()
+    {
+        return None;
+    }
+    let after = part.window.after.min(part.open_chats);
+    for entry in part.entries.iter().take(after).skip(part.window.first) {
+        if entry.selection() == Some(row) {
+            return Some(RowName { row, value: copy_of(name.words()), focus: tui.focus() });
+        }
+    }
+    None
 }
 
 fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u32, me: &c::Me) {
@@ -425,6 +481,12 @@ fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
             b.style(look::ROWS);
             list = true;
         }
+        if let Some(name) = &part.rename
+            && entry.selection() == Some(name.row)
+        {
+            name.draw(b, words);
+            continue;
+        }
         match entry {
             Entry::Activity(row) => activity::draw(b, row, activity, part, words),
             Entry::Need(row) => needs::draw(b, row, part, words),
@@ -482,9 +544,13 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
 pub(crate) fn draw(b: &mut Builder, part: &Launchpad, words: &Words, _binds: &mut Binds) {
     b.open(Role::Main);
     super::header::draw(b, part.front, part.plain, &part.version, &part.address, words);
-    if let Some(open) = part.tab {
-        tabs(b, part, open, words);
+    if part.keys_shown {
+        keys::draw(b, part.columns, words);
+    } else {
+        if let Some(open) = part.tab {
+            tabs(b, part, open, words);
+        }
+        sections(b, part, words);
     }
-    sections(b, part, words);
     b.close();
 }

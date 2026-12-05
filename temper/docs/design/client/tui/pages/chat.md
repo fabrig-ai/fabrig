@@ -650,8 +650,8 @@ Illustrative (the request's 03, with the look request
     brings it. *Refused,* the rename stays, the box keeping the words,
     and the notice says why, the refusal in the view's words
     (`chats::outcome_text`).
-  - The same rename runs on the launchpad from a chat's row
-    (`launchpad.md`, 7, *On a chat's row*).
+  - The same rename runs on the launchpad on a chat's row, the row's
+    title its field (`keys.md`, 4).
 
 ## 2. The chat's question
 

@@ -22,6 +22,8 @@ const PARTY: u64 = 73;
 const CHAT: u64 = 9;
 const ENDED_CHAT: u64 = 10;
 const OLDER_CHAT: u64 = 11;
+const EDITED_NAME: &[u8] = b"Ledger tables";
+const BOX_DRAFT: &[u8] = b"fix the flaky";
 // Two hours after the landing, at 09:42; a brief is written at 07:42.
 const MINUTE: u64 = 60_000_000_000;
 const NOW: Wall = Wall::from_nanos(582 * MINUTE);
@@ -1037,6 +1039,57 @@ fn rows_keep_their_time_at_the_end() {
     }
 }
 
+fn editing_name(root: &mut Domain, tui: &mut Tui, task: u64, draft: &[u8]) {
+    use d::pages::{Act, chat_name};
+    f::event(root, Event::Act { action: d::Action::Pages(Act::ChatWords { words: draft.into() }) });
+    f::event(
+        root,
+        Event::Act {
+            action: d::Action::Pages(Act::ChatName(chat_name::Act::Open {
+                project: PROJECT,
+                task,
+                words: EDITED_NAME.into(),
+            })),
+        },
+    );
+    tui.step(Told::Picked { row: Some(Row::Chat { task }), in_list: true });
+    tui.step(Told::FocusBox);
+}
+
+fn row_name_view() -> crate::View {
+    let mut root = home(None, &[line(CHAT, b"Rename the billing tables", BRIEF_AT, false)]);
+    let mut tui = on(Tab::Chats);
+    editing_name(&mut root, &mut tui, CHAT, BOX_DRAFT);
+    build(&root, &tui)
+}
+
+#[test]
+fn the_row_name_takes_focus_and_leaves_the_box_dim() {
+    let view = row_name_view();
+    let field = view.tree().find(view.row_name_node().unwrap()).unwrap();
+    assert_eq!(field.role, Role::TextField);
+    assert_eq!(field.styles.as_slice(), &[look::FIELD]);
+    assert_eq!(field.value.as_ref().unwrap().text.as_ref(), EDITED_NAME);
+    assert!(field.focus.is_some());
+
+    let composer = view.tree().find(view.box_node().unwrap()).unwrap();
+    assert_eq!(composer.value.as_ref().unwrap().text.as_ref(), BOX_DRAFT);
+    assert_eq!(composer.focus, None);
+    assert!(composer.styles.as_slice().contains(&look::HINT));
+}
+
+#[test]
+fn the_row_name_field_reuses_the_boxs_events() {
+    let view = row_name_view();
+    let field = view.row_name_node().unwrap();
+    for (act, event) in [
+        (skein_ui::Act::Input { value: EDITED_NAME.into() }, crate::Event::Typed { value: EDITED_NAME.into() }),
+        (skein_ui::Act::Submit, crate::Event::Send),
+    ] {
+        assert_eq!(view::event(&view, field, act), Some(event));
+    }
+}
+
 #[test]
 fn a_chat_closed_here_is_skipped_before_the_bound() {
     const CLOSED: u64 = 12;
@@ -1291,20 +1344,34 @@ fn close_follows_open_before_web_and_tell() {
 fn the_quiet_line_names_the_picked_rows_keys() {
     use Row;
     const COLUMNS: u16 = 120; // Room for both halves of the quiet line.
-    let root = close_rows(1);
+    let open = close_rows(1);
+    let closed = list_home_with_chats(&[line(ENDED_CHAT, b"Closed", 0, true)]);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: COLUMNS });
-    for (row, right) in [
-        (Row::Chat { task: CHAT }, "Enter opens · /rename · /close · Esc back to the box"),
-        (Row::Chat { task: OLDER_CHAT }, "Enter opens · /rename · Esc back to the box"),
-        (Row::Goal { task: LIST_GOAL }, "Enter opens · Esc back to the box"),
+    tui.step(Told::ClosedChats { shown: true });
+    for (root, tab, row, right) in [
+        (&open, Tab::Chats, Row::Chat { task: CHAT }, "Enter opens · r rename · d close · ? keys"),
+        (&open, Tab::Chats, Row::Chat { task: OLDER_CHAT }, "Enter opens · r rename · ? keys"),
+        (&closed, Tab::Chats, Row::Chat { task: ENDED_CHAT }, "Enter opens · ? keys"),
+        (&open, Tab::Brief, Row::Goal { task: LIST_GOAL }, "Enter opens on the web · ? keys"),
+        (&open, Tab::Team, Row::Role { project: PROJECT, task: 40 }, "Enter talks · o on the web · ? keys"),
+        (
+            &open,
+            Tab::Needs,
+            Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } },
+            "Enter walks · o on the web · ? keys",
+        ),
     ] {
-        tui.step(Told::Tab { tab: if let Row::Goal { .. } = row { Tab::Brief } else { Tab::Chats } });
+        tui.step(Told::Tab { tab });
         pick(&mut tui, Some(row), true);
-        let view = build(&root, &tui);
+        let view = build(root, &tui);
         let tree = view.tree();
         assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), right.as_bytes(), "{row:?}");
     }
+    pick(&mut tui, None, false);
+    let view = build(&open, &tui);
+    let tree = view.tree();
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · /needs".as_bytes());
 }
 
 #[test]
@@ -1331,7 +1398,7 @@ fn the_launchpad_list_goes_round_through_the_box() {
     let first = Row::Chat { task: CHAT };
     let last = Row::Chat { task: OLDER_CHAT };
     for (pick_row, arrow, next) in [
-        (None, Arrow::Up, Some(first)),
+        (None, Arrow::Up, Some(last)),
         (None, Arrow::Down, Some(first)),
         (Some(first), Arrow::Up, None),
         (Some(first), Arrow::Down, Some(last)),
@@ -1472,7 +1539,7 @@ fn a_picked_need_keeps_its_mark_and_dims_the_box() {
         let printed = frame.print();
         assert!(skein_lib::bytes::find(&printed, "❯ ?".as_bytes()).is_some());
         assert!(skein_lib::bytes::find(&printed, b"half").is_some());
-        let hint = "Enter opens · Esc back to the box".as_bytes();
+        let hint = "Enter walks · o on the web · ? keys".as_bytes();
         assert_eq!(skein_lib::bytes::find(&printed, hint).is_some(), !noticed);
         assert_eq!(skein_lib::bytes::find(&printed, b"Still signing in").is_some(), noticed);
     }
@@ -2043,6 +2110,58 @@ fn closed_rows_open_but_cannot_be_renamed_or_closed() {
         assert!(crate::rename_target(&root, &tui).is_none());
         let offered = crate::offered_own(&root, &tui);
         assert!(!offered.contains(&Own::Rename) && !offered.contains(&Own::Close));
+    }
+}
+
+#[test]
+fn keys_replace_the_tabs_and_put_close_in_the_quiet_line() {
+    let root = home(Some(false), &[line(CHAT, b"Open report", 2, false)]);
+    let mut tui = on(Tab::Chats);
+    pick(&mut tui, Some(Row::Chat { task: CHAT }), true);
+    tui.step(Told::Keys { shown: true });
+    let view = build(&root, &tui);
+    let tree = view.tree();
+    f::find(tree, Role::Heading { level: 1 }, b"Keys");
+    assert!(!draws_tabs(&view));
+    assert_eq!(f::count(tree, Role::Item), 0);
+    let (_, right) = f::bottom_halves(tree);
+    assert_eq!(f::text(tree, right).as_ref(), b"? or Esc closes");
+}
+
+#[test]
+fn leaving_the_launchpad_lowers_the_keys_screen() {
+    let root = home(Some(false), &[]);
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Keys { shown: true });
+    tui.step(Told::Went);
+    let view = build(&root, &tui);
+    assert!(draws_tabs(&view));
+}
+
+fn draws_tabs(view: &crate::View) -> bool {
+    for node in view.tree().nodes() {
+        if node.region == Some(look::TABS) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn narrow_keys_stack_moving_tabs_chat_then_box() {
+    const NARROW: u16 = 40;
+    let root = home(Some(false), &[]);
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Size { columns: NARROW });
+    tui.step(Told::Keys { shown: true });
+    let view = build(&root, &tui);
+    let tree = view.tree();
+    let mut prev = f::index(tree, f::find(tree, Role::Heading { level: 1 }, b"Keys").id);
+    for head in [b"Moving".as_slice(), b"Tabs", b"On a chat", b"The box"] {
+        let row = f::find(tree, Role::Paragraph, head);
+        let next = f::index(tree, row.id);
+        assert!(prev < next);
+        prev = next;
     }
 }
 

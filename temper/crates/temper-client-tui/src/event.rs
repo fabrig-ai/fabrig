@@ -26,6 +26,7 @@ pub enum Event {
     Picked { row: Option<Row> },
     Tab { tab: Tab },
     ClosedChats { shown: bool },
+    Keys { shown: bool },
     WalkFrom { object: jig_client::contract::ObjectKey },
     Own { command: Own },
     Open { address: Box<[u8]> },

@@ -21,7 +21,7 @@
 ────────────────────────────────────────────────────────────────────────────────
   What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high      Enter opens · Esc back to the box
+ ● Live · Hello · Claude Opus 5.5 · high                   Enter opens · ? keys
 --
 ................................................................................
 ..abbb...cccccc.................................................................
@@ -46,7 +46,7 @@
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
 eeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-.lllllliiieeeeeiiieeeeeeeeeeeeeeeeeeeeee......eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+.lllllliiieeeeeiiieeeeeeeeeeeeeeeeeeeeee...................eeeeeeeeeeeeeeeeeeee.
 --
 a: fore #1B76FD
 b: fore #00C4FE

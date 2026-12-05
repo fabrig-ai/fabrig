@@ -43,7 +43,7 @@ the foot and the commands (`../box.md`).
   the theme chosen, the terminal's scheme Auto reads, and whether the
   theme's list stands (`README.md`, section 2, *`/theme`*); the place
   not yet started, if one stands (`README.md`, section 2, *Not yet started*); the row picked in the
-  launchpad's list and whether the list holds the focus (`launchpad.md`, 7, *The list*); the
+  launchpad's list, whether the list holds the focus and whether the keys stand (`launchpad.md`, 7, *The list*; `keys.md`, 7); the
   boxes' words kept (`README.md`, section 1, *Its words kept*); the reply whose choices
   were set aside; and whether it is on a
   box (`../directory.md`, 1, *On a box*). The root stays the one source of the
@@ -144,9 +144,9 @@ chat and a talk, the working row over them.
   - *The focus:* the box asks for it as each screen opens and keeps it.
     It is the only node a person acts on outside a list, so Tab, Up and
     Down leave the focus where it is (skein's `ui/screen.md`, 6.2), but
-    for Up and Down into the launchpad's list (`launchpad.md`, 7, *The list*), and
-    `q` and `n` type: the first screen's "q to quit" is gone, and no
-    bare letter is a key. Ctrl+C closes the
+    for the keys into the launchpad's list, the focus's other place
+    (`keys.md`, 1), and `q` and `n` type in it: the first screen's "q to
+    quit" is gone, and no bare letter is the box's key. Ctrl+C closes the
     TUI from anywhere (`../README.md`, 4). Ctrl-a and Ctrl-e are Home and
     End in it, and Ctrl-p and Ctrl-n Up and Down wherever those move, as
     in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*). It takes a
@@ -172,17 +172,19 @@ chat and a talk, the working row over them.
     as before when the person comes back; with a list the person opened
     standing, a command's or one a command opens, the theme's,
     Left is the caret's, Esc closing the list first.
-    On the launchpad, the welcome, the starting screen and the sign-in
-    screen Left is the caret's alone. The host reads it before skein's
+    On the launchpad's empty box Left puts the focus on its list
+    (`keys.md`, 1); with words there, and on the welcome, the starting
+    screen and the sign-in screen, Left is the caret's alone. The host reads it before skein's
     key reader (`../host.md`, 1, *A key*).
   - *Esc* closes the list standing under the box, or sets it aside, as
     each list says (section 2, *The list* and *A command's list*;
     `chat.md`, section 2; `design-session.md`, section 1; `talk.md`,
-    section 1; `launchpad.md`, 6 and 7). With none, on a chat, a design
+    section 1; `launchpad.md`, 6; `keys.md`, 3). With none, on a chat, a design
     session among them, it stops the agent's turn at once, as `/pause`
     does, the TUI's event `Command { command: Pause }`, the root's
     `Act::Stop`, where `/pause` is offered (section 2, *Offered*),
-    whatever the box holds, its words kept; elsewhere it does nothing.
+    whatever the box holds, its words kept; on the launchpad it puts
+    the focus on its list (`keys.md`, 1); elsewhere it does nothing.
     It leaves no screen (the user's word of 2026-11-27): not a talk, which
     has no stop (`../../pages/talk.md`, 1, *Not a chat's*), and not a
     place not yet started.
@@ -293,9 +295,9 @@ chat and a talk, the working row over them.
     the project, on the launchpad as on a chat (`Session::count`,
     `../../pages/needs-you.md`, 1; `launchpad.md`, 5);
     and, on the launchpad with that count, "/needs" (`tui-hint`); on
-    the launchpad while its list holds the focus, "Enter opens · Esc
-    back to the box" (`tui-hint`), in place of the count
-    and "/needs" (`launchpad.md`, 7, *The list*);
+    the launchpad while the focus is off its box or the keys stand,
+    their keys, "Enter opens · r rename · d close · ? keys" on a chat's
+    row (`tui-hint`), in place of the count and "/needs" (`keys.md`, 5);
     while a notice stands, the notice alone, in place of them all
     (*The notice*).
 
@@ -394,7 +396,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   (`projects.md`, 1), `/brief`,
   `/needs` while Needs you holds a need, `/open`
   after `/chats`, `/rename` and `/close` after it with a chat's row
-  picked (`launchpad.md`, 7, *On a chat's row*), and `/tell`; on a
+  picked (`keys.md`, 3, *`/rename` and `/close`*), and `/tell`; on a
   chat and on a talk `/open` and `/tell` after `/chats`, a chat's
   `/rename` between them (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
   `/open`'s, and first on the welcome, which offers no `/open`
@@ -487,8 +489,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     the origin printed (`Origin::print`, `../README.md`, 1),
     `http://HOST:PORT` or `https://NAME`, and the page's path (`address::print`) as one
     argument, as the approval's tab is opened (`../../sign-in.md`, 1.1): on the launchpad
-    the picked row's page, a chat's (`/chats/T`) or the goal's
-    (`/tasks/T`), else the project's Home (`/projects/P`); on a chat
+    the picked row's page, a chat's (`/chats/T`), a goal's
+    (`/tasks/T`), a need's or a role's (`keys.md`, 3, *Its page on the
+    web*), else the project's Home (`/projects/P`); on a chat
     its page, or, where a goal was started from its draft, that goal's
     (`/tasks/T`, `../../pages/goal.md`, 3). Only the page's address: never a link, a code or a
     secret. Where no browser opened (no opener, or it failed), the TUI
@@ -579,9 +582,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   presses nothing and begins no command: Enter sends the words as the
   box's other words (section 1, *Enter*). So no command takes a row's
   number (the user's word of 2026-11-27): Chats' rows draw
-  none, and a chat's place among them moves as rows come and go; Up
-  from the box reaches the rows and Enter opens one (`launchpad.md`, 4
-  and 7, *The list*), and `/chats` alone opens the root's list, the
+  none, and a chat's place among them moves as rows come and go; the
+  list's keys reach the rows and Enter opens one (`launchpad.md`, 4;
+  `keys.md`, 1), and `/chats` alone opens the root's list, the
   project's chats, newest first (*A command's list*).
 - **A command's list,** under the box in the quiet line's place, an
   options menu after it, its head a line of its own at the row's start
@@ -624,7 +627,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   its keys, a line each, the user's word of 2026-11-27: "Enter sends",
   "Tab completes a command"; on a chat, a talk and in a place not yet
   started "← at the start goes back"; on the launchpad with a project
-  "↑ reaches the list"; "PgUp and PgDn read back"; on a chat "Esc stops
+  "? shows the keys" (`keys.md`, 6); "PgUp and PgDn read back"; on a chat "Esc stops
   the agent or closes a list", elsewhere "Esc closes a list"; on a chat
   whose pane can show "Ctrl-o cycles the draft pane"; on a chat and a
   talk "Ctrl-t shows or hides every call"; and "Ctrl+C closes
