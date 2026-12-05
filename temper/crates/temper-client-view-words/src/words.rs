@@ -1282,7 +1282,7 @@ pub enum Word {
     TasksKindWrite,
     TasksPerson,
     HomeLandingQueue,
-    HomeLandedToday,
+    HomeLandedLast24Hours,
     HomeTileNamedCount,
     HomeTileOther,
     HomeTileQueued,
@@ -2668,7 +2668,7 @@ const PHRASES: u32 = 3205;
 // A question path adds its node words, join and judgement segments.
 const SEGMENTS: u32 = 5996;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73583;
+const ENGLISH_BYTES: u32 = 73588;
 const ALL: [Word; 2441] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -3886,7 +3886,7 @@ const ALL: [Word; 2441] = [
     Word::TasksKindWrite,
     Word::TasksPerson,
     Word::HomeLandingQueue,
-    Word::HomeLandedToday,
+    Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
     Word::HomeTileOther,
     Word::HomeTileQueued,
@@ -6380,7 +6380,7 @@ impl Word {
             Self::TasksKindHead => 11088,
             Self::TasksKindWrite => 11089,
             Self::HomeLandingQueue => 10214,
-            Self::HomeLandedToday => 10215,
+            Self::HomeLandedLast24Hours => 10215,
             Self::HomeTileNamedCount => 10243,
             Self::HomeTileOther => 10244,
             Self::HomeTileQueued => 10251,
@@ -9381,7 +9381,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
-        Word::HomeLandedToday => (&[b"Landed today"], &[]),
+        Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
         Word::HomeTileOther => (&[b"other ", b""], &[Number]),
         Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),
