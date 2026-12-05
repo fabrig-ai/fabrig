@@ -159,6 +159,7 @@ pub(super) fn reply(
                 problem: None,
                 cut: None,
                 frame_bytes: None,
+                display: None,
             },
             above,
             below,
@@ -205,6 +206,7 @@ pub(super) fn turn(
             problem: None,
             cut: None,
             frame_bytes: None,
+            display: None,
         },
         above,
         below,
@@ -287,6 +289,17 @@ pub(crate) fn finish(
             return problem(task, &party, owner, why);
         }
         return Err(Failure::Cut);
+    }
+    if let Some(display) = party.display {
+        let evidence = match &mut row.related {
+            Some(record) => record,
+            None => &mut row.value,
+        };
+        let core::Record::Core(core::CoreRecord::Turn(turn)) = evidence else { return Err(Failure::Corrupt) };
+        let extra = len_u64(display.len().checked_sub(turn.transcript.len()).ok_or(Failure::Corrupt)?);
+        if extra <= party.bytes.checked_sub(charged).ok_or(Failure::Corrupt)? {
+            turn.transcript = display;
+        }
     }
     Ok(engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None }))
 }

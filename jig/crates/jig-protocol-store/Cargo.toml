@@ -16,6 +16,7 @@ jig-protocol-store-settings.workspace = true
 jig-protocol-store-families.workspace = true
 skein-oauth.workspace = true
 smith-transcript.workspace = true
+smith-protocol-replay.workspace = true
 skein-lib.workspace = true
 skein-codec.workspace = true
 skein-kv.workspace = true

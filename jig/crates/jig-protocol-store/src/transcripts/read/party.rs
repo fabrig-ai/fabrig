@@ -1,4 +1,4 @@
-//! Single-turn admission reads fixed metadata before allocating opaque payloads.
+//! Single-turn admission with joined evidence (jig/docs/design/protocol/store/transcripts.md, 3).
 use super::{Below, Event, Party, Queue, Read, Store, Token, TranscriptRead, TurnRecord, domain, fire, prepare, reads};
 use jig_domain_core_vocabulary::engine::store as engine_store;
 pub(crate) fn start(
@@ -30,7 +30,7 @@ pub(crate) fn start(
     Ok(None)
 }
 
-pub(super) fn header(store: &mut Store, read: &mut Read, turn: &TurnRecord, size: u32) -> Result<bool, ()> {
+pub(super) fn probe(store: &mut Store, read: &mut Read, turn: &TurnRecord, size: u32) -> Result<bool, ()> {
     let party = read.party.as_ref().ok_or(())?;
     let (attempt, number) = party.turn.ok_or(())?;
     if turn.task != read.task || turn.attempt != attempt {
@@ -42,7 +42,15 @@ pub(super) fn header(store: &mut Store, read: &mut Read, turn: &TurnRecord, size
     if turn.turn != number {
         return Ok(false);
     }
-    let probe = Party { activity: None, bytes: u64::MAX, turn: None, problem: None, cut: None, frame_bytes: None };
+    let probe = Party {
+        activity: None,
+        bytes: u64::MAX,
+        turn: None,
+        problem: None,
+        cut: None,
+        frame_bytes: None,
+        display: None,
+    };
     let result = match reads::finish(store, read.task, probe, Some(turn.clone())) {
         Ok(result) => result,
         Err(error @ (reads::Failure::Cut | reads::Failure::Joins)) => {

@@ -13,6 +13,8 @@ test = false
 [dependencies]
 skein-lib.workspace = true
 skein-kv.workspace = true
+skein-llm.workspace = true
+smith-transcript.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-authority.workspace = true
 jig-domain-brief.workspace = true

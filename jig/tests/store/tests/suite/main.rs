@@ -35,6 +35,7 @@ mod fuzzy {
     mod checkpoints;
     mod crashes;
     mod generations;
+    mod ordinary;
     mod pending_switch;
     #[path = "../readers_fuzzy.rs"]
     mod readers;

@@ -2250,6 +2250,7 @@ dependencies = [
  "skein-rows",
  "skein-scratch",
  "skein-sim",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 
@@ -2289,6 +2290,8 @@ dependencies = [
  "jig-domain-views",
  "skein-kv",
  "skein-lib",
+ "skein-llm",
+ "smith-transcript",
 ]
 
 [[package]]
@@ -2472,6 +2475,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-domain",
  "jig-test-layouts",
  "jig-test-profile",

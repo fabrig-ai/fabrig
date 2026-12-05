@@ -1,6 +1,6 @@
 //! Independent M1 checks of temper's transcript-load translation.
 //! domain/root-translation.md, 2.1, and domain/root.md, 7, and domain/root-restart.md, 1; jig's domain/engine/executors-transcripts.md 1.
-//! The public driver supplies already rendered text, not smith's renderer.
+//! Text fixtures use the direct driver's renderer; encoded turns keep the service rendering.
 use core::engine::store as port;
 use jig_domain_core as core;
 use jig_domain_people as people;
@@ -40,10 +40,10 @@ fn pending_reply(driver: &mut Driver) -> engine::Event {
     panic!("the waking task never issued its transcript load");
 }
 
-fn waiting(closed: bool) -> (Driver, engine::Assignment, u64, engine::Event) {
+fn parked(closed: bool, body: &[u8]) -> (Driver, engine::Assignment, u64, engine::Record) {
     let (mut driver, first) = Driver::open_chat();
     let session = driver.session();
-    driver.send(protocol::turn(CHANNEL, first.task, first.attempt, FIRST_TURN, SPENT, None, OLD_TEXT));
+    driver.send(protocol::turn(CHANNEL, first.task, first.attempt, FIRST_TURN, SPENT, None, body));
     driver.settle();
     driver.answer(CHANNEL, first.task, first.attempt, SPENT, tasks::End::Parked, engine::Parts::none());
     driver.settle();
@@ -54,7 +54,12 @@ fn waiting(closed: bool) -> (Driver, engine::Assignment, u64, engine::Event) {
         panic!("typed run proof")
     };
     proof.window.as_mut().expect("committed first turn opens a window").closed = closed;
-    driver.store.seed(Box::new([row]), Box::new([]));
+    (driver, first, session, row)
+}
+
+fn waiting(closed: bool) -> (Driver, engine::Assignment, u64, engine::Event) {
+    let (mut driver, first, session, proof) = parked(closed, OLD_TEXT);
+    driver.store.seed(Box::new([proof]), Box::new([]));
     let mut driver = Driver::new(driver.take_store());
     driver.hello(CHANNEL);
     driver.settle();
@@ -126,6 +131,78 @@ fn omitted_rendered_text_leaves_a_closed_tail_empty() {
     // Jig's domain/engine/executors-transcripts.md 1 leaves empty-tail section encoding unspecified.
     assert_eq!(tail(&assignment), Some(b"".as_slice()));
     no_failure_charged(&driver, first.task);
+}
+
+fn display_wake(
+    closed: bool,
+    turn: &[u8],
+    part: Box<[u8]>,
+    resume_bytes: u32,
+    part_bytes: u64,
+) -> (Driver, engine::Assignment) {
+    let (mut driver, first, session, proof) = parked(closed, turn);
+    let part = core::PartRecord {
+        key: core::PartKey { task: first.task, attempt: first.attempt, number: 1 },
+        turn: 2,
+        thread: 0,
+        call: 1,
+        kind: jig_domain_link::PartKind::Answer,
+        body: part,
+    };
+    driver
+        .store
+        .seed(Box::new([proof, engine::Record::Core(core::Record::Core(core::CoreRecord::Part(part)))]), Box::new([]));
+    let mut restart = config(91);
+    restart.core.settings.resume_bytes = resume_bytes;
+    let mut driver = Driver::cold(driver.take_store(), restart, &limits());
+    driver.use_service_window_text();
+    driver.hello(CHANNEL);
+    driver.settle_with_parts(part_bytes);
+    driver.send(say_ask(session, first.task, FIRST_WAKE));
+    driver.settle_with_parts(part_bytes);
+    let assignment = driver.last_assignment();
+    assert_eq!((assignment.task, assignment.attempt), (first.task, first.attempt + 1));
+    no_failure_charged(&driver, first.task);
+    (driver, assignment)
+}
+
+#[test]
+fn recovered_display_bytes_change_neither_the_fresh_brief_nor_the_resumed_parts() {
+    use jig_protocol_store_kit::transcript::{SUMMARY_MARKER, responses_turn};
+
+    let words = vec![b'w'; usize::try_from(engine::TRANSCRIPT_TAIL_BYTES).unwrap()];
+    let ordinary = responses_turn(&words, "", 1);
+    let enriched = responses_turn(&words, SUMMARY_MARKER, 1);
+    let ordinary_part = responses_turn(b"carried ordinary part", "", 2);
+    let resume_bytes = u32::try_from(4 + ordinary.len() + ordinary_part.len()).expect("exact window and kept part");
+    let part_bytes = skein_lib::len_u64(ordinary_part.len());
+    for closed in [true, false] {
+        let (reference, expected) = display_wake(closed, &ordinary, ordinary_part.clone(), resume_bytes, part_bytes);
+        retire_part(reference, &expected);
+        let part = responses_turn(b"carried ordinary part", SUMMARY_MARKER, 2);
+        let (driver, got) = display_wake(closed, &enriched, part, resume_bytes, part_bytes);
+        assert_eq!(got.transcript, expected.transcript);
+        assert_eq!(got.parts, expected.parts);
+        if closed {
+            fresh(&got);
+            let tail = tail(&got).expect("closed window supplies the fresh tail");
+            assert_eq!(Some(tail), self::tail(&expected));
+            assert!(tail.starts_with(b"[earlier text cut]\n"), "tail is saturated");
+            assert!(skein_lib::bytes::find(tail, SUMMARY_MARKER.as_bytes()).is_none());
+        } else {
+            assert!(got.run.policy.resume);
+            assert_eq!(got.transcript.as_ref(), std::slice::from_ref(&ordinary));
+            assert_eq!(got.parts.len(), 1);
+            assert_eq!(got.parts[0].body, ordinary_part);
+        }
+        retire_part(driver, &got);
+    }
+}
+
+fn retire_part(mut driver: Driver, replacement: &engine::Assignment) {
+    // The next durable turn retires recovery parts from earlier attempts.
+    driver.send(protocol::turn(CHANNEL, replacement.task, replacement.attempt, FIRST_TURN, SPENT, None, OLD_TEXT));
+    driver.settle();
 }
 
 // Two reads are the root's smallest valid table; a third chat must wait.

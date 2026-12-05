@@ -1,4 +1,4 @@
-//! Reads bounded by durable places, walking complete frames (protocol/store/transcripts.md, 3).
+//! Reads bounded by durable places, walking complete frames (jig/docs/design/protocol/store/transcripts.md, 3).
 use super::{File, Stage, frame};
 use crate::registry::{self, Frame};
 use crate::{Arrived, Below, Event, Phase, Store, TranscriptRead, WindowPage, keys, reads};
@@ -21,6 +21,7 @@ pub(crate) struct Party {
     pub problem: Option<domain::reads::TurnFailure>,
     pub cut: Option<reads::Failure>,
     pub frame_bytes: Option<u32>,
+    pub display: Option<Box<[u8]>>,
 }
 #[derive(Debug)]
 enum Scan {
@@ -36,7 +37,7 @@ enum Step {
     Evicting { task: u64 },
     Length { offset: u64, bytes: Writer },
     Header { offset: u64, length: u32, bytes: Writer },
-    Sized { offset: u64, length: u32, turn: TurnRecord, size: u32, bytes: Writer },
+    Anchor { offset: u64, length: u32, turn: TurnRecord, bytes: Writer },
     Frame { offset: u64, length: u32, bytes: Writer },
 }
 struct Decoded {
@@ -44,7 +45,7 @@ struct Decoded {
     length: u32,
     size: u32,
     charge_frame: bool,
-    cut: Option<u32>,
+    display: Option<Box<[u8]>>,
     turn: TurnRecord,
 }
 #[derive(Debug)]
@@ -110,8 +111,58 @@ struct Activity {
     bound: u64,
     backwards: bool,
     index: usize,
+    pending: u64,
+    display: Option<Display>,
+}
+#[derive(Debug)]
+struct Display {
+    bytes: u64,
+    copies: List<DisplayCopy>,
+}
+#[derive(Debug)]
+struct DisplayCopy {
+    index: usize,
+    transcript: Box<[u8]>,
 }
 impl Activity {
+    // Pending index rows already occupy the page workspace, even before the
+    // ordinary walk charges them. Count both forms and the copy slots here.
+    fn spare(&self) -> u64 {
+        self.bytes.saturating_sub(self.pending)
+    }
+    fn display_room(&self) -> u64 {
+        let used = match &self.display {
+            Some(display) => display.bytes,
+            None => self.display_slots(),
+        };
+        self.spare().saturating_sub(used)
+    }
+    fn display_slots(&self) -> u64 {
+        List::<DisplayCopy>::price(u32::try_from(self.rows.len()).expect("bounded activity page")).expect("slot price")
+    }
+    // The ordinary row is already selected. Reclaim optional copies before storing another.
+    fn keep_display(&mut self, copy: Option<Box<[u8]>>) {
+        let spare = self.spare();
+        if let Some(display) = &self.display
+            && display.bytes > spare
+        {
+            self.display = None;
+        }
+        if let Some(transcript) = copy
+            && len_u64(transcript.len()) <= self.display_room()
+        {
+            let slots = self.display_slots();
+            if self.display.is_none() {
+                self.display = Some(Display {
+                    bytes: slots,
+                    copies: List::allocated(u32::try_from(self.rows.len()).expect("bounded activity page")),
+                });
+            }
+            let display = self.display.as_mut().expect("copy slots admitted");
+            display.bytes = display.bytes.checked_add(len_u64(transcript.len())).expect("display within spare room");
+            display.copies.push(DisplayCopy { index: self.index, transcript }).expect("one copy per row");
+        }
+    }
     fn identity(&self) -> Option<(u64, u64, u32)> {
         for row in self.rows.get(self.index..).expect("page index within rows") {
             if let domain::Record::Tasks(tasks::Stored::Activity(line)) = &row.value
@@ -130,7 +181,9 @@ impl Activity {
             {
                 return Ok(false);
             }
-            self.bytes = self.bytes.checked_sub(row.owned_bytes().ok_or(())?).ok_or(())?;
+            let bytes = row.owned_bytes().ok_or(())?;
+            self.pending = self.pending.checked_sub(bytes).ok_or(())?;
+            self.bytes = self.bytes.checked_sub(bytes).ok_or(())?;
             self.index = index.checked_add(1).expect("bounded page index");
         }
         Ok(true)
@@ -142,7 +195,15 @@ impl Activity {
             self.index = self.index.checked_add(1).expect("bounded page index");
         }
     }
-    fn finish(self, cut: bool) -> engine_store::Answer {
+    fn finish(mut self, cut: bool) -> engine_store::Answer {
+        if let Some(mut display) = self.display.take() {
+            for copy in display.copies.iter_mut() {
+                let row = self.rows.get_mut(copy.index).expect("accepted row");
+                if let Some(domain::Record::Core(domain::CoreRecord::Turn(turn))) = &mut row.related {
+                    turn.transcript = core::mem::replace(&mut copy.transcript, Box::new([]));
+                }
+            }
+        }
         let next = if cut && self.index > 0 {
             Some(domain::reads::Position::Owner(
                 self.rows
@@ -173,8 +234,21 @@ pub(crate) fn activity(
     above: &mut Queue<Event>,
     below: &mut Below,
 ) -> Result<Option<engine_store::Answer>, reads::Failure> {
-    let mut page =
-        Activity { rows, next, bytes: range.bytes, bound: range.bytes, backwards: range.backwards, index: 0 };
+    let mut pending = 0_u64;
+    for row in &rows {
+        pending =
+            pending.checked_add(row.owned_bytes().ok_or(reads::Failure::Corrupt)?).ok_or(reads::Failure::Corrupt)?;
+    }
+    let mut page = Activity {
+        rows,
+        next,
+        bytes: range.bytes,
+        bound: range.bytes,
+        backwards: range.backwards,
+        index: 0,
+        pending,
+        display: None,
+    };
     let done = page.charge_words().or(Err(reads::Failure::Corrupt))?;
     if done {
         return Ok(Some(page.finish(false)));
@@ -185,10 +259,9 @@ pub(crate) fn activity(
         // frame (protocol/store/retention.md, 7; protocol/store/transcripts.md, 3).
         for _ in 0..page.rows.len() {
             let row = page.rows.get(page.index).expect("pending turn row");
-            page.bytes = page
-                .bytes
-                .checked_sub(row.owned_bytes().ok_or(reads::Failure::Corrupt)?)
-                .ok_or(reads::Failure::Corrupt)?;
+            let bytes = row.owned_bytes().ok_or(reads::Failure::Corrupt)?;
+            page.bytes = page.bytes.checked_sub(bytes).ok_or(reads::Failure::Corrupt)?;
+            page.pending = page.pending.checked_sub(bytes).ok_or(reads::Failure::Corrupt)?;
             page.unread();
             if page.charge_words().or(Err(reads::Failure::Corrupt))? {
                 return Ok(Some(page.finish(false)));
@@ -437,7 +510,7 @@ fn advance(store: &mut Store, read: &mut Read, event: Arrival, below: &mut Below
             Ok(false)
         }
         Step::Length { offset, bytes } => length(store, read, event, offset, bytes, below),
-        Step::Sized { offset, length, turn, size, mut bytes } => {
+        Step::Anchor { offset, length, turn, mut bytes } => {
             if !append(event, &mut bytes)? {
                 demand(
                     store,
@@ -452,13 +525,13 @@ fn advance(store: &mut Store, read: &mut Read, event: Arrival, below: &mut Below
                     u32::try_from(bytes.room()).expect("length"),
                     below,
                 )?;
-                read.step = Step::Sized { offset, length, turn, size, bytes };
+                read.step = Step::Anchor { offset, length, turn, bytes };
                 return Ok(false);
             }
             if Reader::new(&bytes.finish()).u32() != Some(length) {
                 return Err(());
             }
-            sized(store, read, offset, length, turn, size, below)
+            anchor(store, read, &turn, offset, below)
         }
         Step::Header { offset, length, mut bytes } => {
             if !append(event, &mut bytes)? {
@@ -482,8 +555,8 @@ fn advance(store: &mut Store, read: &mut Read, event: Arrival, below: &mut Below
                 read.step = Step::Frame { offset, length, bytes };
                 return Ok(false);
             }
-            let (turn, size) = frame::read(store, &mut bytes.finish()).or(Err(()))?;
-            complete(store, read, offset, length, turn, size, below)
+            let body = frame::read(store, &mut bytes.finish(), display_room(store, read)).or(Err(()))?;
+            complete(store, read, offset, length, body, below)
         }
         Step::Waiting | Step::Log { .. } => Err(()),
     }
@@ -535,7 +608,7 @@ fn length(
     demand(store, read, start, length, below)?;
     Ok(false)
 }
-// Read only the fixed fields and payload length before deciding whether bytes fit.
+// Check metadata and bound the whole-frame demand; skip an unrelated opener.
 fn header(
     store: &mut Store,
     read: &mut Read,
@@ -569,95 +642,44 @@ fn header(
     if u64::from(length) != expected || size > frame::TRANSCRIPT_CEILING {
         return Err(());
     }
-    if window(read) {
-        if u64::from(length) > read.budget {
-            read.step = Step::Sized { offset, length, turn, size, bytes: Writer::new(4) };
-            demand(store, read, offset.checked_add(u64::from(length)).ok_or(())?.checked_sub(4).ok_or(())?, 4, below)?;
-        } else {
-            read.step = Step::Frame { offset, length, bytes: Writer::new(skein_lib::length::usize_of(length)) };
-            demand(store, read, offset, length, below)?;
-        }
+    if let Scan::Window { checked: false, after: Some(after), .. } = read.scan
+        && after != offset
+    {
+        // A continuation checks its opener but does not carry it again.
+        read.step = Step::Anchor { offset, length, turn, bytes: Writer::new(4) };
+        demand(store, read, offset.checked_add(u64::from(length)).ok_or(())?.checked_sub(4).ok_or(())?, 4, below)?;
         return Ok(false);
     }
-    let charged_frame = frame::charged(store);
-    let size = if charged_frame { length } else { size };
-    if charged_frame && let Some(party) = &mut read.party {
-        party.frame_bytes = Some(length);
-    }
-    if party::single(read) {
-        if party::header(store, read, &turn, size)? {
-            if read.party.as_ref().expect("party").problem.is_some() {
-                read.step = Step::Sized { offset, length, turn, size, bytes: Writer::new(4) };
-                demand(
-                    store,
-                    read,
-                    offset.checked_add(u64::from(length)).ok_or(())?.checked_sub(4).ok_or(())?,
-                    4,
-                    below,
-                )?;
-                return Ok(false);
-            }
-            return Ok(true);
-        }
-        read.step = Step::Frame { offset, length, bytes: Writer::new(skein_lib::length::usize_of(length)) };
-        demand(store, read, offset, length, below)?;
-        return Ok(false);
-    }
-    activity_header(store, read, offset, length, turn, size, below)
-}
-fn activity_header(
-    store: &mut Store,
-    read: &mut Read,
-    offset: u64,
-    length: u32,
-    turn: TurnRecord,
-    size: u32,
-    below: &mut Below,
-) -> Result<bool, ()> {
-    let page = read.activity.as_mut().expect("activity header only");
-    let identity = (turn.task, turn.attempt, turn.turn);
-    let sought = page.identity().ok_or(())?;
-    let selected = match read.scan {
-        Scan::Turn { attempt, turn } => {
-            if identity.0 != read.task || identity.1 != attempt || identity.2 > turn {
-                return Err(());
-            }
-            identity.2 == turn
-        }
-        Scan::Page => true,
-        Scan::Window { .. } => return Err(()),
-    };
-    if selected {
-        if sought != identity {
+    if party::single(read)
+        && let Scan::Turn { attempt, turn: number } = read.scan
+    {
+        if turn.task != read.task || turn.attempt != attempt {
             return Err(());
         }
-        let row = page.rows.get_mut(page.index).expect("pending turn row");
-        row.related = Some(domain::Record::Core(domain::CoreRecord::Turn(turn.clone())));
-        let cost = row.owned_bytes().ok_or(())?.checked_add(u64::from(size)).ok_or(())?;
-        row.related = None;
-        if cost > page.bound {
-            if !read.backwards {
-                read.step = Step::Sized { offset, length, turn, size, bytes: Writer::new(4) };
-                demand(
-                    store,
-                    read,
-                    offset.checked_add(u64::from(length)).ok_or(())?.checked_sub(4).ok_or(())?,
-                    4,
-                    below,
-                )?;
-                return Ok(false);
-            }
-            return sized(store, read, offset, length, turn, size, below);
-        }
-        if cost > page.bytes {
+        if turn.turn > number {
             return Ok(true);
         }
     }
-    read.step = Step::Frame { offset, length, bytes: Writer::new(skein_lib::length::usize_of(length)) };
-    demand(store, read, offset, length, below)?;
-    Ok(false)
+    // Selected turns may fit after conversion and clearing. A header can
+    // bound the physical demand, but cannot settle the logical charge.
+    whole_from_head(store, read, offset, length, &bytes, below)
 }
-fn sized(
+
+fn anchor(store: &mut Store, read: &mut Read, turn: &TurnRecord, offset: u64, below: &mut Below) -> Result<bool, ()> {
+    let Scan::Window { attempt, turn: number, after: Some(after), checked } = &mut read.scan else { return Err(()) };
+    if turn.task != read.task {
+        return Err(());
+    }
+    if turn.attempt != *attempt || turn.turn != *number || !turn.opens_window {
+        return Ok(true);
+    }
+    assert!(!*checked && offset != *after, "header is for the opener before the cursor");
+    *checked = true;
+    read.position = *after;
+    next(store, read, below)
+}
+
+fn activity_too_large(
     store: &mut Store,
     read: &mut Read,
     offset: u64,
@@ -666,19 +688,9 @@ fn sized(
     size: u32,
     below: &mut Below,
 ) -> Result<bool, ()> {
-    if window(read) {
-        return accept(
-            store,
-            read,
-            Decoded { offset, length, turn, size: length, charge_frame: true, cut: Some(size) },
-            below,
-        );
-    }
-    if read.party.is_some() {
-        return Ok(true);
-    }
     let page = read.activity.as_mut().expect("activity size");
     let row = page.rows.get_mut(page.index).expect("pending turn row");
+    page.pending = page.pending.checked_sub(row.owned_bytes().ok_or(())?).ok_or(())?;
     row.unjoined = Some(domain::reads::UnjoinedTurn::TooLarge {
         task: turn.task,
         attempt: turn.attempt,
@@ -689,6 +701,7 @@ fn sized(
         bytes: u64::from(size),
     });
     page.bytes = page.bytes.checked_sub(row.owned_bytes().ok_or(())?).ok_or(())?;
+    page.keep_display(None);
     page.index = page.index.checked_add(1).expect("bounded page index");
     advance_activity(store, read, offset, length, below)
 }
@@ -720,7 +733,7 @@ fn append(event: Arrival, buffer: &mut Writer) -> Result<bool, ()> {
     Ok(buffer.room() == 0)
 }
 fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below) -> Result<bool, ()> {
-    let Decoded { offset, length, size, charge_frame, cut, mut turn } = frame;
+    let Decoded { offset, length, size, charge_frame, display, mut turn } = frame;
     if turn.task != read.task {
         return Err(());
     }
@@ -754,6 +767,7 @@ fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below)
             return Err(());
         }
         let row = page.rows.get_mut(page.index).expect("pending turn row");
+        let base = row.owned_bytes().ok_or(())?;
         let payload = len_u64(turn.transcript.len());
         row.related = Some(domain::Record::Core(domain::CoreRecord::Turn(turn)));
         let mut bytes = row.owned_bytes().ok_or(())?;
@@ -764,7 +778,9 @@ fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below)
             row.related = None;
             return Ok(true);
         }
+        page.pending = page.pending.checked_sub(base).ok_or(())?;
         page.bytes = page.bytes.checked_sub(bytes).expect("accepted turn fits");
+        page.keep_display(display);
         page.index = page.index.checked_add(1).expect("bounded page index");
         return advance_activity(store, read, offset, length, below);
     }
@@ -773,10 +789,7 @@ fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below)
         if read.turns.room() == 0 {
             return Ok(true);
         }
-        let payload = match cut {
-            Some(bytes) => bytes,
-            None => u32::try_from(turn.transcript.len()).or(Err(()))?,
-        };
+        let payload = u32::try_from(turn.transcript.len()).or(Err(()))?;
         let outside_page = match &mut read.window_page {
             Some(page) => {
                 let cost = payload.checked_add(page.turn_overhead);
@@ -798,6 +811,9 @@ fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below)
             turn.transcript = Box::new([]);
         } else if !single {
             read.budget = read.budget.checked_sub(u64::from(size)).expect("frame within budget");
+        }
+        if let Some(party) = &mut read.party {
+            party.display = display;
         }
         read.turns.push(turn).expect("next checked row capacity");
     }
@@ -933,15 +949,26 @@ fn whole_from_head(
     Ok(false)
 }
 
+fn display_room(store: &Store, read: &Read) -> u64 {
+    let room = if let Some(page) = &read.activity {
+        page.display_room()
+    } else if let Some(party) = &read.party {
+        party.bytes
+    } else {
+        0
+    };
+    room.min(u64::from(store.limits.store.page.bytes))
+}
+
 fn complete(
     store: &mut Store,
     read: &mut Read,
     offset: u64,
     length: u32,
-    mut turn: TurnRecord,
-    size: u32,
+    body: frame::ReadBody,
     below: &mut Below,
 ) -> Result<bool, ()> {
+    let frame::ReadBody { mut turn, size, display } = body;
     let charged = frame::charged(store);
     let transcript = core::mem::replace(&mut turn.transcript, Box::new([]));
     let payload = u32::try_from(transcript.len()).or(Err(()))?;
@@ -949,7 +976,7 @@ fn complete(
         party.frame_bytes = Some(size);
     }
     let cost = if charged { size } else { payload };
-    if party::single(read) && party::header(store, read, &turn, cost)? {
+    if party::single(read) && party::probe(store, read, &turn, cost)? {
         return Ok(true);
     }
     if let Some(page) = &mut read.activity {
@@ -967,7 +994,7 @@ fn complete(
             let bytes = row.owned_bytes().ok_or(())?.checked_add(u64::from(cost)).ok_or(())?;
             row.related = None;
             if bytes > page.bound {
-                return sized(store, read, offset, length, turn, cost, below);
+                return activity_too_large(store, read, offset, length, turn, cost, below);
             }
             if bytes > page.bytes {
                 return Ok(true);
@@ -975,7 +1002,7 @@ fn complete(
         }
     }
     turn.transcript = transcript;
-    accept(store, read, Decoded { offset, length, turn, size, charge_frame: charged, cut: None }, below)
+    accept(store, read, Decoded { offset, length, turn, size, charge_frame: charged, display }, below)
 }
 
 fn extend_header(
