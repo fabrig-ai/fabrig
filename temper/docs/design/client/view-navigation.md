@@ -27,8 +27,8 @@ navigation named by the open project, in this order:
   templates (`../draft/ask-temper.md`, section 9; the look request
   `ask-temper-place`); a hairline, `div.temper-rail-sep`, named nothing;
   and "How work runs", to `Settings { project }` (`pages/settings.md`, 1).
-  Kind 7's switches hide no entry of the rail: Goals' and
-  Changes' hide Work's filters (`pages/work.md`, 1, *Work*). "Work" is current on `Work`, `Goals`, `Changes`, `Chats`,
+  Kind 7's retired switches hide no entry of the rail or list
+  (`pages/work.md`, 1, *Work*). "Work" is current on `Work`, `Goals`, `Changes`, `Chats`,
   `NewChat`, a `Chat` but an Ask temper chat's, and a `Task`; "Ask temper"
   on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;

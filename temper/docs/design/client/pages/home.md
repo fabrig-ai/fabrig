@@ -421,8 +421,10 @@
       min ago".
     - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
       pieces of work landed into main in the current clock hour and the
-      23 before it, by the person's clock, from `recent_main`. It redraws
-      at the start of the next clock hour. Under it are 24 bars, oldest
+      23 before it, by the person's clock. It counts and bins the same
+      selected `landed_default` rows as Work (`work.md`, 1, *The landing
+      window*) and redraws at the next clock hour. `status` still supplies
+      the person's `read` and the broader counters. Under it are 24 bars, oldest
       on the left, current on the right, scaled to the busiest hour.
       With a `read` in the window, the hours from the read's on are in
       `--gf-good`; all other hours are in `--gf-line-2`. The bars have 56 px of
@@ -509,8 +511,8 @@
       its pieces' names as their rows give them, joined by ", ".
       - *Its pieces,* each number found among the pieces of work the
         page reads, by Work's places (`work.md`, 1, *What goes where*): a
-        milestone, a goal, a change or a chat in flight, landed this
-        week, or among the goals' ended group. A number found nowhere is
+        milestone, a goal, a change or a chat in flight, among the recent
+        main landing rows, or among the goals' ended group. A number found nowhere is
         left out.
       - *Its units,* goals: a milestone gives its count's goals
         (`milestone.md`, 2, *Its count*), done of total, its live and
@@ -533,9 +535,9 @@
     line, in a column at least as wide as "started 18:07", 13ch, so that
     "landed Wed 19:03" widens it rather than wrapping.
     - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
-      a row of the `changes` document's `landed_default`
-      (`../forge/records.md`, 9) by its goal's title where it names one,
-      each goal once at its newest row, else its own title; "landed
+      a row in Work's current landing window (`work.md`, 1, *The landing
+      window*) by its goal's title where it names one, else its own title;
+      "landed
       18:19", its `at` by *clock*.
     - *A start by a role:* "▸", the goal it started, a `decided` row
       showing (`home-decisions.md`, 1, *A row shows*) whose `goal_title`

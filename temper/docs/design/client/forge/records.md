@@ -364,6 +364,12 @@
     Work and Home use these rows (`../pages/work.md`, 1; `../pages/home.md`, 1);
   - `landed_default_more`, the number of eligible retained rows cut by
     that document's row bound, not a count of rows outside its age window;
+  - `landed_signoffs`, an optional `ChangesSignOffHistory` for Team's
+    weekly figures: `rows`, the verification log's newest landing-branch
+    rows before the age cut used for `landed_default`, up to the
+    `forge.changes_landed` bound; and `more`, what it cut. Each row
+    carries the change task, time and sign-offs only. On a document
+    from before it, Team reads `landed_default` and its `more` as before;
   - `attending`, at most 32, each change of the project in its held or
     repairing step whose row names no goal and no chat (*Where each row
     came from*), the step begun first first, then the lower task, each a
