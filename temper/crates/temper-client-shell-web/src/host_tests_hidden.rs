@@ -27,15 +27,15 @@ fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
 fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
     hidden_project(b"/projects/7/work", |tree, shown| {
         let title = if shown { AFTER } else { BEFORE };
-        let card = tree
+        let row = tree
             .nodes()
             .iter()
             .enumerate()
-            .filter(|(_, node)| node.styles.as_slice().contains(&view::look::WORK_CARD))
+            .filter(|(_, node)| node.styles.as_slice().contains(&view::look::FLIGHT_LINE))
             .map(|(index, _)| node_text(tree, index))
             .find(|text| contains(text, title))
-            .expect("the goal's Work card");
-        assert_eq!(contains(&card, b"Waits on you: one question."), shown, "Work shows the new wait after drawing");
+            .expect("the goal's Work line");
+        assert_eq!(contains(&row, b"needs you"), shown, "Work shows the new wait after drawing");
     });
 }
 

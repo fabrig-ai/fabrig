@@ -448,7 +448,7 @@ fn work_number(world: &ClientWorld, person: ClientId) -> Option<&[u8]> {
         .and_then(|node| node.name.as_deref())
 }
 
-fn assert_tenth_work_card(world: &ClientWorld, person: ClientId) {
+fn assert_tenth_work_line(world: &ClientWorld, person: ClientId) {
     let nodes = world.tree(person).nodes();
     assert!(
         nodes
@@ -464,14 +464,17 @@ fn assert_tenth_work_card(world: &ClientWorld, person: ClientId) {
     let flight = &nodes[at..at + usize::try_from(flight.size).expect("section size")];
     assert!(
         flight.iter().enumerate().any(|(at, node)| {
-            if !node.styles.as_slice().contains(&temper_client_view::look::WORK_CARD) {
+            if !node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE) {
                 return false;
             }
-            let card = &flight[at..at + usize::try_from(node.size).expect("card size")];
-            card.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(TENTH))
-                && card.iter().any(|node| node.name.as_deref() == Some(b"Planning from the draft."))
+            let row = &flight[at..at + usize::try_from(node.size).expect("line size")];
+            row.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(TENTH))
+                && row.iter().any(|node| {
+                    node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_STATE)
+                        && node.text.iter().any(|run| run.text.as_ref() == b"moving")
+                })
         }),
-        "In flight has the tenth goal's own planning card"
+        "In flight has the tenth goal's own moving line"
     );
 }
 
@@ -552,7 +555,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     world.go(person, Address::Work { project: FIRST, filter: WorkFilter::All });
     let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
-    assert_tenth_work_card(&world, person);
+    assert_tenth_work_line(&world, person);
 
     world.go(person, Address::Goals { project: FIRST, filter: GoalsFilter::Live });
     run(

@@ -88,8 +88,7 @@ enum Part {
     Destination { name: &'static str, href: &'static str },
     Current { name: &'static str },
     FirstButton { disclosure: &'static str, name: &'static str },
-    CardChanges { title: &'static str, changes: &'static [&'static str] },
-    Cards { section: &'static str, from: &'static [&'static str] },
+    WorkLines { section: &'static str, titles: &'static [&'static str] },
     StyledText { style: skein_ui::Style, text: &'static [&'static str] },
     GroupLines { name: &'static str, lines: &'static [&'static str] },
     OwnWay,
@@ -682,36 +681,17 @@ static HOLDS: [Holds; samples::N] = [
         name: "work",
         heading: "Four in flight, three landed in the last 24 hours.",
         parts: &[
-            Part::Cards {
+            Part::WorkLines {
                 section: "In flight · 4",
-                from: &[
-                    "changeWitness rejoin test · queued 3rd",
-                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
-                    "goalmembership-handoff · Draft first · 31 of 50 spent",
-                    "chatwith you · “the comment on vsr_step_many is stale”",
+                titles: &[
+                    "Witness rejoin test",
+                    "fuzz-corpus",
+                    "membership-handoff",
+                    "the comment on vsr_step_many is stale",
                 ],
             },
             Part::Named { role: Role::Region, name: "Landed, last 24 h · 3" },
-            Part::CardChanges {
-                title: "membership-handoff",
-                changes: &[
-                    "Witness rejoin fix",
-                    "Witness retention across a handoff",
-                    "Handoff states and their tests",
-                ],
-            },
-            Part::CardChanges {
-                title: "with you · “the comment on vsr_step_many is stale”",
-                changes: &["Comment rewritten from the code", "io_uring: retry a short write once"],
-            },
-            Part::Named { role: Role::Progress, name: "6 / 9" },
-            Part::Named { role: Role::Paragraph, name: "Written by the goal at 07:31" },
-            Part::Named { role: Role::Paragraph, name: "Written by the goal at 06:55" },
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
-            Part::Named {
-                role: Role::Paragraph,
-                name: "Six of nine tasks landed on the goal's branch. The witness rejoin fix waits on your answer; two tasks wait on it.",
-            },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
         ],
     },
@@ -719,13 +699,13 @@ static HOLDS: [Holds; samples::N] = [
         name: "work-pair",
         heading: "Four in flight, two landed in the last 24 hours.",
         parts: &[
-            Part::Cards {
+            Part::WorkLines {
                 section: "In flight · 4",
-                from: &[
-                    "chatwith you · “Export a year as CSV”",
-                    "chatwith you · “Dark mode for the dashboard”",
-                    "chatwith you · “Budget alerts”",
-                    "chatwith you · “Monthly totals by category”",
+                titles: &[
+                    "Export a year as CSV",
+                    "Dark mode for the dashboard",
+                    "Budget alerts",
+                    "Monthly totals by category",
                 ],
             },
             Part::Named { role: Role::Link, name: "New change" },
@@ -818,13 +798,13 @@ static HOLDS: [Holds; samples::N] = [
         name: "night-work",
         heading: "Four in flight, three landed in the last 24 hours.",
         parts: &[
-            Part::Cards {
+            Part::WorkLines {
                 section: "In flight · 4",
-                from: &[
-                    "changeWitness rejoin test · queued 3rd",
-                    "goalfuzz-corpus · Draft first · 6 of 15 spent",
-                    "goalmembership-handoff · Draft first · 31 of 50 spent",
-                    "chatwith you · “the comment on vsr_step_many is stale”",
+                titles: &[
+                    "Witness rejoin test",
+                    "fuzz-corpus",
+                    "membership-handoff",
+                    "the comment on vsr_step_many is stale",
                 ],
             },
             Part::Pressed { name: "Night mode" },
@@ -5213,53 +5193,13 @@ fn states(project_home: bool) {
                     let first = nodes.iter().find(|node| node.role == Role::Button).expect("switcher's first row");
                     assert_eq!(first.name.as_deref(), Some(name.as_bytes()), "{}: first project row", sample.name);
                 }
-                Part::CardChanges { title, changes } => {
-                    let link = find(tree, Role::Link, title, sample.name);
-                    let nodes = tree.nodes();
-                    let at = nodes.iter().position(|node| node.id == link).expect("card's link");
-                    let (start, card) = nodes
+                Part::WorkLines { section, titles } => {
+                    let links: Vec<_> = descendants(tree, Role::Region, section, sample.name)
                         .iter()
-                        .enumerate()
-                        .take(at)
-                        .rev()
-                        .find(|(start, node)| {
-                            node.styles.as_slice().contains(&temper_client_view::look::WORK_CARD)
-                                && at < start + usize::try_from(node.size).expect("card size")
-                        })
-                        .expect("link's card");
-                    let end = start + usize::try_from(card.size).expect("card size");
-                    let links: Vec<_> = nodes[start..end]
-                        .iter()
-                        .filter(|node| node.role == Role::Link && node.id != link)
-                        .map(|node| std::str::from_utf8(node.name.as_deref().expect("change name")).expect("English"))
+                        .filter(|node| node.role == Role::Link)
+                        .map(|node| std::str::from_utf8(node.name.as_deref().expect("piece title")).expect("English"))
                         .collect();
-                    assert_eq!(links, *changes, "{}: {title} changes", sample.name);
-                }
-                Part::Cards { section, from } => {
-                    let nodes = descendants(tree, Role::Region, section, sample.name);
-                    let cards: Vec<_> = nodes
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::WORK_CARD))
-                        .collect();
-                    assert_eq!(cards.len(), from.len(), "{}: {section} card count", sample.name);
-                    for ((start, card), expected) in cards.iter().zip(*from) {
-                        let end = start + usize::try_from(card.size).expect("card subtree");
-                        let card = &nodes[*start..end];
-                        let start = card
-                            .iter()
-                            .position(|node| {
-                                node.role == Role::Paragraph
-                                    && node.styles.as_slice().contains(&temper_client_view::look::WORK_FROM)
-                            })
-                            .expect("card's from line");
-                        let end = start + usize::try_from(card[start].size).expect("from subtree");
-                        let text: Vec<_> = card[start..end]
-                            .iter()
-                            .flat_map(|node| node.text.iter().flat_map(|run| run.text.iter().copied()))
-                            .collect();
-                        assert_eq!(String::from_utf8_lossy(&text), *expected, "{}: {section} from line", sample.name);
-                    }
+                    assert_eq!(links, *titles, "{}: {section} has one link per folded piece", sample.name);
                 }
                 Part::GroupLines { name, lines } => {
                     let group = descendants(tree, Role::Group, name, sample.name);

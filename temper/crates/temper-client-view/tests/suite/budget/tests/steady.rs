@@ -163,7 +163,7 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
 
 fn goal_needs(tree: &skein_ui::Tree, address: &Address, shown: bool) {
     let (title, style) = if let Address::Work { .. } = address {
-        (b"Nested goal 0".as_slice(), temper_client_view::look::WORK_ROW)
+        (b"Live milestone 0".as_slice(), temper_client_view::look::FLIGHT_LINE)
     } else {
         (b"Live goal 1".as_slice(), temper_client_view::look::GOALS_ROW)
     };

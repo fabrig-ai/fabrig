@@ -1810,26 +1810,26 @@ pub const NAMES: Names<'static> = Names {
         b"temper-reserved-997",
         b"temper-reserved-998",
         b"temper-reserved-999",
-        b"temper-reserved-1000",
-        b"temper-reserved-1001",
-        b"temper-reserved-1002",
-        b"temper-reserved-1003",
-        b"temper-reserved-1004",
-        b"temper-reserved-1005",
-        b"temper-reserved-1006",
-        b"temper-reserved-1007",
-        b"temper-reserved-1008",
-        b"temper-reserved-1009",
-        b"temper-reserved-1010",
-        b"temper-reserved-1011",
-        b"temper-reserved-1012",
-        b"temper-reserved-1013",
-        b"temper-reserved-1014",
-        b"temper-reserved-1015",
-        b"temper-reserved-1016",
-        b"temper-reserved-1017",
-        b"temper-reserved-1018",
-        b"temper-reserved-1019",
+        b"temper-flight-rows",
+        b"temper-flight-line",
+        b"temper-flight-tag",
+        b"temper-flight-name",
+        b"temper-flight-link",
+        b"temper-flight-reds",
+        b"temper-flight-bar",
+        b"temper-flight-segments",
+        b"temper-flight-share",
+        b"temper-flight-done",
+        b"temper-flight-live",
+        b"temper-flight-waiting",
+        b"temper-flight-rest",
+        b"temper-flight-count",
+        b"temper-flight-state",
+        b"temper-flight-signal",
+        b"temper-flight-good",
+        b"temper-flight-muted",
+        b"temper-flight-detail",
+        b"temper-flight-mark",
         b"temper-work-day-chart",
         b"temper-work-day-hours",
         b"temper-work-day-hour",
@@ -2531,6 +2531,28 @@ pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 992 };
 pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
 pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
 pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
+
+// Work’s compact In flight lines (temper/docs/design/client/pages/work.md, 1).
+pub const FLIGHT_ROWS: Style = Style { owner: owner(), token: 1000 };
+pub const FLIGHT_LINE: Style = Style { owner: owner(), token: 1001 };
+pub const FLIGHT_TAG: Style = Style { owner: owner(), token: 1002 };
+pub const FLIGHT_NAME: Style = Style { owner: owner(), token: 1003 };
+pub const FLIGHT_LINK: Style = Style { owner: owner(), token: 1004 };
+pub const FLIGHT_REDS: Style = Style { owner: owner(), token: 1005 };
+pub const FLIGHT_BAR: Style = Style { owner: owner(), token: 1006 };
+pub const FLIGHT_SEGMENTS: Style = Style { owner: owner(), token: 1007 };
+pub const FLIGHT_SHARE: Style = Style { owner: owner(), token: 1008 };
+pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1009 };
+pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1010 };
+pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1011 };
+pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1012 };
+pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1013 };
+pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1014 };
+pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1015 };
+pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1016 };
+pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1017 };
+pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1018 };
+pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1019 };
 
 pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1020 };
 pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1021 };

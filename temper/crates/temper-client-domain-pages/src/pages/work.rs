@@ -291,8 +291,19 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
 /// Place Work's cards when the lists have answered; the 24-hour rows have their own input.
 #[must_use]
 pub fn flight(root: &dyn Root, project: u32) -> Option<List<Card>> {
+    let (_, cards) = flight_with_facts(root, project)?;
+    Some(cards)
+}
+
+/// Place Work's cards and keep the same facts for classifying their states.
+#[must_use]
+pub fn flight_with_facts(root: &dyn Root, project: u32) -> Option<(Facts, List<Card>)> {
     let facts = gather_facts(root, project, false)?;
-    if facts.known.all() { Some(flight_placements(&facts).in_flight) } else { None }
+    if !facts.known.all() {
+        return None;
+    }
+    let cards = flight_placements(&facts).in_flight;
+    Some((facts, cards))
 }
 
 fn flight_placements(facts: &Facts) -> Work {

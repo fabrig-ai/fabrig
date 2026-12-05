@@ -174,10 +174,15 @@ fn add_need(project: &mut Project, number: u64, goal: u64) {
 }
 
 fn work_need_drawn(tree: &skein_ui::Tree) -> bool {
-    tree.nodes().iter().enumerate().filter(|(_, node)| node.role == Role::Item).any(|(index, _)| {
-        let row = kit::node_text(tree, index);
-        skein_lib::bytes::find(&row, b"Nested goal 0").is_some() && skein_lib::bytes::find(&row, b"needs you").is_some()
-    })
+    tree.nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE))
+        .any(|(index, _)| {
+            let row = kit::node_text(tree, index);
+            skein_lib::bytes::find(&row, b"Live milestone 0").is_some()
+                && skein_lib::bytes::find(&row, b"needs you").is_some()
+        })
 }
 
 #[test]
@@ -218,7 +223,7 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
             home::assert_progress_piece(page.view.tree(), TITLE);
             assert!(page.root.pages().goals().unwrap().needs_person(101));
         } else {
-            assert!(work_need_drawn(page.view.tree()), "the nested goal draws its new needs state");
+            assert!(work_need_drawn(page.view.tree()), "the milestone draws the nested goal's needs state");
             contains(&main, "main red");
         }
     });

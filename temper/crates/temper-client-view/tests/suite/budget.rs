@@ -137,41 +137,43 @@ mod tests {
                 if *filter == WorkFilter::All {
                     for (n, _) in project.goals.iter().enumerate() {
                         main.assert_contains(format!("Live goal {n}"));
-                        main.assert_contains(format!("Headline live {n}"));
                     }
                     for (n, _) in project.milestones.iter().enumerate() {
-                        main.assert_contains(format!("Live milestone {n}"));
-                        main.assert_contains(format!("Nested goal {n}"));
                         let title = format!("Live milestone {n}");
-                        let link_index = tree
-                            .nodes()
-                            .iter()
-                            .position(|node| {
-                                node.role == skein_ui::Role::Link && node.name.as_deref() == Some(title.as_bytes())
-                            })
-                            .expect("each milestone's card");
-                        let (card_index, _) = tree
+                        main.assert_contains(&title);
+                        let row = tree
                             .nodes()
                             .iter()
                             .enumerate()
-                            .find(|(index, node)| {
-                                node.styles.as_slice().contains(&temper_client_view::look::MS_CARD)
-                                    && *index <= link_index
-                                    && index
-                                        .checked_add(usize::try_from(node.size).expect("card size"))
-                                        .expect("card end")
-                                        > link_index
+                            .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE))
+                            .find_map(|(at, node)| {
+                                let end = at
+                                    .checked_add(usize::try_from(node.size).expect("flight line size"))
+                                    .expect("flight line end");
+                                let row = &tree.nodes()[at..end];
+                                row.iter()
+                                    .any(|node| {
+                                        node.role == skein_ui::Role::Link
+                                            && node.name.as_deref() == Some(title.as_bytes())
+                                    })
+                                    .then_some(row)
                             })
-                            .expect("milestone card contains its title");
-                        let card = kit::node_text(tree, card_index);
-                        contains(&card, format!("Nested headline {n}"));
-                        contains(&card, "2 of 3 goals");
-                        contains(&card, "31 spent of 100");
-                        assert!(skein_lib::bytes::find(&card, b"2 of 3 goals done.").is_none());
+                            .expect("milestone line contains its title");
+                        assert!(row.iter().any(|node| {
+                            node.role == skein_ui::Role::Button
+                                && node.states.as_slice().contains(&skein_ui::State::Collapsed)
+                        }));
+                        assert_eq!(row.iter().filter(|node| node.role == skein_ui::Role::Link).count(), 1);
                     }
+                    assert!(skein_lib::bytes::find(&main.text, b"Nested goal").is_none());
+                    assert!(skein_lib::bytes::find(&main.text, b"31 spent of 100").is_none());
                     for queue in &project.changes.queues {
                         for change in &queue.changes {
-                            main.assert_contains(&change.title);
+                            assert_eq!(
+                                main.runs.contains(change.title.as_ref()),
+                                change.goal.is_none() && change.chat.is_none(),
+                                "only independent changes have a line"
+                            );
                         }
                     }
                     for landed in &project.changes.landed_default {

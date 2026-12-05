@@ -407,20 +407,21 @@ fn lone_attending(attention: w::Attention) -> w::ChangesPanel {
     }
 }
 
-fn assert_lone_work_card(page: &Fixture, reason: Option<&str>) {
-    assert_work_card(page, "Budget figures", reason);
-}
-
-fn assert_work_card(page: &Fixture, title: &str, reason: Option<&str>) {
+fn assert_work_line(page: &Fixture, title: &str, state: &str) {
     for words in [f::browser_words(), f::words()] {
         let (tree, _) = page.tree(&words);
-        assert!(has(&tree, title));
-        assert_eq!(styled(&tree, look::WORK_CARD).len(), 1);
-        assert_eq!(styled(&tree, look::WORK_ATTENTION).len(), usize::from(reason.is_some()));
-        assert_eq!(styled(&tree, look::WORK_ATTENTION_LINE).len(), usize::from(reason.is_some()));
-        if let Some(reason) = reason {
-            assert!(has(&tree, reason));
+        let lines = styled(&tree, look::FLIGHT_LINE);
+        assert_eq!(lines.len(), 1);
+        let mut words = Box::default();
+        for (at, node) in tree.nodes().iter().enumerate() {
+            if core::ptr::eq(lines[0], node) {
+                let end = at.checked_add(usize::try_from(node.size).expect("flight line size")).expect("line end");
+                words = f::nodes_text(&tree.nodes()[at..end]);
+                break;
+            }
         }
+        assert!(skein_lib::bytes::find(&words, title.as_bytes()).is_some());
+        assert!(words.ends_with(state.as_bytes()), "the row's state is {state}: {words:?}");
     }
 }
 
@@ -433,12 +434,12 @@ fn work_marks_a_lone_held_change_then_clears_it() {
         hold: w::Hold::Repairs,
     }));
     page.family(page.changes, wire::changes_panel(&panel));
-    let held = "Held 40 min: its repairs are spent.";
-    assert_lone_work_card(&page, Some(held));
+    let held = "stuck";
+    assert_work_line(&page, "Budget figures", held);
     page.project_needs(&[question_need(DRAFT_CHANGE)]);
-    assert_lone_work_card(&page, Some("Waits on you: one question."));
+    assert_work_line(&page, "Budget figures", "needs you");
     page.project_needs(&[]);
-    assert_lone_work_card(&page, Some(held));
+    assert_work_line(&page, "Budget figures", held);
 
     let queued = w::ChangesPanel {
         queues: list(&[w::ChangesQueue {
@@ -462,16 +463,16 @@ fn work_marks_a_lone_held_change_then_clears_it() {
         ..f::home::empty_changes()
     };
     page.family(page.changes, wire::changes_panel(&queued));
-    assert_lone_work_card(&page, None);
+    assert_work_line(&page, "Budget figures", "landing");
 }
 
 #[test]
-fn work_shows_why_a_lone_change_is_repairing() {
+fn work_names_a_lone_repairing_change() {
     let mut page = Fixture::new();
     page.populate(false);
     let panel = lone_attending(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }));
     page.family(page.changes, wire::changes_panel(&panel));
-    assert_lone_work_card(&page, Some("Repairing: CI failed at its updated head."));
+    assert_work_line(&page, "Budget figures", "repairing");
 }
 
 #[test]
@@ -500,31 +501,26 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             "3 queued",
             "In flight · 3",
             "what needs attention first, then newest started",
-            "goal",
             "membership-handoff",
-            "Task by task",
-            "31 of 50 spent",
-            "Six of nine tasks landed.",
-            "6 / 9",
-            "Written by the goal at 07:54",
-            "Witness retention",
-            "checking",
-            "Handoff states",
-            "landed 07:54",
             "change",
             "Witness rejoin test",
-            "queued 3rd",
             "chat",
-            "with you",
             "The comment is stale",
-            "Comment rewritten",
-            "queued 2nd",
             "Landed, last 24 h · 1",
             "in Store shape",
         ] {
             assert!(has(&tree, value), "missing {value}");
         }
-        assert!(!has(&tree, "milestone"));
+        assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3);
+        if words.shell == crate::words::Shell::Browser {
+            assert!(f::find(&tree, Role::Button, b"goal").is_some());
+        } else {
+            assert!(has(&tree, "goal"));
+        }
+        assert!(styled(&tree, look::FLIGHT_DETAIL).is_empty());
+        for absent in ["Witness retention", "Comment rewritten", "Written by the goal", "31 of 50 spent"] {
+            assert!(!has(&tree, absent));
+        }
         assert_eq!(styled(&tree, look::WORK_SECTION).len(), 2);
         let mut addresses = List::uncapped();
         for node in tree.nodes() {
@@ -532,14 +528,8 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
                 addresses.push(bindings.decode(binding.token, skein_ui::Act::Press)).unwrap();
             }
         }
-        for address in [
-            Address::Task { task: GOAL },
-            Address::Task { task: INDEPENDENT },
-            Address::Chat { task: CHAT },
-            Address::Task { task: QUEUED_GOAL },
-            Address::Task { task: QUEUED_CHAT },
-            Address::Task { task: LANDED },
-        ] {
+        for address in [Address::Task { task: GOAL }, Address::Task { task: INDEPENDENT }, Address::Chat { task: CHAT }]
+        {
             assert!(addresses.as_slice().contains(&Some(temper_client_domain::Action::Pages(
                 temper_client_domain::pages::Act::Go { address }
             ))));
@@ -727,26 +717,13 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
     for words in [f::browser_words(), f::words()] {
         let mut story = TurningWork::new();
         let (tree, _) = story.page.tree(&words);
-        for value in [
-            "In flight · 3",
-            "Three in flight",
-            "Codec shape",
-            "2 of 6 goals · so far",
-            "K3 codec records",
-            "K4 codec reader",
-            "K5 codec writer",
-            "K6 codec checks",
-            "The reader keeps its witness",
-            "The writer keeps its witness",
-            "Written by the goal at 07:54",
-            "Written by the goal at 08:00",
-            "needs you",
-        ] {
+        for value in ["In flight · 3", "Three in flight", "Codec shape", "needs you"] {
             assert!(has(&tree, value), "first drawing missing {value}");
         }
-        assert_eq!(styled(&tree, look::WORK_CARD).len(), 3, "no separate K3–K6 cards");
-        assert_eq!(styled(&tree, look::MS_CARD).len(), 1);
-        assert_eq!(styled(&tree, look::WORK_ROW).len(), 4, "all four goal lines on the milestone");
+        assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "no separate K3–K6 lines");
+        assert!(styled(&tree, look::FLIGHT_DETAIL).is_empty());
+        assert!(!has(&tree, "K3 codec records"), "nested titles are folded");
+        assert!(!has(&tree, "The reader keeps its witness"), "no report in a flight line");
         assert!(!has(&tree, "In flight · 7"));
         let first = f::text(&tree);
         let busy = c::RowPart::Failed(c::PartFailure::Busy);
@@ -800,6 +777,21 @@ fn work_draws_a_replaced_project_need_past_the_rail_window_without_a_request() {
     let old = 6;
     let new = 5;
     let row = temper_fixtures::client_documents::entry(c::ObjectKey::PersonTask(new), f::PROJECT, 1, NOW, None);
+    let (folded, bindings) = story.page.tree(&f::browser_words());
+    let action = temper_client_domain::Action::Pages(temper_client_domain::pages::Act::ToggleWorkRow {
+        project: f::PROJECT,
+        task: f::milestones::TASK,
+    });
+    let mut opened = None;
+    for tag in styled(&folded, look::FLIGHT_TAG) {
+        if let Some(binding) = tag.binding
+            && let Some(bound) = bindings.decode(binding.token, skein_ui::Act::Press)
+            && bound == action
+        {
+            opened = Some(bound);
+        }
+    }
+    story.page.event(Event::Act { action: opened.expect("the milestone tag") });
     let old_rows = story.page.tree(&f::browser_words()).0;
     assert_needs_goal(&old_rows, "K6 codec checks", true);
     assert_needs_goal(&old_rows, "K5 codec writer", false);
@@ -813,7 +805,7 @@ fn work_draws_a_replaced_project_need_past_the_rail_window_without_a_request() {
 
 fn assert_needs_goal(tree: &Tree, title: &str, needs_person: bool) {
     for (at, row) in tree.nodes().iter().enumerate() {
-        if !row.styles.as_slice().contains(&look::WORK_ROW) {
+        if !row.styles.as_slice().contains(&look::FLIGHT_DETAIL) {
             continue;
         }
         let end = at.checked_add(usize::try_from(row.size).expect("row node count")).expect("row extent");
@@ -831,7 +823,7 @@ fn origin(task: u64) -> w::ChangeFrom {
 }
 
 #[test]
-fn work_shows_the_current_close_reason_on_the_goal_card() {
+fn work_shows_a_goal_repairing_its_close_check() {
     use temper_fixtures::client_documents::{close_attention, goal_part_with_closing};
     const TITLE: &str = "A goal repairing its close check";
     let mut page = Fixture::new();
@@ -839,14 +831,12 @@ fn work_shows_the_current_close_reason_on_the_goal_card() {
     let mut goal = line(GOAL, TITLE.as_bytes());
     goal.label = 8;
     goal.tracked = Some(1);
-    for (fact, reason) in [
-        (Some(close_attention(true)), Some("Repairing: the close check refused the branch: F1, F2 and 3 more.")),
-        (Some(close_attention(false)), Some("Repairing: preparing to check the branch again.")),
-        (None, None),
-    ] {
+    for (fact, state) in
+        [(Some(close_attention(true)), "repairing"), (Some(close_attention(false)), "repairing"), (None, "moving")]
+    {
         goal.parts = list(&[goal_part_with_closing(None, None, true, fact, w::GoalClosing::Closing)]);
         page.live(page.goals, core::slice::from_ref(&goal));
         assert!(page.reads().is_empty(), "the close figure needs no row reads");
-        assert_work_card(&page, TITLE, reason);
+        assert_work_line(&page, TITLE, state);
     }
 }
