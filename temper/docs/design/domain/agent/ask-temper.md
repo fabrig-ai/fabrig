@@ -30,8 +30,12 @@ proposal of settings an owner accepts (`agents.md`, 1).
   also holds a line on a project's own ways (`../../protocol/way-gallery.md`,
   3): they are files of its repository's `.temper/`, landed by a change;
   `help way-file` reads every part of one and `help way-gallery` the
-  ways temper ships; and a way is proposed as its files whole, in the
-  document, since no act of its writes them. The other
+  ways temper ships; and a chat in its own copy writes a way
+  (`../copies/README.md`, 4), so it sends a person who wants one to How
+  work runs' "Describe a way" or a way's "Change"
+  (`../../client/pages/settings-workflow.md`, 1), or in the terminal to
+  a chat in its own copy, since no act of its writes them
+  (`../../draft/describe-a-way.md`, 7). The other
   views and the actors' marks join with M3b, since a view or a mark not
   built yet shows as code. They name every address of `see`'s (1), and are at most 10,240
   bytes, `../../draft/ask-temper.md`, 4.1's 10 KB, which the stock's test holds.

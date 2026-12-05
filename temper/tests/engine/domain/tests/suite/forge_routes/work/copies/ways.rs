@@ -296,6 +296,12 @@ fn read_copy(world: &mut World, run: &engine::Assignment) -> String {
     let (body, error) = host_tool(world, run, FIRST_CALL, READ_WAYS, READ_COPY);
     let text = String::from_utf8(body.into_vec()).expect("copy judgement is text");
     assert!(!error, "{text}");
+    let closing = format!(
+        "\n\nShow your person each way you add or change in a `view` block, \
+         `way NAME t{}`, beside `way NAME` for how it runs now.\nend\n",
+        run.task
+    );
+    assert!(text.ends_with(&closing), "{text}");
     text
 }
 
@@ -351,13 +357,14 @@ fn read_copy_names_the_files_it_composed_for_a_stock_way() {
     let row = answer.split("\n\n").nth(1).expect("offered ways part");
     assert!(row.starts_with("Ways offered\n`change`: Change\n"), "{answer}");
     assert!(!row.contains("has no path"), "{row}");
-    assert!(
-        answer.ends_with(concat!(
-            "\nComposed from the stock\n",
+    assert_eq!(
+        answer.rsplit("\n\n").nth(1),
+        Some(concat!(
+            "Composed from the stock\n",
             "- .temper/charters/implementer.md\n",
             "- .temper/charters/reviewer.md\n",
             "- .temper/ways/change.toml\n",
-            "The copy must hold these before it lands; take gives each.\nend\n",
+            "The copy must hold these before it lands; take gives each.",
         )),
         "{answer}"
     );

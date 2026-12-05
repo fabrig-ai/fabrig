@@ -26,8 +26,10 @@ is tested. A way's file is `way-file.md`; how a way runs is
   (`../client/pages/settings-workflow.md`, 1). A default is written into
   `ways.toml` by hand, and the floor's settings are proposed to the project's owners
   (`../draft/ways-temper-dir.md`, 2), by hand or by Ask temper.
-- **Known to Ask temper** (3) by two reference pages: `way-gallery`, the
-  entries, and `way-file`, every part of a way.
+- **Known to the agents** (3) by two reference pages: `way-gallery`, the
+  entries, and `way-file`, every part of a way: a chat in its own copy
+  writes a way from them, and Ask temper explains one and sends a
+  person to such a chat.
 
 ## 2. The entries
 
@@ -113,7 +115,7 @@ In this order, the stock four first:
   needs. The entries are compiled data, so the rows change only with
   the project's floor, charters and tree.
 
-## 3. Known to Ask temper
+## 3. Known to the agents
 
 - **The page `way-gallery`,** a reference page (`documentation.md`, 8)
   rendered from the gallery's table: an entry a section, in 2's order,
@@ -128,13 +130,16 @@ In this order, the stock four first:
   a role's grant, a section a place and a row a name, saying what it
   does, its values and bound, what leaving it out means, and who else
   sets its value, by the four layers (`../domain/ways/README.md`, 3), so
-  that Ask temper can propose any way that is possible, an entry of the
+  that a chat can write any way that is possible, an entry of the
   gallery or not.
 - **Read** with `see help` by Ask temper and with `read_docs` by every
-  other run (`documentation.md`, 5). Ask temper's instructions name both
-  pages and have it propose a way as its files whole, in the chat's
-  document (`../domain/agent/ask-temper.md`): no act of its writes a
-  repository's `.temper/`.
+  other run (`documentation.md`, 5). The stock chat charter names both
+  pages for a chat that adds or changes a way, which it writes in its
+  copy and lands by its landing exit (`../domain/copies/README.md`, 4).
+  Ask temper's instructions name both pages and send a person who wants
+  a way to such a chat, from How work runs' "Describe a way" or a way's
+  "Change" (`../domain/agent/ask-temper.md`): no act of Ask temper's
+  writes a repository's `.temper/`.
 
 ## 4. Upgrades
 

@@ -97,14 +97,9 @@ fn copy_text(task: u64, copy: &CopyWays) -> Box<[u8]> {
     let mut parts = List::uncapped();
     let commit = temper_engine_domain::commit_text(&copy.commit);
     let commit = commit.get(..40).expect("copy judgement names 40 commit digits");
+    let task = Decimal::of(task);
     parts
-        .push(bytes::concat(&[
-            b"Judged at ",
-            commit,
-            b", chat ",
-            Decimal::of(task).as_bytes(),
-            b"'s copy.\n\nWays offered\n",
-        ]))
+        .push(bytes::concat(&[b"Judged at ", commit, b", chat ", task.as_bytes(), b"'s copy.\n\nWays offered\n"]))
         .expect("copy heading");
     if !copy.read {
         parts.push(b"- none: .temper/ways.toml doesn't read\n".as_slice().into()).expect("unread catalogue");
@@ -154,6 +149,13 @@ fn copy_text(task: u64, copy: &CopyWays) -> Box<[u8]> {
             .push(b"The copy must hold these before it lands; take gives each.\n".as_slice().into())
             .expect("composition advice");
     }
+    parts
+        .push(bytes::concat(&[
+            b"\nShow your person each way you add or change in a `view` block, `way NAME t",
+            task.as_bytes(),
+            b"`, beside `way NAME` for how it runs now.\n",
+        ]))
+        .expect("copy view advice");
     see::join_parts(&parts)
 }
 

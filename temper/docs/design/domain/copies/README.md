@@ -184,6 +184,25 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   another of temper's things; your repairs come to you
   while your person keeps you open; `finish` parks you, and only your
   person closes you.
+- **Its words on how work runs,** a paragraph of their own
+  (`../../draft/describe-a-way.md`, 4): how work runs here is files in
+  the project's `.temper/`, and `read_ways` with `ways` says how it runs
+  now (`../agent/tools-ways.md`, 2); to add or change a way, read
+  `way-file` and `way-gallery` with `read_docs`
+  (`../../protocol/way-gallery.md`, 3), write the files in your copy,
+  `save`, then call `read_ways` with `copy` and mend what it finds,
+  saving before each call, since it judges what was saved, `take`
+  giving a stock way's or charter's file the copy needs
+  (`../agent/tools-ways.md`, 3 and 4); show your person each way you add
+  or change as a `view` block, `way NAME tN`, N your task, beside `way
+  NAME` for how it runs now where the project offers a way of that name
+  (`../../client/pages/chat/conversation.md`, 3); then suggest the
+  project's landing exit, through which it lands as any chat's work, by
+  the check before landing and the owners' sign-off
+  (`../forge/temper-dir.md`, 4 and 5). Like the rest of the charter, it
+  names no command and calls nothing a proposal. A project's own chat
+  charter keeps its words, and its run learns how to show a way from
+  the line `copy`'s answer closes with (`../agent/tools-ways.md`, 3).
 - **Its exits in its brief:** each turn's brief holds a section,
   *Exits*, from the project's newest revision (`offers.md`, 2): a line
   per exit, in `offer`'s order, its name, kind, headline and line, and
@@ -375,6 +394,10 @@ Focused, with fuzzy where it says; a story in temper's world.
   home; a `--way` refused; a `--template` starting today's chat.
 - **Its brief:** the *Exits* section, with the stock `land`, a
   project's landing exit, and none.
+- **Its words:** the stock charter's, in the stock's own tests: each
+  part 4 gives it, the paragraph on how work runs among them, naming
+  no command and one proposal, where it says an offer is none, and
+  within the stock's bounds as `temper-service`'s step tests hold them.
 - **Closing keeps its work:** `task cancel` and `chat close` of a chat
   with a live hand-over and a live milestone, each moved to the person
   in one decision with their open questions, the chat cancelled and its

@@ -94,6 +94,13 @@ says of it is the stock's.
   - `Composed from the stock`, where any was: each file's path, `-
     PATH`, then `The copy must hold these before it lands; take gives
     each.`
+  - its closing line, after a blank line, whatever the judgement found:
+    ``Show your person each way you add or change in a `view` block,
+    `way NAME tN`, beside `way NAME` for how it runs now.``, N the run's
+    task and NAME as written, so that a chat whose project's own charter
+    keeps its words, saying nothing of views, shows a way as the stock's
+    charter has it (`../copies/README.md`, 4, *Its words on how work
+    runs*).
 
 ## 4. `take`: the stock's files a copy lacks
 
@@ -206,7 +213,8 @@ the fake forge:
 - **The printing:** `see ways` and `ways` equal for one reader; each
   part of 2 with rows and with none; a copy's answer with a way drawn,
   one with faults, one past the 16, a `ways.toml` that doesn't read,
-  other faults past 16 and files composed.
+  other faults past 16 and files composed, each closing with 3's line
+  naming its task.
 - **The world,** rows of the engine's domain world beside the copy
   view's: a chat that saves a copy adding a way and reads `copy`, drawn
   at the saved commit; one taking a stock way without its files, its
