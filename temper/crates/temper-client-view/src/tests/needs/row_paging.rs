@@ -1,9 +1,6 @@
 //! Rows beyond the card window, including standing-role person questions.
 use super::{c, d, f, has, look, main, styled};
-use d::{
-    Address, Event,
-    pages::{self, needs},
-};
+use d::{Address, Event, pages};
 use jig_client::{Down, Readable, Readout, Up, contract::Read};
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
 use skein_ui::{Act, Role};
@@ -96,7 +93,7 @@ fn answer(root: &mut d::Domain, read: Token, value: c::ReadValue, out: &mut Queu
     reason = "the fixture answers its independent needs reads and findings and decisions watches together"
 )]
 #[expect(clippy::too_many_lines, reason = "the paging fixture settles each scripted read and findings filter together")]
-fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
+fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u64) -> u32 {
     let mut pages = 0_u32;
     while let Some(request) = out.pop() {
         match request {
@@ -109,12 +106,12 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
                             Some(cursor) => u64::from(*cursor.value.bytes().first().unwrap()),
                             None => 1,
                         };
-                        let end = start.checked_add(8).unwrap().min(TOTAL + 1);
+                        let end = start.checked_add(size).unwrap().min(total.checked_add(1).unwrap());
                         pages = pages.checked_add(1).unwrap();
                         c::ReadValue::Inbox(Box::new(c::InboxPage {
                             rows: entries(start, end),
                             before: None,
-                            after: if end <= TOTAL {
+                            after: if end <= total {
                                 Some(c::Cursor::new(Box::new([u8::try_from(end).unwrap()]), 1).unwrap())
                             } else {
                                 None
@@ -207,7 +204,7 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>) -> u32 {
     }
     pages
 }
-fn paged() -> d::Domain {
+fn paged() -> (d::Domain, Token) {
     let (mut root, _, _, _, _, _, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
@@ -234,11 +231,11 @@ fn paged() -> d::Domain {
             &mut out,
         );
     }
-    assert_eq!(settle(&mut root, &mut out), 4);
+    assert_eq!(settle(&mut root, &mut out, 8, TOTAL), 4);
     let inbox = root.pages().inbox().unwrap();
     assert_eq!(inbox.cards.len(), 8);
     assert_eq!(inbox.rows.len(), 29);
-    root
+    (root, cards)
 }
 fn view(root: &d::Domain, browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
@@ -254,8 +251,8 @@ fn rows(view: &crate::View) -> Vec<&skein_ui::Node> {
 
 #[test]
 fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
-    let root = paged();
-    let view = view(&root, true);
+    let (root, _) = paged();
+    let mut view = view(&root, true);
     assert!(has(&view, "Needs you · 29".as_bytes()));
     assert_eq!(rows(&view).len(), 29);
     let all = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
@@ -270,27 +267,29 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
         assert_eq!(actual, expected);
     }
     assert_eq!(all.len(), 29);
-    let closed = rows(&view);
+    let closed: Vec<_> = rows(&view).iter().map(|row| row.id).collect();
     for (index, row) in closed.iter().enumerate().skip(7).take(21) {
-        let text = f::nodes_text(super::super::inbox::subtree(
-            view.tree(),
-            view.tree().nodes().iter().position(|n| n.id == row.id).unwrap(),
-        ));
+        let at = view.tree().nodes().iter().position(|n| n.id == *row).unwrap();
+        let nodes = super::super::inbox::subtree(view.tree(), at);
         let number = u64::try_from(index).unwrap() + 2;
-        let title = title(number);
+        let name = title(number);
+        let short =
+            nodes.iter().find(|node| node.styles.as_slice().contains(&look::NEED_UNREAD)).expect("unread title");
+        assert_eq!(short.name.as_deref(), Some(if number == 29 { b"T129".as_slice() } else { name.as_ref() }));
+        assert!(nodes.iter().any(|node| node.styles.as_slice().contains(&look::NEED_ROW_SOURCE)
+            && node.name.as_deref().unwrap().starts_with("in Shop › ".as_bytes())));
         assert!(
-            skein_lib::bytes::find(&text, if number == 29 { b"T129".as_slice() } else { title.as_ref() }).is_some()
+            nodes
+                .iter()
+                .any(|node| node.name.as_deref() == Some(if number > 14 { b"person task" } else { b"question" }))
         );
-        assert!(skein_lib::bytes::find(&text, b"Choose?").is_none(), "no SHORT without a card");
-        assert!(skein_lib::bytes::find(&text, b"Shop").is_some());
-        assert!(skein_lib::bytes::find(&text, b"under 1 min").is_some());
-        assert!(
-            skein_lib::bytes::find(
-                &text,
-                if number > 14 { b"a person task".as_slice() } else { b"a question".as_slice() }
-            )
-            .is_some()
-        );
+        assert!(skein_lib::bytes::find(&f::nodes_text(nodes), b"0 s").is_some());
+        let key = if number > 14 {
+            super::NeedKey::Task { task: number + 100, at: Some(super::TaskNeed::PersonTask) }
+        } else {
+            super::NeedKey::Task { task: number + 100, at: Some(super::TaskNeed::Question(number)) }
+        };
+        super::check_link(&mut view, &root, *row, &super::need_address(super::Filter::ALL, key));
     }
     let mut terminal = self::view(&root, false);
     let tree = terminal.tree();
@@ -315,13 +314,15 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
 #[test]
 #[expect(clippy::wildcard_enum_match_arm, reason = "the test extracts only outgoing card reads")]
 fn opening_the_twentieth_row_reads_once_then_draws_the_standing_tasks_group() {
-    let mut root = paged();
+    let (mut root, watch) = paged();
     let mut view = view(&root, true);
     let id = rows(&view)[19].id;
     let action = crate::act(&mut view, id, Act::Press).unwrap();
-    assert_eq!(action, d::Action::Pages(pages::Act::Needs(needs::Act::Open { object: object(21) })));
+    let key = super::NeedKey::Task { task: 121, at: Some(super::TaskNeed::PersonTask) };
+    let address = super::need_address(super::Filter::ALL, key);
+    assert_eq!(action, super::go(address.clone()));
     let mut out = Queue::uncapped();
-    event(&mut root, Event::Act { action }, &mut out);
+    event(&mut root, Event::Went { place: d::Place::Address(address.clone()) }, &mut out);
     let reads: Vec<_> = out
         .iter()
         .filter_map(|request| match request {
@@ -334,31 +335,47 @@ fn opening_the_twentieth_row_reads_once_then_draws_the_standing_tasks_group() {
     assert_eq!(reads.len(), 1);
     assert_eq!(reads[0].1, Read::PersonTask { task: 121 });
     let pending = self::view(&root, true);
-    assert_eq!(rows(&pending).len(), 29, "all stay closed until the read answers");
-    super::assert_no_sheet(&pending);
-    assert_eq!(styled(&pending, look::NEEDS_BAR_AT).name.as_deref(), Some(b"20 of 29".as_slice()));
-    settle(&mut root, &mut out);
+    super::detail(&pending);
+    assert!(has(&pending, b"Need 21"));
+    assert!(has(&pending, "Reading need…".as_bytes()));
+    assert!(f::find(pending.tree(), Role::Button, b"A goal for each").is_none());
+    super::assert_place(&pending, b"20 of 29");
+    settle(&mut root, &mut out, 8, TOTAL);
     let view = self::view(&root, true);
-    assert_eq!(rows(&view).len(), 29);
-    super::sheet(&view);
+    super::detail(&view);
     super::assert_place(&view, b"20 of 29");
     assert!(has(&view, b"Standing triager"));
     assert!(has(&view, b"3 bugs"));
     assert!(has(&view, b"in temper"));
     assert!(f::find(view.tree(), Role::Button, b"A goal for each").is_some());
-    assert_eq!(styled(&view, look::NEEDS_BAR_AT).name.as_deref(), Some(b"20 of 29".as_slice()));
+    // Repaginate a shorter delivery; the same URL and its card survive both the partial and whole answer.
+    let total = TOTAL - 2;
+    let list =
+        documents::inbox(entries(1, 7), u32::try_from(total).unwrap(), c::Count { value: 0, limited: false }, 0, true);
+    event(
+        &mut root,
+        Event::Client { event: jig_client::Event::Up { up: documents::inbox_delivery(watch, list) } },
+        &mut out,
+    );
+    assert_eq!(root.pages().address(), &address);
+    super::assert_place(&self::view(&root, true), b"20 of 29");
+    assert_eq!(settle(&mut root, &mut out, 6, total), 5);
+    assert_eq!(root.pages().address(), &address);
+    let refreshed = self::view(&root, true);
+    super::assert_place(&refreshed, b"20 of 27");
+    assert!(f::find(refreshed.tree(), Role::Button, b"A goal for each").is_some());
     let inbox = root.pages().inbox().unwrap();
     assert_eq!(inbox.cards.len(), 8);
     assert!(!inbox.cards.iter().any(|card| card.object == object(8)));
-    assert_eq!(root.pages().needs().all(inbox, root.forge().approvals()).len(), 29);
+    assert_eq!(root.pages().needs().all(inbox, root.forge().approvals()).len(), usize::try_from(total).unwrap());
     let pages::home::Needs::Count { count, .. } = root.pages().needs().counted(inbox, root.forge().approvals()) else {
         panic!("known count")
     };
-    assert_eq!(count, 29);
+    assert_eq!(count, u32::try_from(total).unwrap());
     let pages::home::Needs::Count { count, .. } = pages::all_home::facts(&root, f::NOW).needs else {
         panic!("Home's count is known")
     };
-    assert_eq!(count, 29);
+    assert_eq!(count, u32::try_from(total).unwrap());
     let group = styled(&view, look::FINDING_ROWS);
     let index = view.tree().nodes().iter().position(|n| n.id == group.id).unwrap();
     assert_eq!(super::super::inbox::subtree(view.tree(), index).iter().filter(|n| n.role == Role::Item).count(), 3);

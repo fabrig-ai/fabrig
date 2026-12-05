@@ -14,26 +14,6 @@ use temper_client_domain::{
     pages::{Act, inbox::Card, needs},
 };
 
-pub(crate) fn from_name(need: needs::Need<'_>, title: &[u8]) -> Box<[u8]> {
-    if let needs::Need::Follow { .. } = need {
-        return title.into();
-    }
-    let title = crate::common::chat::row_title(title);
-    if let needs::Need::Card(card) = need
-        && let Some(task) = card.document()
-        && let Some(lineage) = temper_client_domain::milestones::lineage(task)
-    {
-        let milestone = crate::common::chat::row_title(lineage.milestone.title.bytes());
-        let goal = crate::common::chat::row_title(lineage.goal.title.bytes());
-        let prefix = skein_lib::bytes::concat(&[&milestone, " › ".as_bytes(), &goal]);
-        return if task.chip.task == lineage.goal.task {
-            prefix
-        } else {
-            skein_lib::bytes::concat(&[&prefix, " › ".as_bytes(), &title])
-        };
-    }
-    title
-}
 pub(crate) fn from_title(
     b: &mut Builder,
     need: needs::Need<'_>,
@@ -167,6 +147,19 @@ pub fn answered_label(w: &Words, label: &needs::Label) -> Box<[u8]> {
         needs::Label::Backlog => w.say(Word::FindingBacklog, &[]),
     }
 }
+pub(super) fn answered_title(w: &Words, line: &needs::Answered) -> Box<[u8]> {
+    if !line.title.is_empty() {
+        return crate::common::chat::row_title(&line.title);
+    }
+    let task = match line.subject {
+        needs::Subject::Object(object) => super::inbox::source_task(object),
+        needs::Subject::Finding(_) => None,
+    };
+    match task {
+        Some(task) => w.say(Word::Task, &[Hole::Number(task)]),
+        None => w.say(Word::HomeQuestion, &[]),
+    }
+}
 pub(crate) fn answered_lines(b: &mut Builder, lines: &[&needs::Answered], w: &Words, bindings: &mut Bindings) {
     for line in lines {
         b.open(Role::Slot);
@@ -175,14 +168,7 @@ pub(crate) fn answered_lines(b: &mut Builder, lines: &[&needs::Answered], w: &Wo
             needs::Subject::Object(object) => super::inbox::source_task(object),
             needs::Subject::Finding(_) => None,
         };
-        let title = if line.title.is_empty() {
-            match task {
-                Some(task) => w.say(Word::Task, &[Hole::Number(task)]),
-                None => w.say(Word::HomeQuestion, &[]),
-            }
-        } else {
-            crate::common::chat::row_title(&line.title)
-        };
+        let title = answered_title(w, line);
         if w.shell == Shell::Terminal {
             b.open(Role::Paragraph);
         }

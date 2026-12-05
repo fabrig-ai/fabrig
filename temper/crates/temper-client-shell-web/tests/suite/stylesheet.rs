@@ -67,7 +67,6 @@ fn column_pages_share_one_width() {
     for (selector, caps) in [
         ("#app > .temper-home > *", &["var(--temper-column)"][..]),
         ("#app > .temper-chats-page > *", &["var(--temper-column)"][..]),
-        ("#app > .temper-needs > *", &["var(--temper-column)", "600px"][..]),
         ("#app > .temper-public-page > *", &["var(--temper-column)"][..]),
         (".temper-settings-col", &["var(--temper-column)"][..]),
         ("#app > .temper-work-page", &["calc(var(--temper-column) + 96px)"][..]),
@@ -81,66 +80,67 @@ fn column_pages_share_one_width() {
 
 #[test]
 fn a_need_from_line_sets_work_links_in_ink_and_metadata_in_muted_mono() {
-    let from = "#app > :is(.temper-home, .temper-needs) .temper-need-from";
+    let from = "#app > .temper-home .temper-need-from";
     assert_eq!(property_values(from, "font"), ["400 13px/1.6 var(--gf-mono)"]);
     assert_eq!(property_values(from, "color"), ["var(--gf-muted)"]);
-    for links in [
-        "#app > :is(.temper-home, .temper-needs) .temper-need-from > a:not(.temper-chip)",
-        "#app > .temper-needs .temper-ask > .temper-ask-meta > a:not(.temper-chip)",
-    ] {
-        assert_eq!(property_values(links, "font"), ["500 14px/1.6 var(--gf-sans)"], "{links}");
-        assert_eq!(property_values(links, "color"), ["var(--gf-ink)"], "{links}");
-        assert_eq!(property_values(links, "text-decoration"), ["none"], "{links}");
-    }
+    let links = "#app > .temper-home .temper-need-from > a:not(.temper-chip)";
+    assert_eq!(property_values(links, "font"), ["500 14px/1.6 var(--gf-sans)"]);
+    assert_eq!(property_values(links, "color"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(links, "text-decoration"), ["none"]);
 }
 
 #[test]
-fn needs_sheet_dims_and_locks_only_with_a_wide_folding_form() {
-    let blocks = media_blocks("@media (width > 760px)");
-    let [wide] = blocks.as_slice() else { panic!("one wide sheet rule block") };
-    let sheet = "#app > .temper-needs > form.temper-ask[data-folds-away]";
-    for (property, value) in [
-        ("position", "fixed"),
-        ("inset", "6vh 0 auto"),
-        ("width", "min(720px, calc(100vw - 64px))"),
-        ("max-width", "none"),
-        ("max-height", "88vh"),
-        ("overflow", "auto"),
-    ] {
-        assert_eq!(property_values_in(wide, sheet, property), [value], "sheet {property}");
-    }
-    let dim = "#app:has(> .temper-needs > form.temper-ask[data-folds-away])::after";
-    assert_eq!(property_values_in(wide, dim, "background"), ["rgba(20, 20, 24, .36)"]);
-    assert_eq!(property_values_in(wide, dim, "pointer-events"), ["none"]);
-    let lock = "body:has(> #app > .temper-needs > form.temper-ask[data-folds-away])";
-    assert_eq!(property_values_in(wide, lock, "overflow"), ["hidden"]);
-    // There is no second, less selective dim or scroll lock that could match the pager.
-    for selector in CSS.split('{').map(|before| before.rsplit('}').next().unwrap()) {
-        let selector = selector.trim();
-        if selector.contains(":has(")
-            && selector.contains(".temper-needs")
-            && selector.contains(".temper-ask")
-            && (selector.ends_with("::after") || selector.starts_with("body:"))
-        {
-            assert!(selector.ends_with(dim) || selector == lock, "{selector}");
-        }
-    }
-    let pager = "#app > .temper-needs > .temper-ask-pager";
-    assert_eq!(property_values_in(wide, pager, "display"), ["none"]);
-    assert_eq!(property_values(pager, "display"), ["none"]);
-    let corner = "#app > .temper-needs .temper-need-nav";
-    assert_eq!(property_values_in(wide, corner, "display"), ["flex"]);
-    assert_eq!(property_values_in(wide, &format!("{corner} > button"), "font-size"), ["0"]);
-    for (control, glyph) in [("button:first-of-type", "‹"), ("button:nth-of-type(2)", "›"), (".temper-need-close", "×")]
-    {
-        let selector = format!("{corner} > {control}::before");
-        assert_eq!(property_values_in(wide, &selector, "content"), [format!("\"{glyph}\" / \"\"")], "{control}");
-    }
-    let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
+fn needs_uses_work_heads_and_three_tracks_that_reduce_on_phones() {
+    assert_eq!(property_values("#app > .temper-work-page", "gap"), ["60px", "32px"]);
+    assert_eq!(property_values(".temper-work-section-head", "border-bottom"), ["1px solid var(--gf-line)"]);
+    let heads = ".temper-needs :is(.temper-work-section-head, .temper-decided-head) > h2";
+    assert_eq!(property_values(heads, "text-transform"), ["uppercase"]);
+    assert_eq!(property_values(&format!("{heads} strong"), "color"), ["var(--gf-signal)"]);
+    let row = "#app .temper-need-row";
+    assert_eq!(property_values(row, "grid-template-columns"), ["94px minmax(0, 1fr) 64px", "7px minmax(0, 1fr) 64px"]);
+    assert_eq!(property_values(row, "padding-block"), ["7px", "12px"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(property_values(".temper-need-kind::before", "height"), ["7px"]);
+    assert_eq!(property_values(".temper-need-kind::before", "background"), ["var(--gf-signal)"]);
+    assert_eq!(property_values(".temper-need-row-title", "max-width"), ["70%", "100%"]);
+    assert_eq!(property_values(".temper-need-row:hover .temper-need-row-title", "text-decoration"), ["underline"]);
+    assert_eq!(property_values(".temper-need-age", "text-align"), ["right"]);
+    assert_eq!(property_values(".temper-need-overdue", "color"), ["var(--gf-signal)"]);
+    assert_eq!(property_values(".temper-need-unread, .temper-need-row-source", "color"), ["var(--gf-muted)"]);
+    let phone = media_blocks("@media (max-width: 760px)")
         .into_iter()
-        .flat_map(|block| property_values_in(block, corner, "display"))
-        .collect();
-    assert_eq!(phone, ["none"]);
+        .find(|block| block.contains(".temper-need-row-source"))
+        .unwrap();
+    assert_eq!(property_values_in(phone, ".temper-need-row-source", "display"), ["none"]);
+    assert_eq!(property_values_in(phone, ".temper-need-row .temper-need-kind", "font-size"), ["0"]);
+}
+
+#[test]
+fn need_pages_keep_the_box_and_arrows_in_the_frame() {
+    let card = ".temper-need-box";
+    assert_eq!(property_values(card, "padding"), ["22px 26px 18px", "18px 16px 14px"]);
+    assert_eq!(property_values(card, "border-radius"), ["14px", "12px"]);
+    assert_eq!(property_values(card, "gap"), ["16px"]);
+    assert_eq!(property_values(card, "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(card, "border"), ["1px solid var(--gf-line)"]);
+    assert_eq!(property_values(card, "box-shadow"), ["0 1px 2px rgba(0,0,0,.04), 0 10px 28px rgba(0,0,0,.07)"]);
+    assert_eq!(property_values(":root[data-night] .temper-need-box", "box-shadow"), ["0 10px 28px rgba(0,0,0,.28)"]);
+    assert_eq!(property_values(card, "position"), Vec::<&str>::new());
+    assert_eq!(property_values(".temper-need-box .temper-flow-q", "font-size"), ["22px", "19px"]);
+    assert_eq!(
+        property_values(".temper-need-box .temper-tasks-detail-facts", "grid-template-columns"),
+        ["minmax(0, 1fr)"]
+    );
+    assert_eq!(property_values(".temper-tasks-fact-label", "flex"), ["0 0 68px"]);
+    assert_eq!(property_values("#app .temper-need-nav > button:disabled", "color"), ["var(--gf-line-2)"]);
+    assert_eq!(property_values("#app .temper-need-nav > button:disabled", "cursor"), ["default"]);
+    assert_eq!(property_values("#app .temper-need-nav > button::before", "font-size"), ["16px"]);
+    assert_eq!(property_values("#app .temper-need-nav > button:first-of-type::before", "content"), [r#""‹" / """#]);
+    assert_eq!(property_values("#app .temper-need-nav > button:last-of-type::before", "content"), [r#""›" / """#]);
+    for old in ["temper-ask-pager", "temper-needs-bar", "form.temper-ask[data-folds-away]"] {
+        assert!(!CSS.contains(old), "retired Needs overlay: {old}");
+    }
+    assert_eq!(property_values("#app dialog.temper-confirm::backdrop", "background"), ["var(--gf-backdrop)"]);
 }
 
 // Read each declaration for the selector, including overrides in media queries.
@@ -281,17 +281,17 @@ fn each_phone_target_stands_44_pixels() {
         "#app > .temper-home .temper-home-head > :is(a, button)::after",
         "#app > .temper-home > .temper-home-phone > a",
         "#app > .temper-home .temper-home-rows > li > a",
-        "#app > .temper-needs .temper-ask-choices button:not(.temper-need-tell > button)",
-        "#app > .temper-needs .temper-ask-choices a.temper-recommended",
-        "#app > .temper-needs .temper-ask-choices > details > summary",
-        "#app > .temper-needs .temper-need-tell > button::after",
-        "#app > .temper-needs .temper-ask-quiet::after",
-        "#app > .temper-needs .temper-ask-saw > summary::after",
-        "#app > .temper-needs .temper-ask-context > a::after",
+        "#app .temper-need-detail .temper-ask-choices button:not(.temper-need-tell > button)",
+        "#app .temper-need-detail .temper-ask-choices a.temper-recommended",
+        "#app .temper-need-detail .temper-ask-choices > details > summary",
+        "#app > .temper-need-detail .temper-need-tell > button::after",
+        "#app > .temper-need-detail .temper-ask-quiet::after",
+        "#app > .temper-need-detail .temper-ask-saw > summary::after",
+        "#app > .temper-need-detail .temper-ask-context > a::after",
         "#app > .temper-needs .temper-needs-home::after",
-        "#app > .temper-needs .temper-decision > button::after",
+        "#app .temper-decision-act > button::after",
         "#app > :is(.temper-home, .temper-needs) .temper-answered-undo::after",
-        "#app > .temper-needs .temper-needs-bar > a::after",
+        "#app > .temper-need-detail .temper-tasks-detail-body > .temper-work-kicker::after",
         "#app > .temper-work-page .temper-work-chip::after",
         "#app > .temper-work-page button.temper-flight-tag::after",
         "#app > .temper-work-page .temper-work-section-head > a::after",

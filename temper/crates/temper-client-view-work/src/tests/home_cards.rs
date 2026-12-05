@@ -28,6 +28,19 @@ fn draw(root: &d::Domain, needs: &[Need<'_>], across: bool, w: &Words) -> (Tree,
     (b.finish(), bindings)
 }
 
+fn open_need(project: Option<u32>, key: d::address::NeedKey) -> d::Action {
+    d::Action::Pages(d::pages::Act::Go {
+        address: d::Address::InboxDetail {
+            filter: d::address::Filter { project, ..d::address::Filter::ALL },
+            detail: d::address::InboxDetail::Need(key),
+        },
+    })
+}
+
+fn question_key(message: u64) -> d::address::NeedKey {
+    d::address::NeedKey::Task { task: f::INBOX_TASK, at: Some(d::address::TaskNeed::Question(message)) }
+}
+
 fn control(tree: &Tree, bindings: &Bindings, name: &str) -> d::Action {
     let n = tree
         .nodes()
@@ -323,7 +336,7 @@ fn group_card_keeps_its_findings_context_choices_and_scope() {
                 );
                 assert_eq!(
                     control(&tree, &bindings, "More"),
-                    d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open { object: card.object }))
+                    open_need(if across { None } else { root.pages().project() }, question_key(1))
                 );
             } else {
                 assert!(rows_text.contains("The model picker keeps a later choice · high · qa · 1 d"));
@@ -439,9 +452,15 @@ fn three_cards_keep_order_project_scope_and_the_remaining_link() {
                 assert_eq!(
                     objects,
                     (1..=3)
-                        .map(|message| d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open {
-                            object: c::ObjectKey::Question { task: f::INBOX_TASK, message }
-                        })))
+                        .map(|message| {
+                            if w.shell == crate::words::Shell::Browser {
+                                open_need(if across { None } else { root.pages().project() }, question_key(message))
+                            } else {
+                                d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open {
+                                    object: c::ObjectKey::Question { task: f::INBOX_TASK, message },
+                                }))
+                            }
+                        })
                         .collect::<Vec<_>>()
                 );
                 assert_eq!(tree.nodes().iter().any(|n|n.role==Role::Link && n.name.as_deref().is_some_and(|name|name.ends_with(b" more"))),more.is_some());
@@ -481,7 +500,9 @@ fn a_question_orders_the_primary_choice_before_other_acts() {
         let buttons: Vec<_> = tree
             .nodes()
             .iter()
-            .filter(|n| n.role == Role::Button && !n.styles.as_slice().contains(&look::NEED_MORE))
+            .filter(|n| {
+                n.role == Role::Button || n.role == Role::Link && n.name.as_deref() == Some(b"Tell it something else")
+            })
             .collect();
         assert_eq!(
             buttons.iter().map(|n| n.name.as_deref().unwrap()).collect::<Vec<_>>(),
@@ -496,7 +517,7 @@ fn a_question_orders_the_primary_choice_before_other_acts() {
             }))
         );
         assert!(f::find(&tree, Role::Paragraph, b"Hold the suffix?").is_some());
-        assert_eq!(f::find(&tree, Role::Button, b"More").is_some(), w.shell == crate::words::Shell::Browser);
+        assert_eq!(f::find(&tree, Role::Link, b"More").is_some(), w.shell == crate::words::Shell::Browser);
     }
 }
 
@@ -513,7 +534,11 @@ fn plain_questions_have_a_primary_way_to_tell() {
         assert!(tell.styles.as_slice().contains(&look::RECOMMENDED));
         assert_eq!(
             control(&tree, &bindings, "Tell it something else"),
-            d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open { object: card.object }))
+            if w.shell == crate::words::Shell::Browser {
+                open_need(root.pages().project(), question_key(1))
+            } else {
+                d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open { object: card.object }))
+            }
         );
     }
 }
@@ -577,9 +602,13 @@ fn proposals_held_tasks_and_approvals_keep_their_acts() {
         assert!(review.styles.as_slice().contains(&look::RECOMMENDED));
         assert_eq!(
             control(&tree, &bindings, "Tell it something else"),
-            d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open {
-                object: c::ObjectKey::Task(approval.task)
-            }))
+            if w.shell == crate::words::Shell::Browser {
+                open_need(None, d::address::NeedKey::Approval(approval.task))
+            } else {
+                d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open {
+                    object: c::ObjectKey::Task(approval.task),
+                }))
+            }
         );
     }
 }
@@ -634,7 +663,7 @@ fn approval_size_follows_the_question_before_acts_or_draws_nothing() {
         assert!(f::find(&tree, Role::Link, "Review on Forgejo ↗".as_bytes()).is_some());
         assert_eq!(
             control(&tree, &bindings, "Tell it something else"),
-            d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open { object: c::ObjectKey::Task(row.task) }))
+            open_need(root.pages().project(), d::address::NeedKey::Approval(row.task))
         );
     }
 }
@@ -792,8 +821,8 @@ fn finding_rows_cards_and_more_share_the_finding_and_its_form() {
             assert_eq!(control(&tree, &bindings, name), d::Action::Pages(Act::Finding(act)));
         }
         if w.shell == crate::words::Shell::Browser {
-            assert_eq!(control(&tree, &bindings, "T"), d::Action::Pages(Act::Finding(F::Open { id })));
-            assert_eq!(control(&tree, &bindings, "More"), d::Action::Pages(Act::Finding(F::Open { id })));
+            assert_eq!(control(&tree, &bindings, "T"), open_need(None, d::address::NeedKey::Finding(id)));
+            assert_eq!(control(&tree, &bindings, "More"), open_need(None, d::address::NeedKey::Finding(id)));
             assert!(
                 tree.nodes()
                     .iter()
@@ -834,20 +863,12 @@ fn finding_rows_cards_and_more_share_the_finding_and_its_form() {
     let cards = root.pages().needs().findings().cards();
     let mut b = Builder::new(&f::tree_limits());
     b.open(Role::Main);
-    crate::pages::findings::body(
-        &mut b,
-        &root,
-        cards[0],
-        &f::browser_words(),
-        &mut Bindings::new(128),
-        &mut Times::new(f::NOW),
-    );
+    crate::pages::findings::body(&mut b, &root, cards[0], &f::browser_words(), &mut Bindings::new(128));
     b.close();
     let tree = b.finish();
     assert!(f::find(&tree, Role::TextField, b"Reason to drop").is_some());
     let position = |style| tree.nodes().iter().position(|n| n.styles.as_slice().contains(&style)).unwrap();
-    assert!(position(look::WHY) < position(look::ASK_CHOICES));
-    assert!(position(look::ASK_CONTEXT) < position(look::WHY));
+    assert!(position(look::ASK_CONTEXT) < position(look::ASK_CHOICES));
 }
 
 #[test]

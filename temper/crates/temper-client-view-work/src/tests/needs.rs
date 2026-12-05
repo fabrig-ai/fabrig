@@ -195,57 +195,35 @@ fn needs_you_marks_only_overdue_bounds_after_the_age() {
     assert_eq!(times.next, Some(AT_DUE), "a redraw is due even if the displayed age stays the same");
 
     let tree = inbox_tree(&root, &words, &mut Times::new(AT_DUE));
-    assert!(f::find(&tree, skein_ui::Role::Text, b"oldest first").is_some());
-    let parts: Vec<_> = tree
+    assert!(f::find(&tree, skein_ui::Role::Paragraph, b"oldest first").is_some());
+    let rows: Vec<_> = tree
         .nodes()
         .iter()
         .enumerate()
-        .filter_map(|(index, node)| {
-            [look::NEED_ROW, look::ASK_PAGER]
-                .into_iter()
-                .find(|style| node.styles.as_slice().contains(style))
-                .map(|style| (index, style))
-        })
+        .filter(|(_, node)| node.styles.as_slice().contains(&look::NEED_ROW))
+        .map(|(index, _)| f::inbox::subtree(&tree, index))
         .collect();
-    let expected = [
-        (look::NEED_ROW, true),  // The first need also has a pager card.
-        (look::NEED_ROW, false), // Pass-up, not overdue.
-        (look::NEED_ROW, false),
-        (look::NEED_ROW, false),
-        (look::NEED_ROW, true), // The last need has not been read.
-        (look::ASK_PAGER, true),
-    ];
-    assert_eq!(parts.len(), expected.len());
-    for ((start, style), (expected_style, marked)) in parts.into_iter().zip(expected) {
-        assert_eq!(style, expected_style);
-        let meta = f::inbox::subtree(&tree, start)
-            .iter()
-            .position(|node| node.styles.as_slice().contains(&look::ASK_META))
-            .expect("need from line");
-        let index = start + meta;
-        let text = f::node_text(&tree, index);
-        let text = core::str::from_utf8(&text).unwrap();
-        assert_eq!(text.contains("Overdue"), marked, "{text}");
+    assert_eq!(rows.len(), 5);
+    for (row, marked) in rows.into_iter().zip([true, false, false, false, true]) {
+        let at = row.iter().position(|node| node.styles.as_slice().contains(&look::NEED_AGE)).unwrap();
+        let size = usize::try_from(row[at].size).unwrap();
+        let text = f::nodes_text(&row[at..at + size]);
+        assert_eq!(text.ends_with(b"Overdue"), marked);
+        assert_eq!(row[at..at + size].iter().any(|n| n.styles.as_slice().contains(&look::NEED_OVERDUE)), marked);
         if marked {
-            assert!(text.ends_with(" · 1 h · Overdue"), "{text}");
+            assert_eq!(text.as_ref(), b"1 hOverdue");
         }
-        assert_eq!(
-            f::inbox::subtree(&tree, index).iter().any(|part| part.styles.as_slice().contains(&look::NEED_OVERDUE)),
-            marked,
-            "{text}"
-        );
     }
-    assert_eq!(core::str::from_utf8(&f::text(&tree)).unwrap().matches("Overdue").count(), 3);
 }
 
 #[test]
 fn approval_cards_mark_overdue_after_age_at_the_bound() {
     use crate::{look, words::Times};
-    // The approval fixture's age changes on minute boundaries from the epoch.
-    const AGE_TICK: skein_lib::Wall = skein_lib::Wall::from_nanos(3_660_000_000_000);
+    // the approval fixture's short age changes on hour boundaries from the epoch.
+    const AGE_TICK: skein_lib::Wall = skein_lib::Wall::from_nanos(7_200_000_000_000);
     const AFTER_DUE: skein_lib::Wall = skein_lib::Wall::from_nanos(DUE + 1);
-    const AGE: &str = "A change · an approval · 1 h";
-    const OVERDUE: &str = "A change · an approval · 1 h · Overdue";
+    const AGE: &str = "1 h";
+    const OVERDUE: &str = "1 hOverdue";
 
     let words = f::browser_words();
     for (bound, now, next, line, marked) in [
@@ -258,14 +236,13 @@ fn approval_cards_mark_overdue_after_age_at_the_bound() {
         approvals(&mut root, &[d::forge::approvals::Row { bound, ..approval_row() }], 0);
         let mut times = Times::new(now);
         let tree = inbox_tree(&root, &words, &mut times);
-        let (index, node) = tree
+        let (index, _) = tree
             .nodes()
             .iter()
             .enumerate()
-            .find(|(_, node)| node.styles.as_slice().contains(&look::ASK_META))
-            .expect("approval mono line");
-        let named = core::str::from_utf8(node.name.as_deref().unwrap()).unwrap();
-        assert!(named.ends_with(line), "approval mono line: {named:?}");
+            .find(|(_, node)| node.styles.as_slice().contains(&look::NEED_AGE))
+            .expect("approval age");
+        assert_eq!(f::node_text(&tree, index).as_ref(), line.as_bytes());
         let meta = f::inbox::subtree(&tree, index);
         assert_eq!(meta.iter().any(|part| part.styles.as_slice().contains(&look::NEED_OVERDUE)), marked);
         assert_eq!(times.next, Some(next), "redraw at the bound or the next age tick");
@@ -287,6 +264,16 @@ fn terminal_inbox_marks_overdue_after_the_wait() {
     }
 }
 
+fn open_follow(root: &mut d::Domain, row: &d::forge::approvals::FollowNeed) {
+    use d::address::{InboxDetail, NeedKey};
+    let filter = root.pages().address().inbox_filter().unwrap();
+    let key = NeedKey::Follow { project: row.project, follow: row.follow, after: row.after };
+    f::root_event(
+        root,
+        d::Event::Went { place: d::Place::Address(d::Address::InboxDetail { filter, detail: InboxDetail::Need(key) }) },
+    );
+}
+
 #[test]
 fn a_follow_card_says_what_ended_and_how_to_act() {
     use crate::{look, words::Times};
@@ -299,11 +286,12 @@ fn a_follow_card_says_what_ended_and_how_to_act() {
         (2, "2 more of its landings ended so too.", b"cancelled by task 9".as_slice()),
     ] {
         let row = d::forge::approvals::FollowNeed { others, words: result.into(), ..follow_need() };
-        approvals_with_follows(&mut root, &[], 0, &[row]);
+        approvals_with_follows(&mut root, &[], 0, core::slice::from_ref(&row));
+        open_follow(&mut root, &row);
         let tree = inbox_tree(&root, &words, &mut Times::new(BEFORE_DUE));
-        let meta = tree.nodes().iter().find(|node| node.styles.as_slice().contains(&look::ASK_META)).unwrap();
-        let name = core::str::from_utf8(meta.name.as_deref().unwrap()).unwrap();
-        assert!(name.ends_with(&format!("{FOLLOW_TITLE} · a follow · 1 h")), "{name}");
+        assert!(tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::NEED_KIND)
+            && node.name.as_deref().unwrap().starts_with(b"follow")));
+        assert!(f::find(&tree, skein_ui::Role::Link, FOLLOW_TITLE.as_bytes()).is_some());
         assert!(f::find(&tree, skein_ui::Role::Heading { level: 1 }, FOLLOW_SHORT.as_bytes()).is_some());
         let context: Vec<_> = tree
             .nodes()
@@ -331,15 +319,15 @@ fn a_follow_card_marks_overdue_and_ticks_at_its_bound() {
     let bound = row.bound;
     approvals_with_follows(&mut root, &[], 0, &[row]);
     let words = f::browser_words();
-    for (now, suffix) in [(BEFORE_DUE, " · 1 h"), (AT_DUE, " · 1 h · Overdue")] {
+    for (now, suffix) in [(BEFORE_DUE, "1 h"), (AT_DUE, "1 hOverdue")] {
         let mut times = Times::new(now);
         let tree = inbox_tree(&root, &words, &mut times);
         let (index, _) = tree
             .nodes()
             .iter()
             .enumerate()
-            .find(|(_, node)| node.styles.as_slice().contains(&look::ASK_META))
-            .expect("follow mono line");
+            .find(|(_, node)| node.styles.as_slice().contains(&look::NEED_AGE))
+            .expect("follow age");
         let line = f::node_text(&tree, index);
         assert!(line.ends_with(suffix.as_bytes()), "{line:?}");
         let mark =
@@ -364,6 +352,7 @@ fn a_follow_opens_the_change_and_later_keys_the_follow_task() {
     for (change, opens) in [(row.change, row.change.unwrap()), (None, task)] {
         let mut root = kinds(&[]);
         approvals_with_follows(&mut root, &[], 0, &[d::forge::approvals::FollowNeed { change, ..row.clone() }]);
+        open_follow(&mut root, &row);
         let (tree, bindings) = draw_inbox(&root, &words, &mut Times::new(BEFORE_DUE));
         for (role, name, action) in [
             (Role::Link, FOLLOW_TITLE, Act::Go { address: d::Address::Task { task } }),
@@ -418,7 +407,7 @@ fn a_follow_merges_by_since_and_moves_last_when_marked() {
                 let short = f::inbox::subtree(&tree, index)
                     .iter()
                     .position(|node| {
-                        node.role == skein_ui::Role::Text && node.styles.as_slice().contains(&look::ASK_QUESTION)
+                        node.role == skein_ui::Role::Text && node.styles.as_slice().contains(&look::NEED_ROW_TITLE)
                     })
                     .expect("closed row SHORT");
                 String::from_utf8(f::node_text(&tree, index + short).into_vec()).unwrap()

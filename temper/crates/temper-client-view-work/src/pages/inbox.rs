@@ -13,7 +13,7 @@ use skein_lib::Decimal;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{Filter, InboxDetail, Kind},
+    address::{Filter, Kind},
     pages::{Act, findings, inbox::Card, needs},
 };
 fn text(b: &mut Builder, role: Role, value: &[u8]) {
@@ -47,12 +47,6 @@ pub fn main(
     sign_in: &crate::forge_sign_in::Forges,
 ) {
     if words.shell == crate::words::Shell::Browser {
-        if let Address::InboxDetail { filter, detail: InboxDetail::Decided { project, number } } =
-            *root.pages().address()
-        {
-            super::decided::detail(b, root, words, bindings, times, filter, project, number);
-            return;
-        }
         super::needs::main(b, root, words, bindings, rows, times, sign_in);
         return;
     }
@@ -465,35 +459,10 @@ fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
         InboxGroup::Replies => (Word::Reply, look::KIND_REPLY),
     }
 }
-/// The owner's title alone in the browser, TN plus TITLE in the terminal.
-pub(crate) fn row_title(row: &InboxEntry, words: &Words) -> Box<[u8]> {
-    match &row.task {
-        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => {
-            let title = crate::common::chat::task_row_title(chip, words);
-            if words.shell == crate::words::Shell::Browser {
-                title
-            } else {
-                skein_lib::bytes::concat(&[&words.say(Word::TaskWho, &[Hole::Number(row.task_number())]), b" ", &title])
-            }
-        }
-        TaskLink::Stored { .. } => words.say(Word::TaskWho, &[Hole::Number(row.task_number())]),
-    }
-}
 fn row_task_title(row: &InboxEntry) -> Option<&[u8]> {
     match &row.task {
         TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => Some(chip.title.bytes()),
         TaskLink::Stored { .. } => None,
-    }
-}
-pub(crate) fn row_when(row: &InboxEntry, words: &Words, times: &mut Times) -> Box<[u8]> {
-    let kind = words.say(super::ask::need_kind(row.group()), &[]);
-    match row.at {
-        Some(at) => skein_lib::bytes::concat(&[
-            &kind,
-            &words.say(Word::ToolSeparator, &[]),
-            &times.say(words, TimeForm::Span, at),
-        ]),
-        None => kind,
     }
 }
 fn row_entry(

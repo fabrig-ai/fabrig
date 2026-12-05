@@ -105,16 +105,13 @@ fn existing(
         }
         b.open(Role::Slot);
         b.style(look::NEED_ACTS);
-        existing_acts(b, root, *need, w, bindings, group.is_some());
+        let detail = detail_address(root, across, findings::Need::Existing(*need));
+        existing_acts(b, root, *need, w, bindings, detail.as_ref(), group.is_some());
         b.close();
-        if w.shell == Shell::Browser {
-            ask::button(
-                b,
-                bindings,
-                &w.say(Word::HomeCardMore, &[]),
-                Act::Needs(needs::Act::Open { object: need.object() }),
-                look::NEED_MORE,
-            );
+        if w.shell == Shell::Browser
+            && let Some(address) = detail
+        {
+            super::needs::link(b, bindings, &w.say(Word::HomeCardMore, &[]), address, look::NEED_MORE);
         }
         if let needs::Need::Card(card) = need {
             ask::held_output(b, card, w, bindings);
@@ -129,7 +126,8 @@ fn existing_acts(
     need: needs::Need<'_>,
     w: &Words,
     bindings: &mut Bindings,
-    linked: bool,
+    detail: Option<&Address>,
+    group: bool,
 ) {
     match &need {
         needs::Need::Card(card) => {
@@ -159,7 +157,8 @@ fn existing_acts(
                             Some(parsed) => parsed.choices.is_empty(),
                             None => true,
                         },
-                        linked,
+                        detail,
+                        group,
                     ),
                     ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } => {}
                 }
@@ -167,7 +166,7 @@ fn existing_acts(
         }
         needs::Need::Approval(row) => {
             review(b, row, w);
-            tell(b, &need, w, bindings, false, linked);
+            tell(b, &need, w, bindings, false, detail, group);
         }
         needs::Need::Follow { row, .. } => follow_need::acts(b, row, w, bindings),
     }
@@ -200,18 +199,39 @@ fn person_task(b: &mut Builder, source: Option<u64>, w: &Words, bindings: &mut B
         );
     }
 }
-fn tell(b: &mut Builder, need: &needs::Need<'_>, w: &Words, bindings: &mut Bindings, primary: bool, linked: bool) {
+pub(super) fn detail_address(root: &Domain, across: bool, need: findings::Need<'_>) -> Option<Address> {
+    let project = if across { None } else { root.pages().project() };
+    super::needs::address(Filter { project, ..Filter::ALL }, need)
+}
+
+fn tell(
+    b: &mut Builder,
+    need: &needs::Need<'_>,
+    w: &Words,
+    bindings: &mut Bindings,
+    primary: bool,
+    detail: Option<&Address>,
+    group: bool,
+) {
     let label = w.say(Word::HomeCardTell, &[]);
-    let act = Act::Needs(needs::Act::Open { object: need.object() });
-    if linked {
-        crate::bindings::link(b, &label, bindings.insert(act));
-        b.text(Run::Plain, &label);
-        b.style(if primary { look::RECOMMENDED } else { look::ASK_QUIET });
-        b.close();
+    let style = if primary { look::RECOMMENDED } else { look::ASK_QUIET };
+    if w.shell == Shell::Browser
+        && let Some(address) = detail
+    {
+        super::needs::link(b, bindings, &label, address.clone(), style);
     } else {
-        ask::button(b, bindings, &label, act, if primary { look::RECOMMENDED } else { look::ASK_QUIET });
+        let act = Act::Needs(needs::Act::Open { object: need.object() });
+        if group {
+            crate::bindings::link(b, &label, bindings.insert(act));
+            b.style(style);
+            b.text(Run::Plain, &label);
+            b.close();
+        } else {
+            ask::button(b, bindings, &label, act, style);
+        }
     }
 }
+
 fn from(
     b: &mut Builder,
     root: &Domain,

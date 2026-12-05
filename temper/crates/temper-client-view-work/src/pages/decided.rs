@@ -39,6 +39,11 @@ pub(crate) fn main(
     b.name(&heading);
     b.open(Role::Slot);
     b.style(look::DECIDED_HEAD);
+    if w.shell == Shell::Browser
+        && let Address::Inbox { .. } = root.pages().address()
+    {
+        b.style(look::WORK_SECTION_HEAD);
+    }
     text(b, Role::Heading { level: 2 }, &heading, None);
     if w.shell == Shell::Browser {
         let limits = w.say(Word::DecidedLimits, &[]);
