@@ -14,5 +14,3 @@
   lists no commands: it is the commands a word after "/" begins
   (`README.md`, 2, *The list*). The goal's designer's choice,
   2026-12-05.
-- **Not yet:** 1, *Ctrl-g*: on a chat and a talk it opens nothing [in
-  flight: change 35171].
