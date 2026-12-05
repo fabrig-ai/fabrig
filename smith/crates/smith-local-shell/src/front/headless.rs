@@ -175,8 +175,14 @@ mod tests {
             })])),
             &mut errors,
         );
-        let answer =
-            smith_host_domain::Answer { read: None, turns: 2, spent: 17, result: smith_host_domain::RunResult::Parked };
+        let answer = smith_host_domain::Answer {
+            read: None,
+            turns: 2,
+            spent: 17,
+            result: smith_host_domain::RunResult::Parked,
+            cut_short: Box::new([]),
+            parked_budget: None,
+        };
         let ending = front.answered(&answer, b"plan", Duration::from_millis(5));
         assert_eq!(ending.text.as_ref(), b"Please answer");
         assert_eq!(ending.line.unwrap().as_ref(), b"needs input: answer with `smith exec --chat plan`\n");
@@ -194,8 +200,14 @@ mod tests {
         assert_eq!(invocation.prompt, Prompt::Stdin, "the prompt comes from the pipe");
         let chat = invocation.shared.chat.expect("selected chat");
         let mut front = Headless::new(false, skein_shell::OutputKind::Pipe, 0);
-        let answer =
-            smith_host_domain::Answer { read: None, turns: 1, spent: 0, result: smith_host_domain::RunResult::Parked };
+        let answer = smith_host_domain::Answer {
+            read: None,
+            turns: 1,
+            spent: 0,
+            result: smith_host_domain::RunResult::Parked,
+            cut_short: Box::new([]),
+            parked_budget: None,
+        };
         let ending = front.answered(&answer, chat.as_bytes(), Duration::ZERO);
         let mut errors = Vec::new();
         write_operator_line(&mut errors, &ending.line.expect("parked last line")).expect("write operator line");

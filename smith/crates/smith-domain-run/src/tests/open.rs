@@ -361,7 +361,8 @@ fn queued_words_win_before_implicit_listening_with_jobs() {
 fn wind_down_reply_parks_and_keeps_unread_words_for_later() {
     let mut selected = policy();
     selected.reserve = crate::charter::Reserve { turns: 1, time: Duration::from_secs(60) };
-    let ordinary = Duration::from_nanos(selected.budget.time.as_nanos() - selected.reserve.time.as_nanos());
+    let bound = selected.budget.time;
+    let ordinary = Duration::from_nanos(bound.as_nanos() - selected.reserve.time.as_nanos());
     let mut harness = Harness::new(LIMITS);
     let (run, main) = harness.running_on(HOST, PEER, selected);
     drop(harness.step(message(run, FIRST, b"Read")));
@@ -380,7 +381,18 @@ fn wind_down_reply_parks_and_keeps_unread_words_for_later() {
     );
     let emitted = harness.step(settled(main, Spend::ZERO));
     let [Request::Answer { answer, read, .. }] = emitted.as_ref() else { panic!("one parked terminal") };
-    assert_eq!(*answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 });
+    assert_eq!(
+        *answer,
+        Answer::Parked {
+            budget: Some(crate::ParkedBudget {
+                exhausted: Exhausted::Time,
+                used: Some(ordinary.as_millis()),
+                bound: Some(bound.as_millis()),
+            }),
+            spent: Spend::ZERO,
+            turns: 1,
+        }
+    );
     assert_eq!(*read, Some(FIRST));
     let unread: Vec<_> = core::iter::from_fn(|| harness.pop_fact())
         .filter_map(|fact| if let Fact::MessageUnread { name, .. } = fact.kind { Some(name) } else { None })

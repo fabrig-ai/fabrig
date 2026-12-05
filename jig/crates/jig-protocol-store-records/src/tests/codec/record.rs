@@ -629,7 +629,7 @@ fn older_stored_run_ends_default_to_no_bound_or_commands() {
     };
     use skein_lib::{Buffer, Reader, Writer};
     const RECORD: &[u8] = b"EndedLine";
-    // The parked branch of the old line, with no trailing metadata fields.
+    // The old parked line, with no trailing metadata fields.
     const PREVIOUS: &[u8] = b"family jig-store-tasks 13\n\
         enum EndKind { parked }\n\
         record EndedLine { attempt: u64 end: EndKind spent: u64 }\n";

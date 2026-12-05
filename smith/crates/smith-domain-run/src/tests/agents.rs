@@ -711,10 +711,12 @@ fn absent_identities_draw_deterministically_only_for_admitted_unspecified_starts
     let (_, _, first_opening) = identity_open(&mut first, None);
     let mut same = Harness::new(LIMITS);
     same.domain = Domain::new(&LIMITS, true, 91);
-    let mut invalid = charter();
-    invalid.budget.turns = 0;
+    let invalid = Charter { budget: Budget { spend: 0, ..BUDGET }, ..charter() };
     let refused = same.step(carried_start(invalid, Box::default(), None));
-    assert_eq!(refused.len(), 1);
+    assert_eq!(
+        answered(refused),
+        (1, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Spend)))))
+    );
     assert_eq!(same.domain.runs(), 0, "a refused start admits no run or identity");
     let (_, _, same_opening) = identity_open(&mut same, None);
     assert_eq!(first_opening.identity, same_opening.identity, "a refused start does not consume randomness");
