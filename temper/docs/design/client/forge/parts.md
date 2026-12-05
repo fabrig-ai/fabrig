@@ -51,6 +51,7 @@ version `CLIENT_VERSION`.
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
 | `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
 | `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
+| `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
@@ -95,7 +96,20 @@ versioned record ChangePart { attention: option Attention goal_branch_landing: o
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 }
 ```
+
+- **`WorkPart`:** made only for a live root started in a way
+  (`../pages/work.md`, 1), with no note or ended-delegate read. Reuse the
+  attention and reds joins of section 4, including failure and repair
+  from the piece's own work. An own-branch closer supplies `closing` as
+  before; a change's current place comes from `changes`. The whole live
+  direct tasks of a gathering may supply a common state and waiting count
+  as for `MilestonePart`, without the nested task lines; other roots
+  need no common state. The part is supplemental: the root's task line
+  still names it and carries its whole direct count. A missing part
+  doesn't remove the piece. This is a new row kind at the existing
+  family version (`../../protocol/wires.md`, 9).
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
   description begins `report: ` (`../../domain/agent/agents.md`, *A
