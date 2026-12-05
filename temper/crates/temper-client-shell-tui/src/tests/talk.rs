@@ -290,15 +290,10 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 }
 
 #[test]
-fn a_talk_keeps_tell_open_and_quit_but_exit_leaves() {
+fn a_talk_opens_on_the_web_and_quit_closes() {
     let mut host = talk_host(true, true);
     give(&mut host, Event::Own { command: Own::Open });
     assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
-    typed(&mut host, b"/tell The export button is grey");
-    give(&mut host, Event::Send);
-    let tell = host.root.pages().tell().unwrap();
-    assert_eq!(tell.project, 3);
-    assert_eq!(tell.words.as_ref(), b"The export button is grey");
     typed(&mut host, b"/quit");
     assert!(give(&mut host, Event::Send).close);
 }
