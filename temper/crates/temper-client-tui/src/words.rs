@@ -20,6 +20,8 @@ pub enum Word {
     ShowClosed,
     HideClosed,
     NoOpenChats,
+    ChatWaitTag,
+    ChatWaitCount,
     OpenHead,
     ClosedHead,
     NoRoleWorks,
@@ -219,6 +221,19 @@ pub enum Word {
     CopyNoLinesOne,
     CopyNoLinesMany,
     CopyMovedUnchanged,
+    WaitOne,
+    WaitMany,
+    WaitMore,
+    WaitShowsIt,
+    WaitListsThem,
+    WaitingOnYou,
+    WaitingHead,
+    WaitingEnded,
+    WaitingNothing,
+    WaitingOpenKeys,
+    WaitingMoveKeys,
+    WaitingCommand,
+    KeyWaiting,
     CopyDiffCut,
     CopyJoinEnd,
     CopyJoinMiddle,
@@ -330,7 +345,7 @@ pub enum Word {
     PaneEitherFolds,
     KeyEscPane,
 }
-pub(crate) const ALL: [Word; 319] = [
+pub(crate) const ALL: [Word; 334] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -341,6 +356,8 @@ pub(crate) const ALL: [Word; 319] = [
     Word::ShowClosed,
     Word::HideClosed,
     Word::NoOpenChats,
+    Word::ChatWaitTag,
+    Word::ChatWaitCount,
     Word::OpenHead,
     Word::ClosedHead,
     Word::NoRoleWorks,
@@ -542,6 +559,19 @@ pub(crate) const ALL: [Word; 319] = [
     Word::CopyNoLinesOne,
     Word::CopyNoLinesMany,
     Word::CopyMovedUnchanged,
+    Word::WaitOne,
+    Word::WaitMany,
+    Word::WaitMore,
+    Word::WaitShowsIt,
+    Word::WaitListsThem,
+    Word::WaitingOnYou,
+    Word::WaitingHead,
+    Word::WaitingEnded,
+    Word::WaitingNothing,
+    Word::WaitingOpenKeys,
+    Word::WaitingMoveKeys,
+    Word::WaitingCommand,
+    Word::KeyWaiting,
     Word::CopyDiffCut,
     Word::CopyJoinEnd,
     Word::CopyJoinMiddle,
@@ -669,6 +699,7 @@ enum Slot {
     Clock,
     Step,
     Label,
+    DelegateTag,
     Title,
     CopyName,
     CopyPath,
@@ -690,6 +721,7 @@ impl Slot {
             | Self::Clock
             | Self::Step
             | Self::Label
+            | Self::DelegateTag
             | Self::Title
             | Self::CopyName
             | Self::CopyPath
@@ -703,6 +735,8 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
+            // The article and the 32-byte WorkRecipes name (jig client wire).
+            Self::DelegateTag => 3 + 32,
             Self::CopyName => {
                 let forge = &temper_client_protocol_wire::v1::CEILINGS;
                 domain.client.domain.text.max(forge.adoption_name).max(forge.adoption_landing_some).saturating_mul(3)
@@ -743,7 +777,22 @@ impl Word {
             Self::ShowClosed => 420,
             Self::HideClosed => 421,
             Self::NoOpenChats => 422,
+            Self::ChatWaitTag => 470,
+            Self::ChatWaitCount => 471,
             Self::OpenHead => 451,
+            Self::WaitOne => 452,
+            Self::WaitMany => 453,
+            Self::WaitMore => 454,
+            Self::WaitShowsIt => 455,
+            Self::WaitListsThem => 456,
+            Self::WaitingOnYou => 457,
+            Self::WaitingHead => 460,
+            Self::WaitingEnded => 461,
+            Self::WaitingNothing => 462,
+            Self::WaitingOpenKeys => 463,
+            Self::WaitingMoveKeys => 464,
+            Self::WaitingCommand => 465,
+            Self::KeyWaiting => 466,
             Self::ClosedHead => 423,
             Self::NoRoleWorks => 424,
             Self::ReadingBrief => 425,
@@ -1125,6 +1174,8 @@ impl Word {
             Self::ReadingBrief => (&[b"Reading ", b"'s brief\xe2\x80\xa6"], &[Slot::Title]),
             Self::YourWorkInFlight => (&[b"Your work in flight"], &[]),
             Self::DirectTasks => (&[b"", b" of ", b""], &[Slot::Number, Slot::Number]),
+            Self::ChatWaitTag => (&[b"waiting on ", b""], &[Slot::DelegateTag]),
+            Self::ChatWaitCount => (&[b"waiting on ", b""], &[Slot::Number]),
             Self::CopyHead => (&[b"Its copy of ", b""], &[Slot::CopyName]),
             Self::CopyHeadUnknown => (&[b"Its copy"], &[]),
             Self::CopyFrom => (&[b"from ", b" at ", b""], &[Slot::CopyName, Slot::Label]),
@@ -1158,6 +1209,19 @@ impl Word {
             Self::CopyNoLinesOne => (&[b" has no lines to show here."], &[]),
             Self::CopyNoLinesMany => (&[b" have no lines to show here."], &[]),
             Self::CopyMovedUnchanged => (&[b" moved unchanged."], &[]),
+            Self::WaitOne => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Title]),
+            Self::WaitMany => (&[b"\xe2\x97\xb7 Waiting on ", b""], &[Slot::Number]),
+            Self::WaitMore => (&[b", and ", b" more"], &[Slot::Number]),
+            Self::WaitShowsIt => (&[b"Ctrl-g shows it"], &[]),
+            Self::WaitListsThem => (&[b"Ctrl-g lists them"], &[]),
+            Self::WaitingOnYou => (&[b"waiting on you"], &[]),
+            Self::WaitingHead => (&[b"Waiting on"], &[]),
+            Self::WaitingEnded => (&[b"Ended"], &[]),
+            Self::WaitingNothing => (&[b"Nothing now"], &[]),
+            Self::WaitingOpenKeys => (&[b"Enter opens on the web \xc2\xb7 Esc"], &[]),
+            Self::WaitingMoveKeys => (&[b"\xe2\x86\x91\xe2\x86\x93 moves \xc2\xb7 Esc closes"], &[]),
+            Self::WaitingCommand => (&[b"What this chat waits on"], &[]),
+            Self::KeyWaiting => (&[b"Ctrl-g shows what it waits on"], &[]),
             Self::CopyDiffCut => (&[b"The diff stops in ", b"."], &[Slot::CopyPath]),
             Self::CopyJoinEnd => (&[b" and "], &[]),
             Self::CopyJoinMiddle => (&[b", "], &[]),
@@ -1605,6 +1669,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Project
         | crate::Own::Brief
         | crate::Own::Needs
+        | crate::Own::Waiting
         | crate::Own::Open
         | crate::Own::Rename
         | crate::Own::Close

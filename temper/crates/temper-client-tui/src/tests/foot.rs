@@ -1175,14 +1175,13 @@ fn rule_states() {
             tui.step(Told::Boxed);
             let mut part = foot::read(&root, &tui, &words, f::NOW);
             let read = part.rule.as_ref().unwrap();
-            assert_eq!(read.project, None);
+            let foot::RuleKind::Chat { task } = read.kind else { panic!("expected a chat rule") };
+            assert_eq!(task, Some(9));
             assert_eq!(read.place.as_ref(), b"box:40691");
-            assert_eq!(read.task, Some(9));
             assert_eq!(part.list.is_some(), list);
             part.rule = Some(foot::Rule {
-                project: None,
+                kind: foot::RuleKind::Chat { task: Some(TASK) },
                 title: TITLE.as_bytes().into(),
-                task: Some(TASK),
                 place: PLACE.into(),
             });
             let view = draw(part);
@@ -1751,6 +1750,7 @@ fn help_keys_follow_the_screen() {
             Some(escape),
             pane,
             calls,
+            calls.map(|_| "Ctrl-g shows what it waits on"),
             Some("Ctrl+C closes temper"),
         ];
         for line in expected.into_iter().flatten() {
@@ -1919,9 +1919,8 @@ fn the_foots_are_their_goldens() {
         part.columns = size.columns;
         if *kind == 2 {
             part.rule = Some(foot::Rule {
-                project: None,
+                kind: foot::RuleKind::Chat { task: Some(2) },
                 title: "What landed…".as_bytes().into(),
-                task: Some(2),
                 place: b"box".as_slice().into(),
             });
             part.list = foot::lists::question_list(question(Some(1), false), None, &words);
@@ -3088,8 +3087,8 @@ fn the_places_before_their_first_words_are_empty_chats() {
         let part = foot::read(&root, &tui, &f::words(), f::NOW);
         let rule = part.rule.unwrap();
         assert_eq!(rule.title.as_ref(), title.as_bytes());
-        assert_eq!(rule.project.as_deref(), Some(b"Demo".as_slice()));
-        assert_eq!(rule.task, None);
+        let foot::RuleKind::Start { project } = &rule.kind else { panic!("expected a start rule") };
+        assert_eq!(project.as_ref(), b"Demo");
         assert_eq!(rule.place, f::ADDRESS.authority());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());

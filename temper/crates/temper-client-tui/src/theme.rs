@@ -202,6 +202,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
             region(look::SECTIONS, Place::Body, Arrange::Lines, 1, None),
             region(look::POINT_INSET, Place::Body, Arrange::Lines, look::POINT_PAD, None),
             region(look::WORKING, Place::Bottom, Arrange::Lines, 0, None),
+            region(look::WAITS_ON, Place::Bottom, Arrange::Lines, 0, None),
             region(look::BOX, Place::Bottom, Arrange::Lines, 0, Some(Border { title: true, sides: false, ..border })),
             region(look::LIST, Place::Bottom, Arrange::Lines, 0, None),
             region(

@@ -62,7 +62,9 @@ holding words:
   - *Esc* puts it on the tab's first row, or on the row words beginning
     with "/" keep picked (*The object in focus*, below).
   - *Ctrl-g* does the same, the box empty or not: no editing key of
-    Emacs or of a shell's line takes it, nor did temper.
+    Emacs or of a shell's line takes it, nor did temper. On a chat and a
+    talk it means the same, into the chat's list of what it waits on,
+    and out of it again (`waiting.md`, 2).
   - *Left on an empty box* does the same, as Claude Code and Codex
     open their agent lists; with words in the box Left is the caret's,
     at their start too.

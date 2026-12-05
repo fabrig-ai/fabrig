@@ -71,6 +71,17 @@ pub fn watch(project: u32, limits: &Limits) -> Option<Watchable> {
     })
 }
 
+/// One-based position in the project's offer, or zero when absent.
+#[must_use]
+pub fn place(offered: &[w::WayRow], name: &[u8]) -> u32 {
+    for (index, row) in offered.iter().enumerate() {
+        if row.name.as_ref() == name {
+            return u32::try_from(index).expect("offered ways fit").checked_add(1).expect("offer position fits");
+        }
+    }
+    0
+}
+
 impl ProjectWays {
     pub(crate) fn new(project: u32, next: &mut u64, limits: Limits, out: &mut Queue<Request>) -> Self {
         let mut page = Self {

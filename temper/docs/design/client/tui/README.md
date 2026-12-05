@@ -13,6 +13,7 @@
 - `pages/keys.md`: the launchpad's keys: the box and the list as the focus's two places, the list's single keys, renaming a chat on its row and the keys screen.
 - `pages/projects.md`: another project, `/project` and its list.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/waiting.md`: what a chat waits on: the row above its box, the list Ctrl-g and `/waiting` open, and their facts.
 - `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
 - `pages/design-session.md`: an Ask temper chat's pane and its reply choices.

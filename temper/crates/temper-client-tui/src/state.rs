@@ -110,6 +110,7 @@ pub struct Tui {
     terminal_scheme: Option<Scheme>,
     theme_list: bool,
     talk_list: bool,
+    waiting_pick: Option<crate::WaitingPick>,
     proposals_aside: List<ObjectKey>,
 }
 /// The launchpad's seating, kept with its pick (client/tui/pages/launchpad.md, 7).
@@ -232,6 +233,9 @@ pub enum Told {
         number: u32,
         name: Box<[u8]>,
     },
+    Waiting {
+        pick: Option<crate::WaitingPick>,
+    },
     Unlend,
     Lent,
     Send,
@@ -269,7 +273,7 @@ pub enum Told {
     Size {
         columns: u16,
     },
-    /// The rows left after laying the window's top and bottom bands.
+    /// Room left by the top and bottom bands, before seating the chat's waiting list.
     Body {
         rows: u16,
     },
@@ -470,6 +474,7 @@ impl Tui {
             terminal_scheme: None,
             theme_list: false,
             talk_list: false,
+            waiting_pick: None,
             proposals_aside: List::uncapped(),
         }
     }
@@ -833,6 +838,10 @@ impl Tui {
         self.talk_list
     }
     #[must_use]
+    pub const fn waiting_pick(&self) -> Option<crate::WaitingPick> {
+        self.waiting_pick
+    }
+    #[must_use]
     pub fn proposal_aside(&self, object: &ObjectKey) -> bool {
         self.proposals_aside.as_slice().contains(object)
     }
@@ -842,7 +851,7 @@ impl Tui {
         self.theme_list = false;
         self.talk_list = false;
         self.not_opened = None;
-        changed
+        self.waiting_pick.take().is_some() || changed
     }
     fn box_line(&mut self, line: BoxLine) -> bool {
         match line {
@@ -1057,6 +1066,7 @@ impl Tui {
                 None => false,
             },
             Told::Lent => self.lending.take().is_some(),
+            Told::Waiting { pick } => core::mem::replace(&mut self.waiting_pick, pick) != pick,
             Told::TalkList { open } => {
                 let changed = self.talk_list != open;
                 self.talk_list = open;
