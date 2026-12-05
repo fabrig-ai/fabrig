@@ -2,7 +2,7 @@
 use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 
-fn messages(duties: &Duties) -> Vec<(ReplySlot, Message)> {
+pub(super) fn messages(duties: &Duties) -> Vec<(ReplySlot, Message)> {
     let mut messages = Vec::new();
     for request in &duties.asked {
         if let Request::Exchange { exchange, message, .. } = request {

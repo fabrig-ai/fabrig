@@ -69,6 +69,8 @@ pub const ADDED: Style = Style { owner: OWNER, token: 47 };
 pub const REMOVED: Style = Style { owner: OWNER, token: 48 };
 pub const LINK_LABEL: Style = Style { owner: OWNER, token: 49 };
 pub const QUOTE: Style = Style { owner: OWNER, token: 50 };
+pub const HUNK_RULE: Style = Style { owner: OWNER, token: 51 };
+pub const TURN_MARK: Style = Style { owner: OWNER, token: 52 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -124,6 +126,8 @@ pub const NAMES: Names<'static> = Names {
         b"tui-removed",
         b"tui-link",
         b"tui-quote",
+        b"tui-hunk-rule",
+        b"tui-turn-mark",
     ],
     regions: &[
         b"tui-top",

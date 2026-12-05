@@ -193,7 +193,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 look::PANE,
                 Place::Side { percent: crate::view::pane::SIDE_PERCENT },
                 Arrange::Lines,
-                1,
+                crate::view::pane::SIDE_PAD,
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
@@ -286,6 +286,8 @@ fn styles(palette: [(&str, Rgb); 10], back: Option<Rgb>) -> Box<[StyleLook]> {
             mark: Some(Mark { glyph: '▎', paint: fore(faint), gap: 1 }),
             ..style(look::QUOTE, Paint { italic: true, ..Paint::NONE })
         },
+        style(look::HUNK_RULE, fore(faint)),
+        style(look::TURN_MARK, fore(accent)),
         style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),
         style(job::OUTPUT_GAP, fore(dim)),
         style(job::OUTPUT_END, fore(dim)),

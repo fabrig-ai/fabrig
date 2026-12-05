@@ -394,10 +394,7 @@ impl Host {
                     }
                 }
             }
-            Report::Resize(size) => {
-                self.size = size;
-                self.tell(Told::Size { columns: size.columns });
-            }
+            Report::Resize(size) => self.resize(size),
             Report::Heard(event) => self.heard(event),
             Report::Kept { written } => self.tell(Told::Kept { written }),
             Report::Opened { opened } => match self.opens.pop() {
@@ -607,14 +604,13 @@ impl Host {
             self.tell(Told::Stage { stage: tui::BoxStage::Finding, at: self.env.wall });
             self.handed = true;
         }
-        self.size = start.size;
         self.background = start.background;
         self.terminal = start.scheme;
         self.boxed = start.boxed;
         if self.boxed {
             self.tell(Told::Boxed);
         }
-        self.tell(Told::Size { columns: start.size.columns });
+        self.resize(start.size);
         self.local = start.front || start.local;
         let files = OriginFiles {
             address: start.address,
@@ -803,6 +799,12 @@ impl Host {
 
     fn state(&self) -> &tui::Tui {
         self.state.as_ref().expect("started TUI")
+    }
+
+    fn resize(&mut self, size: Size) {
+        self.size = size;
+        // The view prices its fixed-width rows using the same ceiling as the frame.
+        self.tell(Told::Size { columns: size.columns.min(self.frame.most().columns) });
     }
 
     fn tell(&mut self, told: Told) {

@@ -87,7 +87,7 @@
   | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
   | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
-  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1) |
+  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1), or a chat in a copy's changes (`pages/copy.md`, 10) |
   | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
@@ -144,10 +144,17 @@
   | `tui-keyword` | keyword | | a code block's keywords (skein's `ui/highlight.md`, 2) |
   | `tui-string` | string | | a code block's strings |
   | `tui-comment` | dim, italic | | a code block's comments |
-  | `tui-added` | good | | a diff's added lines |
-  | `tui-removed` | alarm | | a diff's removed lines |
+  | `tui-added` | good | | a Markdown diff's added lines; in a copy's changes, a diff's added line with its "+", and a count of lines added, "+41" (`pages/copy.md`, 10) |
+  | `tui-removed` | alarm | | a Markdown diff's removed lines; in a copy's changes, a diff's removed line with its "−", and a count of lines removed, "−9" |
   | `tui-link` | accent, underlined | its description faint | a link's label; its address after it, faint |
   | `tui-quote` | italic | the mark `▎`, faint, with a gap of one | a quote's words, and the bar before each of its rows |
+  | `tui-hunk-rule` | faint | | in a copy's changes, the rule opening a diff's hunk, "─ PATH · line L ───" |
+  | `tui-turn-mark` | accent | | in a copy's changes, the "●" before a file the last turn changed |
+
+  The diff's green and red are the palette's good and alarm in both
+  themes. The copy's changes use the chat's Markdown diff colours (the
+  user's request of 2026-12-05). Each colour has its own token, so either
+  changes alone.
 - **Inline Markdown,** in both themes, the Markdown the agents write as
   Claude Code and Codex paint it (the user's request of 2026-12-04,
   agreed with its mock on 2026-12-05): the screen takes `tui-strong`

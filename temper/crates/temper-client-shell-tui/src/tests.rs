@@ -516,6 +516,23 @@ fn reports_keep_their_order() {
 }
 
 #[test]
+fn the_tui_layout_uses_the_frames_width_limit() {
+    const MOST_COLUMNS: u16 = temper_client_tui::HALVES - 1;
+    const NARROWER_COLUMNS: u16 = MOST_COLUMNS - 1;
+    let mut settings = settings();
+    settings.limits.most.columns = MOST_COLUMNS;
+    let mut host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
+    // The usual start reports a terminal one column wider than this frame can draw.
+    start(&mut host, None);
+    assert_eq!(host.state.as_ref().unwrap().columns(), MOST_COLUMNS);
+    for (columns, expected) in [(NARROWER_COLUMNS, NARROWER_COLUMNS), (temper_client_tui::HALVES, MOST_COLUMNS)] {
+        host.report(Report::Resize(Size { columns, rows: 24 }));
+        assert_eq!(host.state.as_ref().unwrap().columns(), expected);
+        assert_eq!(host.frame().size().columns, expected);
+    }
+}
+
+#[test]
 fn the_shipped_limits_are_valid() {
     let limits = limits::tui();
     assert!(limits::valid(&limits));
