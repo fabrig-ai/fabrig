@@ -96,7 +96,9 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
   `Looked`, the project's needs watch and the forge's approvals, its
   decided documents, which a walked need's reason reads
   (`../../pages/needs-you.md`, 1, *Why it reached you*), its composer
-  and picker, its chats, which start Ask temper's chat, and its goals;
+  and picker, and its chats, which start Ask temper's chat and give To
+  begin and `/chats` theirs; but not the browser's lists of the
+  project's goals, milestones and changes, which it draws nothing from;
   so its facts (`pages::home::facts`) count the project's needs, and
   the needs (`pages().needs().needs(inbox, approvals)`) and
   `shared::need_prompts` hold the project's alone, in Needs you's order.
@@ -151,12 +153,12 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     `answered(root, project)` holds at once where it held when the person
     left; and the TUI draws it in that report's frame (7, *Coming back*).
   - *Which:* the reads the launchpad draws or waits on: the start's
-    reads (*Drawn together at the start*, below) and the decided
-    documents a walked need's reason reads. Home's other reads, the
-    browser Home's lists of the project's chats, goals, milestones and
-    changes, which the launchpad draws nothing from, go on leaving and
-    come on return as any page's do, so that they take none of a chat's
-    room; nothing drawn waits on them.
+    reads (*Drawn together at the start*, below), the decided documents
+    a walked need's reason reads, and Home's chats, which To begin, Ask
+    temper and `/chats` draw on. The browser Home's lists of the
+    project's goals, milestones and changes, which the launchpad draws
+    nothing from, it never opens (above), so they take none of a chat's
+    room.
   - *Until:* they are left as the root goes to another project's Home,
     whose own open as at the start, or back to the start's address
     (`../host.md`, 1, *Its pages*). The other projects' statuses stand
@@ -180,9 +182,11 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     are at most the client's watches less the 7 it keeps for `me`, the
     accounts, the chat's own and its run's, and less the launchpad's 17:
     24, as before and as in the browser (`delegation::bound`). The kept reads
-    hold their watches, about eight (the project's status, its needs
-    watch, the two left-off watches, the roles' watch, the project's
-    document, decided, findings); a role's Now is a read, its handle
+    hold about ten watches (the project's status, its needs watch, the
+    two left-off watches, Home's chats, the roles' watch, the project's
+    document, decided, findings): the launchpad and the session hold 17
+    engine watches, `me`'s among them, and an idle chat beside them 19,
+    as the host's fixture counts them; a role's Now is a read, its handle
     given back at its answer, so the roles listed take none. The rest of
     the 17 is for the later reads that join them. A launchpad that would
     keep more than 17 is the user's to size, never a chat's room taken.

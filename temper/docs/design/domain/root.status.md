@@ -6,6 +6,8 @@
 
 
 
+- **Not yet:** 9, *The watches' rooms follow the streams*:
+  `WATCHES_PER_STREAM` is 31 [in flight: change 34131].
 - **Departs:** 9: the store's fill mark is jig's standard profile's, not small's,
   because standard's map budget is that mark and temper's boxes take standard: under
   small's mark, sign-ins would be refused once the map passed small's budget
