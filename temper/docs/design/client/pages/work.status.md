@@ -24,7 +24,4 @@
   checks it draws the same text each time [in flight: change 8592].
 - **Not yet:** 1, *Goals*, its reads: the goals' needs read answering without its value clears its `selection`, so a goal's "waiting on you" goes until the next [in flight: change 8572].
 
-- **Not yet:** 1, *A line in flight*: way and recipe tags resolve to reserved
-  or catalogue classes, and the six places still use the former palette
-  [in flight: change 35002].
 

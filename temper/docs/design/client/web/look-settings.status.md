@@ -2,13 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [look-settings.md](look-settings.md).
 
-- **Not yet:** 1, *Choosing ways*: the How work runs column is still capped
-  at the common Settings width, names can wrap, and quiet actions repeat
-  their visible names [in flight: change 35005].
 
-- **Not yet:** 1, *The ways rail* and *The run*: margin and stop words still
-  use the former positions, the authority line runs to the edge, the scene
-  stays at one height and the lit mark glows [in flight: change 35007].
 
 - **Not yet:** *An account's row*, *Usage*: the `usage-model-week`
   request's rendered comparison is the check after landing's, in
