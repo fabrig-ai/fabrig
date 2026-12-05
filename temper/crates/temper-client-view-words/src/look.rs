@@ -1981,6 +1981,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-way-6",
         b"temper-flight-way-other",
         b"temper-flight-recipe",
+        b"temper-tell-foot",
     ],
     regions: &[b"temper-link"],
 };
@@ -2530,7 +2531,7 @@ pub const STATUS_STAR: Style = Style { owner: owner(), token: 768 };
 pub const STATUS_WORKING: Style = Style { owner: owner(), token: 769 };
 pub const DOC_ACTS: Style = Style { owner: owner(), token: 770 };
 pub const DOC_WRITE_UP: Style = Style { owner: owner(), token: 771 };
-/// Tell temper (client/pages/needs-you.md, 1).
+/// Tell temper (temper/docs/design/client/pages/needs-you-tell.md, 1).
 pub const TELL: Style = Style { owner: owner(), token: 772 };
 pub const TELL_PAGE: Style = Style { owner: owner(), token: 773 };
 pub const TELL_TOP: Style = Style { owner: owner(), token: 774 };
@@ -2541,6 +2542,7 @@ pub const TELL_META: Style = Style { owner: owner(), token: 778 };
 pub const TELL_ACTS: Style = Style { owner: owner(), token: 779 };
 pub const TELL_LINK: Style = Style { owner: owner(), token: 780 };
 pub const TELL_CONTEXT: Style = Style { owner: owner(), token: 781 };
+pub const TELL_FOOT: Style = Style { owner: owner(), token: 1170 };
 
 /// A finding list on Home.
 pub const FINDING_ROWS: Style = Style { owner: owner(), token: 487 };

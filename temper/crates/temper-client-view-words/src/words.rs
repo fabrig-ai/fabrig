@@ -178,6 +178,9 @@ pub enum Word {
     TellField,
     TellAbout,
     TellAboutPage,
+    TellRegionArea,
+    TellRegionTriager,
+    TellRegionOwners,
     TellArea,
     TellYourArea,
     TellTriager,
@@ -2699,7 +2702,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-const PHRASES: u32 = 3272;
+const PHRASES: u32 = 3275;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2739,10 +2742,10 @@ const PHRASES: u32 = 3272;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6093;
+const SEGMENTS: u32 = 6108;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75662;
-const ALL: [Word; 2508] = [
+const ENGLISH_BYTES: u32 = 75725;
+const ALL: [Word; 2511] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -2873,6 +2876,9 @@ const ALL: [Word; 2508] = [
     Word::TellField,
     Word::TellAbout,
     Word::TellAboutPage,
+    Word::TellRegionArea,
+    Word::TellRegionTriager,
+    Word::TellRegionOwners,
     Word::TellArea,
     Word::TellYourArea,
     Word::TellTriager,
@@ -7661,6 +7667,9 @@ impl Word {
             Self::TellField => 8104,
             Self::TellAbout => 8105,
             Self::TellAboutPage => 8106,
+            Self::TellRegionArea => 8125,
+            Self::TellRegionTriager => 8126,
+            Self::TellRegionOwners => 8127,
             Self::TellArea => 8107,
             Self::TellYourArea => 8108,
             Self::TellTriager => 8109,
@@ -9303,6 +9312,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TellField => (&[b"What you saw"], &[]),
         Word::TellAbout => (&[b"About ", b""], &[Name]),
         Word::TellAboutPage => (&[b"About ", b" \xc2\xb7 the page you were on, ", b""], &[Name, Name]),
+        Word::TellRegionArea => (&[b"", b" \xc2\xb7 goes to ", b"'s owner"], &[Name, Name]),
+        Word::TellRegionTriager => (&[b"", b" \xc2\xb7 goes to ", b"'s triager"], &[Name, Name]),
+        Word::TellRegionOwners => (&[b"", b" \xc2\xb7 goes to ", b"'s owners"], &[Name, Name]),
         Word::TellArea => (&[b"Goes to ", b", ", b"'s owner"], &[Name, Name]),
         Word::TellYourArea => (&[b"Goes to you, as ", b"'s owner"], &[Name]),
         Word::TellTriager => (&[b"Goes to ", b", ", b"'s triager"], &[Name, Name]),
