@@ -637,7 +637,7 @@ pub fn checks_paced(ci: Option<&Ci>, ci_ms: u32) -> api::Checks {
         },
     }
 }
-/// Bounded store for sixteen repositories, with small mutable QA histories.
+/// Bounded store for sixteen repositories and their QA histories.
 #[must_use]
 pub fn limits() -> domain::Config {
     domain::Config {
@@ -651,13 +651,13 @@ pub fn limits() -> domain::Config {
             users: 32,
             bypassing_users: 8,
             labels: 8,
-            items: 32,
+            items: 64,
             comments: 8,
             dependencies: 8,
             reviews: 8,
-            branches: 32,
-            commits: 128,
-            files: 16,
+            branches: 64,
+            commits: 256,
+            files: 64,
             statuses: 32,
             contexts: 8,
             pages: 8,
@@ -700,10 +700,10 @@ pub fn limits() -> domain::Config {
     }
 }
 
-/// The git route's wire bounds, shared by the peer and its process client.
+/// The Git route's wire bounds, shared by the Forgejo peer and both clients.
 #[must_use]
 pub fn git_limits() -> skein_fake_forge_forgejo::Limits {
-    crate::wire::forge_limits()
+    crate::wire::forge_limits(crate::limits::FORGE_BODY)
 }
 
 /// Constructs the checked document's peer without io (protocol/setup/playground.md).

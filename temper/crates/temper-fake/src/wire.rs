@@ -5,7 +5,7 @@ use skein_fake_forge_forgejo as forgejo;
 use skein_fake_llm_protocol::{documents, provider};
 use skein_llm::Credential;
 
-pub(crate) fn forge_limits() -> forgejo::Limits {
+pub(crate) fn forge_limits(body: u32) -> forgejo::Limits {
     forgejo::Limits {
         calls: l::CONNECTIONS,
         connections: l::CONNECTIONS,
@@ -13,7 +13,7 @@ pub(crate) fn forge_limits() -> forgejo::Limits {
         http: skein_http::server::Limits {
             head: l::HEAD,
             headers: l::HEADERS,
-            body: u64::from(l::FORGE_BODY),
+            body: u64::from(body),
             read: l::READ,
             response: l::HEAD,
             send: l::SEND,
@@ -21,14 +21,14 @@ pub(crate) fn forge_limits() -> forgejo::Limits {
         documents: skein_forge::forgejo::limits::Limits {
             json: skein_json::tokenizer::Limits {
                 chunk: l::READ,
-                string: l::FORGE_BODY,
+                string: body,
                 number: l::JSON_NUMBER,
                 depth: l::JSON_DEPTH,
-                length: l::FORGE_BODY,
+                length: body,
             },
-            writer: skein_json::writer::Limits { depth: l::JSON_DEPTH, length: l::FORGE_BODY },
+            writer: skein_json::writer::Limits { depth: l::JSON_DEPTH, length: body },
             string_bytes: l::FORGE_STRING_BYTES,
-            body_bytes: l::FORGE_BODY,
+            body_bytes: body,
             inner: l::FORGE_INNER,
             target_bytes: l::PATH_BYTES,
         },
