@@ -15,7 +15,7 @@
 
 
 
-─────────────────────────────────── Hello / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯
 ────────────────────────────────────────────────────────────────────────────────
 Answer csv-export's question with "Comma"?
@@ -40,21 +40,20 @@ abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 ................................................................................
 ................................................................................
 ................................................................................
-ffffffffffffffffffffffffffffffffffffgggggfffggggggggggggcccccccccccccccccccccfff
+ffffffffffffffffffffffffffffffffffffffffffffggggggggggggcccccccccccccccccccccfff
 ee..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 gggggggggggggggggggggggggggggggggggggggggg......................................
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 gggggggggggggggggggggggggggggg..................................................
 gggggggggggggggggggggggggggggg..................................................
 --
-a: fore #9A9388 back #2D2C2A
+a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #9A9388
 d: fore #9A9388 bold
 e: fore #B1B9F9
 f: fore #6A655C
 g: bold
-h: fore #B1B9F9 back #2D2C2A bold
-i: back #2D2C2A bold
+h: back #2D2C2A bold
 cursor 18 2

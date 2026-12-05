@@ -68,10 +68,6 @@ impl Foot {
     pub(super) fn tick(&self) -> Option<Wall> {
         if self.projects_open() { [self.tick, self.project_tick].into_iter().flatten().min() } else { self.tick }
     }
-
-    pub(super) fn escape_pauses(&self) -> bool {
-        self.pause && self.list.is_none() && self.reply.is_empty()
-    }
 }
 #[derive(Debug)]
 pub(crate) enum Calls {
@@ -81,7 +77,8 @@ pub(crate) enum Calls {
 }
 #[derive(Debug)]
 pub(crate) struct Rule {
-    pub project: Box<[u8]>,
+    // Only the /ask and /tell places before their first words name a project here.
+    pub project: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub task: Option<u64>,
     pub place: Box<[u8]>,
@@ -265,7 +262,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     };
     let rule = if let Some((title, _placeholder)) = place_words {
         Some(Rule {
-            project: project_name.clone().unwrap_or_default(),
+            project: Some(project_name.clone().unwrap_or_default()),
             title: words.say(title, &[]),
             task: None,
             place: crate::place(tui.address(), tui.front() || tui.boxed()),
@@ -274,27 +271,16 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         None
     } else {
         match (chat, task) {
-            (Some(chat), Some(task)) => {
-                let mut project = Box::default();
-                if let Some(me) = root.pages().me(root.client()) {
-                    for item in &me.projects {
-                        if item.project == task.project {
-                            project = copy_of(item.name.bytes());
-                            break;
-                        }
-                    }
-                }
-                Some(Rule {
-                    project,
-                    title: if task_refusal.is_some() {
-                        words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
-                    } else {
-                        conversation::cut(&shared::chat_heading(&task.chip), words)
-                    },
-                    task: if task_refusal.is_some() { None } else { Some(chat.task) },
-                    place: crate::place(tui.address(), tui.front() || tui.boxed()),
-                })
-            }
+            (Some(chat), Some(task)) => Some(Rule {
+                project: None,
+                title: if task_refusal.is_some() {
+                    words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
+                } else {
+                    conversation::cut(&shared::chat_heading(&task.chip), words)
+                },
+                task: if task_refusal.is_some() { None } else { Some(chat.task) },
+                place: crate::place(tui.address(), tui.front() || tui.boxed()),
+            }),
             (Some(_), None) | (None, Some(_) | None) => None,
         }
     };
@@ -472,21 +458,21 @@ fn rule(b: &mut Builder, part: &Foot, words: &Words) {
         Some(task) => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
         None => Box::default(),
     };
-    let between = words.say(Word::Between, &[]);
     let on = words.say(Word::On, &[]);
-    let title_width = width(&rule.title).saturating_add(width(&number)).saturating_add(6);
-    let project_width = title_width.saturating_add(width(&rule.project)).saturating_add(width(&between));
-    let full_width = project_width.saturating_add(width(&on)).saturating_add(width(&rule.place));
-    let place = part.columns == 0 || full_width <= u32::from(part.columns);
-    let project = part.columns == 0 || project_width <= u32::from(part.columns);
+    let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
+    let mut title_width = width(&rule.title).saturating_add(width(&number)).saturating_add(6);
     b.open(Role::Heading { level: 1 });
-    if project {
-        rule_part(b, &rule.project, look::NAME);
-        rule_part(b, &between, look::FAINT);
+    if let Some(project) = &rule.project {
+        let between = words.say(Word::Between, &[]);
+        title_width = title_width.saturating_add(width(project)).saturating_add(width(&between));
+        if title_width <= room {
+            rule_part(b, project, look::NAME);
+            rule_part(b, &between, look::FAINT);
+        }
     }
     rule_part(b, &rule.title, look::NAME);
     rule_part(b, &number, look::HINT);
-    if place {
+    if title_width.saturating_add(width(&on)).saturating_add(width(&rule.place)) <= room {
         rule_part(b, &on, look::HINT);
         rule_part(b, &rule.place, look::ADDRESS);
     }
@@ -572,10 +558,16 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
             let (state, key) = match mode {
                 chat::document::Mode::Chat => (Word::PaneFolded, Word::PaneOpens),
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
-                chat::document::Mode::Draft => (Word::PaneAll, Word::PaneFolds),
+                chat::document::Mode::Draft => (Word::PaneAll, Word::PaneEitherFolds),
+            };
+            let key = words.say(key, &[]);
+            let keys = if mode == chat::document::Mode::Split {
+                concat(&[&key, &separator, &words.say(Word::PaneEscFolds, &[])])
+            } else {
+                key
             };
             right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
-            right.push((words.say(key, &[]), look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
+            right.push((keys, look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
         }
         if let Some(session) = &part.talk_session {
             right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");

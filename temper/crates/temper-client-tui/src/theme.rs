@@ -98,6 +98,15 @@ pub const fn band(background: Rgb) -> Rgb {
     }
 }
 
+/// The neutral band when the terminal did not answer its background.
+#[must_use]
+pub const fn neutral_band(scheme: Scheme) -> Rgb {
+    match scheme {
+        Scheme::Dark => rgb(0x3a, 0x3a, 0x3a),
+        Scheme::Light => rgb(0xee, 0xee, 0xee),
+    }
+}
+
 /// The named palette shared by the terminal and its journey pages (temper/docs/design/client/tui/journeys.md, 6.4).
 #[must_use]
 pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 11] {
@@ -146,20 +155,21 @@ fn style(style: skein_ui::Style, paint: Paint) -> StyleLook {
         active_name: None,
         focused_value: None,
         spaced: false,
+        pinned: false,
     }
 }
 fn region(region: skein_ui::Region, place: Place, arrange: Arrange, pad: u16, border: Option<Border>) -> RegionLook {
     RegionLook { region, place, arrange, pad, border, paint: Paint::NONE }
 }
 #[must_use]
-#[expect(clippy::manual_map, reason = "step code spells out the optional background")]
 pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
     let palette = palette(scheme);
     let [_, _, _, (_, faint), (_, accent), ..] = palette;
     let back = match background {
-        Some(background) => Some(band(background)),
-        None => None,
+        Some(background) => band(background),
+        None => neutral_band(scheme),
     };
+    let band_paint = Paint { back: Some(back), ..Paint::NONE };
     let border =
         Border {
             corners: ['╭', '╮', '╰', '╯'], across: '─', down: '│', paint: fore(faint), title: true, sides: true
@@ -168,7 +178,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
         base: Paint::NONE,
         focus: fore(accent),
         placeholder: fore(faint),
-        active: Paint { back, ..Paint::NONE },
+        active: band_paint,
         heading: Paint { bold: true, ..Paint::NONE },
         strong: Some(look::STRONG),
         emphasis: Some(look::EMPHASIS),
@@ -202,13 +212,13 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
-        styles: styles(scheme, &palette, back),
+        styles: styles(scheme, &palette, band_paint),
         glyphs: Glyphs { focus: '❯', mask: '•' },
     }
 }
 
-fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
-    let common = common_styles(palette, back);
+fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], band_paint: Paint) -> Box<[StyleLook]> {
+    let common = common_styles(palette, band_paint);
     let markdown = markdown_styles(palette);
     let copy = copy_styles(palette);
     let launchpad = launchpad_styles(palette);
@@ -228,7 +238,7 @@ fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box
     styles.into_boxed()
 }
 
-fn common_styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> [StyleLook; 42] {
+fn common_styles(palette: &[(&str, Rgb); 11], band_paint: Paint) -> [StyleLook; 42] {
     let &[_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm), ..] = palette;
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
@@ -248,9 +258,10 @@ fn common_styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> [StyleLook; 
         style(look::HEAD, bold),
         style(look::SIGNAL, fore(accent)),
         StyleLook {
-            band: back.is_some(),
-            mark: Some(Mark { glyph: '❯', paint: fore(if back.is_some() { dim } else { accent }), gap: 1 }),
-            ..style(look::SAID, if back.is_some() { Paint { back, ..Paint::NONE } } else { fore(dim) })
+            band: true,
+            pinned: true,
+            mark: Some(Mark { glyph: '❯', paint: Paint { bold: true, ..fore(accent) }, gap: 1 }),
+            ..style(look::SAID, band_paint)
         },
         StyleLook { mark: star, ..style(look::AGENT, Paint::NONE) },
         StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(dim), gap: 1 }), ..style(look::RUN, fore(dim)) },
@@ -287,9 +298,9 @@ fn common_styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> [StyleLook; 
         },
         StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE, gap: 1 }), ..style(look::ROWS, Paint::NONE) },
         StyleLook {
-            band: back.is_some(),
+            band: true,
             mark: Some(Mark { glyph: '❯', paint: fore(accent), gap: 1 }),
-            ..style(look::PICKED, Paint { back, ..fore(accent) })
+            ..style(look::PICKED, Paint { fore: Some(accent), ..band_paint })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },
     ]

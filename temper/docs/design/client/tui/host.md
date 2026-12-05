@@ -83,7 +83,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   the engine's link file read for the duty `local`, its bytes or none;
   `Due`, the root's
   deadline reached; `Key`, one key as skein's decoder made it (skein's
-  `ui/screen.md`, 6.1); `Resize`, the window's new size; `Heard`, one of
+  `ui/keys.md`, 1); `Resize`, the window's new size; `Heard`, one of
   the transport's or the small store's events, as the native shell gives
   them; `Kept`, the credential's write ended, written or not; `Opened`,
   the browser's opener ended, done or not (`../sign-in.md`, 1.1);
@@ -132,13 +132,13 @@ The TUI's host and seam are split from [the TUI](README.md).
   elsewhere, a sign-in ended, a held credential the engine does not
   know), is a duty to erase it. A sign-in kept by the engine leaves the
   credential as it was, and writes nothing (`../sign-in.md`, section 1).
-- **A key** goes through skein's key reader (skein's `ui/screen.md`,
-  6.2) on the tree and the focus the last frame laid, so that a key
+- **A key** goes through skein's key reader (skein's `ui/keys.md`,
+  2) on the tree and the focus the last frame laid, so that a key
   acts on what the person saw: an act on a node becomes the TUI's event
   through its view, if the view names one (`pages/README.md`); the focus moved draws
   again; Ctrl+C closes. Some keys go first to the view, each read as
-  the key skein's `alias` says it stands for (skein's `ui/screen.md`,
-  6.2, *Emacs's keys*), and skein's key reader is not asked for one
+  the key skein's `alias` says it stands for (skein's `ui/keys.md`,
+  2, *Emacs's keys*), and skein's key reader is not asked for one
   that makes an event there: Ctrl-o, the pane's
   (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
   every call's, on a chat or a talk (`temper_client_tui::calls_key`,
@@ -154,7 +154,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   sign-in screen a paste, cut to the link's 512 bytes (`pages/sign-in.md`,
   1, *The paste*). The host keeps the key
   reader's last deletion beside its focus for its run (skein's
-  `ui/screen.md`, 6.2, *The last deletion*). Any other key goes to the
+  `ui/keys.md`, 2, *The last deletion*). Any other key goes to the
   key reader. Escape, which no node of the TUI's names, makes the event
   the view says (`temper_client_tui::escape`): while it draws a list,
   `Dismiss` on a command's list, `Aside` on the chat's question or a

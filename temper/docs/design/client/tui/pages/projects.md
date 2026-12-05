@@ -32,7 +32,7 @@ its words "Open another project". It takes words, as `/talk` does.
   their places, disabled and faint, as the commands' list keeps them.
   While it stands the box keeps the focus: Up and Down move the active
   project among those that match, Tab completes its name (skein's
-  `ui/screen.md`, 6.2), Enter takes it, Esc closes the list and clears
+  `ui/keys.md`, 2), Enter takes it, Esc closes the list and clears
   the words, and words that no longer begin with "/project " close it.
   Pressed, "/project " is left in the box, where `/talk` pressed clears
   it: the list stands under it, so the name never reads as doing

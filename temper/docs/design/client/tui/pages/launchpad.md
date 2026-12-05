@@ -653,8 +653,8 @@ no bare letter starts the walk. On a chat a chat's question is its own.
   answered in its chat or on the web.
   - *Drawn:* the row with the focus carries `tui-picked`: the focus's
     mark `❯` in its list mark's place, a need's own mark kept after it,
-    its title and time in the accent, across the band where the theme
-    has one (`../theme.md`), its state and a need's mark in their own
+    its title and time in the accent, across the band (`../theme.md`, 2,
+    *The band*), its state and a need's mark in their own
     paints. The box keeps its words, never cleared, drawn
     without the focus: no caret, its words dim (`tui-hint`). The quiet
     line's right half says the row's keys (`keys.md`, 5), the tab row

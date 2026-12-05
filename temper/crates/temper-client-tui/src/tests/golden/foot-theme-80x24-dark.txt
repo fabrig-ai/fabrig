@@ -44,7 +44,7 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 gg..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 cccccccccccccccccccccccccccccccccc..............................................
-hhhhhhhhhhgggggggggggggggggggggggggggggggccccccccccccccccccccccccccccccccccccccc
+hhhhhhhhhhiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiijjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 cccccccccc......................................................................
 cccccccccc......................................................................
 --
@@ -55,5 +55,7 @@ d: fore #8E2CF8
 e: fore #9A9388
 f: fore #6A655C
 g: fore #B1B9F9
-h: fore #B1B9F9 bold
+h: fore #B1B9F9 back #3A3A3A bold
+i: fore #B1B9F9 back #3A3A3A
+j: back #3A3A3A bold
 cursor 18 2

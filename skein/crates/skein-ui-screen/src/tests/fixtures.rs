@@ -159,6 +159,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: SAID,
@@ -172,6 +173,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: RUN,
@@ -185,6 +187,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: OPTION,
@@ -198,6 +201,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: SPACED,
@@ -211,6 +215,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: true,
+                pinned: false,
             },
             StyleLook {
                 style: NO_LABEL,
@@ -224,6 +229,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: LABEL,
@@ -237,6 +243,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: RED,
@@ -250,6 +257,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: BLUE,
@@ -263,6 +271,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: END,
@@ -276,6 +285,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
             StyleLook {
                 style: BAND,
@@ -289,6 +299,7 @@ pub fn theme() -> Theme {
                 active_name: None,
                 focused_value: None,
                 spaced: false,
+                pinned: false,
             },
         ]),
         glyphs: Glyphs { focus: '>', mask: '●' },
@@ -319,6 +330,7 @@ pub fn markdown_theme() -> Theme {
         active_name: None,
         focused_value: None,
         spaced: false,
+        pinned: false,
     };
     let mut theme = theme();
     theme.code = Some(CODE);
@@ -992,6 +1004,63 @@ pub fn following(entries: u32, request: Option<u64>, continues: bool, body_focus
     b.close();
     b.close();
     finish(b)
+}
+
+pub const PROMPTS: [&[u8]; 2] = [b"one two three four", b"five six seven"];
+
+pub fn pinned_log([first, second]: [&[u8]; 2], request: Option<u64>, side: bool) -> Tree {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Log);
+    if let Some(request) = request {
+        b.end_request(request);
+    }
+    leaf(&mut b, Role::Paragraph, b"Before");
+    b.open(Role::List);
+    said(&mut b, first);
+    for plain in [b"a", b"b"] {
+        leaf(&mut b, Role::Item, plain);
+    }
+    said(&mut b, second);
+    for plain in [b"c", b"d", b"e", b"f"] {
+        leaf(&mut b, Role::Item, plain);
+    }
+    b.close();
+    b.close();
+    if side {
+        b.open(Role::Region);
+        b.region(SIDE);
+        for words in [b"Side one", b"Side two", b"Side end"] {
+            b.open(Role::Paragraph);
+            b.style(SAID);
+            b.text(Run::Plain, words);
+            b.close();
+        }
+        b.close();
+    }
+    b.close();
+    finish(b)
+}
+
+fn said(b: &mut Builder, words: &[u8]) {
+    b.open(Role::Item);
+    b.style(SAID);
+    // As in the conversation tree, separate paragraphs need no newline run.
+    let mut start = 0;
+    for (at, byte) in words.iter().enumerate() {
+        if *byte == b'\n' {
+            said_line(b, words.get(start..at).expect("paragraph range"));
+            start = at.saturating_add(1);
+        }
+    }
+    said_line(b, words.get(start..).expect("last paragraph"));
+    b.close();
+}
+
+fn said_line(b: &mut Builder, words: &[u8]) {
+    b.open(Role::Paragraph);
+    leaf(b, Role::Text, words);
+    b.close();
 }
 
 pub fn options(disabled_second: bool, omit_second: bool, descriptions: bool) -> Tree {

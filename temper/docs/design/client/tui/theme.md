@@ -14,16 +14,16 @@
   `ui/screen.md`, sections 3 and 7), so that the terminal's ground and
   body text show through and the TUI paints only its accents, as Claude
   Code does. No region names a background, and one paint does: the band
-  under the person's words and a list's active item, where the terminal
-  answered its background (*The band*, below). The palette:
+  under the person's words, a list's active item and the launchpad's
+  picked row, on every terminal (*The band*, below). The palette:
 
   | Colour | Dark | Light | What it paints |
   |---|---|---|---|
   | bg | `#191816` | `#fffefd` | nothing on a terminal: the stand-in for its default background on a journey's page (`journeys.md`, 6.4) |
   | ink | `#e8e3da` | `#34312c` | nothing on a terminal: the stand-in for its default text there |
   | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the working row's words, an option's words, the notes |
-  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / " |
-  | accent | `#b1b9f9` | `#b8664e` | the title, the focus and the picked row, "✦", what needs the person, the mark before the person's words with no band |
+  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separator " · " |
+  | accent | `#b1b9f9` | `#b8664e` | the title, the focus and the picked row, "✦", what needs the person, the mark before the person's words |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
   | alarm | `#f28b82` | `#b8664e` | "Offline", "Signed out", "Out of date", "Refused", a refusal, a failed run |
   | amber | `#e8a557` | `#94560a` | a need for money's "$" on the launchpad |
@@ -38,7 +38,7 @@
 
   The terminal's `--line` is left out: a border's glyphs in it would
   barely show, and so is its `--sel`: the band is the terminal's own
-  ground, moved (below). Beside the palette, the mark's three brand
+  ground, moved, or the theme's neutral band (below). Beside the palette, the mark's three brand
   colours, the same in both themes: cyan `#00C4FE`, blue `#1B76FD` and
   violet `#8E2CF8` (`pages/README.md`, 3).
 - **The dark theme's accent and alarm,** the user's request of
@@ -48,8 +48,9 @@
   selected item in; the alarm, a warm red lighter than `#e08a68`, keeps
   what is wrong apart from the focus. Each reads at a contrast of at
   least 4.5:1, WCAG 2's ratio `(L1 + 0.05) / (L2 + 0.05)` of the two
-  colours' relative luminances, against the dark `bg` and against its
-  band, `theme::band` of it (section 2, *The band*). The light theme,
+  colours' relative luminances, against the dark `bg`, against its
+  band, `theme::band` of it, and against the dark neutral band
+  (section 2, *The band*): the accent 6.0 and the alarm 4.8 there. The light theme,
   which drew no complaint, keeps `#b8664e` for both, as the browser
   does: two names, one colour.
 - **The code colours,** the user's request of 2026-12-04, as Claude
@@ -60,15 +61,16 @@
   good and alarm, so that code reads as neither the focus, "Live" nor
   what is wrong. A comment takes the dim colour, a diff's lines good and
   alarm. Each of the three reads at least 4.5:1, as the dark accent
-  does, against its theme's `bg` and its band, in both themes, the
-  light ones darker for it.
+  does, against its theme's `bg`, its band and its neutral band, in
+  both themes, the light ones darker for it: on the neutral band, dark
+  6.1, 5.4 and 6.6, light 5.0, 4.8 and 5.0.
 - **The amber,** the user's request of 2026-12-05, which marks each
   kind of need in a colour of its own on the launchpad (`pages/launchpad.md`,
   5): a warm amber for money, a hue apart from the accent, good and
   alarm, which the other kinds take, and from the code colours, so that
   "$" reads as none of them. It reads at least 4.5:1 against its
-  theme's `bg` and its band, as the code colours do: dark 8.4 and 6.6,
-  light 5.8 and 4.9.
+  theme's `bg`, its band and its neutral band, as the code colours do:
+  dark 8.4, 6.6 and 5.4, light 5.8, 4.9 and 5.0.
 - **The tab row and the states,** the same request: each new paint of
   the launchpad's is a token of its own (section 2, *Its tokens*), so
   that each changes alone, though most take a colour another token
@@ -96,22 +98,49 @@
 
 ## 2. Palette bands, regions and tokens
 
-- **The band,** `temper_client_tui::theme(scheme, background)`'s, from
-  the user's request of 2026-11-08, since a fixed colour reads as black
-  on a dark terminal whose ground is not the palette's:
+- **The band,** `temper_client_tui::theme(scheme, background)`'s, on
+  every terminal (the user's request of 2026-12-05, so that the person's
+  words stand out as Claude Code and Codex draw a prompt, on a
+  background across the row): one paint, meaning one thing everywhere,
+  under the person's words, a list's active item and the launchpad's
+  picked row.
   - *where the terminal answered its background* at start (OSC 11,
     `Start.background`, `host.md`, 1), that background moved one step toward the
     ink: each of its red, green and blue moved by 20
     (`theme::BAND_STEP`), saturating, toward 255 on a dark ground and
     toward 0 on a light one, the ground's lightness read as the scheme's
     is (`Scheme::of_background`), whatever the theme drawn, so that an
-    equal step in lightness keeps the ground's hue. The person's words
-    lie on it in the terminal's own text colour, after a dim "❯"; a
-    list's active item lies on it under the focus's mark and paint.
-  - *where it didn't,* there is no band: the person's words are in the
-    dim colour after an accent "❯", as Claude Code draws its prompts,
-    and a list's active item, or the launchpad's selected chat, shows by
-    its mark and the accent alone.
+    equal step in lightness keeps the ground's hue.
+  - *where it didn't* (emacs vterm never answers, section 4), the
+    theme's neutral band, `theme::neutral_band(scheme)`: a grey with no
+    hue, `#3a3a3a` in the dark theme and `#eeeeee` in the light one,
+    xterm's 256-colour greys 237 and 255, so that a terminal of 256
+    colours draws it exactly. The light one lies toward 0 from every
+    light ground, as the answered band does there.
+  - *Why a neutral grey,* not the palette's `bg` moved one step: that
+    is `#2d2c2a`, within 3 of each channel of the browser's `--sel`
+    (`#2a2825`), the fixed colour of the user's concern of 2026-11-08
+    that made the band conditional, since it reads as black on a dark
+    terminal whose ground is not the palette's. `#3a3a3a` lies above
+    the common dark grounds, from black through `#282c34` and
+    `#2e3440` (a band reads lighter than its ground there), and leaves
+    the accent, alarm, amber and code colours at 4.5:1 or more on it
+    (section 1); a ground lighter still, `#3f3f3f`, draws it a shade
+    darker, never black. The light theme's is neutral for the same
+    reasons, and keeps its code colours and amber at 4.5:1 or more.
+  - *On it,* the person's words in the terminal's own text colour, the
+    full ink, after "❯" in the accent and bold (`tui-said`); the band
+    covers their rows alone, across the row (the conversation's width,
+    at half the conversation's half), no band row above or below them
+    (the user's pick of 2026-12-05: "it saves some space, and it
+    basically keeps the current layout"). A list's active item lies on
+    it under the focus's mark and paint, and the launchpad's picked row
+    under its own (`tui-picked`).
+  - *The theme drawn and the terminal's own:* where no answer came, a
+    theme drawn against the terminal's scheme (Dark taken on a light
+    terminal) lays the terminal's own dark ink on the dark neutral band,
+    as every other part of the TUI reads wrong there; `/theme` takes the
+    terminal's (`pages/README.md`, 2, *`/theme`*).
 - **Its regions,** placed by name (skein's `ui/screen.md`, 5.2):
 
   | Region | Place | Arranged | Border | Padding | Holds |
@@ -142,13 +171,13 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | alarm | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
-  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
+  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
   | `tui-headline` | bold | | Brief's headline on the launchpad (`pages/launchpad.md`, 3) |
@@ -157,7 +186,7 @@
   | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
   | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
-  | `tui-said` | with a band, the band; else dim | a band where the theme has one; the mark `❯`, dim with a band, else accent | the person's words |
+  | `tui-said` | the band | a band; the mark `❯`, accent, bold; pinned (skein's `ui/screen.md`, 3), so that the last prompt above the window holds the conversation's top row (`pages/chat.md`, 1, *The prompt pinned*) | the person's words |
   | `tui-agent` | none | the mark `✦`, accent | the agent's texts, a delegate's words, a card |
   | `tui-run` | dim | the mark `▸`, dim | a run's line and its call under way; a shown call and its result |
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
@@ -173,7 +202,7 @@
   | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, its points with their byline, and its work (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
   | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
   | `tui-rows` | none | the mark " ", a space | the rows of the launchpad's open tab |
-  | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |
+  | `tui-picked` | accent, over the band | a band; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |
   | `tui-tab` | dim | | a tab's name and count on the launchpad's tab row, but the open tab's (`pages/launchpad.md`, 1, *The tab row*) |
   | `tui-tab-open` | accent, bold | | the open tab's name and count, and the rule `─` under them |
   | `tui-tab-count` | accent | | Needs you's count on the tab row, open or not |
@@ -222,10 +251,9 @@
   conversation and the document pane alike (skein's `ui/screen.md`, 3
   and 5.3). A terminal that ignores italic or underline shows the words
   plain, with no added marks.
-  - *A bar, not a band:* a block stands behind its bar whether or not
-    the theme has a band (*The band*), since the band is the person's
-    words' and a list's active item's, and a block on it would read as
-    the person's.
+  - *A bar, not a band:* a block stands behind its bar, never on the
+    band (*The band*), since the band is the person's words' and a
+    list's active item's, and a block on it would read as the person's.
 - **Its headings,** the user's request of 2026-12-02: the theme's
   heading paint (skein's `ui/screen.md`, 3) is bold, with no colour, in
   both themes and at every level, and the screen lays a heading as its
@@ -252,8 +280,8 @@
   accent lies on its "❯" alone (the user's request of 2026-11-09); the
   sign-in's link field keeps the focus's paint. The active choice of a list is shown as
   skein lays it (`skein/docs/design/ui/screen.md`, 5.3): the focus's mark and paint over
-  the active paint, the theme's band across the list, or none where it
-  has no band (*The band*). Command names use
+  the active paint, the theme's band across the list (*The band*).
+  Command names use
   `active_name: Some(Paint::NONE)` (skein's `ui/screen.md`, 3), so the
   active command name is plain and inactive names are bold in both schemes.
   Descriptions stay plain; question choices keep their bold names. Reverse video is
@@ -267,7 +295,7 @@
   last field, the background the
   terminal declares, is a number, light for 7 or 15 and dark for any
   other, read by the binary; else from the terminal's own background,
-  asked at start (skein's `ui/screen.md`, section 8) and waited for at
+  asked at start (skein's `ui/terminal.md`, section 1) and waited for at
   most 200 ms, `limits::BACKGROUND` (`README.md`, 4): light where
   `Scheme::of_background` finds the answer light, its luma `2126 R +
   7152 G + 722 B` above 1,275,000, half of white's, else dark; with no

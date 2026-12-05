@@ -147,6 +147,8 @@ pub(super) struct Canvas {
     gap: Option<Gap>,
     linear: Option<LineWidth>,
     overlay: Option<Paint>,
+    pins: Option<List<Option<u32>>>,
+    pin_origin: u32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -194,6 +196,8 @@ impl Canvas {
             gap: None,
             linear: None,
             overlay: None,
+            pins: None,
+            pin_origin: 0,
         }
     }
 
@@ -211,6 +215,67 @@ impl Canvas {
 
     pub fn overlay(&mut self, paint: Option<Paint>) {
         self.overlay = paint;
+    }
+
+    pub fn measure_pins(&mut self, nodes: u32) {
+        let mut starts = List::with_capacity(nodes);
+        for _at in 0..nodes {
+            starts.push(None).expect("one start per node");
+        }
+        self.pins = Some(starts);
+    }
+
+    fn content_row(&self) -> u32 {
+        self.pin_origin.saturating_add(self.row).saturating_add(u32::from(self.gap.is_some()))
+    }
+
+    pub fn note_pin(&mut self, at: Option<u32>) {
+        let row = self.content_row();
+        if let Some(at) = at
+            && let Some(starts) = &mut self.pins
+        {
+            let start = starts.get_mut(at).expect("pin node fits the body tree");
+            if start.is_none() {
+                *start = Some(row);
+            }
+        }
+    }
+
+    pub fn forget_empty_pin(&mut self, at: Option<u32>) {
+        let end = self.pin_origin.saturating_add(self.rows());
+        if !self.dirty
+            && let Some(at) = at
+            && let Some(starts) = &mut self.pins
+        {
+            let start = starts.get_mut(at).expect("pin node fits the body tree");
+            if let Some(row) = *start
+                && row >= end
+            {
+                *start = None;
+            }
+        }
+    }
+
+    pub fn pin_above(&self, first: u32) -> Option<u32> {
+        let starts = self.pins.as_ref()?;
+        for (at, row) in (0..starts.len()).zip(starts).rev() {
+            if let Some(row) = *row
+                && row <= first
+            {
+                return if row < first { Some(at) } else { None };
+            }
+        }
+        None
+    }
+
+    // Table columns measure their lines separately, relative to their row in the body.
+    pub fn measure_inside(&mut self, inner: &mut Self) {
+        inner.pin_origin = self.content_row();
+        inner.pins = self.pins.take();
+    }
+
+    pub fn keep_measurements(&mut self, inner: &mut Self) {
+        self.pins = inner.pins.take();
     }
 
     pub fn gap(&mut self, end: u32, paint: Paint) {
@@ -1012,7 +1077,7 @@ pub(super) fn text_width(bytes: &[u8]) -> u16 {
 }
 
 /// One malformed byte becomes one replacement; no decoded text is collected.
-fn decode(bytes: &[u8]) -> (char, usize) {
+pub(super) fn decode(bytes: &[u8]) -> (char, usize) {
     let Some(lead) = bytes.first().copied() else { return ('\u{fffd}', 0) };
     if lead < 128 {
         return (

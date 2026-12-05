@@ -26,14 +26,14 @@ A chat with its own copy of vsr, from main at 7c1e2a0. │ Its copy of vsr      
                                                        │
                                                        │
                                                        │
-─────────────────────────────────────────────────────────────────── vsr / What landed… T2 on 127.0.0.1:8367 ──
+───────────────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · vsr · the default model                                                  pane: half · Ctrl-o widens
+ ● Live · vsr · the default model                                      pane: half · Ctrl-o widens · Esc folds
 --
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b.ccccccccccccccc..............................dddeeee.
 .......................................................b.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...............
-eaaaaaaaaaaaaaaaaaaaaaaa...............................b......................................................
+fggggggggggggggggggggggggggggggggggggggggggggggggggggggb......................................................
 .......................................................b.ee...................................dddeeee.........
 .......................................................b.ee...................................dddeee..........
 .......................................................b.ee...................................ddd.............
@@ -59,14 +59,16 @@ eaaaaaaaaaaaaaaaaaaaaaaa...............................b........................
 .......................................................b......................................................
 .......................................................b......................................................
 .......................................................b......................................................
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccaaaaaaaaaaaaaaaaaaaaabbb
 eebbbbbbbbbbbbbbbbbbbbb.......................................................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa..................................................aaaaaaaaaaaaaaaaaaaaaaaaaa.
+.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 --
 a: fore #7A736A
 b: fore #B5AEA3
 c: bold
 d: fore #3F7D4E
 e: fore #B8664E
+f: fore #B8664E back #EEEEEE bold
+g: back #EEEEEE
 cursor 29 2

@@ -263,7 +263,7 @@ The row's title the field, its caret at the end:
   2, *Pressed*). So the launchpad has one rename, on the row, `/rename`
   among its ways in, where before the box held the name.
 - **Its keys:** the field takes the keys a text field takes (skein's
-  `ui/screen.md`, 6.2), Emacs's and a shell's editing keys among them,
+  `ui/keys.md`, 2), Emacs's and a shell's editing keys among them,
   as the box does. Enter renames, as a chat's rename saves: an empty
   name, or one unchanged, sends nothing and ends it. Esc keeps the
   name, ending it and sending nothing. Up, Down, Tab and the list's

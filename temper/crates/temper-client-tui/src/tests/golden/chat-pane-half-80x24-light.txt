@@ -18,10 +18,10 @@
                                         │
                                         │
                                         │
-────────────────────────────────────────────── cowsql / Raft to vsr T2 on box ──
+─────────────────────────────────────────────────────── Raft to vsr T2 on box ──
 ❯ 1
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · cowsql · Opus 5.5 · xhigh                  pane: half · Ctrl-o widens
+ ● Live · cowsql · Opus 5.5 · xhigh      pane: half · Ctrl-o widens · Esc folds
 --
 abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.dddddddddddddd........................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc.......................................
@@ -43,12 +43,12 @@ f.......................................c.......................................
 ........................................c.......................................
 ........................................c.......................................
 ........................................c.......................................
-cccccccccccccccccccccccccccccccccccccccccccccccddddddcccdddddddddddggggggggggccc
+ccccccccccccccccccccccccccccccccccccccccccccccccccccccccdddddddddddggggggggggccc
 ff..............................................................................
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.iiiiiicccggggggcccgggggggggggggggg..................gggggggggggggggggggggggggg.
+.iiiiiicccggggggcccgggggggggggggggg......gggggggggggggggggggggggggggggggggggggg.
 --
-a: fore #7A736A back #EBEAE9
+a: fore #B8664E back #EBEAE9 bold
 b: back #EBEAE9
 c: fore #B5AEA3
 d: bold

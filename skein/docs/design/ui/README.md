@@ -93,6 +93,9 @@ fake person. What waits is in section 15, and what is open in section
 
 - [`tree.md`](tree.md): the semantic tree and how its vocabulary grows.
 - [`testing.md`](testing.md): how the UI kit is tested, including the fake person.
+- [`screen.md`](screen.md): the full-screen shell's theme, layout and drawing.
+- [`keys.md`](keys.md): how the full-screen shell decodes and reads keys.
+- [`terminal.md`](terminal.md): how the full-screen shell drives the terminal.
 
 ## 5. Building
 

@@ -1,5 +1,5 @@
 //! The TUI's screens and paints (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/theme.md;
-//! skein/docs/design/ui/screen.md, sections 4 and 5).
+//! temper/docs/design/client/tui/pages/chat.md, 1, Reading back; skein/docs/design/ui/screen.md, sections 4 and 5).
 //!
 //! Frames pin the view trees and theme contracts; `SKEIN_CODEGEN_WRITE=1` rewrites them.
 
@@ -206,6 +206,79 @@ fn the_tuis_screens_are_their_goldens() {
             .unwrap();
     }
     check(checks.as_slice());
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the chat frames' goldens are fixed test inputs")]
+fn chat_prompts_pin_above_the_conversation() {
+    const SIZE: Size = Size { columns: 100, rows: 24 };
+    const FIRST_ANSWER_ROW: u32 = 6; // Inside the first answer's paragraphs.
+    // The request and its gap, sixteen paragraphs with gaps, then the gap before the prompt.
+    const PROMPT_ROW: u32 = 34;
+    let (folded, half) = super::chat::prompt_pin_views(SIZE.columns);
+    let follow = Focus { follow: true, ..Focus::default() };
+    // A window already reading back has honoured its log's end request.
+    let read_back = Focus { scroll: FIRST_ANSWER_ROW, ended: u64::MAX, ..Focus::default() };
+    let in_view = Focus { scroll: PROMPT_ROW, ..read_back };
+    let cases = [
+        (
+            "chat-pin-end-100x24-dark",
+            &folded,
+            Scheme::Dark,
+            true,
+            follow,
+            include_bytes!("golden/chat-pin-end-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "chat-pin-back-100x24-dark",
+            &folded,
+            Scheme::Dark,
+            true,
+            read_back,
+            include_bytes!("golden/chat-pin-back-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "chat-pin-in-view-100x24-dark",
+            &folded,
+            Scheme::Dark,
+            true,
+            in_view,
+            include_bytes!("golden/chat-pin-in-view-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "chat-pin-half-100x24-dark",
+            &half,
+            Scheme::Dark,
+            true,
+            follow,
+            include_bytes!("golden/chat-pin-half-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "chat-pin-end-100x24-light",
+            &folded,
+            Scheme::Light,
+            true,
+            follow,
+            include_bytes!("golden/chat-pin-end-100x24-light.txt").as_slice(),
+        ),
+        (
+            "chat-pin-end-100x24-dark-neutral-band",
+            &folded,
+            Scheme::Dark,
+            false,
+            follow,
+            include_bytes!("golden/chat-pin-end-100x24-dark-neutral-band.txt").as_slice(),
+        ),
+    ];
+    check(&cases.map(|(name, view, scheme, answered, focus, want)| Golden {
+        name,
+        tree: view.tree(),
+        scheme,
+        size: SIZE,
+        background: answered.then_some(theme::palette(scheme)[0].1),
+        focus,
+        want,
+    }));
 }
 
 #[derive(Debug)]

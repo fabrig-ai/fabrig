@@ -210,7 +210,13 @@ fn marked(b: &mut Builder, mark: &[u8], label: &[u8], hint: &[u8], columns: u32)
     b.close();
 }
 
-pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fixed: bool, words: &Words) {
+#[derive(Clone, Copy)]
+pub(super) enum Escape {
+    FoldPane,
+    Stop,
+}
+
+pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Escape>, fixed: bool, words: &Words) {
     if fixed {
         b.open(Role::Region);
         b.region(look::WORKING);
@@ -229,8 +235,11 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, can_pause: bool, fi
             if timed_width > room {
                 marked(b, mark, &working, b"", columns);
             } else {
-                let hint =
-                    if can_pause { concat(&[&separator, &words.say(Word::EscStops, &[])]) } else { Box::default() };
+                let hint = match escape {
+                    Some(Escape::FoldPane) => concat(&[&separator, &words.say(Word::EscFoldsPane, &[])]),
+                    Some(Escape::Stop) => concat(&[&separator, &words.say(Word::EscStops, &[])]),
+                    None => Box::default(),
+                };
                 marked(
                     b,
                     mark,

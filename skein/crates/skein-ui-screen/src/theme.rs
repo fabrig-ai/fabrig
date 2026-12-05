@@ -92,6 +92,7 @@ pub struct Mark {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the theme's independent look switches can be combined")]
 pub struct StyleLook {
     pub style: Style,
     pub paint: Paint,
@@ -111,6 +112,7 @@ pub struct StyleLook {
     /// place of the focus's paint (ui/screen.md, 3 and 5.4).
     pub focused_value: Option<Paint>,
     pub spaced: bool,
+    pub pinned: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -1729,7 +1729,7 @@ const NEWEST: u64 = 9;
 const OLDER: u64 = 8;
 const BACKGROUND: Rgb = Rgb { red: 0x19, green: 0x18, blue: 0x16 };
 const BAND: Rgb = Rgb { red: 0x2d, green: 0x2c, blue: 0x2a };
-const DIM: Rgb = Rgb { red: 0x9a, green: 0x93, blue: 0x88 };
+const ACCENT: Rgb = Rgb { red: 0xb1, green: 0xb9, blue: 0xf9 };
 
 fn chat_chip(task: u64, title: &[u8]) -> w::Chip {
     chat_chip_stage(task, title, w::RunStage::Idle)
@@ -2968,7 +2968,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
         "light look",
         "theme",
         "band",
-        "dim words",
+        "neutral band",
         "boxed",
         "unboxed",
         "started copy chat",
@@ -3045,16 +3045,20 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                         .flatten()
                         .any(|cell| palette.iter().any(|(_, colour)| cell.paint.fore == Some(*colour)))
             }
-            "band" | "dim words" => {
+            "band" | "neutral band" => {
+                let back =
+                    Some(if row == "band" { BAND } else { temper_client_tui::theme::neutral_band(Scheme::Dark) });
+                let prompt = "❯ Person words";
                 person_chat(&mut host);
                 let frame = host.frame();
                 (0..frame.size().rows).filter_map(|row| frame.row(row)).any(|cells| {
-                    cells.windows(b"Person words".len()).any(|words| {
-                        words.iter().map(|cell| cell.glyph).eq("Person words".chars())
-                            && words.iter().all(|cell| {
-                                cell.paint.back == (row == "band").then_some(BAND)
-                                    && cell.paint.fore == (row == "dim words").then_some(DIM)
-                            })
+                    cells.windows(prompt.chars().count()).any(|cells| {
+                        let [mark, words @ ..] = cells else { unreachable!("the prompt has a mark") };
+                        cells.iter().map(|cell| cell.glyph).eq(prompt.chars())
+                            && mark.paint.fore == Some(ACCENT)
+                            && mark.paint.bold
+                            && mark.paint.back == back
+                            && words.iter().all(|cell| cell.paint.back == back && cell.paint.fore.is_none())
                     })
                 })
             }

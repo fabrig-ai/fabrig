@@ -14,3 +14,4 @@
   conversation as Codex's does in a terminal's normal screen, whose
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
+
