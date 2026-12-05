@@ -209,6 +209,9 @@
 - **`Bash`** is allowed as the shell family is. Its command is not
   parsed, so not confined to the workspace's paths: containment, where
   the host has it, bounds it (agent.md, section 3; `programs.md`, section 7).
+  Its input's `run_in_background`, `description` and `timeout`, and its
+  command's first line, are read to know a background command (1.12),
+  never to judge the call.
 - **The host sees each call** as a direct backend's: its turn tells it
   with its name and input, and its result, and the event stream records
   it (events.md, 3.6).
@@ -232,7 +235,9 @@
   does not know: the program adds notices between versions, and a new
   one never fails a person's run. A subtype the agent knows whose
   meaning it can no longer read (`init` without what 1.3 needs) still
-  fails it.
+  fails it. `system/task_notification` is read for a background
+  command's end (1.12), and is no turn either; one that does not read,
+  or names no command the run knows, is a notice.
 - **An unknown top-level `type`** in a well-formed record is also a
   notice, skipped without changing conversation state. It does not end
   a turn, discard an outstanding call or result, or advance a completion.
@@ -645,3 +650,43 @@ backend.
   `domain/accounts-lists.md`, 1 asks no more of that account).
 - **The form is Claude Code's,** recorded nowhere: 9, *The usage
   command*.
+
+### 1.12 Background commands
+
+The request of 2026-12-05: a chat's agent ran its tests in the
+background, then called `wait` to wait on them; the call parked the
+run, which ended the program, and the tests with it, before anything
+was delivered. The program's background commands are its own (1.4;
+../domain/tools.md, section 10), but the run knows which still run, so
+that main never parks into stopping one unknowingly.
+
+- **A background command** is a granted `Bash` call of main's whose
+  input sets `run_in_background` true and whose result is not an error:
+  the program goes on running it, as its child, after telling its
+  result.
+  - *Its words:* the input's `description`, else its command's first
+    line, cut at a character to 256 bytes.
+  - *Its id:* the program's, the `backgroundTaskId` of the result
+    record's `tool_use_result`; a result with none gives it no id.
+- **Running until the program says it ended:** a `system` record of
+  subtype `task_notification` whose `task_id` is a running command's id
+  ends that command, whatever its `status` (completed, failed or
+  stopped). One with no id, or whose end never comes, ends once its time
+  has passed from its result: the input's `timeout`, else 30 minutes,
+  so that a missed end holds main for a bounded time at most. The agent
+  never reads the command's output file or process for it.
+- **Held work.** While main has one running, its ordinary `wait` and
+  its text reply are refused as a held job's are
+  (../domain/run-messages.md, 1, *Before going idle*): parking ends the
+  program, and the command with it. The refusal names the command by its
+  words and says to wait on it with a foreground `Bash` call that
+  returns once it has ended, or to stop it first where it is no longer
+  wanted. The wind-down's parking is not held (the same section).
+- **Told to the host** as a job is: its start, once its result is told,
+  and its end, on the channel (channel.md, section 4, `background`); and
+  each still running when the run ends, in the answer, as cut short.
+- **The records read are Claude Code's,** as 2.1.312 writes them and
+  recorded nowhere: the fake program writes them as this section says,
+  and the live suite pins them against the real program (`programs.md`,
+  section 8) with a story whose agent starts a short command in the
+  background, is refused `wait`, waits on it and then parks.
