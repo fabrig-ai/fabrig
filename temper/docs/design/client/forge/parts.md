@@ -83,7 +83,7 @@ record AttentionReds { owed: u32 }
 record AttentionClose { refusal: option CloseFailures }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
 enum GoalClosing { none, closing, landing }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
@@ -125,6 +125,10 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   part of an engine before the field reads `none`; appended with its
   default, it moves the client wire's layout, its version frozen
   (`../../protocol/wires.md`, 9).
+  `reds_owed` is the count of uncleared reds blamed on the goal, as
+  `attention` counts them, independent of which attention wins. Work
+  takes a milestone's count from its totals. For an older goal part with
+  `attention: reds`, that attention still gives the count.
   - *Why two words* (the requester, 2026-12-03): a goal whose close's
     checks still run is not yet landing, so Home says "closing" until
     they have passed, and "landing" from then on.
@@ -389,11 +393,13 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     whether every one is a question, and the oldest one's `at`;
   - *a part not made:* the card's part last decoded (*A part not made*).
 
-  Work's In flight orders by it
-  (`../pages/work.md`, 1, *What goes where*).
+  Work's In flight orders by it (`../pages/work.md`, 1, *What goes
+  where*). A positive independent reds count gives the reds rank when
+  no higher fact holds. The line's displayed state is separate from
+  rank (`../pages/home.md`, 1, *Work*).
 - **What needs attention, in words:** one function,
-  `temper_client_view_parts::shared::attention::reason`, Home's and
-  Work's, the browser's and the terminal's, gives a card's joined
+  `temper_client_view_parts::shared::attention::reason`, in the
+  browser and the terminal, gives a card's joined
   attention its one line, fixed per fact and filled with code's facts: "Held 3 h:
   an effect failed for good.", the hold's span by `../view.md`, 6's
   short span and its category's or cause's words as a held card and a
