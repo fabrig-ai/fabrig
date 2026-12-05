@@ -25,6 +25,20 @@ pub(in crate::tests) fn line(position: u64, activity: c::Activity) -> c::Decoded
 pub(in crate::tests) fn words(by: c::Requester, bytes: &[u8]) -> c::DecodedActivityLine {
     line(1, c::Activity::Words { message: 1, by, kind: c::MessageKind::Words, words: text(bytes) })
 }
+pub(in crate::tests) fn heard(position: u64, from: u64, bytes: &[u8]) -> c::DecodedActivityLine {
+    line(
+        position,
+        c::Activity::Heard(c::Word {
+            number: position,
+            from: c::Requester::Task(from),
+            kind: c::MessageKind::Result(c::WordResult::Report),
+            words: text(bytes),
+            at: Wall::EPOCH,
+            hits: 0,
+            eligible: false,
+        }),
+    )
+}
 pub(in crate::tests) fn call(number: u64, tool: &[u8], input: &[u8], failed: bool) -> c::Block {
     c::Block::Call(c::Call {
         number,
@@ -102,6 +116,13 @@ pub(in crate::tests) fn task() -> c::Task {
     task.spec.specification.words = c::DocumentText::complete(text(REQUEST));
     task
 }
+pub(in crate::tests) fn delegate(number: u64, title: &[u8]) -> c::Task {
+    let mut task = task();
+    task.chip.task = number;
+    task.chip.title = c::DocumentText::complete(text(title));
+    task.requester = c::Requester::Task(TASK);
+    task
+}
 pub(in crate::tests) fn cancelled_task() -> c::Task {
     let mut task = task();
     task.chip.details.phase = c::ChipPhase::Ended;
@@ -164,6 +185,8 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) weekly: bool,
     pub(in crate::tests) budgets: c::Budgets,
     pub(in crate::tests) task: Option<Box<c::Task>>,
+    /// Documents to deliver for named delegates, in preference to the default fixture replies.
+    pub(in crate::tests) delegates: Box<[c::Task]>,
     pub(in crate::tests) rows: Box<[c::DecodedActivityLine]>,
     /// An older page's rows, read after `rows` and reaching the history's start.
     pub(in crate::tests) earlier: Box<[c::DecodedActivityLine]>,
@@ -193,6 +216,7 @@ impl Input {
             weekly: true,
             budgets: c::Budgets::On,
             task: None,
+            delegates: Box::default(),
             rows: Box::default(),
             earlier: Box::default(),
             writing: None,
@@ -270,6 +294,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
 }
 
 pub(in crate::tests) struct Watches {
+    pub delegate: Option<skein_lib::Token>,
     pub task: Option<skein_lib::Token>,
     pub run: Option<skein_lib::Token>,
     pub goal: Option<skein_lib::Token>,
@@ -372,7 +397,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
     run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
-    let mut watches = Watches { task: None, run: None, goal: None, copy: None };
+    let mut watches = Watches { delegate: None, task: None, run: None, goal: None, copy: None };
     while let Some(request) = out.pop() {
         let up = match request {
             d::Request::Unlinked {
@@ -548,8 +573,13 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                             },
                     },
             } if child != TASK => {
-                let mut delegate = task.clone();
                 if child == DELEGATE {
+                    watches.delegate = Some(watch);
+                }
+                let mut delegate = task.clone();
+                if let Some(document) = input.delegates.iter().find(|task| task.chip.task == child) {
+                    delegate = document.clone();
+                } else if child == DELEGATE {
                     delegate.chip.task = DELEGATE;
                     delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
                 } else if let Some(chip) = task.delegates.iter().find(|delegate| delegate.chip.task == child) {

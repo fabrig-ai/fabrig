@@ -45,7 +45,8 @@ impl Chat {
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
                 | Entry::Call(_)
-                | Entry::Delegation { .. }
+                | Entry::DelegateStarted { .. }
+                | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => {}
             }
@@ -71,7 +72,8 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
-                | Entry::Delegation { .. }
+                | Entry::DelegateStarted { .. }
+                | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => false,
             };
@@ -93,7 +95,8 @@ pub(crate) enum Entry {
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
-    Delegation { title: Box<[u8]>, state: Box<[u8]> },
+    DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
+    DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
     LiveRefusal(jig_client::TooLarge),
 }
@@ -285,6 +288,17 @@ fn open_agent_blocks(b: &mut Builder) {
     b.style(look::BULLETS);
     b.style(look::SPACED);
 }
+fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]>, words: &Words) {
+    b.style(look::AGENT);
+    b.open(Role::Paragraph);
+    text(b, Role::Text, lead, Some(look::HINT));
+    text(b, Role::Text, title, None);
+    if let Some(state) = state {
+        text(b, Role::Text, &words.say(Word::Separator, &[]), Some(look::FAINT));
+        text(b, Role::Text, state, Some(look::HINT));
+    }
+    b.close();
+}
 /// Draw an entry and say whether its last block has the growing end mark.
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
     let mut growing_end = false;
@@ -338,14 +352,11 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             b.style(look::HINT);
             b.text(TextRun::Plain, &line);
         }
-        Entry::Delegation { title, state } => {
-            b.style(look::AGENT);
-            let separator = words.say(Word::Separator, &[]);
-            b.open(Role::Paragraph);
-            text(b, Role::Text, title, None);
-            text(b, Role::Text, &separator, Some(look::FAINT));
-            text(b, Role::Text, state, Some(look::HINT));
-            b.close();
+        Entry::DelegateStarted { tag, title } => {
+            delegate_line(b, &join(&[b"Started ", tag, b": "]), title, None, words);
+        }
+        Entry::DelegateEnded { tag, title, state } => {
+            delegate_line(b, &join(&[b"The ", tag, b" ended: "]), title, Some(state), words);
         }
         Entry::LiveRefusal(refused) => too_large(b, words, &words.view().say_card(P::ConversationLog, &[]), *refused),
         Entry::Proposal(title) => {

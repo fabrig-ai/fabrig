@@ -17,7 +17,8 @@ use temper_client_view_parts::shared;
 
 pub(super) use f::conversation::chat_event;
 use f::conversation::{
-    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, line, root, task, text, turn, words,
+    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, delegate, heard, line, root, task,
+    text, turn, words,
 };
 use f::note_call;
 
@@ -138,8 +139,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
 }
 struct Row {
     name: &'static str,
-    input: Option<Input>,
-    data: Option<Chat>,
+    input: Input,
     entries: &'static [(Style, &'static str)],
     end: usize,
     ordered: Option<u32>,
@@ -147,7 +147,7 @@ struct Row {
     code: usize,
 }
 fn row(name: &'static str, input: Input, entries: &'static [(Style, &'static str)]) -> Row {
-    Row { name, input: Some(input), data: None, entries, end: 0, ordered: None, failed: false, code: 0 }
+    Row { name, input, entries, end: 0, ordered: None, failed: false, code: 0 }
 }
 #[test]
 fn the_request_title_is_cut_at_word_boundaries() {
@@ -305,19 +305,19 @@ fn the_chat_draws_each_entry() {
             },
             &[(look::RUN, "note")],
         ),
-        Row {
-            name: "card lines",
-            input: None,
-            data: Some(data(Box::new([
-                Entry::Delegation { title: b"csv-export".as_slice().into(), state: b"Landed".as_slice().into() },
-                Entry::Proposal(b"Change the settings".as_slice().into()),
-            ]))),
-            entries: &[(look::AGENT, "csv-export · Landed"), (look::AGENT, "Proposal Change the settings")],
-            end: 0,
-            ordered: None,
-            failed: false,
-            code: 0,
-        },
+        row(
+            "delegation lines and proposal card",
+            landed_change_with_proposal(),
+            &[
+                (look::SAID, "What landed overnight?"),
+                (look::AGENT, "Started a change: csv-export"),
+                (look::AGENT, "I sent the change."),
+                (look::RUN, "Read task 7"),
+                (look::AGENT, "The change ended: csv-export · Landed"),
+                (look::AGENT, "I saw it land."),
+                (look::AGENT, "Proposal Use plain conditions"),
+            ],
+        ),
         row(
             "requester cancellation is hidden",
             Input {
@@ -347,18 +347,15 @@ fn the_chat_draws_each_entry() {
     let mut view = view();
     let foot_root = f::live(Some(f::me(&[b"Hello"]))).0;
     let mut failures = List::uncapped();
-    for mut row in rows {
-        let part = if let Some(input) = row.input {
-            let root = root(&input);
-            let tui = Tui::new(f::ADDRESS);
-            chat::read(&root, &tui, view.words(), f::NOW)
-        } else {
-            row.data.take().unwrap()
-        };
+    for row in rows {
+        let root = root(&row.input);
+        let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
         draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
         let tree = view.tree();
-        if row.name == "card lines" {
+        if row.name == "delegation lines and proposal card" {
             for (bytes, styles) in [
+                (b"Started a change: ".as_slice(), &[look::HINT][..]),
+                (b"The change ended: ".as_slice(), &[look::HINT][..]),
                 (b"csv-export".as_slice(), &[][..]),
                 (" · ".as_bytes(), &[look::FAINT][..]),
                 (b"Landed".as_slice(), &[look::HINT][..]),
@@ -400,6 +397,37 @@ fn the_chat_draws_each_entry() {
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
 }
 
+fn landed_change_with_proposal() -> Input {
+    let mut change = delegate(DELEGATE, b"csv-export");
+    change.result_contract = c::TaskContractDocument::Change { connector: 1, kind: 1, words: 64 };
+    change.chip.details.phase = c::ChipPhase::Ended;
+    change.chip.phase = c::Phase::Done;
+    change.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Change {
+        kind: 1,
+        part: c::Part { connector: 1, kind: c::PartKind::Result, key: c::PartKey::Number(DELEGATE) },
+        words: c::DocumentText::complete(text(b"abcde0123")),
+    }))));
+    Input {
+        proposal: true,
+        delegates: Box::new([change]),
+        rows: Box::new([
+            turn(&[
+                f::delegation_call(),
+                c::Block::Text(text(b"I sent the change.")),
+                call(2, b"see", br#"{"address":"task 7"}"#, false),
+                result(2, "Result from task 7:\nabcde0123", false),
+                c::Block::Text(text(b"I saw it land.")),
+            ]),
+            heard(2, DELEGATE, b"abcde0123"),
+            line(
+                3,
+                c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: 13, made: true }) },
+            ),
+        ]),
+        ..Input::empty()
+    }
+}
+
 /// A chat of two activity pages: an older one from its start with a run and its first words
 /// line, and a newest one that weighs a screen and a half, where an opening by weight stops.
 fn two_pages() -> Input {
@@ -424,8 +452,13 @@ fn two_pages() -> Input {
 }
 
 fn card_entries() -> Box<[Entry]> {
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
+    let chat = root(&Input {
+        rows: Box::new([turn(&[f::delegation_call()])]),
+        delegates: Box::new([delegate(DELEGATE, CARD_TITLE)]),
+        ..Input::empty()
+    });
+    let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let [_, start] = *Box::<[Entry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
     let mut page = temper_client_view_kit::cards::batch_proposal();
     let c::ReadValue::Proposal(proposal) = &mut page else { unreachable!() };
     let c::ProposalAction::Batch(tasks) = &mut proposal.action else { unreachable!() };
@@ -435,23 +468,18 @@ fn card_entries() -> Box<[Entry]> {
     ])));
     let root = temper_client_view_kit::chat::proposal_root_with_document(None, Some(page));
     let card = root.pages().chat().unwrap().cards.as_slice().first().unwrap();
-    Box::new([chat::read::delegated(&task, &f::words()), chat::read::proposal(card).unwrap()])
+    Box::new([start, chat::read::proposal(card).unwrap()])
 }
 
 #[test]
 fn the_chat_reads_card_titles_whole() {
     assert_eq!(CARD_TITLE.len(), 100);
-    let words = f::words();
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
-    let expected = shared::delegation_line(&task, words.view()).state;
-    assert_eq!(expected.as_ref(), b"Running");
     let entries = card_entries();
-    let Entry::Delegation { title, state } = &entries[0] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
-    assert_eq!(state, &expected);
-    let Entry::Proposal(title) = &entries[1] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
+    let [Entry::DelegateStarted { title: start, .. }, Entry::Proposal(proposal)] = entries.as_ref() else {
+        unreachable!()
+    };
+    assert_eq!(start.as_ref(), CARD_TITLE);
+    assert_eq!(proposal.as_ref(), CARD_TITLE);
 }
 
 #[test]
@@ -2504,8 +2532,204 @@ fn shown_calls_leave_an_accepted_finish_as_the_reply() {
     }
 }
 
+const QUESTION_TITLE: &[u8] = b"Does this test question look right on the Needs you page?";
+const LOOKS_RIGHT: &[u8] = b"Looks right";
+const QUESTION_STARTED: &str = "✦ Started a question: Does this test question look right on the Needs you page?";
+const QUESTION_ENDED: &str =
+    "✦ The question ended: Does this test question look right on the Needs you page? · Completed";
+
+fn question_delegate(number: u64) -> c::Task {
+    let mut task = delegate(number, QUESTION_TITLE);
+    task.chip.executor = c::ChipExecutor::Party { party: 73 };
+    task
+}
+
+fn completed_question(number: u64) -> c::Task {
+    let mut task = question_delegate(number);
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.phase = c::Phase::Done;
+    task.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Words(
+        c::DocumentText::complete(text(LOOKS_RIGHT)),
+    )))));
+    task
+}
+
 #[test]
-fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
+fn a_completed_question_does_not_follow_newer_chat_turns() {
+    let mut rows = List::uncapped();
+    rows.push(turn(&[f::delegation_call(), c::Block::Text(text(b"I asked you to check."))])).unwrap();
+    rows.push(heard(2, DELEGATE, LOOKS_RIGHT)).unwrap();
+    rows.push(timed_words(3, 10_000, b"You can move on.")).unwrap();
+    let newer = [result(1, "Result from task 7:\nLooks right", false), c::Block::Text(text(b"Thanks for checking."))];
+    let newest = [c::Block::Text(text(b"On to the next thing."))];
+    for (position, millis, number, blocks, reply) in [
+        (4, 18_000, 2, newer.as_slice(), "Thanks for checking."),
+        (5, 24_000, 3, newest.as_slice(), "On to the next thing."),
+    ] {
+        rows.push(timed_reply(position, millis, number, blocks)).unwrap();
+        let root = root(&Input {
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(DELEGATE)]),
+            ..Input::empty()
+        });
+        assert!(root.pages().chat().unwrap().delegation(root.client(), DELEGATE).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert_eq!(skein_lib::bytes::count(&printed, QUESTION_TITLE, 3), 2);
+        let (start_row, start) = frame_row(&printed, "Started a question:");
+        let (end_row, end) = frame_row(&printed, "The question ended:");
+        assert_eq!((start, end), (QUESTION_STARTED, QUESTION_ENDED));
+        assert!(start_row < frame_row(&printed, "I asked you to check.").0);
+        assert!(frame_row(&printed, "I asked you to check.").0 < end_row);
+        assert!(end_row < frame_row(&printed, "You can move on.").0);
+        assert!(frame_row(&printed, "You can move on.").0 < frame_row(&printed, "Thanks for checking.").0);
+        let last_reply = skein_lib::bytes::find(&printed, reply.as_bytes()).unwrap();
+        assert_eq!(skein_lib::bytes::find(printed.get(last_reply..).unwrap(), QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn a_talk_does_not_show_a_question_from_before_it_opened() {
+    const OLD_QUESTION: u64 = 34849;
+    let mut role = task();
+    role.chip.title = c::DocumentText::complete(text(b"Triager"));
+    role.chip.executor = c::ChipExecutor::Role { project: 1, role: 1 };
+    role.talk = Some(c::Talk { party: 73, opened: wall_ms(18_000), last: wall_ms(18_000) });
+    let mut opening = line(3, c::Activity::TalkOpened { party: 73 });
+    opening.source.at = wall_ms(18_000);
+    let mut rows = List::from_boxed(Box::new([
+        turn(&[f::delegate_call(1, &[OLD_QUESTION])]),
+        heard(2, OLD_QUESTION, LOOKS_RIGHT),
+        opening,
+    ]));
+    rows.raise(6);
+    for (position, millis, number, reply) in
+        [(4, 24_000, 2, b"Let's triage.".as_slice()), (5, 30_000, 3, b"Two items left."), (6, 36_000, 4, b"All clear.")]
+    {
+        rows.push(timed_reply(position, millis, number, &[c::Block::Text(text(reply))])).unwrap();
+        let root = root(&Input {
+            talk: true,
+            task: Some(Box::new(role.clone())),
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(OLD_QUESTION)]),
+            ..Input::empty()
+        });
+        let chat = root.pages().chat().unwrap();
+        assert_eq!(chat.talk().unwrap().from(), Some(3));
+        assert!(chat.delegation(root.client(), OLD_QUESTION).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert!(skein_lib::bytes::find(&printed, reply).is_some());
+        assert_eq!(skein_lib::bytes::find(&printed, QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn live_delegates_take_their_calls_place_in_order() {
+    const REPORT: u64 = 8;
+    let mut report = delegate(REPORT, b"Check the records");
+    report.result_contract = c::TaskContractDocument::Report { words: 64 };
+    let root = root(&Input {
+        delegates: Box::new([question_delegate(DELEGATE), report]),
+        rows: Box::new([turn(&[
+            call(1, b"see", br#"{"address":"task 4"}"#, false),
+            f::delegate_call(2, &[REPORT, DELEGATE]),
+            f::delegate_call(3, &[REPORT]),
+            call(4, b"see", br#"{"address":"task 5"}"#, false),
+            c::Block::Text(text(b"I'll wait for both.")),
+        ])]),
+        ..Input::empty()
+    });
+    let mut view = view();
+    let printed = run_frame(&mut view, &run_tui(), &root, RUN_BEGAN).text();
+    frame_rows(
+        &printed,
+        "Read task 4",
+        &[
+            "▸ Read task 4",
+            "",
+            "✦ Started a report: Check the records",
+            "",
+            QUESTION_STARTED,
+            "",
+            "▸ Read task 5",
+            "",
+            "✦ I'll wait for both.",
+        ],
+    );
+    for prefix in [b"Started a report: ".as_slice(), b"Started a question: "] {
+        assert_eq!(f::find(view.tree(), Role::Text, prefix).styles.as_slice(), &[look::HINT]);
+    }
+    assert_eq!(skein_lib::bytes::count(&printed, b"Started ", 3), 2);
+    assert_eq!(skein_lib::bytes::find(&printed, b" ended: "), None);
+}
+
+#[test]
+fn a_ways_start_call_names_its_goal() {
+    let mut goal = delegate(DELEGATE, b"Get the after-landing test suite green");
+    goal.recipes = Some(c::WorkRecipes {
+        name: Box::from(*b"goal"),
+        source: Box::from(*b"project"),
+        revision: 1,
+        shown: Box::from(*b"Goal"),
+    });
+    let root = root(&Input {
+        delegates: Box::new([goal]),
+        rows: Box::new([turn(&[note_call(b"start", b"Delegated tasks: 7", false)])]),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&printed, "Started").1, "✦ Started a goal: Get the after-landing test suite green");
+}
+
+#[test]
+fn a_heard_result_waits_for_the_delegates_ended_document() {
+    let (mut root, watches) = f::conversation::root_watching(
+        &Input {
+            delegates: Box::new([question_delegate(DELEGATE)]),
+            rows: Box::new([turn(&[f::delegation_call()]), heard(2, DELEGATE, LOOKS_RIGHT)]),
+            ..Input::empty()
+        },
+        f::conversation::chat_limits(),
+    );
+    let mut view = view();
+    let tui = run_tui();
+    let before = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&before, "Started").1, QUESTION_STARTED);
+    assert_eq!(skein_lib::bytes::find(&before, b"The question ended:"), None);
+    chat_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: watches.delegate.unwrap(),
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(completed_question(DELEGATE)))),
+                },
+            },
+        },
+    );
+    let after = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&after, "The question ended:").1, QUESTION_ENDED);
+}
+
+#[test]
+fn an_unread_delegate_call_stays_in_the_run() {
+    const NOT_ARRIVED: u64 = 8;
+    let root = root(&Input {
+        rows: Box::new([turn(&[f::delegate_call(1, &[NOT_ARRIVED]), c::Block::Text(text(b"I'll wait."))])]),
+        ..Input::empty()
+    });
+    let chat = root.pages().chat().unwrap();
+    assert!(chat.delegation(root.client(), NOT_ARRIVED).is_none());
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN);
+    let [Entry::Said(_), Entry::Call(call), Entry::Agent { .. }] = read.entries.as_ref() else {
+        panic!("expected a call between the request and reply: {:?}", read.entries);
+    };
+    assert_eq!(call.tool.as_ref(), b"delegate");
+}
+
+#[test]
+fn showing_calls_keeps_delegate_lines_cards_and_text_but_not_their_calls_or_document_writes() {
     let key = c::ProposalKey { proposer: c::Proposer::Task(TASK), number: 13 };
     let mut proposed = call(2, b"propose", br#"{"reason":"Use plain conditions"}"#, false);
     if let c::Block::Call(call) = &mut proposed {
