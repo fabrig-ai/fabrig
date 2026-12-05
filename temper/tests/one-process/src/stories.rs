@@ -456,6 +456,7 @@ pub(crate) fn forge_with_files(
             tree: tree.into_boxed_slice(),
             labels: Box::new([]),
             checks: skein_fake_forge_domain::api::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts,
                 latency_min: Duration::ZERO,

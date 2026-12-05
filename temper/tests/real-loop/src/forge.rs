@@ -38,6 +38,7 @@ fn setup() -> api::Setup {
             .into(),
         labels: Box::new([]),
         checks: api::Checks {
+            sequence: None,
             cues: Box::new([]),
             contexts: vec![b"check".as_slice().into()].into(),
             latency_min: Duration::ZERO,

@@ -122,6 +122,7 @@ fn setup(index: u64) -> Setup {
         tree: tree(b'0'),
         labels: names(b'l', LIMITS.labels),
         checks: Checks {
+            sequence: None,
             cues: cues.into_boxed(),
             contexts: names(b'c', LIMITS.contexts),
             latency_min: Duration::from_secs(3600),

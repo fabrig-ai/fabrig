@@ -208,6 +208,7 @@ pub(crate) fn catalogue(sources: &[Source], workflow: bool) -> temper_fake_git_h
                 hooked: false,
                 tree: tree.clone().into_boxed_slice(),
                 checks: api::Checks {
+                    sequence: None,
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

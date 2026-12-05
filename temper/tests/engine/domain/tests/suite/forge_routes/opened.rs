@@ -110,6 +110,7 @@ pub(super) fn adopt_extra(world: &mut World, number: u32, name: &[u8], role: for
             protection: None,
             hooked: false,
             checks: raw::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

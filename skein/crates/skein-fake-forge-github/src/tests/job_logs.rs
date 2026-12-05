@@ -15,6 +15,7 @@ fn configured(config: crate::Config) -> (f::Harness, u64) {
         r::domain_config(),
         None,
         a::Checks {
+            sequence: None,
             cues: Box::new([]),
             contexts: Box::from([f::boxed(b"ci")]),
             latency_min: Duration::ZERO,

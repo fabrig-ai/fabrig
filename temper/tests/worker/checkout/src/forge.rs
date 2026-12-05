@@ -227,6 +227,7 @@ impl Forge {
             default,
             tree,
             Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

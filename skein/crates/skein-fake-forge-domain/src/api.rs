@@ -1012,6 +1012,11 @@ pub struct Setup {
 /// and some of them run again. Chances are per mille.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Checks {
+    /// In declaration order, one range per context (`None` inherits the
+    /// repository's latency). An absent sequence runs checks in parallel.
+    /// Sequence ranges are inclusive, within 60 seconds, and exclude automatic reruns.
+    #[expect(clippy::type_complexity, reason = "ordered optional ranges, each independently inheritable")]
+    pub sequence: Option<Box<[Option<(Duration, Duration)>]>>,
     /// Context-specific cues; an absent entry inherits `cue`, then `passes`.
     pub cues: Box<[ContextCue]>,
     pub contexts: Box<[Box<[u8]>]>,

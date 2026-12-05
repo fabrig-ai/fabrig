@@ -280,6 +280,7 @@ impl World {
                 tree: Box::new([]),
                 labels: Box::new([]),
                 checks: raw::Checks {
+                    sequence: None,
                     cues: Box::new([]),
                     contexts: Box::new([Box::from(&b"build"[..])]),
                     latency_min: Duration::ZERO,

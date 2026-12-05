@@ -125,6 +125,7 @@ impl Config {
             rate_window: Duration::from_secs(10),
             ci: 3,
             made_checks: crate::api::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

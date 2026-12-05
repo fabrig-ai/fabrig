@@ -87,6 +87,7 @@ impl Harness {
             fake_config,
             protection,
             a::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::from([]),
                 latency_min: Duration::ZERO,

@@ -2695,6 +2695,7 @@ fn an_asking_or_readless_charter_gets_no_workspace_and_every_family_keeps_the_ho
                 protection: None,
                 hooked: false,
                 checks: raw::Checks {
+                    sequence: None,
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,
@@ -2773,6 +2774,7 @@ fn a_saved_repository_tag_becomes_a_concrete_checkout_in_the_next_attempt() {
             tree: Box::new([]),
             labels: Box::new([]),
             checks: raw::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

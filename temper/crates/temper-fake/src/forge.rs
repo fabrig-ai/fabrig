@@ -623,6 +623,7 @@ pub fn checks(ci: Option<&Ci>) -> api::Checks {
 pub fn checks_paced(ci: Option<&Ci>, ci_ms: u32) -> api::Checks {
     let latency = Duration::from_millis(u64::from(ci_ms));
     api::Checks {
+        sequence: None,
         cues: Box::new([]),
         contexts: Box::new([bytes::copy_of(CONTEXT)]),
         latency_min: latency,

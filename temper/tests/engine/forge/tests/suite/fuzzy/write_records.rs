@@ -646,6 +646,7 @@ fn setup(seed: u64) -> World {
     config.limits.commits = 64;
     config.limits.statuses = 16;
     let checks = raw::Checks {
+        sequence: None,
         contexts: Box::new([b"build".as_slice().into()]),
         cues: Box::new([]),
         latency_min: Duration::ZERO,

@@ -46,6 +46,7 @@ pub fn repository(domain: &mut Domain, config: &Config, setup: Setup) -> u64 {
     fit_names(&labels, limits.labels, limits).expect("labels within the limits");
     fit_names(&checks.contexts, limits.contexts, limits).expect("contexts within the limits");
     assert!(checks.latency_min <= checks.latency_max, "CI's latency is a range");
+    crate::ci::validate_sequence(&checks, limits).expect("CI sequence within the limits");
     if let Some(cue) = &checks.cue {
         validate_cue(cue, limits);
     }

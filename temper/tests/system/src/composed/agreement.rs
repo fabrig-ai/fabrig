@@ -376,6 +376,7 @@ impl World {
 /// The fake CI completes one successful build for each pushed head.
 pub(super) fn checks() -> fake::Checks {
     fake::Checks {
+        sequence: None,
         cues: Box::default(),
         contexts: Box::new([b"build".as_slice().into()]),
         latency_min: Duration::ZERO,

@@ -199,6 +199,7 @@ fn seed_named(domain: &mut domain::Domain, config: &domain::Config, id: u32, nam
             tree: Box::new([]),
             labels: Box::new([]),
             checks: domain::api::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

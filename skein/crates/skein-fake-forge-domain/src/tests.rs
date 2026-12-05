@@ -16,6 +16,7 @@ mod queue;
 mod refusals;
 mod reports;
 mod runners;
+mod sequences;
 mod settle;
 mod trees;
 
@@ -182,6 +183,7 @@ fn setup() -> Setup {
         tree: files(&[(b"README", b"hello"), (b"ci", b"green")]),
         labels: names(&[b"kit", b"bug"]),
         checks: Checks {
+            sequence: None,
             cues: Box::new([]),
             contexts: names(&[b"ci"]),
             latency_min: Duration::from_secs(5),

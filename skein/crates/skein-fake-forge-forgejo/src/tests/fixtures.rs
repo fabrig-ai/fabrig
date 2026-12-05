@@ -114,6 +114,7 @@ impl Harness {
             hooked,
             fake_config,
             a::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([boxed(b"build")]),
                 latency_min: Duration::ZERO,

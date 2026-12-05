@@ -321,6 +321,7 @@ fn adopt_context(world: &mut World) {
             protection: None,
             hooked: false,
             checks: raw::Checks {
+                sequence: None,
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

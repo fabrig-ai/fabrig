@@ -883,6 +883,7 @@ impl World {
                 tree: Box::new([]),
                 labels: Box::new([]),
                 checks: head_checks.unwrap_or_else(|| raw::Checks {
+                    sequence: None,
                     cues: Box::new([]),
                     contexts: if turn { Box::new([]) } else { Box::new([Box::from(&b"build"[..])]) },
                     latency_min: Duration::ZERO,
@@ -1189,6 +1190,7 @@ impl World {
                 protection: None,
                 hooked: false,
                 checks: raw::Checks {
+                    sequence: None,
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

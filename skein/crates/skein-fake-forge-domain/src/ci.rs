@@ -8,7 +8,8 @@
 //! context that reported may be run again once, by the repository's chance:
 //! pending again at once, then a verdict drawn again, so a head's CI can
 //! move after it settled. Users with write permission report statuses of
-//! their own.
+//! their own. An optional sequence starts each job only after its predecessor
+//! ends, drawing its own latency (skein/docs/design/testing/fakes/forge-ci-sequences.md, 1).
 //!
 //! As on Forgejo, a status is the commit's, and moves no pull request's
 //! updated time, unless the configuration says otherwise.
@@ -18,7 +19,7 @@ use alloc::boxed::Box;
 use skein_lib::bytes::{copy_of, find};
 use skein_lib::{Duration, Env, Id, List, Map, usize_of};
 
-use crate::api::{Answer, Check, Checks, Cue, Ended, Error, Permission, What};
+use crate::api::{Answer, Check, Checks, Cue, Ended, Error, JobWait, Permission, What};
 use crate::domain::{self, Alarm, Config, Domain};
 use crate::faults;
 use crate::fell::Fault;
@@ -26,12 +27,35 @@ use crate::hooks::Hook;
 use crate::observe::Observation;
 use crate::store::{Repository, Status, fits};
 
+/// Validate the sequence at admission without changing the parallel policy.
+pub(crate) fn validate_sequence(checks: &Checks, limits: &crate::Limits) -> Result<(), Error> {
+    let Some(sequence) = &checks.sequence else { return Ok(()) };
+    crate::store::fit_names(&checks.contexts, limits.contexts, limits)?;
+    if sequence.len() != checks.contexts.len() || checks.reruns != 0 || checks.latency_min > checks.latency_max {
+        return Err(Error::Refused);
+    }
+    for (index, range) in sequence.iter().enumerate() {
+        let (min, max) = range.unwrap_or((checks.latency_min, checks.latency_max));
+        if min > max || max > Duration::from_secs(60) {
+            return Err(Error::Refused);
+        }
+        let name = checks.contexts.get(index).expect("one range per context");
+        for previous in checks.contexts.iter().take(index) {
+            if previous == name {
+                return Err(Error::Refused);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// CI starts on `commit`, which became a head in the repository `id`, unless
 /// it ran on it already with the same pull binding.
 pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, commit: u64, user: u64) {
     let limits = &env.limits.limits;
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     let pull = repository.heads(commit).as_slice().first().copied();
+    let sequenced = repository.checks.sequence.is_some();
     let Some(first) = repository.checks.contexts.first() else {
         return;
     };
@@ -53,7 +77,21 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
             return;
         }
     }
-    if !repository.statuses.contains_key(&commit) {
+    if let Some(statuses) = repository.statuses.get(&commit) {
+        if sequenced {
+            let mut needed = 0u32;
+            for name in &repository.checks.contexts {
+                if !statuses.contains_key(&**name) {
+                    needed = needed.saturating_add(1);
+                }
+            }
+            // Never install a sequence that cannot publish every pending status.
+            if needed > statuses.capacity().saturating_sub(statuses.len()) {
+                domain.tally.unreported = domain.tally.unreported.saturating_add(1);
+                return;
+            }
+        }
+    } else {
         if !room(domain, id) {
             domain.tally.unreported = domain.tally.unreported.saturating_add(1);
             return;
@@ -85,7 +123,12 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
             return;
         }
         reported(domain, env, id, commit, name, Check::Pending, env.limits.ci);
-        schedule(domain, env, id, commit, context, true);
+        if !sequenced {
+            schedule(domain, env, id, commit, context, true);
+        }
+    }
+    if sequenced {
+        schedule(domain, env, id, commit, 0, true);
     }
 }
 
@@ -137,25 +180,9 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
     };
     let repository = domain.repositories.get(id).expect("a CI repository");
     let kept = repository.runs.get(&commit).expect("a CI run");
-    if kept.jobs.get(context).expect("a CI job").wait == Some(crate::api::JobWait::Runner) {
+    if kept.jobs.get(context).expect("a CI job").wait == Some(JobWait::Runner) {
         let phases = phases(domain, commit, cue(&repository.checks, &name), &env.limits.limits);
-        let (silent, min, max) =
-            (repository.checks.silent, repository.checks.latency_min, repository.checks.latency_max);
-        waiting(domain, id, commit, context, None);
-        if domain.rng.chance(silent) {
-            domain.tally.silent = domain.tally.silent.saturating_add(1);
-            let run = domain.repositories.get(id).expect("CI repository").runs.get(&commit).expect("CI run").run.id;
-            domain.ci_fell(env.now, Fault::Silent, id, commit, run);
-            return;
-        }
-        let span = match phases.run {
-            Some(span) => span,
-            None => faults::draw(domain, min, max),
-        };
-        domain
-            .timers
-            .arm(Alarm::Check { repository: id, commit, context }, env.now.saturating_add(span))
-            .expect("a timer per CI job");
+        run_phase(domain, env, id, commit, context, phases.run, true);
         return;
     }
     let repository = domain.repositories.get(id).expect("a repository of the forge");
@@ -197,6 +224,7 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     let reruns = repository.checks.reruns;
     let (min, max) = (repository.checks.latency_min, repository.checks.latency_max);
+    let sequenced = repository.checks.sequence.is_some();
     let rerun = match repository.statuses.get(&commit) {
         Some(statuses) => match statuses.get(&*name) {
             Some(status) => status.rerun,
@@ -220,7 +248,16 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
     assert!(kept, "a pending status is replaced");
     domain.tally.verdicts = domain.tally.verdicts.saturating_add(1);
     reported(domain, env, id, commit, name, state, env.limits.ci);
-    if !rerun && domain.rng.chance(reruns) {
+    if sequenced {
+        let next = context.checked_add(1).expect("one more than a bounded context");
+        let repository = domain.repositories.get(id).expect("CI repository");
+        let kept = repository.runs.get(&commit).expect("CI run");
+        if let Some(job) = kept.jobs.get(next)
+            && job.wait == Some(JobWait::Needs)
+        {
+            schedule(domain, env, id, commit, next, true);
+        }
+    } else if !rerun && domain.rng.chance(reruns) {
         let run = domain.repositories.get(id).expect("CI repository").runs.get(&commit).expect("CI run").run.id;
         domain.ci_fell(env.now, Fault::Rerun, id, commit, run);
         let span = faults::draw(domain, min, max);
@@ -253,35 +290,61 @@ pub(crate) fn rerun(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
     schedule(domain, env, id, commit, context, false);
 }
 
-/// Arms the wait or run phase. Phase-less starts and reruns keep their draws.
+fn range(checks: &Checks, context: u32) -> (Duration, Duration) {
+    let inherited = (checks.latency_min, checks.latency_max);
+    match &checks.sequence {
+        Some(sequence) => sequence.get(usize_of(context)).expect("one range per context").unwrap_or(inherited),
+        None => inherited,
+    }
+}
+
+/// Arms the wait or run phase. Parallel starts and reruns keep their draws.
 fn schedule(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, commit: u64, context: u32, silence: bool) {
     let repository = domain.repositories.get(id).expect("a CI repository");
     let name = repository.checks.contexts.get(usize_of(context)).expect("a CI context");
     let phases = phases(domain, commit, cue(&repository.checks, name), &env.limits.limits);
-    let (silent, min, max) = (repository.checks.silent, repository.checks.latency_min, repository.checks.latency_max);
-    let span = if phases.wait == Duration::ZERO {
-        waiting(domain, id, commit, context, None);
-        if silence && domain.rng.chance(silent) {
-            domain.tally.silent = domain.tally.silent.saturating_add(1);
-            let run = domain.repositories.get(id).expect("CI repository").runs.get(&commit).expect("CI run").run.id;
-            domain.ci_fell(env.now, Fault::Silent, id, commit, run);
-            return;
-        }
-        match phases.run {
-            Some(span) => span,
-            None => faults::draw(domain, min, max),
-        }
+    if phases.wait == Duration::ZERO {
+        run_phase(domain, env, id, commit, context, phases.run, silence);
     } else {
-        waiting(domain, id, commit, context, Some(crate::api::JobWait::Runner));
-        phases.wait
+        waiting(domain, id, commit, context, Some(JobWait::Runner));
+        arm(domain, env, id, commit, context, phases.wait);
+    }
+}
+
+fn run_phase(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    id: Id<Repository>,
+    commit: u64,
+    context: u32,
+    run: Option<Duration>,
+    silence: bool,
+) {
+    let repository = domain.repositories.get(id).expect("CI repository");
+    let silent = repository.checks.silent;
+    let (min, max) = range(&repository.checks, context);
+    waiting(domain, id, commit, context, None);
+    if silence && domain.rng.chance(silent) {
+        domain.tally.silent = domain.tally.silent.saturating_add(1);
+        let run = domain.repositories.get(id).expect("CI repository").runs.get(&commit).expect("CI run").run.id;
+        domain.ci_fell(env.now, Fault::Silent, id, commit, run);
+        return;
+    }
+    let span = match run {
+        Some(span) => span,
+        None => faults::draw(domain, min, max),
     };
+    arm(domain, env, id, commit, context, span);
+}
+
+fn arm(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, commit: u64, context: u32, span: Duration) {
     domain
         .timers
         .arm(Alarm::Check { repository: id, commit, context }, env.now.saturating_add(span))
         .expect("a timer per CI job");
 }
 
-fn waiting(domain: &mut Domain, id: Id<Repository>, commit: u64, context: u32, wait: Option<crate::api::JobWait>) {
+fn waiting(domain: &mut Domain, id: Id<Repository>, commit: u64, context: u32, wait: Option<JobWait>) {
     let repository = domain.repositories.get_mut(id).expect("a CI repository");
     let kept = repository.runs.get_mut(&commit).expect("a CI run");
     kept.jobs.get_mut(context).expect("a CI job").wait = wait;

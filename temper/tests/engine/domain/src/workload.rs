@@ -132,6 +132,7 @@ fn adopt_bound_repository(world: &mut World, index: u32) {
             protection: None,
             hooked: false,
             checks: raw::Checks {
+                sequence: None,
                 contexts: Box::default(),
                 cues: Box::default(),
                 latency_min: Duration::ZERO,

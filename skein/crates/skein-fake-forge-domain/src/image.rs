@@ -11,6 +11,7 @@ mod job_state;
 mod operations;
 mod refs;
 mod repositories;
+mod sequences;
 mod validate;
 
 use crate::{
@@ -148,23 +149,30 @@ impl Domain {
         if commit_cancellations {
             get_commit_cancellations(&mut input, &mut domain, limits)?;
         }
+        sequences::get(&mut input, &mut domain, limits)?;
         refs::get(&mut input, &mut domain, limits)?;
         require(input.is_empty(), "trailing bytes")?;
-        for index in 0..domain.repositories.len() {
-            let (id, _) = domain.repositories.iter().nth(skein_lib::usize_of(index)).expect("retained repository");
-            let repository = domain.repositories.get_mut(id).expect("retained repository");
-            for runs in [&mut repository.runs, &mut repository.dispatched] {
-                for position in 0..runs.len() {
-                    let (&key, _) = runs.iter().nth(skein_lib::usize_of(position)).expect("retained run");
-                    crate::actions::complete(runs.get_mut(&key).expect("retained run"));
-                }
-            }
-        }
-        let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: config.clone() };
-        crate::dispatch::restore_ready(&mut domain, &env);
+        validate::sequences(&domain)?;
+        restore_runs(&mut domain, config);
         Ok(domain)
     }
 }
+
+fn restore_runs(domain: &mut Domain, config: &Config) {
+    for index in 0..domain.repositories.len() {
+        let (id, _) = domain.repositories.iter().nth(skein_lib::usize_of(index)).expect("retained repository");
+        let repository = domain.repositories.get_mut(id).expect("retained repository");
+        for runs in [&mut repository.runs, &mut repository.dispatched] {
+            for position in 0..runs.len() {
+                let (&key, _) = runs.iter().nth(skein_lib::usize_of(position)).expect("retained run");
+                crate::actions::complete(runs.get_mut(&key).expect("retained run"));
+            }
+        }
+    }
+    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: config.clone() };
+    crate::dispatch::restore_ready(domain, &env);
+}
+
 fn put(out: &mut Sink, domain: &Domain) {
     out.put(b"FORGEIM4");
     out.u32(domain.repositories.len());
@@ -218,6 +226,7 @@ fn put(out: &mut Sink, domain: &Domain) {
         }
     }
     put_commit_cancellations(out, domain);
+    sequences::put(out, domain);
     refs::put(out, domain);
 }
 fn get_commit_cancellations(
