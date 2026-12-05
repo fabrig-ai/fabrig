@@ -284,9 +284,9 @@ shown as external links and never opened by the client (`../line.md`, 5).
 
 The playground is ordinary records, made when the person chooses it:
 a fake forge, the scripted model's account, the deployment's, and the
-playground's project, with `playground/widget` adopted into it; its
-reset removes them, and the person is on the welcome's Forge step as if
-they had never tried it (`../../protocol/setup/playground.md`). The forge's side
+playground's project, with the story's repository adopted into it
+(`../../protocol/setup/playground.md`). The reset removes those records;
+setting up temper then opens the welcome's Forge step. The forge's side
 reads it, starts it and resets it; the engine makes and removes it. The
 client removes no account and closes no chat of its own.
 
@@ -294,9 +294,10 @@ client removes no account and closes no chat of its own.
   (`records.md`) when the link first becomes live, again each time it becomes
   live after it was not, again once a start or a reset it sent is
   answered, and again while its answer reads starting or resetting,
-  until it reads running or none; and again whenever the `forges` watch
-  (`records.md`) gains or loses the playground's fake row, a row of mode fake, so
-  that a start or a reset another client made reaches it (`../tui/box.md`). It
+  until it reads running or none; and again when the `forges` watch
+  (`records.md`) gains or loses the playground's fake row (mode fake) or
+  its playground revision changes. The watch carries only the invalidation,
+  not the tours' work. It
   keeps the last answer, and drops
   the answer of a read it has replaced. None, and no answer yet, both
   mean no playground is shown. *The playground is read* while its last
@@ -365,6 +366,43 @@ client removes no account and closes no chat of its own.
   whether the link was live at the last pass, and the `deployment`
   watch's key and the playground's provider while it is open, at most
   one. Bounded by the record's bounds (`records.md`).
+
+### 7.1 Tours
+
+The playground read carries the story's tours in order: their names,
+titles, approximate lengths, requests, and steps. Each step names its
+title, words, the kind of target (if any), and the work transition that
+starts it. The wire is `temper/crates/temper-client-protocol-wire/schema/client-wire-v1.schema`.
+The tourless Widget fixture may still carry suggested requests; a story
+with tours takes its suggested requests from them instead.
+
+- **StartTour** is a keyed act by a person in the named running
+  playground project. A known, unused tour is armed for that person. A
+  stale project, unavailable or already started tour is refused; another
+  send of the same key cannot start it again. The act does not start a
+  chat. The next successfully started chat in that project by that
+  person with exactly the tour's request binds it. A refused start,
+  another person's chat or a later chat with the same words does not
+  take the binding. The offer is that chat's for the way named by the
+  story, and its successful acceptance binds the resulting work and, for
+  a milestone, its goals.
+- **The engine keeps the reached step.** The current tour's records,
+  in story order: the request sent, its offer standing, that offer
+  accepted, two of its goals running at once, CI failed and passed again
+  for the same work, a question from one of its goals for its person,
+  a landing on the home branch or the milestone ending complete. Brief
+  summary, display words and unrelated work are not evidence. A step
+  once reached is kept even after the evidence changes. The lifetime is
+  that of the running playground; reset retires the binding and step
+  and late work from the old playground cannot change the new one.
+- **The read is for all its clients.** It says which tours were started
+  and each latest step reached, with the identity of what that step
+  points at when it has one (chat and offer number, chat work, Work's
+  milestone or goal tasks, the failed CI on that work, or the Needs you
+  question). Work identities follow the same visibility as their ordinary
+  reads. The tour revision advances when a tour is armed or reaches a
+  step; its `forges` watch invalidates the read after the decision. A
+  reader catching up need not replay passed steps.
 
 ## 8. Open questions
 
