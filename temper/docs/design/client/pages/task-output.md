@@ -147,7 +147,15 @@ of it, in the browser and, from the same view, in the terminal.
   among that change's "Its tasks", which is among the closer's under
   the goal's plan. Its row names it by its kind's title
   (`shared-behaviour.md`, 1, *A task's title on a line*) and links its
-  page.
+  page. These stay after its goal has ended: the goal's page leads to
+  its closer, the closer's to its change, the change's to its job.
+- **By its address,** live or ended, the same page: an ended job reads
+  as any ended task (jig's `client/domain/contract/documents.md`, 7),
+  its processes and their output until its turns' horizon, and its
+  document until its record's (jig's `protocol/store/retention.md`, 2
+  and 7), each read with the access it had while it ran. In the
+  terminal, `task show` reads it by its number as it reads any task
+  (`../ctl/tools-reads.md`, 1).
 - **From its hold:** a job held for its failures keeps 128 bytes of the
   last on its hold (`../../domain/worker/jobs.md`, 4). A held job's card
   ends with the link "Its output" to its task's page, where its latest
@@ -193,9 +201,18 @@ Focused unless named fuzzy; `../../draft/hook-output.md`, 8, part 6.
   refusal's words; a job's title on its heading and a plan's rows;
   "Its output" on a held job's card in each place of 6 and on no other
   held card.
+- **A goal's close job across its end,** on the real engine (6): the
+  engine's domain world reads it by its number, its processes and their
+  output while it runs, then again once it, its change, its closer and
+  its goal have ended, each of those listed among its requester's ended
+  delegates. `task show` and `task list --ended --parent` print them,
+  and a party with no role in its project is refused, as while it ran.
+  The client world opens its page from the ended goal's page, through
+  the closer's and the change's, and by its address.
 - **A browser story,** the nineteenth of `../web/testing.md`, 6: a job's page opened
-  while its hook prints, following its output to its end; written and
-  compiled, run after landing.
+  while its hook prints, following its output to its end, then, its
+  goal ended, reached from the goal's page and reopened by its address;
+  written and compiled, run after landing.
 
 ## 9. Open questions
 

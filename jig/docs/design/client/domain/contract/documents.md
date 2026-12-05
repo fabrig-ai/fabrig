@@ -700,3 +700,13 @@ read, not words, and no client is sent them
 (`../../../protocol/client/wire.md`, 1). The shared client shows the line
 as a result card of kind job with no words; the application's
 command-line activity prints its kind as `job`, as it prints `report`.
+
+An ended job reads as any ended task does, by its number and among
+its requester's ended delegates, with the same access, until retention
+shrinks it (`../../../protocol/store/retention.md`, 2 and 7). Its
+document, its chip and its result carry its ending, a done job's
+result a report with no words, as its summary keeps it
+(`../../../protocol/store/retention.md`, 3), so its result bytes still
+reach no client. A job's ending never makes its task unreadable. Its
+processes and their output are reads of their own (`output.md`, 3 and
+4), kept to its turns' horizon.

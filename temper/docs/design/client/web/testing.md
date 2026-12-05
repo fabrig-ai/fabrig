@@ -479,7 +479,11 @@ functions in `tests/client-browser/tests/browser_all` are:
     four seconds, some to stderr; its last line stays in view as lines
     come, the stderr ones marked apart; scrolled up, the line read stays
     put and "Latest" shows; pressed, the log is at its end again; at the
-    hook's exit 0 its end's line and its row say "exit 0". Its state:
+    hook's exit 0 its end's line and its row say "exit 0". Once its goal
+    has ended, the goal's page leads to its closer, the closer's to its
+    change and the change's to the job, whose page, opened again by its
+    address, shows the same row, "exit 0", and its kept lines, the stderr
+    ones marked apart. Its state:
     a scripted goal on the tier's box parks and its closer's job runs
     `.temper/hooks/close` from a loopback fake Forgejo's main. A test git
     wrapper restores the hook's execute bit after the fake checkout;
