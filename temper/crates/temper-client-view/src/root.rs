@@ -188,7 +188,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Role { .. }
             | temper_client_domain::Address::Rule { .. }
             | temper_client_domain::Address::Repositories { .. }
-            | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::Goals { .. }
             | temper_client_domain::Address::Waits { .. }
             | temper_client_domain::Address::Tasks { .. }
@@ -230,7 +229,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Role { .. }
             | temper_client_domain::Address::Rule { .. }
             | temper_client_domain::Address::Repositories { .. }
-            | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::Goals { .. }
             | temper_client_domain::Address::Waits { .. }
             | temper_client_domain::Address::Tasks { .. }
@@ -357,8 +355,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         );
     } else if let temper_client_domain::Address::Tasks { project, .. } = root.pages().address() {
         crate::pages::tasks::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &times);
-    } else if let temper_client_domain::Address::Work { project, .. } = root.pages().address() {
-        crate::pages::work::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Ask { project } = root.pages().address() {
         crate::pages::ask_page::main(
             &mut builder,
@@ -554,6 +550,9 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         Action::Pages(temper_client_domain::pages::Act::Go { address }) => {
             temper_client_domain::address::print(&address, me)
         }
+        Action::Pages(temper_client_domain::pages::Act::OpenDashboard { project }) => {
+            temper_client_domain::address::print_dashboard(project, me)
+        }
         Action::Pages(temper_client_domain::pages::Act::Decided(
             temper_client_domain::pages::decided::Act::Limits { project },
         )) => temper_client_domain::address::print(&temper_client_domain::Address::Settings { project }, me),
@@ -595,6 +594,29 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<temper_client_domain
         forge::bindings::event(&view.forge, bound.binding.token, bound.act)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod dashboard_link_tests {
+    use super::*;
+
+    #[test]
+    fn dashboard_link_has_the_named_home_entry_href() {
+        use crate::tests::fixtures as f;
+        let mut view = f::view();
+        let mut builder = view.render.builder();
+        builder.open(Role::Main);
+        builder.open(Role::Link);
+        builder.name(b"Dashboard");
+        builder.bind(view.pages.insert(temper_client_domain::pages::Act::OpenDashboard { project: f::PROJECT }));
+        builder.close();
+        builder.close();
+        view.render.finish(builder, 1, &mut Queue::uncapped());
+        let link = f::find(view.tree(), Role::Link, b"Dashboard").expect("bound link");
+        let me = f::fixture_me(b"fabrig");
+        assert_eq!(href(&mut view, link, Some(&me)).as_deref(), Some(b"/fabrig?view=dashboard".as_slice()));
+        assert_eq!(href(&mut view, link, None), None);
     }
 }
 

@@ -161,7 +161,7 @@
       {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
       {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Work.","when":"offer","points_at":"offer"},
       {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
-      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Work or in the terminal.","when":"concurrent-goals","points_at":"work"},
+      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Home’s Dashboard or in the terminal.","when":"concurrent-goals","points_at":"work"},
       {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},
       {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work"},
       {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need"},

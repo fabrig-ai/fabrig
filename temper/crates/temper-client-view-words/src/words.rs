@@ -932,11 +932,8 @@ pub enum Word {
     WorkChangesFilter,
     WorkChatsFilter,
     WorkFlightSection,
-    WorkLandedSection,
-    WorkDayCount,
     WorkDaySection,
     WorkDayMore,
-    WorkDayNow,
     WorkNewest,
     WorkGoalTag,
     WorkChangeTag,
@@ -1341,8 +1338,6 @@ pub enum Word {
     HomeProgressDone,
     HomeGrouped,
     HomeBeingGrouped,
-    HomeLatest,
-    HomeLatestStarted,
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
@@ -2746,7 +2741,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3318;
+const PHRASES: u32 = 3313;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2786,10 +2781,10 @@ const PHRASES: u32 = 3318;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6183;
+const SEGMENTS: u32 = 6172;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76740;
-const ALL: [Word; 2554] = [
+const ENGLISH_BYTES: u32 = 76675;
+const ALL: [Word; 2549] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3662,11 +3657,8 @@ const ALL: [Word; 2554] = [
     Word::WorkChangesFilter,
     Word::WorkChatsFilter,
     Word::WorkFlightSection,
-    Word::WorkLandedSection,
-    Word::WorkDayCount,
     Word::WorkDaySection,
     Word::WorkDayMore,
-    Word::WorkDayNow,
     Word::WorkNewest,
     Word::WorkGoalTag,
     Word::WorkChangeTag,
@@ -4065,8 +4057,6 @@ const ALL: [Word; 2554] = [
     Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
-    Word::HomeLatest,
-    Word::HomeLatestStarted,
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
@@ -6139,11 +6129,8 @@ impl Word {
             Self::WorkChangesFilter => 4662,
             Self::WorkChatsFilter => 4663,
             Self::WorkFlightSection => 4664,
-            Self::WorkLandedSection => 4666,
-            Self::WorkDayCount => 10416,
             Self::WorkDaySection => 10417,
             Self::WorkDayMore => 10418,
-            Self::WorkDayNow => 10419,
             Self::WorkNewest => 4667,
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
@@ -6670,8 +6657,6 @@ impl Word {
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
-            Self::HomeLatest => 10218,
-            Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
@@ -9094,11 +9079,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChangesFilter => (&[b"Changes \xc2\xb7 ", b""], &[Number]),
         Word::WorkChatsFilter => (&[b"Chats \xc2\xb7 ", b""], &[Number]),
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
-        Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
-        Word::WorkDayCount => (&[b"", b" landed in the last 24 hours"], &[Name]),
         Word::WorkDaySection => (&[b"Landed, last 24 h \xc2\xb7 ", b""], &[Number]),
         Word::WorkDayMore => (&[b"", b" more in the last 24 hours"], &[Number]),
-        Word::WorkDayNow => (&[b"now"], &[]),
         Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
@@ -9890,8 +9872,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
-        Word::HomeLatest => (&[b"Latest"], &[]),
-        Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),

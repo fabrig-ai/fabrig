@@ -190,8 +190,7 @@ fn fixture(address: Address) -> d::Domain {
     fixture_named(address, b"Prover")
 }
 fn fixture_named(address: Address, title: &[u8]) -> d::Domain {
-    let (mut root, watch, _, _, _) =
-        f::root_at_full(Address::Work { project: 2, filter: d::WorkFilter::All }, &limits(), b"shop");
+    let (mut root, watch, _, _, _) = f::root_at_full(Address::Changes { project: 2 }, &limits(), b"shop");
     let me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, watch, me);
     let out = go(&mut root, Address::Talk { project: 1, task: 52 });

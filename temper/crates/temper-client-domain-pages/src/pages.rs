@@ -1,5 +1,5 @@
 //! temper's pages own their handles and navigation (client/root.md, 1.1).
-//! Home and Work keep their drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
+//! Home keeps its drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
 use crate::ChatsFilter;
 use crate::{Address, Limits, address::ProjectPage, owner::Owner};
 use alloc::boxed::Box;
@@ -122,7 +122,6 @@ pub struct Pages {
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
     chat_sheet: Option<u32>,
-    work_status: Option<work::status::BranchWatch>,
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
@@ -220,8 +219,12 @@ pub enum Act {
     },
     AddClose,
     AddSubmit,
-    /// Skip this project's To begin (client/pages/README.md).
     Home(home::Act),
+    /// Enter Home on Dashboard without marking the brief read.
+    OpenDashboard {
+        project: u32,
+    },
+    /// Skip this project's To begin (client/pages/README.md).
     SkipToBegin,
     OpenNewChatSheet {
         project: u32,
@@ -399,7 +402,7 @@ pub enum Act {
 #[derive(Debug)]
 enum Landing {
     Home,
-    Named { name: Box<[u8]>, page: ProjectPage },
+    Named { name: Box<[u8]>, page: ProjectPage, returning: bool },
 }
 
 #[derive(Debug)]
@@ -407,7 +410,7 @@ pub enum Event {
     Push(told::Report),
     Started,
     Root,
-    Named { name: Box<[u8]>, page: ProjectPage },
+    Named { name: Box<[u8]>, page: ProjectPage, returning: bool },
     Left,
     AccountKey { value: skein_lib::Secret },
     SignInAddress { value: skein_lib::Secret },
@@ -480,7 +483,6 @@ impl Pages {
             inbox: None,
             home: None,
             chat_sheet: None,
-            work_status: None,
             quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
             all_home: None,
@@ -691,10 +693,6 @@ impl Pages {
         self.chat_sheet
     }
     #[must_use]
-    pub fn work_branch(&self) -> Option<&work::Branch> {
-        self.work_status.as_ref()?.branch()
-    }
-    #[must_use]
     pub const fn project_ways(&self) -> Option<&project_ways::ProjectWays> {
         self.project_ways.as_ref()
     }
@@ -810,7 +808,7 @@ impl Pages {
     }
     #[must_use]
     pub fn pending_inbox_path(&self) -> Option<Box<[u8]>> {
-        let Some(Landing::Named { name, page }) = &self.landing else { return None };
+        let Some(Landing::Named { name, page, .. }) = &self.landing else { return None };
         page.pending_inbox_path(name)
     }
     #[must_use]
@@ -849,6 +847,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     }
     if let Event::Act { act: Act::OpenNewChatSheet { project } } = &event
         && !home::beginning(root, *project, env.wall)
+    {
+        return;
+    }
+    if let Event::Act { act: Act::ToggleWorkRow { project, .. } } = &event
+        && root.pages().address() == &(Address::Home { project: *project })
+        && home::beginning(root, *project, env.wall)
     {
         return;
     }
@@ -930,7 +934,14 @@ fn step_with_approvals(
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => wait_to_land(pages, env, client, Landing::Home, out),
-        Event::Named { name, page } => wait_to_land(pages, env, client, Landing::Named { name, page }, out),
+        Event::Named { name, page, returning } => {
+            let landing = Landing::Named { name, page, returning };
+            if accounts::current_me(client).is_some() {
+                pages.landing = Some(landing);
+            } else {
+                wait_to_land(pages, env, client, landing, out);
+            }
+        }
         Event::Went { address } | Event::Returned { address } => {
             if let Some(home) = unlisted_home(client, &address) {
                 open(pages, env, client, home.clone(), returning, out);
@@ -1016,7 +1027,7 @@ fn step_with_approvals(
         Event::Left => {
             pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
-            leave_work_reads(pages, out);
+            leave_work_roots(pages, out);
             launchpad::Kept::discard(pages, out);
             pages.landing = None;
             if let Some(mut reads) = pages.milestones.take() {
@@ -1114,7 +1125,6 @@ fn step_with_approvals(
                     Address::Ask { .. }
                     | Address::NewChat
                     | Address::Chats { .. }
-                    | Address::Work { .. }
                     | Address::Told
                     | Address::Remembered
                     | Address::Members
@@ -1339,6 +1349,16 @@ fn step_with_approvals(
                 | Act::Cancel),
         } => confirmation(pages, env, client, act, out),
         Event::Act { act: Act::MakeDefault } => make_default(pages, out),
+        Event::Act { act: Act::OpenDashboard { project } } => {
+            let address = Address::Home { project };
+            if unlisted_home(client, &address).is_none() {
+                let moving = pages.address != address;
+                open_dashboard(pages, env, client, project, false, out);
+                if moving {
+                    out.push(Request::Show { address });
+                }
+            }
+        }
         Event::Act { act: Act::Home(act) } => {
             if let Some(home) = &mut pages.home {
                 home.act(act, env, &mut pages.serial, out);
@@ -1442,9 +1462,6 @@ fn step_with_approvals(
             choose_project(pages, client, project);
             #[expect(clippy::match_same_arms, reason = "AllHome's project choice shows Home, as Home's does")]
             match &pages.address {
-                Address::Work { filter, .. } => {
-                    out.push(Request::Show { address: Address::Work { project, filter: *filter } });
-                }
                 Address::Waits { filter, .. } => {
                     out.push(Request::Show { address: Address::Waits { project, filter: *filter } });
                 }
@@ -1546,15 +1563,12 @@ fn step_with_approvals(
     if let Some(me) = accounts::current_me(client)
         && let Some(landing) = pages.landing.take()
     {
-        let address = match landing {
-            Landing::Home => rail::root_home(Some(me)),
-            Landing::Named { name, page } => {
-                let address = resolve_name(me, &name, page);
-                open(pages, env, client, address.clone(), false, out);
-                address
+        match landing {
+            Landing::Home => out.push(Request::Replace { address: rail::root_home(Some(me)) }),
+            Landing::Named { name, page, returning } => {
+                open_named(pages, env, client, me, &name, page, returning, out);
             }
-        };
-        out.push(Request::Replace { address });
+        }
     }
     if pages.watching && !pages.accounts_watching && link == Link::Live {
         pages.accounts_watching = true;
@@ -1665,7 +1679,6 @@ fn step_with_approvals(
         && match pages.address {
             Address::Welcome { .. } => false,
             Address::Home { .. }
-            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -1728,10 +1741,7 @@ fn step_with_approvals(
             (Some(me), Some(project)) => jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some(),
             (Some(_), None) | (None, Some(_) | None) => false,
         };
-    if let Address::Work { project, .. }
-    | Address::Goals { project, .. }
-    | Address::Changes { project }
-    | Address::Home { project } = pages.address
+    if let Address::Goals { project, .. } | Address::Changes { project } | Address::Home { project } = pages.address
         && let Some(goals) = &mut pages.goals
     {
         goals.configure(work_me, project, client, &env.limits, out);
@@ -1744,12 +1754,9 @@ fn step_with_approvals(
     {
         watch_project_ways(pages, project, env, out);
     }
-    configure_work_reads(pages, env, client, signed_in, out);
+    configure_work_roots(pages, env, signed_in, out);
     // Home's project watches join the opening batch after the hello, beside the lists.
     if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
-        if let Some(status) = &pages.work_status {
-            home.share_status(status.handle(), client, env.limits.forge);
-        }
         home.configure(me, &mut pages.next, &env.limits, out);
     }
     launchpad::configure_projects(pages, env, client, out);
@@ -1840,37 +1847,20 @@ fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &
     }
 }
 
-fn configure_work_reads(
-    pages: &mut Pages,
-    env: &Env<Limits>,
-    client: &Client,
-    signed_in: bool,
-    out: &mut Queue<Request>,
-) {
+fn configure_work_roots(pages: &mut Pages, env: &Env<Limits>, signed_in: bool, out: &mut Queue<Request>) {
     let Some(project) = piece_project(&pages.address, pages.on_launchpad()) else { return };
     if !signed_in || pages.project != Some(project) {
-        leave_work_reads(pages, out);
+        leave_work_roots(pages, out);
         return;
     }
     if pages.work_roots.is_none() {
         pages.work_roots = Some(work::roots::Roots::open(project, &env.limits, &mut pages.next, out));
     }
-    if pages.work_status.is_none() {
-        pages.work_status = Some(work::status::BranchWatch::open(project, env.limits.forge, &mut pages.next, out));
-    }
-    if let Address::Work { .. } = pages.address
-        && client.link().state == Link::Live
-    {
-        watch_project_ways(pages, project, env, out);
-    }
 }
 
-fn leave_work_reads(pages: &mut Pages, out: &mut Queue<Request>) {
+fn leave_work_roots(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(roots) = pages.work_roots.take() {
         roots.leave(out);
-    }
-    if let Some(mut status) = pages.work_status.take() {
-        status.leave(out);
     }
 }
 
@@ -2077,14 +2067,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
-    if let Some(status) = &mut pages.work_status
-        && status.told(&told, client, env.limits.forge, out)
-    {
-        if let Some(home) = &mut pages.home {
-            home.told(&told, client, env.limits.forge, env.now, out);
-        }
-        return true;
-    }
     if let Some(home) = &mut pages.home
         && home.told(&told, client, env.limits.forge, env.now, out)
     {
@@ -2197,7 +2179,7 @@ fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
 
 fn started(pages: &mut Pages, out: &mut Queue<Request>) {
     work::expand::leave(pages, out);
-    leave_work_reads(pages, out);
+    leave_work_roots(pages, out);
     launchpad::Kept::discard(pages, out);
     leave_tasks(pages, out);
     if let Some(mut page) = pages.waits.take() {
@@ -2460,7 +2442,6 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Tell { .. }
         | Address::NewChat
         | Address::Chats { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -2499,6 +2480,36 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
+/// A name not listed opens the root's Home, without the named project's entry hint.
+#[expect(clippy::too_many_arguments, reason = "named navigation uses the current identity and shared page transition")]
+fn open_named(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    me: &Me,
+    name: &[u8],
+    page: ProjectPage,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    if page == ProjectPage::Dashboard
+        && let Some(project) = crate::address::project_named(me, name)
+    {
+        open_dashboard(pages, env, client, project, returning, out);
+        out.push(Request::Replace { address: Address::Home { project } });
+        return;
+    }
+    let address = resolve_name(me, name, page);
+    if is_inbox_detail(&address) {
+        // A missing detail can replace this entry with its list while opening.
+        out.push(Request::Replace { address: address.clone() });
+        open(pages, env, client, address, returning, out);
+    } else {
+        open(pages, env, client, address.clone(), returning, out);
+        out.push(Request::Replace { address });
+    }
+}
+
 /// Resolve a parsed project page against the current identity; a missing page opens the root's Home.
 #[must_use]
 pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
@@ -2509,6 +2520,21 @@ pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
     } else {
         rail::root_home(Some(me))
     }
+}
+
+fn open_dashboard(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    project: u32,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    let address = Address::Home { project };
+    if returning || pages.address != address || pages.home.is_none() {
+        open(pages, env, client, address, returning, out);
+    }
+    pages.home.as_mut().expect("an open Home has its entry state").open_dashboard();
 }
 
 fn unlisted_home(client: &Client, address: &Address) -> Option<Address> {
@@ -2553,7 +2579,11 @@ fn is_inbox_detail(address: &Address) -> bool {
 
 #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
 fn resolves_need(event: &Event) -> bool {
-    if let Event::Went { .. } | Event::Returned { .. } | Event::Told { .. } = event { true } else { false }
+    if let Event::Went { .. } | Event::Returned { .. } | Event::Named { .. } | Event::Told { .. } = event {
+        true
+    } else {
+        false
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "one navigation transition releases page reads and opens its destination")]
@@ -2569,9 +2599,6 @@ fn went(
     // Opting in changes the next Home entry, not the Home being left.
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
-    if returned || work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
-        work::expand::leave(pages, out);
-    }
     let changing = returned || pages.address != address;
     if let Some(project) = pages.reaches_focus_for
         && (returned || address != (Address::Settings { project }))
@@ -2579,10 +2606,11 @@ fn went(
         pages.reaches_focus_for = None;
     }
     if changing {
+        work::expand::leave(pages, out);
         pages.chat_sheet = None;
     }
     if returned || piece_project(&address, launchpad) != piece_project(&pages.address, was_launchpad) {
-        leave_work_reads(pages, out);
+        leave_work_roots(pages, out);
     }
     if (returned
         || work_lists_project(&address, launchpad).is_none()
@@ -2615,10 +2643,9 @@ fn went(
     }
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
-    let changes_project = lists.or(piece_project(&address, launchpad));
     let keep_changes = !returned
         && match &pages.changes {
-            Some(changes) => changes_project == Some(changes.project),
+            Some(changes) => lists == Some(changes.project),
             None => false,
         };
     if let Some(mut page) = pages.waits.take() {
@@ -2765,7 +2792,6 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
-            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -2786,7 +2812,6 @@ fn went(
             | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
-            | Address::Work { .. }
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -2893,7 +2918,7 @@ fn went(
                 pages.next = pages.next.checked_add(3).expect("rail chat handles fit");
             }
         }
-        if let Some(project) = changes_project
+        if let Some(project) = lists
             && pages.changes.is_none()
         {
             pages.changes = Some(changes::Changes::new(project));
@@ -2975,7 +3000,6 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
-            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -3424,6 +3448,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AddSubmit
         | Act::DefaultName { .. }
         | Act::OpenProject { .. }
+        | Act::OpenDashboard { .. }
         | Act::Project { .. }
         | Act::Accounts(_)
         | Act::ConnectModel(_)
@@ -3506,7 +3531,7 @@ fn piece_project(address: &Address, launchpad: bool) -> Option<u32> {
     {
         Some(*project)
     } else {
-        work::expand::project_of(address)
+        None
     }
 }
 
@@ -3527,10 +3552,7 @@ fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn milestones_project(address: &Address) -> Option<u32> {
-    if let Address::Home { project } = address { Some(*project) } else { work_project(address) }
-}
-fn work_project(address: &Address) -> Option<u32> {
-    if let Address::Work { project, .. } | Address::Goals { project, .. } | Address::Changes { project } = address {
+    if let Address::Home { project } | Address::Goals { project, .. } | Address::Changes { project } = address {
         Some(*project)
     } else {
         None
@@ -3585,7 +3607,7 @@ fn redirect_chat(pages: &Pages, client: &Client, out: &mut Queue<Request>) {
     }
 }
 
-// The resumed hello confirms me again; only a change to the live document needs a redraw on Home or Work.
+// The resumed hello confirms me again; only a change to the live document needs a redraw on Home.
 fn me_needs_redraw(pages: &mut Pages, client: &Client) -> bool {
     let Some(jig_client::Document {
         state: jig_client::State::Live, latest: Some(Latest::Jig(Delivery::Me(me))), ..
@@ -3596,7 +3618,7 @@ fn me_needs_redraw(pages: &mut Pages, client: &Client) -> bool {
     };
     let digest = Some(skein_lib::state_digest(me.as_ref()));
     let previous = core::mem::replace(&mut pages.live_me_digest, digest);
-    if let Address::Home { .. } | Address::Work { .. } = pages.address { digest != previous } else { true }
+    if let Address::Home { .. } = pages.address { digest != previous } else { true }
 }
 
 fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
@@ -3630,8 +3652,13 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         }
         if pages.party.is_some() && pages.party != Some(me.party.number) {
             work::expand::leave(pages, out);
-            leave_work_reads(pages, out);
+            leave_work_roots(pages, out);
             leave_work_ways(pages, out);
+            if let Some(home) = &mut pages.home
+                && !home.launchpad
+            {
+                home.reset_status(out);
+            }
         }
         if pages.party != Some(me.party.number) {
             pages.seen = 0;
@@ -3692,12 +3719,15 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
         Link::SignedOut | Link::OutOfDate => {
             pages.chat_sheet = None;
             work::expand::leave(pages, out);
-            leave_work_reads(pages, out);
+            leave_work_roots(pages, out);
             leave_work_ways(pages, out);
             launchpad::Kept::discard(pages, out);
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {
                 home.pause_looks();
+                if !home.launchpad {
+                    home.reset_status(out);
+                }
             }
             pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
@@ -3827,7 +3857,6 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

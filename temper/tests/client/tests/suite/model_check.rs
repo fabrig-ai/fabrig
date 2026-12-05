@@ -144,9 +144,7 @@ fn an_answered_trial_leaves_home_and_work_empty() {
     assert_eq!(number.name.as_deref(), Some(b"0".as_slice()), "the Dashboard shows no work in flight: {home}");
     assert!(home.contains("No chats yet."), "{home}");
 
-    press(&mut front, &mut root, Role::Link, b"Work");
-    let work = shown(&root);
-    assert!(work.contains("Nothing in flight yet."), "{work}");
+    assert!(!home.contains("In flight"), "an empty Dashboard omits its In flight section: {home}");
 }
 
 fn shown(root: &Root) -> String {

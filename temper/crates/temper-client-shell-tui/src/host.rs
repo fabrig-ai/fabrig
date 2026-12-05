@@ -1311,7 +1311,6 @@ impl Host {
             | Address::Ask { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. }
-            | Address::Work { .. }
             | Address::Members
             | Address::Remembered
             | Address::Told
@@ -1860,8 +1859,7 @@ impl Host {
                 self.went(address);
                 return;
             }
-            Address::Work { project, .. }
-            | Address::Goals { project, .. }
+            Address::Goals { project, .. }
             | Address::Waits { project, .. }
             | Address::Tasks { project, .. }
             | Address::Changes { project }

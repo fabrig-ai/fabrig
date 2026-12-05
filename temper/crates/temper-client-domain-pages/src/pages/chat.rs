@@ -1515,6 +1515,7 @@ impl Chat {
             | Act::CopyOffered
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
+            | Act::OpenDashboard { .. }
             | Act::Project { .. }
             | Act::SignOut
             | Act::AskLine { .. }

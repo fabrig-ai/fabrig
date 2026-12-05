@@ -9,38 +9,37 @@ First:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] Work
-  [10] How work runs (current)
-  [11] New change
-  [12] Deployment
+  [9] How work runs (current)
+  [10] New change
+  [11] Deployment
   * Pat
 How work runs:
-  [13] How work runs
-  [14] Repositories (current)
+  [12] How work runs
+  [13] Repositories (current)
 ## Repositories
-[15] Add repositories
+[14] Add repositories
 Add repositories to First:
   Find by name:
-    [16] Find by name: (empty)
+    [15] Find by name: (empty)
   Repositories:
     - Reading repositories…
   0 so far · more as you scroll
   Not listed:
-    [17] Owner: (empty)
-    [18] Name: (empty)
+    [16] Owner: (empty)
+    [17] Name: (empty)
   More: · Owned, it runs CI
     What temper does with it
     Role:
-      [19] (*) Owned
+      [18] (*) Owned
       temper pushes, opens pull requests and lands
-      [20] ( ) Fork
+      [19] ( ) Fork
       temper contributes through a fork
-      [21] ( ) Context
+      [20] ( ) Context
       temper only reads
-    [22] Branch prefix: temper/
-    [23] Landing branch: (empty)
-    [24] Checks: gate numbers, separated by spaces or commas: (empty)
-    [25] [x] It runs CI
-    [26] [x] Make it the project's home
-  [27] Cancel
+    [21] Branch prefix: temper/
+    [22] Landing branch: (empty)
+    [23] Checks: gate numbers, separated by spaces or commas: (empty)
+    [24] [x] It runs CI
+    [25] [x] Make it the project's home
+  [26] Cancel
   [-] Adopt (disabled)

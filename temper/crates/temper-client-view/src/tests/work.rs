@@ -1,10 +1,9 @@
-//! Work's three read lists, five filters and both shells (client/pages/README.md).
+//! Dashboard's work lists in both shells (client/pages/README.md).
 use super::{chats, fixtures as f};
 
 use crate::{
     frame::Bindings,
     look,
-    pages::work,
     words::{Times, Words},
 };
 
@@ -14,7 +13,7 @@ use skein_lib::{List, Queue, Time, Token, Wall};
 
 use skein_ui::{Builder, Role, Tree};
 
-use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter};
+use temper_client_domain::{Address, Domain, Event, Place, Request};
 
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -93,7 +92,12 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
-        Self::at(Address::Work { project: f::PROJECT, filter: WorkFilter::All })
+        let project = f::PROJECT;
+        let mut fixture = Self::at(Address::Home { project });
+        fixture.event(Event::Act {
+            action: temper_client_domain::Action::Pages(temper_client_domain::pages::Act::OpenDashboard { project }),
+        });
+        fixture
     }
     fn at(address: Address) -> Self {
         let (mut root, me, _, _, _, _, _, inbox) = f::root_at_with_values(
@@ -103,7 +107,7 @@ impl Fixture {
             None,
             None,
             None,
-            Some(&[]),
+            Some(&[f::PROJECT]),
             true,
         );
         let mut frame = root.pages().me(root.client()).unwrap().clone();
@@ -130,7 +134,7 @@ impl Fixture {
             inbox: inbox.expect("standing inbox watch"),
             changes: Token::new(0),
         };
-        fixture.go(address);
+        fixture.event(Event::Went { place: Place::Address(address) });
         for request in &fixture.out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -177,9 +181,6 @@ impl Fixture {
     }
     fn up(&mut self, up: Up) {
         self.event(Event::Client { event: jig_client::Event::Up { up } });
-    }
-    fn go(&mut self, address: Address) {
-        self.event(Event::Went { place: Place::Address(address) });
     }
     fn answer(&mut self, read: Token, value: c::ReadValue) {
         self.up(Up::ReadDone { read, result: Readout::Jig(c::ReadResult::Value(value)) });
@@ -284,7 +285,19 @@ impl Fixture {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         b.open(Role::Page);
-        work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
+        let limits = limits();
+        let client = limits.client.domain;
+        crate::pages::home::main(
+            &mut b,
+            &self.root,
+            words,
+            &mut bindings,
+            &mut crate::accounts::Bindings::new(client.accounts, limits.row_uses, client.rows),
+            f::PROJECT,
+            &mut Times::new(NOW),
+            40,
+            &crate::forge_sign_in::Forges::new(),
+        );
         b.close();
         (b.finish(), bindings)
     }
@@ -527,25 +540,15 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
     for words in [f::browser_words(), f::words()] {
         let mut page = Fixture::new();
         let (unread, _) = page.tree(&words);
-        assert_eq!(
-            styled(&unread, look::WORK_HEADLINE).len(),
-            usize::from(words.shell == crate::words::Shell::Browser)
-        );
-        assert!(!has(&unread, "Nothing in flight yet."));
         assert!(styled(&unread, look::WORK_SECTION).is_empty());
-        assert!(!has(&unread, "Nothing in flight yet."));
         page.populate(false);
         let (empty, _) = page.tree(&words);
-        assert!(has(&empty, "Nothing in flight yet."));
         assert!(styled(&empty, look::WORK_SECTION).is_empty());
         let mut page = Fixture::new();
         page.populate(true);
         let (tree, bindings) = page.tree(&words);
         assert_eq!(skein_ui::outline::check(&tree), None);
         for value in [
-            "Shop · Work",
-            "Three in flight, one landed in the last 24 hours.",
-            "3 queued",
             "In flight · 3",
             "what needs attention first, then newest started",
             "membership-handoff",
@@ -584,7 +587,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         let view_limits = crate::Limits::of(&limits(), &words).unwrap();
         let mut full_view = crate::View::new(&view_limits, &limits(), words.clone(), f::FORGE);
         crate::build(&mut full_view, &page.root, NOW, &mut Queue::uncapped());
-        assert!(has(full_view.tree(), "Three in flight, one landed in the last 24 hours."), "Work's root dispatch");
+        assert!(has(full_view.tree(), "In flight · 3"), "Home dispatch draws Dashboard's list");
         assert_eq!(skein_ui::outline::check(full_view.tree()), None);
         for retired in ["Drafts ·", "read-barriers.md", "Open the draft"] {
             assert!(!has(full_view.tree(), retired), "retired Work affordance: {retired}");
@@ -722,7 +725,7 @@ fn work_draws_the_same_through_partial_answers_in_turns() {
     for words in [f::browser_words(), f::words()] {
         let mut story = TurningWork::new();
         let (tree, _) = story.page.tree(&words);
-        for value in ["In flight · 3", "Three in flight", "Codec shape", "needs you"] {
+        for value in ["In flight · 3", "Codec shape", "needs you"] {
             assert!(has(&tree, value), "first drawing missing {value}");
         }
         assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "no separate K3–K6 lines");

@@ -1696,12 +1696,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tiles",
         b"temper-home-list",
         b"temper-home-progress",
-        b"temper-home-latest",
+        b"temper-home-tile",
         b"temper-home-empty-row",
-        b"temper-home-latest-row",
-        b"temper-home-latest-name",
-        b"temper-home-latest-time",
-        b"temper-home-latest-landed",
+        b"temper-reserved-886",
+        b"temper-reserved-887",
+        b"temper-reserved-888",
+        b"temper-reserved-889",
         b"temper-home-tile-label",
         b"temper-home-tile-number",
         b"temper-home-tile-foot",
@@ -1963,11 +1963,11 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-muted",
         b"temper-flight-detail",
         b"temper-flight-mark",
-        b"temper-work-day-chart",
-        b"temper-work-day-hours",
-        b"temper-work-day-hour",
-        b"temper-work-day-labels",
-        b"temper-work-day-label",
+        b"temper-reserved-1150",
+        b"temper-reserved-1151",
+        b"temper-reserved-1152",
+        b"temper-reserved-1153",
+        b"temper-reserved-1154",
         b"temper-work-day-row",
         b"temper-work-day-time",
         b"temper-work-day-check",
@@ -2611,12 +2611,8 @@ pub const HOME_PROGRESS_UNDERWAY: Style = Style { owner: owner(), token: 867 };
 pub const HOME_PROGRESS_FIGURE: Style = Style { owner: owner(), token: 868 };
 pub const HOME_PROGRESS_PIECES: Style = Style { owner: owner(), token: 869 };
 pub const HOME_PROGRESS_NOTE: Style = Style { owner: owner(), token: 870 };
-pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
+pub const HOME_TILE: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
-pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };
-pub const HOME_LATEST_NAME: Style = Style { owner: owner(), token: 887 };
-pub const HOME_LATEST_TIME: Style = Style { owner: owner(), token: 888 };
-pub const HOME_LATEST_LANDED: Style = Style { owner: owner(), token: 889 };
 // Home while its brief is written (temper/docs/design/client/pages/home-writing.md, 1).
 pub const HOME_PALE: Style = Style { owner: owner(), token: 900 };
 pub const HOME_PALE_ROW: Style = Style { owner: owner(), token: 901 };
@@ -2769,11 +2765,6 @@ pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1147 };
 pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1148 };
 pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1149 };
 
-pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1150 };
-pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1151 };
-pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1152 };
-pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1153 };
-pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1154 };
 pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1155 };
 pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1156 };
 pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1157 };

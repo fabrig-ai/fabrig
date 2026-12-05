@@ -75,9 +75,8 @@ This document holds decided for you, split from [`home.md`](home.md).
     set" where it carries none. A reach that
     does not decode draws no sentence.
   - *On a project's Home* (`home.md`, 1, *Home on any project*): none.
-    Its rows stay on Needs you and on Home on All projects, and a row
-    that started a goal is one of Latest's starts (`home.md`, 1,
-    *Latest*). Brief's top line and headline are `home.md`'s alone: Home
+    Its rows stay on Needs you and on Home on All projects. Brief's top
+    line and headline are `home.md`'s alone: Home
     has no form for a spell away, since the dial has none
     (`../../draft/autonomy-dial.md`, 6).
   - *On Needs you,* after Answered and Only you, before Tell temper

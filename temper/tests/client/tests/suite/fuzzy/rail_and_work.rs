@@ -46,7 +46,6 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
         needs_you: true,
         count: facts.needs,
         cut: facts.needs_cut,
-        work: true,
         team: facts.members.is_some_and(|count| count > 1) || facts.standing_roles.is_some_and(|count| count > 0),
         ask: facts.asking,
         how: true,
@@ -54,7 +53,6 @@ fn rail_oracle(facts: &rail::Facts) -> rail::Parts {
     };
     if facts.beginning {
         parts.needs_you = false;
-        parts.work = false;
         parts.team = false;
         parts.new = rail::New::Chat;
     }
@@ -67,7 +65,6 @@ fn tabs_oracle(facts: &rail::Facts) -> rail::Tabs {
         needs: !facts.beginning,
         count: facts.needs,
         cut: facts.needs_cut,
-        work: !facts.beginning,
         ask: facts.asking,
         deployment: facts.beginning,
     }

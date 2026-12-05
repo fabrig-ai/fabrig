@@ -712,10 +712,10 @@ fn assert_replacement(out: &Queue<crate::Request>, address: Address) {
 #[test]
 fn a_named_place_waits_and_resolves_against_me() {
     use crate::{Event, Request};
-    let work = Address::Work { project: 7, filter: crate::WorkFilter::All };
+    let goals = Address::Goals { project: 7, filter: crate::GoalsFilter::All };
     let home = Address::Home { project: 7 };
     for (path, name, address, canonical) in [
-        (b"/Fabrig/work".as_slice(), b"fabrig".as_slice(), &work, b"/fabrig/work".as_slice()),
+        (b"/Fabrig/goals".as_slice(), b"fabrig".as_slice(), &goals, b"/fabrig/goals".as_slice()),
         (b"/nobody", b"fabrig", &home, b"/fabrig"),
         (b"/fabrig/work", b"new-name", &home, b"/new-name"),
     ] {
