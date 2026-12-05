@@ -178,7 +178,8 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
         .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
     // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
     let delegates = domain.client.domain.delegates;
-    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?;
+    let pane = copy_pane_room(forge)?;
+    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?.checked_add(pane.nodes)?;
     let close_line = domain.client.domain.long_text.checked_add(64)?;
     // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
     let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
@@ -186,9 +187,44 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
     let accepted = temper_client_view_parts::words::copy_accept_bytes(forge)?.checked_add(4)?;
     Some(skein_ui::Limits {
         nodes: copy_nodes,
-        text_per_node: copy_intro.max(close_line).max(accepted),
-        text_bytes: copy_intro.checked_add(copy_foot)?.checked_add(ACCEPTS.checked_mul(accepted)?)?,
+        text_per_node: copy_intro.max(close_line).max(accepted).max(pane.text_per_node),
+        text_bytes: copy_intro
+            .checked_add(copy_foot)?
+            .checked_add(ACCEPTS.checked_mul(accepted)?)?
+            .checked_add(pane.text_bytes)?,
         patches: copy_nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
+}
+
+// Only one span supplies diff text. Count each possible row including its paint runs, and size the
+// path notes separately: each can hold a list of paths joined into one run (copy.md, 10).
+fn copy_pane_room(forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+    let wire = temper_client_protocol_wire::v1::CEILINGS;
+    let columns = u32::from(u16::MAX);
+    let diff = forge.copy_changes_diff;
+    let lines = diff.checked_div(2)?; // A mark and line feed is the shortest diff line.
+    let hunks = diff.checked_div(16)?; // "@@ -0,0 +0,0 @@\n".
+    let path = wire.copy_changed_file_path;
+    let former = forge.copy_renamed_from;
+    let files = forge.copy_changes_files;
+    // Decoding invalid UTF-8 may triple the bytes. A hunk may repeat its path and fill the row with rules.
+    let rule = columns.checked_mul(3)?.checked_add(path.checked_mul(3)?)?.checked_add(32)?;
+    let diff_text = diff.checked_mul(3)?.checked_add(lines.checked_mul(24)?)?.checked_add(hunks.checked_mul(rule)?)?;
+    let file_row = columns.checked_mul(2)?.checked_add(path.checked_add(former)?.checked_mul(3)?)?.checked_add(64)?;
+    let omitted = files.checked_mul(path.checked_mul(3)?.checked_add(5)?)?;
+    let conflicts =
+        forge.copy_answer_conflicts.checked_mul(forge.copy_answer_conflicts_item.checked_mul(3)?.checked_add(5)?)?;
+    let pane_head = columns.checked_mul(2)?.checked_add(16_384)?; // Head and last-turn counts, status and cut notes.
+    Some(skein_ui::Limits {
+        // A clipped diff row has the paragraph, gutter, text, padding and cut mark.
+        nodes: 48_u32.checked_add(files.checked_mul(8)?)?.checked_add(lines.checked_mul(5)?)?,
+        text_per_node: diff.checked_mul(3)?.checked_add(8)?.max(rule).max(file_row).max(omitted).max(conflicts),
+        text_bytes: pane_head
+            .checked_add(diff_text)?
+            .checked_add(file_row.checked_mul(files)?)?
+            .checked_add(omitted)?
+            .checked_add(conflicts)?,
         ..skein_ui::Limits::EMPTY
     })
 }

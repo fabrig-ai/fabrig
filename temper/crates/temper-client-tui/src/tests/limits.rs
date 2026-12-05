@@ -390,6 +390,7 @@ fn the_trees_fit_their_limits() {
         view::signed(
             &mut view,
             &view::Signed { body: view::Body::Launchpad(part), foot },
+            &root,
             &mut skein_lib::Queue::uncapped(),
         );
         fits(view.tree(), &bounds);
@@ -403,6 +404,7 @@ fn the_trees_fit_their_limits() {
     crate::view::signed(
         &mut chat_view,
         &crate::view::Signed { body: crate::view::Body::Chat(part), foot },
+        &root,
         &mut skein_lib::Queue::uncapped(),
     );
     fits(chat_view.tree(), &chat_bounds);

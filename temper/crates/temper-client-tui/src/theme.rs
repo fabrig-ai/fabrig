@@ -177,7 +177,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 look::PANE,
                 Place::Side { percent: crate::view::pane::SIDE_PERCENT },
                 Arrange::Lines,
-                1,
+                crate::view::pane::SIDE_PAD,
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
