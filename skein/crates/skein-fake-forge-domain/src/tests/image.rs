@@ -5,7 +5,7 @@ use crate::{
     image::Refusal,
 };
 
-fn restored(h: &Harness) -> Harness {
+pub(super) fn restored(h: &Harness) -> Harness {
     Harness {
         domain: Domain::from_image(&h.env.limits, &h.domain.image().unwrap()).unwrap(),
         env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: h.env.limits.clone() },

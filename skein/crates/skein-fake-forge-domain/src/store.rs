@@ -259,17 +259,22 @@ impl Repository {
         self.recent.insert((now, number)).expect("an item already listed fits again");
     }
 
-    /// Refuses another item when the repository holds as many as it may.
+    /// Whether the repository has no next item number.
+    pub(crate) fn item_numbers_spent(&self) -> bool {
+        self.numbered == u64::MAX
+    }
+
+    /// Refuses another item when the repository has no slot or number for it.
     pub(crate) fn room(&self) -> Result<(), Error> {
-        if self.items.len() >= self.items.capacity() {
+        if self.items.len() >= self.items.capacity() || self.item_numbers_spent() {
             return Err(Error::Full);
         }
         Ok(())
     }
 
-    /// Takes in the item `item` under the next number: there is room for it.
+    /// Stores `item` after admission has checked that its slot and number fit.
     pub(crate) fn number(&mut self, item: Item) -> u64 {
-        let number = self.numbered.checked_add(1).expect("numbers do not run out");
+        let number = self.numbered.checked_add(1).expect("admission checked for an item number");
         let created = item.created;
         self.items.insert(number, item).expect("checked for room before");
         self.recent.insert((created, number)).expect("the listing index has room for every item");

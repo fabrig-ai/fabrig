@@ -85,3 +85,59 @@ fn seeded_issues_count_against_capacity_and_share_numbering_with_pulls() {
     assert_eq!(h.open(work), Ok(Answer::Created(15)), "one slot remains after the seed");
     assert_eq!(h.call(PERSON, create(b"no room", b"", &[])), Err(Error::Full));
 }
+
+const LAST_NUMBER: u64 = u64::MAX;
+// TEXT seeds three issues, leaving exactly LAST_NUMBER to take live.
+const SEED_FIRST: u64 = LAST_NUMBER - 3;
+const NUMBERED_ITEMS: u32 = 4; // TEXT and the last live item, fewer than LIMITS.items.
+const WORK: &[u8] = b"work";
+const LAST_TITLE: &[u8] = b"last issue";
+
+fn near_end() -> Harness {
+    let mut h = Harness::new(calm());
+    seed(&mut h, SEED_FIRST);
+    let commit = h.commit(FIRST, &[(b"src", b"last change")]);
+    h.push(ENGINE, WORK, commit).unwrap();
+    h
+}
+
+fn spent() -> Harness {
+    let mut h = near_end();
+    h.issue(PERSON, LAST_TITLE);
+    h.settle();
+    drop(h.observations());
+    drop(h.heard());
+    h
+}
+
+fn refuses_more_items(h: &mut Harness) {
+    for (user, op) in [(PERSON, create(b"another issue", b"", &[])), (ENGINE, open_op(WORK))] {
+        assert_eq!(h.call(user, op), Err(Error::Full));
+        h.settle();
+        assert!(h.observations().is_empty(), "a spent sequence records no observation");
+        assert!(h.heard().is_empty(), "a spent sequence sends no webhook");
+        let repository = h.domain.repositories.get(h.domain.id(REPOSITORY)).unwrap();
+        assert_eq!(repository.numbered, LAST_NUMBER);
+        assert_eq!(repository.items.len(), NUMBERED_ITEMS, "no new item row");
+        assert_eq!(repository.recent.len(), NUMBERED_ITEMS, "no new listing row");
+        assert!(repository.items.len() < repository.items.capacity(), "item slots remain free");
+    }
+}
+
+#[test]
+fn either_item_kind_can_take_the_last_number() {
+    for (user, op) in [(PERSON, create(LAST_TITLE, b"", &[])), (ENGINE, open_op(WORK))] {
+        let mut h = near_end();
+        assert_eq!(h.call(user, op), Ok(Answer::Created(LAST_NUMBER)));
+    }
+}
+
+#[test]
+fn a_spent_item_sequence_refuses_without_side_effects() {
+    refuses_more_items(&mut spent());
+}
+
+#[test]
+fn a_restored_spent_sequence_refuses_without_side_effects() {
+    refuses_more_items(&mut image::restored(&spent()));
+}
