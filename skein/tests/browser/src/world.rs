@@ -385,7 +385,7 @@ impl World {
                 r#"{"nodes":[{"backendDOMNodeId":7,"properties":[{"name":"disabled","value":{"value":false}}]}]}"#
             }
             b"DOM.getContentQuads" if self.hidden => r#"{"quads":[]}"#,
-            b"DOM.getContentQuads" => r#"{"quads":[[10.25,10.25,110.75,10.25,110.75,40.75,10.25,40.75]]}"#,
+            b"DOM.getContentQuads" => r#"{"quads":[[10.75,10.75,111.25,10.75,111.25,41.25,10.75,41.25]]}"#,
 
             b"DOM.getNodeForLocation" if self.covered => r#"{"backendNodeId":99}"#,
             b"DOM.getNodeForLocation" => r#"{"backendNodeId":7}"#,
