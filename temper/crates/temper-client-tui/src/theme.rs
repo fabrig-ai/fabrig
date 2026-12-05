@@ -250,6 +250,10 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option
             ..style(look::PICKED, Paint { back, ..fore(accent) })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },
+        style(look::ADDED, fore(good)),
+        style(look::REMOVED, fore(alarm)),
+        style(look::HUNK_RULE, fore(faint)),
+        style(look::TURN_MARK, fore(accent)),
         style(job::OUTPUT_STDERR, Paint { underline: true, ..fore(alarm) }),
         style(job::OUTPUT_GAP, fore(dim)),
         style(job::OUTPUT_END, fore(dim)),

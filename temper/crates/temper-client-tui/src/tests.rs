@@ -4,6 +4,7 @@ mod chat;
 mod choices;
 mod commands;
 mod copy;
+mod diff;
 mod event;
 pub(crate) mod fixtures;
 mod foot;
