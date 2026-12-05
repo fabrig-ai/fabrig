@@ -169,6 +169,17 @@ The TUI's host and seam are split from [the TUI](README.md).
   `ui/screen.md`, section 5). After each report the host has already
   built its view from the root and the TUI's state, so `Host::tree` is
   the tree the next key reads.
+  - *The body's rows:* laying a frame measures the rows its body has,
+    what the top and bottom bands leave of the window (skein's
+    `Focus::rows`, `ui/screen.md`, 5.2). Where they differ from the
+    rows the TUI's state holds, `Tui::body_rows()`, 0 before the first
+    frame, the host tells the TUI (`Told::Body { rows }`), builds its
+    view again and lays it again before the frame is written, so that
+    no frame written draws the launchpad's list for another body
+    (`pages/launchpad.md`, 1, *The window*). The body's rows follow
+    from the bands alone, never from the body's tree, so the second
+    laying measures what the first did; a resize, the box growing a
+    row or a list standing under it each change them.
 - **Its pages:** the root starts at `Inbox { filter: ALL }`, as `temper-box
   open`'s does, and the host moves it:
   - *to the launchpad,* `Went(Home { project })`, the project last
