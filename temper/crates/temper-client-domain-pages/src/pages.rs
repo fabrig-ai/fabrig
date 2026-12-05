@@ -1031,7 +1031,7 @@ fn step_with_approvals(
             if let Some(changes) = pages.changes.take() {
                 changes.leave(out);
             }
-            if let Some(home) = pages.home.take() {
+            if let Some(mut home) = pages.home.take() {
                 home.leave(out);
             }
             leave_across(pages, out);
@@ -1918,6 +1918,12 @@ fn receive_project_needs(
     reason = "routes project deletion and launchpad replies beside their page watches without changing their order"
 )]
 fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+    if let Some(home) = &mut pages.home
+        && let Some(brief) = &mut home.brief
+        && brief.told(&told, client, env, &mut pages.next, out)
+    {
+        return true;
+    }
     if let Some(roots) = &mut pages.work_roots
         && roots.told(client, &told, out)
     {
@@ -2216,6 +2222,14 @@ fn live_lists<'a>(
 }
 
 fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
+    if let Some(home) = &mut pages.home
+        && let Some(brief) = &mut home.brief
+    {
+        brief.fire(now, link, &mut pages.next, out);
+    }
+    if let Some(kept) = &mut pages.kept_launchpad {
+        kept.fire_brief(now, link, &mut pages.next, out);
+    }
     for list in
         live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut(), pages.work_roots.as_mut())
             .into_iter()
@@ -2300,6 +2314,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         },
         match &pages.work_roots {
             Some(roots) => roots.list.next_deadline(),
+            None => None,
+        },
+        match pages.launchpad_brief() {
+            Some(brief) => brief.next_deadline(),
             None => None,
         },
     ]
@@ -2763,7 +2781,7 @@ fn went(
         if !keep_changes && let Some(changes) = pages.changes.take() {
             changes.leave(out);
         }
-        if let Some(home) = pages.home.take() {
+        if let Some(mut home) = pages.home.take() {
             home.leave(out);
         }
         leave_across(pages, out);
@@ -4116,10 +4134,10 @@ pub fn forge_ended(root: &mut dyn Routing, env: &Env<Limits>, number: u16) {
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
     pages.projects.leave(out);
-    if let Some(reads) = pages.all_home.take() {
+    if let Some(mut reads) = pages.all_home.take() {
         reads.leave(out);
     }
-    if let Some(reads) = pages.needs_decided.take() {
+    if let Some(mut reads) = pages.needs_decided.take() {
         reads.leave(out);
     }
 }

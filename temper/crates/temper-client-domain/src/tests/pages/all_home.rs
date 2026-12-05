@@ -213,11 +213,12 @@ use crate::{
     tests::fixtures as f,
 };
 use jig_client::{Down, Key, Readout, Told, Up, Watchable, contract as c};
-use skein_lib::{Queue, Token};
+use skein_lib::{Queue, Time, Token};
 use temper_client_protocol_wire as wire;
 
 // ACROSS projects each take two watches; the session and rail need headroom too.
 const READ_HANDLES: u32 = 128;
+const LAUNCHPAD_ROOM: u32 = 17;
 const THREE: u32 = 3;
 const DAY: u64 = 86_400_000_000_000;
 const SEVEN: usize = 7;
@@ -226,6 +227,7 @@ const NINE: u32 = 9;
 pub(super) struct Across {
     pub root: Domain,
     limits: crate::Limits,
+    now: Time,
     me: Token,
     opened: List<(Token, Watchable)>,
 }
@@ -241,6 +243,7 @@ impl Across {
         limits.client.domain.watches = READ_HANDLES;
         limits.client.domain.reads = READ_HANDLES;
         limits.client.domain.rows = 8;
+        limits.launchpad = LAUNCHPAD_ROOM;
         // The picker excludes Home, so the first project past its bound needs two more rows.
         limits.client.domain.projects = all_home::ACROSS + 2;
         limits.client.domain.requests.requests = READ_HANDLES;
@@ -249,13 +252,14 @@ impl Across {
         limits.client.domain.turn_text = 512;
         let mut root = crate::unlinked(&limits, f::SEED);
         let me = f::start(&mut root, List::uncapped());
-        let mut fixture = Self { root, limits, me, opened: List::uncapped() };
+        let mut fixture = Self { root, limits, now: Time::ZERO, me, opened: List::uncapped() };
         fixture.go(address);
         fixture
     }
     fn event(&mut self, event: Event) -> Queue<Request> {
         let mut out = Queue::uncapped();
-        crate::step(&mut self.root, &f::env(&self.limits), event, &mut out);
+        let env = skein_lib::Env { now: self.now, ..f::env(&self.limits) };
+        crate::step(&mut self.root, &env, event, &mut out);
         for request in &out {
             if let Request::Unlinked {
                 request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
@@ -771,7 +775,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
             "{case}: answered card removed"
         );
         let mut env = f::env(&fixture.limits);
-        env.now = skein_lib::Time::ZERO.saturating_add(needs::HOLD);
+        env.now = Time::ZERO.saturating_add(needs::HOLD);
         let mut out = Queue::uncapped();
         crate::fire(&mut fixture.root, &env, &mut out);
         assert_eq!(

@@ -139,11 +139,11 @@ impl AllHome {
     pub(super) fn new(statuses: bool, project: Option<u32>, limits: forge::Limits) -> Self {
         Self { homes: List::with_capacity(ACROSS), follows: List::with_capacity(FOLLOWED), limits, statuses, project }
     }
-    pub(super) fn leave(&self, out: &mut Queue<Request>) {
+    pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
         for (_, handle) in &self.follows {
             out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
         }
-        for (_, home) in &self.homes {
+        for (_, home) in self.homes.iter_mut() {
             home.leave(out);
         }
     }
@@ -198,7 +198,7 @@ impl AllHome {
                 homes.push((row.project, home)).expect("first ACROSS projects fit");
             }
         }
-        for (_, home) in &self.homes {
+        for (_, home) in self.homes.iter_mut() {
             home.leave(out);
         }
         self.homes = homes;
