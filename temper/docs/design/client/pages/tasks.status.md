@@ -8,3 +8,5 @@
 
 - **Not yet:** 1: the Raw mode in the typed detail address and replacement navigation [in flight: change 33997]
 - **Not yet:** 3–4: compact runs and Raw chip with the whole-turn drawing [in flight: change 33999]
+- **Not yet:** 3–4: reasoning-summary display in both Tasks modes [in flight: change 34022]
+- **Not yet:** 3–4: reasoning summaries in direct activity JSON [in flight: change 34031]
