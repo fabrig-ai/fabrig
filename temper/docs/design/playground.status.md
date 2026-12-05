@@ -29,9 +29,6 @@ log to the same end with story A's deployment as kept and with each
 doubling startup refuses, and `documents.text_bytes`,
 `tasks.spec_bytes` and `tasks.result_bytes`, counted by payload alone.
 
-- **Not yet:** 5.1: scripted reply pace on both hosts [in flight: change 34670].
-- **Not yet:** 5.1: job pace and sequence in forge documents and forge pace on both hosts [in flight: change 34684].
-- **Not yet:** 9: native timing of matched stock goal and standalone change paths [in flight: change 34685].
 - **Not yet:**
   - 4: the reset without the box: its fake forge's removal waits for the
     box (`domain/forge/adoption-connection.md`, 1, and its status).
