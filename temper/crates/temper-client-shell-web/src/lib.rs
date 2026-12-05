@@ -31,6 +31,8 @@ pub mod records;
 mod reload;
 #[cfg(any(target_arch = "wasm32", test))]
 mod viewport;
+#[cfg(any(target_arch = "wasm32", test))]
+mod ways_rail;
 
 /// Path to the browser bundle's first stylesheet.
 pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
@@ -86,6 +88,7 @@ pub struct Shell<P: ShellPlatform> {
     heading_focus: focus::HeadingFocus,
     viewport: Option<host::Viewport>,
     tasks_viewport: viewport::Tasks,
+    ways_rail: ways_rail::Rail,
 }
 #[cfg(target_arch = "wasm32")]
 pub trait ShellPlatform: platform::Platform {
@@ -275,6 +278,7 @@ impl<P: ShellPlatform> Shell<P> {
             heading_focus: focus::HeadingFocus::new(),
             viewport: None,
             tasks_viewport: viewport::Tasks::default(),
+            ways_rail: ways_rail::Rail::default(),
         }
     }
     /// The page's platform, for its frame's controls and figures.
@@ -283,6 +287,7 @@ impl<P: ShellPlatform> Shell<P> {
     }
     /// Ends this page's platform and its timer before a fresh life starts.
     pub fn end(&mut self) {
+        self.ways_rail.clear();
         self.platform.end(&mut self.timer);
     }
     /// One inbox turn: carry every report's duties, then draw if shown (client/web/shell.md, 1).
@@ -371,6 +376,7 @@ impl<P: ShellPlatform> Shell<P> {
         let viewport = self.patch(&ops);
         let document = web_sys::window().expect("window").document().expect("document");
         forge_links(&document);
+        self.ways_rail.sync(&document);
         self.finish(Some((&ops, viewport)), now);
     }
 

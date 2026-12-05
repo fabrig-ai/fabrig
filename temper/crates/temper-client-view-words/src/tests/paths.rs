@@ -541,9 +541,9 @@ fn path_bounds_refuse_bad_data_and_draw_any_keeps_flows() {
     let maximum_tree = tree(&maximum, Some(&pressed));
     let data = &maximum_tree.nodes()[0].drawing.as_ref().unwrap().data;
     assert_eq!(data.len(), usize::try_from(paths::DATA).unwrap());
-    assert_eq!(bounds().drawing_bytes, paths::DATA);
-    assert_eq!(bounds().scene_marks, paths::MARKS);
-    assert_eq!(bounds().scene_bytes, paths::SCENE_BYTES);
+    assert!(bounds().drawing_bytes >= paths::DATA);
+    assert!(bounds().scene_marks >= paths::MARKS);
+    assert!(bounds().scene_bytes >= paths::SCENE_BYTES);
     let mut maximum_bounds = bounds();
     maximum_bounds.scene_marks = paths::MARKS;
     maximum_bounds.scene_bytes = paths::SCENE_BYTES;

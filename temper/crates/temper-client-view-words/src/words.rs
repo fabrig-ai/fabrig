@@ -2543,6 +2543,14 @@ pub enum Word {
     NeedPathSuggests,
     NeedPathSet,
     NeedPathAlways,
+    WayRailJudgement,
+    WayRailAuthority,
+    WayRailMechanics,
+    WayRailModel,
+    WayRailPerson,
+    WayRailCode,
+    WayRailHint,
+    WayRailBand,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2629,7 +2637,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3205;
+const PHRASES: u32 = 3213;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2666,10 +2674,10 @@ const PHRASES: u32 = 3205;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 5996;
+const SEGMENTS: u32 = 6006;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73416;
-const ALL: [Word; 2441] = [
+const ENGLISH_BYTES: u32 = 73516;
+const ALL: [Word; 2449] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5111,6 +5119,14 @@ const ALL: [Word; 2441] = [
     Word::NeedPathSuggests,
     Word::NeedPathSet,
     Word::NeedPathAlways,
+    Word::WayRailJudgement,
+    Word::WayRailAuthority,
+    Word::WayRailMechanics,
+    Word::WayRailModel,
+    Word::WayRailPerson,
+    Word::WayRailCode,
+    Word::WayRailHint,
+    Word::WayRailBand,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7597,6 +7613,14 @@ impl Word {
             Self::NeedPathSuggests => 4565,
             Self::NeedPathSet => 4566,
             Self::NeedPathAlways => 4567,
+            Self::WayRailJudgement => 4680,
+            Self::WayRailAuthority => 4681,
+            Self::WayRailMechanics => 4682,
+            Self::WayRailModel => 4683,
+            Self::WayRailPerson => 4684,
+            Self::WayRailCode => 4685,
+            Self::WayRailHint => 4686,
+            Self::WayRailBand => 4687,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -9146,6 +9170,14 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedPathAsks => (&[b": asks you (", b")"], &[Name]),
         Word::NeedPathSuggests => (&[b"; suggests ", b""], &[Name]),
         Word::NeedPathSet => (&[b"a path set"], &[]),
+        Word::WayRailJudgement => (&[b"judgement"], &[]),
+        Word::WayRailAuthority => (&[b"authority"], &[]),
+        Word::WayRailMechanics => (&[b"mechanics"], &[]),
+        Word::WayRailModel => (&[b"model"], &[]),
+        Word::WayRailPerson => (&[b"person"], &[]),
+        Word::WayRailCode => (&[b"code"], &[]),
+        Word::WayRailHint => (&[b"Point at a stop to see who does what there."], &[]),
+        Word::WayRailBand => (&[b"", b" \xc3\x97n \xc2\xb7 at once"], &[Name]),
         Word::NeedPathAlways => (&[b"always"], &[]),
         Word::NeedsDecidedOne => (&[b"One was decided for you."], &[]),
         Word::NeedsAllowed => (&[b"Allowed: "], &[]),
