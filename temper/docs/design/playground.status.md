@@ -16,10 +16,8 @@ looks for.
  it again. The walk keeps its own checks and writes the log when asked;
  the replays run by hand after recording.
 
+- **Not yet:** 9 and 10: a passing run of the pair walk in Chromium, measured and reported after landing as the browser tier runs.
 - **Not yet:**
-  - 10, the browser walk through the pair tour.
-  - 4: the reset without the box: its fake forge's removal waits for the
-    box (`domain/forge/adoption-connection.md`, 1, and its status).
   - 6: the playground forge's links shown as text.
   - 7: released with temper: no release's build calls
     `scripts/bundle.sh --playground`, `scripts/release.sh` itself being
@@ -52,3 +50,10 @@ looks for.
     because the referee's parts that watch the terminal client's person
     or keep the links have no place in a visit, and the log's digests
     prove the visitor's answers.
+  - 9: the two tour orders' native walks, Pair on a change then Run a
+    milestone and the reverse, run outside the gate: the default
+    profile's filter in `.config/nextest.toml` leaves them out, because
+    the walk with both orders took the focused run past its wall in
+    `.config/gate/walls.toml` (the user, 2026-12-05). Whiteboard's walk
+    to arrival stays in the gate; a later pass makes the tour walks
+    cheaper and brings them back.

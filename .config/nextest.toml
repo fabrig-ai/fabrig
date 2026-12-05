@@ -45,6 +45,8 @@ temper-sign-in-callback = { max-threads = 1 }
 # process proofs (temper/docs/design/testing/process-tier.md).
 # Four worlds are left out of the focused suite for now, to cut its wall (the user, 12-01):
 # temper's engine-domain, one-process and client worlds, and jig's core world.
+# Whiteboard's two tour orders run outside the gate to stay within its wall
+# (.config/gate/walls.toml; the user, 2026-12-05). The arrival walk stays in.
 default-filter = """
 (
   (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
@@ -84,6 +86,7 @@ default-filter = """
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(/^roots::/)
       | test(/^playground::arrival::/)
+      | test(/^playground::tours::/)
       | test(/^configuring::drafter_notes::/)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
       | test(/^forge_routes::work::copies::way_views::/)
@@ -106,6 +109,10 @@ default-filter = """
     ))
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live))
+    | (binary_id(=temper-playground-world::suite) & (
+      test(=walk::whiteboard_walks_the_pair_tour_then_the_milestone)
+      | test(=walk::whiteboard_walks_the_milestone_then_the_pair_tour)
+    ))
   )
 ) | (
   package(/^hearth(-|$)/) & not (kind(test) & test(/^fuzzy::/))

@@ -682,6 +682,7 @@ fn playground_change_page(playground_forge: u16) {
     let mut cues = skein_lib::List::with_capacity(1);
     cues.push(b"Change the title".as_slice().into()).expect("one cue");
     world.front().playground = Some(w::PlaygroundAnswer {
+        tours: skein_lib::List::with_capacity(0),
         state: w::PlaygroundState::Running,
         project: Some(1),
         forge: playground_forge,

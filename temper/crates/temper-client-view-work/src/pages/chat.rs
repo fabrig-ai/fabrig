@@ -1024,6 +1024,14 @@ pub(crate) fn conversation_lines(
         Some(root) => super::terminal::shown(root, words),
         None => false,
     };
+    let focused = if let Some(root) = proposals
+        && let Some(temper_client_domain::forge::TourFocus::ChatWork { task }) = super::tour_focus::shown(root, words)
+    {
+        Some(*task)
+    } else {
+        None
+    };
+    let card_look = CardLook { terminal, focused };
     let bound = match delegations {
         Some((chat, _)) => chat.delegations.capacity(),
         None => 0,
@@ -1107,7 +1115,7 @@ pub(crate) fn conversation_lines(
             {
                 run.flush(b, None, false, words, terminal);
             }
-            heard_card(b, &line, delegations, (&mut tasks, &mut shown), words, bindings, terminal);
+            heard_card(b, &line, delegations, (&mut tasks, &mut shown), words, bindings, card_look);
             continue;
         }
         if let Line::Turn { name, turn, at, .. } = line {
@@ -1128,7 +1136,7 @@ pub(crate) fn conversation_lines(
                     at,
                     since,
                     projected,
-                    terminal,
+                    card_look,
                     requester: speakers.requester,
                     document: document_chat,
                 },
@@ -1204,7 +1212,7 @@ pub(crate) fn conversation_lines(
     }
     start_fact(b, &mut started, None, words, bindings);
     // The live delegates anchor follows the window's last line (client/view.md, 5).
-    live_delegates(b, &mut tasks, delegations, &mut shown, words, bindings, terminal);
+    live_delegates(b, &mut tasks, delegations, &mut shown, words, bindings, card_look);
     if let Some(root) = proposals {
         conversation_tail(b, root, words, bindings, rows, times.expect("chat page times"), &places);
         if words.shell == Shell::Browser && running && !running_run && refused.is_none() {
@@ -1337,7 +1345,7 @@ fn heard_card(
     (tasks, shown): (&mut List<u64>, &mut List<u64>),
     words: &Words,
     bindings: &mut Bindings,
-    terminal: bool,
+    look: CardLook,
 ) {
     let key = line_key(line);
     if let Line::Activity { line } = line
@@ -1349,7 +1357,7 @@ fn heard_card(
         b.open(Role::Slot);
         b.key(key.expect("activity key"));
         b.style(look::TURN);
-        cards(b, tasks, delegations, shown, words, bindings, terminal);
+        cards(b, tasks, delegations, shown, words, bindings, look);
         b.close();
     }
 }
@@ -1477,7 +1485,7 @@ fn live_delegates(
     shown: &mut List<u64>,
     words: &Words,
     bindings: &mut Bindings,
-    terminal: bool,
+    look: CardLook,
 ) {
     tasks.clear();
     if let Some((chat, client)) = delegations
@@ -1495,7 +1503,7 @@ fn live_delegates(
         b.open(Role::Slot);
         b.key(fixed_key(49));
         b.style(look::TURN);
-        cards(b, tasks, delegations, shown, words, bindings, terminal);
+        cards(b, tasks, delegations, shown, words, bindings, look);
         b.close();
     }
 }
@@ -1598,6 +1606,12 @@ fn person_lines(
 
 // Decoded turns already share the receiving turn_text budget; both drawings
 // retain their text whole, independently of field text.
+#[derive(Clone, Copy)]
+struct CardLook {
+    terminal: bool,
+    focused: Option<u64>,
+}
+
 struct Committed<'a> {
     key: Key,
     delegations: Option<(&'a Chat, &'a jig_client::Client)>,
@@ -1609,7 +1623,7 @@ struct Committed<'a> {
     projected: bool,
     requester: bool,
     document: Option<&'a Chat>,
-    terminal: bool,
+    card_look: CardLook,
 }
 #[expect(clippy::too_many_arguments, reason = "the block walk shares its drawing state and run with the conversation")]
 #[expect(clippy::too_many_lines, reason = "one ordered walk keeps text, run calls and card anchors at their block")]
@@ -1634,14 +1648,14 @@ fn committed<'a>(
                 && run_call(call, tasks, drawing.delegations, drawing.document.is_some())
             {
                 if unshown_card(tasks, drawing.delegations, shown) {
-                    run.flush(b, None, false, words, drawing.terminal);
+                    run.flush(b, None, false, words, drawing.card_look.terminal);
                     let clock = committed_clock(b, &mut drawing, &mut dated, words);
                     b.open(Role::Slot);
                     b.key(block_key(drawing.key, place));
                     place = place.checked_add(1).expect("turn blocks fit");
                     b.style(look::TURN);
                     card_clock(b, clock.as_deref());
-                    cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.terminal);
+                    cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.card_look);
                     b.close();
                 }
                 if run.is_empty() {
@@ -1692,7 +1706,7 @@ fn committed<'a>(
                     continue;
                 }
             }
-            run.flush(b, None, false, words, drawing.terminal);
+            run.flush(b, None, false, words, drawing.card_look.terminal);
             let clock = committed_clock(b, &mut drawing, &mut dated, words);
             b.open(Role::Slot);
             b.key(block_key(drawing.key, place));
@@ -1753,7 +1767,7 @@ fn committed<'a>(
                     }
                     tasks.clear();
                     delegation::delegated(call, tasks);
-                    cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.terminal);
+                    cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.card_look);
                     if let Some((root, name)) = drawing.proposals {
                         let chat = root.pages().chat().expect("chat page");
                         for card in &chat.cards {
@@ -1776,7 +1790,7 @@ fn committed<'a>(
                 c::Block::Result { summary, failed, .. } => {
                     card_clock(b, clock.as_deref());
                     if requested(tasks, drawing.delegations) {
-                        cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.terminal);
+                        cards(b, tasks, drawing.delegations, shown, words, bindings, drawing.card_look);
                     } else {
                         message_open(b, words);
                         b.style(look::BY_TOOL);
@@ -1905,17 +1919,18 @@ fn cards(
     shown: &mut List<u64>,
     words: &Words,
     bindings: &mut Bindings,
-    terminal: bool,
+    look: CardLook,
 ) {
     let Some((chat, client)) = delegations else { return };
     for task in tasks {
         if !shown.as_slice().contains(task)
             && let Some(document) = chat.delegation(client, *task)
         {
-            if terminal {
-                crate::cards::delegation::terminal_card(b, document, words, bindings);
+            let ringed = look.focused == Some(*task);
+            if look.terminal {
+                crate::cards::delegation::terminal_card(b, document, words, bindings, ringed);
             } else {
-                crate::cards::delegation::card(b, document, words, bindings);
+                crate::cards::delegation::card(b, document, words, bindings, ringed);
             }
             shown.push(*task).expect("shown delegations fit their bound");
         }

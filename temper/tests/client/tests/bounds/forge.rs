@@ -122,7 +122,7 @@ fn forge_row(kind: engine::Kind, mode: engine::Mode) -> engine::Row {
 }
 
 fn forge_document(row: engine::Row) -> Box<[u8]> {
-    family::forges(engine::Forges { rows: Box::new([row]), full: Box::default() }, false, &w::CEILINGS)
+    family::forges(engine::Forges { rows: Box::new([row]), full: Box::default() }, false, 0, &w::CEILINGS)
         .expect("engine encodes the forges document")
 }
 

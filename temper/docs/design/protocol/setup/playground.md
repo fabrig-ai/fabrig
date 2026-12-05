@@ -127,7 +127,7 @@ fake's deliveries and polls it as it does any Forgejo.
 
 ## 3. Resetting and recovering the playground
 
-- **Its reset,** `EndPlayground`, the banner's "set up temper"
+- **Its reset,** `EndPlayground`, the guide's "Set up temper"
   (`../../client/forge/family.md`, 7), of the deployment's scope: in one
   decision the row reads *resetting*, a start under way is answered *not
   offered*, and the forge connector keeps the reset's acts, in order,
@@ -154,15 +154,15 @@ fake's deliveries and polls it as it does any Forgejo.
      on as a refusal does (below), and the deletion made then goes on
      with the grace it keeps;
   2. `forge`: the fake forge removed (`../../domain/forge/adoption-connection.md`, 1), its
-     group stopped and its directory, file and record removed (`box.md`, 1);
+     group stopped and removed by the box if it owns one (`box.md`, 1);
   3. `account`: the scripted account removed, by `RemoveAccount`;
 
   then the row erased, none again, and the reset answered *reset*. A
   step with nothing to remove, the project or the account not made,
   passes on. The page shows "Leaving the playground…" until the reset
-  answers, then opens the welcome's Forge step, `/welcome?at=forge`
-  (`../../client/pages/README.md`): the store as a person who pressed "Set
-  up temper" from the welcome finds it. With no row the reset is
+  answers. Set up temper opens the welcome's Forge step,
+  `/welcome?at=forge`; Start over instead makes a fresh playground
+  (`../../client/forge/family.md`, 7). With no row the reset is
   refused *not offered*; one while another is under way waits for it
   and takes its answer.
 - **Kept until whole:** a step's act answered with a saved answer, made
@@ -182,7 +182,7 @@ fake's deliveries and polls it as it does any Forgejo.
 - **A box restarted while the playground runs:** its fake forge keeps
   no state across its starts (below), so the engine's records of the
   branches it lost would outlive it. The start resets the playground,
-  as the banner does, and the person meets the welcome.
+  as Set up temper does, and the person meets the welcome.
 
 ## 4. Scripts and scripted turns
 

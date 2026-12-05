@@ -2696,9 +2696,12 @@ fn home_domain(name: &str) -> Domain {
                         }
                         wire::dismissals(&w::Dismissals { dismissed })
                     }
-                    w::Watch::Forges => {
-                        wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false })
-                    }
+                    w::Watch::Forges => wire::forges(&w::Forges {
+                        playground_revision: 0,
+                        forges: rows,
+                        full: List::with_capacity(0),
+                        linked: false,
+                    }),
                     w::Watch::Changes(subject) if with_goals => {
                         let mut panel = crate::worlds::changes_panel("changes-empty");
                         panel.project = subject.project;

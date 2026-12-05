@@ -534,6 +534,7 @@ impl GoalCase {
                 Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                         w::Watch::Forges => wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: goal_forges(self.repository),
                             full: List::with_capacity(0),
                             linked: false,

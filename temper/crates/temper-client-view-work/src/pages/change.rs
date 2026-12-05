@@ -156,28 +156,32 @@ pub(crate) fn start(b: &mut Builder, change: Change<'_>, words: &Words, bindings
         b.close();
     }
 }
-fn gate(b: &mut Builder, words: &Words, name: W, holes: &[Hole], state: Option<W>) {
+fn gate(b: &mut Builder, words: &Words, name: W, holes: &[Hole], state: Option<W>, ringed: bool) {
     b.open(Role::Slot);
     b.style(look::GATE);
+    if ringed {
+        b.style(look::PLAYGROUND_RING);
+    }
     text(b, words, name, holes);
     if let Some(state) = state {
         text(b, words, state, &[]);
     }
     b.close();
 }
-pub(crate) fn finish(b: &mut Builder, change: Change<'_>, words: &Words) {
+pub(crate) fn finish(b: &mut Builder, change: Change<'_>, words: &Words, focused: bool) {
     b.open(Role::Region);
     b.name(&say(words, W::Gates, &[]));
     b.open(Role::Heading { level: 2 });
     b.text(Run::Plain, &say(words, W::Gates, &[]));
     b.close();
-    gate(b, words, W::Ci, &[], Some(change.ci()));
+    let ci = change.ci();
+    gate(b, words, W::Ci, &[], Some(ci), focused && ci == W::Failed);
     for index in 0..change.gates() {
         let row = change.gate(index).expect("bounded gate index");
-        gate(b, words, row.name, &[Hole::Number(row.number)], Some(row.verdict));
+        gate(b, words, row.name, &[Hole::Number(row.number)], Some(row.verdict), false);
     }
     if change.gates() == 0 {
-        gate(b, words, W::NoGate, &[], None);
+        gate(b, words, W::NoGate, &[], None, false);
     }
     b.close();
     b.open(Role::Paragraph);

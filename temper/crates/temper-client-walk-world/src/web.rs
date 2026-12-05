@@ -583,6 +583,12 @@ impl<H: programs::Harness> Page<H> {
         self.memory.log()
     }
 
+    /// Keep a prefix for replay, then walk on in the same simulated world.
+    #[must_use]
+    pub fn finish_recording(&mut self) -> Box<[u8]> {
+        self.memory.finish_recording()
+    }
+
     /// The world for end checks, including the shared forge.
     #[must_use]
     pub fn world(&self) -> &skein_sim_world::World<Process<H>, Machine> {

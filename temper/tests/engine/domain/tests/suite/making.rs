@@ -164,7 +164,7 @@ fn a_kept_making_is_answered_and_marks_forges() {
     assert!(kept(&d), "{:?}", d.delivered);
     assert_eq!(row(&d).state, forge::MakingState::Waiting);
     assert!(d.delivered[before..].iter().any(|delivery| matches!(delivery,
-        engine::Delivery::Forges { watcher: actual, forges } if *actual == watcher && forges.rows[0].makings.len() == 1
+        engine::Delivery::Forges { watcher: actual, forges, .. } if *actual == watcher && forges.rows[0].makings.len() == 1
     )), "the forges watch must see the kept making");
 }
 
@@ -423,7 +423,7 @@ fn a_failed_copy_dismissed_disappears_from_the_watch_and_stays_gone_after_restar
     let watcher = Token::new(901);
     watch_makings(&mut d, watcher);
     assert!(d.delivered.iter().any(|delivery| matches!(delivery,
-        engine::Delivery::Forges { watcher: actual, forges } if *actual == watcher &&
+        engine::Delivery::Forges { watcher: actual, forges, .. } if *actual == watcher &&
         matches!(forges.rows[0].makings[0].state, forge::MakingState::Failed(_))
     )));
     d.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
@@ -434,7 +434,7 @@ fn a_failed_copy_dismissed_disappears_from_the_watch_and_stays_gone_after_restar
     dismiss(&mut d, 52, Some(1));
     assert!(kept(&d));
     assert!(d.delivered.iter().any(|delivery| matches!(delivery,
-        engine::Delivery::Forges { watcher: actual, forges } if *actual == watcher && forges.rows[0].makings.is_empty()
+        engine::Delivery::Forges { watcher: actual, forges, .. } if *actual == watcher && forges.rows[0].makings.is_empty()
     )), "the watch sees the erasure");
     assert!(!d.store.rows.contains_key(&engine::Key::Forge(forge::Key::Making(key()))));
     d.reopen(config(true));

@@ -309,6 +309,7 @@ fn initial_document(
                 }),
                 f::Watch::Forges => {
                     let record = wire::forges(&f::Forges {
+                        playground_revision: 0,
                         forges: List::with_capacity(0),
                         full: List::with_capacity(0),
                         linked: true,

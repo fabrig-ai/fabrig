@@ -2,12 +2,13 @@
 use alloc::boxed::Box;
 use skein_lib::{List, Token};
 use skein_ui::{Act, Binding};
-use temper_client_domain::{Action, forge};
+use temper_client_domain::{Action, PlaygroundAct, forge};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Meaning {
     Ways(forge::ways::Act),
     Sheet(forge::sheet::Act),
     EndPlayground,
+    Playground(PlaygroundAct),
     Forges(forge::forges::Act),
     PlaceField(forge::admin::PlaceField),
     Field(forge::Text),
@@ -111,6 +112,7 @@ pub fn decode(bindings: &Bindings, token: Token, act: Act) -> Option<Action> {
                 Meaning::Sheet(act) => Action::Forge(forge::Act::Sheet(act)),
                 Meaning::Ways(act) => Action::Forge(forge::Act::Ways(act)),
                 Meaning::EndPlayground => Action::Forge(forge::Act::EndPlayground),
+                Meaning::Playground(act) => Action::Playground(act),
                 Meaning::Forges(act) => Action::Forge(forge::Act::Forges(act)),
                 Meaning::Role(role) => Action::Forge(forge::Act::Choose { role }),
                 Meaning::Home => Action::Forge(forge::Act::Home),
@@ -234,6 +236,7 @@ pub fn event(bindings: &Bindings, token: Token, act: Act) -> Option<temper_clien
             Meaning::Sheet(_)
             | Meaning::Ways(_)
             | Meaning::EndPlayground
+            | Meaning::Playground(_)
             | Meaning::Forges(_)
             | Meaning::PlaceField(_)
             | Meaning::Field(_)

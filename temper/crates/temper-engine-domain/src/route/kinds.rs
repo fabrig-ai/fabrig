@@ -218,6 +218,9 @@ pub(super) fn read(
 ) {
     use super::documents_read::{self, Admission, Query};
     match query {
+        crate::ForgeRead::Playground => {
+            super::playground::tours::read(domain, env, decision, reply, sign_in);
+        }
         crate::ForgeRead::Documents { task, query } => {
             let admission = Admission { sign_in, scope, task, query: Query::Documents(query) };
             documents_read::start(domain, env, decision, reply, admission);
@@ -295,7 +298,8 @@ fn read_visible(
         );
     }
     let answer = match query {
-        crate::ForgeRead::Copy { .. }
+        crate::ForgeRead::Playground
+        | crate::ForgeRead::Copy { .. }
         | crate::ForgeRead::Documents { .. }
         | crate::ForgeRead::CopyChanges { .. }
         | crate::ForgeRead::Chats { .. } => {
@@ -426,7 +430,8 @@ fn read_allowed(
     }
     match scope {
         ApplicationScope::Deployment => match query {
-            crate::ForgeRead::Copy { .. }
+            crate::ForgeRead::Playground
+            | crate::ForgeRead::Copy { .. }
             | crate::ForgeRead::Documents { .. }
             | crate::ForgeRead::CopyChanges { .. }
             | crate::ForgeRead::Chats { .. } => unreachable!("task visibility reads"),
@@ -449,7 +454,8 @@ fn read_allowed(
         },
         ApplicationScope::Project(project) => {
             let own_kind = match query {
-                crate::ForgeRead::Copy { .. }
+                crate::ForgeRead::Playground
+                | crate::ForgeRead::Copy { .. }
                 | crate::ForgeRead::Documents { .. }
                 | crate::ForgeRead::CopyChanges { .. }
                 | crate::ForgeRead::Chats { .. } => {

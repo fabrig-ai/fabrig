@@ -485,6 +485,7 @@ pub enum Application {
     Attend(forge::Attend),
     StartWork(Box<StartWork>),
     StartChat(Box<StartChat>),
+    StartTour { project: u32, name: Box<[u8]> },
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
     Follow { project: u32, follow: u32, act: forge::follows::FollowAct },
@@ -519,6 +520,7 @@ pub enum ApplicationAnswer {
     RemoveForge(forge::RemoveAnswer),
     StartPlayground(forge::StartAnswer),
     EndPlayground(forge::EndAnswer),
+    StartTour(forge::playground_story::TourStart),
     Connect(forge::ConnectAnswer),
     Install(forge::InstallAnswer),
     LinkAccount(forge::LinkAccountAnswer),
@@ -549,6 +551,7 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 /// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
+    Playground,
     Chats {
         project: Option<u32>,
     },
@@ -644,6 +647,10 @@ pub struct HeldAreas {
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
+    Playground {
+        row: Option<forge::Playground>,
+        tours: Box<[forge::playground_story::TourProgress]>,
+    },
     Chats(forge::Chats),
     Copy(Option<Box<forge::CopyView>>),
     TaskDetails(Box<TaskDetails>),

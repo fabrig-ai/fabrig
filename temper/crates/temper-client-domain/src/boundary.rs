@@ -17,6 +17,15 @@ pub enum Action {
     },
     Forge(crate::forge::Act),
     Pages(crate::pages::Act),
+    Playground(PlaygroundAct),
+}
+/// Local controls for the playground guide (temper/docs/design/client/pages/welcome.md, 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlaygroundAct {
+    OpenGuide,
+    CloseGuide,
+    StartTour { name: Box<[u8]> },
+    StartOver,
 }
 /// One external fact or act for the root to route.
 #[derive(Debug)]

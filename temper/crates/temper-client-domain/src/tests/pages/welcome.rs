@@ -155,7 +155,12 @@ fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, adopted: boo
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+                bytes: wire::forges(&w::Forges {
+                    playground_revision: 0,
+                    forges,
+                    full: List::with_capacity(0),
+                    linked: false,
+                }),
             },
             digest: [0; 32],
         },
@@ -348,29 +353,42 @@ fn try_the_playground_opens_new_chat_without_a_playground_row() {
     assert!(root.forge().playground_starting());
 }
 #[test]
-fn a_new_playgrounds_project_is_selected_when_its_membership_arrives() {
-    let (mut root, me, _, forges) = opened(true, Step::Model { way: None });
-    answer(&mut root, false);
-    forge_rows(&mut root, forges.unwrap(), None, false);
-    let mut frame = pages::accounts::current_me(root.client()).unwrap().clone();
-    let playground = frame.projects.get(0).unwrap().clone();
-    frame.projects.get_mut(0).unwrap().project = f::PROJECT + 1;
-    deliver(&mut root, me, c::Delivery::Me(Box::new(frame.clone())));
-    assert_eq!(root.pages().project(), Some(f::PROJECT + 1));
-    event(&mut root, Event::Act { action: Action::Pages(Act::Playground) });
-    playground::deliver_playground_read(
-        &mut root,
-        Readout::Family { family: wire::FORGE, record: Some(playground::answer(b"Change the title")) },
-    );
-    assert_eq!(root.pages().project(), Some(f::PROJECT + 1));
-    let other = frame.projects.get(0).unwrap().clone();
-    frame.projects = List::with_capacity(2);
-    frame.projects.push(other).unwrap();
-    frame.projects.push(playground).unwrap();
-    deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
-    assert_eq!(root.pages().project(), Some(f::PROJECT));
-    event(&mut root, Event::Act { action: Action::Pages(Act::Project { project: f::PROJECT + 1 }) });
-    assert_eq!(root.pages().project(), Some(f::PROJECT + 1));
+fn the_chosen_playground_opens_home_after_running_and_membership() {
+    const OTHER: u32 = f::PROJECT + 1;
+    for running_first in [true, false] {
+        let (mut root, me, _, forges) = opened(true, Step::Model { way: None });
+        answer(&mut root, false);
+        forge_rows(&mut root, forges.unwrap(), None, false);
+        let mut frame = pages::accounts::current_me(root.client()).unwrap().clone();
+        let playground = frame.projects.get(0).unwrap().clone();
+        let mut other = playground.clone();
+        other.project = OTHER;
+        frame.projects = List::from_boxed(Box::new([other.clone()]));
+        deliver(&mut root, me, c::Delivery::Me(Box::new(frame.clone())));
+        event(&mut root, Event::Act { action: Action::Pages(Act::Playground) });
+        event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
+        frame.projects = List::from_boxed(Box::new([other, playground]));
+        let member = c::Delivery::Me(Box::new(frame));
+        let running = || playground::page_with_state(w::PlaygroundState::Running);
+        let (before, arrived) = if running_first {
+            let before = playground::deliver_playground_read(&mut root, running());
+            (before, deliver(&mut root, me, member))
+        } else {
+            let before = deliver(&mut root, me, member);
+            let starting = playground::deliver_playground_read(
+                &mut root,
+                playground::page_with_state(w::PlaygroundState::Starting),
+            );
+            assert!(shown(starting).is_none(), "membership and Starting do not open Home");
+            (before, playground::deliver_playground_read(&mut root, running()))
+        };
+        assert_eq!(shown(before), None);
+        assert_eq!(shown(arrived), Some((Address::Home { project: f::PROJECT }, true)));
+        assert_eq!(root.pages().project(), Some(f::PROJECT));
+        assert!(shown(playground::deliver_playground_read(&mut root, running())).is_none());
+        event(&mut root, Event::Act { action: Action::Pages(Act::Project { project: OTHER }) });
+        assert_eq!(root.pages().project(), Some(OTHER));
+    }
 }
 #[test]
 fn retry_playground_requires_a_failure_and_retries_the_start() {
@@ -517,7 +535,12 @@ fn strip_forges(root: &mut Domain, watch: Token, connection: Option<w::Connectio
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+                bytes: wire::forges(&w::Forges {
+                    playground_revision: 0,
+                    forges,
+                    full: List::with_capacity(0),
+                    linked: false,
+                }),
             },
             digest: [0; 32],
         },

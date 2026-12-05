@@ -361,6 +361,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::Checkpoint
                 | w::Request::StartWork(_)
                 | w::Request::StartChat(_)
+                | w::Request::StartTour(_)
                 | w::Request::MoveWork(_)
                 | w::Request::TryAccount(_)
                 | w::Request::Dismiss(_)
@@ -484,6 +485,8 @@ fn answer(value: &Answered, limits: &Limits) -> Option<Answer> {
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)

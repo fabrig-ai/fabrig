@@ -380,7 +380,7 @@ functions in `tests/client-browser/tests/browser_all` are:
 | 7 | `browser_authorize` | `a_cross_site_authorization_returns_a_code_and_the_links_state` |
 | 8 and 9 | `browser_accounts` | `the_sign_in_opens_a_tab_and_lands_on_accounts` |
 | 10 | `browser_github` | `the_manifest_posts_once_and_history_waits_for_continue` |
-| 12 | `browser_playground` | `story_a_walks_on_the_built_playground` |
+| 12 | `browser_playground` | `whiteboard_walks_the_pair_tour_in_the_built_playground` |
 | 13 | `browser_public` | `public_board_and_task_lines_are_readable_at_desktop_and_phone_widths` |
 | 14 | `browser_pages` | `a_chat_opens_at_its_end_and_reads_back_keeping_its_place` |
 | 16 | `browser_connect_flows` | `scrolling_the_sheet_reads_more_then_search_picks_and_adopts` |
@@ -429,8 +429,12 @@ functions in `tests/client-browser/tests/browser_all` are:
     returns through Home. The box's project and its chats' Live across a fresh
     load (`../README.md`, 2), and the ways' head and its drop-down
     (`../pages/ask-temper.md`, 1, *Ask temper's page*), are held below.
-12. **The playground's story A** on the built playground, its log
-    downloaded and replayed natively (`../../playground.md`, 9).
+12. **Whiteboard's pair tour** on the built playground
+    (`../../playground.md`, 9): Home on arrival, the guide's native
+    dialog dismissed from the keyboard, the draft sent from its
+    prefilled composer, and the change landed. Download and replay
+    its log natively. Start over returns to the guide at Home with
+    unused tours; Set up temper reaches Forge.
 13. **Reading a public project** (`public.md`, 4), with no sign-in, on a board
     made through ctl before the page opens (3): its board, and a goal's task
     page reached by the goal's link at its address, readable at 1440 px and

@@ -251,6 +251,7 @@ fn drafting_home(adopted: Option<bool>, may_change: bool, written_default: bool)
                     forges: List::from_boxed(Box::new([row])),
                     full: List::with_capacity(0),
                     linked: true,
+                    playground_revision: 0,
                 }),
             },
         );

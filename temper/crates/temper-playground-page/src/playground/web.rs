@@ -1,7 +1,8 @@
 //! The page's life, frame and fail-stop hook (temper/docs/design/playground.md, 6;
 //! skein/docs/design/playground.md, 7).
 use super::{
-    Control, DEFAULT_STORY, Figures, PACES, STORIES, control, memory_words, printed_link, slice_words, time_words,
+    Control, DEFAULT_STORY, Figures, PACES, STORIES, control, memory_words, printed_link, restart, slice_words,
+    time_words,
 };
 use jig_client_shell_web::sign_in;
 use skein_lib::{Time, Wall};
@@ -17,7 +18,7 @@ use skein_ui_web::{
     store::Store,
 };
 use std::{cell::RefCell, rc::Rc};
-use temper_client_shell_web::{Report, Shell, ShellPlatform, host, limits};
+use temper_client_shell_web::{PlaygroundEntry, Report, Shell, ShellPlatform, host, limits};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 
 // Four MiB bounds the page's kept log; past this the kit writes a replayable cut.
@@ -105,13 +106,15 @@ pub fn start() {
         shell: None,
         history,
         inbox: Rc::downgrade(&inbox),
+        effect_scope: None,
         facts: platform::facts(),
         story: DEFAULT_STORY,
         speed: Speed::ONE,
         figures: Figures::new(),
         failed: false,
+        entry: PlaygroundEntry::Welcome,
     };
-    life.reset(&inbox);
+    life.reset(&inbox, PlaygroundEntry::Welcome);
     inbox.start(Box::new(move |inbox| life.turn(inbox)));
 }
 
@@ -121,11 +124,13 @@ struct Life {
     // The history listeners and inbox live for the page; each client DOM and worker ends on reset.
     history: Rc<history::web::History>,
     inbox: std::rc::Weak<Inbox<Report>>,
+    effect_scope: Option<Rc<()>>,
     facts: platform::Facts,
     story: &'static str,
     speed: Speed,
     figures: Figures,
     failed: bool,
+    entry: PlaygroundEntry,
 }
 
 impl Life {
@@ -138,6 +143,7 @@ impl Life {
     }
 
     fn end(&mut self) {
+        self.effect_scope = None;
         if let Some(shell) = &mut self.shell {
             shell.end();
         }
@@ -147,7 +153,7 @@ impl Life {
         web_sys::window().expect("window").set_onbeforeunload(None);
     }
 
-    fn reset(&mut self, inbox: &Rc<Inbox<Report>>) {
+    fn reset(&mut self, inbox: &Rc<Inbox<Report>>, entry: PlaygroundEntry) {
         self.end();
         self.shell = None;
         self.worker = None;
@@ -161,6 +167,7 @@ impl Life {
         clear_log_link();
         disabled(false);
         self.failed = false;
+        self.entry = entry;
         self.speed = Speed::ONE;
         self.facts = platform::facts();
         element(super::STORY).unchecked_into::<web_sys::HtmlSelectElement>().set_value(self.story);
@@ -214,10 +221,30 @@ impl Life {
             self.facts.offset,
             temper_client_view::sign_in::Ways::NONE,
         );
-        host.start(path.as_bytes(), store.read_all(&platform), secret);
+        let records = store.read_all(&platform);
+        match (self.entry, secret) {
+            (PlaygroundEntry::Replay, Some(secret)) => host.start_playground_replay(path.as_bytes(), records, secret),
+            (_, secret) => host.start(path.as_bytes(), records, secret),
+        }
         let page: Rc<RefCell<Page<'static>>> = Rc::new(RefCell::new(host::page(&host.bounds.tree, self.facts.primary)));
         let dom = Dom::new(element(super::APP), &page, inbox, Report::Act, &[]);
-        self.shell = Some(Shell::new(host, page, dom, World(platform), store, Rc::clone(&self.history), (), inbox));
+        // Browser promises may settle after this shell is gone. Unlike the worker,
+        // they can't be stopped, so their reports need a life of their own.
+        let effects = Inbox::new();
+        let alive = Rc::new(());
+        let life = Rc::downgrade(&alive);
+        let above = Rc::downgrade(inbox);
+        effects.start(Box::new(move |effects| {
+            while let Some(report) = effects.next() {
+                if life.strong_count() != 0
+                    && let Some(above) = above.upgrade()
+                {
+                    above.raise(report);
+                }
+            }
+        }));
+        self.effect_scope = Some(alive);
+        self.shell = Some(Shell::new(host, page, dom, World(platform), store, Rc::clone(&self.history), (), &effects));
         hidden(super::LOADING, true);
         hidden(super::APP, false);
         inbox.raise(Report::Start);
@@ -229,14 +256,24 @@ impl Life {
         }
         let mut now = self.shell.as_mut().map(Shell::begin);
         let mut carried = false;
-        while let Some(report) = inbox.next() {
+        while let Some(mut report) = inbox.next() {
+            if let Report::Act(node, act) = &report
+                && !self.failed
+                && self.shell.as_ref().is_some_and(|shell| shell.playground_start_over(*node, act))
+            {
+                report = Report::Frame(Control::Replay);
+            }
             match report {
                 Report::Frame(control) => {
-                    if matches!(control, Control::Reset | Control::Story(_)) {
+                    if let Some((story, entry)) = restart(control, self.story) {
+                        self.story = story;
+                        self.reset(&self.inbox(), entry);
                         carried = false;
+                        now = None;
+                    } else {
+                        self.control(control);
+                        now = self.shell.as_mut().map(Shell::begin);
                     }
-                    self.control(control);
-                    now = self.shell.as_mut().map(Shell::begin);
                 }
                 Report::World(Heard::Printed(printed)) => {
                     if !self.failed
@@ -305,11 +342,7 @@ impl Life {
 
     fn control(&mut self, control: Control) {
         match control {
-            Control::Reset => self.reset(&self.inbox()),
-            Control::Story(story) => {
-                self.story = story;
-                self.reset(&self.inbox());
-            }
+            Control::Reset | Control::Replay | Control::Story(_) => unreachable!("restarts replace the life"),
             Control::Pause => self.pace(Speed::PAUSED),
             Control::Speed(speed) => self.pace(speed),
             Control::Log => {

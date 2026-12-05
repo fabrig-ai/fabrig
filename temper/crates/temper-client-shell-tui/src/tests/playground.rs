@@ -89,6 +89,7 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
 
     let record = wire::playground_answer(&f::PlaygroundAnswer {
+        tours: skein_lib::List::with_capacity(0),
         state: f::PlaygroundState::Running,
         project: Some(3),
         forge: 2,

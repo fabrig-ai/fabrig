@@ -123,6 +123,8 @@ pub struct Engine {
     pub webhooks: Option<skein_forge_connection::hooks::Webhooks>,
     pub files: Files,
     pub demo: Option<Demo>,
+    /// A composition can offer the welcome without being supervised by a box.
+    pub welcome_without_box: bool,
     pub program_environment: Box<[u8]>,
     /// Core kinds carried by startup at the start's limits and first connector (protocol/services.md, 4.2).
     pub kinds: Box<[jig_domain_core::settings::Kind]>,

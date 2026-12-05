@@ -637,3 +637,38 @@ fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
     assert!(shows(&tree, b"Release approval"));
     assert!(!shows(&tree, notice));
 }
+
+#[test]
+fn need_focus_rings_only_the_matching_row_and_detail() {
+    use crate::{look, words::Times};
+    use d::address::{InboxDetail, NeedKey, TaskNeed};
+    use jig_client::contract::ObjectKey;
+    use temper_client_protocol_wire::v1 as w;
+    let (mut root, forges) = f::needs::questions_with_forges();
+    let inbox = root.pages().inbox().unwrap();
+    let filter = inbox.filter;
+    let ObjectKey::Question { task, message } = inbox.rows.get(0).unwrap().card_key() else { panic!("a question") };
+    let address = d::Address::InboxDetail {
+        filter,
+        detail: InboxDetail::Need(NeedKey::Task { task, at: Some(TaskNeed::Question(message)) }),
+    };
+    f::playground::focus(&mut root, &f::needs::limits(), forges, w::TourFocus::Need(w::TourNeed { task, message }));
+    let browser = f::browser_words();
+    let (tree, bindings) = draw_inbox(&root, &browser, &mut Times::new(f::NOW));
+    let list_rings = rings(&tree);
+    let [row] = list_rings.as_slice() else { panic!("one ring in the list") };
+    assert!(row.styles.as_slice().contains(&look::NEED_ROW));
+    assert_eq!(
+        bindings.decode(row.binding.unwrap().token, skein_ui::Act::Press),
+        Some(d::Action::Pages(d::pages::Act::Go { address: address.clone() }))
+    );
+    f::root_event(&mut root, d::Event::Went { place: d::Place::Address(address) });
+    let detail = inbox_tree(&root, &browser, &mut Times::new(f::NOW));
+    let detail_rings = rings(&detail);
+    let [card] = detail_rings.as_slice() else { panic!("one ring in the detail") };
+    assert!(card.styles.as_slice().contains(&look::NEED_BOX));
+}
+
+fn rings(tree: &skein_ui::Tree) -> Vec<&skein_ui::Node> {
+    tree.nodes().iter().filter(|node| node.styles.as_slice().contains(&crate::look::PLAYGROUND_RING)).collect()
+}

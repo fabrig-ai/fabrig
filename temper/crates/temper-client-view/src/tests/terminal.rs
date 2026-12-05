@@ -914,7 +914,7 @@ fn the_terminal_draws_what_a_real_chat_has_on_a_line() {
                 };
                 let mut b = skein_ui::Builder::new(&f::tree_limits());
                 let mut bindings = crate::frame::Bindings::new(32);
-                crate::cards::delegation::terminal_card(&mut b, &task, &f::browser_words(), &mut bindings);
+                crate::cards::delegation::terminal_card(&mut b, &task, &f::browser_words(), &mut bindings, false);
                 let tree = b.finish();
                 assert!(f::find(&tree, Role::Paragraph, "T12 · CHANGE".as_bytes()).is_some());
                 assert!(f::find(&tree, Role::Heading { level: 3 }, b"Fix parser").is_some());
@@ -937,6 +937,7 @@ fn the_terminal_draws_what_a_real_chat_has_on_a_line() {
                     &task,
                     &f::browser_words(),
                     &mut crate::frame::Bindings::new(32),
+                    false,
                 );
                 let browser = b.finish();
                 assert!(styled(&browser, look::STEPS));

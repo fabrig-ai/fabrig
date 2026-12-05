@@ -596,3 +596,26 @@ fn shown_folded_children_precede_a_disclosures_body() {
     assert!(tree.get(3).expect("second child").states.as_slice().contains(&State::ShownFolded));
     assert!(tree.get(5).expect("body child").states.is_empty());
 }
+
+#[test]
+fn a_foreground_dialog_can_take_escape_without_losing_other_shortcuts() {
+    use crate::Shortcut;
+    let mut builder = super::fixtures::page();
+    builder.open(Role::Main);
+    builder.open(Role::Form);
+    shortcut_button(&mut builder, Shortcut::ESCAPE);
+    shortcut_button(&mut builder, Shortcut::LEFT);
+    builder.close();
+    builder.close();
+    builder.open(Role::Dialog);
+    builder.open(Role::Button);
+    builder.bind(Binding { owner: Owner { number: 65_536 }, token: Token::new(2) });
+    builder.reassign_shortcut(Shortcut::ESCAPE);
+    builder.close();
+    builder.close();
+    let tree = super::fixtures::finish(builder);
+    assert_eq!(crate::outline::check(&tree), None);
+    assert_eq!(tree.get(4).unwrap().shortcut, None);
+    assert_eq!(tree.get(5).unwrap().shortcut, Some(Shortcut::LEFT));
+    assert_eq!(tree.get(7).unwrap().shortcut, Some(Shortcut::ESCAPE));
+}

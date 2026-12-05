@@ -2,6 +2,7 @@
 pub mod arrival;
 pub mod person;
 mod prelude;
+pub mod tours;
 
 pub use prelude::{Action, ArrivalAttempt, History, Stage};
 
@@ -44,6 +45,16 @@ pub enum Reply {
     Adoption,
     Prelude,
     Reset { key: [u8; 16], act: forge::ResetAct },
+}
+
+/// The next root action after a live playground-start person reply.
+#[derive(Debug)]
+pub enum StartReply {
+    Account,
+    Project { account: u32, project: u32 },
+    Adopt,
+    Prelude(Option<people::Outcome>),
+    Failed(forge::StartFailure),
 }
 
 #[derive(Hash, Debug)]
@@ -100,6 +111,53 @@ impl Calls {
     pub fn take_reply(&mut self, token: &Token) -> Option<(Option<Token>, Reply)> {
         self.replies.remove(token)
     }
+    pub fn start_reply(&mut self, current: Option<Token>, token: Token, reply: people::Reply) -> Option<StartReply> {
+        use people::{Outcome, Reply as PersonReply};
+        let (request, phase) = self.take_reply(&token).expect("playground reply");
+        let start = self.start.as_mut()?;
+        if request != Some(start.request) || current != request {
+            return None;
+        }
+        let outcome = match reply {
+            PersonReply::Outcome(outcome) => Some(outcome),
+            PersonReply::SignedIn { .. }
+            | PersonReply::SignedOut
+            | PersonReply::Again(_)
+            | PersonReply::Full { .. }
+            | PersonReply::Refused(_)
+            | PersonReply::Signer(_) => None,
+        };
+        let next = match phase {
+            Reply::Account => {
+                if let Some(Outcome::AccountKeyKept { .. }) = outcome {
+                    StartReply::Account
+                } else {
+                    StartReply::Failed(forge::StartFailure::Account)
+                }
+            }
+            Reply::Project => {
+                if let Some(Outcome::ProjectMade { project }) = outcome {
+                    start.project = Some(project);
+                    let account = start.account.expect("scripted account");
+                    StartReply::Project { account, project }
+                } else {
+                    StartReply::Failed(forge::StartFailure::Adoption)
+                }
+            }
+            Reply::Uses => {
+                if let Some(Outcome::AccountChanged) = outcome {
+                    StartReply::Adopt
+                } else {
+                    StartReply::Failed(forge::StartFailure::Account)
+                }
+            }
+            Reply::Adoption => StartReply::Failed(forge::StartFailure::Adoption),
+            Reply::Prelude => StartReply::Prelude(outcome),
+            Reply::Reset { .. } => unreachable!("people start reply"),
+        };
+        Some(next)
+    }
+
     pub fn next_reply(&mut self, reason: &'static str) -> Token {
         let token = Token::new(self.next_reply);
         self.next_reply = self.next_reply.checked_sub(1).expect(reason);

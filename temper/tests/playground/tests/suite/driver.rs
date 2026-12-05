@@ -65,6 +65,19 @@ fn late_welcome_draws_html_and_press_reaches_the_new_chat_composer() {
         "a button that cannot take input does not count",
     );
     page.act(node, Act::Press).expect("press welcome");
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, WITHIN).expect("arrival guide");
+    let close = page
+        .wait(&Find::exactly_named(Role::Button, b"Close playground guide"), Some(&Act::Press), WITHIN)
+        .expect("guide close button");
+    page.act(close, Act::Press).expect("dismiss arrival guide");
+    let new_chat = page
+        .wait(&Find::exactly_named(Role::Button, b"New chat"), Some(&Act::Press), WITHIN)
+        .expect("Home offers a new chat");
+    page.act(new_chat, Act::Press).expect("open the new chat sheet from Home");
+    let in_browser = page
+        .wait(&Find::exactly_named(Role::Link, b"Chat in the browser instead"), Some(&Act::Press), WITHIN)
+        .expect("new chat sheet offers the browser composer");
+    page.act(in_browser, Act::Press).expect("open the browser composer");
     page.wait(&Find::exactly_named(Role::Button, b"Add CSV export to widget"), Some(&Act::Press), WITHIN)
         .expect("first New chat suggestion");
     let name = b"What do you want done?";

@@ -66,6 +66,7 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
         webhooks: resolved.webhooks,
         files,
         demo: parsed.application.demo,
+        welcome_without_box: false,
         program_environment: Box::new([]),
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,
