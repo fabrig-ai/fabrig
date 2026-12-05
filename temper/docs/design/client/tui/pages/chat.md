@@ -285,7 +285,7 @@ which a frame's text doesn't show.
       Illustrative, a way:
 
       ```
-      Project settings
+      land · as it runs now
       An agent makes each change; nothing reaches main until you approve it.
 
       ○ you ask
@@ -300,9 +300,13 @@ which a frame's text doesn't show.
           ┃ main
       ```
 
-    - *a way:* its name (`tui-name`), and " · now" (`tui-hint`) on the
-      way the project runs, as the browser says it (`ViewNow`); its line
-      (`tui-hint`); a blank row; then its path;
+    - *a way:* its name (`tui-name`), then in `tui-hint` the browser's
+      words after it, " · as it runs now" where `current` holds and
+      " · not landed yet" otherwise (`../../pages/chat/conversation.md`,
+      3, *Drawn*); its line (`tui-hint`); a blank row; then its path,
+      as a path prints. The TUI has no How work runs page
+      (`README.md`), so this print is its drawing of a way, a chat's
+      copy's and the one the project runs alike;
     - *a proposal:* "Before" (`tui-head`) and its first path, a blank
       row, then "After" (`tui-head`) and its second, the view's words
       (`ViewBefore`, `ViewAfter`);

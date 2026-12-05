@@ -81,7 +81,11 @@ Settings and accounts' look is split from [the browser's look](look.md).
 
   The key is mono 11.5 px below the rail: model, person, code, only when
   needed, with their marks. "Point at a stop to see who does what there."
-  is at its right. On a phone the rail and key are omitted.
+  is at its right. On a phone the rail and key are omitted. A way's view
+  in a chat's reply or document (`../pages/chat/conversation.md`, 3) draws
+  the same rail and key, scaled to its column as to How work runs'
+  figure; on a phone it shows the rail's readable stop list alone, each
+  stop opening its card, where How work runs omits the rail.
 - **The run** (`../pages/chat/conversation.md`, 3) follows the drawn road
   and stop positions, with a trail behind the leading dot. A moving dot
   is radius 6, ink under the line and signal

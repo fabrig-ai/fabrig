@@ -258,6 +258,17 @@
   brief, and the scripted model finds the cue there
   (`../../../protocol/setup/playground.md`, 4), so the chat plays the cue's
   script; the composer's text is left as it was.
+- **Words from How work runs** (`../settings-workflow.md`, 1, *Your own*
+  and *Edits*): "Describe a way" and a way's "Change" hold their words
+  with the page's project and show `NewChat`. Once `NewChat` is the
+  address and the open project is that project, the domain writes the
+  words into the `Chats` state's composer, replacing what it held, the
+  caret at their end, and sends nothing: the person finishes and sends
+  them, and the send is the composer's own. Another page opening before
+  `NewChat` does, a return through the history among them, drops them,
+  as Ask temper's held words are dropped. The act is offered, and the
+  domain takes it, only where the project has a home repository, as the
+  thread's `.meta-line` reads it.
 
 ## 3. Open questions on its frame
 
