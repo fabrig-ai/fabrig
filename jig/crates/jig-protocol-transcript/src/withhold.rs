@@ -4,7 +4,7 @@
 
 use alloc::boxed::Box;
 use skein_lib::{Intake, List, Set, stream::Read};
-use skein_llm::{DocumentLimits, REPLAY_HEADER_BYTES, Replay};
+use skein_llm::Replay;
 use smith_transcript::Record;
 
 use crate::{Limits, Undecodable, classify, decode_source, smith, summary};
@@ -149,10 +149,7 @@ fn scrub_attached(attached: &mut Option<smith::Replay>) {
 }
 
 fn scrub(envelope: &[u8]) -> Option<Box<[u8]>> {
-    // The turn decoder already bounds the envelope. Neither admission nor rebuilding
-    // may use more bytes than this field held. Use the native profiles' nesting bound.
-    let bytes = u32::try_from(envelope.len()).ok()?.checked_sub(REPLAY_HEADER_BYTES)?;
-    let limits = DocumentLimits { bytes, strings: bytes, tokens: bytes, depth: 32 };
+    let limits = crate::replay::limits(envelope)?;
     Replay::from_bytes(envelope, &limits).ok()?.without_reasoning_summary(&limits).ok()?.to_bytes(&limits).ok()
 }
 

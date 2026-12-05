@@ -1,4 +1,4 @@
-//! Whole turns in activity JSON (temper/docs/design/client/pages/tasks.md, 3).
+//! Whole turns in activity JSON.
 use super::{Cut, Limits, read_turns::ThinkingRoom, turn_window::Window};
 use crate::jig::call::{Call, number};
 use alloc::boxed::Box;

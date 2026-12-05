@@ -1,5 +1,6 @@
 //! Synthetic v8 turns for store reads that distinguish display from ordinary replay.
 
+use alloc::{boxed::Box, format, string::String};
 use skein_lib::List;
 use skein_llm::{DocumentLimits, Json, Provider, Replay};
 use smith_transcript::v8::{self as wire, Record};

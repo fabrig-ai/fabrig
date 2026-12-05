@@ -111,7 +111,7 @@ fn guard_render_and_completion_refusals_name_their_causes() {
     .expect("one endpoint");
     let options = endpoints.resolve(llm::Endpoint(0)).expect("endpoint");
     let mut native = native_text_prompt(Box::new([native_text(skein_llm::Role::User, b"go")]));
-    let error = crate::guard::measure(&mut native, None, options, 2, true).expect_err("guard past messages");
+    let error = crate::guard::measure(&mut native, None, options, 2).expect_err("guard past messages");
     assert_eq!(error, Error::Invalid { cause: Cause::Smith(Refusal::Guard) });
     assert_refusal(error, b"guard");
 

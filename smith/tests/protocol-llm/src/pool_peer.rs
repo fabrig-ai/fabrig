@@ -60,7 +60,25 @@ impl Peer {
     /// Use separately configured endpoints of one dialect and room for the declared accounts.
     #[must_use]
     pub fn for_routes(calls: u32, per_endpoint: u32, provider: Provider, endpoints: u32, accounts: u32) -> Self {
+        Self::with_routes(limits(), calls, per_endpoint, provider, endpoints, accounts)
+    }
+
+    /// Run one Responses call at the supplied request-body bound.
+    #[must_use]
+    pub fn responding_with_request_bytes(bytes: u32) -> Self {
         let mut limits = limits();
+        limits.translation.client.request = bytes;
+        Self::with_routes(limits, 1, 1, Provider::OpenAi, 1, 1)
+    }
+
+    fn with_routes(
+        mut limits: ComponentLimits,
+        calls: u32,
+        per_endpoint: u32,
+        provider: Provider,
+        endpoints: u32,
+        accounts: u32,
+    ) -> Self {
         limits.accounts = accounts;
         limits.connection.endpoints = endpoints;
         limits.connection.calls = calls;

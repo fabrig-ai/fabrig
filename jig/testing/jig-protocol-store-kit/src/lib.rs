@@ -987,8 +987,6 @@ pub fn fixture_turn(version: u16, said: &[u8], replay: &[u8], tokens: u32) -> Bo
     out.finish()
 }
 
-pub mod transcript;
-
 mod keys;
 pub use keys::{accounts_key, core_key, key, notes_key, number, pattern, pattern_key, people_key, tasks_key, within};
 pub use store::{

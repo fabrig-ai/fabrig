@@ -564,32 +564,25 @@ impl Component {
             Some(name) => Some(name.account),
             None => None,
         };
-        let reasoning_summary = self.asks_summary(options, account, &translated);
-        if let Some(event) = crate::guard::check(
-            purpose,
-            &mut translated,
-            credential.as_ref(),
-            options,
-            owner,
-            bounds.max_failure_bytes,
-            reasoning_summary,
-        ) {
+        if let Some(event) =
+            crate::guard::check(purpose, &mut translated, credential.as_ref(), options, owner, bounds.max_failure_bytes)
+        {
             Self::domain_event(event, to_domain);
             return;
         }
         // Validate before copying either the observed part or inputs to a retry.
-        if (observation.is_some() || reasoning_summary)
-            && let Err(error) = skein_llm::client::measure_with_summary(
-                &translated,
-                credential.as_ref(),
-                &options.endpoint,
-                &options.client,
-                reasoning_summary,
-            )
-        {
-            Self::refusal(owner, Error::from_client(error), bounds.max_failure_bytes, to_domain);
-            return;
-        }
+        let asks_summary = self.asks_summary(options, account, &translated);
+        let reasoning_summary = if observation.is_some() || asks_summary {
+            match fit_summary(&translated, credential.as_ref(), options, asks_summary) {
+                Ok(keep) => keep,
+                Err(error) => {
+                    Self::refusal(owner, Error::from_client(error), bounds.max_failure_bytes, to_domain);
+                    return;
+                }
+            }
+        } else {
+            false
+        };
         if self.active.len() == self.limits.connection.calls {
             Self::refusal(owner, Error::Limit, bounds.max_failure_bytes, to_domain);
             return;
@@ -900,6 +893,26 @@ impl Component {
             report: llm::Report::none(),
             detail: bytes::copy_of(detail.get(..length).expect("clipped fixed local diagnostic")),
         });
+    }
+}
+
+fn fit_summary(
+    prompt: &skein_llm::Prompt,
+    credential: Option<&Credential>,
+    options: &EndpointOptions,
+    asks_summary: bool,
+) -> Result<bool, skein_llm::Error> {
+    let measure = skein_llm::client::measure_with_summary;
+    match measure(prompt, credential, &options.endpoint, &options.client, asks_summary) {
+        Ok(_) => Ok(asks_summary),
+        Err(skein_llm::Error::Limit { which: skein_llm::Cap::Request | skein_llm::Cap::RequestHead, .. })
+            if asks_summary =>
+        {
+            // A local omission is not evidence that the endpoint refuses summaries.
+            measure(prompt, credential, &options.endpoint, &options.client, false)?;
+            Ok(false)
+        }
+        Err(error) => Err(error),
     }
 }
 

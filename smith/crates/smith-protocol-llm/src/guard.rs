@@ -17,21 +17,16 @@ pub(crate) fn measure(
     credential: Option<&Credential>,
     options: &EndpointOptions,
     from: usize,
-    reasoning_summary: bool,
 ) -> Result<u64, Error> {
     if from > request.messages.len() {
         return Err(Error::Invalid { cause: Cause::Smith(Refusal::Guard) });
     }
-    let whole = match skein_llm::client::measure_with_summary(
-        request,
-        credential,
-        &options.endpoint,
-        &options.client,
-        reasoning_summary,
-    ) {
-        Ok(measured) => measured,
-        Err(error) => return Err(Error::from_client(error)),
-    };
+    // Price the same ordinary history whether or not a later attempt asks for display.
+    let whole =
+        match skein_llm::client::measure_with_summary(request, credential, &options.endpoint, &options.client, false) {
+            Ok(measured) => measured,
+            Err(error) => return Err(Error::from_client(error)),
+        };
     let capacity = u32::try_from(request.messages.len()).or(Err(Error::Limit))?;
     let mut prefix = List::with_capacity(capacity);
     let mut suffix = List::with_capacity(capacity);
@@ -43,13 +38,7 @@ pub(crate) fn measure(
         }
     }
     request.messages = prefix.into_boxed();
-    let cut = skein_llm::client::measure_with_summary(
-        request,
-        credential,
-        &options.endpoint,
-        &options.client,
-        reasoning_summary,
-    );
+    let cut = skein_llm::client::measure_with_summary(request, credential, &options.endpoint, &options.client, false);
     let mut restored = List::with_capacity(capacity);
     for message in mem::replace(&mut request.messages, Box::new([])) {
         restored.push(message).expect("bounded prefix");
@@ -73,13 +62,12 @@ pub(crate) fn check(
     options: &EndpointOptions,
     owner: Token,
     max_failure_bytes: u32,
-    reasoning_summary: bool,
 ) -> Option<Event> {
     let guard = match purpose {
         llm::Purpose::Ordinary { guard: Some(guard) } => guard,
         llm::Purpose::Ordinary { guard: None } | llm::Purpose::Compaction { .. } => return None,
     };
-    let measured = match measure(request, credential, options, guard.from, reasoning_summary) {
+    let measured = match measure(request, credential, options, guard.from) {
         Ok(measured) => measured,
         Err(error) => return Some(crate::refusal(owner, error, max_failure_bytes)),
     };

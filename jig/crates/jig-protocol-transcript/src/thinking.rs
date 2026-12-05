@@ -1,7 +1,7 @@
 //! Optional activity projection (jig/docs/design/client/domain/client/conversations.md, 2).
 use jig_client_domain::contract::{Block, Message, Speaker, Text};
 use skein_lib::{Intake, List, bytes::utf8_prefix, stream::Read, usize_of};
-use skein_llm::{DocumentLimits, REASONING_SUMMARY_BYTES, REPLAY_HEADER_BYTES, Replay};
+use skein_llm::{REASONING_SUMMARY_BYTES, Replay};
 use smith_transcript::v8 as smith;
 
 pub(super) fn prepend(source: &smith::Turn, messages: &mut List<Message>, blocks: u32, text: u32) {
@@ -57,12 +57,6 @@ fn envelope(block: &smith::Block) -> Option<&[u8]> {
     }
 }
 
-fn replay_limits(envelope: &[u8]) -> Option<DocumentLimits> {
-    // The carrier already bounded the whole envelope. Use the native profiles' nesting bound.
-    let bytes = u32::try_from(envelope.len()).ok()?.checked_sub(REPLAY_HEADER_BYTES)?;
-    Some(DocumentLimits { bytes, strings: bytes, tokens: bytes, depth: 32 })
-}
-
 // False when there is no room to carry any more of the joined UTF-8 prefix.
 fn append(envelope: &[u8], bound: u32, output: &mut Intake) -> bool {
     let separator = u32::from(!output.is_empty());
@@ -70,7 +64,7 @@ fn append(envelope: &[u8], bound: u32, output: &mut Intake) -> bool {
     if room == 0 {
         return false;
     }
-    let Some(limits) = replay_limits(envelope) else { return true };
+    let Some(limits) = crate::replay::limits(envelope) else { return true };
     let Ok(replay) = Replay::from_bytes(envelope, &limits) else { return true };
     let summary = replay.reasoning_summary(REASONING_SUMMARY_BYTES);
     if summary.is_empty() {

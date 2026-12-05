@@ -34,6 +34,7 @@ jig-domain-authority.workspace = true
 jig-domain-accounts.workspace = true
 jig-domain-contract.workspace = true
 jig-protocol-store-kit.workspace = true
+smith-protocol-channel-fixtures.workspace = true
 skein-rows.workspace = true
 skein-codegen.workspace = true
 jig-test-layouts.workspace = true

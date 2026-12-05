@@ -302,7 +302,7 @@ fn the_real_smith_set_converts_kept_version_seven_on_read() {
 
 #[test]
 fn a_selected_registered_frame_needs_its_whole_physical_body_before_sizing() {
-    use jig_protocol_store_kit::transcript::{SUMMARY_MARKER, responses_turn};
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
 
     const REAL: OwnerSets = OwnerSets { sets: &[crate::owners::SMITH_SET] };
     let ordinary = responses_turn(b"said", "", 1);
@@ -326,7 +326,7 @@ fn a_selected_registered_frame_needs_its_whole_physical_body_before_sizing() {
 
 #[test]
 fn a_restored_part_has_ordinary_bytes_without_rewriting_the_map() {
-    use jig_protocol_store_kit::transcript::{SUMMARY_MARKER, responses_turn};
+    use smith_protocol_channel_fixtures::transcript::{SUMMARY_MARKER, responses_turn};
 
     let ordinary = responses_turn(b"carried words", "", 1);
     let archived = responses_turn(b"carried words", SUMMARY_MARKER, 1);

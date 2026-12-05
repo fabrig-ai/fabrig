@@ -1,13 +1,14 @@
 //! Ordinary window selection on committed files and logs (jig/docs/design/protocol/store/transcripts.md, 3 and 6).
 use jig_domain_core::TurnRecord;
 use jig_protocol_store::{Event, Request, TranscriptRead, WindowPage};
-use jig_protocol_store_kit::{fixture_turn, transcript::responses_turn};
+use jig_protocol_store_kit::fixture_turn;
 use jig_store_world::{World, root};
 use skein_lib::{Rng, Token};
 use skein_world::{
     sweep::{Case, cases},
     this_test,
 };
+use smith_protocol_channel_fixtures::transcript::responses_turn;
 use std::convert::Infallible;
 
 const SEEDS: u64 = 32;
@@ -41,7 +42,7 @@ fn ordinary_walk(seed: u64) {
         let place = u32::try_from(index).expect("bounded place") + 1;
         let payload = match kind {
             0 | 1 => responses_turn(ORDINARY, "", place),
-            2 => fixture_turn(1, b"legacy words", b"legacy replay", 0),
+            2 => fixture_turn(1, b"older words", b"older replay", 0),
             3 => Box::from(MALFORMED),
             _ => unreachable!("four fixture kinds"),
         };

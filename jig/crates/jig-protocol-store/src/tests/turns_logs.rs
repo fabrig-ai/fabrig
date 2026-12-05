@@ -326,7 +326,7 @@ const TURN_SLOT: u32 = 32;
 const LATER_WORDS: &[u8] = &[b'x'; 800];
 
 fn display_turns(summary: &str) -> [TurnRecord; 2] {
-    use jig_protocol_store_kit::transcript::responses_turn;
+    use smith_protocol_channel_fixtures::transcript::responses_turn;
     [
         fixtures::window_turn(LIVE, 1, 1, &responses_turn(b"the first turn", summary, 1)),
         fixtures::turn(LIVE, 1, 2, LATER_WORDS),
@@ -335,7 +335,7 @@ fn display_turns(summary: &str) -> [TurnRecord; 2] {
 
 #[test]
 fn file_and_log_windows_fit_ordinary_payloads_but_advance_by_physical_extent() {
-    use jig_protocol_store_kit::transcript::SUMMARY_MARKER;
+    use smith_protocol_channel_fixtures::transcript::SUMMARY_MARKER;
 
     let ordinary = display_turns("");
     let enriched = display_turns(SUMMARY_MARKER);
@@ -407,7 +407,7 @@ fn evidence(row: &reads::Row) -> &[u8] {
 
 #[test]
 fn an_activity_page_reclaims_earlier_display_room_for_a_later_ordinary_row() {
-    use jig_protocol_store_kit::transcript::SUMMARY_MARKER;
+    use smith_protocol_channel_fixtures::transcript::SUMMARY_MARKER;
 
     let ordinary = display_turns("");
     let enriched = display_turns(SUMMARY_MARKER);

@@ -51,7 +51,8 @@ pub fn prompt_allowance(provider: skein_llm::Provider, client: &client::Limits, 
     limits.http.read = 4096;
     limits.http.send = skein_tls::client::MAX_PLAINTEXT;
     limits.sse.chunk = limits.http.read;
-    let measured = match client::measure(&prompt, Some(&credential), &endpoint, &limits) {
+    // Display is optional at dispatch and takes no room from the host or messages.
+    let measured = match client::measure_with_summary(&prompt, Some(&credential), &endpoint, &limits, false) {
         Ok(measured) => measured,
         Err(error) => return Err(Error::from_client(error)),
     };

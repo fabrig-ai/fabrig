@@ -24,6 +24,7 @@ use smith_transcript::{Record, v8 as smith};
 
 mod answer;
 mod brief;
+mod replay;
 mod summary;
 mod thinking;
 mod withhold;
@@ -91,7 +92,7 @@ fn decode_source(limits: &Limits, bytes: &[u8]) -> Result<smith::Turn, Undecodab
             }
             // The physical source already fits. Retry a tighter Smith field
             // allowance only with a shorter, ordinary copy.
-            let copy = smith_protocol_replay::without_reasoning_summaries(bytes, &limits.smith).ok_or(why)?;
+            let copy = replay::ordinary_turn(bytes, &limits.smith).ok_or(why)?;
             match smith_transcript::decode_archived(&limits.smith, &copy) {
                 Ok(turn) => turn,
                 Err(problem) => return Err(classify(problem)),
@@ -105,7 +106,7 @@ fn decode_source(limits: &Limits, bytes: &[u8]) -> Result<smith::Turn, Undecodab
 /// Return a shorter ordinary archive, if the physically admitted source has display lists.
 #[must_use]
 pub fn ordinary_archive(bytes: &[u8]) -> Option<Box<[u8]>> {
-    smith_protocol_replay::without_reasoning_summaries(bytes, &smith::CEILINGS)
+    replay::ordinary_turn(bytes, &smith::CEILINGS)
 }
 
 /// Render one decoded turn as bounded UTF-8 lines for an agent's brief.
@@ -203,7 +204,7 @@ fn translate_block(source: &smith::Turn, block: &smith::Block, budget: &mut Budg
     match block {
         smith::Block::Text(_) | smith::Block::Refusal(_) => Block::Text(empty_text()),
         smith::Block::Opaque(opaque) => {
-            let size = match smith_protocol_replay::without_reasoning_summary(&opaque.bytes) {
+            let size = match replay::ordinary_envelope(&opaque.bytes) {
                 Some(copy) => copy.len(),
                 None => opaque.bytes.len(),
             };

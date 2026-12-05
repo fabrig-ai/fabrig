@@ -732,6 +732,47 @@ fn prompt_recording_releases_one_original_request_before_later_entrances() {
 }
 
 #[test]
+fn a_summary_uses_spare_request_room_without_shortening_the_brief() {
+    use crate::summary::{self, OWNER, SOCKET};
+    use smith_domain::llm;
+    use smith_protocol_llm::{Measure, ToDomain};
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    const BRIEF: &str = "A whole fitted brief, including its final sentence.";
+    const OPTION: &[u8] = br#","summary":"auto""#;
+    let prompt = || llm::Prompt {
+        system: BRIEF.as_bytes().into(),
+        purpose: llm::Purpose::Ordinary { guard: Some(llm::Guard { from: 1, last_prompt: 42, line: 42 }) },
+        ..summary::prompt()
+    };
+    let mut reference = Peer::configured(1, 1);
+    reference.start_with_grant(OWNER, prompt(), summary::deadlines(summary::WHOLE), summary::OBSERVE, summary::GRANT);
+    let full = summary::request(&mut reference);
+    reference.complete(SOCKET);
+    let at = skein_lib::bytes::find(&full.body, OPTION).expect("ample room requests a summary");
+    let ordinary = [&full.body[..at], &full.body[at + OPTION.len()..]].concat();
+    let exact = u32::try_from(full.body.len()).expect("bounded fixture");
+    let ordinary_exact = u32::try_from(ordinary.len()).expect("bounded fixture");
+    for (bytes, wants_summary) in [(ordinary_exact, false), (exact - 1, false), (exact, true)] {
+        let mut peer = Peer::responding_with_request_bytes(bytes);
+        peer.start_with_grant(OWNER, prompt(), summary::deadlines(summary::WHOLE), summary::OBSERVE, summary::GRANT);
+        assert!(peer.terminals.is_empty(), "the ordinary request fits: {:?}", peer.terminals);
+        let sent = summary::request(&mut peer);
+        assert_eq!(sent.body, if wants_summary { &full.body } else { &ordinary }.as_slice());
+        let body: serde_json::Value = serde_json::from_slice(&sent.body).expect("request JSON");
+        assert_eq!(body["instructions"], BRIEF);
+        assert_eq!(body["reasoning"]["effort"], "low");
+        assert_eq!(sent.summary() == "auto", wants_summary);
+        peer.complete(SOCKET);
+        assert!(peer.sent.is_empty(), "a local omission does not retry the call");
+        assert!(
+            matches!(peer.terminals.as_slice(), [ToDomain::Completed { owner, .. }] if *owner == Token::new(OWNER))
+        );
+        assert!(!peer.measures.iter().any(|measure| matches!(measure, Measure::SummaryUnsupported { .. })));
+    }
+}
+
+#[test]
 fn a_summary_refusal_replays_only_without_the_option() {
     use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY};
     use smith_protocol_llm::{Measure, ToDomain};

@@ -12,6 +12,8 @@ test = false
 
 [dependencies]
 skein-channel.workspace = true
+skein-lib.workspace = true
+skein-llm.workspace = true
 smith-channel.workspace = true
 smith-charter.workspace = true
 smith-protocol-channel.workspace = true

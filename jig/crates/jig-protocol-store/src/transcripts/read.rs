@@ -44,6 +44,7 @@ struct Decoded {
     offset: u64,
     length: u32,
     size: u32,
+    payload: u32,
     charge_frame: bool,
     display: Option<Box<[u8]>>,
     turn: TurnRecord,
@@ -162,6 +163,11 @@ impl Activity {
             display.bytes = display.bytes.checked_add(len_u64(transcript.len())).expect("display within spare room");
             display.copies.push(DisplayCopy { index: self.index, transcript }).expect("one copy per row");
         }
+    }
+    fn with_turn_bytes(&self, bytes: u32) -> Result<u64, ()> {
+        let row = self.rows.get(self.index).ok_or(())?;
+        let related = u64::try_from(size_of::<domain::Record>()).or(Err(()))?;
+        row.owned_bytes().ok_or(())?.checked_add(related).ok_or(())?.checked_add(u64::from(bytes)).ok_or(())
     }
     fn identity(&self) -> Option<(u64, u64, u32)> {
         for row in self.rows.get(self.index..).expect("page index within rows") {
@@ -590,7 +596,13 @@ fn length(
     if start.checked_add(u64::from(length)).ok_or(())? > read.end {
         return Err(());
     }
-    if read.activity.is_some() || party::single(read) || (window(read) && u64::from(length) > read.budget) {
+    // Walk straight to a whole activity frame when its stored length fits.
+    // The full decode still checks the ordinary charge after any conversion.
+    let activity_head = match &read.activity {
+        Some(page) => page.with_turn_bytes(length)? > page.bytes,
+        None => false,
+    };
+    if activity_head || party::single(read) || (window(read) && u64::from(length) > read.budget) {
         if length < 48 {
             if store.registry.has_frame(Frame::Body) {
                 read.step =
@@ -628,15 +640,19 @@ fn header(
     let id = registry::head(body).ok_or(())?;
     let version = store.registry.frame_version(Frame::Body, id)?.ok_or(())?;
     let (turn, at, size) = frame::metadata(body, version, &store.codec_limits).or(Err(()))?;
-    if store.registry.has_frame(Frame::Turn) {
+    let declared = store.registry.has_frame(Frame::Turn);
+    let version = if declared {
         if size < 2 {
             return Err(());
         }
         let id = registry::head(body.get(at..).ok_or(())?).ok_or(())?;
-        if store.registry.frame_version(Frame::Turn, id)?.is_none() {
+        let Some(version) = store.registry.frame_version(Frame::Turn, id)? else {
             return whole_from_head(store, read, offset, length, &bytes, below);
-        }
-    }
+        };
+        Some(version)
+    } else {
+        registry::head(body.get(at..).ok_or(())?)
+    };
     let expected =
         len_u64(at).checked_add(u64::from(size)).ok_or(())?.checked_add(u64::from(frame::WRAPPER_BYTES)).ok_or(())?;
     if u64::from(length) != expected || size > frame::TRANSCRIPT_CEILING {
@@ -660,8 +676,23 @@ fn header(
             return Ok(true);
         }
     }
-    // Selected turns may fit after conversion and clearing. A header can
-    // bound the physical demand, but cannot settle the logical charge.
+    // A current Smith turn may fit after clearing. Keep the header-only
+    // path for opaque reads and layouts which cannot contain display replay.
+    if version != Some(smith_transcript::wire::VERSION) {
+        let charged = frame::charged(store);
+        let cost = if charged { length } else { size };
+        if let Some(done) = before_payload(store, read, offset, length, &turn, cost, below)? {
+            return Ok(done);
+        }
+        if window(read) && u64::from(length) > read.budget {
+            return accept(
+                store,
+                read,
+                Decoded { offset, length, size: length, payload: size, charge_frame: charged, display: None, turn },
+                below,
+            );
+        }
+    }
     whole_from_head(store, read, offset, length, &bytes, below)
 }
 
@@ -733,7 +764,7 @@ fn append(event: Arrival, buffer: &mut Writer) -> Result<bool, ()> {
     Ok(buffer.room() == 0)
 }
 fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below) -> Result<bool, ()> {
-    let Decoded { offset, length, size, charge_frame, display, mut turn } = frame;
+    let Decoded { offset, length, size, payload, charge_frame, display, mut turn } = frame;
     if turn.task != read.task {
         return Err(());
     }
@@ -789,7 +820,6 @@ fn accept(store: &mut Store, read: &mut Read, frame: Decoded, below: &mut Below)
         if read.turns.room() == 0 {
             return Ok(true);
         }
-        let payload = u32::try_from(turn.transcript.len()).or(Err(()))?;
         let outside_page = match &mut read.window_page {
             Some(page) => {
                 let cost = payload.checked_add(page.turn_overhead);
@@ -976,10 +1006,26 @@ fn complete(
         party.frame_bytes = Some(size);
     }
     let cost = if charged { size } else { payload };
-    if party::single(read) && party::probe(store, read, &turn, cost)? {
-        return Ok(true);
+    if let Some(done) = before_payload(store, read, offset, length, &turn, cost, below)? {
+        return Ok(done);
     }
-    if let Some(page) = &mut read.activity {
+    turn.transcript = transcript;
+    accept(store, read, Decoded { offset, length, turn, size, payload, charge_frame: charged, display }, below)
+}
+
+fn before_payload(
+    store: &mut Store,
+    read: &mut Read,
+    offset: u64,
+    length: u32,
+    turn: &TurnRecord,
+    cost: u32,
+    below: &mut Below,
+) -> Result<Option<bool>, ()> {
+    if party::single(read) && party::probe(store, read, turn, cost)? {
+        return Ok(Some(true));
+    }
+    if let Some(page) = &read.activity {
         let selected = match read.scan {
             Scan::Turn { attempt, turn: number } => turn.attempt == attempt && turn.turn == number,
             Scan::Page => true,
@@ -989,20 +1035,16 @@ fn complete(
             if page.identity() != Some((turn.task, turn.attempt, turn.turn)) {
                 return Err(());
             }
-            let row = page.rows.get_mut(page.index).expect("pending row");
-            row.related = Some(domain::Record::Core(domain::CoreRecord::Turn(turn.clone())));
-            let bytes = row.owned_bytes().ok_or(())?.checked_add(u64::from(cost)).ok_or(())?;
-            row.related = None;
+            let bytes = page.with_turn_bytes(cost)?;
             if bytes > page.bound {
-                return activity_too_large(store, read, offset, length, turn, cost, below);
+                return Ok(Some(activity_too_large(store, read, offset, length, turn.clone(), cost, below)?));
             }
             if bytes > page.bytes {
-                return Ok(true);
+                return Ok(Some(true));
             }
         }
     }
-    turn.transcript = transcript;
-    accept(store, read, Decoded { offset, length, turn, size, charge_frame: charged, display }, below)
+    Ok(None)
 }
 
 fn extend_header(
@@ -1024,8 +1066,15 @@ fn extend_header(
     if length < header_size.checked_add(8).ok_or(())? {
         return Err(());
     }
-    let header_size =
-        if store.registry.has_frame(Frame::Turn) { header_size.checked_add(2).ok_or(())? } else { header_size };
+    let head_with_version = header_size.checked_add(2).ok_or(())?;
+    let decoded = read.window_page.is_some() || read.activity.is_some() || party::single(read);
+    let header_size = if store.registry.has_frame(Frame::Turn)
+        || (decoded && length >= head_with_version.checked_add(8).ok_or(())?)
+    {
+        head_with_version
+    } else {
+        header_size
+    };
     if length < header_size.checked_add(8).ok_or(())? {
         return Err(());
     }

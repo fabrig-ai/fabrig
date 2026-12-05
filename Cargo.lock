@@ -2250,6 +2250,7 @@ dependencies = [
  "skein-rows",
  "skein-scratch",
  "skein-sim",
+ "smith-protocol-channel-fixtures",
  "smith-protocol-replay",
  "smith-transcript",
 ]
@@ -2290,8 +2291,6 @@ dependencies = [
  "jig-domain-views",
  "skein-kv",
  "skein-lib",
- "skein-llm",
- "smith-transcript",
 ]
 
 [[package]]
@@ -2372,7 +2371,6 @@ dependencies = [
  "skein-lib",
  "skein-llm",
  "smith-domain-session",
- "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-shapes",
  "smith-transcript",
@@ -2489,6 +2487,7 @@ dependencies = [
  "skein-lib",
  "skein-sim",
  "skein-world",
+ "smith-protocol-channel-fixtures",
  "tempfile",
 ]
 
@@ -5536,6 +5535,8 @@ name = "smith-protocol-channel-fixtures"
 version = "0.0.0"
 dependencies = [
  "skein-channel",
+ "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-protocol-channel",
