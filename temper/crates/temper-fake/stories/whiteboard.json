@@ -140,6 +140,7 @@
     {"accept":"offline","chat":"offline-chat"},
     {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix. #13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked. #13 PDF export and #14 board sorting are left for you."},
     {"chat":"japanese-chat","request":"Add Japanese translations","offer":"japanese","way":"land","reads":[{"path":"client/src/i18n/en.json","cue":"\"Share board\""}],"landed":"Japanese board labels landed on main."},
+    {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
     {"accept":"japanese","chat":"japanese-chat"}
   ],
   "arrival": {"landed":["svg","viewers","undo","dependencies","queue","storage","backoff"],"question":"conflict","triager":"triager","checking":"cursor","landing":"japanese","brief":true},

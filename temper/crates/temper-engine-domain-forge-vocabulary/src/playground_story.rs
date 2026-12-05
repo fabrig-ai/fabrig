@@ -61,6 +61,10 @@ pub enum Act {
         name: Name,
         words: Box<[u8]>,
     },
+    /// Waits for the named pieces to land on the project's home; sends no request.
+    Await {
+        landed: Box<[Name]>,
+    },
 }
 
 /// Marks bind to typed receipts of the same attempt. An empty set does not wait.

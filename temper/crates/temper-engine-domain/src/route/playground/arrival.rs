@@ -2,7 +2,7 @@
 //! (temper/docs/design/protocol/setup/playground.md, 2).
 use super::{ArrivalAttempt, Domain, Env, Limits, Work, arrived, arriving, core, forge, prelude};
 use alloc::boxed::Box;
-use forge::playground_story::{Arrival, Triaged};
+use forge::playground_story::{Arrival, Name, Triaged};
 use jig_domain_core::{
     documents::NoteLocation,
     reads::{Answer, ApplicationFacts, Cursor, Filter, Group, PageRow, Read, Reader},
@@ -62,13 +62,8 @@ pub(super) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
     }
     let story = &domain.forge.playground_config().expect("arrival has a story").story;
     let marks = &story.arrival;
-    let Some(home) = domain.forge.home(attempt.project) else { return false };
-    if home.provider.forge != attempt.forge
-        || home.owner != story.owner
-        || home.name != story.name
-        || home.landing != story.landing
-        || !landed(domain, attempt, home, marks)
-    {
+    let Some(home) = story_home(domain, attempt) else { return false };
+    if !landed(domain, attempt, home, &marks.landed) {
         return false;
     }
     let observation = &domain.playground_history.as_ref().expect("arriving history").observation;
@@ -218,8 +213,22 @@ pub(crate) fn answered(domain: &mut Domain, answer: Answer, facts: Option<Box<Ap
     }
 }
 
-fn landed(domain: &Domain, attempt: &ArrivalAttempt, home: &forge::Repository, marks: &Arrival) -> bool {
-    for name in &marks.landed {
+pub(super) fn story_home<'a>(domain: &'a Domain, attempt: &ArrivalAttempt) -> Option<&'a forge::Repository> {
+    let story = &domain.forge.playground_config()?.story;
+    let home = domain.forge.home(attempt.project)?;
+    if home.provider.forge == attempt.forge
+        && home.owner == story.owner
+        && home.name == story.name
+        && home.landing == story.landing
+    {
+        Some(home)
+    } else {
+        None
+    }
+}
+
+pub(super) fn landed(domain: &Domain, attempt: &ArrivalAttempt, home: &forge::Repository, names: &[Name]) -> bool {
+    for name in names {
         let Some(task) = attempt.task(name) else { return false };
         let Some(log) = domain.forge.landing_log(home.provider) else { return false };
         if !landed_on(log, &home.landing, task) {

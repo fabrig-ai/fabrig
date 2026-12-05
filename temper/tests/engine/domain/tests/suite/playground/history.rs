@@ -4,6 +4,8 @@ use forge::playground_story::Act;
 use jig_domain_tasks as tasks;
 use temper_engine_domain_world::{forge_routes::World, starting, stock};
 
+const HISTORY_DEADLINE: Duration = Duration::from_secs(10); // This fixture's Start bound.
+
 pub(super) fn history_driver(demo: &Demo) -> (Driver, u64) {
     let limits = temper_engine_domain_world::forge_routes::box_limits();
     let stock = starting::stock_defaults();
@@ -28,7 +30,7 @@ pub(super) fn history_driver(demo: &Demo) -> (Driver, u64) {
     let account = walking::config(71).core;
     config.core.settings.llm_providers = account.settings.llm_providers;
     config.core.defaults.providers = account.defaults.providers;
-    config.playground = playground_config(Some(demo), Duration::from_secs(10));
+    config.playground = playground_config(Some(demo), HISTORY_DEADLINE);
     let peer = seeded_peer(&demo.story);
     let mut bootstrap_config = temper_engine_domain_world::oracle::config::copy(&config);
     bootstrap_config.core.kinds = Box::new([]);
@@ -281,6 +283,123 @@ pub(crate) fn small_history(wait_for_arrival: bool, marked: bool, prelude: Box<[
         ..demo(Story { prelude, arrival: Arrival { brief: marked, ..Arrival::default() }, ..Story::widget() })
     };
     driver_with(true, true, &demo, seeded_peer(&demo.story))
+}
+
+const FIRST: &[u8] = b"first patch";
+const SECOND: &[u8] = b"second patch";
+const AFTER_AWAIT: &[u8] = b"Discuss the patches after they land";
+
+fn awaiting_landings() -> (Driver, u64, u32) {
+    fn patch(name: &[u8]) -> Act {
+        Act::Work { name: name.into(), way: b"change".as_slice().into(), words: name.into(), after: Box::new([]) }
+    }
+    let (mut d, sign_in) = history_driver(&Demo {
+        wait_for_arrival: true,
+        ..demo(Story {
+            prelude: Box::new([
+                patch(FIRST),
+                patch(SECOND),
+                Act::Await { landed: Box::new([FIRST.into(), SECOND.into()]) },
+                chat(b"after", AFTER_AWAIT, false),
+            ]),
+            ..Story::widget()
+        })
+    });
+    start(&mut d, sign_in);
+    let project = row(&d).expect("playground row").project.expect("project");
+    from_words(&d, project, FIRST);
+    from_words(&d, project, SECOND);
+    (d, sign_in, project)
+}
+
+fn no_chat_after_await(d: &Driver, project: u32) {
+    assert!(task_rows(d, project).iter().all(|task| !task.spec.words.starts_with(AFTER_AWAIT)), "await holds the chat");
+}
+
+fn land_patch(d: &mut Driver, project: u32, title: &[u8]) {
+    use skein_forge::api;
+    let task = from_words(d, project, title).number;
+    arrival::produce(d, task, title, api::Check::Passed);
+    // A forge-side merge produces the same observed landing without arranging main's turns.
+    let row = d.root.forge().change(task).expect("change row");
+    let repository = row.repository;
+    let branch = row.branch.clone();
+    let number = row.pull.expect("open pull request");
+    let head = row.result.head.expect("pushed head");
+    let peer = d.forge.as_mut().expect("fake peer");
+    peer.call(
+        Token::new(89),
+        repository,
+        api::Op::Write(api::Write::Merge { number, head, how: api::MergeHow::Style }),
+        &d.env.limits.forge.client,
+    );
+    let replies = peer.replies();
+    let [engine::Event::Forge(reply)] = replies.as_slice() else { panic!("external merge terminal: {replies:?}") };
+    assert!(matches!(
+        reply.as_ref(),
+        forge::Event::Client(skein_forge_client::Event::Answered { result: Ok(api::Answer::Merged(_)), .. })
+    ));
+    d.send(engine::Event::Forge(Box::new(forge::Event::Hint {
+        hint: api::Hint { repository, change: api::Change::Branch(branch), key: None },
+    })));
+    d.settle();
+    let home = d.root.forge().home(project).expect("home");
+    let log = d.root.forge().landing_log(repository).expect("landing log");
+    assert!(
+        log.landings
+            .iter()
+            .any(|entry| entry.branch == home.landing && entry.changes.iter().any(|row| row.task == task)),
+        "{title:?} has not landed on home: {log:?}"
+    );
+}
+
+#[test]
+fn await_releases_the_next_act_only_after_both_pieces_land_on_home() {
+    const SLOTS: u32 = 4; // Two producers and their two reviews.
+    let (mut d, sign_in, project) = awaiting_landings();
+    no_chat_after_await(&d, project);
+    connect_worker(&mut d, SLOTS);
+    land_patch(&mut d, project, FIRST);
+    no_chat_after_await(&d, project);
+    assert_eq!(started(&d, 81), [] as [&forge::StartAnswer; 0]);
+    land_patch(&mut d, project, SECOND);
+    from_words(&d, project, AFTER_AWAIT);
+    assert_eq!(started(&d, 81), [&forge::StartAnswer::Running]);
+    end(&mut d, sign_in);
+}
+
+#[test]
+fn an_await_that_never_lands_fails_as_unfinished_history_at_the_deadline() {
+    let (mut d, sign_in, project) = awaiting_landings();
+    d.fire_at(Duration::from_nanos(HISTORY_DEADLINE.as_nanos() - 1));
+    d.settle();
+    no_chat_after_await(&d, project);
+    assert_eq!(started(&d, 81), [] as [&forge::StartAnswer; 0], "the await cannot be refused");
+    d.fire_at(HISTORY_DEADLINE);
+    d.settle();
+    assert_eq!(started(&d, 81), [&forge::StartAnswer::Failed(forge::StartFailure::History)]);
+    assert!(d.root.forge().playground_request().is_none());
+    no_chat_after_await(&d, project);
+    end(&mut d, sign_in);
+}
+
+#[test]
+fn a_reset_during_await_retires_the_attempt_without_admitting_the_next_act() {
+    let (mut d, sign_in, project) = awaiting_landings();
+    no_chat_after_await(&d, project);
+    assert!(d.root.forge().playground_request().is_some());
+    assert_eq!(started(&d, 81), [] as [&forge::StartAnswer; 0]);
+    application(&mut d, sign_in, 82, forge::Ask::EndPlayground, false);
+    d.settle();
+    assert!(d.root.forge().playground_request().is_none());
+    assert_eq!(started(&d, 81), [&forge::StartAnswer::NotOffered]);
+    no_chat_after_await(&d, project);
+    finish_forge_removal(&mut d);
+    d.fire_at(HISTORY_DEADLINE);
+    d.settle();
+    assert!(row(&d).is_none());
+    assert_eq!(started(&d, 81), [&forge::StartAnswer::NotOffered]);
+    no_chat_after_await(&d, project);
 }
 
 #[test]

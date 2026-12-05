@@ -48,7 +48,7 @@ fn check_world(
             assert_eq!(config.wait_for_arrival, wait);
             assert_eq!(config.story, *expected.story());
             assert_eq!(config.story.project.as_ref(), b"whiteboard");
-            assert_eq!(config.story.prelude.len(), 11);
+            assert_eq!(config.story.prelude.len(), 12);
             assert!(matches!(&config.story.prelude[0], Act::Chat { name, .. } if name.as_ref() == b"slow-board-chat"));
             assert_eq!(config.story.arrival.landed.len(), 7);
             assert_eq!(config.story.arrival.question.as_deref(), Some(b"conflict".as_slice()));

@@ -1,7 +1,7 @@
 //! The start's ordered, signed-in admissions (temper/docs/design/protocol/setup/playground.md, 2).
 mod person;
 
-use super::{Domain, Env, Limits, Reply, Work, applications, fail, forge, key, people, reply_to};
+use super::{Domain, Env, Limits, Reply, Work, applications, arrival, fail, forge, key, people, reply_to};
 use crate::{Application, StartChat};
 use alloc::boxed::Box;
 use forge::playground_story::{Act, Arrival, Story};
@@ -13,7 +13,7 @@ pub(crate) struct History {
     attempt: ArrivalAttempt,
     next: usize,
     stage: Stage,
-    pub(super) observation: super::arrival::Observation,
+    pub(super) observation: arrival::Observation,
 }
 
 #[derive(Hash, Debug)]
@@ -59,7 +59,7 @@ pub(super) fn adopted(domain: &mut Domain) {
         },
         next: 0,
         stage: Stage::Ways,
-        observation: super::arrival::Observation::new(),
+        observation: arrival::Observation::new(),
     });
     domain.work.push(Work::Forge(forge::Event::PlaygroundAdopted { request: start.request }));
 }
@@ -94,6 +94,7 @@ fn story(domain: &Domain) -> &Story {
 fn name(act: &Act) -> &[u8] {
     match act {
         Act::Chat { name, .. } | Act::Accept { name, .. } | Act::Work { name, .. } | Act::Triager { name, .. } => name,
+        Act::Await { .. } => b"await",
     }
 }
 
@@ -144,18 +145,7 @@ pub(super) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
             begin(domain, Stage::Baselining, Application::Looked { project, act: forge::LookAct::Read });
             true
         }
-        Stage::Ready => {
-            if let Some(act) = story(domain).prelude.get(history.next) {
-                advance_act(domain, env, act.clone())
-            } else if marks(&story(domain).arrival) {
-                domain.playground_history.as_mut().expect("active history").stage = Stage::Arrival;
-                false
-            } else {
-                let request = history.attempt.request;
-                complete(domain, request);
-                true
-            }
-        }
+        Stage::Ready => advance_act(domain, env),
         Stage::SetTriager(task) => {
             person::set_triager(domain, project, task);
             true
@@ -164,30 +154,48 @@ pub(super) fn advance(domain: &mut Domain, env: &Env<Limits>) -> bool {
     }
 }
 
-fn advance_act(domain: &mut Domain, env: &Env<Limits>, act: Act) -> bool {
+fn advance_act(domain: &mut Domain, env: &Env<Limits>) -> bool {
     let history = domain.playground_history.as_ref().expect("active history");
     let project = history.attempt.project;
+    let story = story(domain);
+    let Some(act) = story.prelude.get(history.next) else {
+        if marks(&story.arrival) {
+            domain.playground_history.as_mut().expect("active history").stage = Stage::Arrival;
+            return false;
+        }
+        complete(domain, history.attempt.request);
+        return true;
+    };
     match act {
-        Act::Chat { words, ask_temper: true, .. } => person::create(domain, env, person::Shape::Ask, words),
+        Act::Await { landed } => {
+            let Some(home) = arrival::story_home(domain, &history.attempt) else { return false };
+            if !arrival::landed(domain, &history.attempt, home, landed) {
+                return false;
+            }
+            // No admission or reply to bind; the next drain advances the following act.
+            let history = domain.playground_history.as_mut().expect("active history");
+            history.next = history.next.checked_add(1).expect("one step per act");
+        }
+        Act::Chat { words, ask_temper: true, .. } => person::create(domain, env, person::Shape::Ask, words.clone()),
         Act::Chat { words, ask_temper: false, .. } => begin(
             domain,
             Stage::Acting,
             Application::StartChat(Box::new(StartChat {
                 project,
-                words,
+                words: words.clone(),
                 budget: None,
                 deadline: None,
                 llm: None,
                 after: Box::new([]),
             })),
         ),
-        Act::Triager { words, .. } => person::create(domain, env, person::Shape::Triager, words),
+        Act::Triager { words, .. } => person::create(domain, env, person::Shape::Triager, words.clone()),
         Act::Accept { chat, way, .. } => {
-            let Some(task) = history.attempt.task(&chat) else {
+            let Some(task) = history.attempt.task(chat) else {
                 refuse(domain);
                 return true;
             };
-            let Some(offer) = standing(domain, task, &way) else { return false };
+            let Some(offer) = standing(domain, task, way) else { return false };
             begin(
                 domain,
                 Stage::Acting,
@@ -200,10 +208,10 @@ fn advance_act(domain: &mut Domain, env: &Env<Limits>, act: Act) -> bool {
             );
         }
         Act::Work { way, words, after, .. } => {
-            let mut call = temper_engine_domain_ways::work::creation(project, words);
-            call.way = Some(way);
+            let mut call = temper_engine_domain_ways::work::creation(project, words.clone());
+            call.way = Some(way.clone());
             let mut dependencies = List::uncapped();
-            for name in &after {
+            for name in after {
                 let Some(task) = history.attempt.task(name) else {
                     refuse(domain);
                     return true;

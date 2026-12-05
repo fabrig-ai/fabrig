@@ -102,7 +102,7 @@ fn publish_ci(d: &mut Driver, repository: api::Repository, commit: api::Commit, 
     ));
 }
 
-fn produce(d: &mut Driver, change: u64, title: &[u8], check: api::Check) {
+pub(super) fn produce(d: &mut Driver, change: u64, title: &[u8], check: api::Check) {
     let run = assignment(d, |a| {
         a.charter == PRODUCER && d.task(a.task).is_some_and(|task| task.requester == tasks::Party::Task(change))
     });

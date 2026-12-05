@@ -43,6 +43,7 @@ fn whiteboard_receipts_and_tour_transitions_are_bound_in_order() {
             Act::Chat { name, ask_temper, .. } => (&**name, if *ask_temper { b"ask".as_slice() } else { b"chat" }),
             Act::Work { name, way, .. } | Act::Accept { name, way, .. } => (&**name, &**way),
             Act::Triager { name, .. } => (&**name, b"triager".as_slice()),
+            Act::Await { .. } => (b"await".as_slice(), b"".as_slice()),
         })
         .collect();
     assert_eq!(
@@ -58,6 +59,7 @@ fn whiteboard_receipts_and_tour_transitions_are_bound_in_order() {
             (b"offline", b"milestone"),
             (b"triager", b"triager"),
             (b"japanese-chat", b"chat"),
+            (b"await", b""),
             (b"japanese", b"land"),
         ]
     );
@@ -68,7 +70,11 @@ fn whiteboard_receipts_and_tour_transitions_are_bound_in_order() {
     };
     assert_eq!(chat.as_ref(), b"offline-chat");
     assert_eq!(names(goals), [b"queue".as_slice(), b"storage", b"backoff", b"conflict", b"offline-peers"]);
+    let Act::Await { landed } = story.prelude.get(10).expect("await before Japanese landing") else {
+        panic!("await act")
+    };
     let marks = &story.arrival;
+    assert_eq!(&**landed, &*marks.landed);
     assert_eq!(
         names(&marks.landed),
         [b"svg".as_slice(), b"viewers", b"undo", b"dependencies", b"queue", b"storage", b"backoff"]
@@ -130,6 +136,22 @@ fn whiteboard_rejects_receipts_and_dependencies_that_do_not_bind() {
             panic!("refusal expected at {pointer}");
         };
         assert!(refusal.line().starts_with(problem), "{pointer}: {refusal:?}");
+    }
+}
+
+#[test]
+fn whiteboard_await_requires_nonempty_earlier_landable_receipts() {
+    for (replacement, problem) in [
+        (json!(["japanese"]), b"prelude[10].await: name does not bind to a receipt of that kind\n".as_slice()),
+        (json!(["japanese-chat"]), b"prelude[10].await: name does not bind to a receipt of that kind\n"),
+        (json!([]), b"prelude[10].await: must be non-empty\n"),
+    ] {
+        let mut screenplay: Value = serde_json::from_slice(WHITEBOARD).expect("screenplay JSON");
+        *screenplay.pointer_mut("/prelude/10/await").expect("await list") = replacement;
+        let Err(refusal) = expand(&serde_json::to_vec(&screenplay).expect("mutated screenplay")) else {
+            panic!("invalid await accepted");
+        };
+        assert_eq!(refusal.line().as_ref(), problem);
     }
 }
 

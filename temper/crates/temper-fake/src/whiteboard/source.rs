@@ -327,8 +327,8 @@ fn prelude(d: &Document, root: &mut Record, pieces: &[Piece]) -> Result<Prelude,
     let mut prelude = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         let (act, binding) = act(d, row, pieces, chats.as_slice(), bindings.as_slice(), &mut triager)?;
-        if let Some(chat) = binding {
-            chats.push((act_name(&act).into(), chat)).expect("one value per admitted row");
+        if let (Act::Chat { name, .. }, Some(chat)) = (&act, binding) {
+            chats.push((name.clone(), chat)).expect("one value per admitted row");
         }
         bind(&act, pieces, &mut bindings)?;
         prelude.push(act).expect("one value per admitted row");
@@ -515,12 +515,6 @@ fn find<'a>(pieces: &'a [Piece], name: &[u8], row: &Record, field: &[u8]) -> Res
     find_piece(pieces, name).ok_or(row.why(field, b"names no piece of work"))
 }
 
-fn act_name(act: &Act) -> &[u8] {
-    match act {
-        Act::Chat { name, .. } | Act::Work { name, .. } | Act::Accept { name, .. } | Act::Triager { name, .. } => name,
-    }
-}
-
 fn receipt(way: &[u8], piece: &Piece, row: &Record) -> Result<Receipt, Refusal> {
     match (&piece.shape, way) {
         (Shape::Patch(_), b"land") => Ok(Receipt::Land),
@@ -568,7 +562,11 @@ fn act(
     bindings: &[Binding],
     triager: &mut Option<Triager>,
 ) -> Result<(Act, Option<Chat>), Refusal> {
-    let (act, chat) = if let Some(at) = row.take(d, b"accept") {
+    let (act, chat) = if let Some(at) = row.take(d, b"await") {
+        let landed = row.names_at(d, at, b"await")?;
+        require_landable(bindings, &landed, &row, b"await")?;
+        (Act::Await { landed }, None)
+    } else if let Some(at) = row.take(d, b"accept") {
         let wanted = row.nonempty(d, at, b"accept", 32)?;
         (accept(d, &mut row, wanted, pieces, chats)?, None)
     } else if let Some(at) = row.take(d, b"work") {
@@ -616,20 +614,17 @@ fn act(
 
 fn bind(act: &Act, pieces: &[Piece], bindings: &mut List<Binding>) -> Result<(), Refusal> {
     let p = Path::root().member(b"prelude");
-    let receipt = match act {
-        Act::Chat { .. } => Receipt::Chat,
-        Act::Triager { .. } => Receipt::Triager,
-        Act::Work { way, .. } if way.as_ref() == b"goal" => Receipt::Goal,
-        Act::Accept { way, .. } if way.as_ref() == b"land" => Receipt::Land,
-        Act::Accept { way, .. } if way.as_ref() == b"milestone" => Receipt::Milestone,
-        Act::Accept { way, .. } if way.as_ref() == b"goal" => Receipt::Goal,
-        Act::Work { .. } | Act::Accept { .. } => Receipt::Work,
+    let (name, receipt) = match act {
+        Act::Await { .. } => return Ok(()),
+        Act::Chat { name, .. } => (name, Receipt::Chat),
+        Act::Triager { name, .. } => (name, Receipt::Triager),
+        Act::Accept { name, way, .. } if way.as_ref() == b"land" => (name, Receipt::Land),
+        Act::Accept { name, way, .. } if way.as_ref() == b"milestone" => (name, Receipt::Milestone),
+        Act::Work { name, way, .. } | Act::Accept { name, way, .. } if way.as_ref() == b"goal" => (name, Receipt::Goal),
+        Act::Work { name, .. } | Act::Accept { name, .. } => (name, Receipt::Work),
     };
-    let goals = match act {
-        Act::Accept { goals, .. } => goals.as_ref(),
-        Act::Chat { .. } | Act::Work { .. } | Act::Triager { .. } => &[],
-    };
-    add_binding(bindings, act_name(act), receipt, &p)?;
+    add_binding(bindings, name, receipt, &p)?;
+    let Act::Accept { goals, .. } = act else { return Ok(()) };
     for goal in goals {
         let Some(Piece { shape: Shape::Goal(_), .. }) = find_piece(pieces, goal) else {
             return Err(input::why(&p, b"milestone names work that is not a goal"));
@@ -666,6 +661,13 @@ fn require_binding(
     Err(row.why(field, b"name does not bind to a receipt of that kind"))
 }
 
+fn require_landable(bindings: &[Binding], names: &[Name], row: &Record, field: &[u8]) -> Result<(), Refusal> {
+    for name in names {
+        require_binding(bindings, name, &[Receipt::Goal, Receipt::Work, Receipt::Land], row, field)?;
+    }
+    Ok(())
+}
+
 fn arrival(
     d: &Document,
     mut row: Record,
@@ -685,9 +687,7 @@ fn arrival(
     } else {
         None
     };
-    for work in &landed {
-        require_binding(bindings, work, &[Receipt::Goal, Receipt::Work, Receipt::Land], &row, b"landed")?;
-    }
+    require_landable(bindings, &landed, &row, b"landed")?;
     if let Some(goal) = &question {
         require_binding(bindings, goal, &[Receipt::Goal], &row, b"question")?;
         let Shape::Goal(Goal { route: Route::Ask(_), .. }) = &find(pieces, goal, &row, b"question")?.shape else {
