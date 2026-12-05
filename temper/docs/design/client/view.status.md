@@ -1,19 +1,20 @@
 # view: status
 
-2026-12-03. Where the tree's code lags or departs from [view.md](view.md).
+2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
 
 
 
 
 
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].
-- **Departs:** 1: at 760 px and under, `temper.css` hides the accounts' and the
-  playground's banners on every chat's page and `NewChat`
+- **Not yet:** 1: the guide and tag instead of the playground banner. [in flight: change 35060]
+- **Departs:** 1: at 760 px and under, `temper.css` hides the accounts'
+  banner on every chat's page and `NewChat`
   (`#app:has(> .temper-session) > .temper-accounts`), where the section draws
-  them there, because the request `ui-phone` of 2026-11-05 has those pages whole
+  it there, because the request `ui-phone` of 2026-11-05 has those pages whole
   at `100dvh`, which a banner above them would cut. With no usable account "No
-  model yet · Connect a model" still stands above the composer; no line says there
-  that the playground is running or leaving. Seen by reading; no test holds it.
+  model yet · Connect a model" still stands above the composer. Seen by
+  reading; no test holds it.
 - **Not yet:** 4: no manual proof on record shows long messages reading
   whole and the over-bound composer in a browser and a real terminal. The request
   `long-words` leaves that proof after landing and adds no browser story because

@@ -124,8 +124,8 @@ acts on it as its document offers (4).
   - links and the lineage name a task "Task N", the mockup's "T12"
     (`shared-behaviour.md`, 1, "Links are by number"); the executor is "Agent", where the
     mockup names the charter (`README.md`);
-  - the playground's banner stays where the frame draws it, before the page,
-    where the mockup draws it under the taskbar (`../view.md`, 1);
+  - the playground's tag and guide are the frame's, not part of the taskbar
+    as the mockup's banner is (`../view.md`, 1);
   - its calls in runs, as a chat's (`README.md`), where the mockup folds them
     by message ("7 tool calls", then "read ×6 · recall"), and its results
     its rows' outcomes;
