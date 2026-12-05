@@ -761,10 +761,14 @@ fn note_input(members: &str) -> Box<[u8]> {
 #[test]
 fn a_line_range_decodes_to_note_lines() {
     for join in [false, true] {
-        let input =
-            note_input(&format!(r#", "name":20,"recalled":7,"first":3,"remove":2,"references":[9],"join":{join}"#));
+        let input = note_input(&format!(
+            r#", "name":20,"recalled":7,"first":3,"remove":2,"references":[9],"join":{join},"headline":"Done""#
+        ));
         let decoded = decided(b"note", &input).expect("range decodes");
-        let engine::Tool::NoteLines { entry, recalled, range, .. } = decoded.tool else { panic!("range tool") };
+        let engine::Tool::NoteLines { entry, headline, recalled, range, .. } = decoded.tool else {
+            panic!("range tool")
+        };
+        assert_eq!(headline.as_deref(), Some(b"Done".as_slice()));
         assert_eq!(recalled, 7);
         assert_eq!(range, jig_domain_notes::LineRange { first: 3, remove: 2, join });
         assert_eq!(entry.name, 20);
@@ -806,10 +810,13 @@ fn first_zero_is_out_of_range() {
 
 #[test]
 fn a_note_without_first_decodes_as_today() {
-    for (members, name, revision) in [("", 0, None), (r#", "name":20,"recalled":7"#, 20, Some(7))] {
+    for (members, name, revision, expected_headline) in
+        [("", 0, None, None), (r#", "name":20,"recalled":7,"headline":"Done""#, 20, Some(7), Some(b"Done".as_slice()))]
+    {
         let call = decided(b"note", &note_input(members)).expect("whole note decodes");
-        let engine::Tool::Note { entry, recalled, .. } = call.tool else { panic!("whole-note tool") };
+        let engine::Tool::Note { entry, headline, recalled, .. } = call.tool else { panic!("whole-note tool") };
         assert_eq!(entry.name, name);
+        assert_eq!(headline.as_deref(), expected_headline);
         assert_eq!(recalled, revision);
         assert_eq!(&*entry.body, b"next");
     }

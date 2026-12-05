@@ -14,89 +14,77 @@ use skein_ui::{
     scene::{Anchor, Command, FadeStop, Point, Scene},
 };
 
-pub(super) const WIDTH: u16 = 720;
-const FIRST: u16 = 12;
-const LAST: u16 = 610;
-pub(super) const FINAL: u16 = 714;
+const WIDTH: u16 = 972;
+const HEIGHT: u16 = 186;
+pub(super) const FIRST: u16 = 12;
+pub(super) const FINAL: u16 = 966;
 const TOP: u16 = 54;
 const AUTHORITY: u16 = 102;
 const BASE: u16 = 150;
-const UPPER_WORDS: u16 = 21;
-const LOWER_WORDS: u16 = 187;
-const JUDGEMENT_OVER: u16 = 22;
-const MECHANICS_OVER: u16 = 134;
+const JUDGEMENT: u16 = 35;
+const MECHANICS: u16 = 174;
+pub(super) const SLOPE: u16 = 46;
+pub(super) const FAN_OFFSET: u16 = 17;
+pub(super) const FAN_RADIUS: u16 = 8;
 
-pub(super) fn x(index: u16, count: u16, final_bar: bool) -> Option<u16> {
-    if final_bar && index.checked_add(1)? == count {
-        return Some(FINAL);
-    }
-    let gaps = count.saturating_sub(1).saturating_sub(u16::from(final_bar)).max(1);
-    let offset = LAST.checked_sub(FIRST)?.checked_mul(index)?.checked_div(gaps)?;
-    FIRST.checked_add(offset)
-}
-
-pub(super) const fn anchor(index: u16, end: bool) -> Anchor {
+pub(super) const fn label_x(x: u16, first: bool, end: bool) -> (u16, Anchor) {
     if end {
-        Anchor::End
-    } else if index == 0 {
-        Anchor::Start
+        (FINAL, Anchor::End)
+    } else if first {
+        (FIRST, Anchor::Start)
     } else {
-        Anchor::Middle
+        (x, Anchor::Middle)
     }
 }
 
 pub(super) fn paint(
     stops: &[Stop<'_>],
-    band: [u32; 2],
+    band: [u16; 2],
     band_words: &[u8],
-    margins: [u8; 3],
     axis: [&[u8]; 3],
     scene: &mut Scene,
 ) -> Option<()> {
-    let count = u16::try_from(stops.len()).ok()?;
-    let final_bar = stops.last()?.mark == Mark::Bar;
-    let [height, judgement, mechanics] = margins.map(u16::from);
     let [judgement_words, authority_words, mechanics_words] = axis;
-    let [first, end] = band;
-    if end > 0 {
-        let left = x(u16::try_from(first).ok()?, count, final_bar)?.saturating_sub(14);
-        let right = x(u16::try_from(end.checked_sub(1)?).ok()?, count, final_bar)?.checked_add(14)?.min(WIDTH);
-        if !scene.rect(
+    let [left, right] = band;
+    if right > 0
+        && (!scene.rect(
             Point { x: left, y: 1 },
-            Point { x: right.checked_sub(left)?, y: height.checked_sub(2)? },
+            Point { x: right.checked_sub(left)?, y: HEIGHT.checked_sub(2)? },
             8,
             &[WAY_RAIL_BAND],
-        ) || !scene.text(Point { x: left.checked_add(8)?, y: 12 }, Anchor::Start, band_words, &[WAY_RAIL_BAND_WORDS])
-        {
-            return None;
-        }
+        ) || !scene.text(
+            Point { x: midpoint(left, right)?, y: 15 },
+            Anchor::Middle,
+            band_words,
+            &[WAY_RAIL_BAND_WORDS],
+        ))
+    {
+        return None;
     }
     let line_end = labels::authority_end(authority_words)?;
     if !scene.line(Point { x: 0, y: AUTHORITY }, Point { x: line_end, y: AUTHORITY }, &[WAY_RAIL_AXIS]) {
         return None;
     }
     let mut previous = None;
-    for (index, stop) in stops.iter().enumerate() {
-        let index = u16::try_from(index).ok()?;
-        let at = Point { x: x(index, count, final_bar)?, y: y(stop.mark) };
+    for stop in stops {
+        let at = Point { x: stop.x, y: y(stop.mark) };
         if let Some(from) = previous {
             road(from, at, scene)?;
         }
         previous = Some(at);
     }
     for (index, stop) in stops.iter().enumerate() {
-        let index = u16::try_from(index).ok()?;
-        stop_mark(stop, index, count, final_bar, scene)?;
+        stop_mark(stop, index, stops, scene)?;
     }
     let muted = &[WAY_RAIL_WORDS, WAY_RAIL_OVER];
-    if !scene.text(Point { x: FINAL, y: judgement }, Anchor::End, judgement_words, &[WAY_RAIL_WORDS, WAY_RAIL_AXIS_TOP])
+    if !scene.text(Point { x: FINAL, y: JUDGEMENT }, Anchor::End, judgement_words, &[WAY_RAIL_WORDS, WAY_RAIL_AXIS_TOP])
         || !scene.text(Point { x: FINAL, y: 105 }, Anchor::End, authority_words, muted)
-        || (mechanics != 0 && !scene.text(Point { x: FINAL, y: mechanics }, Anchor::End, mechanics_words, muted))
+        || !scene.text(Point { x: FINAL, y: MECHANICS }, Anchor::End, mechanics_words, muted)
     {
         return None;
     }
     scene.set_width(WIDTH);
-    scene.set_height(height);
+    scene.set_height(HEIGHT);
     Some(())
 }
 
@@ -108,18 +96,20 @@ const fn y(mark: Mark) -> u16 {
 }
 
 fn road(from: Point, to: Point, scene: &mut Scene) -> Option<()> {
-    let mut commands = skein_lib::List::with_capacity(3);
-    commands.push(Command::Move(from)).ok()?;
-    if from.y == BASE && to.y == BASE {
-        commands.push(Command::Line(to)).ok()?;
-    } else if from.y == TOP && to.y == TOP {
-        let middle = Point { x: from.x.checked_add(to.x)?.checked_div(2)?, y: BASE };
-        commands.push(curve(from, middle)?).ok()?;
-        commands.push(curve(middle, to)?).ok()?;
-    } else {
-        commands.push(curve(from, to)?).ok()?;
-    }
-    if !scene.path(commands.as_slice(), &[WAY_RAIL_ROAD]) {
+    let move_to = Command::Move(from);
+    let drew = match (from.y == TOP, to.y == TOP) {
+        (false, false) => scene.path(&[move_to, Command::Line(to)], &[WAY_RAIL_ROAD]),
+        (true, false) => {
+            let bottom = Point { x: from.x.checked_add(SLOPE)?, y: BASE };
+            scene.path(&[move_to, curve(from, bottom)?, Command::Line(to)], &[WAY_RAIL_ROAD])
+        }
+        (false, true) => {
+            let bottom = Point { x: to.x.checked_sub(SLOPE)?, y: BASE };
+            scene.path(&[move_to, Command::Line(bottom), curve(bottom, to)?], &[WAY_RAIL_ROAD])
+        }
+        (true, true) => between_judgements(scene, from, to)?,
+    };
+    if !drew {
         return None;
     }
     if (from.y == TOP || to.y == TOP)
@@ -139,22 +129,34 @@ fn road(from: Point, to: Point, scene: &mut Scene) -> Option<()> {
     Some(())
 }
 
-fn curve(from: Point, to: Point) -> Option<Command> {
-    let span = to.x.checked_sub(from.x)?.checked_div(2)?;
-    Some(Command::Cubic(
-        Point { x: from.x.checked_add(span)?, y: from.y },
-        Point { x: to.x.checked_sub(span)?, y: to.y },
-        to,
-    ))
+fn between_judgements(scene: &mut Scene, from: Point, to: Point) -> Option<bool> {
+    let move_to = Command::Move(from);
+    let span = to.x.checked_sub(from.x)?;
+    if span <= SLOPE.checked_mul(2)? {
+        let bottom = Point { x: midpoint(from.x, to.x)?, y: BASE };
+        Some(scene.path(&[move_to, curve(from, bottom)?, curve(bottom, to)?], &[WAY_RAIL_ROAD]))
+    } else {
+        let down = Point { x: from.x.checked_add(SLOPE)?, y: BASE };
+        let up = Point { x: to.x.checked_sub(SLOPE)?, y: BASE };
+        Some(scene.path(&[move_to, curve(from, down)?, Command::Line(up), curve(up, to)?], &[WAY_RAIL_ROAD]))
+    }
 }
 
-fn stop_mark(stop: &Stop<'_>, index: u16, count: u16, final_bar: bool, scene: &mut Scene) -> Option<()> {
-    let at = Point { x: x(index, count, final_bar)?, y: y(stop.mark) };
-    let lines = if stop.over.is_empty() { 1_u32 } else { 2_u32 };
+fn midpoint(left: u16, right: u16) -> Option<u16> {
+    Some(left.checked_add(right)?.div_ceil(2))
+}
+
+fn curve(from: Point, to: Point) -> Option<Command> {
+    let x = midpoint(from.x, to.x)?;
+    Some(Command::Cubic(Point { x, y: from.y }, Point { x, y: to.y }, to))
+}
+
+fn stop_mark(stop: &Stop<'_>, index: usize, stops: &[Stop<'_>], scene: &mut Scene) -> Option<()> {
+    let at = Point { x: stop.x, y: y(stop.mark) };
     let stars = stop.mark == Mark::Agent && stop.flags & MANY != 0;
     let symbols = if stars { 3_u32 } else { 1_u32 };
     let bar = stop.mark == Mark::Bar;
-    let end = bar && index.checked_add(1)? == count;
+    let end = bar && index.checked_add(1)? == stops.len();
     let mut styles = skein_lib::List::with_capacity(5);
     styles.push(WAY_RAIL_STOP).ok()?;
     for (flag, style) in [
@@ -169,60 +171,42 @@ fn stop_mark(stop: &Stop<'_>, index: u16, count: u16, final_bar: bool, scene: &m
             styles.push(style).ok()?;
         }
     }
-    if !scene.group(
-        Point { x: 0, y: 0 },
-        lines.checked_add(symbols)?.checked_add(if bar { 1 } else { 2 })?,
-        styles.as_slice(),
-    ) {
+    if !scene.group(Point { x: 0, y: 0 }, symbols.checked_add(if bar { 2 } else { 3 })?, styles.as_slice()) {
         return None;
     }
     if !bar {
-        hit(at, index, count, final_bar, scene)?;
+        hit(at, index, stops, scene)?;
     }
     if !scene.group(Point { x: 0, y: 0 }, symbols, &[WAY_RAIL_MARK]) {
         return None;
     }
     symbol(stop, at, end, stars, scene)?;
     let row = if end {
-        121
+        132
+    } else if at.y == TOP {
+        JUDGEMENT
     } else {
-        match (at.y == TOP, stop.alternate) {
-            (true, false) => u16::from(labels::JUDGEMENT),
-            (true, true) => UPPER_WORDS,
-            (false, false) => u16::from(labels::MECHANICS),
-            (false, true) => LOWER_WORDS,
-        }
+        MECHANICS
     };
-    let anchor = anchor(index, end);
-    if !scene.text(Point { x: at.x, y: row }, anchor, stop.words, &[WAY_RAIL_WORDS]) {
-        return None;
-    }
-    if !stop.over.is_empty()
-        && !scene.text(
-            Point { x: at.x, y: if at.y == TOP { JUDGEMENT_OVER } else { MECHANICS_OVER } },
-            anchor,
-            stop.over,
-            &[WAY_RAIL_WORDS, WAY_RAIL_OVER],
-        )
-    {
-        return None;
-    }
-    Some(())
+    let (x, anchor) = label_x(at.x, index == 0, end);
+    scene.text(Point { x, y: row }, anchor, stop.words, &[WAY_RAIL_WORDS]).then_some(())
 }
 
-fn hit(at: Point, index: u16, count: u16, final_bar: bool, scene: &mut Scene) -> Option<()> {
+fn hit(at: Point, index: usize, stops: &[Stop<'_>], scene: &mut Scene) -> Option<()> {
     let off = if index == 0 { 44 } else { 27 };
     let mut left = at.x.saturating_sub(off);
-    let mut right = at.x.checked_add(off)?;
-    if let Some(before) = index.checked_sub(1) {
-        left = left.max(x(before, count, final_bar)?.checked_add(at.x)?.div_ceil(2));
+    let mut right = at.x.checked_add(off)?.min(WIDTH);
+    if let Some(before) = index.checked_sub(1)
+        && let Some(stop) = stops.get(before)
+        && y(stop.mark) == at.y
+    {
+        left = left.max(midpoint(stop.x, at.x)?);
     }
-    let after = index.checked_add(1)?;
-    if after < count {
-        right = right.min(x(after, count, final_bar)?.checked_add(at.x)?.div_ceil(2));
+    if let Some(stop) = stops.get(index.checked_add(1)?)
+        && y(stop.mark) == at.y
+    {
+        right = right.min(midpoint(at.x, stop.x)?);
     }
-    // Leave the alternate rows to the word hits; the stop's own hit
-    // must not steal a neighbour's words extending into its column.
     let (top, height) = if at.y == TOP { (26, 44) } else { (126, 51) };
     scene
         .rect(Point { x: left, y: top }, Point { x: right.checked_sub(left)?, y: height }, 3, &[WAY_RAIL_HIT])
@@ -235,11 +219,11 @@ fn symbol(stop: &Stop<'_>, at: Point, end: bool, stars: bool, scene: &mut Scene)
     match stop.mark {
         Mark::Person => scene.circle(at, 8, styles).then_some(()),
         Mark::Code => box_mark(scene, at, Point { x: 6, y: 6 }, Point { x: 12, y: 12 }, 2, styles),
-        Mark::Bar if end => box_mark(scene, at, Point { x: 1, y: 24 }, Point { x: 3, y: 32 }, 1, styles),
+        Mark::Bar if end => box_mark(scene, at, Point { x: 1, y: 10 }, Point { x: 3, y: 20 }, 1, styles),
         Mark::Bar => box_mark(scene, at, Point { x: 1, y: 11 }, Point { x: 2, y: 22 }, 1, styles),
         Mark::Agent if stars => {
-            for x in [at.x.checked_sub(8)?, at.x, at.x.checked_add(8)?] {
-                star(scene, Point { x, y: at.y }, 4, styles)?;
+            for x in [at.x.checked_sub(FAN_OFFSET)?, at.x.checked_add(FAN_OFFSET)?, at.x] {
+                star(scene, Point { x, y: at.y }, FAN_RADIUS, styles)?;
             }
             Some(())
         }

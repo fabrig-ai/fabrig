@@ -82,6 +82,10 @@ impl Backend {
             self.fail_program(env, b"smith: the program stream does not decode", up, below);
             return;
         };
+        if self.startup.phase() == State::Starting {
+            self.startup_record(env, document, bytes, up, below);
+            return;
+        }
         let kind = json::text_in(&document, json::field(&document, 0, b"type"));
         if kind == Some(b"control_response") {
             if !self.control_response(&document, below) {
@@ -107,6 +111,42 @@ impl Backend {
         self.conversation_line(env, document, bytes, up, below);
     }
 
+    fn startup_record(
+        &mut self,
+        env: &Env<protocol::ComponentLimits>,
+        document: skein_json::Document,
+        bytes: &[u8],
+        up: &mut Queue<ToDomain>,
+        below: &mut Queue<Below>,
+    ) {
+        let kind = json::text_in(&document, json::field(&document, 0, b"type"));
+        let reason: &[u8] = match kind {
+            Some(b"system") => match json::text_in(&document, json::field(&document, 0, b"subtype")) {
+                Some(b"init") => {
+                    self.init_record(env, document, bytes, up, below);
+                    return;
+                }
+                Some(b"api_retry" | b"compact_boundary" | b"compaction") => b"system",
+                Some(_) => return,
+                None => {
+                    self.reject_record(env, Rejection::Malformed, b"system", up, below);
+                    return;
+                }
+            },
+            Some(_) => match record_name(kind) {
+                Some(name) => name,
+                None => return,
+            },
+            None => {
+                self.reject_record(env, Rejection::Malformed, b"record", up, below);
+                return;
+            }
+        };
+        drop(document);
+        let detail = skein_lib::bytes::concat(&[b"smith: the program sent ", reason, b" before system/init"]);
+        self.fail_program(env, &detail, up, below);
+    }
+
     fn conversation_line(
         &mut self,
         env: &Env<protocol::ComponentLimits>,
@@ -120,8 +160,7 @@ impl Backend {
             return;
         }
         if kind == Some(b"system") && json::text_in(&document, json::field(&document, 0, b"subtype")) == Some(b"init") {
-            drop(document);
-            self.later_init(env, bytes, up, below);
+            self.init_record(env, document, bytes, up, below);
             return;
         }
         let result = self.record(env, &document, kind, up, below);
@@ -129,7 +168,7 @@ impl Backend {
             Ok(true) => {}
             Ok(false) => return,
             Err(reason) => {
-                self.reject_record(env, reason, record_name(kind), up, below);
+                self.reject_record(env, reason, record_name(kind).unwrap_or(b"record"), up, below);
                 return;
             }
         }
@@ -746,14 +785,16 @@ fn retry_after(document: &skein_json::Document, wall: skein_lib::Wall) -> Option
     Some(skein_lib::Duration::from_nanos(seconds.checked_mul(1_000_000_000)?.saturating_sub(wall.as_nanos())))
 }
 
-fn record_name(kind: Option<&[u8]>) -> &'static [u8] {
+// Only known record categories are safe to name in operator detail.
+fn record_name(kind: Option<&[u8]>) -> Option<&'static [u8]> {
     match kind {
-        Some(b"assistant") => b"assistant",
-        Some(b"stream_event") => b"stream_event",
-        Some(b"result") => b"result",
-        Some(b"user") => b"user",
-        Some(b"system") => b"system",
-        Some(b"rate_limit_event") => b"rate_limit_event",
-        Some(_) | None => b"record",
+        Some(b"assistant") => Some(b"assistant"),
+        Some(b"stream_event") => Some(b"stream_event"),
+        Some(b"result") => Some(b"result"),
+        Some(b"user") => Some(b"user"),
+        Some(b"system") => Some(b"system"),
+        Some(b"rate_limit_event") => Some(b"rate_limit_event"),
+        Some(b"control_response") => Some(b"control_response"),
+        Some(_) | None => None,
     }
 }

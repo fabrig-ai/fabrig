@@ -2111,6 +2111,7 @@ fn new_note(description: &[u8], body: &[u8], author: notes::Author) -> engine::T
             author,
         },
         recalled: None,
+        headline: None,
         records: Box::new([]),
     }
 }
@@ -2121,7 +2122,7 @@ fn note_lines(name: u64, recalled: u32, range: notes::LineRange, body: &[u8]) ->
         panic!("note fixture")
     };
     entry.name = name;
-    engine::Tool::NoteLines { entry, recalled, range, records: Box::new([]) }
+    engine::Tool::NoteLines { entry, recalled, range, headline: None, records: Box::new([]) }
 }
 
 fn stored_note(driver: &Driver, name: u64) -> &notes::Entry {
@@ -2311,13 +2312,10 @@ fn a_document_call_writes_the_chats_document() {
         let (mut driver, assignment) = document_fixture([document_config(), document_config()]);
         let mut name = 1;
         if correction == Some(false) {
-            let engine::Tool::Note { mut entry, recalled, .. } =
-                new_note(b"work: settings", b"working body", notes::Author::Task { task: 0, attempt: 0 })
-            else {
-                unreachable!()
-            };
+            let mut note = new_note(b"work: settings", b"working body", notes::Author::Task { task: 0, attempt: 0 });
+            let engine::Tool::Note { entry, .. } = &mut note else { unreachable!() };
             entry.scope = notes::Scope::Goal { project: 1, goal: assignment.task };
-            tool_call(&mut driver, &assignment, 3200, engine::Tool::Note { entry, recalled, records: Box::new([]) });
+            tool_call(&mut driver, &assignment, 3200, note);
             name = 2;
         }
         if let Some(first) = first {

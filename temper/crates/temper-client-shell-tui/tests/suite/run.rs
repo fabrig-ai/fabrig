@@ -995,6 +995,7 @@ impl Engine {
 }
 
 const LANDING_CHAT: u64 = 7;
+const LANDED_AT: u64 = 21;
 const ASK_LABEL: u32 = 8;
 const LANDING_REPLY: &str = "The change landed.";
 
@@ -1138,7 +1139,7 @@ impl CommittedChat {
                 default_branch: true,
                 task: 8,
                 title: b"Land the README update".as_slice().into(),
-                at: 21,
+                at: LANDED_AT,
             }]));
             wire::changes_panel(&w::ChangesPanel {
                 project: self.task.project,
@@ -1154,6 +1155,22 @@ impl CommittedChat {
                 attending: skein_lib::List::with_capacity(0),
                 attending_more: 0,
             })
+        } else if let w::Watch::Status(status) = &watch.watch
+            && status.project == self.task.project
+        {
+            self.status()
+        } else if matches!(watch.watch, w::Watch::Dismissed) {
+            wire::dismissals(&w::Dismissals {
+                dismissed: skein_lib::List::from_boxed(Box::new([w::PersonFact::ToBegin(w::ToBegin {
+                    project: self.task.project,
+                })])),
+            })
+        } else if matches!(watch.watch, w::Watch::Forges) {
+            wire::forges(&w::Forges {
+                forges: skein_lib::List::with_capacity(0),
+                full: skein_lib::List::with_capacity(0),
+                linked: true,
+            })
         } else if let w::Watch::Ways(ways) = &watch.watch
             && ways.project == self.task.project
         {
@@ -1162,6 +1179,31 @@ impl CommittedChat {
             return None;
         };
         Some(j::Owned { owner, version: wire::CLIENT_VERSION, record })
+    }
+
+    fn status(&self) -> Box<[u8]> {
+        use temper_client_protocol_wire::{self as wire, v1 as w};
+        wire::project_status(&w::ProjectStatus {
+            project: self.task.project,
+            landed: 1,
+            main: 1,
+            last_landed: Some(LANDED_AT),
+            last_main: Some(LANDED_AT),
+            read: None,
+            read_main: 0,
+            writing: false,
+            recent_main: skein_lib::List::with_capacity(0),
+            writing_since: None,
+            brief_deferred: false,
+            brief: None,
+            previous: None,
+            seen: 0,
+            seen_main: 0,
+            queued: 1,
+            red: false,
+            branch: b"main".as_slice().into(),
+            unpaid: false,
+        })
     }
 
     fn watched(&self, subject: &jig_client_protocol_wire::Subject) -> Option<jig_client_protocol_wire::DeliveryValue> {
@@ -1269,10 +1311,12 @@ fn committed_turn(reply: &[u8]) -> Box<[u8]> {
 #[test]
 fn a_committed_landing_reply_is_visible_in_its_chat() {
     let mut reading = Reading::new(CommittedChat::landing(LANDING_REPLY.as_bytes()));
-    reading.select("Work");
+    reading.select("Home");
+    reading.select("Widget");
+    reading.until(|page| page.contains("One piece of work landed since your last sitting."));
+    reading.select("Dashboard");
     reading.until(|page| page.contains("Landed, last 24 h · 1") && page.contains("abababa"));
     assert!(reading.frame().contains("Land the README update"));
-    reading.select("Home");
     reading.select("Update README");
     reading.until(|page| page.contains(LANDING_REPLY));
     assert!(reading.frame().contains("Update README"), "the reply is in its own chat");

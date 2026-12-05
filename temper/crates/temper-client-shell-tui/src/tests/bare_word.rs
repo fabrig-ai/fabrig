@@ -43,9 +43,22 @@ fn tab_completes_the_first_bare_command_at_the_caret() {
 }
 
 #[test]
+fn t_lists_only_talk_and_theme() {
+    let mut host = talk_with_word();
+    host.frame();
+    let names: Vec<_> = host
+        .tree()
+        .nodes()
+        .iter()
+        .filter_map(|node| (node.role == skein_ui::Role::MenuItem).then_some(node.name.as_deref()).flatten())
+        .collect();
+    assert_eq!(names, [b"/talk".as_slice(), b"/theme"]);
+}
+
+#[test]
 fn enter_completes_the_active_bare_command_without_running_it() {
     for (fixture, word, keys, expected) in [
-        (TALK, "t", [Key::Down, Key::Enter].as_slice(), b"/tell".as_slice()),
+        (TALK, "t", [Key::Down, Key::Enter].as_slice(), b"/theme".as_slice()),
         (speed_host, "sp", [Key::Enter].as_slice(), b"/speed".as_slice()),
     ] {
         let mut host = with_word(fixture(), word);

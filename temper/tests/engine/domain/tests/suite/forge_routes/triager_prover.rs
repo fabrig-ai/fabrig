@@ -141,7 +141,7 @@ fn park(world: &mut World, run: &engine::Assignment, name: u64, body: &str) -> e
         _ => panic!("one Now per role"),
     };
     let input = format!(
-        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","body":"{body}"{revision}}}"#,
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","headline":"{body}","body":""{revision}}}"#,
         run.task
     );
     call(world, run, name * 10 + 1, b"note", input.as_bytes());

@@ -84,7 +84,7 @@ pub(super) const PEOPLE: people::Limits = people::Limits {
     // Twice fabrig's own development's 768 inbox tasks (2026-11-16); two per live task.
     inbox_tasks: 1_536,
     inbox_recipients: 176,
-    words: 8_192,
+    words: super::default_people_words(TASKS.message_bytes),
     spec_bytes: TASKS.spec_bytes,
     // The whole spec and 4,096 bytes for the member's other owned fields.
     amendment_bytes: 135_168,
@@ -419,18 +419,18 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
 // Retained-revision release adds 2 * 8 heads + 16 versions + one extent = 33.
 // Placed holds: tightened core room plus 18 connector slots needs 151,673 writes.
 const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 151_673, door: 1024, release: 1024 };
-// check_commits sizes the largest map value at 103,649,540 bytes (jig/docs/design/protocol/store/records.md, 4).
+// check_commits sizes the largest map value at 122,116,311 bytes (jig/docs/design/protocol/store/records.md, 4).
 // Settings history includes named speeds in model choices, providers, limit overrides, setting names and replaced values.
 // The template carriers in settings history include each creation's charter scope.
-// Page bytes are key + value = 2,079 + 103,649,540 = 103,651,619, above the full TurnRecord
+// Page bytes are key + value = 2,079 + 122,116,311 = 122,118,390, above the full TurnRecord
 // frame for smith's 33,554,432-byte turn (jig/docs/design/protocol/store/transcripts.md, 1).
-// Chunk bytes are skein_kv::chunk_bytes(key, value) = 103,651,639, including 20 bytes of framing.
+// Chunk bytes are skein_kv::chunk_bytes(key, value) = 122,118,410, including 20 bytes of framing.
 // The map's budget is the core's fill mark, 1 GiB: a project of fabrig's scale fills a team's
 // 256 MiB, since its tasks keep every milestone in the map, and past its budget the map refuses
 // every commit that grows it, before the fill mark refuses new party work.
 // The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
-    value: 103_649_540,
+    value: 122_116_311,
     ops: 455_024,
     // 1 GiB values + 455,024 operations * (2,079 key + 9 framing) + 26 frame bytes.
     commit: 2_023_831_962,
@@ -439,8 +439,8 @@ const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     budget: CORE.fill_mark,
     segment: 4_047_663_924,
     snapshot_after: 16_777_216,
-    chunk: 103_651_639,
-    page: skein_kv::Page { rows: 2, bytes: 103_651_619 },
+    chunk: 122_118_410,
+    page: skein_kv::Page { rows: 2, bytes: 122_118_390 },
     record: 103_389_955,
     logs: 64,
     key: 2079,

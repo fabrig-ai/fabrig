@@ -3,58 +3,44 @@ use super::*;
 
 #[test]
 fn an_own_composer_opens_and_advances_its_write() {
-    for command in [Own::Ask, Own::Tell] {
-        let (mut host, _, _) = signed_host(true);
-        host.tell(Told::Walk { first: None });
-        let before = host.state().box_written();
-        let mut duties = Duties::default();
-        host.event(Event::Own { command }, &mut duties);
-        assert_eq!(host.state().place(), Some(command));
-        assert!(host.state().box_written() > before);
-        assert_eq!(host.words(), b"");
-        assert_eq!(host.state().tab(), Tab::Chats);
-        assert!(host.state().walk().is_none());
-        assert!(duties.open.is_none());
-        assert_eq!(duties.asked.len(), 0);
-    }
+    let (mut host, _, _) = signed_host(true);
+    let before = host.state().box_written();
+    let mut duties = Duties::default();
+    host.event(Event::Own { command: Own::Ask }, &mut duties);
+    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert!(host.state().box_written() > before);
+    assert_eq!(host.words(), b"");
+    assert_eq!(host.state().tab(), Tab::Chats);
+    assert!(duties.open.is_none());
+    assert_eq!(duties.asked, []);
 }
 
-fn check_own_view(event: &Event, brief: bool, walking: bool, open: Option<&[u8]>) {
-    let (mut host, _, _) = signed_host(true);
-    host.tell(Told::Walk { first: None });
+fn check_own_view(event: &Event, walking: bool, open: Option<&[u8]>) {
+    let mut host = waiting_at(false);
+    let object = shared_question(&host);
+    host.tell(Told::Walk { first: object });
     let mut duties = Duties::default();
     host.event(event.clone(), &mut duties);
     assert_eq!(host.words(), b"", "{event:?}");
-    assert_eq!(host.state().tab() == Tab::Brief, brief, "{event:?}");
     assert_eq!(host.state().walk().is_some(), walking, "{event:?}");
     assert_eq!(duties.open.as_deref(), open, "{event:?}");
     assert!(duties.asked.is_empty(), "{event:?}");
 }
 
 #[test]
-fn brief_ends_the_walk_and_shows_the_brief() {
-    check_own_view(&Event::Own { command: Own::Brief }, true, false, None);
-}
-
-#[test]
-fn needs_begins_a_walk_without_the_brief() {
-    check_own_view(&Event::Own { command: Own::Needs }, false, true, None);
-}
-
-#[test]
 fn own_open_opens_the_project_and_ends_the_walk() {
-    check_own_view(&Event::Own { command: Own::Open }, false, false, Some(b"http://127.0.0.1:8367/Project"));
+    check_own_view(&Event::Own { command: Own::Open }, false, Some(b"http://127.0.0.1:8367/Project"));
 }
 
 #[test]
 fn opening_a_page_keeps_the_walk() {
     let page = b"http://127.0.0.1:8367/Project".as_slice();
-    check_own_view(&Event::Open { address: page.into() }, false, true, Some(page));
+    check_own_view(&Event::Open { address: page.into() }, true, Some(page));
 }
 
 #[test]
 fn end_walk_clears_the_walk() {
-    check_own_view(&Event::EndWalk, false, false, None);
+    check_own_view(&Event::EndWalk, false, None);
 }
 
 #[test]
@@ -109,13 +95,13 @@ fn check_n_types(host: &mut Host, words: &[u8], expected: &[u8]) {
 fn typing_ends_the_walk_without_a_prefix() {
     let mut host = waiting_at(false);
     let object = shared_question(&host);
-    for (from_row, taken) in [(false, false), (true, false), (true, true)] {
-        host.tell(Told::Walk { first: from_row.then_some(object) });
+    for taken in [false, true] {
+        host.tell(Told::Walk { first: object });
         if taken {
             host.tell(Told::Walked { object });
         }
         host.typed(b"o".as_slice().into());
-        assert_eq!(host.words(), b"o", "from_row={from_row}, taken={taken}");
+        assert_eq!(host.words(), b"o", "taken={taken}");
         assert!(host.state().walk().is_none(), "typing ends the prompt");
         assert!(host.state().field().is_empty(), "walking keys belong only to the box");
     }
@@ -124,7 +110,7 @@ fn typing_ends_the_walk_without_a_prefix() {
 fn check_walk_step(step: &WalkStep, label: Option<&root::pages::needs::Label>, open: Option<&[u8]>) {
     let mut host = waiting_host();
     let object = shared_question(&host);
-    host.tell(Told::Walk { first: None });
+    host.tell(Told::Walk { first: object });
     let duties = give(&mut host, Event::Walk { object, step: step.clone() });
     let answered = host.root.pages().needs().answered(Wall::EPOCH, root::pages::needs::ANSWERED_ON_HOME, Some(3));
     assert_eq!(
@@ -160,19 +146,15 @@ fn a_walk_next_advances_without_answering() {
 }
 
 #[test]
-fn own_commands_clear_the_composer_and_standing_list() {
-    for (own, brief, walk) in [(Own::Brief, true, false), (Own::Needs, false, true), (Own::Open, false, false)] {
-        let mut host = waiting_at(false);
-        give(&mut host, Event::Command { command: Command::Model });
-        typed(&mut host, own.name());
-        let before = host.state().box_written();
-        give(&mut host, Event::Own { command: own });
-        assert!(host.words().is_empty(), "{own:?}: command box cleared");
-        assert!(host.root.pages().listing().is_none(), "{own:?}: standing list dismissed");
-        assert!(host.state().box_written() > before, "{own:?}: box write advances");
-        assert_eq!(host.state().tab() == Tab::Brief, brief, "{own:?}");
-        assert_eq!(host.state().walk().is_some_and(|walk| walk.first().is_none()), walk, "{own:?}");
-    }
+fn open_clears_the_composer_and_standing_list() {
+    let mut host = waiting_at(false);
+    give(&mut host, Event::Command { command: Command::Model });
+    typed(&mut host, b"/open");
+    let before = host.state().box_written();
+    give(&mut host, Event::Own { command: Own::Open });
+    assert_eq!(host.words(), b"");
+    assert!(host.root.pages().listing().is_none());
+    assert!(host.state().box_written() > before);
 }
 
 #[test]
@@ -269,7 +251,7 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert_eq!(host.event_of(&Key::Down), None);
     host.report(Report::Key(Key::Down));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Command { command: Command::New }));
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Project }));
     assert_eq!(host.event_of(&Key::Up), None);
     host.report(Report::Key(Key::Up));
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
@@ -301,7 +283,7 @@ fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
         assert_eq!(host.event_of(&key), Some(Event::WalkFrom { object }));
         host.report(Report::Key(key));
         assert_eq!(host.state().picked(), None);
-        assert_eq!(host.state().walk().unwrap().first(), Some(object));
+        assert_eq!(host.state().walk().unwrap().first(), object);
         assert_eq!(host.words(), DRAFT);
         assert!(host.frame().cursor().is_some());
         assert!(!matches!(host.event_of(&Key::Tab), Some(Event::Tab { .. })));

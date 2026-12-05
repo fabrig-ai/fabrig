@@ -85,7 +85,6 @@ pub fn draws(address: &crate::Address) -> bool {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. }
         | Address::Task { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -450,6 +449,7 @@ pub(super) fn prepare(
             }
             Some(Event::Act { act })
         }
+        event @ Event::Named { .. } if super::accounts::current_me(client).is_some() => Some(event),
         event @ (Event::Started | Event::Root | Event::Named { .. } | Event::Left) => {
             if pages.listing.take().is_some() {
                 pages.redraw();

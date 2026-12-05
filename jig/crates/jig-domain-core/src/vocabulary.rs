@@ -489,6 +489,7 @@ mod admission_tests {
             (notes::Event::Write { owner, entry: entry.clone(), recalled: None }, true),
             (
                 notes::Event::WriteLines {
+                    first_line: None,
                     owner,
                     entry,
                     recalled: REVISION,

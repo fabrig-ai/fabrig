@@ -70,6 +70,23 @@ pub fn touched(tool: &[u8], input: &[u8]) -> Touched {
     }
     Touched::Other { argument: None }
 }
+/// The body of a note in the role's own scope, when reading its expanded call.
+#[must_use]
+pub fn status_note_body(input: &[u8], project: u32, task: u64) -> Option<Box<[u8]>> {
+    let doc = parse(input)?;
+    if string(&doc, 0, b"description")? != b"now" {
+        return None;
+    }
+    let scope = doc.member(0, b"scope")?;
+    if string(&doc, scope, b"kind")? != b"goal"
+        || number(&doc, scope, b"project")? != u64::from(project)
+        || number(&doc, scope, b"goal")? != task
+    {
+        return None;
+    }
+    Some(string(&doc, 0, b"body")?.into())
+}
+
 fn first_member(input: &[u8]) -> Option<Box<[u8]>> {
     let length = u32::try_from(input.len()).ok()?;
     if length == u32::MAX {

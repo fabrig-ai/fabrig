@@ -143,7 +143,8 @@ pub(crate) fn refused(
         | notes::Refusal::Moved { .. }
         | notes::Refusal::PastEnd { .. }
         | notes::Refusal::PastBound { .. }
-        | notes::Refusal::RevisionExhausted => {
+        | notes::Refusal::RevisionExhausted
+        | notes::Refusal::Headline => {
             fail(work, task, brief::GatherFate::Permanent, b"the index could not be read");
         }
     }

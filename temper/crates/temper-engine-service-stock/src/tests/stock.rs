@@ -849,8 +849,9 @@ fn the_standing_role_talks_keeps_a_session_line_and_sets_its_weekly_report() {
     assert!(shared.contains("an owner of the deployment accepts it, and name the proposal"));
     assert!(shared.contains("An instruction for the work at hand goes in your Now"));
     assert!(shared.contains("A decision becomes a record"));
-    assert!(shared.contains("Open your Now with one line saying what this session has done so far"));
-    assert!(shared.contains("session's line on Team"));
+    assert!(shared.contains("Give `headline` in plain words: one line of at most 80 characters"));
+    assert!(shared.contains("first line and your status on Team and in a talk"));
+    assert!(shared.contains("Give the rest in `body`"));
     assert!(shared.contains("write the note described `report` in your own task scope, whole, replacing last week's"));
     assert!(shared.contains("what you spent, from your brief's period line"));
     let first = core::str::from_utf8(&charter.parts[0].instructions).unwrap();

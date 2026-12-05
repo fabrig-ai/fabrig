@@ -641,23 +641,29 @@ fn role_list_reads_label_three_and_each_now_headline() {
             f::unique_keys(&printed.stdout).unwrap();
             assert_eq!(printed.stdout.as_ref(), br#"{"roles":[{"task":41,"charter":13,"state":"idle","left":47,"now":"Waiting for CI"},{"task":42,"charter":13,"state":"idle","left":47,"now":null}],"after":"1122"}"#);
         } else {
-            assert_eq!(printed.stdout.as_ref(), b"41 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 Waiting for CI\n42 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 no Now yet\nread on with: role list --project shop --after 1122\n");
+            assert_eq!(printed.stdout.as_ref(), b"41 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 Waiting for CI\n42 \xc2\xb7 charter 13 \xc2\xb7 idle \xc2\xb7 left 0.47 \xc2\xb7 no status yet\nread on with: role list --project shop --after 1122\n");
         }
     }
 }
 #[test]
 fn role_show_prints_the_task_and_its_whole_now_or_none() {
-    let body = "Where things stand\nNext: check the tests.\n".repeat(2500);
+    let whole_body = "Where things stand\nNext: check the tests.\n".repeat(2500);
     for json in [false, true] {
-        for written in [false, true] {
+        for (written, cut) in [(false, false), (true, false), (true, true)] {
             let mut root = f::signed_in(f::PARTY);
             let argv = f::extended(&["role", "show", "41"], if json { &["--json"] } else { &[] });
             let call = root.submit(argv.as_slice());
             assert_eq!(root.reads.get(&call).unwrap().1, c::Read::Task { task: 41 });
             root.serve(call, f::task_result(f::goal(f::TASK, f::waiting_on_me())));
             assert_now(&root, call, 41);
-            let rows = [(2, body.as_bytes())];
-            root.serve(call, notes(if written { &rows } else { &[] }));
+            let body = if cut { b"Where things stand\n" } else { whole_body.as_bytes() };
+            let rows = [(2, body)];
+            let mut answer = notes(if written { &rows } else { &[] });
+            if cut {
+                let c::ReadResult::Value(c::ReadValue::Notes(page)) = &mut answer else { panic!("notes page") };
+                page.rows.get_mut(0).expect("first note").body.cut = true;
+            }
+            root.serve(call, answer);
             let printed = root.answer(call).unwrap();
             assert_eq!(printed.status, 0, "{printed:?}");
             if json {
@@ -668,21 +674,39 @@ fn role_show_prints_the_task_and_its_whole_now_or_none() {
                     let document = crate::jig::json::document_depth(&printed.stdout, 128).unwrap();
                     let mut whole = false;
                     for at in 0..document.len() {
-                        whole |= document.text(document.token(at).unwrap()) == Some(body.as_bytes());
+                        whole |= document.text(document.token(at).unwrap()) == Some(body);
                     }
                     assert!(whole);
+                    assert!(printed.stdout.ends_with(if cut { br#","cut":true}}"# } else { br#","cut":false}}"# }));
                 } else {
                     assert!(printed.stdout.ends_with(br#","now":null}"#));
                 }
             } else {
                 assert!(printed.stdout.starts_with(b"task 41"));
                 if written {
-                    assert!(f::has(&printed, b"Now: note 2 revision 4 written 1970-01-01 00:00 UTC"));
-                    assert!(printed.stdout.ends_with(body.as_bytes()));
+                    assert!(f::has(&printed, b"Status: note 2 revision 4 updated 1970-01-01 00:00 UTC\n"));
+                    let unmarked = if cut {
+                        printed.stdout.strip_suffix(b"status body cut; report it\n").expect("cut status marker")
+                    } else {
+                        &printed.stdout
+                    };
+                    assert!(unmarked.ends_with(body));
                 } else {
-                    assert!(printed.stdout.ends_with(b"no Now yet\n"));
+                    assert!(printed.stdout.ends_with(b"no status yet\n"));
                 }
             }
         }
     }
+}
+
+#[test]
+fn role_show_distinguishes_unread_status_from_absent_status() {
+    let (mut root, call) = f::read_call(&["role", "show", "41"]);
+    root.serve(call, f::task_result(f::goal(f::TASK, c::WaitsOn::Nothing)));
+    assert_now(&root, call, 41);
+    root.serve(call, c::ReadResult::None(c::ReadNone::Unknown));
+    let printed = root.answer(call).expect("unread status");
+    assert_eq!(printed.status, 1);
+    assert!(printed.stdout.is_empty());
+    assert_eq!(printed.stderr.as_ref(), b"status could not be read\n");
 }

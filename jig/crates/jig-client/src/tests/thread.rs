@@ -245,6 +245,7 @@ fn a_window_that_let_its_end_go_reads_no_tail_and_draws_nothing_live() {
         words: b"in the gap",
         state: Words::Sent { message: MESSAGE },
         at: None,
+        request: Some(fixtures::STOP),
     }));
     assert!(shown.as_slice().contains(&Line::Provisional {
         name: provisional(TURN + 10, b"").turn,
@@ -486,7 +487,7 @@ fn a_committed_turn_replaces_its_provisional_text() {
     assert_eq!(
         lines.as_slice(),
         &[
-            Line::Turn { name: TurnName { attempt: ATTEMPT, number: TURN }, turn: &turn, at: TURN_AT },
+            Line::Turn { name: TurnName { attempt: ATTEMPT, number: TURN }, turn: &turn, at: TURN_AT, position: 1 },
             Line::Provisional { name: provisional(TURN + 1, b"").turn, text: b"second", cut: false }
         ]
     );
@@ -537,7 +538,7 @@ fn a_live_turn_stays_until_its_staged_commit_merges() {
             Line::Activity { line: &row(1) },
             Line::Activity { line: &row(2) },
             Line::Activity { line: &row(3) },
-            Line::Turn { name, turn: &turn, at: TURN_AT }
+            Line::Turn { name, turn: &turn, at: TURN_AT, position: 4 }
         ]
     );
     assert!(thread.live.is_empty());
@@ -583,7 +584,7 @@ fn a_runs_end_keeps_its_live_turn_until_its_committed_page() {
     commit(&mut thread, TurnRead::Decoded(turn.clone()));
     assert_eq!(
         thread.lines().as_slice(),
-        &[Line::Turn { name: TurnName { attempt: ATTEMPT, number: TURN }, turn: &turn, at: TURN_AT }]
+        &[Line::Turn { name: TurnName { attempt: ATTEMPT, number: TURN }, turn: &turn, at: TURN_AT, position: 1 }]
     );
 }
 
@@ -611,7 +612,8 @@ fn a_turn_that_does_not_decode_stays_a_line_saying_why() {
         &[Line::Undecoded {
             name: TurnName { attempt: ATTEMPT, number: TURN },
             why: TurnProblem::Version { found: 99 },
-            at: TURN_AT
+            at: TURN_AT,
+            position: 1,
         }]
     );
 }
@@ -622,7 +624,13 @@ fn words_sent_in_a_compound_are_numbered_by_their_place() {
     let by = thread.words.rows.get(0).unwrap().by.as_ref();
     assert_eq!(
         thread.lines().as_slice(),
-        &[Line::Words { by, words: b"second operation", state: Words::BeingSent, at: None }]
+        &[Line::Words {
+            by,
+            words: b"second operation",
+            state: Words::BeingSent,
+            at: None,
+            request: Some(fixtures::STOP)
+        }]
     );
     thread.answered(
         fixtures::STOP,
@@ -636,7 +644,13 @@ fn words_sent_in_a_compound_are_numbered_by_their_place() {
     let by = thread.words.rows.get(0).unwrap().by.as_ref();
     assert_eq!(
         thread.lines().as_slice(),
-        &[Line::Words { by, words: b"second operation", state: Words::Sent { message: MESSAGE }, at: None }]
+        &[Line::Words {
+            by,
+            words: b"second operation",
+            state: Words::Sent { message: MESSAGE },
+            at: None,
+            request: Some(fixtures::STOP)
+        }]
     );
 }
 

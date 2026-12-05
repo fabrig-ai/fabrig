@@ -433,7 +433,9 @@ fn name_slots(live: u32, rows: u32) -> u32 {
     if live > rows { rows.checked_sub(1).expect("room for overflow") } else { rows }
 }
 
-pub(super) fn landed(
+/// Summarize the same selected window that the Dashboard lists below the tiles.
+#[must_use]
+pub fn landed(
     selected: &super::super::work::recent::Landings<'_>,
     clock: &super::super::work::recent::Clock,
     status: &Status,

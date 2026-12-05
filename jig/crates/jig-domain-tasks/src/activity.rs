@@ -100,6 +100,9 @@ pub const STOOD_WORDS: u32 = 512;
 /// Maximum bytes retained from a Now's first line (jig/docs/design/domain/tasks/standing.md, 7).
 pub const NOW_LINE: u32 = 512;
 
+/// Maximum Unicode scalar values in a run’s Now headline (standing.md, 6).
+pub const NOW_HEADLINE: u32 = 80;
+
 /// Which proposal a decision line names, and whether it records its making.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DecidedProposal {

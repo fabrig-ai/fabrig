@@ -130,7 +130,6 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         Address::Team { role: None, .. } => w.say(Word::TeamTitle, &[]),
         Address::Settings { .. } | Address::Role { .. } | Address::Rule { .. } => w.say(Word::SettingsHowTab, &[]),
         Address::Home { .. } | Address::AllHome => w.say(Word::RailHome, &[]),
-        Address::Work { .. } => w.say(Word::RailWork, &[]),
         Address::Goals { .. } => w.say(Word::Goals, &[]),
         Address::Waits { .. } => w.say(Word::WaitsPage, &[]),
         Address::Tasks { .. } => w.say(Word::HomeTasks, &[]),

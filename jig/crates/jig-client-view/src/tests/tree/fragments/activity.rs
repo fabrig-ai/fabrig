@@ -496,6 +496,15 @@ fn owner_activity_checked_normal_book_rejects_missing_duplicate_wrong_number_and
 const UTF8_TEXTS: [&[u8]; 3] = [b"~\0", b"!\0", &[b'~'; 8]];
 
 #[test]
+fn an_activity_names_the_roles_status_update() {
+    let value = activity(Activity::NowWritten { attempt: 3, line: text(b"CI is green") });
+    let tree = build(&value, normal_words());
+    let runs: Box<[&[u8]]> = tree.nodes().iter().flat_map(|node| &node.text).map(|run| run.text.as_ref()).collect();
+    assert!(runs.contains(&b"Updated its status:".as_slice()));
+    assert!(runs.contains(&b"CI is green".as_slice()));
+}
+
+#[test]
 fn a_kept_run_is_parked_and_met_names_the_ended_or_removed_dependency() {
     let mut goldens = Goldens::new("tree/fragments/activity/a_kept_run");
     let pending = crate::tests::kit::list([7, 8]);

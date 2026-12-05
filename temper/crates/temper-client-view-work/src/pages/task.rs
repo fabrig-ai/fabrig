@@ -1107,8 +1107,13 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
         c::Activity::Decided { .. } => words.text(b, Word::DecisionMade, &[]),
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
-            words.text(b, Word::NowWritten, &[]);
-            text_node(b, line.bytes());
+            let headline = temper_client_domain::pages::calls::first_line(line.bytes());
+            let row = skein_lib::bytes::concat(&[&words.say(Word::NowWritten, &[]), headline]);
+            let line = crate::common::chat::cut_title(&row, 80, false);
+            b.open(Role::Paragraph);
+            b.style(look::ROLE_STATUS_UPDATE);
+            b.text(Run::Plain, &line);
+            b.close();
         }
         c::Activity::TalkOpened { party } => words.text(b, Word::TalkOpened, &[Hole::Number(*party)]),
         c::Activity::TalkEnded { lapsed, .. } => {

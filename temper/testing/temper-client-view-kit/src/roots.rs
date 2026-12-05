@@ -327,7 +327,6 @@ fn root_at_with_documents(
         | temper_client_domain::Address::Role { .. }
         | temper_client_domain::Address::Rule { .. }
         | temper_client_domain::Address::Repositories { .. }
-        | temper_client_domain::Address::Work { .. }
         | temper_client_domain::Address::Goals { .. }
         | temper_client_domain::Address::Waits { .. }
         | temper_client_domain::Address::Tasks { .. }

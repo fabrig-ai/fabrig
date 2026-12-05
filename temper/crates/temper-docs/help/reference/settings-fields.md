@@ -229,7 +229,7 @@ Resource resolved at creation.
 
 ## text
 text, whole.
-- bytes:t[65536];text.
+- bytes:t[262144];text.
 - cut:bool;Always false: set whole.
 
 ## executor

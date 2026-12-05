@@ -41,13 +41,14 @@ pub(crate) fn running_words(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
                     || is_question(&task.waits_on)))
             || account)
     {
-        let (token, words) = super::chats::status_words(
+        let (token, words) = super::chats::status_words_for(
             &task.chip,
             (&task.waits_on, Some(delegates), task.run_wait.as_ref()),
             (task.project, task.requester),
             Some(&task.wake),
             me,
             w,
+            true,
         );
         let writing =
             jig_client::facts::chat_status(&task.chip, &task.waits_on, task.run_wait.as_ref(), task.project, me)

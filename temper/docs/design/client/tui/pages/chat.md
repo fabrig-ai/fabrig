@@ -240,9 +240,9 @@ which a frame's text doesn't show.
       (`waiting.md`, 1).
     - *No number and no kind:* "T3 · REPORT" are temper's own words for
       its delegations, and a person reads what it is and its title. The
-      number goes nowhere in the TUI: `/chats` lists the person's chats,
-      not the tasks their chats delegate (`README.md`, section 2, *A
-      command's list*), and a delegate's page is the web's, which the
+      number goes nowhere in the TUI: the launchpad's Chats lists the
+      person's chats, not the tasks their chats delegate
+      (`launchpad.md`, 4), and a delegate's page is the web's, which the
       chat's list opens (`waiting.md`, 2). The browser's terminal card
       keeps "TN · KIND" and the cut at 80
       (`../../pages/chat/terminal.md`, 1).
@@ -285,7 +285,7 @@ which a frame's text doesn't show.
       Illustrative, a way:
 
       ```
-      Project settings
+      land · as it runs now
       An agent makes each change; nothing reaches main until you approve it.
 
       ○ you ask
@@ -300,9 +300,13 @@ which a frame's text doesn't show.
           ┃ main
       ```
 
-    - *a way:* its name (`tui-name`), and " · now" (`tui-hint`) on the
-      way the project runs, as the browser says it (`ViewNow`); its line
-      (`tui-hint`); a blank row; then its path;
+    - *a way:* its name (`tui-name`), then in `tui-hint` the browser's
+      words after it, " · as it runs now" where `current` holds and
+      " · not landed yet" otherwise (`../../pages/chat/conversation.md`,
+      3, *Drawn*); its line (`tui-hint`); a blank row; then its path,
+      as a path prints. The TUI has no How work runs page
+      (`README.md`), so this print is its drawing of a way, a chat's
+      copy's and the one the project runs alike;
     - *a proposal:* "Before" (`tui-head`) and its first path, a blank
       row, then "After" (`tui-head`) and its second, the view's words
       (`ViewBefore`, `ViewAfter`);
@@ -473,6 +477,20 @@ which a frame's text doesn't show.
     from its start, and no more. So does a role's talk (`talk.md`), the same chat
     page: it reads back to its thread's start within the window, and
     draws the lines after its opening alone.
+  - *Its place kept* (the user's report of 2026-12-05: "when returning
+    to a chat, the transcript jumps a bit around"): nothing drawn moves
+    unless the person pages or new lines arrive at the end. The
+    conversation's lines are drawn once its opening's reads have ended
+    (above), so a chat or a talk opens at its end in one frame, never
+    page by page as earlier pages land above, nor a talk's lines
+    dropped once its opening is read; its head, and the box, stand
+    meanwhile. Once drawn, each entry is a keyed item (skein's
+    `ui/tree.md`, 1.4), keyed by its first line's position in the
+    thread, and while the person reads back skein's screen keeps the
+    entry at the body's top row on that row as rows above it are
+    added, grow or shrink (skein's `ui/screen.md`, 5.2, *A place read
+    back*): a later page read, the head's status read again. A
+    document that arrives again unchanged draws the same frame.
   - *Past its window,* a chat of more than its window (1,048,576
     bytes; no box's chat reaches it, `../../view.md`, 4), or one whose
     earlier read lastingly fails, opens at its latest lines without its
@@ -642,10 +660,12 @@ which a frame's text doesn't show.
       that the row never wraps.
   - *While the chat waits,* the agent not working but the browser's
     running line standing (`shared::running`): "✦" and its words,
-    "Waiting for an account" (`tui-running`), as the running line said
-    them, with no time and no hint; but nothing where its words are the
-    wait on the chat's delegates, "waiting on 1 delegate", which the
-    waiting row above the box says in their place (`waiting.md`, 1).
+    as the running line said them (`tui-running`), with no time and no
+    hint. The worker tool startup wait has its own words in the running
+    line (`../../pages/chat/terminal.md`, 1, *The running line*); it does
+    not say "Waiting for an account". The working row says nothing for
+    a wait on the chat's delegates, "waiting on 1 delegate"; the waiting
+    row above the box shows that wait instead (`waiting.md`, 1).
   - *Otherwise* the row says nothing, its blank row standing alone.
     Once the agent stops, the row no longer says how long it worked: a
     line of the conversation says it where the turn ended, and stays
@@ -666,6 +686,11 @@ which a frame's text doesn't show.
   "/new starts another chat, or ← to leave.", and words that are
   no command note "This chat is closed. /new starts another.", the
   root's note (`../../pages/chat/terminal.md`, 1, *The box*).
+- **Its commands** (`README.md`, section 2, *Offered*), each where
+  offered: `/model`, `/effort`, `/speed`, `/pause`, `/close` and
+  `/start-over`, then `/new`, "Start a new chat", `/waiting`, `/open`,
+  `/rename`, `/web` in front of a box, `/theme`, `/help` and `/quit`;
+  no `/chats` and no `/tell` (the user's request of 2026-12-05).
 - **Leaving and stopping** (the user's word of 2026-11-27): Left at the
   box's start goes to the launchpad as `/new` does, the box's words
   kept with the chat for when the person comes back, and the list's
@@ -690,13 +715,13 @@ which a frame's text doesn't show.
     project })`, the chat's project, as leaving a talk does (`talk.md`,
     section 1, *Leaving*), and gives the notice (`README.md`, section 1,
     *The notice*) "Closed TN · TITLE", the chat's number and title as
-    `/chats` lists them (`shared::chats`), " · TITLE" left out where the
+    `shared::chats` gives them, " · TITLE" left out where the
     chat has none. Chats no longer lists it among its open chats, from
     that frame on (`launchpad.md`, 4).
   - *Answered otherwise,* refused or lost, the chat stays, as it does
     today, and the state keeps it no longer.
   - *Left first:* another screen gone to before the answer, by `/new`,
-    Left at the box's start, `/chats` or a list's choice, clears it, and the answer then moves
+    Left at the box's start or a list's choice, clears it, and the answer then moves
     nothing and gives no notice.
   - *Not closing:* "Keep it open" stays on the chat. A chat closed
     otherwise, by someone else or from the browser while the TUI shows

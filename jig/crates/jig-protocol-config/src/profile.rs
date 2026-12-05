@@ -63,6 +63,13 @@ pub fn stock() -> Limits {
     standard::limits()
 }
 
+/// The default for a person's words follows the effective message bound up to the wire ceiling.
+#[must_use]
+pub const fn default_people_words(message_bytes: u32) -> u32 {
+    let ceiling = jig_client_protocol_wire::CEILINGS.message_words;
+    if message_bytes < ceiling { message_bytes } else { ceiling }
+}
+
 /// A document retains every name the engine can admit.
 pub(crate) const fn name_segments(
     tasks: &jig_domain_core_vocabulary::tasks::Limits,

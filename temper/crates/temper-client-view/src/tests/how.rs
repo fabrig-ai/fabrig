@@ -33,8 +33,29 @@ struct Case {
     name: &'static str,
     read: u8,
     may_change: bool,
+    written_default: bool,
     asking: bool,
+    repository: Option<bool>,
     roles: Option<bool>,
+}
+
+fn forges(adopted: bool) -> List<w::ForgeRow> {
+    let mut forge = super::connect_forge::row(
+        2,
+        w::Kind::Forgejo,
+        w::Mode::Owned,
+        super::connect_forge::connected(),
+        w::Offer::NotOffered,
+    );
+    if adopted {
+        forge.repositories = List::from_boxed(Box::new([w::Adoption {
+            owner: b"acme".as_slice().into(),
+            name: b"shop".as_slice().into(),
+            project: f::PROJECT,
+            landing: Some(b"main".as_slice().into()),
+        }]));
+    }
+    List::from_boxed(Box::new([forge]))
 }
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
@@ -44,7 +65,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
         b"Shop",
         None,
         None,
-        None,
+        case.repository.map(forges),
         Some(&[]),
         false,
     );
@@ -164,7 +185,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             gallery: List::with_capacity(0),
             writing: None,
             own_ways: true,
-            written_default: Some(w::WrittenDefault { key: None }),
+            written_default: case.written_default.then_some(w::WrittenDefault { key: None }),
             classes: None,
         };
         up(
@@ -241,7 +262,15 @@ fn view(root: &d::Domain, browser: bool) -> crate::View {
 }
 
 fn own_way() -> Case {
-    Case { name: "own way", read: 2, may_change: true, asking: true, roles: None }
+    Case {
+        name: "own way",
+        read: 2,
+        may_change: true,
+        written_default: true,
+        asking: true,
+        repository: None,
+        roles: None,
+    }
 }
 
 #[test]
@@ -305,14 +334,6 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
                 .map(|n| n.name.as_deref().unwrap())
                 .collect();
             let mut expected = vec![b"In Shop".as_slice(), b"What reaches you"];
-            assert_eq!(
-                f::find(tree, Role::Link, b"Describe a way").is_some(),
-                case.read == 2 && case.asking && case.may_change
-            );
-            assert_eq!(
-                f::find(tree, Role::Button, b"Change").is_some(),
-                case.read == 2 && case.asking && case.may_change
-            );
             if case.roles == Some(true) {
                 expected.push(b"Roles");
             }
@@ -386,6 +407,45 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
 }
 
 #[test]
+fn drafting_ways_uses_the_home_repository_and_change_needs_edits() {
+    use pages::project_ways::Act as WaysAct;
+    const LINE: &[u8] = b"Describe how you want a kind of work to run. A chat in its own copy of acme/shop writes its files, shows you the way, and offers the change for you to land.";
+    let owned = Case { name: "adopted", repository: Some(true), ..own_way() };
+    for (case, describe, change) in [
+        (Case { name: "repo unread", ..own_way() }, false, false),
+        (Case { name: "no repo", repository: Some(false), ..own_way() }, false, false),
+        (Case { name: "catalogue unread", read: 0, ..owned }, false, false),
+        (Case { name: "member", may_change: false, ..owned }, true, false),
+        (Case { name: "default unknown", written_default: false, ..owned }, true, false),
+        (Case { name: "no Ask", asking: false, ..owned }, true, true),
+        (owned, true, true),
+    ] {
+        let (root, _) = fixture(&case);
+        for browser in [false, true] {
+            let mut view = view(&root, browser);
+            let tree = view.tree();
+            let label = f::find(tree, Role::Heading { level: 3 }, b"Your own");
+            let line = f::find(tree, Role::Paragraph, LINE);
+            assert_eq!((label.is_some(), line.is_some()), (describe, describe), "{}", case.name);
+            let describe_act = f::find(tree, Role::Button, b"Describe a way");
+            let change_act = f::find(tree, Role::Button, b"Change");
+            assert_eq!((describe_act.is_some(), change_act.is_some()), (describe, change), "{}", case.name);
+            for (id, act) in [
+                (describe_act, WaysAct::Describe { words: b"Help me add a way of working to .temper/, and show it to me before it lands. Here is how I want work to run: ".as_slice().into() }),
+                (change_act, WaysAct::Change {
+                    name: b"patch".as_slice().into(),
+                    words: b"Help me change the patch way in .temper/. Show it to me as it runs now and as you change it.".as_slice().into(),
+                }),
+            ] {
+                if let Some(id) = id {
+                    assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(pages::Act::WaysEdit { project: f::PROJECT, act })));
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn ask_keeps_its_own_path_and_the_reply_draws_it_read_only() {
     let (mut root, _) = fixture(&own_way());
     event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
@@ -420,7 +480,8 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
     let payments = row(b"payments/**", b"an agent", b"two of you", b"once two have signed this head");
     let bare = row(b"src/**", b"", b"", b"on its own");
     for asking in [false, true] {
-        let (mut root, watch) = fixture(&Case { name: "rules", read: 2, may_change: false, asking, roles: Some(true) });
+        let (mut root, watch) =
+            fixture(&Case { name: "rules", may_change: false, asking, roles: Some(true), ..own_way() });
         for (rows, note, review) in [
             (vec![], b"not drawn without rows".as_slice(), false),
             (vec![bare.clone()], b"".as_slice(), false),

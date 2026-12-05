@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x3d, 0xd3, 0xaf, 0x77, 0xb4, 0x89, 0xa7, 0x6e, 0xa9, 0xa4, 0xe5, 0x02, 0xe8, 0x30, 0xb4, 0x7c, 0x01, 0x52, 0x44,
-    0xfa, 0xed, 0x6a, 0x41, 0x12, 0x42, 0x49, 0x1c, 0x56, 0x86, 0xe2, 0x2d, 0x4b,
+    0x6b, 0x2f, 0x1b, 0x7f, 0x81, 0xf0, 0xe9, 0x2e, 0xf5, 0x38, 0x1a, 0xa7, 0x0d, 0x16, 0xa1, 0x67, 0xbb, 0xb7, 0x2f,
+    0xda, 0xf2, 0xdb, 0xc2, 0x10, 0x2f, 0x57, 0x88, 0x68, 0x9d, 0x52, 0x63, 0xef,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -53,7 +53,7 @@ pub struct Limits {
 }
 
 pub const CEILINGS: Limits = Limits {
-    escalation_decision_reject_reason: 8_192,
+    escalation_decision_reject_reason: 262_144,
     settled_answer_host_body: 1_048_576,
     settled_answer_delivery_evidence: 1_048_576,
     settled_call_tool: 1_048_576,
@@ -69,7 +69,7 @@ pub const CEILINGS: Limits = Limits {
     call_part_delegated_value: 1_024,
     note_bytes_value: 2_097_152,
     call_part_note_recalled_entries: 16,
-    settings_refusal_value: 65_536,
+    settings_refusal_value: 262_166,
     part_record_body: 33_554_432,
     wait_floors_entries: 12,
     phase_bytes_value: 134_217_728,
@@ -5265,6 +5265,7 @@ pub enum NoteRefusal {
     RevisionExhausted,
     PastEnd(NoteRefusalPastEnd),
     PastBound(NoteRefusalPastBound),
+    Headline,
 }
 
 // Record: NoteRefusal.
@@ -5279,7 +5280,8 @@ impl NoteRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("NoteRefusalPastEnd"),
         skein_codec::bounds::Node::Named("NoteRefusalPastBound"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -5318,6 +5320,7 @@ impl Record for NoteRefusal {
             Self::RevisionExhausted => field::put(out, &[6], paths::NOTE_REFUSAL_TAG),
             Self::PastEnd(value) => { field::put(out, &[7], paths::NOTE_REFUSAL_TAG)?; value.write(limits, out) },
             Self::PastBound(value) => { field::put(out, &[8], paths::NOTE_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Headline => field::put(out, &[9], paths::NOTE_REFUSAL_TAG),
         }
     }
 
@@ -5333,7 +5336,8 @@ impl Record for NoteRefusal {
             6 => Ok(Self::RevisionExhausted),
             7 => Ok(Self::PastEnd(NoteRefusalPastEnd::read(limits, reader)?)),
             8 => Ok(Self::PastBound(NoteRefusalPastBound::read(limits, reader)?)),
-            9..=u8::MAX => Err(Problem { path: paths::NOTE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::Headline),
+            10..=u8::MAX => Err(Problem { path: paths::NOTE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

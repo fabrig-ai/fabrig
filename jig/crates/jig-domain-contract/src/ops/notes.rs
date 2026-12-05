@@ -73,6 +73,8 @@ pub enum Refusal {
     PastEnd { lines: u32 },
     /// A body or a party's preference line would pass its bound; `bytes` saturates at `u32::MAX`.
     PastBound { bytes: u32, bound: u32 },
+    /// A headline is missing, invalid, or named where it does not belong.
+    Headline,
 }
 
 /// The lines a range write replaces (jig/docs/design/domain/engine/briefs.md, 2).

@@ -18,8 +18,8 @@ its words "Open another project". It takes words, as `/talk` does.
   "/project " the list stands under the box in the quiet line's place
   (`tui-list`), an options menu after the box named "Projects", with
   no head, as the commands' list is (`README.md`, 2, *The list*):
-  `me`'s projects in `me`'s order, the root's left out as `/chats`
-  leaves out the open chat, each item named "/project NAME"
+  `me`'s projects in `me`'s order, the root's left out, each item
+  named "/project NAME"
   (`tui-command`), so that completing it fills the box, and, as its
   words (`tui-option`), its open needs, "2 need you" as the quiet line
   says a count (`launchpad.md`, 2, *Other projects' needs*), left out

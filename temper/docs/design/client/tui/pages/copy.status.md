@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [copy.md](copy.md).
 
+
 - **Departs:** 8: on an immediate quit, the terminal clears its attend
   deadline and sends no `Act::Attend { chat, leave: true }`, because
   native shutdown closes the transport in the same step. The engine's

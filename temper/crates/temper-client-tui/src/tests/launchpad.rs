@@ -189,7 +189,7 @@ fn home_team(
     third_project: bool,
     team: Option<team::Fixture<'_>>,
 ) -> Domain {
-    read_home(brief, chats, work, needs, playground, address, points, third_project, team, None).0
+    read_home(brief, chats, work, needs, playground, address, points, me(third_project), team, None).0
 }
 
 // A start fixture sees each delivery separately and can hold the project's findings.
@@ -313,7 +313,7 @@ fn read_home(
     playground: Option<(Option<u32>, w::PlaygroundState)>,
     address: Address,
     points: &[&[u8]],
-    third_project: bool,
+    me: c::Me,
     team: Option<team::Fixture<'_>>,
     mut loading: Option<&mut Loading>,
 ) -> (Domain, HomeWatches) {
@@ -321,7 +321,7 @@ fn read_home(
     let open_brief = if let Address::Home { .. } = address { loading.is_none() } else { false };
     let mut playground = playground;
     let mut limits = f::limits();
-    if third_project {
+    if me.projects.len() == THIRD_PROJECT {
         limits.client.domain.projects = THIRD_PROJECT;
     }
     let mut root = d::unlinked(&limits, f::SEED);
@@ -353,10 +353,12 @@ fn read_home(
         Event::Start { address, kept: List::with_capacity(0), with: Some(jig_client::With::Transport) },
     );
     append(&mut out, client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } }));
-    let me_opened = Up::Watched {
-        watch: skein_lib::Token::new(0),
-        event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(third_project)))),
+    let picker = match me.projects.get(0) {
+        Some(project) => !project.models.is_empty(),
+        None => false,
     };
+    let me_opened =
+        Up::Watched { watch: skein_lib::Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) };
     let mut me_output = client(&mut root, jig_client::Event::Up { up: me_opened });
     while let Some(request) = me_output.pop() {
         out.push(request);
@@ -497,6 +499,10 @@ fn read_home(
             Down::Open { subject, .. } if Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() => {
                 continue;
             }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Accounts), .. } if picker => Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(super::welcome::accounts(true)))),
+            },
             Down::Open { watch, .. } => Up::WatchEnded { watch, end: c::WatchEnd::Unknown },
             Down::Read { read, what: Readable::Family { record, .. } }
                 if wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read == w::Read::Playground =>
@@ -728,7 +734,7 @@ fn start_home(loading: &mut Loading) -> Domain {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: false }),
         Some(loading),
     )
@@ -1058,7 +1064,7 @@ pub(super) fn work_roots_watch() -> (Domain, skein_lib::Token) {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         None,
     );
@@ -1244,7 +1250,7 @@ fn delegating_home(count: u32) -> (Domain, HomeWatches) {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         None,
     )
@@ -1369,6 +1375,31 @@ fn close_rows(session_delegates: u32) -> Domain {
     list_home_with_chats(&[chat, session])
 }
 
+pub(super) fn command_home() -> (Domain, Row) {
+    let mut me = me(false);
+    let picker = super::commands::launchpad_with_speeds();
+    let choices = picker.pages().me(picker.client()).unwrap().projects.get(0).unwrap();
+    let here = me.projects.get_mut(0).unwrap();
+    here.models = choices.models.clone();
+    here.defaults = choices.defaults.clone();
+    here.templates = choices.templates.clone();
+    let mut chat = line(CHAT, b"Newest", 4, false);
+    chat.chip.details.details.live_delegates = 0;
+    let (root, _) = read_home(
+        Some(false),
+        &[chat],
+        &[],
+        &team::entries(),
+        None,
+        Address::Home { project: PROJECT },
+        &BRIEF_POINTS,
+        me,
+        Some(team::Fixture { roles: Some(&[b"Prover"]), areas: true, you: true }),
+        None,
+    );
+    (root, Row::Chat { task: CHAT })
+}
+
 pub(super) fn slash_words(root: &mut Domain) {
     chat_words(root, b"/");
 }
@@ -1464,7 +1495,7 @@ fn close_follows_open_before_web_and_tell() {
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/tell"];
+    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/theme"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
@@ -1517,7 +1548,7 @@ fn the_quiet_line_names_the_picked_rows_keys() {
     pick(&mut tui, None, false);
     let view = build(&open, &tui);
     let tree = view.tree();
-    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · /needs".as_bytes());
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · Tab".as_bytes());
 }
 
 #[test]
@@ -1732,14 +1763,14 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Ask, Own::Project, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Brief, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Open, Own::Theme][..],
         ),
-        ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
+        ("chat", SurfacePage::Chat, &[Own::Open, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
         ("signed out", SurfacePage::SignedOut, &[Own::Theme][..]),
     ] {
@@ -2052,7 +2083,7 @@ fn needs_home(local: bool, third: bool) -> (Domain, skein_lib::Token) {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        third,
+        me(third),
         None,
         None,
     );
@@ -2075,7 +2106,7 @@ fn project_list_home(needs: bool, activity: DemoStatus) -> Domain {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         None,
     );
@@ -2176,18 +2207,15 @@ fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
 }
 
 #[test]
-fn other_projects_alone_do_not_add_a_row_or_walk() {
+fn other_projects_alone_do_not_add_a_local_need() {
     let (root, _) = needs_home(false, false);
-    let mut tui = on(Tab::Needs);
+    let tui = on(Tab::Needs);
     let view = build(&root, &tui);
     let lines = body(view.tree());
     assert_eq!(lines.get(0).unwrap().as_ref(), b"Nothing needs you.");
     assert_eq!(lines.last().unwrap().as_ref(), "  2 in shop · /project shop".as_bytes());
     assert_eq!(crate::arrow(&view, crate::Arrow::Up), None);
-    assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
-    tui.step(Told::Walk { first: None });
-    assert!(foot::read(&root, &tui, &f::words(), NOW).list.is_none());
 }
 
 #[test]
@@ -2201,9 +2229,8 @@ fn the_quiet_line_counts_and_walks_only_hello() {
             .is_some()
     );
     f::find(view.tree(), Role::Text, b"1 needs you");
-    assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
-    tui.step(Told::Walk { first: None });
+    tui.step(Told::Walk { first: object });
     let prompt = foot::read(&root, &tui, &words, NOW).list.unwrap();
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
     assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
@@ -2291,7 +2318,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
         None,
         Address::Home { project: PROJECT },
         &BRIEF_POINTS,
-        false,
+        me(false),
         None,
         Some(&mut loading),
     );

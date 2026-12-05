@@ -326,6 +326,15 @@ fn scope() -> Json {
     obj(Box::new([(b"kind", s(b"goal")), (b"project", s(b"{{#project}}")), (b"goal", s(b"{{#task}}"))]))
 }
 
+fn headline(words: &[u8]) -> &[u8] {
+    let at = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
+    words.get(..at).expect("first line in words")
+}
+
+fn now_detail(words: &[u8]) -> &[u8] {
+    words.strip_prefix(headline(words)).expect("words start with headline").strip_prefix(b"\n").unwrap_or(b"")
+}
+
 fn triager(source: &Source) -> Script {
     // Standing runs pass the Task section in the opening message.
     const ROLE_TASK: Take = Take::conversation(b"task", b"[This task: ", b",");
@@ -338,15 +347,23 @@ fn triager(source: &Source) -> Script {
         obj(Box::new([
             (b"scope", scope()),
             (b"description", s(b"now")),
-            (b"body", s(&role.again)),
+            (b"headline", s(headline(&role.again))),
+            (b"body", s(now_detail(&role.again))),
             (b"name", s(b"{{#now}}")),
             (b"recalled", s(b"{{#revision}}")),
         ])),
     )
     .taking(&[ROLE_TASK, ROLE_PROJECT, NOW, REVISION]);
-    let initial =
-        Turn::call(b"note", obj(Box::new([(b"scope", scope()), (b"description", s(b"now")), (b"body", s(&role.now))])))
-            .taking(&[ROLE_TASK, ROLE_PROJECT]);
+    let initial = Turn::call(
+        b"note",
+        obj(Box::new([
+            (b"scope", scope()),
+            (b"description", s(b"now")),
+            (b"headline", s(headline(&role.now))),
+            (b"body", s(now_detail(&role.now))),
+        ])),
+    )
+    .taking(&[ROLE_TASK, ROLE_PROJECT]);
     // If both reads come back together, the Now hit outranks #12. A wake
     // refreshes the same Now regardless of what else was in its inbox.
     script.add(b": now\n", revise);

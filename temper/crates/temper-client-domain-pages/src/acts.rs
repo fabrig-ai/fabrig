@@ -227,6 +227,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::CopyOffered
         | Act::DefaultName { .. }
         | Act::OpenProject { .. }
+        | Act::OpenDashboard { .. }
         | Act::Project { .. }
         | Act::SignOut
         | Act::Filter { .. }

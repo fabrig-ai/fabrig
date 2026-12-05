@@ -481,6 +481,33 @@ fn the_chats_owner_activity_draws_no_link() {
 }
 
 #[test]
+fn a_status_update_is_a_plain_activity_row_with_a_word_cut() {
+    let headline = "Waiting for CI before handing the fix back to the area owner";
+    let legacy = "waiting ".repeat(64);
+    for (line, expected) in [
+        (headline, "Updated its status: Waiting for CI before handing the fix back to the area owner"),
+        (legacy.as_str(), "Updated its status: waiting waiting waiting waiting waiting waiting waiting…"),
+    ] {
+        let mut builder = Builder::new(&fixtures::tree_limits());
+        crate::pages::task::owner_activity(
+            &mut builder,
+            &c::Activity::NowWritten { attempt: 1, line: c::Text::new(line.as_bytes().into(), 512).unwrap() },
+            &fixtures::browser_words(),
+            None,
+        );
+        let tree = builder.finish();
+        assert_eq!(fixtures::text(&tree).as_ref(), expected.as_bytes());
+        let mut paragraph = None;
+        for row in tree.nodes() {
+            if row.role == Role::Paragraph {
+                assert!(paragraph.replace(row).is_none());
+            }
+        }
+        assert_eq!(paragraph.unwrap().styles.as_slice(), &[look::ROLE_STATUS_UPDATE]);
+    }
+}
+
+#[test]
 fn a_kept_activity_is_parked() {
     let mut builder = Builder::new(&fixtures::tree_limits());
     crate::pages::task::owner_activity(

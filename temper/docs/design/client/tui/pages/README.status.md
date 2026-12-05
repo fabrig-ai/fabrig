@@ -10,13 +10,10 @@
   `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s
   `tests/help.rs`) say "`/exit` or Ctrl+C closes it", where
   `temper help tui` and the TUI's list name `/quit`.
-- **Not yet:** 2, *`/tell`*: its `about`, the screen, so that a word told
-  in a standing role's talk goes to the area the role holds [in flight:
-  change 2180].
 - **Not yet:** 1, *The notice*: no chat closed's notice [in flight:
   change 3609].
-- **Not yet:** 2, *Not yet started*, *`/draft`*, *`/ask`* and
-  *`/tell`*: pressed or sent alone, each leaves its name and
+- **Not yet:** 2, *Not yet started*, *`/draft`* and *`/ask`*:
+  pressed or sent alone, each leaves its name and
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].

@@ -3,7 +3,6 @@
 2026-12-05. Where the tree's code lags or departs from [look-settings.md](look-settings.md).
 
 
-
 - **Not yet:** *An account's row*, *Usage*: the `usage-model-week`
   request's rendered comparison is the check after landing's, in
   `journeys/looks.html`. Its first run read "differs" from rows of the
@@ -30,5 +29,4 @@
   No journey reaches them until an engine writes a window
   (`../../draft/usage-windows.md`). Stylesheet and view tests check the rules
   and tree; they establish no rendered equality.
-
 

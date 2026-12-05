@@ -292,10 +292,8 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 24);
     for version in wire::FLOOR..wire::VERSION {
-        // No older declaration has v24's `under` wording.
-        assert!(!CONTRACT.unchanged(version, b"decided"), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), version >= 24, "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };

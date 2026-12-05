@@ -16,7 +16,7 @@ as here, its head, its words and its quiet line's parts being
 `copy.md`, 10's. The design session it was drawn for is
 gone from the terminal (`../../../draft/ways-only.md`, 2.5 and 7): `/draft`
 and `/goal` are no command, the launchpad offers neither, and a design
-session on the record, opened from the launchpad's Chats or `/chats`
+session on the record, opened from the launchpad's Chats
 (`launchpad.md`, 4), reads as any chat (`chat.md`, 1), with no pane and
 no "drafter", as the web reads it.
 

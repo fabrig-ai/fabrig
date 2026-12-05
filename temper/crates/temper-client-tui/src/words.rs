@@ -160,8 +160,6 @@ pub enum Word {
     NamedProjectHint,
     MoneyNeed,
     SignOffNeed,
-    BriefCommand,
-    NeedsCommand,
     OpenCommand,
     RenameCommand,
     RenamePlaceholder,
@@ -171,13 +169,14 @@ pub enum Word {
     WebFresh,
     BoxStart,
     NewChat,
-    ToWalk,
+    NeedsTab,
     Next,
     OpenOnWeb,
     WalkDone,
     OpenAt,
     UnknownNotice,
     SigningInNotice,
+    NewChatNotice,
     ThemeCommand,
     ThemeHead,
     ThemeAuto,
@@ -266,10 +265,6 @@ pub enum Word {
     ThroughClaudeCode,
     You,
     Triage,
-    TellCommand,
-    FiledNotice,
-    TellLost,
-    TellLong,
     TalkCommand,
     TalkHead,
     ProjectCommand,
@@ -307,9 +302,7 @@ pub enum Word {
     ProjectsAhead,
     ProjectsReading,
     StartingFollowed,
-    TellTitle,
     AskPlaceholder,
-    TellPlaceholder,
     TlsUntrusted,
     TlsExpired,
     TlsNotYetValid,
@@ -378,7 +371,7 @@ pub enum Word {
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 367] = [
+pub(crate) const ALL: [Word; 360] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -531,8 +524,6 @@ pub(crate) const ALL: [Word; 367] = [
     Word::NamedProjectHint,
     Word::MoneyNeed,
     Word::SignOffNeed,
-    Word::BriefCommand,
-    Word::NeedsCommand,
     Word::OpenCommand,
     Word::RenameCommand,
     Word::RenamePlaceholder,
@@ -542,13 +533,14 @@ pub(crate) const ALL: [Word; 367] = [
     Word::WebFresh,
     Word::BoxStart,
     Word::NewChat,
-    Word::ToWalk,
+    Word::NeedsTab,
     Word::Next,
     Word::OpenOnWeb,
     Word::WalkDone,
     Word::OpenAt,
     Word::UnknownNotice,
     Word::SigningInNotice,
+    Word::NewChatNotice,
     Word::ThemeCommand,
     Word::ThemeHead,
     Word::ThemeAuto,
@@ -637,10 +629,6 @@ pub(crate) const ALL: [Word; 367] = [
     Word::ThroughClaudeCode,
     Word::You,
     Word::Triage,
-    Word::TellCommand,
-    Word::FiledNotice,
-    Word::TellLost,
-    Word::TellLong,
     Word::TalkCommand,
     Word::TalkHead,
     Word::ProjectCommand,
@@ -676,9 +664,7 @@ pub(crate) const ALL: [Word; 367] = [
     Word::ProjectsAhead,
     Word::ProjectsReading,
     Word::StartingFollowed,
-    Word::TellTitle,
     Word::AskPlaceholder,
-    Word::TellPlaceholder,
     Word::TlsUntrusted,
     Word::TlsExpired,
     Word::TlsNotYetValid,
@@ -988,8 +974,6 @@ impl Word {
             Self::NamedProjectHint => 360,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
-            Self::BriefCommand => 99,
-            Self::NeedsCommand => 100,
             Self::OpenCommand => 101,
             Self::RenameCommand => 352,
             Self::RenamePlaceholder => 353,
@@ -999,12 +983,13 @@ impl Word {
             Self::WebFresh => 212,
             Self::BoxStart => 103,
             Self::NewChat => 291,
-            Self::ToWalk => 267,
+            Self::NeedsTab => 267,
             Self::Next => 105,
             Self::OpenOnWeb => 106,
             Self::WalkDone => 107,
             Self::OpenAt => 108,
             Self::UnknownNotice => 110,
+            Self::NewChatNotice => 336,
             Self::SigningInNotice => 111,
             Self::ThemeCommand => 112,
             Self::ThemeHead => 113,
@@ -1081,10 +1066,6 @@ impl Word {
             Self::ThroughClaudeCode => 187,
             Self::You => 157,
             Self::Triage => 158,
-            Self::TellCommand => 159,
-            Self::FiledNotice => 160,
-            Self::TellLost => 161,
-            Self::TellLong => 162,
             Self::TalkCommand => 163,
             Self::TalkHead => 165,
             Self::ProjectCommand => 364,
@@ -1122,9 +1103,7 @@ impl Word {
             Self::ProjectsReading => 200,
             Self::StartingFollowed => 201,
             Self::ClosedChat => 202,
-            Self::TellTitle => 205,
             Self::AskPlaceholder => 206,
-            Self::TellPlaceholder => 209,
             Self::BuildRefused => 213,
             Self::AnotherBuild => 214,
             Self::ThisBuild => 215,
@@ -1217,9 +1196,7 @@ impl Word {
             Self::TlsNotYetValid => (&[b"Offline: ", b"'s certificate isn't valid yet"], &[Slot::Address]),
             Self::TlsOtherName => (&[b"Offline: ", b"'s certificate is for another name"], &[Slot::Address]),
             Self::TlsFailed => (&[b"Offline: the secure connection to ", b" failed"], &[Slot::Address]),
-            Self::TellTitle => (&[b"Tell temper"], &[]),
             Self::AskPlaceholder => (&[b"Ask temper anything, or \xe2\x86\x90 to go back."], &[]),
-            Self::TellPlaceholder => (&[b"Tell temper what's off, or \xe2\x86\x90 to go back."], &[]),
             Self::TalkCommand => (&[b"A role, about its area"], &[]),
             Self::TalkHead => (&[b"Talk with a role on ", b""], &[Slot::Title]),
             Self::ProjectCommand => (&[b"Open another project"], &[]),
@@ -1233,24 +1210,20 @@ impl Word {
             Self::TriagerOf => (&[b" \xc2\xb7 ", b"'s triager"], &[Slot::Title]),
             Self::ThisWeek => (&[b" \xc2\xb7 this week ", b" of ", b""], &[Slot::Number, Slot::Number]),
             Self::ThisPeriod => (&[b" \xc2\xb7 this period ", b" of ", b""], &[Slot::Number, Slot::Number]),
-            Self::ItsNow => (&[b"Its Now: "], &[]),
-            Self::ItsNowAt => (&[b"Its Now, ", b": "], &[Slot::Clock]),
-            Self::TalkReply => (&[b"Reply, or \xe2\x86\x90 to leave. ", b" writes its Now when you go."], &[Slot::Title]),
+            Self::ItsNow => (&[b"Status: "], &[]),
+            Self::ItsNowAt => (&[b"Status, ", b": "], &[Slot::Clock]),
+            Self::TalkReply => (&[b"Reply, or \xe2\x86\x90 to leave. ", b" updates its status when you go."], &[Slot::Title]),
             Self::TalkTo => (&[b"Talk to ", b", or \xe2\x86\x90 to go back."], &[Slot::Title]),
             Self::AcceptIt => (&[b"Accept it"], &[]),
             Self::NotNow => (&[b"Not now"], &[]),
             Self::SessionMinutes => (&[b"this session ", b" min"], &[Slot::Number]),
             Self::LeftAfter => (&[b"Left ", b" after ", b" min"], &[Slot::Title, Slot::Number]),
-            Self::LeftNow => (&[b". It writes its Now."], &[]),
+            Self::LeftNow => (&[b". It updates its status."], &[]),
             Self::ClosedChat => (&[b"Closed T", b""], &[Slot::Number]),
             Self::NoRole => (&[b"No role on ", b" is named ", b" \xc2\xb7 /talk lists them"], &[Slot::Title, Slot::Title]),
             Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
-            Self::TellCommand => (&[b"Tell temper what's off"], &[]),
-            Self::FiledNotice => (&[b"Filed as finding ", b" on ", b"."], &[Slot::Number, Slot::Title]),
-            Self::TellLost => (&[b"temper couldn't file that. Try again."], &[]),
-            Self::TellLong => (&[b"Too long to file: ", b" bytes past 4,096."], &[Slot::Number]),
             Self::PaneWriting => (&[b" \xc2\xb7 writing"], &[]),
             Self::PaneEmpty => (&[b"The draft appears here as you write it together."], &[]),
             Self::PaneNew => (&[b"  new"], &[]),
@@ -1368,15 +1341,13 @@ impl Word {
             Self::NamedProjectHint => (&[b" \xc2\xb7 /project ", b""], &[Slot::Title]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
-            Self::BriefCommand => (&[b"The brief, whole"], &[]),
-            Self::NeedsCommand => (&[b"Walk what needs you"], &[]),
             Self::OpenCommand => (&[b"Open this on the web"], &[]),
             Self::RenameCommand => (&[b"Rename this chat"], &[]),
             Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
             Self::RowRenameKeys => (&[b"New name \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[]),
             Self::BoxStart => (&[b"What do you want to do in ", b"?  / for commands"], &[Slot::Title]),
             Self::NewChat => (&[b"New chat"], &[]),
-            Self::ToWalk => (&[b"/needs"], &[]),
+            Self::NeedsTab => (&[b"Tab"], &[]),
             Self::Next => (&[b"Next"], &[]),
             Self::OpenOnWeb => (&[b"Open it on the web"], &[]),
             Self::WalkDone => (&[b"Nothing else needs you."], &[]),
@@ -1580,6 +1551,7 @@ impl Word {
             Self::PasteOver => (&[b"Not pasted: that's ", b" characters over what one message holds."], &[Slot::Span]),
             Self::SendOverOne => (&[b"Not sent: that's 1 character over what one message holds."], &[]),
             Self::SendOver => (&[b"Not sent: that's ", b" characters over what one message holds."], &[Slot::Span]),
+            Self::NewChatNotice => (&[b"Type here to start a new chat."], &[]),
             Self::SigningInNotice => (&[b"Still signing in"], &[]),
             Self::ThemeCommand => (&[b"Auto, light or dark"], &[]),
             Self::ThemeHead => (&[b"Theme. Auto follows your terminal."], &[]),
@@ -1703,14 +1675,6 @@ impl Words {
         };
         Ok((shapes, language, limits))
     }
-    #[must_use]
-    pub fn tell_lost(&self) -> Box<[u8]> {
-        self.say(Word::TellLost, &[])
-    }
-    #[must_use]
-    pub fn tell_long(&self, over: u32) -> Box<[u8]> {
-        self.say(Word::TellLong, &[Hole::Number(u64::from(over))])
-    }
     pub(crate) fn notice(&self, notice: &crate::Notice) -> Box<[u8]> {
         match notice {
             crate::Notice::Started { name } => {
@@ -1781,9 +1745,7 @@ impl Words {
             crate::Notice::LoginSignedIn => self.say(Word::LoginSignedIn, &[]),
             crate::Notice::LoginCancelled => self.say(Word::LoginCancelled, &[]),
             crate::Notice::LoginNotFinished => self.say(Word::LoginNotFinished, &[]),
-            crate::Notice::Filed { number, project } => {
-                self.say(Word::FiledNotice, &[Hole::Number(u64::from(*number)), Hole::Name(copy_of(project))])
-            }
+            crate::Notice::NewChat => self.say(Word::NewChatNotice, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {
@@ -1812,11 +1774,8 @@ impl Words {
 pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
     match command {
         crate::Own::Ask => Some((Word::AskTemper, Word::AskPlaceholder)),
-        crate::Own::Tell => Some((Word::TellTitle, Word::TellPlaceholder)),
         crate::Own::Talk
         | crate::Own::Project
-        | crate::Own::Brief
-        | crate::Own::Needs
         | crate::Own::Waiting
         | crate::Own::Open
         | crate::Own::Rename

@@ -3,7 +3,7 @@ use crate::{
     Address,
     pages::{
         self, Act, Event, Pages, Request,
-        chat::{ACCEPTS, Accepted, Chat, Copy, document::Mode},
+        chat::{ACCEPTS, Accepted, Chat, Copy, Shown, document::Mode},
     },
 };
 use jig_client::{
@@ -24,6 +24,11 @@ const WORK: u64 = 16;
 const OTHER_WORK: u64 = 17;
 const NEXT_HEAD: [u8; 32] = [4; 32];
 const NEXT_BASE: [u8; 32] = [2; 32];
+const LATER_HEAD: [u8; 32] = [5; 32];
+const WAY_TASK: u64 = 7;
+const OWN_WAY: &[u8] = b"way land t7";
+const OTHER_WAY: &[u8] = b"way land t9";
+const WAY_ADDRESSES: &[&[u8]] = &[OWN_WAY, OTHER_WAY];
 const TURN_START: [u8; 32] = [9; 32];
 const FOLDED: &[(w::CopySince, bool)] = &[(Base, false)];
 const HALF: &[(w::CopySince, bool)] = &[(Base, true), (Turn, true)];
@@ -78,10 +83,9 @@ impl Harness {
     fn went(&mut self, address: Address) {
         self.step(Event::Went { address });
         if let Some(chat) = self.root.chat() {
-            let handle = chat.document;
             let out = self.client(jig_client::Event::Watch {
-                handle,
-                subject: Watchable::Jig(c::Subject::Task { task: f::TASK }),
+                handle: chat.document,
+                subject: Watchable::Jig(c::Subject::Task { task: chat.task }),
             });
             self.told(out);
         }
@@ -105,7 +109,7 @@ impl Harness {
     }
 
     fn open_copy(&mut self) -> (Handle, Token) {
-        let watches = copy_watches(&self.out);
+        let watches = copy_watches(&self.out, self.chat().task);
         let [(handle, subject)] = watches.as_ref() else { panic!("one copy watch: {watches:?}") };
         self.out.clear();
         let out = self.client(jig_client::Event::Watch { handle: *handle, subject: subject.clone() });
@@ -125,6 +129,35 @@ impl Harness {
         let copy = record();
         h.deliver(watch, Some(&copy));
         (h, watch, copy)
+    }
+
+    fn with_way_views(launchpad: bool, addresses: &[&[u8]]) -> (Self, Token) {
+        let mut h = Self::new(launchpad, Address::Chat { task: WAY_TASK });
+        let (_, watch) = h.open_copy();
+        let mut task = f::task();
+        task.chip.task = WAY_TASK;
+        h.page(h.chat().document, Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))));
+        h.page(h.chat().activity, way_reply(addresses));
+        (h, watch)
+    }
+
+    fn view_reads(&mut self, want: &[&[u8]]) -> Box<[Handle]> {
+        let mut handles = List::uncapped();
+        let mut remaining = want.iter();
+        while let Some(request) = self.out.pop() {
+            if let Request::Client(jig_client::Event::Read { handle, read: Readable::Family { scope, record, .. } }) =
+                request
+                && let Some(w::Reading { read: w::Read::View(view) }) =
+                    wire::decode_reading(&record.bytes, &w::CEILINGS)
+            {
+                assert_eq!(scope, c::Scope::Project(PROJECT));
+                assert_eq!(Some(view.address.as_ref()), remaining.next().copied(), "view read addresses");
+                assert_eq!(view.project, PROJECT);
+                handles.push(handle).unwrap();
+            }
+        }
+        assert!(remaining.as_slice().is_empty(), "missing view reads: {remaining:?}");
+        handles.into_boxed()
     }
 
     fn with_base_answer() -> (Self, Token, w::CopyAnswer, w::CopyChangesShown) {
@@ -164,10 +197,10 @@ impl Harness {
 
     fn changes_answer(&mut self, handle: Handle, result: &w::CopyChangesShown) {
         let record = w::CopyChangesAnswer { result: result.clone() }.encode(&w::CEILINGS).unwrap();
-        self.changes_page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
+        self.page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
     }
 
-    fn changes_page(&mut self, handle: Handle, page: Readout) {
+    fn page(&mut self, handle: Handle, page: Readout) {
         self.step(Event::Told { told: Told::Page { handle, page } });
     }
 
@@ -234,7 +267,7 @@ fn family(bytes: Box<[u8]>) -> Family {
     Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
 }
 
-fn copy_watches(out: &Queue<Request>) -> Box<[(Handle, Watchable)]> {
+fn copy_watches(out: &Queue<Request>, task: u64) -> Box<[(Handle, Watchable)]> {
     let mut watches = List::uncapped();
     for request in out {
         if let Request::Client(jig_client::Event::Watch {
@@ -244,7 +277,7 @@ fn copy_watches(out: &Queue<Request>) -> Box<[(Handle, Watchable)]> {
             && let Some(w::Watching { watch: w::Watch::Copy(copy) }) =
                 wire::decode_watching(&record.bytes, &w::CEILINGS)
         {
-            assert_eq!(copy.task, f::TASK);
+            assert_eq!(copy.task, task);
             assert_eq!(record.family, wire::FORGE);
             assert_eq!(record.version, wire::CLIENT_VERSION);
             assert_eq!(*scope, c::Scope::Deployment);
@@ -282,6 +315,51 @@ fn record() -> w::CopyAnswer {
         attended: false,
         repair_holding: None,
     }
+}
+
+fn way_reply(addresses: &[&[u8]]) -> Readout {
+    let mut blocks = List::uncapped();
+    for address in addresses {
+        let bytes = skein_lib::bytes::concat(&[b"```view\n", address, b"\n```"]);
+        let len = u32::try_from(bytes.len()).unwrap();
+        blocks.push(c::Block::Text(c::Text::new(bytes, len).unwrap())).unwrap();
+    }
+    let turn = c::Turn {
+        messages: List::from_boxed(Box::new([c::Message { speaker: c::Speaker::Assistant, blocks }])),
+        used: c::Usage { input: 0, output: 0, cached: 0, cache_written: 0 },
+        spent: 0,
+        read_through: None,
+        llm: None,
+        cut: false,
+    };
+    let name = c::TurnName { attempt: f::ATTEMPT, number: f::FIRST.try_into().unwrap() };
+    let mut row = temper_fixtures::client_documents::turn(f::POSITION, Wall::EPOCH, name, c::TurnRead::Decoded(turn));
+    row.source.task = WAY_TASK;
+    row.decoded.as_mut().unwrap().task = WAY_TASK;
+    Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(c::ActivityPage {
+        rows: List::from_boxed(Box::new([row])),
+        before: None,
+        after: None,
+        cut: false,
+    }))))
+}
+
+fn way_view(line: &[u8]) -> w::View {
+    w::View::Way(w::WayView {
+        name: b"land".as_slice().into(),
+        line: line.into(),
+        path: w::BranchPath {
+            repository: None,
+            branch: b"main".as_slice().into(),
+            stops: List::uncapped(),
+            gathered: None,
+        },
+        current: false,
+    })
+}
+
+fn view_answer(view: w::View) -> Readout {
+    Readout::Family { family: wire::FORGE, record: Some(wire::view_answer(&w::ViewAnswer { view })) }
 }
 
 fn changes(from: [u8; 32], to: [u8; 32], nonempty: bool) -> w::CopyChangesShown {
@@ -323,6 +401,95 @@ fn offer(way: Option<&[u8]>) -> w::StandingOffer {
 
 fn exit(name: &[u8], kind: w::ExitKind, headline: &[u8]) -> w::ChatExit {
     w::ChatExit { name: name.into(), kind, headline: headline.into(), line: None, takes: List::with_capacity(0) }
+}
+
+const WAY_LINE: &[u8] = b"Land the copy";
+const SAVED_WAY_LINE: &[u8] = b"Land the reviewed copy";
+
+fn answered_way_views(launchpad: bool, addresses: &[&[u8]]) -> (Harness, Token) {
+    let (mut h, watch) = Harness::with_way_views(launchpad, addresses);
+    for handle in h.view_reads(addresses) {
+        h.page(handle, view_answer(way_view(WAY_LINE)));
+    }
+    (h, watch)
+}
+
+fn first_way_refresh() -> (Harness, Token, w::CopyAnswer, Handle) {
+    let (mut h, watch) = answered_way_views(false, WAY_ADDRESSES);
+    let copy = record();
+    h.deliver(watch, Some(&copy));
+    let [handle] = *h.view_reads(&[OWN_WAY]) else { panic!("one refresh") };
+    (h, watch, copy, handle)
+}
+
+#[test]
+fn both_ways_read_once_before_the_copy_watch_answers() {
+    let (mut h, _) = Harness::with_way_views(false, &[OWN_WAY, OTHER_WAY, OWN_WAY]);
+    h.view_reads(WAY_ADDRESSES);
+}
+
+#[test]
+fn each_new_copy_head_refreshes_only_the_own_way() {
+    for launchpad in [false, true] {
+        let (mut h, watch) = answered_way_views(launchpad, WAY_ADDRESSES);
+        let mut copy = record();
+        for (head, earlier, next) in [(copy.head, WAY_LINE, SAVED_WAY_LINE), (NEXT_HEAD, SAVED_WAY_LINE, WAY_LINE)] {
+            copy.head = head;
+            h.deliver(watch, Some(&copy));
+            let [refresh] = *h.view_reads(&[OWN_WAY]) else { panic!("one refresh") };
+            assert_eq!(h.chat().view(OWN_WAY), Some(&Shown::Drawn(Box::new(way_view(earlier)))));
+            h.page(refresh, view_answer(way_view(next)));
+            assert_eq!(h.chat().view(OWN_WAY), Some(&Shown::Drawn(Box::new(way_view(next)))));
+        }
+    }
+}
+
+#[test]
+fn same_head_with_changed_offer_does_not_refresh_views() {
+    let (mut h, watch, mut copy, handle) = first_way_refresh();
+    h.page(handle, view_answer(way_view(WAY_LINE)));
+    copy.offer = Some(offer(Some(b"land")));
+    h.deliver(watch, Some(&copy));
+    h.view_reads(&[]);
+}
+
+#[test]
+fn head_moves_coalesce_until_the_pending_view_read_answers() {
+    let (mut h, watch, mut copy, pending) = first_way_refresh();
+    for head in [NEXT_HEAD, LATER_HEAD] {
+        copy.head = head;
+        h.deliver(watch, Some(&copy));
+        h.fire(Time::ZERO);
+        h.view_reads(&[]);
+    }
+    h.page(pending, view_answer(way_view(WAY_LINE)));
+    h.fire(Time::ZERO);
+    let [follow_up] = *h.view_reads(&[OWN_WAY]) else { panic!("one follow-up") };
+    h.page(follow_up, view_answer(way_view(SAVED_WAY_LINE)));
+    h.fire(Time::ZERO);
+    h.view_reads(&[]);
+}
+
+#[test]
+fn next_head_retries_not_drawn_and_failed_way_reads() {
+    for page in [
+        view_answer(w::View::NotDrawn(w::NotDrawn { words: b".temper/land:1: missing a stop".as_slice().into() })),
+        Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
+    ] {
+        let (mut h, watch, mut copy, handle) = first_way_refresh();
+        h.page(handle, page);
+        copy.head = NEXT_HEAD;
+        h.deliver(watch, Some(&copy));
+        h.view_reads(&[OWN_WAY]);
+    }
+}
+
+#[test]
+fn only_the_exact_way_and_chat_number_match() {
+    let (mut h, watch) =
+        answered_way_views(false, &[b"path acme/shop", OWN_WAY, b"way land t70", OTHER_WAY, b"wayland t7"]);
+    h.deliver(watch, Some(&record()));
+    h.view_reads(&[OWN_WAY]);
 }
 
 #[test]
@@ -503,7 +670,7 @@ fn only_transient_ends_retry_and_keep_the_held_answer() {
     let mut pending = h.changes_reads(FOLDED)[0];
     // The conversation's reads double from one second up to thirty.
     for seconds in [1, 2, 4, 8, 16, 30, 30] {
-        h.changes_page(pending, Readout::Limit);
+        h.page(pending, Readout::Limit);
         assert_eq!(h.chat().copy_changes(Base), Some(&held));
         let due = h.now.saturating_add(Duration::from_secs(seconds));
         assert_eq!(h.chat().next_deadline(), Some(due));
@@ -512,7 +679,7 @@ fn only_transient_ends_retry_and_keep_the_held_answer() {
         h.fire(due);
         pending = h.changes_reads(FOLDED)[0];
     }
-    h.changes_page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Gone)));
+    h.page(pending, Readout::Jig(c::ReadResult::None(c::ReadNone::Gone)));
     assert_eq!(h.chat().next_deadline(), None);
     assert_eq!(h.chat().copy_changes(Base), Some(&held));
 }

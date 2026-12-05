@@ -9,10 +9,9 @@ use core::hash::Hasher;
 use skein_lib::{List, StateHasher};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
-    Address, Domain,
+    Domain,
     pages::{
-        Act,
-        chats::ASKING_TEMPLATE,
+        Act, home,
         project_ways::{self as ways, ProjectWays, Removal},
     },
 };
@@ -72,11 +71,7 @@ fn draw_catalogue(
     title: &[u8],
 ) {
     let editable = ways.can_edit(root.client());
-    let ask = editable
-        && match root.pages().me(root.client()) {
-            Some(me) => jig_client::shapes::template(me, project, ASKING_TEMPLATE).is_some(),
-            None => false,
-        };
+    let repository = home::chat_repository(root, project);
     let shown = rows(ways, panel);
     if !shown.is_empty() {
         let selected = ways.selected();
@@ -92,26 +87,32 @@ fn draw_catalogue(
         let mut earlier = false;
         for row in &shown {
             if selected == Some(row.name) {
-                pane(b, words, bindings, project, ways, row, &shown, editable, ask, earlier);
+                pane(b, words, bindings, project, ways, row, editable, repository.is_some(), earlier);
                 break;
             }
             earlier |= !row.removed;
         }
         b.close();
     }
-    b.open(Role::Slot);
-    b.style(look::CATALOGUE_NOTE);
-    crate::cards::text(b, Role::Heading { level: 3 }, &words.say(Word::CatalogueYourOwn, &[]));
-    text(b, Role::Paragraph, &words.say(Word::CatalogueDescribeLine, &[]), look::CATALOGUE_MUTED);
-    if ask {
-        super::settings::button_to(
+    if let Some((owner, name)) = repository {
+        b.open(Role::Slot);
+        b.style(look::CATALOGUE_NOTE);
+        crate::cards::text(b, Role::Heading { level: 3 }, &words.say(Word::CatalogueYourOwn, &[]));
+        text(
             b,
-            &words.say(Word::CatalogueDescribe, &[]),
-            bindings.insert(Act::Go { address: Address::Ask { project } }),
-            false,
+            Role::Paragraph,
+            &words.say(Word::CatalogueDescribeLine, &[Hole::Name(owner), Hole::Name(name)]),
+            look::CATALOGUE_MUTED,
         );
+        b.open(Role::Button);
+        b.style(look::SETTINGS_BTN);
+        b.style(look::SETTINGS_SMALL);
+        b.name(&words.say(Word::CatalogueDescribe, &[]));
+        let prompt = words.say(Word::CatalogueDescribePrompt, &[]);
+        b.bind(bindings.insert(Act::WaysEdit { project, act: ways::Act::Describe { words: prompt } }));
+        b.close();
+        b.close();
     }
-    b.close();
     gallery(b, words, bindings, project, ways, panel, editable);
 }
 
@@ -214,9 +215,8 @@ fn pane(
     project: u32,
     ways: &ProjectWays,
     row: &Row<'_>,
-    shown: &List<Row<'_>>,
     editable: bool,
-    ask: bool,
+    has_repository: bool,
     earlier: bool,
 ) {
     b.open(Role::Group);
@@ -232,25 +232,17 @@ fn pane(
     if editable {
         b.open(Role::Slot);
         b.style(look::CATALOGUE_ACTS);
-        row_acts(b, words, bindings, project, ways, row, ask, earlier);
+        row_acts(b, words, bindings, project, ways, row, has_repository, earlier);
         b.close();
     }
     b.close();
     if let Some(path) = row.path {
-        let mut paths = List::with_capacity(shown.len());
-        for other in shown {
-            if other.name != row.name
-                && let Some(path) = other.path
-            {
-                paths.push(path).expect("at most one path per shown way");
-            }
-        }
         b.open(Role::Slot);
         b.key(row_key(project, row.name, 107));
         if row.removed {
             b.style(look::CATALOGUE_REMOVED);
         }
-        crate::common::ways::rail(b, path, paths.as_slice(), words);
+        crate::common::ways::rail(b, path, words);
         b.close();
     }
     b.close();
@@ -276,7 +268,7 @@ fn row_acts(
     project: u32,
     ways: &ProjectWays,
     row: &Row<'_>,
-    ask: bool,
+    has_repository: bool,
     earlier: bool,
 ) {
     let name = row.name;
@@ -294,8 +286,8 @@ fn row_acts(
         }
         b.close();
     }
-    if ask {
-        let prompt = words.say(Word::CatalogueAsk, &[Hole::Name(name.into())]);
+    if has_repository {
+        let prompt = words.say(Word::CatalogueChangePrompt, &[Hole::Name(name.into())]);
         quiet(
             b,
             &words.say(Word::CatalogueChange, &[]),

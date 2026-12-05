@@ -5,7 +5,7 @@ use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
 use skein_lib::{Duration, Env, List, Queue, Secret, Set, Time, Token, Wall};
 use skein_ui::Patch;
-use skein_ui_screen::{Cell, Focus, Frame, Rgb, Size, Theme};
+use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
     self as root, Address, Event, Place,
@@ -186,7 +186,7 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
-    behind_keys: Option<(u32, bool)>,
+    behind_keys: Option<(u32, bool, Option<Anchor>)>,
     deleted: Box<[u8]>,
     frame: Frame,
     #[cfg(test)]
@@ -502,7 +502,6 @@ impl Host {
             duties.note = self.note;
         }
         self.lending(&mut duties);
-        self.tell_outcome();
         self.approval(&mut duties);
         self.attend(due);
         self.settle_report(&mut duties);
@@ -671,12 +670,13 @@ impl Host {
         self.patches.clear();
         let keys_are_shown = self.view.keys_shown();
         if keys_are_shown && !keys_were_shown {
-            self.behind_keys = Some((self.focus.scroll, self.focus.follow));
+            self.behind_keys = Some((self.focus.scroll, self.focus.follow, self.focus.anchor.take()));
             self.focus.scroll = 0;
             self.focus.follow = false;
-        } else if !keys_are_shown && let Some((scroll, follow)) = self.behind_keys.take() {
+        } else if !keys_are_shown && let Some((scroll, follow, anchor)) = self.behind_keys.take() {
             self.focus.scroll = scroll;
             self.focus.follow = follow;
+            self.focus.anchor = anchor;
         }
         #[cfg(test)]
         {
@@ -962,7 +962,9 @@ impl Host {
             tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { object } => {
                 self.clear_pick();
-                self.walk(Some(object));
+                self.tell(Told::Cleared);
+                self.tell(Told::Walk { first: object });
+                self.focus.active = None;
             }
             tui::Event::Walk { object, step } => {
                 match step {
@@ -1060,7 +1062,7 @@ impl Host {
                 self.tell(Told::Cleared);
                 self.quit(duties);
             }
-            tui::Event::Command { command: TuiCommand::New } => self.new_chat(None),
+            tui::Event::Command { command: TuiCommand::New } => self.new_chat(),
             tui::Event::Command { command } => {
                 let picked = self.state().picked();
                 self.act(Act::Terminal(terminal::Act::Run { command }));
@@ -1111,7 +1113,7 @@ impl Host {
                 } else if self.state().place().is_some() {
                     self.change_place(None);
                 } else if let Address::Chat { task } = *self.root.pages().address() {
-                    self.new_chat(Some(task));
+                    self.back_to_chats(task);
                 } else {
                     self.tell(Told::Cleared);
                 }
@@ -1159,20 +1161,14 @@ impl Host {
     }
 
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        if !matches!(command, tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close) {
+        if !matches!(command, tui::Own::Ask | tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
         }
         match command {
-            tui::Own::Ask | tui::Own::Tell => {
+            tui::Own::Ask => {
                 self.pressed(command.name());
                 self.change_place(Some(command));
             }
-            tui::Own::Brief => {
-                self.act(Act::Terminal(terminal::Act::Dismiss));
-                self.tell(Told::Cleared);
-                self.open_tab(tui::Tab::Brief, false);
-            }
-            tui::Own::Needs => self.walk(None),
             tui::Own::Talk => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
@@ -1228,15 +1224,6 @@ impl Host {
         }
     }
 
-    fn walk(&mut self, first: Option<jig_client::contract::ObjectKey>) {
-        if first.is_none() {
-            self.act(Act::Terminal(terminal::Act::Dismiss));
-        }
-        self.tell(Told::Cleared);
-        self.tell(Told::Walk { first });
-        self.focus.active = None;
-    }
-
     fn open(&mut self, address: Box<[u8]>, duties: &mut Duties) {
         self.opens.push(Opening::Page { address: address.clone() });
         duties.open = Some(address);
@@ -1271,17 +1258,38 @@ impl Host {
         }
     }
 
-    fn new_chat(&mut self, wanted: Option<u64>) {
-        self.pressed(TuiCommand::New.name());
+    fn new_chat(&mut self) {
+        let Some(project) = self.root.pages().project() else { return };
+        let home = Address::Home { project };
+        if self.root.pages().chat().is_some() {
+            self.pressed(TuiCommand::New.name());
+            self.went(home);
+            self.clear_pick();
+            return;
+        }
+        // Sent whole on the launchpad: clear both the place's and Home's words.
+        if self.root.pages().address() != &home {
+            self.composer_words(Box::default());
+            self.went(home);
+        } else if self.state().place().is_some() {
+            self.composer_words(Box::default());
+            self.change_place(None);
+        }
+        self.composer_words(Box::default());
+        self.tell(Told::Cleared);
+        self.tell(Told::Aside { object: None });
+        self.tell(Told::WantChat { task: None });
+        self.open_tab(tui::Tab::Chats, false);
+        self.tell(Told::FocusBox);
+        self.notice(tui::Notice::NewChat);
+    }
+
+    fn back_to_chats(&mut self, task: u64) {
         if let Some(project) = self.root.pages().project() {
             self.went(Address::Home { project });
             self.clear_pick();
-            if wanted.is_some() {
-                self.open_tab(tui::Tab::Chats, false);
-                self.tell(Told::WantChat { task: wanted });
-            }
-        } else {
-            self.tell(Told::Cleared);
+            self.open_tab(tui::Tab::Chats, false);
+            self.tell(Told::WantChat { task: Some(task) });
         }
     }
 
@@ -1327,7 +1335,6 @@ impl Host {
             | Address::Ask { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. }
-            | Address::Work { .. }
             | Address::Members
             | Address::Remembered
             | Address::Told
@@ -1393,54 +1400,6 @@ impl Host {
         self.enter_box(left);
     }
 
-    fn tell_outcome(&mut self) {
-        use root::pages::tell::State;
-        let Some(tell) = self.root.pages().tell() else { return };
-        if tell.serial <= self.state().tell_serial() {
-            return;
-        }
-        let serial = tell.serial;
-        let refusal = match &tell.state {
-            State::Sending => return,
-            State::Filed { number } => {
-                let number = *number;
-                let project = self
-                    .root
-                    .pages()
-                    .me(self.root.client())
-                    .and_then(|me| me.projects.iter().find(|row| row.project == tell.project))
-                    .map(|row| row.name.bytes().into())
-                    .unwrap_or_default();
-                if self.state().place() == Some(tui::Own::Tell) {
-                    self.composer_words(Box::default());
-                    self.change_place(None);
-                }
-                self.notice(tui::Notice::Filed { number, project });
-                None
-            }
-            State::Refused(reason) => Some(shared::finding_refusal(self.view.words().view(), reason)),
-            State::Lost => Some(self.view.words().tell_lost()),
-            State::Long { over } => Some(self.view.words().tell_long(*over)),
-        };
-        let state = self.state.as_mut().expect("started TUI");
-        let draft = state.take_tell_words();
-        if refusal.is_some() {
-            if let Some(tui::Draft { words, pastes }) = draft {
-                *state.pastes_mut() = pastes;
-                self.composer_words(words);
-            } else {
-                let tell = self.root.pages().tell().expect("outcome kept");
-                let words = if self.state().place() == Some(tui::Own::Tell) {
-                    tell.words.clone()
-                } else {
-                    skein_lib::bytes::concat(&[tui::Own::Tell.name(), b" ", &tell.words])
-                };
-                self.composer_words(words);
-            }
-        }
-        self.tell(Told::Tell { serial, refusal });
-    }
-
     fn send(&mut self, duties: &mut Duties) {
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
@@ -1459,7 +1418,6 @@ impl Host {
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "composer sends route terminal commands and their screen context")]
     fn send_words(&mut self, value: Box<[u8]>, duties: &mut Duties) {
         if value.as_ref() == tui::EXIT && self.root.pages().chat().is_some_and(|chat| chat.talk().is_some()) {
             self.composer_words(Box::default());
@@ -1479,63 +1437,36 @@ impl Host {
             }
             return;
         }
-        if let Some(command) = self.bare_own(&value) {
-            if value.as_ref() != self.words() {
-                self.composer_words(Box::default());
-            }
-            self.own(command, duties);
-            return;
-        }
-        if let Some(command) = self.state().place()
-            && !value.starts_with(b"/")
-        {
-            if core::str::from_utf8(&value).is_ok_and(|words| words.chars().all(char::is_whitespace)) {
-                return;
-            }
-            self.tell(Told::Send);
-            let words = skein_lib::bytes::concat(&[command.name(), b" ", &value]);
-            if command == tui::Own::Tell {
-                self.tell_words(&words);
-            } else {
-                self.launchpad_words(&words);
-            }
+        let on_launchpad = self.root.pages().chat().is_none() && self.root.pages().project().is_some();
+        if on_launchpad && core::str::from_utf8(&value).is_ok_and(|words| words.trim_end() == "/new") {
+            self.new_chat();
             return;
         }
         self.tell(Told::NotOpened { address: None });
         self.tell(Told::Send);
-        if self.tell_words(&value) {
+        if let Some(event) = tui::command_for_input(&self.root, self.state(), self.view.words(), &value) {
+            if value.as_ref() != self.words() {
+                self.composer_words(Box::default());
+            }
+            self.event(event, duties);
+            return;
+        }
+        if self.state().place().is_some() && !value.starts_with(b"/") {
+            if core::str::from_utf8(&value).is_ok_and(|words| words.trim().is_empty()) {
+                return;
+            }
+            let words = skein_lib::bytes::concat(&[tui::Own::Ask.name(), b" ", &value]);
+            self.launchpad_words(&words);
+            return;
+        }
+        if on_launchpad && self.launchpad_words(&value) {
             return;
         }
         let words = value.as_ref();
-        let command_words = words.starts_with(b"/")
-            && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace));
-        if self.root.pages().chat().is_none() && self.root.pages().project().is_some() && self.launchpad_words(&value) {
-            return;
-        }
-        if command_words {
-            let own = tui::offered_own(&self.root, self.state())
-                .iter()
-                .find(|command| command.name().starts_with(words))
-                .copied();
-            let root = if words == tui::EXIT {
-                Some(TuiCommand::Exit)
-            } else {
-                tui::offered(&self.root, self.view.words())
-                    .iter()
-                    .find(|command| tui::command_name(**command).starts_with(words))
-                    .copied()
-            };
-            if let Some(command @ (tui::Own::Talk | tui::Own::Ask)) = own {
-                self.event(tui::Event::Own { command }, duties);
-            } else if let Some(command) = root {
-                self.event(tui::Event::Command { command }, duties);
-            } else if let Some(command) = own {
-                self.event(tui::Event::Own { command }, duties);
-            } else if self.state().front() && tui::LOG_COMMAND.starts_with(words) {
-                self.event(tui::Event::Log, duties);
-            } else {
-                self.unknown(words);
-            }
+        if words.starts_with(b"/")
+            && core::str::from_utf8(words).is_ok_and(|words| !words.chars().any(char::is_whitespace))
+        {
+            self.unknown(words);
             return;
         }
         if let Some(object) = self.state().aside().filter(|_| self.state().walk().is_some()) {
@@ -1606,54 +1537,6 @@ impl Host {
         if !self.words().is_empty() {
             self.composer_words(shown);
         }
-    }
-
-    fn tell_words(&mut self, value: &[u8]) -> bool {
-        let project = self
-            .root
-            .pages()
-            .chat()
-            .and_then(|chat| chat.task(self.root.client()))
-            .map(|task| task.project)
-            .or(self.root.pages().project());
-        if let Some(project) = project
-            && let Some(words) = value.strip_prefix(b"/tell ").filter(|words| !words.is_empty())
-        {
-            let words = words.into();
-            let title = self
-                .root
-                .pages()
-                .chat()
-                .and_then(|chat| chat.task(self.root.client()))
-                .map(|task| task.chip.title.bytes().into());
-            let about = Some(root::pages::tell::About { address: self.root.pages().address().clone(), title });
-            let prior = self.root.pages().tell().map(|tell| tell.serial);
-            self.act(Act::Tell { project, words, about });
-            let serial = self.root.pages().tell().map(|tell| tell.serial);
-            if !self.state().pastes().is_empty() && serial != prior {
-                let words = self.words().into();
-                self.state.as_mut().expect("started TUI").keep_tell_words(words);
-            }
-            self.composer_words(Box::default());
-            self.tell(Told::Cleared);
-            return true;
-        }
-        false
-    }
-
-    fn bare_own(&self, words: &[u8]) -> Option<tui::Own> {
-        tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Ask | tui::Own::Project | tui::Own::Tell | tui::Own::Rename | tui::Own::Close => words
-                .strip_prefix(command.name())
-                .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
-            tui::Own::Brief
-            | tui::Own::Needs
-            | tui::Own::Waiting
-            | tui::Own::Talk
-            | tui::Own::Theme
-            | tui::Own::Open
-            | tui::Own::Web => false,
-        })
     }
 
     fn launchpad_words(&mut self, words: &[u8]) -> bool {
@@ -2000,8 +1883,7 @@ impl Host {
                 self.went(address);
                 return;
             }
-            Address::Work { project, .. }
-            | Address::Goals { project, .. }
+            Address::Goals { project, .. }
             | Address::Waits { project, .. }
             | Address::Tasks { project, .. }
             | Address::Changes { project }
@@ -2325,7 +2207,9 @@ impl Host {
         self.laid_for.clear();
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            let conversation = self.root.pages().chat().map(|chat| chat.document);
+            // The head and box can stand before the transcript has an end to follow.
+            let conversation =
+                self.root.pages().chat().and_then(|chat| (!chat.opening_history()).then_some(chat.document));
             let changed = conversation != self.conversation;
             if changed {
                 // End requests count from zero in each conversation.
@@ -2336,6 +2220,7 @@ impl Host {
                 self.focus.follow = conversation.is_some() && !draft;
                 if changed || draft {
                     self.focus.scroll = 0;
+                    self.focus.anchor = None;
                 }
                 self.draft_shown = draft;
             }

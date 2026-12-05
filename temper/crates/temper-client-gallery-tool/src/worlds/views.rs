@@ -21,6 +21,7 @@ pub(super) fn activity(name: &str) -> c::ActivityPage {
             "The proposal changes who decides a change may land.\n\n```view\nproposal t10/1\n```\n\nYou can compare the two paths."
         }
         "chat-view-charter" => "The coding agent works within its charter.\n\n```view\ncharter 1\n```",
+        "chat-view-way" => "Here is how the `land` way would run in this copy.\n\n```view\nway land t10\n```",
         _ => panic!("a named view sample"),
     };
     let mut rows = List::with_capacity(1);
@@ -32,6 +33,12 @@ pub(super) fn answer(root: &mut Domain, read: Token, address: &[u8], out: &mut Q
     let view = match address {
         b"proposal t10/1" => w::View::Proposal(w::ProposalView { before: path(false), after: path(true) }),
         b"charter 1" => w::View::Charter(w::CharterView { charter: 1, card: card() }),
+        b"way land t10" => w::View::Way(w::WayView {
+            name: b"land".as_slice().into(),
+            line: b"A person approves the change before it reaches main.".as_slice().into(),
+            path: super::ways::land_path(),
+            current: false,
+        }),
         _ => panic!("the reply's view address"),
     };
     let value = w::ViewAnswer { view };

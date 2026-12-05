@@ -238,6 +238,9 @@
   fails it. `system/task_notification` is read for a background
   command's end (1.12), and is no turn either; one that does not read,
   or names no command the run knows, is a notice.
+  A notice before the first init, fresh or resumed, is skipped
+  without moving the startup deadline. No assistant, result, tool or
+  other state-changing record is admitted before a valid init.
 - **An unknown top-level `type`** in a well-formed record is also a
   notice, skipped without changing conversation state. It does not end
   a turn, discard an outstanding call or result, or advance a completion.
@@ -355,13 +358,18 @@
   not list the agent's MCP server connected with its tools, fails the
   run *untooled*: `llm::Failure::Untooled`, never retried in the
   session, which the run answers as its own fault `Untooled`, naming the
-  program, with the detail `smith: the program started without smith's
-  tools` (../domain/run.md, section 9), and no notice. It is told apart from
-  every other program failure because it says nothing of the run: the
-  program on that host came up without what the agent gave it, and its
-  host may run the task elsewhere (jig's `domain/hosts/hub.md`, 3). An
-  init that lists a built-in not granted, or lacks one, or a summary
-  program's that offers tools, stays the program's failure, as above.
+  program, with no notice (../domain/run.md, section 9). The operator
+  detail says the program started without smith's tools and distinguishes
+  a missing server, a server not connected, an unexpected server set,
+  missing tools and unexpected or repeated MCP tool names. It includes
+  no names, statuses or other values supplied by the program. This
+  fault says nothing of the run: the program on that host came up
+  without what the agent gave it, and its host may run the task
+  elsewhere (jig's `domain/hosts/hub.md`, 3). A malformed startup
+  record, an init that lists a built-in not granted or lacks one, and a
+  summary program's init that offers tools stay program failures, as
+  above. For a built-in tool, the detail can name a tool in the agent's
+  own policy, not an unknown name from the program.
 - **A program that exits** before its `result`, or whose stream does not
   decode, fails the run the same way, with its exit and its standard
   error's tail.

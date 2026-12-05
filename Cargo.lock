@@ -6819,7 +6819,12 @@ dependencies = [
  "skein-ui-text",
  "temper-client-domain",
  "temper-client-protocol-wire",
+ "temper-engine-domain-forge-change",
+ "temper-engine-domain-translate",
+ "temper-engine-domain-ways",
+ "temper-engine-service-vocabulary",
  "temper-fixtures",
+ "temper-protocol-ways",
  "temper-test-env",
 ]
 

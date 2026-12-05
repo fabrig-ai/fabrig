@@ -7,6 +7,17 @@ use skein_lib::Writer;
 
 /// Replace the range's lines, checking the resulting length before allocating.
 pub fn splice(old: &[u8], range: LineRange, text: &[u8], bound: u32) -> Result<Box<[u8]>, Refusal> {
+    splice_with_first_line(old, range, text, None, bound)
+}
+
+/// The range refers to stored lines, even when line 1 will be set afterward.
+pub(crate) fn splice_with_first_line(
+    old: &[u8],
+    range: LineRange,
+    text: &[u8],
+    first_line: Option<&[u8]>,
+    bound: u32,
+) -> Result<Box<[u8]>, Refusal> {
     let before_lines = u64::from(range.first).saturating_sub(1);
     let after_lines = before_lines.saturating_add(u64::from(range.remove));
     let mut lines = 0_u32;
@@ -37,27 +48,35 @@ pub fn splice(old: &[u8], range: LineRange, text: &[u8], bound: u32) -> Result<B
     let join_before =
         !range.join && !before.is_empty() && !before.ends_with(b"\n") && (!text.is_empty() || !after.is_empty());
     let join_after = !text.is_empty() && !text.ends_with(b"\n") && !after.is_empty();
-    let size = before
-        .len()
-        .saturating_add(text.len())
-        .saturating_add(after.len())
-        .saturating_add(usize::from(join_before))
-        .saturating_add(usize::from(join_after));
-    let bytes = u32::try_from(size).unwrap_or(u32::MAX);
+    let mut parts = [before, separator(join_before), text, separator(join_after), after];
+    if first_line.is_some() {
+        // Discard the first logical line without allocating an intermediate body.
+        for part in &mut parts {
+            if let Some(at) = skein_lib::bytes::find(part, b"\n") {
+                *part = part.get(at..).expect("delimiter inside a part");
+                break;
+            }
+            *part = b"";
+        }
+    }
+    let first_line = first_line.unwrap_or(b"");
+    let mut size = first_line.len();
+    for part in parts {
+        size = size.saturating_add(part.len());
+    }
     if size > usize::try_from(bound).expect("body bound fits usize") {
-        return Err(Refusal::PastBound { bytes, bound });
+        return Err(Refusal::PastBound { bytes: u32::try_from(size).unwrap_or(u32::MAX), bound });
     }
     let mut writer = Writer::new(size);
-    writer.put(before).expect("measured prefix");
-    if join_before {
-        writer.put(b"\n").expect("measured separator");
+    writer.put(first_line).expect("measured first line");
+    for part in parts {
+        writer.put(part).expect("measured part");
     }
-    writer.put(text).expect("measured replacement");
-    if join_after {
-        writer.put(b"\n").expect("measured separator");
-    }
-    writer.put(after).expect("measured suffix");
     Ok(writer.finish())
+}
+
+fn separator(needed: bool) -> &'static [u8] {
+    if needed { b"\n" } else { b"" }
 }
 
 /// The new body's lines and the span left after common end lines are trimmed.

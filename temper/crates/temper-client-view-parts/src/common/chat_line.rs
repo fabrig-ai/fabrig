@@ -18,6 +18,7 @@ struct Call<'a> {
     failed: bool,
     outcome: Option<&'a c::Text>,
     summary: Option<&'a c::Text>,
+    body: Option<Box<[u8]>>,
 }
 impl<'a> Call<'a> {
     fn current(call: &'a c::CurrentCall) -> Self {
@@ -29,6 +30,7 @@ impl<'a> Call<'a> {
             failed: false,
             outcome: None,
             summary: None,
+            body: None,
         }
     }
     fn outcome(&self) -> Option<&[u8]> {
@@ -40,9 +42,14 @@ impl<'a> Call<'a> {
     fn whole(&self, words: &Words) -> RunCall {
         let under_way = self.number.is_none();
         let (tool, argument) = row_words(self.tool, &self.touched, words);
-        let result = match self.summary.or(self.outcome) {
-            Some(result) => Some(whole_result(self.tool, result.bytes()).into()),
+        let outcome = match self.summary.or(self.outcome) {
+            Some(result) => Some(whole_result(self.tool, result.bytes())),
             None => None,
+        };
+        let result = match (outcome, self.body.as_deref()) {
+            (Some(outcome), Some(body)) => Some(joined(&[outcome, b"\n", body])),
+            (Some(text), None) | (None, Some(text)) => Some(text.into()),
+            (None, None) => None,
         };
         RunCall { tool, argument, result, failed: self.failed, under_way }
     }
@@ -66,6 +73,10 @@ impl<'a> Run<'a> {
     }
     /// Adds an ended call at its activity time (temper/docs/design/client/pages/README.md, its calls).
     pub fn call(&mut self, call: &'a c::Call, at: Wall, since: Option<Wall>) {
+        self.call_with_body(call, at, since, None);
+    }
+    /// Adds an ended call with an optional input body to display after its expanded result.
+    pub fn call_with_body(&mut self, call: &'a c::Call, at: Wall, since: Option<Wall>, body: Option<Box<[u8]>>) {
         self.first.get_or_insert(since.unwrap_or(at));
         self.last = Some(at);
         let tool = call.tool.bytes();
@@ -77,6 +88,7 @@ impl<'a> Run<'a> {
                 failed: call.failed,
                 outcome: call.outcome.as_ref(),
                 summary: None,
+                body,
             })
             .expect("window bounds run calls");
     }

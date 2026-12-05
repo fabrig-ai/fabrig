@@ -281,6 +281,35 @@ fn chat_prompts_pin_above_the_conversation() {
     }));
 }
 
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the way reply's frame is a fixed test input")]
+fn a_way_in_a_chat_reply_is_its_golden() {
+    use super::{fixtures::conversation as chat, printed};
+    use jig_client::contract::Block;
+    use skein_lib::Queue;
+    use temper_client_domain::pages::chat::Shown;
+
+    let root = chat::root(&chat::Input {
+        rows: Box::new([chat::turn(&[Block::Text(chat::text(printed::WAY_REPLY))])]),
+        shown: Some(Shown::Drawn(Box::new(printed::way(printed::checked_stops(), false)))),
+        view_address: printed::WAY_ADDRESS,
+        ..chat::Input::empty()
+    });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: FULL.columns });
+    let mut view = super::chat::view();
+    crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    check(&[Golden {
+        name: "chat-view-way-80x24-dark",
+        tree: view.tree(),
+        scheme: Scheme::Dark,
+        background: Some(theme::palette(Scheme::Dark)[0].1),
+        size: FULL,
+        focus: Focus::default(),
+        want: include_bytes!("golden/chat-view-way-80x24-dark.txt"),
+    }]);
+}
+
 #[derive(Debug)]
 pub(crate) struct Golden<'a> {
     pub name: &'a str,

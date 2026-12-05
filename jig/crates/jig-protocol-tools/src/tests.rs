@@ -929,6 +929,7 @@ fn a_note_without_first_decodes_as_today() {
 fn each_note_refusal_says_what_to_do_next() {
     use jig_domain_notes::Refusal;
     for (why, words) in [
+        (Refusal::Headline, b"Note refused: write the note again; for your own Now only, give headline as one line of at most 80 characters, with at least one non-space character; omit headline for other notes".as_slice()),
         (Refusal::Moved { revision: 7 }, b"Note refused: revision moved, now 7".as_slice()),
         (Refusal::PastEnd { lines: 64 }, b"Note refused: range past the end, 64 lines"),
         (Refusal::PastBound { bytes: 70000, bound: 65536 }, b"Note refused: body past its bound, 70000 bytes of 65536"),

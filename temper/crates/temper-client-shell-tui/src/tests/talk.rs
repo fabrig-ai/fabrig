@@ -23,12 +23,12 @@ fn role_chip() -> w::Chip {
     records::chip_from_rows(&rows)
 }
 pub(super) fn roles_host() -> Host {
-    let (mut host, _) = roles_fixture();
+    let (mut host, _) = roles_fixture(launchpad_me(true));
     finish_launchpad_wait(&mut host);
     host
 }
-fn roles_fixture() -> (Host, Duties) {
-    let (mut host, _, mut duties) = signed_host(true);
+fn roles_fixture(me: w::Me) -> (Host, Duties) {
+    let (mut host, _, mut duties) = signed_host_with(me, None, false, Wall::EPOCH, None);
     let mut watched = None;
     for _ in 0..host.env.limits.client.domain.watches {
         for open in all_openings(&duties) {
@@ -94,7 +94,16 @@ fn parked_run(attempt: u64, spent: u64) -> w::Activity {
 
 #[expect(clippy::fn_params_excessive_bools, reason = "fixture flags independently supply talk facts")]
 fn talk_setup(open: bool, cost: bool, choices: bool, proposed: bool) -> (Host, Duties) {
-    let (mut host, mut history) = roles_fixture();
+    talk_setup_with(launchpad_me(true), open, cost, choices, proposed)
+}
+pub(super) fn talk_host_with_words(words_bytes: u32) -> Host {
+    let mut me = launchpad_me(true);
+    me.words_bytes = words_bytes;
+    talk_setup_with(me, true, false, false, false).0
+}
+#[expect(clippy::fn_params_excessive_bools, reason = "fixture flags independently supply talk facts")]
+fn talk_setup_with(me: w::Me, open: bool, cost: bool, choices: bool, proposed: bool) -> (Host, Duties) {
+    let (mut host, mut history) = roles_fixture(me);
     typed(&mut host, b"/talk");
     give(&mut host, Event::Send);
     assert!(host.state().talk_list());
@@ -242,8 +251,8 @@ fn a_talk_restores_unsent_words_when_chosen_again() {
 #[test]
 fn leaving_a_talk_notices_its_minutes_and_known_cost_then_goes_home() {
     for (open, cost, exit, notice) in [
-        (true, true, false, Some("Left Porter after 9 min · 42. It writes its Now.")),
-        (true, false, true, Some("Left Porter after 9 min. It writes its Now.")),
+        (true, true, false, Some("Left Porter after 9 min · 42. It updates its status.")),
+        (true, false, true, Some("Left Porter after 9 min. It updates its status.")),
         (false, false, false, None),
     ] {
         let mut host = talk_host(open, cost);
@@ -297,15 +306,10 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 }
 
 #[test]
-fn a_talk_keeps_tell_open_and_quit_but_exit_leaves() {
+fn a_talk_opens_on_the_web_and_quit_closes() {
     let mut host = talk_host(true, true);
     give(&mut host, Event::Own { command: Own::Open });
     assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
-    typed(&mut host, b"/tell The export button is grey");
-    give(&mut host, Event::Send);
-    let tell = host.root.pages().tell().unwrap();
-    assert_eq!(tell.project, 3);
-    assert_eq!(tell.words.as_ref(), b"The export button is grey");
     typed(&mut host, b"/quit");
     assert!(give(&mut host, Event::Send).close);
 }
@@ -346,50 +350,4 @@ fn a_roles_choices_send_talk_words_and_accept_confirms_the_proposal_in_place() {
     assert!(host.state().proposal_aside(&object));
     typed(&mut host, b"");
     assert!(!text(&mut host).contains("1. Accept it"));
-}
-
-#[test]
-fn telling_on_a_roles_talk_files_in_its_area() {
-    use temper_client_protocol_wire::{self as wire, v1 as f};
-    let (mut host, duties) = talk_setup(true, false, false, false);
-    let watched = all_openings(&duties)
-        .into_iter()
-        .find_map(|open| {
-            if open.subject.owner == w::Owner::Jig {
-                return None;
-            }
-            let envelope =
-                w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(open.subject.record.as_ref())).unwrap();
-            let reading = wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).unwrap();
-            matches!(&reading.watch, f::Watch::Findings(subject) if subject.project == 3).then_some(open.watch)
-        })
-        .expect("the talk's project reads findings");
-    let task = f::Holder::Task(f::HolderTask { number: ROLE });
-    let document = f::Findings {
-        project: 3,
-        rows: List::with_capacity(0),
-        areas: List::from_boxed(Box::new([f::AreaRow {
-            name: b"ports".as_slice().into(),
-            words: b"Porting".as_slice().into(),
-            owner: Some(f::AreaOwner::Task(f::AreaTask { number: ROLE })),
-            holder: Some(task.clone()),
-        }])),
-        triager: None,
-        holder: task,
-        cut: false,
-        areas_from: None,
-    };
-    let document = w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: wire::findings(&document),
-    };
-    let event = w::StreamEvent::Delivery(w::Delivery { watch: watched, document, digest: [0; 32] });
-    let duties = host.report(Report::Heard(jig_client::Event::Streamed {
-        message: jig_client::Streamed::Record(stream_bytes(&event)),
-    }));
-    admit(&mut host, duties);
-    let (_, file) = super::tell::send(&mut host, b"/tell The port is stuck").expect("one filing");
-    assert_eq!(file.area.as_deref(), Some(b"ports".as_slice()));
-    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /Project/talk/7 (Porter)");
 }

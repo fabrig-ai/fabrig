@@ -22,11 +22,10 @@ fn the_document_names_the_files_its_caller_reads() {
 
 #[test]
 fn both_jig_profiles_have_usable_store_edges() {
-    // The settings value prices two sets of templates without work admission payloads.
-    // The shipped store envelopes still have room for every derived row.
+    // Each profile’s store envelope has room for every derived row.
     for (label, name, value, commit, ops) in [
         ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_720_900, 398_741_298, 62_407),
-        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 101_292_247, 2_023_829_874, 455_023),
+        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_116_311, 2_023_829_874, 455_023),
     ] {
         let limits = name;
         let sizes = jig_protocol_store::sizes::check_commits(
