@@ -185,7 +185,7 @@ pub mod runs;
 mod views;
 pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
-pub use domain::temper_dir::{project_charters, revision_files};
+pub use domain::temper_dir::{judge_tree, project_charters, revision_files};
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
 pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, WakeRoom};

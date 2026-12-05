@@ -7,8 +7,7 @@ use temper_engine_domain_forge_change as change;
 use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
 mod path_bound;
-pub(crate) use path_bound::judge as judge_tree;
-pub use path_bound::{project_charters, revision_files};
+pub use path_bound::{judge_tree, project_charters, revision_files};
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{

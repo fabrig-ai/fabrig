@@ -8,6 +8,8 @@ use temper_engine_domain_translate::project_ways::{self, not_drawn};
 use temper_engine_domain_ways as ways;
 mod address;
 pub mod batch;
+mod composition;
+pub mod copy;
 pub use address::{Address, parse};
 #[derive(Hash, Debug)]
 pub struct Flight {

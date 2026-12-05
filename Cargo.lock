@@ -7413,6 +7413,7 @@ dependencies = [
  "temper-engine-domain-translate",
  "temper-engine-domain-ways",
  "temper-engine-step-kit",
+ "temper-limits-fixtures",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
 ]
