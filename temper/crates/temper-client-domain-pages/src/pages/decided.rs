@@ -11,6 +11,7 @@ use temper_client_protocol_wire::v1 as w;
 pub const DECIDED_PROJECTS: usize = 4;
 pub const DECIDED_SHOWN: usize = 7;
 pub(super) const DAY: u64 = 86_400_000_000_000;
+pub(super) const WITH_LAUNCHPAD: u32 = 5; // Four foreground projects and one kept launchpad.
 
 pub(super) fn showing_until(at: u64, wall: Wall) -> Option<Wall> {
     if wall.as_nanos().saturating_sub(at) < DAY { Some(Wall::from_nanos(at.saturating_add(DAY))) } else { None }
@@ -66,14 +67,12 @@ struct Watched {
 #[derive(Debug)]
 pub(super) struct Store {
     projects: List<Watched>,
+    background: Option<u32>,
     more: bool,
 }
 impl Store {
     pub(super) fn new() -> Self {
-        Self {
-            projects: List::with_capacity(u32::try_from(DECIDED_PROJECTS).expect("decision bound fits")),
-            more: false,
-        }
+        Self { projects: List::with_capacity(WITH_LAUNCHPAD), background: None, more: false }
     }
     pub(super) fn told(
         &mut self,
@@ -153,7 +152,8 @@ impl Pages {
     pub fn decided_too_large(&self, project: Option<u32>) -> Box<[jig_client::TooLarge]> {
         let mut refusals = List::with_capacity(self.decided.projects.len());
         for held in &self.decided.projects {
-            if (project.is_none() || project == Some(held.project))
+            if self.decided.background != Some(held.project)
+                && (project.is_none() || project == Some(held.project))
                 && let Some(refused) = held.too_large
             {
                 refusals.push(refused).expect("one refusal per watched project");
@@ -174,7 +174,7 @@ impl Pages {
             {
                 continue;
             }
-            if held.too_large.is_some() {
+            if self.decided.background == Some(held.project) || held.too_large.is_some() {
                 continue;
             }
             let Some(document) = &held.document else { continue };
@@ -200,7 +200,7 @@ impl Pages {
                 {
                     continue;
                 }
-                if held.too_large.is_some() {
+                if self.decided.background == Some(held.project) || held.too_large.is_some() {
                     continue;
                 }
                 let Some(document) = &held.document else { continue };
@@ -265,6 +265,9 @@ impl Pages {
     /// A project's document, for a need's reason (`needs-why`).
     #[must_use]
     pub fn decisions(&self, project: u32) -> Document<'_> {
+        if self.decided.background == Some(project) {
+            return Document::Unwatched;
+        }
         for held in &self.decided.projects {
             if held.project != project {
                 continue;
@@ -283,8 +286,8 @@ impl Pages {
 }
 pub(super) fn wanted(root: &dyn Root) -> List<u32> {
     let pages = root.pages();
-    let mut wanted = List::with_capacity(u32::try_from(DECIDED_PROJECTS).expect("decision bound fits"));
-    if !pages.watching {
+    let mut wanted = List::with_capacity(WITH_LAUNCHPAD);
+    if !pages.watching || (pages.launchpad && super::launchpad::start_address(&pages.address)) {
         return wanted;
     }
     match pages.address {
@@ -354,27 +357,35 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
     }
     wanted
 }
-/// Keep the watches for projects on the open page.
+/// The foreground's bound does not count the one kept launchpad.
+pub(super) fn keep_launchpad(wanted: &mut List<u32>, pages: &Pages) -> Option<u32> {
+    if let Some(project) = pages.kept_project()
+        && !wanted.as_slice().contains(&project)
+    {
+        wanted.push(project).expect("one kept launchpad");
+        Some(project)
+    } else {
+        None
+    }
+}
+
+/// Keep the watches for projects on the open page and on the kept launchpad.
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
-    let wanted = wanted(&*root);
+    let mut wanted = wanted(&*root);
     let more = match root.pages().me(root.client()) {
         Some(me) => me.projects.len() > wanted.len(),
         None => false,
     };
+    let background = keep_launchpad(&mut wanted, root.pages());
     let pages = root.pages_mut();
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
     }
     let mut requests = Queue::uncapped();
-    let mut kept = List::with_capacity(u32::try_from(DECIDED_PROJECTS).expect("decision bound fits"));
-    for held in core::mem::replace(
-        &mut pages.decided.projects,
-        List::with_capacity(u32::try_from(DECIDED_PROJECTS).expect("decision bound fits")),
-    )
-    .into_boxed()
-    {
+    let mut kept = List::with_capacity(WITH_LAUNCHPAD);
+    for held in core::mem::replace(&mut pages.decided.projects, List::with_capacity(WITH_LAUNCHPAD)).into_boxed() {
         if wanted.as_slice().contains(&held.project) {
-            kept.push(held).expect("four projects");
+            kept.push(held).expect("page projects and launchpad fit");
         } else if let Some(handle) = held.handle {
             requests.push(jig_client::Event::Unwatch { handle });
         }
@@ -395,9 +406,11 @@ pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
         } else {
             None
         };
-        kept.push(Watched { project, handle, document: None, too_large: None }).expect("four projects");
+        kept.push(Watched { project, handle, document: None, too_large: None })
+            .expect("page projects and launchpad fit");
     }
     pages.decided.projects = kept;
+    pages.decided.background = background;
     pages.decided.more = more;
     if let Some(inbox) = &mut pages.inbox {
         inbox.next = pages.next;

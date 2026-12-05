@@ -12,7 +12,9 @@ fn offer_goals(fixture: &mut Across) {
         goal.number = shapes::GOAL;
         goal.label = GOAL_LABEL;
         let chat = project.templates.as_slice().first().expect("chat template").clone();
-        project.templates = List::from_boxed(Box::new([chat, goal]));
+        let mut ask = chat.clone();
+        ask.number = pages::chats::ASKING_TEMPLATE;
+        project.templates = List::from_boxed(Box::new([chat, goal, ask]));
     }
     fixture.frame_me(me);
 }
@@ -140,7 +142,7 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
 }
 
 #[test]
-fn left_off_delivers_independently_and_reopens_only_project_reads() {
+fn left_off_stays_live_and_separate_from_the_chat() {
     let mut fixture = Across::new(&[FIRST, SECOND, THIRD], Address::Accounts);
     offer_goals(&mut fixture);
     fixture.event(Event::Launchpad);
@@ -150,40 +152,121 @@ fn left_off_delivers_independently_and_reopens_only_project_reads() {
     let chat_watch = fixture.watch(chats.clone());
     let goal_watch = fixture.watch(goals.clone());
     let inbox_handle = fixture.root.pages().inbox().expect("Home inbox").entries;
-    let owned = [fixture.status_watch(FIRST), inbox_watch(&fixture), chat_watch, goal_watch];
-    let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
-    assert!(left.chats(fixture.root.client()).is_none());
-    assert!(left.goals(fixture.root.client()).is_none());
+    let home_chats = fixture.root.pages().chats().unwrap().live;
+    fixture
+        .event(Event::LookKept { look: pages::terminal::Look { terminal: true, ..pages::terminal::Look::default() } });
+    let owned = launchpad_watches(&fixture);
     tasks(&mut fixture, chat_watch, FIRST, None, true);
     let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
     let delivered = left.chats(fixture.root.client()).expect("chats delivered");
     assert!(delivered.more);
-    assert_eq!(delivered.rows.len(), 1);
-    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(FIRST, None)));
+    assert_eq!(delivered.rows.as_slice(), &[task_line(FIRST, None)]);
     assert!(left.goals(fixture.root.client()).is_none(), "goals still unknown");
     tasks(&mut fixture, goal_watch, FIRST, Some(true), false);
-    let left = fixture.root.pages().left_off().expect("Home holds left-off handles");
-    let delivered = left.goals(fixture.root.client()).expect("goals delivered");
-    assert!(!delivered.more);
-    assert_eq!(delivered.rows.as_slice().first(), Some(&task_line(FIRST, Some(true))));
+    fixture.ack();
+    let out = fixture.go(Address::Chat { task: f::acts::TASK });
+    for watch in closes(&out) {
+        assert!(!owned.contains(&watch), "Home watch {watch:?} stays open");
+    }
+    assert!(fixture.root.pages().home().is_none());
+    assert!(fixture.root.pages().left_off().is_none());
+    waiting_chat(&mut fixture);
+    let chat_inbox = fixture.root.pages().inbox().expect("the waiting chat reads its own inbox");
+    assert_eq!(chat_inbox.filter.goal, Some(f::acts::TASK));
+    assert_ne!(chat_inbox.entries, inbox_handle);
+    assert!(fixture.root.client().document(inbox_handle).is_some());
+    assert_ne!(fixture.root.pages().chats().unwrap().live, home_chats);
+
+    let row = f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0);
+    inbox(&mut fixture, List::from_boxed(Box::new([row])));
+    fixture.up(tasks_frame(chat_watch, List::with_capacity(0)));
+    let returned = fixture.go(Address::Home { project: FIRST });
+    for request in &returned {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { .. } } } = request {
+            panic!("a watch reopens on return: {request:?}");
+        }
+    }
+    for watch in closes(&returned) {
+        assert!(!owned.contains(&watch), "Home watch {watch:?} stays open");
+    }
+    let left = fixture.root.pages().left_off().unwrap();
+    assert!(left.chats(fixture.root.client()).unwrap().rows.is_empty(), "the delivery while away");
+    let goals = left.goals(fixture.root.client()).unwrap();
+    assert!(!goals.more);
+    assert_eq!(goals.rows.as_slice(), &[task_line(FIRST, Some(true))]);
+    assert_eq!(fixture.root.pages().inbox().unwrap().entries, inbox_handle);
+    assert_eq!(
+        pages::launchpad::needs(&fixture.root, FIRST),
+        Needs::Count { count: 1, cut: false, findings: Counted::default() }
+    );
+}
+
+fn waiting_chat(fixture: &mut Across) {
+    let task = f::acts::TASK;
+    let mut document = f::chat::task();
+    document.chip.task = task;
+    document.project = FIRST;
+    document.run_wait = None;
+    document.chip.phase = c::Phase::Idle;
+    f::chat::phase(&mut document, c::ChipPhase::Active(c::RunStage::Idle));
+    document.waits_on =
+        c::WaitsOn::Party { whom: c::Whom::Person(f::PARTY), entries: 1, task, kind: c::WaitedFor::Question };
+    fixture.up(Up::Watched {
+        watch: fixture.watch(Watchable::Jig(c::Subject::Task { task })),
+        event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(document))),
+    });
+}
+
+fn launchpad_watches(fixture: &Across) -> [Token; 8] {
+    [
+        fixture.status_watch(FIRST),
+        inbox_watch(fixture),
+        fixture.watch(task_subject(fixture, FIRST, None, false)),
+        fixture.watch(task_subject(fixture, FIRST, Some(true), false)),
+        fixture.watch(task_subject(fixture, FIRST, None, true)),
+        roles_watch(fixture),
+        fixture.decided_watch(FIRST),
+        fixture.watch(forge::findings::watch(FIRST, &fixture.limits.forge).unwrap()),
+    ]
+}
+
+#[test]
+fn changing_project_or_returning_to_start_releases_kept_watches() {
+    for (address, project) in
+        [(Address::Home { project: SECOND }, Some(SECOND)), (Address::Inbox { filter: Filter::ALL }, None)]
+    {
+        let mut fixture = Across::new(&[FIRST, SECOND], Address::Accounts);
+        offer_goals(&mut fixture);
+        fixture.event(Event::Launchpad);
+        fixture.go(Address::Home { project: FIRST });
+        fixture.ack();
+        let owned = launchpad_watches(&fixture);
+        fixture.go(Address::Chat { task: f::acts::TASK });
+        let out = fixture.go(address);
+        let closed = closes(&out);
+        for watch in owned {
+            assert!(closed.contains(&watch), "left {watch:?} at {project:?}");
+        }
+        assert_eq!(opened_statuses(&out).as_ref(), project.as_slice());
+    }
+}
+
+#[test]
+fn browser_home_leaves_its_reads_on_entering_chat() {
+    let (mut fixture, _) = picker_home(&[FIRST], false);
+    let owned = [
+        fixture.status_watch(FIRST),
+        inbox_watch(&fixture),
+        fixture.watch(task_subject(&fixture, FIRST, None, true)),
+        roles_watch(&fixture),
+        fixture.decided_watch(FIRST),
+        fixture.watch(forge::findings::watch(FIRST, &fixture.limits.forge).unwrap()),
+    ];
     fixture.ack();
     let out = fixture.go(Address::Chat { task: f::acts::TASK });
     for watch in owned {
-        assert!(closes(&out).contains(&watch), "left project watch {watch:?}");
+        assert!(closes(&out).contains(&watch), "browser Home leaves {watch:?}");
     }
-    assert!(fixture.root.pages().left_off().is_none());
-    assert!(fixture.root.client().document(inbox_handle).is_none(), "Home's project inbox unwatched; rail's stays");
-    fixture.go(Address::Home { project: FIRST });
-    for subject in [chats, goals, forge::status::watch(FIRST, &fixture.limits.forge).expect("status subject")] {
-        assert_eq!(fixture.watches(subject), 2, "reads remade on return");
-    }
-    let returned = fixture.root.pages().inbox().expect("returned inbox");
-    assert_eq!(returned.filter, Filter { project: Some(FIRST), ..Filter::ALL });
-    assert_ne!(returned.entries, inbox_handle, "new project inbox watch");
-    assert!(fixture.root.client().document(returned.entries).is_some());
-    let left = fixture.root.pages().left_off().expect("returned handles");
-    assert!(left.chats(fixture.root.client()).is_none(), "old delivery not reused");
-    assert!(left.goals(fixture.root.client()).is_none());
 }
 
 fn own_chats(fixture: &mut Across, out: &Queue<Request>) {
@@ -231,8 +314,7 @@ fn picker_status(fixture: &mut Across, project: u32, landed: Option<u64>, main: 
     fixture.family(fixture.status_watch(project), wire::project_status(&document))
 }
 
-#[test]
-fn launchpad_looks_only_at_the_root_project() {
+fn looked_home() -> Across {
     let (mut fixture, out) = picker_home(&[FIRST, SECOND, THIRD], true);
     own_chats(&mut fixture, &out);
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "forge unsettled");
@@ -244,6 +326,12 @@ fn launchpad_looks_only_at_the_root_project() {
     );
     assert_eq!(looks(&out).as_ref(), [FIRST]);
     fixture.told(last_key(&fixture), family_answer(w::Outcome::Looked));
+    fixture
+}
+
+#[test]
+fn launchpad_looks_only_at_the_root_project() {
+    let mut fixture = looked_home();
     assert!(looks(&fixture.event(Event::Projects { open: true })).is_empty(), "no looks on opening the list");
     for project in [FIRST, SECOND, THIRD] {
         assert_eq!(fixture.watches(forge::status::watch(project, &fixture.limits.forge).unwrap()), 1);
@@ -253,6 +341,42 @@ fn launchpad_looks_only_at_the_root_project() {
     }
     assert!(looks(&fixture.settle()).is_empty(), "no second look");
     assert!(looks(&fixture.frame(&[FIRST, SECOND, THIRD])).is_empty(), "no look across projects");
+}
+
+#[test]
+fn launchpad_looks_on_return_without_replacing_its_sitting() {
+    use skein_lib::{Duration, Time};
+    const LOOK_INTERVAL: Duration = Duration::from_secs(10 * 60); // Home's recurring look.
+    const LANDED_ON_ENTRY: u64 = 3;
+    const SEEN_ON_ENTRY: u64 = 1;
+    const LANDED_ON_RETURN: u64 = 5;
+    const LANDINGS_SINCE_ENTRY: u64 = 4; // Delivered main 5 less the entry's seen_main 1.
+    let mut fixture = looked_home();
+    let watched = fixture.status_watch(FIRST);
+    let mut status = f::status::document(LANDED_ON_ENTRY, SEEN_ON_ENTRY, Some(LANDED_ON_ENTRY));
+    status.project = FIRST;
+    fixture.family(watched, wire::project_status(&status));
+    fixture.go(Address::Chat { task: f::acts::TASK });
+    status.previous = Some(250);
+    status.landed = LANDED_ON_RETURN;
+    status.main = LANDED_ON_RETURN;
+    status.seen = LANDED_ON_RETURN;
+    status.seen_main = LANDED_ON_RETURN;
+    assert!(looks(&fixture.family(watched, wire::project_status(&status))).is_empty());
+
+    let mut env = f::env(&fixture.limits);
+    env.now = Time::ZERO.saturating_add(LOOK_INTERVAL);
+    let mut out = Queue::uncapped();
+    crate::fire(&mut fixture.root, &env, &mut out);
+    assert!(looks(&out).is_empty(), "the entry's deadline is quiet while away");
+    out.clear();
+    let place = Place::Address(Address::Home { project: FIRST });
+    crate::step(&mut fixture.root, &env, Event::Went { place }, &mut out);
+    assert_eq!(looks(&out).as_ref(), [FIRST], "one look on the return turn");
+    let facts = pages::home::facts(&fixture.root, FIRST, Wall::EPOCH);
+    assert_eq!(facts.landed_since(), LANDINGS_SINCE_ENTRY);
+    assert_eq!(facts.brief().unwrap().main, LANDED_ON_ENTRY);
+    assert_eq!(pages::next_deadline(fixture.root.pages()), Some(env.now.saturating_add(LOOK_INTERVAL)));
 }
 
 #[test]
@@ -292,7 +416,7 @@ fn home_exit_and_return_release_and_remake_picker_reads() {
         assert!(closes(&out).contains(&watch));
     }
     let out = fixture.go(Address::Home { project: FIRST });
-    assert_eq!(opened_statuses(&out).as_ref(), [FIRST, SECOND, THIRD]);
+    assert_eq!(opened_statuses(&out).as_ref(), [SECOND, THIRD]);
 }
 
 #[test]
@@ -460,7 +584,7 @@ fn roles_watch(fixture: &Across) -> Token {
 }
 
 #[test]
-fn launchpad_home_reads_roles_nows_one_at_a_time_and_leaves_them() {
+fn launchpad_reads_roles_nows_one_at_a_time_even_away() {
     use pages::team;
     for enabled in [false, true] {
         let mut fixture = Across::new(&[FIRST], Address::Accounts);
@@ -520,11 +644,14 @@ fn launchpad_home_reads_roles_nows_one_at_a_time_and_leaves_them() {
             let (task, pending) = *reads.first().expect("refresh Now");
             fixture.go(Address::Work { project: FIRST, filter: crate::WorkFilter::All });
             let out = now_answer(&mut fixture, pending, task, b"Late Now");
-            assert!(now_reads(&out).is_empty(), "leaving Home leaves Now reads");
+            let [(task, read)] = *now_reads(&out) else { panic!("the second role's Now opens while away") };
+            now_answer(&mut fixture, read, task, b"New second Now");
+            let returned = fixture.go(Address::Home { project: FIRST });
+            assert!(now_reads(&returned).is_empty());
             let shown = team::shown_at(&fixture.root, FIRST, Wall::EPOCH);
-            for role in &shown.facts().expect("roles kept on project page").roles {
-                assert!(role.now.is_none(), "Nows closed off Home");
-            }
+            let roles = &shown.facts().unwrap().roles;
+            assert_eq!(roles.get(0).unwrap().now.as_deref(), Some(b"Late Now".as_slice()));
+            assert_eq!(roles.get(1).unwrap().now.as_deref(), Some(b"New second Now".as_slice()));
         }
     }
 }
@@ -825,5 +952,9 @@ fn launchpad_start_waits_for_each_answer() {
             f.across.go(Address::Accounts);
         }
         assert_eq!(answered(&f.across.root, FIRST), expected, "{case:?}");
+        if case == LeaveHome {
+            f.across.go(Address::Home { project: FIRST });
+            assert!(answered(&f.across.root, FIRST), "the start reads are still answered");
+        }
     }
 }

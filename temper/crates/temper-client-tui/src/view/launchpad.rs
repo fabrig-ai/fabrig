@@ -261,7 +261,7 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
         }
         if let Some(tasks) = tasks {
             for row in &tasks.rows {
-                if chats::ended(&row.chip) || tui.closed_chat(row.chip.task) {
+                if row.ended_at.is_some() || chats::ended(&row.chip) || tui.closed_chat(row.chip.task) {
                     continue;
                 }
                 if let Some(previous) = previous
