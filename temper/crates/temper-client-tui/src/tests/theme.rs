@@ -38,6 +38,7 @@ fn the_themes_are_valid_and_name_every_look() {
             rgb(0xff, 0xfe, 0xfd),
         ),
     ] {
+        let [.., (_, code), (_, keyword), (_, string)] = theme::palette(scheme);
         for background in [Some(background), None] {
             let back = background.map(theme::band);
             let theme = theme(scheme, background);
@@ -215,7 +216,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     Paint::NONE,
                     Align::Start,
                     false,
-                    Some(Mark { glyph: '•', paint: Paint::NONE, gap: 1 }),
+                    Some(Mark { glyph: '•', paint: fore(faint), gap: 1 }),
                     None,
                     false,
                     true,
@@ -320,6 +321,45 @@ fn the_themes_are_valid_and_name_every_look() {
                     false,
                     true,
                 ),
+                (look::CODE.token, "tui-code", fore(code), Align::Start, false, None, None, false, true),
+                (look::CODE_BLOCK.token, "tui-code-block", Paint::NONE, Align::Start, false, None, None, false, true),
+                (look::KEYWORD.token, "tui-keyword", fore(keyword), Align::Start, false, None, None, false, true),
+                (look::STRING.token, "tui-string", fore(string), Align::Start, false, None, None, false, true),
+                (
+                    look::COMMENT.token,
+                    "tui-comment",
+                    Paint { italic: true, ..fore(dim) },
+                    Align::Start,
+                    false,
+                    None,
+                    None,
+                    false,
+                    true,
+                ),
+                (look::ADDED.token, "tui-added", fore(good), Align::Start, false, None, None, false, true),
+                (look::REMOVED.token, "tui-removed", fore(alarm), Align::Start, false, None, None, false, true),
+                (
+                    look::LINK_LABEL.token,
+                    "tui-link",
+                    Paint { underline: true, ..fore(accent) },
+                    Align::Start,
+                    false,
+                    None,
+                    Some(fore(faint)),
+                    false,
+                    true,
+                ),
+                (
+                    look::QUOTE.token,
+                    "tui-quote",
+                    Paint { italic: true, ..Paint::NONE },
+                    Align::Start,
+                    false,
+                    Some(Mark { glyph: '▎', paint: fore(faint), gap: 1 }),
+                    None,
+                    false,
+                    true,
+                ),
             ] {
                 let style = Style { owner: look::OWNER, token };
                 let active_name = if style == look::COMMAND { Some(Paint::NONE) } else { None };
@@ -362,7 +402,7 @@ fn the_themes_are_valid_and_name_every_look() {
 }
 
 #[test]
-fn the_palette_names_seven_colours_in_order() {
+fn the_palette_names_ten_colours_in_order() {
     let mut failures = skein_lib::List::with_capacity(2);
     for (scheme, colours) in [
         (
@@ -375,6 +415,9 @@ fn the_palette_names_seven_colours_in_order() {
                 rgb(0xb1, 0xb9, 0xf9),
                 rgb(0x8f, 0xc2, 0x8f),
                 rgb(0xf2, 0x8b, 0x82),
+                rgb(0x80, 0xcb, 0xc4),
+                rgb(0xd8, 0xa0, 0xdf),
+                rgb(0xe3, 0xc2, 0x7a),
             ],
         ),
         (
@@ -387,10 +430,13 @@ fn the_palette_names_seven_colours_in_order() {
                 rgb(0xb8, 0x66, 0x4e),
                 rgb(0x3f, 0x7d, 0x4e),
                 rgb(0xb8, 0x66, 0x4e),
+                rgb(0x24, 0x70, 0x6b),
+                rgb(0x9c, 0x4a, 0x8c),
+                rgb(0x80, 0x60, 0x0f),
             ],
         ),
     ] {
-        let [bg, ink, dim, faint, accent, good, alarm] = colours;
+        let [bg, ink, dim, faint, accent, good, alarm, code, keyword, string] = colours;
         let want = [
             ("bg", bg),
             ("ink", ink),
@@ -399,6 +445,9 @@ fn the_palette_names_seven_colours_in_order() {
             ("accent", accent),
             ("good", good),
             ("alarm", alarm),
+            ("code", code),
+            ("keyword", keyword),
+            ("string", string),
         ];
         if theme::palette(scheme).as_slice() != want {
             failures.push(scheme).unwrap();
@@ -422,29 +471,41 @@ fn the_focus_names_only_the_accent_foreground() {
     }
 }
 
-#[test]
-#[expect(clippy::disallowed_types, reason = "the test computes WCAG 2's fractional sRGB luminance and contrast")]
-fn the_dark_accent_and_alarm_contrast_with_the_ground_and_band() {
+#[expect(clippy::disallowed_types, clippy::float_arithmetic, reason = "WCAG 2 computes fractional sRGB luminance")]
+fn relative_luminance(colour: Rgb) -> f64 {
+    fn linear(channel: u8) -> f64 {
+        let srgb = f64::from(channel) / f64::from(u8::MAX);
+        if srgb <= 0.04045 { srgb / 12.92 } else { ((srgb + 0.055) / 1.055).powf(2.4) }
+    }
+    0.2126 * linear(colour.red) + 0.7152 * linear(colour.green) + 0.0722 * linear(colour.blue)
+}
+
+#[expect(clippy::disallowed_types, clippy::float_arithmetic, reason = "WCAG 2 computes fractional contrast")]
+fn assert_contrast(scheme: Scheme, bg: Rgb, colours: &[(&str, Rgb)]) {
     // The minimum in temper/docs/design/client/tui/theme.md, section 1.
     const MIN_CONTRAST: f64 = 4.5;
-
-    fn relative_luminance(colour: Rgb) -> f64 {
-        fn linear(channel: u8) -> f64 {
-            let srgb = f64::from(channel) / f64::from(u8::MAX);
-            if srgb <= 0.04045 { srgb / 12.92 } else { ((srgb + 0.055) / 1.055).powf(2.4) }
-        }
-        0.2126 * linear(colour.red) + 0.7152 * linear(colour.green) + 0.0722 * linear(colour.blue)
-    }
-
-    let [(_, bg), _, _, _, accent, _, alarm] = theme::palette(Scheme::Dark);
-    for (name, colour) in [accent, alarm] {
+    for &(name, colour) in colours {
         let ink = relative_luminance(colour);
         for (ground, colour) in [("bg", bg), ("band", theme::band(bg))] {
             let paper = relative_luminance(colour);
             let contrast = (ink.max(paper) + 0.05_f64) / (ink.min(paper) + 0.05_f64);
-            assert!(contrast >= MIN_CONTRAST, "{name} against {ground}: {contrast:.2}:1");
+            assert!(contrast >= MIN_CONTRAST, "{scheme:?} {name} against {ground}: {contrast:.2}:1");
         }
     }
+}
+
+#[test]
+fn the_code_colours_contrast_with_the_ground_and_band() {
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [(_, bg), .., code, keyword, string] = theme::palette(scheme);
+        assert_contrast(scheme, bg, &[code, keyword, string]);
+    }
+}
+
+#[test]
+fn the_dark_accent_and_alarm_contrast_with_the_ground_and_band() {
+    let [(_, bg), _, _, _, accent, _, alarm, ..] = theme::palette(Scheme::Dark);
+    assert_contrast(Scheme::Dark, bg, &[accent, alarm]);
     assert!(
         relative_luminance(alarm.1) > relative_luminance(rgb(0xe0, 0x8a, 0x68)),
         "alarm must read lighter than #e08a68"

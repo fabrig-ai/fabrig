@@ -1158,7 +1158,7 @@ fn pane_writes_follow_the_latest_persons_turn() {
     );
 }
 
-const PANE_BODY: &[u8] = b"# Raft to vsr\n\nReplace raft with vsr in cowsql.\n\n## 4. Snapshots and state transfer\n\n4.1 cowsql keeps its WAL page format; vsr's checkpoint is the host's.\n\n4.2 A witness keeps the log and never a checkpoint.\n\n## 5. What changes for users\n\n5.1 Nothing in the SQL API.\n";
+const PANE_BODY: &[u8] = b"# Raft to vsr\n\nReplace raft with vsr in cowsql.\n\n## 4. Snapshots and state transfer\n\n4.1 cowsql keeps its WAL page format; vsr's checkpoint is the host's.\n\n- 4.2 A witness keeps the log and never a checkpoint.\n\n## 5. What changes for users\n\n5.1 Nothing in the SQL API.\n";
 const PANE_REQUEST: &[u8] = b"Snapshots: can vsr's state transfer carry cowsql's WAL pages?";
 const PANE_ANSWER: &[u8] = b"Mostly. vsr's checkpoint is the host's to make, so cowsql keeps its page format. I've written it as 4.1 and 4.2, beside.";
 const PANE_QUESTION: &[u8] = b"One point is yours. While a cluster moves, run raft and vsr side by side, or move it at once?\n\n1. Move it at once: no mixed state\n2. Side by side, raft the fallback\n3. Tell me something else";
