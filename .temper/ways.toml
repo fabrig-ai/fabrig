@@ -29,8 +29,7 @@ kind = "departure"
 words = "a departure that changes what a person sees, reads or can do"
 class = "must-ask"
 
-# A choice touching the test budgets asks; a hands-off dial decides it, listed
-# in Decided for you with "budgets" as its reason.
+# A choice touching the test budgets takes at least ask, its reason "budgets".
 [[defaults.sets]]
 name = "budgets"
 patterns = ["tools/tiers/budgets.toml"]
