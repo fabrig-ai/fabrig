@@ -331,6 +331,14 @@ impl Store {
     pub fn with_limits(limits: &engine::Limits) -> Store {
         Self::with_read_keeping(limits, true)
     }
+    /// Open an empty fixture directory with its owner families registered before bootstrap.
+    #[must_use]
+    pub fn with_limits_and_owner_sets(limits: &engine::Limits, sets: protocol::OwnerSets) -> Store {
+        let mut store = Self::empty(Layout::admit(limits), crate::walking::models());
+        store.open_new_directory(sets);
+        store
+    }
+
     /// Choose whether both memory stores keep their checked payload reads for this world.
     /// A crash reopens the same stores; a fork copies the setting, not the kept reads.
     #[must_use]

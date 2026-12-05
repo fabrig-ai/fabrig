@@ -2,6 +2,7 @@
 //! Forge records and playground scripts (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/testing.md).
 pub mod account_acts;
 mod away;
+mod close_output;
 mod dismissed;
 mod status;
 use crate::app::Event;
@@ -140,6 +141,7 @@ enum LandingMode {
     CopyChat,
     Settings,
     Goal,
+    GoalWithClose,
 }
 enum ReplyScript {
     AtOnce(&'static [u8]),
@@ -1610,7 +1612,8 @@ impl Joint {
         const CHANGE_DESCENDANTS: u32 = 6;
         use jig_domain_authority as a;
         let settings = matches!(mode, LandingMode::Settings);
-        let goal = matches!(mode, LandingMode::Goal);
+        let close = matches!(mode, LandingMode::GoalWithClose);
+        let goal = matches!(mode, LandingMode::Goal | LandingMode::GoalWithClose);
         let slots = if goal { 2 } else { 1 };
         let tree_tasks = CHANGE_DESCENDANTS + if goal { 2 } else { 1 };
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
@@ -1661,6 +1664,11 @@ impl Joint {
                 rules.ceiling.delegation.kinds =
                     rules.ceiling.delegation.kinds.iter().copied().chain([a::Executor::Procedure(6)]).collect();
             }
+            if close {
+                let kind = temper_engine_domain_forge::CLOSE_KIND;
+                rules.ceiling.delegation.kinds =
+                    rules.ceiling.delegation.kinds.iter().copied().chain([a::Executor::Job(kind)]).collect();
+            }
             // This pushed-branch path needs read, push, open, land and its goal's issue.
             let grant_kinds = if goal { &[1, 2, 3, 4, 8, 10, 11, 12, 17][..] } else { &[1, 2, 3, 4, 8][..] };
             let grants: Box<[a::Grant]> = grant_kinds
@@ -1690,7 +1698,7 @@ impl Joint {
             limits.authority.roles = 3;
             limits.authority.requirements = 8;
             limits.authority.facts = 8;
-            limits.authority.executors = if goal { 4 } else { 3 };
+            limits.authority.executors = u32::try_from(rules.ceiling.delegation.kinds.len()).expect("executor count");
             limits.authority.grants = if goal { 11 } else { 7 };
             limits.authority.segments = 8;
             limits.authority.segment_bytes = 64;
@@ -1703,7 +1711,7 @@ impl Joint {
             limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
-            if matches!(mode, LandingMode::Change | LandingMode::Goal) {
+            if goal || matches!(mode, LandingMode::Change) {
                 fixtures::configure_work_ways(&mut config, &mut limits);
                 limits.tasks.holdings = limits.tasks.holdings.max(3);
                 limits.authority.writes = limits.authority.writes.max(2);
@@ -1814,6 +1822,9 @@ impl Joint {
                 limits.journal.transcript_bytes =
                     8304_u32.checked_add(opening).expect("settings row allowance").max(32768);
             }
+            if close {
+                close_output::configure(&mut config, &mut limits);
+            }
             let mut domain = a::Domain::new(rules, limits.authority).expect("landing authority");
             let mut out = skein_lib::Queue::uncapped();
             a::step(&mut domain, a::Event::Policy { project: 1, policy }, &mut out);
@@ -1833,14 +1844,12 @@ impl Joint {
             let restart = temper_engine_domain_world::oracle::config::copy(&config);
             Self::with_engine(seed, limits, store, [config, restart], &engine_limits, slots)
         } else {
-            Self::with_engine(
-                seed,
-                limits,
-                Store::with_limits(&engine_limits),
-                [bootstrap, config],
-                &engine_limits,
-                slots,
-            )
+            let store = if close {
+                Store::with_limits_and_owner_sets(&engine_limits, temper_engine_service_vocabulary::store::OWNER_SETS)
+            } else {
+                Store::with_limits(&engine_limits)
+            };
+            Self::with_engine(seed, limits, store, [bootstrap, config], &engine_limits, slots)
         }
     }
     fn landing_reviewer(config: &mut engine::Config) {
@@ -1904,6 +1913,7 @@ impl Joint {
         else {
             unreachable!("worker hello")
         };
+        value.jobs.clone_from(&config.core.jobs);
         value.bounds.endpoints = worker_models;
         value.bounds.message_bytes = engine_limits.tasks.message_bytes;
         if refuse_hello {
