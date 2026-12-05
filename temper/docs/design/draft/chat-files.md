@@ -226,8 +226,11 @@ alone. Starting points for that design:
   - *downloading:* a Download button on a handed file's line, saved by
     an effect of temper's own until a second application needs it
     (skein's `ui/web/README.md`, 12, *Parts for other effects*).
-  - The web draws no chat in a copy yet; its files come with that page
-    (`one-door.execution.md`, 1, C6).
+  - Until the user's design of the web's chat
+    (`one-door.execution.md`, 1, C6), the chat's page draws a chat in
+    its own copy's offers plainly, in the page's existing looks, with
+    the terminal's words (`../client/pages/chat/README.md`, 1, *A chat
+    in its own copy*). Its files are drawn the same way meanwhile.
 
 ## 8. Unchanged
 
@@ -287,8 +290,8 @@ stories are written and compiled, then run after landing.
     owned Forgejo and on github.com.
 - **F2, the terminal:** the user's design (7). Its tiers' terminal
   story sends a file to a chat and downloads the one it hands.
-- **F3, the web:** with C6's chat page, the user's design (7), and
-  skein's file picker part.
+- **F3, the web:** on the chat's page, drawn plainly until the user's
+  design of the web's chat (7), with skein's file picker part.
 
 ## 11. Later
 
