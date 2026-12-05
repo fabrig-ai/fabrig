@@ -20,13 +20,6 @@
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].
-- **Not yet:** 1, *The focus*, *← at its start*, *Esc* and *The quiet
-  line*, and 2, *`/open`*: on the launchpad Esc, Ctrl-g and Left on an
-  empty box don't reach the list, the quiet line says "Enter opens ·
-  Esc back to the box", and `/open` opens Home on a need's or a role's
-  row [in flight: change 34519].
-- **Not yet:** 2, *`/help`'s note*: it says "↑ reaches the list" where
-  it says "? shows the keys" [in flight: change 34524].
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known
