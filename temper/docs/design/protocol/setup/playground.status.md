@@ -4,6 +4,7 @@
 
 - **Not yet:** 1 and 2, the configured project's identity through setup and adoption. [in flight: change 34788]
 - **Not yet:** 2, the signed-in prelude with bound receipts, named failures and reset fencing. [in flight: change 34798]
+- **Not yet:** 2, the prelude's await act, holding the translations' landing until the seven landings. [in flight: change 34824]
 - **Not yet:** 2, the arrival marks and ordinary Home brief. [in flight: change 34799]
 - **Not yet:** 4 and 5, the checked screenplay and complete stock-way scripts. [in flight: change 34790]
 - **Not yet:** 1 and 4–7, the box's fake peers take the Whiteboard expansion. [in flight: change 34800]
