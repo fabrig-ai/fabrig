@@ -4,8 +4,6 @@
 
 
 
-- **Not yet:** 1, *Work*, *Its head*: the separate Work page remains, and All on Goals and Changes still links to it [in flight: change 35290].
-- **Not yet:** 1, *Its budget*, *Beyond the window*: joined fixtures still visit Work for the list and its direct rows [in flight: change 35289].
 - **Not yet:** 1, *Work*: a landing is marked the main one by the forge's
   default branch rather than the repository's landing branch [in flight:
   change 8087].
