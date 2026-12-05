@@ -104,7 +104,7 @@ pub(crate) enum Piece {
 }
 pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat {
     let mut part = Chat {
-        head: super::talk::read(root, tui, words),
+        head: super::talk::read(root, words),
         to_end: 0,
         intro: None,
         entries: Box::default(),
@@ -371,25 +371,30 @@ pub(super) fn draw(
 ) -> Option<Wall> {
     let columns = if columns == 0 { 80 } else { u32::from(columns) };
     let active = row.active();
-    if let Some(head) = &part.head {
-        super::talk::draw(b, head, words);
-    }
     if let Some(pane) = part.all() {
         pane::draw(b, pane, root, columns, active, words);
         working::draw(b, row, columns, escape, true, words);
         return row.tick();
     }
+    let split = if let Some(pane) = &part.pane
+        && pane.mode == Mode::Split
+    {
+        Some(pane)
+    } else {
+        None
+    };
+    let body_columns = if split.is_some() { pane::conversation_columns(columns) } else { columns };
     b.open(Role::Log);
     b.end_request(part.to_end);
     if let Some(intro) = &part.intro {
         b.style(look::SPACED);
         text(b, Role::Paragraph, intro, Some(look::HINT));
     }
-    if part.head.is_some() {
-        text(b, Role::Paragraph, b"", None);
-    }
     b.open(Role::List);
     b.style(look::SPACED);
+    if let Some(head) = &part.head {
+        super::talk::draw(b, head, body_columns, words);
+    }
     let mut growing_end = false;
     for item in &part.entries {
         growing_end = entry(b, item, words, part.wall);
@@ -400,16 +405,11 @@ pub(super) fn draw(
     }
     b.close();
     foot::draw_notes(b, &part.notes, words);
-    let columns = if let Some(pane) = &part.pane
-        && pane.mode == Mode::Split
-    {
+    if let Some(pane) = split {
         pane::draw(b, pane, root, columns, active, words);
-        pane::conversation_columns(columns)
-    } else {
-        columns
-    };
+    }
     // The growing end block is the sign of life until another entry follows it.
     let row = if growing_end && let working::Row::Active { .. } = row { &working::Row::Empty } else { row };
-    working::draw(b, row, columns, escape, false, words);
+    working::draw(b, row, body_columns, escape, false, words);
     row.tick()
 }

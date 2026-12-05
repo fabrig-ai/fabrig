@@ -77,11 +77,16 @@ pub(crate) enum Calls {
 }
 #[derive(Debug)]
 pub(crate) struct Rule {
-    // Only the /ask and /tell places before their first words name a project here.
-    pub project: Option<Box<[u8]>>,
+    pub kind: RuleKind,
     pub title: Box<[u8]>,
-    pub task: Option<u64>,
     pub place: Box<[u8]>,
+}
+#[derive(Debug)]
+pub(crate) enum RuleKind {
+    // Only /ask and /tell before their first words name a project here.
+    Start { project: Box<[u8]> },
+    Chat { task: Option<u64> },
+    Talk,
 }
 #[derive(Debug)]
 pub(crate) struct Composer {
@@ -260,29 +265,24 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         Some(_) | None => None,
     };
-    let rule = if let Some((title, _placeholder)) = place_words {
-        Some(Rule {
-            project: Some(project_name.clone().unwrap_or_default()),
-            title: words.say(title, &[]),
-            task: None,
-            place: crate::place(tui.address(), tui.front() || tui.boxed()),
-        })
-    } else if talking.is_some() {
-        None
+    let title = if let Some((title, _placeholder)) = place_words {
+        Some((RuleKind::Start { project: project_name.clone().unwrap_or_default() }, words.say(title, &[])))
+    } else if let Some(name) = &talk_name {
+        Some((RuleKind::Talk, conversation::cut(name, words)))
     } else {
         match (chat, task) {
-            (Some(chat), Some(task)) => Some(Rule {
-                project: None,
-                title: if task_refusal.is_some() {
-                    words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
-                } else {
-                    conversation::cut(&shared::chat_heading(&task.chip), words)
-                },
-                task: if task_refusal.is_some() { None } else { Some(chat.task) },
-                place: crate::place(tui.address(), tui.front() || tui.boxed()),
+            (Some(chat), Some(task)) => Some(if task_refusal.is_some() {
+                (RuleKind::Chat { task: None }, words.view().say(Shared::Chat, &[Hole::Number(chat.task)]))
+            } else {
+                (RuleKind::Chat { task: Some(chat.task) }, conversation::cut(&shared::chat_heading(&task.chip), words))
             }),
             (Some(_), None) | (None, Some(_) | None) => None,
         }
+    };
+    let rule = if let Some((kind, title)) = title {
+        Some(Rule { kind, title, place: crate::place(tui.address(), tui.front() || tui.boxed()) })
+    } else {
+        None
     };
     let (state, style) = if let crate::Origin::Https { .. } = tui.address()
         && let Some(failed) = tui.handshake()
@@ -454,21 +454,29 @@ pub(super) fn width(bytes: &[u8]) -> u32 {
 }
 fn rule(b: &mut Builder, part: &Foot, words: &Words) {
     let Some(rule) = &part.rule else { return };
-    let number = match rule.task {
-        Some(task) => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
-        None => Box::default(),
+    let number = match rule.kind {
+        RuleKind::Chat { task: Some(task) } => concat(&[b" ", &words.view().say(Shared::Chat, &[Hole::Number(task)])]),
+        RuleKind::Chat { task: None } | RuleKind::Start { .. } | RuleKind::Talk => Box::default(),
     };
     let on = words.say(Word::On, &[]);
     let room = if part.columns == 0 { u32::MAX } else { u32::from(part.columns) };
     let mut title_width = width(&rule.title).saturating_add(width(&number)).saturating_add(6);
     b.open(Role::Heading { level: 1 });
-    if let Some(project) = &rule.project {
-        let between = words.say(Word::Between, &[]);
-        title_width = title_width.saturating_add(width(project)).saturating_add(width(&between));
-        if title_width <= room {
-            rule_part(b, project, look::NAME);
-            rule_part(b, &between, look::FAINT);
+    match &rule.kind {
+        RuleKind::Start { project } => {
+            let between = words.say(Word::Between, &[]);
+            title_width = title_width.saturating_add(width(project)).saturating_add(width(&between));
+            if title_width <= room {
+                rule_part(b, project, look::NAME);
+                rule_part(b, &between, look::FAINT);
+            }
         }
+        RuleKind::Talk => {
+            let prefix = words.say(Word::TalkingWith, &[]);
+            title_width = title_width.saturating_add(width(&prefix));
+            rule_part(b, &prefix, look::HINT);
+        }
+        RuleKind::Chat { .. } => {}
     }
     rule_part(b, &rule.title, look::NAME);
     rule_part(b, &number, look::HINT);

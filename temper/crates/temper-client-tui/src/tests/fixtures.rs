@@ -38,7 +38,10 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
     talk_root_with_budgets(case, calls, c::Budgets::On)
 }
 pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c::Budgets) -> Domain {
-    use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
+    talk_watching(case, calls, budgets).0
+}
+pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets) -> (Domain, conversation::Watches) {
+    use conversation::{ATTEMPT, Input, line, root_watching, task, text, turn, words};
     let mut role = task();
     role.chip.title = c::DocumentText::complete(text(b"Porter"));
     role.budget.numbers.spent = 49;
@@ -75,17 +78,20 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
             rows.push(end).unwrap();
         }
     }
-    root(&Input {
-        proposal: case == "proposal",
-        talk: true,
-        working,
-        now: case != "no Now",
-        weekly: case != "period",
-        budgets,
-        task: Some(Box::new(role)),
-        rows: rows.into_boxed(),
-        ..Input::empty()
-    })
+    root_watching(
+        &Input {
+            proposal: case == "proposal",
+            talk: true,
+            working,
+            now: case != "no Now",
+            weekly: case != "period",
+            budgets,
+            task: Some(Box::new(role)),
+            rows: rows.into_boxed(),
+            ..Input::empty()
+        },
+        conversation::chat_limits(),
+    )
 }
 
 pub const ADDRESS: &crate::Origin =

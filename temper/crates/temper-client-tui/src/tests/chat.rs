@@ -102,9 +102,8 @@ fn draw_into(
     foot.columns = columns;
     foot.launchpad = false;
     foot.rule = Some(foot::Rule {
-        project: None,
+        kind: foot::RuleKind::Chat { task: Some(TASK) },
         title: chat::cut(&shared::heading(request), view.words()),
-        task: Some(TASK),
         place: f::ADDRESS.authority(),
     });
     foot.closed = Some("Claude Opus 5.5 · high".as_bytes().into());
