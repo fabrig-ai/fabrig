@@ -89,10 +89,17 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     let (mut host, watched) = launchpad();
     let row = Row::Chat { task: NEWEST };
     // Help opened from the row includes the command specific to that row.
-    no_send(&key(&mut host, Key::Up));
+    no_send(&key(&mut host, Key::Down));
     key_words(&mut host, "/help");
     no_send(&key(&mut host, Key::Enter));
     assert!(text(&mut host).contains("Rename this chat"));
+    assert_eq!(host.view.picked(), Some((row, true)));
+
+    assert_eq!(host.event_of(&Key::Char('r')), Some(RENAME));
+    no_send(&key(&mut host, Key::Char('r')));
+    rename_box(&mut host, b"Newest");
+    assert_eq!(host.view.picked(), Some((row, false)));
+    no_send(&key(&mut host, Key::Escape));
     assert_eq!(host.view.picked(), Some((row, true)));
 
     key_words(&mut host, "/re");

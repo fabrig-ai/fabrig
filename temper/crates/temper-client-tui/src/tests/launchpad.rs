@@ -1285,20 +1285,34 @@ fn close_follows_open_before_web_and_tell() {
 fn the_quiet_line_names_the_picked_rows_keys() {
     use Row;
     const COLUMNS: u16 = 120; // Room for both halves of the quiet line.
-    let root = close_rows(1);
+    let open = close_rows(1);
+    let closed = list_home_with_chats(&[line(ENDED_CHAT, b"Closed", 0, true)]);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: COLUMNS });
-    for (row, right) in [
-        (Row::Chat { task: CHAT }, "Enter opens · /rename · /close · Esc back to the box"),
-        (Row::Chat { task: OLDER_CHAT }, "Enter opens · /rename · Esc back to the box"),
-        (Row::Goal { task: LIST_GOAL }, "Enter opens · Esc back to the box"),
+    tui.step(Told::ClosedChats { shown: true });
+    for (root, tab, row, right) in [
+        (&open, Tab::Chats, Row::Chat { task: CHAT }, "Enter opens · r rename · d close · ? keys"),
+        (&open, Tab::Chats, Row::Chat { task: OLDER_CHAT }, "Enter opens · r rename · ? keys"),
+        (&closed, Tab::Chats, Row::Chat { task: ENDED_CHAT }, "Enter opens · ? keys"),
+        (&open, Tab::Brief, Row::Goal { task: LIST_GOAL }, "Enter opens on the web · ? keys"),
+        (&open, Tab::Team, Row::Role { project: PROJECT, task: 40 }, "Enter talks · o on the web · ? keys"),
+        (
+            &open,
+            Tab::Needs,
+            Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } },
+            "Enter walks · o on the web · ? keys",
+        ),
     ] {
-        tui.step(Told::Tab { tab: if let Row::Goal { .. } = row { Tab::Brief } else { Tab::Chats } });
+        tui.step(Told::Tab { tab });
         pick(&mut tui, Some(row), true);
-        let view = build(&root, &tui);
+        let view = build(root, &tui);
         let tree = view.tree();
         assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), right.as_bytes(), "{row:?}");
     }
+    pick(&mut tui, None, false);
+    let view = build(&open, &tui);
+    let tree = view.tree();
+    assert_eq!(f::text(tree, f::bottom_halves(tree).1).as_ref(), "2 need you · /needs".as_bytes());
 }
 
 #[test]
@@ -1325,7 +1339,7 @@ fn the_launchpad_list_goes_round_through_the_box() {
     let first = Row::Chat { task: CHAT };
     let last = Row::Chat { task: OLDER_CHAT };
     for (pick_row, arrow, next) in [
-        (None, Arrow::Up, Some(first)),
+        (None, Arrow::Up, Some(last)),
         (None, Arrow::Down, Some(first)),
         (Some(first), Arrow::Up, None),
         (Some(first), Arrow::Down, Some(last)),
@@ -1466,7 +1480,7 @@ fn a_picked_need_keeps_its_mark_and_dims_the_box() {
         let printed = frame.print();
         assert!(skein_lib::bytes::find(&printed, "❯ ?".as_bytes()).is_some());
         assert!(skein_lib::bytes::find(&printed, b"half").is_some());
-        let hint = "Enter opens · Esc back to the box".as_bytes();
+        let hint = "Enter walks · o on the web · ? keys".as_bytes();
         assert_eq!(skein_lib::bytes::find(&printed, hint).is_some(), !noticed);
         assert_eq!(skein_lib::bytes::find(&printed, b"Still signing in").is_some(), noticed);
     }

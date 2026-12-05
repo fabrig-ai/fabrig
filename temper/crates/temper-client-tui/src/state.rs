@@ -180,6 +180,7 @@ pub enum Notice {
     Started { name: Box<[u8]> },
     Unknown { words: Box<[u8]> },
     SigningIn,
+    Keys,
     PasteTooLong,
     NotPasted { over: u64 },
     NotSent { over: u64 },

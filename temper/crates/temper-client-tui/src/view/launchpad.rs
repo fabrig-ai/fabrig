@@ -97,16 +97,22 @@ impl Launchpad {
     }
 
     pub(crate) fn row_keys(&self, row: Row) -> Word {
-        for entry in &self.entries {
-            if let Entry::Activity(activity) = entry
-                && activity.row == row
-                && activity.paint != look::CHAT_CLOSED
-                && let Row::Chat { .. } = row
-            {
-                return if activity.closable { Word::ClosableChatRowKeys } else { Word::ChatRowKeys };
+        match row {
+            Row::Chat { .. } => {
+                for entry in &self.entries {
+                    if let Entry::Activity(activity) = entry
+                        && activity.row == row
+                        && activity.paint != look::CHAT_CLOSED
+                    {
+                        return if activity.closable { Word::ClosableChatRowKeys } else { Word::ChatRowKeys };
+                    }
+                }
+                Word::ClosedChatRowKeys
             }
+            Row::Need { .. } => Word::NeedRowKeys,
+            Row::Role { .. } => Word::RoleRowKeys,
+            Row::Goal { .. } => Word::GoalRowKeys,
         }
-        Word::ListKeys
     }
 
     fn picks(&self, row: Row) -> bool {

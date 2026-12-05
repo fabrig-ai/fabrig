@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn shell_edits_return_from_the_launchpad_list_to_the_end_of_the_box() {
+fn shell_edits_still_act_at_the_end_of_the_box_after_leaving_the_list() {
     let mut host = left_off_host();
     for (key, value) in [
         (Key::AltBackspace, Some(b"fix the ".as_slice())),
@@ -22,11 +22,13 @@ fn shell_edits_return_from_the_launchpad_list_to_the_end_of_the_box() {
         typed(&mut host, b"fix the bug");
         host.frame();
         empty(&host.report(Report::Key(Key::Home)));
-        empty(&host.report(Report::Key(Key::Up)));
+        empty(&host.report(Report::Key(Key::Down)));
         assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
         host.frame();
-        let event = value.map_or(Event::Picked { row: None }, |value| Event::Typed { value: value.into() });
-        assert_eq!(host.event_of(&key), Some(event), "{key:?}");
+        empty(&host.report(Report::Key(Key::Escape)));
+        host.frame();
+        let event = value.map(|value| Event::Typed { value: value.into() });
+        assert_eq!(host.event_of(&key), event, "{key:?}");
         assert_eq!(host.words(), b"fix the bug");
         empty(&host.report(Report::Key(key.clone())));
         assert_eq!(host.state().picked(), None, "{key:?}");
@@ -40,7 +42,7 @@ fn shell_caret_moves_neither_leave_the_list_nor_go_back_from_a_chat() {
     let mut host = left_off_host();
     typed(&mut host, b"fix the bug");
     host.frame();
-    empty(&host.report(Report::Key(Key::Up)));
+    empty(&host.report(Report::Key(Key::Down)));
     for key in [
         Key::Control(b'b'),
         Key::Control(b'f'),

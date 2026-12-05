@@ -143,7 +143,7 @@ fn the_trees_fit_their_limits() {
     for (word, holes, want) in [
         (Word::UnknownNotice, &[Hole::Name(title.as_bytes().into())][..], skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()]).as_ref()),
         (Word::SigningInNotice, &[][..], b"Still signing in".as_slice()),
-        (Word::ListKeys, &[][..], "Enter opens · Esc back to the box".as_bytes()),
+        (Word::ClosedChatRowKeys, &[][..], "Enter opens · ? keys".as_bytes()),
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
         (Word::BriefCommand, &[][..], "The brief, whole".as_bytes()),

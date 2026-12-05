@@ -19,6 +19,11 @@ impl Launchpad {
         self.window.first
     }
 
+    /// The number of entries in the seated window, not counting its headings or hints.
+    pub(crate) fn window_rows(&self) -> u32 {
+        u32::try_from(self.window.after.saturating_sub(self.window.first).max(1)).expect("window entries fit u32")
+    }
+
     pub(crate) fn seat(&mut self, held: usize, rows: usize, words: &Words) {
         let len = self.entries.as_slice().len();
         let mut window = Window { first: 0, after: len };

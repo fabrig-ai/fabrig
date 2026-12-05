@@ -374,17 +374,7 @@ impl Host {
                 }
             }
             Report::Key(key) => {
-                if key == Key::Control(b'o') {
-                    if let Some(event) = tui::pane_key(&self.view) {
-                        self.event(event, &mut duties);
-                    }
-                } else if key == Key::Control(b't') {
-                    if let Some(event) = tui::calls_key(&self.view) {
-                        self.event(event, &mut duties);
-                    }
-                } else if let Some(event) = self.arrow(&key) {
-                    self.event(event, &mut duties);
-                } else if let Some(event) = self.back(&key) {
+                if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
                 } else if let Some(edit) = self.paste_key(&key) {
                     self.apply_edit_key(edit, &mut duties);
@@ -402,6 +392,9 @@ impl Host {
                                 self.act(Act::Stop);
                             }
                             Some(event) => self.event(event, &mut duties),
+                            None if self.view.list_focused() && matches!(key, Key::Char(_)) => {
+                                self.notice(tui::Notice::Keys);
+                            }
                             None => {}
                         },
                         Command::Moved => {}
@@ -903,10 +896,7 @@ impl Host {
         }
         match event {
             tui::Event::Own { command } => self.own(command, duties),
-            tui::Event::Open { address } => {
-                self.clear_pick();
-                self.open(address, duties);
-            }
+            tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { object } => {
                 self.clear_pick();
                 self.walk(Some(object));
@@ -1150,7 +1140,9 @@ impl Host {
     }
 
     fn walk(&mut self, first: Option<jig_client::contract::ObjectKey>) {
-        self.act(Act::Terminal(terminal::Act::Dismiss));
+        if first.is_none() {
+            self.act(Act::Terminal(terminal::Act::Dismiss));
+        }
         self.tell(Told::Cleared);
         self.tell(Told::Walk { first });
         self.focus.active = None;
@@ -2279,16 +2271,7 @@ impl Host {
         if self.refused() {
             return None;
         }
-        if *key == Key::Control(b'o') {
-            return tui::pane_key(&self.view);
-        }
-        if *key == Key::Control(b't') {
-            return tui::calls_key(&self.view);
-        }
-        if let Some(event) = self.arrow(key) {
-            return Some(event);
-        }
-        if let Some(event) = self.back(key) {
+        if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
         if let Some(edit) = self.paste_key(key) {
@@ -2310,14 +2293,38 @@ impl Host {
         if *key == Key::Left { tui::back(&self.view, self.focus.node?, self.focus.caret) } else { None }
     }
 
+    fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if *key == Key::Control(b'o') {
+            return tui::pane_key(&self.view);
+        }
+        if *key == Key::Control(b't') {
+            return tui::calls_key(&self.view);
+        }
+        self.arrow(key).or_else(|| self.back(key)).or_else(|| self.row_shortcut(key))
+    }
+
     fn arrow(&self, key: &Key) -> Option<tui::Event> {
-        let aliased = alias(key, self.view.tree(), &self.focus);
+        let aliased = if self.view.list_focused() && !matches!(key, Key::Control(b'p' | b'n')) {
+            None // The box's editing aliases are not list keys.
+        } else {
+            alias(key, self.view.tree(), &self.focus)
+        };
         let arrow = match aliased.as_ref().unwrap_or(key) {
             Key::Up => tui::Arrow::Up,
             Key::Down => tui::Arrow::Down,
+            Key::Home => tui::Arrow::Home,
+            Key::End => tui::Arrow::End,
+            Key::PageUp => tui::Arrow::PageUp,
+            Key::PageDown => tui::Arrow::PageDown,
+            Key::Control(b'g') => tui::Arrow::EnterList,
             Key::Tab => tui::Arrow::Tab,
             Key::BackTab => tui::Arrow::BackTab,
+            Key::Char('1') => tui::Arrow::SelectTab(tui::Tab::Chats),
+            Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
+            Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
+            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
             Key::Char('c') => tui::Arrow::ClosedChats,
+            Key::Char('o') => tui::Arrow::Web,
             Key::Enter | Key::Right => tui::Arrow::Open,
             Key::Char(_)
             | Key::Paste(_)
@@ -2330,10 +2337,6 @@ impl Host {
             | Key::ControlRight
             | Key::AltLeft
             | Key::AltRight
-            | Key::Home
-            | Key::End
-            | Key::PageUp
-            | Key::PageDown
             | Key::Escape
             | Key::Control(_)
             | Key::Alt(_) => return None,
@@ -2341,13 +2344,28 @@ impl Host {
         tui::arrow(&self.view, arrow)
     }
 
+    fn row_shortcut(&self, key: &Key) -> Option<tui::Event> {
+        if !self.view.list_focused() {
+            return None;
+        }
+        if *key == Key::Char('n') && matches!(self.view.picked(), Some((tui::Row::Chat { .. }, true))) {
+            return Some(tui::Event::Picked { row: None });
+        }
+        if *key == Key::Char('r') && self.view.open_chat_picked() {
+            return Some(tui::Event::Own { command: tui::Own::Rename });
+        }
+        if matches!(key, Key::Char('d') | Key::Delete | Key::Backspace) && self.view.open_chat_picked() {
+            return tui::picked_closable_chat(&self.root, self.state())
+                .map(|_| tui::Event::Own { command: tui::Own::Close });
+        }
+        None
+    }
+
     fn key_without_act(&self, key: &Key) -> Option<tui::Event> {
         if *key == Key::Escape {
             tui::escape(&self.view)
-        } else if deletes_chat_row(&self.view, key) {
-            tui::picked_closable_chat(&self.root, self.state()).map(|_| tui::Event::Own { command: tui::Own::Close })
-        } else if self.view.list_focused() && types(key) {
-            // An editing key returns to the box even when it edits no bytes.
+        } else if *key == Key::Char('/') && self.view.list_focused() {
+            // Even when the box cannot hold another byte, return from the list.
             Some(tui::Event::Picked { row: None })
         } else {
             None
@@ -2379,23 +2397,6 @@ impl Host {
 #[path = "tests.rs"]
 pub(crate) mod tests;
 
-fn types(key: &Key) -> bool {
-    matches!(
-        key,
-        Key::Char(_)
-            | Key::Paste(_)
-            | Key::Backspace
-            | Key::Delete
-            | Key::AltBackspace
-            | Key::Control(b'd' | b'k' | b'u' | b'w' | b'y')
-            | Key::Alt('d')
-    )
-}
-
-fn deletes_chat_row(view: &tui::View, key: &Key) -> bool {
-    *key == Key::Delete && view.list_focused() && matches!(view.picked(), Some((tui::Row::Chat { .. }, true)))
-}
-
 fn list_command(
     view: &tui::View,
     key: &Key,
@@ -2404,10 +2405,7 @@ fn list_command(
     bounds: &skein_ui::Limits,
 ) -> Command {
     if view.list_focused() {
-        if deletes_chat_row(view, key) {
-            return Command::Nothing;
-        }
-        if types(key) {
+        if *key == Key::Char('/') {
             let Some(node) = view.box_node() else { return Command::Nothing };
             focus.node = Some(node);
             focus.caret = view
@@ -2415,7 +2413,7 @@ fn list_command(
                 .find(node)
                 .and_then(|node| node.value.as_ref())
                 .map_or(0, |value| u32::try_from(value.text.len()).expect("box text fits"));
-        } else if !matches!(key, Key::PageUp | Key::PageDown | Key::Control(b'c')) {
+        } else if *key != Key::Control(b'c') {
             return Command::Nothing;
         }
     }
