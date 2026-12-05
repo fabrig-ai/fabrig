@@ -1167,6 +1167,7 @@ impl CommittedChat {
             })
         } else if matches!(watch.watch, w::Watch::Forges) {
             wire::forges(&w::Forges {
+                playground_revision: 0,
                 forges: skein_lib::List::with_capacity(0),
                 full: skein_lib::List::with_capacity(0),
                 linked: true,
