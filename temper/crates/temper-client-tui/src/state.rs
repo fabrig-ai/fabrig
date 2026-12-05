@@ -3,8 +3,29 @@ use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, Tab, limits, theme::The
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
+use temper_client_domain::{Address, Domain};
 
 const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
+
+pub(crate) fn home_project(root: &Domain) -> Option<u32> {
+    let project = root.pages().project()?;
+    if *root.pages().address() == (Address::Home { project }) { Some(project) } else { None }
+}
+
+pub(crate) fn bare_word(value: &[u8]) -> bool {
+    !value.is_empty() && !value.starts_with(b"/") && unbroken_word(value)
+}
+
+#[expect(clippy::disallowed_methods, reason = "commands reject Unicode whitespace in UTF-8 composer words")]
+pub(crate) fn unbroken_word(value: &[u8]) -> bool {
+    let Ok(value) = core::str::from_utf8(value) else { return false };
+    for character in value.chars() {
+        if character.is_whitespace() {
+            return false;
+        }
+    }
+    true
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Download {
@@ -23,6 +44,7 @@ pub struct Tui {
     handshake: Option<Handshake>,
     field: Box<[u8]>,
     command_words: Box<[u8]>,
+    bare_word_aside: bool,
     pastes: crate::paste::Pastes,
     kept_words: Lru<BoxKey, Draft>,
     signing: Signing,
@@ -270,6 +292,9 @@ pub enum Told {
     },
     Boxed,
     Cleared,
+    BareWordAside {
+        aside: bool,
+    },
     Aside {
         object: Option<ObjectKey>,
     },
@@ -374,6 +399,7 @@ impl Tui {
             handshake: None,
             field: copy_of(b""),
             command_words: Box::default(),
+            bare_word_aside: false,
             pastes: crate::paste::Pastes::empty(),
             kept_words: Lru::with_capacity(limits::KEPT),
             signing: Signing::Idle,
@@ -457,6 +483,25 @@ impl Tui {
     #[must_use]
     pub fn command_words(&self) -> &[u8] {
         &self.command_words
+    }
+
+    pub(crate) const fn bare_word_aside(&self) -> bool {
+        self.bare_word_aside
+    }
+
+    /// Keep a dismissed list aside until the launchpad's box stops holding a bare word
+    /// (temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*).
+    pub fn sync_bare_word(&mut self, root: &Domain) {
+        if !self.bare_word_aside || self.place.is_some() || home_project(root).is_none() {
+            return;
+        }
+        let value = match root.pages().chats() {
+            Some(chats) => &chats.words,
+            None => &self.command_words,
+        };
+        if !bare_word(value) {
+            self.step(Told::BareWordAside { aside: false });
+        }
     }
     #[must_use]
     pub const fn pastes(&self) -> &crate::paste::Pastes {
@@ -1225,6 +1270,11 @@ impl Tui {
                 self.link_not_opened = false;
                 self.box_written = written;
                 changed || cleared
+            }
+            Told::BareWordAside { aside } => {
+                let changed = self.bare_word_aside != aside;
+                self.bare_word_aside = aside;
+                changed
             }
             Told::Aside { object } => {
                 let changed = self.aside != object;

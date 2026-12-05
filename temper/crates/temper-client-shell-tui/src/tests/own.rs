@@ -430,6 +430,10 @@ fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
 }
 
 pub(super) fn picker_host() -> Host {
+    picker_host_with_speeds(List::with_capacity(0))
+}
+
+pub(super) fn picker_host_with_speeds(speeds: List<w::SettingSpeed>) -> Host {
     let (mut host, watch, _) = signed_host(true);
     let model = w::MeModel {
         new_until: None,
@@ -447,7 +451,7 @@ pub(super) fn picker_host() -> Host {
         shown: None,
         accounts: List::from_boxed(Box::new([1])),
         picker: true,
-        speeds: List::with_capacity(0),
+        speeds,
         speed: None,
     };
     let mut me = launchpad_me(true);
