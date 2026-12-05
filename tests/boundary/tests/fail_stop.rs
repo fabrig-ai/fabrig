@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 
+use fabrig_boundary::cli::Exception;
 use fabrig_boundary::fail_stop::{Binary, binaries, breaches, installs_first};
 
 #[test]
@@ -61,7 +62,7 @@ fn fixture() -> Vec<Binary> {
 #[test]
 fn a_breach_names_the_package_the_binary_and_the_path() {
     assert_eq!(
-        breaches(&fixture(), |_| Ok("fn main() {}")),
+        breaches(&fixture(), &[], |_| Ok("fn main() {}")),
         [
             "fixture-a first: skein/a/other.rs: main does not install skein_fail_stop's hook first",
             "fixture-a second: shared/main.rs: main does not install skein_fail_stop's hook first",
@@ -73,13 +74,51 @@ fn a_breach_names_the_package_the_binary_and_the_path() {
 #[test]
 fn a_source_the_check_cannot_read_fails_it() {
     assert_eq!(
-        breaches(&fixture(), |_| Err("unreadable".to_owned())),
+        breaches(&fixture(), &[], |_| Err("unreadable".to_owned())),
         [
             "fixture-a first: skein/a/other.rs: cannot read source: unreadable",
             "fixture-a second: shared/main.rs: cannot read source: unreadable",
             "fixture-b third: shared/main.rs: cannot read source: unreadable",
         ]
     );
+}
+
+#[test]
+fn an_exception_matches_the_package_and_binary_regardless_of_the_breach() {
+    let mut binaries = fixture();
+    binaries.push(Binary {
+        package: "fixture-b".to_owned(),
+        name: "first".to_owned(),
+        path: "skein/a/other.rs".to_owned(),
+    });
+    let exceptions = [Exception { what: "fixture-a first", until: "never: a fuzz target" }];
+    for result in [Ok("#![no_main]"), Err("unreadable".to_owned())] {
+        assert_eq!(
+            breaches(&binaries, &exceptions, |binary| {
+                if binary.package == "fixture-a" && binary.name == "first" {
+                    result.clone()
+                } else {
+                    Ok("fn main() {}")
+                }
+            }),
+            [
+                "fixture-a second: shared/main.rs: main does not install skein_fail_stop's hook first",
+                "fixture-b third: shared/main.rs: main does not install skein_fail_stop's hook first",
+                "fixture-b first: skein/a/other.rs: main does not install skein_fail_stop's hook first",
+            ]
+        );
+    }
+}
+
+#[test]
+fn an_exception_that_matches_no_breach_must_be_removed() {
+    for what in ["fixture-a first", "fixture-a nosuch"] {
+        let exceptions = [Exception { what, until: "never: a fuzz target" }];
+        assert_eq!(
+            breaches(&fixture(), &exceptions, |_| Ok("fn main() { skein_fail_stop::install(); }")),
+            [format!("fail-stop: {what} (until never: a fuzz target): remove it: the check's exceptions only shrink")]
+        );
+    }
 }
 
 fn metadata_fixture() -> Value {

@@ -6,14 +6,23 @@
 //! first-line dispatch may come before `skein_fail_stop::install();`
 //! (skein/docs/design/runtime/shell-startup.md, 1.4). The process fixture's one-line
 //! wrappers delegate to the shared library's `main`, which is checked in their place.
-//! A source with no `fn main()` breaches it. A source it cannot read and metadata it
-//! does not read are failures, never skips.
+//! A source with no `fn main()` or one the check cannot read is a breach.
+//! Each fuzz target uses libFuzzer's `main` and has a permanent exception by name
+//! (skein/docs/foundation/cli.md, 9). An unmatched exception or unreadable metadata fails the check.
 
 use std::path::Path;
 
+use fabrig_boundary::cli::Exception;
 use fabrig_boundary::fail_stop::{binaries, breaches};
 
 use crate::support::snapshot;
+
+const HOOK_EXCEPTIONS: &[Exception] = &[
+    Exception { what: "skein-oauth-issuer-world authorize", until: "never: a fuzz target" },
+    Exception { what: "skein-oauth-issuer-world bearer", until: "never: a fuzz target" },
+    Exception { what: "skein-oauth-issuer-world state", until: "never: a fuzz target" },
+    Exception { what: "skein-oauth-issuer-world token", until: "never: a fuzz target" },
+];
 
 #[test]
 fn every_binary_installs_the_hook_first() {
@@ -27,7 +36,7 @@ fn every_binary_installs_the_hook_first() {
         );
     }
     let read = |path: &str| tree.text(Path::new(path)).map_err(|why| format!("{path}: {why}"));
-    let breaches = breaches(&binaries, |binary| {
+    let breaches = breaches(&binaries, HOOK_EXCEPTIONS, |binary| {
         let source = read(&binary.path)?;
         if source.trim() == "#[rustfmt::skip]\nfn main() -> std::process::ExitCode { skein_process_fixture::main() }" {
             read("skein/testing/skein-process-fixture/src/lib.rs")
