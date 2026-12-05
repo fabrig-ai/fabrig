@@ -749,6 +749,7 @@ pub fn note_refusal_to_record(value: &jig_domain_core_vocabulary::notes::Refusal
             bytes: *field_000000,
             bound: *field_000001
         }),
+        jig_domain_core_vocabulary::notes::Refusal::Headline => crate::core_v6::NoteRefusal::Headline,
     }
 }
 
@@ -780,6 +781,7 @@ pub fn note_refusal_to_domain(record: crate::core_v6::NoteRefusal) -> jig_domain
                 bound: field_000001
             }
         },
+        crate::core_v6::NoteRefusal::Headline => jig_domain_core_vocabulary::notes::Refusal::Headline,
     }
 }
 

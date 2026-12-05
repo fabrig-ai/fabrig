@@ -73,7 +73,7 @@ fn finish_run(d: &mut Driver, run: &engine::Assignment, result: tasks::TaskResul
 fn save_now(d: &mut Driver, project: u32, role: u64) {
     let run = assignment(d, |a| a.task == role);
     let body = format!(
-        r#"{{"scope":{{"kind":"goal","project":{project},"goal":{role}}},"description":"now","body":"{NOW}"}}"#
+        r#"{{"scope":{{"kind":"goal","project":{project},"goal":{role}}},"description":"now","headline":"{NOW}","body":""}}"#
     );
     let (answer, error) = host_tool(d, &run, 1, b"note", body.as_bytes());
     assert!(!error, "Now: {}", String::from_utf8_lossy(&answer));
@@ -187,6 +187,16 @@ fn a_saved_now_releases_only_the_live_playground_attempt() {
         let (mut d, sign_in, project, role) = awaiting_now(wait);
         assert_eq!(row(&d).expect("playground row").state, before);
         save_now(&mut d, project, role);
+        let run = assignment(&d, |a| a.task == role);
+        assert!(
+            d.store.rows.values().any(|record| matches!(record,
+                engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(activity)))
+                    if activity.task == role && matches!(&activity.line,
+                        tasks::Line::NowWritten { attempt, line }
+                            if *attempt == run.attempt && line.as_ref() == NOW.as_bytes())
+            )),
+            "a decoded note headline is the durable NowWritten line"
+        );
         assert_eq!(row(&d).expect("playground row").state, forge::PlaygroundState::Running);
         assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
         assert!(d.root.forge().playground_request().is_none(), "the early answer also retires exactly once");
@@ -230,6 +240,7 @@ fn now_store_reply(d: &mut Driver, project: u32, role: u64) -> engine::Event {
                     author: Author::Task { task: role, attempt: run.attempt },
                 },
                 recalled: None,
+                headline: Some(NOW.as_bytes().into()),
                 records: Box::new([]),
             },
         },

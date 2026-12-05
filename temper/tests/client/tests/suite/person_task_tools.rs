@@ -298,7 +298,7 @@ fn parked_role_with_timer(timer: bool) -> (Ctl, u64) {
     let run = ctl.front.assignments.last().expect("standing role assigned").clone();
     assert_eq!(run.task, task);
     let input = format!(
-        r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"now","body":"Tests are green.\nWaiting for a change, then check its tests."}}"#
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"now","headline":"Tests are green.","body":"Waiting for a change, then check its tests."}}"#
     );
     let (answer, failed) =
         temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &run, 1, b"note", input.as_bytes());
@@ -520,7 +520,7 @@ fn role_now(ctl: &mut Ctl, run: &engine::Assignment, words: &str) {
         Some(row) => panic!("Now note: {row:?}"),
     };
     let input = format!(
-        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","body":"{words}"{revise}}}"#,
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":{}}},"description":"now","headline":"{words}","body":""{revise}}}"#,
         run.task
     );
     let (answer, failed) =

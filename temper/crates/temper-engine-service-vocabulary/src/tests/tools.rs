@@ -382,10 +382,10 @@ fn note_writes_name_the_records_and_line_range_in_the_operation() {
     assert_operation(
         b"note",
         br#"{"scope":{"kind":"project","project":2},"description":"Status","body":"Ready","records":[3]}"#,
-        &Op::Note { entry: entry.clone(), recalled: None, records: Box::new([3]) },
+        &Op::Note { entry: entry.clone(), recalled: None, headline: None, records: Box::new([3]) },
     );
     assert_operation(b"note", br#"{"name":7,"recalled":5,"first":2,"remove":1,"join":true,"scope":{"kind":"project","project":2},"description":"Status","body":"Ready","records":[3]}"#,
-        &Op::NoteLines { entry: notes::New { name: 7, ..entry }, recalled: 5, range: notes::LineRange { first: 2, remove: 1, join: true }, records: Box::new([3]) });
+        &Op::NoteLines { entry: notes::New { name: 7, ..entry }, recalled: 5, range: notes::LineRange { first: 2, remove: 1, join: true }, headline: None, records: Box::new([3]) });
 }
 
 #[test]

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0x3d, 0xd3, 0xaf, 0x77, 0xb4, 0x89, 0xa7, 0x6e, 0xa9, 0xa4, 0xe5, 0x02, 0xe8, 0x30, 0xb4, 0x7c, 0x01, 0x52, 0x44,
-    0xfa, 0xed, 0x6a, 0x41, 0x12, 0x42, 0x49, 0x1c, 0x56, 0x86, 0xe2, 0x2d, 0x4b,
+    0x36, 0x4a, 0x35, 0x96, 0xda, 0xdc, 0x38, 0xda, 0x2e, 0x69, 0x24, 0xc2, 0xc1, 0x17, 0x20, 0x3c, 0x88, 0x14, 0x79,
+    0x5d, 0x0a, 0x15, 0xeb, 0x60, 0x20, 0xde, 0x48, 0xfd, 0x1b, 0x08, 0xf8, 0x7a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5265,6 +5265,7 @@ pub enum NoteRefusal {
     RevisionExhausted,
     PastEnd(NoteRefusalPastEnd),
     PastBound(NoteRefusalPastBound),
+    Headline,
 }
 
 // Record: NoteRefusal.
@@ -5279,7 +5280,8 @@ impl NoteRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("NoteRefusalPastEnd"),
         skein_codec::bounds::Node::Named("NoteRefusalPastBound"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -5318,6 +5320,7 @@ impl Record for NoteRefusal {
             Self::RevisionExhausted => field::put(out, &[6], paths::NOTE_REFUSAL_TAG),
             Self::PastEnd(value) => { field::put(out, &[7], paths::NOTE_REFUSAL_TAG)?; value.write(limits, out) },
             Self::PastBound(value) => { field::put(out, &[8], paths::NOTE_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Headline => field::put(out, &[9], paths::NOTE_REFUSAL_TAG),
         }
     }
 
@@ -5333,7 +5336,8 @@ impl Record for NoteRefusal {
             6 => Ok(Self::RevisionExhausted),
             7 => Ok(Self::PastEnd(NoteRefusalPastEnd::read(limits, reader)?)),
             8 => Ok(Self::PastBound(NoteRefusalPastBound::read(limits, reader)?)),
-            9..=u8::MAX => Err(Problem { path: paths::NOTE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::Headline),
+            10..=u8::MAX => Err(Problem { path: paths::NOTE_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

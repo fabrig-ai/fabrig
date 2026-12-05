@@ -136,6 +136,7 @@ fn note(project: u32, task: u64, attempt: u64, description: &[u8], body: Box<[u8
             author: jig_domain_notes::Author::Task { task, attempt },
         },
         recalled: None,
+        headline: None,
         records: Box::new([]),
     }
 }

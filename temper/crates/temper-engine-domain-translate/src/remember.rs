@@ -58,7 +58,8 @@ impl RememberFlight {
                 | notes::Refusal::Full
                 | notes::Refusal::Exists
                 | notes::Refusal::RevisionExhausted
-                | notes::Refusal::PastEnd { .. } => RememberRefusal::Note(why),
+                | notes::Refusal::PastEnd { .. }
+                | notes::Refusal::Headline => RememberRefusal::Note(why),
             }),
             answer @ (CallAnswer::ToolDenied { .. }
             | CallAnswer::Follow(_)

@@ -15,6 +15,7 @@ fn first(world: &mut World) {
 
 fn append(world: &mut World, recalled: u32, first: u32, text: &[u8]) -> Answer {
     world.call(Event::WriteLines {
+        first_line: None,
         owner: Token::new(2),
         entry: task_entry(20, Scope::Project { project: 7 }, b"draft", text, 9),
         recalled,
