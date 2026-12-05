@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xa3, 0xc7, 0x65, 0xa2, 0x65, 0x50, 0x7e, 0xb2, 0x33, 0x5f, 0x15, 0xa5, 0x97, 0x92, 0xbf, 0x89, 0x60, 0x9d, 0xb4,
-    0x7d, 0xa9, 0x4d, 0xc7, 0x51, 0x4e, 0x3c, 0xde, 0x14, 0x50, 0xa8, 0x42, 0x00,
+    0xef, 0xcd, 0x4d, 0x90, 0x3c, 0x2f, 0xaf, 0x61, 0xc8, 0xab, 0xbb, 0x3d, 0x13, 0x5d, 0x77, 0x03, 0xea, 0x00, 0x7f,
+    0x5b, 0xe0, 0xbb, 0xfc, 0xe1, 0x74, 0x29, 0xd6, 0xf4, 0x54, 0xab, 0xe2, 0xea,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5272,6 +5272,9 @@ pub mod paths {
     pub const COPY_UPDATE_HOOK: Path = Path::new("CopyUpdate.hook");
     pub const COPY_UPDATE_READBACK: Path = Path::new("CopyUpdate.readback");
     pub const COPY_UPDATE_TAIL: Path = Path::new("CopyUpdate (tail)");
+    pub const GOAL_BRANCH_LANDING_GOAL: Path = Path::new("GoalBranchLanding.goal");
+    pub const GOAL_BRANCH_LANDING_AT: Path = Path::new("GoalBranchLanding.at");
+    pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
     pub const CHANGE_HOT_SOURCE_HEAD: Path = Path::new("ChangeHot.source_head");
     pub const CHANGE_HOT_PREPARED_BASE: Path = Path::new("ChangeHot.prepared_base");
     pub const CHANGE_HOT_BEHIND_WAIT: Path = Path::new("ChangeHot.behind_wait");
@@ -5325,6 +5328,7 @@ pub mod paths {
     pub const CHANGE_HOT_OWNER_SIGNED: Path = Path::new("ChangeHot.owner_signed");
     pub const CHANGE_HOT_OWNER_WORDS: Path = Path::new("ChangeHot.owner_words");
     pub const CHANGE_HOT_CLOSE_REFRESH: Path = Path::new("ChangeHot.close_refresh");
+    pub const CHANGE_HOT_GOAL_BRANCH_LANDING: Path = Path::new("ChangeHot.goal_branch_landing");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -44854,6 +44858,60 @@ impl Record for CopyUpdate {
     }
 }
 
+// Type: GoalBranchLanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GoalBranchLanding {
+    pub goal: u64,
+    pub at: u64,
+}
+
+// Record: GoalBranchLanding.
+impl GoalBranchLanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for GoalBranchLanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::GOAL_BRANCH_LANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalBranchLanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "GoalBranchLanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.goal, limits, out, paths::GOAL_BRANCH_LANDING_GOAL)?;
+        field::write(field::U64, &self.at, limits, out, paths::GOAL_BRANCH_LANDING_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            goal: field::read(field::U64, limits, reader, paths::GOAL_BRANCH_LANDING_GOAL)?,
+            at: field::read(field::U64, limits, reader, paths::GOAL_BRANCH_LANDING_AT)?,
+        })
+    }
+}
+
 // Type: ChangeHot.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -44911,6 +44969,7 @@ pub struct ChangeHot {
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
     pub close_refresh: Option<CloseRefresh>,
+    pub goal_branch_landing: Option<GoalBranchLanding>,
 }
 
 // Record: ChangeHot.
@@ -45007,11 +45066,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 87 },
         skein_codec::bounds::Node::Named("CloseRefresh"),
         skein_codec::bounds::Node::Option { item: 89 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90] },
+        skein_codec::bounds::Node::Named("GoalBranchLanding"),
+        skein_codec::bounds::Node::Option { item: 91 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2100;
+    pub const ENCODED_AT_ZERO: u64 = 2117;
 }
 
 impl Record for ChangeHot {
@@ -45089,6 +45150,7 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Nested }, &self.owner_signed, limits, out, paths::CHANGE_HOT_OWNER_SIGNED)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, &self.owner_words, limits, out, paths::CHANGE_HOT_OWNER_WORDS)?;
         field::write(field::Optional { item: field::Nested }, &self.close_refresh, limits, out, paths::CHANGE_HOT_CLOSE_REFRESH)?;
+        field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?;
         Ok(())
     }
 
@@ -45147,6 +45209,7 @@ impl Record for ChangeHot {
             owner_signed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_OWNER_SIGNED)?,
             owner_words: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, limits, reader, paths::CHANGE_HOT_OWNER_WORDS)?,
             close_refresh: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CLOSE_REFRESH)?,
+            goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?,
         })
     }
 }
@@ -51506,7 +51569,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2101;
+    pub const ENCODED_AT_ZERO: u64 = 2118;
 }
 
 impl Record for Value {
@@ -51679,7 +51742,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2103;
+    pub const ENCODED_AT_ZERO: u64 = 2120;
 }
 
 impl Record for Row {
@@ -51992,6 +52055,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GateRemark", nodes: GateRemark::SHAPE },
     skein_codec::bounds::Declaration { name: "GateReport", nodes: GateReport::SHAPE },
     skein_codec::bounds::Declaration { name: "Gating", nodes: Gating::SHAPE },
+    skein_codec::bounds::Declaration { name: "GoalBranchLanding", nodes: GoalBranchLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalView", nodes: GoalView::SHAPE },
     skein_codec::bounds::Declaration { name: "HandedDocuments", nodes: HandedDocuments::SHAPE },

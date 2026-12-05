@@ -1766,3 +1766,36 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
         assert_eq!(crate::records::decode(&bytes, &bounds), Ok(seeded));
     }
 }
+
+#[test]
+fn change_hot_preserves_the_clock_and_defaults_its_old_layout() {
+    use super::fixtures;
+    use crate::records;
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use skein_lib::{Buffer, Wall};
+    use temper_engine_domain_forge_change as c;
+    use temper_engine_domain_forge_vocabulary as d;
+    let current = temper_protocol_store_codec::SCHEMA;
+    let before = current.replacen(" goal_branch_landing: option GoalBranchLanding = none", "", 1);
+    let prior = skein_codec::schema::parse(before.as_bytes()).unwrap();
+    let now = skein_codec::schema::parse(current.as_bytes()).unwrap();
+    let old = prior.root(b"Row", Some(b"change_hot")).unwrap();
+    let new = now.root(b"Row", Some(b"change_hot")).unwrap();
+    let down = Plan::between(Mode::Read, &now, new, &[], &prior, old, &[]).unwrap();
+    let up = Plan::derive(&prior, old, &[], &now, new, &[]).unwrap();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let (_, mut hot) = fixtures::change_row(c::State::Opening { requested: false }).split();
+    let expected_old = d::Stored::ChangeHot(Box::new(hot.clone()));
+    hot.goal_branch_landing = Some(d::GoalBranchLanding { goal: 7, at: Wall::from_nanos(31) });
+    let expected = d::Stored::ChangeHot(Box::new(hot));
+    let bytes = records::encode(&expected);
+    assert_eq!(records::decode(&bytes, &bounds), Ok(expected));
+    let mut workspace = Workspace::new();
+    let mut prior_bytes = Buffer::with_capacity(4096);
+    let mut lifted = Buffer::with_capacity(4096);
+    assert!(workspace.fit(&down));
+    down.convert(&bytes, &mut prior_bytes, &mut workspace).unwrap();
+    assert!(workspace.fit(&up));
+    up.convert(prior_bytes.as_slice(), &mut lifted, &mut workspace).unwrap();
+    assert_eq!(records::decode(lifted.as_slice(), &bounds), Ok(expected_old));
+}

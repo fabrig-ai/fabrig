@@ -689,3 +689,113 @@ fn a_restore_infers_verifying_from_ranges_and_drops_removed_tiers() {
         assert_eq!(saved(&out).as_ref(), core::slice::from_ref(row));
     }
 }
+
+const GOAL_BRANCH: &[u8] = b"temper/7/g7";
+const GOAL_TASK: u64 = 7;
+
+fn held_goal_destination(d: &mut Domain) {
+    let name = domain::writes::branch(&env().limits, REPO, GOAL_BRANCH).expect("goal branch name");
+    tests::outputs(
+        d,
+        Event::Restore {
+            record: Stored::Hold(Hold {
+                beside: None,
+                caught_up: None,
+                start_head: None,
+                dot_goal: DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+                name,
+                task: GOAL_TASK,
+                writer: None,
+                drift: None,
+            }),
+        },
+    );
+}
+
+fn observed_destination(d: &mut Domain, base: &[u8], at: Wall) -> Queue<Request> {
+    let mut entry = merging_entry();
+    entry.task = CHANGE;
+    entry.effect.condition = skein_forge_client::Condition::Merge { base: base.into() };
+    tests::outputs(d, Event::Restore { record: Stored::Entry { entry, held: false } });
+    let mut out = Queue::uncapped();
+    let mut env = env();
+    env.wall = at;
+    outcome_facts(
+        d,
+        &env,
+        OPEN,
+        CHANGE,
+        skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Merged(FIRST), found: false },
+        &mut out,
+    );
+    out
+}
+
+#[test]
+fn a_goal_branch_clock_survives_finishing_log_churn_and_restart() {
+    use crate::tests::outputs;
+    let mut d = configured_domain(&[]);
+    held_goal_destination(&mut d);
+    add_change(&mut d, CHANGE, GOAL_BRANCH);
+    let at = env().wall;
+    let later = Wall::from_nanos(at.as_nanos() + 1);
+    observed_destination(&mut d, GOAL_BRANCH, at);
+    let expected = Some(GoalBranchLanding { goal: GOAL_TASK, at });
+    assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
+    let finished = advance(&mut d, CHANGE, later, true);
+    let row = d.change(CHANGE).unwrap();
+    assert_eq!(row.change.state, change::State::Uncleared { merge: FIRST });
+    let (cold, _) = row.clone().split();
+    let mut hot = None;
+    for request in &finished {
+        if let Request::Save { record: Stored::ChangeHot(row), .. } = request {
+            hot = Some(row.clone());
+        }
+    }
+    let hot = hot.expect("finishing saves the change");
+
+    add_change(&mut d, SECOND, b"main");
+    let limit = u8::try_from(d.landing.limits.landings_kept).expect("fixture ring fits u8");
+    for number in 0..limit {
+        landing_log::landed(&mut d, later, [number + 100; 32], SECOND, Box::new([]), &mut Queue::uncapped());
+    }
+    let log = d.landing_log(REPO).unwrap();
+    for entry in &log.landings {
+        assert_ne!(entry.commit, FIRST, "the first landing left the verdict log");
+    }
+    assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
+
+    let mut restarted = domain();
+    for record in [
+        Stored::Repository(adopted()),
+        Stored::ChangeCold(Box::new(cold)),
+        Stored::ChangeHot(hot),
+        Stored::LandingLog(log.clone()),
+    ] {
+        outputs(&mut restarted, Event::Restore { record });
+    }
+    outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    assert_eq!(restarted.change(CHANGE).unwrap().goal_branch_landing, expected);
+    held_goal_destination(&mut restarted);
+    observed_destination(&mut restarted, GOAL_BRANCH, later);
+    assert_eq!(restarted.change(CHANGE).unwrap().goal_branch_landing, expected);
+}
+
+#[test]
+fn a_landing_clock_requires_the_observed_held_goal_destination() {
+    let at = env().wall;
+    let held = Some(GoalBranchLanding { goal: GOAL_TASK, at });
+    for (branch, expected) in [
+        (GOAL_BRANCH, held),
+        (b"main".as_slice(), None),
+        (b"topic".as_slice(), None),
+        (b"temper/8/g8".as_slice(), None),
+    ] {
+        let mut d = configured_domain(&[]);
+        held_goal_destination(&mut d);
+        add_change(&mut d, CHANGE, GOAL_BRANCH);
+        observed_destination(&mut d, branch, at);
+        assert_eq!(d.change(CHANGE).unwrap().goal_branch_landing, expected);
+    }
+}

@@ -28,6 +28,24 @@ impl Domain {
     }
 }
 
+/// Observe a held goal destination independently of the verification log.
+pub(crate) fn observe_goal_branch(d: &mut Domain, task: u64, branch: &[u8], at: Wall, out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get(&task) else { return };
+    if row.goal_branch_landing.is_some() {
+        return;
+    }
+    let Some(repository) = d.repositories.get(&row.repository) else { return };
+    if repository.landing.as_ref() == branch {
+        return;
+    }
+    let Some(name) = crate::domain::writes::branch(&d.landing.limits, row.repository, branch) else { return };
+    let Some(goal) = d.goal_branch_holder(&name) else { return };
+    let row = d.changes.get_mut(&task).expect("observed change");
+    row.goal_branch_landing = Some(crate::GoalBranchLanding { goal, at });
+    let (_, hot) = row.clone().split();
+    out.push(Request::Save { read_afresh: None, release: None, record: Stored::ChangeHot(Box::new(hot)) });
+}
+
 /// Log `task`'s landing at `commit`, in the decision that saw it.
 pub(crate) fn landed(
     d: &mut Domain,

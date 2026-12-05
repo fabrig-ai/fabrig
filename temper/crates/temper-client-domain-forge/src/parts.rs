@@ -53,9 +53,7 @@ pub fn chat_change(line: &c::TaskLine) -> Option<ChangePart> {
 }
 
 fn change_at(line: &c::TaskLine, slot: u32) -> Option<ChangePart> {
-    let mut reader = Reader::new(value(&line.parts, slot)?);
-    let part = ChangePart::decode(&wire::v1::CEILINGS, &mut reader).ok()?;
-    if reader.is_empty() { Some(part) } else { None }
+    wire::decode_change_part(value(&line.parts, slot)?, &wire::v1::CEILINGS)
 }
 
 #[must_use]
@@ -71,6 +69,7 @@ pub struct MilestoneRow {
     pub more: u32,
     pub attention: Option<Attention>,
     pub live_goals: Option<MilestoneLiveGoals>,
+    pub waiting_goals: Option<u32>,
 }
 
 #[must_use]
@@ -96,6 +95,7 @@ pub fn milestone(line: &c::TaskLine, limits: &link::Limits) -> Option<MilestoneR
         more,
         attention: part.attention,
         live_goals: part.live_goals,
+        waiting_goals: part.waiting_goals,
     })
 }
 

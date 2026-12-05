@@ -53,6 +53,7 @@ fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
         own_branch: false,
         closing: w::GoalClosing::None,
         reds_owed: 0,
+        live_tasks: None,
     };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("goal part"))]);
     line
@@ -61,7 +62,7 @@ fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
 fn chat_row(attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::chats::chat_line();
     line.chip.task = CHAT;
-    let record = w::ChangePart { attention };
+    let record = w::ChangePart { attention, goal_branch_landing: None };
     line.parts = list(&[
         super::super::chats::document_part(Some(b"Draft")),
         part(record.encode(&w::CEILINGS).expect("change part")),
@@ -93,6 +94,7 @@ fn milestone_row(task: u64, goals: &[c::TaskLine], attention: Option<w::Attentio
         more: 0,
         attention,
         live_goals: None,
+        waiting_goals: None,
     };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("milestone part"))]);
     line

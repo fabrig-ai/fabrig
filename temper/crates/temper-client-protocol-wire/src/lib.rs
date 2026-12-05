@@ -847,13 +847,18 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
     let mut reader = Reader::new(bytes);
     let defaults: &[u8] = match v1::GoalPart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => return Some(part),
-        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0; 7],
-        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 6],
-        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0; 5],
+        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0; 8],
+        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 7],
+        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0; 6],
         Err(problem)
             if reader.is_empty() && problem == v1::paths::GOAL_PART_REDS_OWED.problem(skein_codec::Reason::Short) =>
         {
-            &0_u32.to_be_bytes()
+            &[0; 5]
+        }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::GOAL_PART_LIVE_TASKS.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
         }
         Ok(_) | Err(_) => return None,
     };
@@ -880,12 +885,35 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
     let mut reader = Reader::new(bytes);
     let defaults: &[u8] = match v1::MilestonePart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => return Some(part),
-        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0, 0],
-        Err(problem) if problem == v1::paths::MILESTONE_PART_LIVE_GOALS.problem(skein_codec::Reason::Short) => &[0],
+        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 3],
+        Err(problem) if problem == v1::paths::MILESTONE_PART_LIVE_GOALS.problem(skein_codec::Reason::Short) => &[0; 2],
+        Err(problem)
+            if reader.is_empty()
+                && problem == v1::paths::MILESTONE_PART_WAITING_GOALS.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
         Ok(_) | Err(_) => return None,
     };
     let bytes = with_part_defaults(bytes, defaults)?;
     v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
+}
+
+/// Decode a complete change row part (temper/docs/design/client/forge/parts.md, 3).
+#[must_use]
+pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangePart> {
+    let mut reader = Reader::new(bytes);
+    match v1::ChangePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => Some(part),
+        Err(problem)
+            if reader.is_empty()
+                && problem == v1::paths::CHANGE_PART_GOAL_BRANCH_LANDING.problem(skein_codec::Reason::Short) =>
+        {
+            let bytes = with_part_defaults(bytes, &[0])?;
+            v1::ChangePart::decode(limits, &mut Reader::new(&bytes)).ok()
+        }
+        Ok(_) | Err(_) => None,
+    }
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

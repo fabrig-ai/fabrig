@@ -12753,6 +12753,24 @@ pub fn copy_update_to_domain(record: crate::v25::CopyUpdate) -> temper_engine_do
     }
 }
 
+#[must_use]
+pub fn goal_branch_landing_to_record(value: &temper_engine_domain_forge_vocabulary::GoalBranchLanding) -> crate::v25::GoalBranchLanding {
+    let temper_engine_domain_forge_vocabulary::GoalBranchLanding { goal: field_000000, at: field_000001 } = value;
+    crate::v25::GoalBranchLanding {
+        goal: *field_000000,
+        at: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn goal_branch_landing_to_domain(record: crate::v25::GoalBranchLanding) -> temper_engine_domain_forge_vocabulary::GoalBranchLanding {
+    let crate::v25::GoalBranchLanding { goal: field_000000, at: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::GoalBranchLanding {
+        goal: field_000000,
+        at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
 pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subscriber) -> Result<crate::v25::Subscriber, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = value;
     Ok(crate::v25::Subscriber {

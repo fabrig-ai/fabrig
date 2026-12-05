@@ -51,7 +51,7 @@ Card: ceilings encoded=1289 decoded=1368; at_most(3) encoded=68 decoded=123
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 ChangePanel: ceilings encoded=84401705 decoded=84699136; at_most(3) encoded=1201 decoded=1224
-ChangePart: ceilings encoded=20817 decoded=21800; at_most(3) encoded=38 decoded=97
+ChangePart: ceilings encoded=20834 decoded=21800; at_most(3) encoded=55 decoded=97
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangesAttending: ceilings encoded=21090 decoded=22056; at_most(3) encoded=58 decoded=100
@@ -253,9 +253,10 @@ GateReason: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Gathered: ceilings encoded=44 decoded=32; at_most(3) encoded=15 decoded=3
 GitHubApp: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 GitHubManifest: ceilings encoded=517 decoded=512; at_most(3) encoded=8 decoded=3
+GoalBranchLanding: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 GoalClosing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 GoalFrom: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
-GoalPart: ceilings encoded=21357 decoded=22312; at_most(3) encoded=69 decoded=100
+GoalPart: ceilings encoded=21362 decoded=22312; at_most(3) encoded=74 decoded=100
 GoalReport: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 GroupFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 HandFinding: ceilings encoded=248 decoded=232; at_most(3) encoded=22 decoded=6
@@ -415,7 +416,7 @@ MilestoneAnswer: ceilings encoded=73 decoded=0; at_most(3) encoded=73 decoded=0
 MilestoneGoal: ceilings encoded=16905 decoded=16896; at_most(3) encoded=15 decoded=6
 MilestoneLanding: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
 MilestoneLiveGoals: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-MilestonePart: ceilings encoded=291386 decoded=292648; at_most(3) encoded=172 decoded=211
+MilestonePart: ceilings encoded=291391 decoded=292648; at_most(3) encoded=177 decoded=211
 MilestoneRead: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 MilestoneResult: ceilings encoded=71 decoded=0; at_most(3) encoded=71 decoded=0
 MilestoneTotals: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0

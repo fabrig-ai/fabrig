@@ -506,3 +506,17 @@ fn an_ended_goal_does_not_inherit_a_close_repair() {
     facts.descendants.clear();
     assert_eq!(goal(&forge, &row, &facts, 0), held);
 }
+
+#[test]
+fn whole_goal_counts_use_direct_live_delegates_not_descendants() {
+    use super::super::Notes;
+    const DIRECT: u32 = 2; // The fixture has two direct children and a grandchild.
+    let (row, mut facts) = chat_facts();
+    let forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let mut memory = Memory::new();
+    memory.entry(row.project, row.chip.number).notes = Some(Notes { report: None, document: None });
+    facts.live_delegates = DIRECT;
+    assert_eq!(kept_goal_part(&mut memory, &forge, &row, &facts).live_tasks, Some(DIRECT));
+    facts.root = None;
+    assert_eq!(kept_goal_part(&mut memory, &forge, &row, &facts).live_tasks, None);
+}

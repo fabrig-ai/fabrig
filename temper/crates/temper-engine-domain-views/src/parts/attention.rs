@@ -100,7 +100,7 @@ fn project(forge: &forge::Domain, row: &forge::ChangeRow) -> Option<u32> {
     Some(forge.repository(row.repository)?.project)
 }
 
-fn change_in(forge: &forge::Domain, task: u64, within: u32) -> Option<&forge::ChangeRow> {
+pub(super) fn change_in(forge: &forge::Domain, task: u64, within: u32) -> Option<&forge::ChangeRow> {
     let row = forge.change(task)?;
     if project(forge, row) == Some(within) { Some(row) } else { None }
 }
@@ -353,6 +353,7 @@ pub(super) fn change(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -
 /// Never read by the join; the change row is the authority.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct Saved {
+    landing: Option<forge::GoalBranchLanding>,
     fact: Option<ChangeFact>,
     close: Option<CloseMark>,
     project: u32,
@@ -386,7 +387,7 @@ fn saved(
     fact: Option<ChangeFact>,
     close: Option<CloseMark>,
 ) -> Option<Saved> {
-    if fact.is_none() && close.is_none() {
+    if fact.is_none() && close.is_none() && row.goal_branch_landing.is_none() {
         return None;
     }
     let task = row.task;
@@ -399,7 +400,15 @@ fn saved(
     } else {
         None
     };
-    Some(Saved { fact, close, project, goal: row.goal, milestone: row.milestone, chat })
+    Some(Saved {
+        landing: row.goal_branch_landing,
+        fact,
+        close,
+        project,
+        goal: row.goal,
+        milestone: row.milestone,
+        chat,
+    })
 }
 
 fn close_mark(

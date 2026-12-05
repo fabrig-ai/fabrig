@@ -171,7 +171,7 @@ pub fn goal_part_with_work(
 ) -> c::RowPart {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let report = report.map(|(headline, at)| w::GoalReport { headline: headline.into(), at: at.as_nanos() });
-    let part = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed };
+    let part = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed, live_tasks: None };
     let mut writer = skein_lib::Writer::new(
         part.measure(&temper_client_protocol_wire::v1::CEILINGS)
             .expect("within ceilings")

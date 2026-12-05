@@ -245,6 +245,7 @@ struct Row {
     attention: Option<temper_client_protocol_wire::v1::Attention>,
     closing: temper_client_protocol_wire::v1::GoalClosing,
     reds_owed: u32,
+    live_tasks: Option<u32>,
 }
 
 #[derive(Debug)]
@@ -476,7 +477,14 @@ impl Goals {
                 };
                 rows.insert(
                     line.chip.task,
-                    Row { milestone, report, attention: part.attention, closing: part.closing, reds_owed },
+                    Row {
+                        milestone,
+                        report,
+                        attention: part.attention,
+                        closing: part.closing,
+                        reds_owed,
+                        live_tasks: part.live_tasks,
+                    },
                 )
                 .expect("live and ended goal rows fit");
             }
@@ -517,6 +525,10 @@ impl Goals {
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         client.document(self.live)?.too_large
+    }
+    #[must_use]
+    pub(super) fn live_tasks(&self, task: u64) -> Option<u32> {
+        self.rows.get(&task)?.live_tasks
     }
     #[must_use]
     pub fn live(&self, client: &Client) -> Option<&List<c::TaskLine>> {

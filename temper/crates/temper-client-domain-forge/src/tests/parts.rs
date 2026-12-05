@@ -32,7 +32,7 @@ fn change_asks_name_the_kind_at_the_forge_version() {
 #[test]
 fn a_change_part_keeps_attention_and_explicit_absence() {
     for attention in [Some(reds()), None] {
-        let part = w::ChangePart { attention };
+        let part = w::ChangePart { attention, goal_branch_landing: None };
         let bytes = part.encode(&w::CEILINGS).expect("change part");
         assert_eq!(parts::change(&row(Some(row_part(bytes)))), Some(part));
     }
@@ -40,7 +40,7 @@ fn a_change_part_keeps_attention_and_explicit_absence() {
 
 #[test]
 fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
-    let part = w::ChangePart { attention: Some(reds()) };
+    let part = w::ChangePart { attention: Some(reds()), goal_branch_landing: None };
     let encoded = part.encode(&w::CEILINGS).expect("change part");
     for part in [
         None,
@@ -130,6 +130,7 @@ fn a_goal_part_passes_through_its_optional_attention() {
             attention: attention.clone(),
             closing: w::GoalClosing::None,
             reds_owed: 0,
+            live_tasks: None,
         };
         let bytes = part.encode(&w::CEILINGS).expect("goal part");
         let decoded = parts::goal(&row(Some(row_part(bytes)))).expect("decoded goal part");
@@ -155,6 +156,7 @@ fn milestone(attention: Option<w::Attention>) -> Box<[u8]> {
         more: 0,
         attention,
         live_goals: None,
+        waiting_goals: None,
     }
     .encode(&w::CEILINGS)
     .expect("milestone part")
@@ -165,8 +167,7 @@ fn a_milestone_part_passes_through_its_optional_attention() {
     let client = limits().client;
     let link = jig_client_protocol_link::Limits::new(client.domain, client.exchanges).expect("link limits");
     let empty = milestone(None);
-    let (_, prior) = empty.split_last().expect("old format omits the live goals marker");
-    let (_, legacy) = prior.split_last().expect("oldest format also omits the attention marker");
+    let (legacy, _) = empty.split_last_chunk::<3>().expect("oldest format omits attention, live and waiting markers");
     for (encoded, attention) in [(milestone(Some(reds())), Some(reds())), (empty.clone(), None), (legacy.into(), None)]
     {
         let decoded = parts::milestone(&row(Some(row_part(encoded))), &link).expect("decoded milestone part");

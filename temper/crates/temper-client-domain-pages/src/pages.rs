@@ -138,6 +138,7 @@ pub struct Pages {
     goals: Option<goals::Goals>,
     milestones: Option<milestones::Milestones>,
     has_goals: goals::HasGoals,
+    work_rows: skein_lib::Map<u64, work::expand::Open>,
     chat: Option<chat::Chat>,
     chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
@@ -373,6 +374,10 @@ pub enum Act {
     },
     Confirm,
     Cancel,
+    ToggleWorkRow {
+        project: u32,
+        task: u64,
+    },
     Go {
         address: Address,
     },
@@ -469,6 +474,7 @@ impl Pages {
             goals: None,
             milestones: None,
             has_goals: goals::HasGoals::new(),
+            work_rows: skein_lib::Map::uncapped(),
             chat: None,
             chat_name: None,
             task: None,
@@ -754,6 +760,17 @@ impl Pages {
         &self.ask_line
     }
     #[must_use]
+    pub fn work_row_open(&self, task: u64) -> bool {
+        self.work_rows.contains_key(&task)
+    }
+    #[must_use]
+    pub fn work_goal_tasks(&self, task: u64) -> Option<&work::GoalTasks> {
+        match self.work_rows.get(&task)? {
+            work::expand::Open::Milestone => None,
+            work::expand::Open::Goal(goal) => Some(goal),
+        }
+    }
+    #[must_use]
     pub const fn project(&self) -> Option<u32> {
         self.project
     }
@@ -941,6 +958,7 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            work::expand::leave(pages, out);
             leave_work_status(pages, out);
             launchpad::Kept::discard(pages, out);
             pages.root_pending = false;
@@ -1389,6 +1407,11 @@ fn step_with_approvals(
                 | Address::Adopt { .. } => {}
             }
         }
+        Event::Act { act: Act::ToggleWorkRow { project, task } } => {
+            if !work::expand::toggle(pages, client, project, task, env.limits.client.domain.rows, out) {
+                return;
+            }
+        }
         Event::Act { act: Act::SignOut } => out.push(Request::Client(jig_client::Event::SignOut)),
         Event::Act { act: Act::Go { address } } => {
             if address != pages.address {
@@ -1655,6 +1678,7 @@ fn step_with_approvals(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
+    work::expand::reconcile(pages, client, out);
     needs::read_at(pages, out);
     fire_live_lists(pages, env.now, link, out);
     if let Some(task) = &mut pages.task {
@@ -1757,6 +1781,9 @@ fn receive_project_needs(
     reason = "routes project deletion and launchpad replies beside their page watches without changing their order"
 )]
 fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+    if work::expand::told(pages, client, &told, out) {
+        return true;
+    }
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
@@ -1980,6 +2007,7 @@ fn leave_tasks(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn started(pages: &mut Pages, out: &mut Queue<Request>) {
+    work::expand::leave(pages, out);
     launchpad::Kept::discard(pages, out);
     leave_tasks(pages, out);
     if let Some(mut page) = pages.waits.take() {
@@ -2265,6 +2293,9 @@ fn went(
     out: &mut Queue<Request>,
 ) {
     pages.root_pending = false;
+    if work::expand::project_of(&address) != work::expand::project_of(&pages.address) {
+        work::expand::leave(pages, out);
+    }
     if returned || pages.address != address {
         leave_work_status(pages, out);
     }
@@ -3125,6 +3156,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ClosedChats
         | Act::Filter { .. }
         | Act::OpenResult { .. }
+        | Act::ToggleWorkRow { .. }
         | Act::Go { .. } => unreachable!("only deciding acts routed here"),
     }
 }
@@ -3285,6 +3317,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             }));
         }
         if pages.party != Some(me.party.number) {
+            work::expand::leave(pages, out);
             pages.seen = 0;
             pages.seeing = None;
             pages.choice = choice::Draft::default();
@@ -3342,6 +3375,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            work::expand::leave(pages, out);
             launchpad::Kept::discard(pages, out);
             leave_task_detail(pages, out);
             if let Some(home) = &mut pages.home {

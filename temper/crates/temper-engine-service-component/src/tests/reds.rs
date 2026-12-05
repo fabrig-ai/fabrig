@@ -108,6 +108,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         source_head: None,
         prepared_base: None,
         goal_base_released: false,
+        goal_branch_landing: None,
         kept: None,
         copy_update: None,
         regate: None,

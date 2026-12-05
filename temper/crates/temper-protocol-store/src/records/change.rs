@@ -542,6 +542,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
+        goal_branch_landing: match &value.goal_branch_landing {
+            Some(landing) => Some(map::goal_branch_landing_to_record(landing)),
+            None => None,
+        },
         copy_update: match &value.copy_update {
             Some(update) => Some(map::copy_update_to_record(update)),
             None => None,
@@ -690,6 +694,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
+        goal_branch_landing: match value.goal_branch_landing {
+            Some(landing) => Some(map::goal_branch_landing_to_domain(landing)),
+            None => None,
+        },
         copy_update: match value.copy_update {
             Some(update) => Some(Box::new(map::copy_update_to_domain(update))),
             None => None,

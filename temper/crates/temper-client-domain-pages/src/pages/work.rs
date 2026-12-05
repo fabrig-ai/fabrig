@@ -1,7 +1,9 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
+pub(super) mod expand;
 pub mod recent;
 mod state;
+pub use expand::{GoalTask, GoalTaskState, GoalTasks};
 pub(super) mod status;
 pub use state::{WorkState, state};
 pub use status::Branch;
@@ -111,6 +113,54 @@ pub enum Item {
     Goal(u64),
     Change(u64),
     Chat(u64),
+}
+
+/// Whole direct counts; done, live and waiting never overlap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    pub total: u32,
+    pub done: u32,
+    pub live: u32,
+    pub waiting: u32,
+}
+
+/// The already-held direct summary, independent of any opened rows.
+#[must_use]
+pub fn progress(root: &dyn Root, item: Item) -> Option<Progress> {
+    let pages = root.pages();
+    match item {
+        Item::Goal(task) => {
+            let goals = pages.goals()?;
+            let live = goals.live_tasks(task)?;
+            let rows = match goals.live(root.client()) {
+                Some(rows) => rows.as_slice(),
+                None => &[],
+            };
+            for rows in [rows, goals.ended()] {
+                for row in rows {
+                    if row.chip.task == task {
+                        let total = row.delegates_total;
+                        let done = row.delegates_done;
+                        return (live <= total.checked_sub(done)?).then_some(Progress {
+                            total,
+                            done,
+                            live,
+                            waiting: 0,
+                        });
+                    }
+                }
+            }
+            None
+        }
+        Item::Milestone(task) => {
+            let milestone = pages.milestones()?.milestone(task)?;
+            let totals = milestone.totals.as_ref()?;
+            let total = totals.done.checked_add(totals.failed)?.checked_add(totals.closed)?.checked_add(totals.live)?;
+            let waiting = milestone.waiting_goals?;
+            Some(Progress { total, done: totals.done, live: totals.live.checked_sub(waiting)?, waiting })
+        }
+        Item::Change(_) | Item::Chat(_) => None,
+    }
 }
 
 /// A card's changes by queue place then newest landing, or a milestone's live goal lines.
@@ -617,37 +667,7 @@ fn gather_facts(root: &dyn Root, project: u32, history: bool) -> Option<Facts> {
         ..Facts::default()
     };
     let reader = root.pages().me(root.client())?.party.number;
-    if let Some(live) = goals.live(root.client()) {
-        for line in live {
-            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
-        }
-    }
-    for line in goals.ended() {
-        gather_goal(&mut facts, milestones, goals, line, false, line.ended_at);
-    }
-    for milestone in milestones.drawn() {
-        if let Some(totals) = &milestone.totals {
-            gather_reds(&mut facts, milestone.task, totals.reds);
-        }
-        if let Some(part) = &milestone.attention {
-            facts.part_attention.push((milestone.task, part.clone())).expect("one part per milestone");
-        }
-        for line in milestones.lines() {
-            if line.chip.task == milestone.task {
-                facts
-                    .milestones
-                    .push(Milestone {
-                        task: milestone.task,
-                        live: !super::chats::ended(&line.chip),
-                        ended_at: line.ended_at,
-                    })
-                    .expect("one fact per drawn milestone");
-            }
-        }
-        for line in &milestone.goals {
-            gather_goal(&mut facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
-        }
-    }
+    gather_pieces(&mut facts, goals, milestones, root.client());
     if let Some(panel) = panel {
         for queue in &panel.queues {
             if let Some(flight) = &queue.in_flight {
@@ -727,6 +747,45 @@ fn gather_facts(root: &dyn Root, project: u32, history: bool) -> Option<Facts> {
         }
     }
     Some(facts)
+}
+
+fn gather_pieces(
+    facts: &mut Facts,
+    goals: &super::goals::Goals,
+    milestones: &super::milestones::Milestones,
+    client: &jig_client::Client,
+) {
+    if let Some(live) = goals.live(client) {
+        for line in live {
+            gather_goal(facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
+        }
+    }
+    for line in goals.ended() {
+        gather_goal(facts, milestones, goals, line, false, line.ended_at);
+    }
+    for milestone in milestones.drawn() {
+        if let Some(totals) = &milestone.totals {
+            gather_reds(facts, milestone.task, totals.reds);
+        }
+        if let Some(part) = &milestone.attention {
+            facts.part_attention.push((milestone.task, part.clone())).expect("one part per milestone");
+        }
+        for line in milestones.lines() {
+            if line.chip.task == milestone.task {
+                facts
+                    .milestones
+                    .push(Milestone {
+                        task: milestone.task,
+                        live: !super::chats::ended(&line.chip),
+                        ended_at: line.ended_at,
+                    })
+                    .expect("one fact per drawn milestone");
+            }
+        }
+        for line in &milestone.goals {
+            gather_goal(facts, milestones, goals, line, !super::chats::ended(&line.chip), None);
+        }
+    }
 }
 
 fn gather_goal(

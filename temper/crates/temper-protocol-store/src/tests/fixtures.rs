@@ -964,6 +964,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         source_head: None,
         prepared_base: None,
         goal_base_released: false,
+        goal_branch_landing: None,
         kept: None,
         copy_update: None,
         regate: None,
