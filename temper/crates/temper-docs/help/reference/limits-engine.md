@@ -10,7 +10,7 @@ The tree limit counts all tasks made over the requester's tree's life, including
 
 A change batch reserves one task per member and shares the descendant allowance across members within each change policy's cap. These are prospective allowances for that call, not retained reservations across calls. A task-tree refusal names available and minimum required capacity and says whether fewer changes per call can fit (temper help change).
 
-temper sizes the engine's watch rooms itself: a stream holds 31 watches, and the engine holds clients.streams times that, in all and for one party. Raise clients.streams for more.
+temper sizes the engine's watch rooms itself: a stream holds 48 watches, and the engine holds clients.streams times that, in all and for one party. Raise clients.streams for more.
 
 ## store
 
@@ -339,7 +339,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 |---|---|---|---|---|
 | `clients.streams` | count | 64 | next start | Bounds client streams admitted at once. |
 | `clients.exchanges` | count | 68 | next start | Bounds client exchanges admitted at once. |
-| `clients.queued_bytes` | bytes | 520,095,513 | next start | Bounds encoded records held by one client stream, including its in-flight record. |
+| `clients.queued_bytes` | bytes | 805,309,069 | next start | Bounds encoded records held by one client stream, including its in-flight record. |
 | `clients.exchanges_per_client` | count | 2 | next start | Bounds exchanges in flight per sign-in, shared by its clients. |
 | `clients.reads_per_client` | count | 32 | next start | Bounds reads in flight per sign-in, alone or in a batch. |
 | `clients.openings_per_client` | count | 31 | next start | Bounds watch openings in flight per sign-in, alone or in a batch. |

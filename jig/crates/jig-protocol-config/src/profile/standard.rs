@@ -394,7 +394,7 @@ pub(super) const CLIENTS: jig_protocol_engine_clients::Limits = jig_protocol_eng
     // Twice fabrig's own development's 32 streams (2026-11-16).
     streams: STREAMS,
     // A full web page holds this many watches (protocol/limits.md).
-    watches_per_stream: 31,
+    watches_per_stream: 48,
     // The stock's streams plus four ordinary exchanges (protocol/limits.md).
     exchanges: STREAMS.checked_add(4).expect("stock stream carriers fit u32"),
     mints: 16,

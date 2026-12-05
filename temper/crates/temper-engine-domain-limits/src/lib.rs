@@ -139,13 +139,10 @@ pub fn environment_core(env: &Env<Limits>) -> Env<jig_domain_core::Limits> {
 /// the map budget of the profile temper's boxes take, until temper's
 /// configuration names its own (domain/root.md, 9).
 pub const FILL_MARK: u64 = 1_073_741_824;
-/// Streams use temper's client's own bound of 31, above jig's small
-/// profile's 4 (`small.rs`, clients; protocol/configuration/limits.md).
-pub const WATCHES_PER_STREAM: u32 = 31;
+/// The largest shipped client's watch room, the terminal's, above jig's
+/// small profile's 4 (temper/docs/design/protocol/configuration/limits-client.md, 1).
+pub const WATCHES_PER_STREAM: u32 = 48;
 /// Views for one admitted stream; `views_for` scales both watch rooms.
-/// The deployment and one party each hold `streams` times 31 watches, including
-/// four projects' statuses, decided, follows and findings, and the session's own watches
-/// (protocol/configuration/limits.md).
 /// Live runs and provisional text retain jig's small profile's limits.
 pub const VIEWS: views::Limits = views::Limits {
     runs: 4,
