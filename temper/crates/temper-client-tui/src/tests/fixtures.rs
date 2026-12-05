@@ -68,7 +68,9 @@ pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets)
     said.source.position = 4;
     rows.push(said).unwrap();
     let working = case == "working before a reply";
-    if !working {
+    if case == "parked without a reply" {
+        rows.push(line(5, c::Activity::RunEnded { attempt: ATTEMPT, spent: 0, end: c::RunEnd::Parked })).unwrap();
+    } else if !working {
         // The reply ends the run within the open talk.
         let mut reply_blocks = List::uncapped();
         for block in calls {

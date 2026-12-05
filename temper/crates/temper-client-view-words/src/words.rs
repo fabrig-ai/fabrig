@@ -1922,6 +1922,11 @@ pub enum Word {
     RunBeganSession,
 
     RunEnded,
+    RunParked,
+    RunRefused,
+    RunCancelled,
+    RunLost,
+    RunFailed,
     RunSuspendedStopped,
     RunSuspendedRestarted,
     WaitReturningWorker,
@@ -2745,7 +2750,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3317;
+const PHRASES: u32 = 3322;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2785,10 +2790,10 @@ const PHRASES: u32 = 3317;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6180;
+const SEGMENTS: u32 = 6195;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76645;
-const ALL: [Word; 2553] = [
+const ENGLISH_BYTES: u32 = 76715;
+const ALL: [Word; 2558] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4626,6 +4631,11 @@ const ALL: [Word; 2553] = [
     Word::RunBeganLimit,
     Word::RunBeganSession,
     Word::RunEnded,
+    Word::RunParked,
+    Word::RunRefused,
+    Word::RunCancelled,
+    Word::RunLost,
+    Word::RunFailed,
     Word::RunSuspendedStopped,
     Word::RunSuspendedRestarted,
     Word::WaitReturningWorker,
@@ -7312,6 +7322,11 @@ impl Word {
             Self::RunBeganSession => 4494,
 
             Self::RunEnded => 151,
+            Self::RunParked => 4495,
+            Self::RunRefused => 4496,
+            Self::RunCancelled => 4497,
+            Self::RunLost => 4498,
+            Self::RunFailed => 4499,
             Self::RunSuspendedStopped => 4361,
             Self::RunSuspendedRestarted => 4362,
             Self::WaitReturningWorker => 4363,
@@ -10641,6 +10656,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::RunBeganSession => (&[b"Run ", b" began fresh: its session had ended"], &[Number]),
 
         Word::RunEnded => (&[b"Run ", b" ended"], &[Number]),
+        Word::RunParked => (&[b"Run ", b" parked"], &[Number]),
+        Word::RunRefused => (&[b"Run ", b" couldn't start"], &[Number]),
+        Word::RunCancelled => (&[b"Run ", b" was stopped"], &[Number]),
+        Word::RunLost => (&[b"Run ", b" was lost"], &[Number]),
+        Word::RunFailed => (&[b"Run ", b" failed"], &[Number]),
         Word::RunSuspendedStopped => (&[b"Run ", b" suspended: ", b" stopped"], &[Number, Name]),
         Word::RunSuspendedRestarted => (&[b"Run ", b" suspended: ", b" restarted without it"], &[Number, Name]),
         Word::WaitReturningWorker => (&[b"Waiting for ", b" to return, until ", b""], &[Name, Name]),

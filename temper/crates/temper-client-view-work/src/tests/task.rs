@@ -1281,7 +1281,6 @@ fn invalid_run_ends_draw_their_reason() {
             b"Run 3 ended: its result couldn't be read: a change result carries text",
         ),
         (Class::Invalid, Some(Reason::UnreadableResult), Some(full_reason.into_boxed_str()), full_line.as_ref()),
-        (Class::Lost, None, None, b"Run 3 ended"),
     ] {
         let end = c::RunEnd::Failed { class, invalid_reason, unreadable };
         let event = c::Activity::RunEnded { attempt: 3, end, spent: 0 };
@@ -1290,6 +1289,24 @@ fn invalid_run_ends_draw_their_reason() {
             crate::pages::task::owner_activity(&mut builder, &event, &words, None);
             assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{invalid_reason:?}");
         }
+    }
+}
+
+#[test]
+fn the_run_log_names_each_ordinary_ending() {
+    const ATTEMPT: u64 = 3;
+    for (end, expected) in [
+        (c::RunEnd::Parked, b"Run 3 parked".as_slice()),
+        (c::RunEnd::Refused, b"Run 3 couldn't start"),
+        (c::RunEnd::Cancelled, b"Run 3 was stopped"),
+        (c::RunEnd::Failed { class: c::HoldFailure::Lost, invalid_reason: None, unreadable: None }, b"Run 3 was lost"),
+        (c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None }, b"Run 3 failed"),
+        (c::RunEnd::Finished, b"Run 3 ended"),
+    ] {
+        let event = c::Activity::RunEnded { attempt: ATTEMPT, end, spent: 0 };
+        let mut builder = Builder::new(&fixtures::tree_limits());
+        crate::pages::task::owner_activity(&mut builder, &event, &fixtures::browser_words(), None);
+        assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{event:?}");
     }
 }
 

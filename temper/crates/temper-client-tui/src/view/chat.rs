@@ -21,6 +21,7 @@ use temper_client_view_parts::{
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
+mod run_end;
 
 #[derive(Debug)]
 pub(crate) struct Chat {
@@ -44,6 +45,7 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
+                | Entry::RunEnd(_)
                 | Entry::Call(_)
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
@@ -59,6 +61,18 @@ impl Chat {
         if pane.mode == Mode::Draft { Some(pane) } else { None }
     }
 
+    pub(super) fn carry_on(&self, root: &Domain, active: bool) -> bool {
+        if active || self.all().is_some() || !self.accepted.is_empty() {
+            return false;
+        }
+        if let Some(Entry::RunEnd(line)) = self.entries.last()
+            && let Some(chat) = root.pages().chat()
+        {
+            return line.carry_on() && run_end::Status::read(root, chat, active) == run_end::Status::Quiet;
+        }
+        false
+    }
+
     pub(super) fn tick(&self) -> Option<Wall> {
         if self.all().is_some() {
             return None;
@@ -72,6 +86,7 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
+                | Entry::RunEnd(_)
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
@@ -95,6 +110,7 @@ pub(crate) enum Entry {
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
+    RunEnd(run_end::Line),
     DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
     DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
@@ -120,7 +136,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         part.to_end = chat.to_end();
         part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
-        part.entries = read::entries(root, tui.calls_shown(), words);
+        let active = shared::active(root, words.view());
+        let status = run_end::Status::read(root, chat, active);
+        part.entries = read::entries(root, chat, tui.calls_shown(), words, active, status);
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -303,7 +321,19 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
 fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
     let mut growing_end = false;
     // A paragraph shares the list's spacing without taking an item's mark.
-    b.open(if let Entry::Worked { .. } = entry { Role::Paragraph } else { Role::Item });
+    b.open(match entry {
+        Entry::Worked { .. } | Entry::RunEnd(_) => Role::Paragraph,
+        Entry::Said(_)
+        | Entry::Delegate { .. }
+        | Entry::Agent { .. }
+        | Entry::Viewed(_)
+        | Entry::Run(_)
+        | Entry::Call(_)
+        | Entry::DelegateStarted { .. }
+        | Entry::DelegateEnded { .. }
+        | Entry::Proposal(_)
+        | Entry::LiveRefusal(_) => Role::Item,
+    });
     match entry {
         Entry::Said(bytes) => {
             b.style(look::SAID);
@@ -350,6 +380,11 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
             b.style(look::HINT);
+            b.text(TextRun::Plain, &line);
+        }
+        Entry::RunEnd(line) => {
+            let (line, style) = line.words(words);
+            b.style(style);
             b.text(TextRun::Plain, &line);
         }
         Entry::DelegateStarted { tag, title } => {

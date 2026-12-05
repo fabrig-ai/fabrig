@@ -1678,7 +1678,7 @@ fn working_task() -> c::Task {
 
 fn working_rows(ended: bool) -> Box<[c::DecodedActivityLine]> {
     let said = timed_words(1, SAID_MS, b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
-    if ended { Box::new([said, run_end(2, ENDED_MS)]) } else { Box::new([said]) }
+    if ended { Box::new([said, timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Finished)]) } else { Box::new([said]) }
 }
 
 fn timed_words(position: u64, millis: u64, bytes: &[u8]) -> c::DecodedActivityLine {
@@ -1703,9 +1703,20 @@ fn timed_reply(position: u64, millis: u64, number: u32, blocks: &[c::Block]) -> 
 }
 
 fn run_end(position: u64, millis: u64) -> c::DecodedActivityLine {
-    let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
+    timed_end(position, millis, ATTEMPT, c::RunEnd::Parked)
+}
+
+fn timed_end(position: u64, millis: u64, attempt: u64, end: c::RunEnd) -> c::DecodedActivityLine {
+    let mut end = line(position, c::Activity::RunEnded { attempt, end, spent: 0 });
     end.source.at = wall_ms(millis);
     end
+}
+
+fn timed_begin(position: u64, millis: u64, attempt: u64) -> c::DecodedActivityLine {
+    let mut began =
+        line(position, c::Activity::RunBegan { attempt, why: c::RunWhy::Ready, resumed: false, fresh: None });
+    began.source.at = wall_ms(millis);
+    began
 }
 
 fn active_at_words() -> Domain {
@@ -1791,20 +1802,32 @@ fn first_turn_uses_the_chat_requests_time() {
     const END_MS: u64 = MADE_MS + 18_000;
     let mut chat = working_task();
     chat.made = wall_ms(MADE_MS);
-    let root = root(&Input { task: Some(Box::new(chat)), rows: Box::new([run_end(1, END_MS)]), ..Input::empty() });
+    let root = root(&Input {
+        task: Some(Box::new(chat)),
+        rows: Box::new([
+            timed_reply(1, END_MS, 1, &[c::Block::Text(text(b"Three changes landed."))]),
+            run_end(2, END_MS),
+        ]),
+        ..Input::empty()
+    });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
-    assert!(foot_rows(&frame).0.contains("❯ What landed overnight?\n\nWorked for 18 s · 00:02"));
+    assert!(
+        foot_rows(&frame).0.contains("❯ What landed overnight?\n\n✦ Three changes landed.\n\nWorked for 18 s · 00:02")
+    );
 }
 
 #[test]
 fn a_delegate_wake_uses_its_recorded_run_beginning() {
     const BEGIN_MS: u64 = 120_000;
     const END_MS: u64 = BEGIN_MS + 18_000;
-    let mut began =
-        line(3, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Ready, resumed: false, fresh: None });
-    began.source.at = wall_ms(BEGIN_MS);
+    const NEXT_ATTEMPT: u64 = ATTEMPT + 1;
     let root = root(&Input {
-        rows: Box::new([timed_words(1, SAID_MS, b"Ask a delegate."), run_end(2, ENDED_MS), began, run_end(4, END_MS)]),
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Ask a delegate."),
+            timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Finished),
+            timed_begin(3, BEGIN_MS, NEXT_ATTEMPT),
+            timed_end(4, END_MS, NEXT_ATTEMPT, c::RunEnd::Finished),
+        ]),
         ..Input::empty()
     });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
@@ -1818,6 +1841,252 @@ fn a_run_end_without_its_start_adds_no_line() {
         root(&Input { rows: Box::new([run_end(2, ENDED_MS), run_end(3, ENDED_MS)]), older: true, ..Input::empty() });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
     assert!(!foot_rows(&frame).0.contains("Worked for"));
+}
+
+const PARKED: &str = "⏸ Stopped without replying. Send anything to carry on.";
+const CARRY_ON: &str = "❯ Send anything to carry on, or ← to leave.";
+
+fn parked_mid_work(working: bool) -> Domain {
+    let mut chat = task();
+    chat.chip.title = c::DocumentText::complete(text(b"ways description"));
+    root(&Input {
+        task: Some(Box::new(chat)),
+        working,
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Only your own fixture."),
+            timed_reply(
+                2,
+                WORKING_AT_MS,
+                1,
+                &[
+                    c::Block::Text(text(
+                        b"Only my own fixture. I'll make it neutral so nobody reads it as the project's wording:",
+                    )),
+                    call(1, b"Edit", b"{}", false),
+                ],
+            ),
+            timed_reply(3, ENDED_MS, 2, &[call(2, b"wait", b"{}", false)]),
+            run_end(4, ENDED_MS),
+        ]),
+        ..Input::empty()
+    })
+}
+
+#[test]
+fn parking_mid_work_draws_the_end_after_calls() {
+    let root = parked_mid_work(false);
+    let mut view = view();
+    let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    let (body, ..) = foot_rows(&shown);
+    let (work, ending) = body.split_once(PARKED).unwrap();
+    assert!(work.ends_with("▸ Edited 1 file, wait  1 min\n\n"), "{body}");
+    assert!(ending.trim_end().is_empty(), "{body}");
+    assert!(!work.contains("Worked for"), "{body}");
+    assert_eq!(f::find(view.tree(), Role::Paragraph, PARKED.as_bytes()).styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the frame embeds its generated golden")]
+fn a_chat_parked_mid_work_is_its_golden() {
+    const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 100, rows: 24 };
+    let root = parked_mid_work(false);
+    let mut view = view();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: SIZE.columns });
+    crate::build(&mut view, &tui, &root, wall_ms(ENDED_MS), &mut Queue::uncapped());
+    goldens::check(&[goldens::Golden {
+        name: "chat-parked-mid-work-100x24-dark",
+        tree: view.tree(),
+        scheme: Scheme::Dark,
+        size: SIZE,
+        background: None,
+        focus: skein_ui_screen::Focus { follow: true, ..skein_ui_screen::Focus::default() },
+        want: include_bytes!("golden/chat-parked-mid-work-100x24-dark.txt"),
+    }]);
+}
+
+#[test]
+fn the_box_prompts_to_carry_on_until_work_restarts() {
+    for (working, expected) in [(false, CARRY_ON), (true, "❯ Reply, or ← to leave.")] {
+        let root = parked_mid_work(working);
+        let shown = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&shown, "or ← to leave.").1, expected);
+    }
+}
+
+#[test]
+fn a_last_turn_with_reply_words_keeps_its_time() {
+    let reply = c::Block::Text(text(b"Here is my reply."));
+    // The conversation decoder keeps accepted finish words as assistant text, not a call.
+    let finished = c::Block::Text(text(b"Here is the completed work."));
+    let words_only = [reply.clone()];
+    for blocks in [words_only.as_slice(), &[call(2, b"wait", b"{}", false), reply], &[finished]] {
+        let root = root(&Input {
+            rows: Box::new([
+                timed_words(1, SAID_MS, b"What landed?"),
+                timed_reply(2, ENDED_MS, 1, blocks),
+                run_end(3, ENDED_MS),
+            ]),
+            ..Input::empty()
+        });
+        let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+        let Some(Entry::Worked { .. }) = part.entries.last() else {
+            unreachable!("reply did not keep its time: {:?}", part.entries);
+        };
+    }
+}
+
+#[test]
+fn a_delivered_offer_keeps_its_time_after_waiting() {
+    const DELIVER: u64 = 1;
+    let root = root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Make me an offer."),
+            timed_reply(2, WORKING_AT_MS, 1, &[
+                call(DELIVER, b"deliver", b"{}", false),
+                c::Block::Result {
+                    call: DELIVER,
+                    summary: text(b"delivered\nreceipt directory=0 text=offer 4, at a123; your checkout stays detached, as expected"),
+                    failed: false,
+                },
+            ]),
+            timed_reply(3, ENDED_MS, 2, &[call(2, b"wait", b"{}", false)]),
+            run_end(4, ENDED_MS),
+        ]),
+        ..Input::empty()
+    });
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+    let Some(Entry::Worked { .. }) = part.entries.last() else {
+        unreachable!("offer did not keep its time: {:?}", part.entries);
+    };
+}
+
+#[test]
+fn a_silent_delegate_wake_leaves_no_second_end_line() {
+    const NEXT_ATTEMPT: u64 = ATTEMPT + 1;
+    const BEGAN: u64 = 120_000;
+    const END: u64 = 125_000;
+    let root = root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Ask a delegate."),
+            timed_reply(2, ENDED_MS, 1, &[c::Block::Text(text(b"I asked a delegate."))]),
+            run_end(3, ENDED_MS),
+            heard(4, DELEGATE, b"The records are checked."),
+            timed_begin(5, BEGAN, NEXT_ATTEMPT),
+            timed_end(6, END, NEXT_ATTEMPT, c::RunEnd::Parked),
+        ]),
+        ..Input::empty()
+    });
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(END));
+    let [Entry::Said(_), Entry::Said(_), Entry::Agent { .. }, Entry::Worked { .. }] = part.entries.as_ref() else {
+        unreachable!("a silent delegate wake added an end line: {:?}", part.entries);
+    };
+}
+
+fn backing_off() -> c::Task {
+    let mut retrying = task();
+    retrying.chip.details.phase = c::ChipPhase::Active(c::RunStage::BackingOff { until: wall_ms(390_000) });
+    retrying
+}
+
+fn refused_rows(tries: usize, next: bool) -> Box<[c::DecodedActivityLine]> {
+    const MINUTE: u64 = 60_000;
+    // The fourth end is at five minutes, and the fifth end and next start at six.
+    const RUNS: [(u64, u64, u64); 5] = [
+        (ATTEMPT, 0, MINUTE),
+        (ATTEMPT + 1, 2 * MINUTE, 3 * MINUTE),
+        (ATTEMPT + 2, 3 * MINUTE, 4 * MINUTE),
+        (ATTEMPT + 3, 4 * MINUTE, 5 * MINUTE),
+        (ATTEMPT + 4, 5 * MINUTE, 6 * MINUTE),
+    ];
+    let mut rows = List::uncapped();
+    rows.push(timed_words(1, 0, b"I don't see your offer")).unwrap();
+    for &(attempt, began, ended) in RUNS.get(..tries).unwrap() {
+        let position = u64::from(rows.len()).checked_add(1).unwrap();
+        rows.push(timed_begin(position, began, attempt)).unwrap();
+        rows.push(timed_end(position.checked_add(1).unwrap(), ended, attempt, c::RunEnd::Refused)).unwrap();
+        if attempt == ATTEMPT {
+            // Another line between the ends makes the place of the folded line observable.
+            rows.push(timed_words(4, ended, b"Still waiting for the offer.")).unwrap();
+        }
+    }
+    if next {
+        let position = u64::from(rows.len()).checked_add(1).unwrap();
+        rows.push(timed_begin(position, 6 * MINUTE, ATTEMPT + 5)).unwrap();
+    }
+    rows.into_boxed()
+}
+
+#[test]
+fn a_refusal_streak_updates_in_the_first_ends_place() {
+    for (tries, next, task, expected, paint) in [
+        (4, false, backing_off(), "⚠ Couldn't start its run · trying again (4 tries, 5 min)", look::WARN),
+        (5, false, backing_off(), "⚠ Couldn't start its run · trying again (5 tries, 6 min)", look::WARN),
+        (5, true, task(), "⚠ Couldn't start its run for 6 min", look::HINT),
+    ] {
+        let root = root(&Input {
+            rows: refused_rows(tries, next),
+            task: Some(Box::new(task)),
+            working: true,
+            ..Input::empty()
+        });
+        let mut view = view();
+        let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(360_000)).text();
+        let part = chat::read(&root, &run_tui(), view.words(), wall_ms(360_000));
+        let [Entry::Said(_), Entry::Said(_), Entry::RunEnd(_), Entry::Said(_)] = part.entries.as_ref() else {
+            unreachable!("refusal streak isn't one line at its first end: {:?}", part.entries);
+        };
+        let (row, line) = frame_row(&shown, "Couldn't start its run");
+        assert_eq!(line, expected);
+        assert!(row < frame_row(&shown, "Still waiting for the offer.").0);
+        assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[paint]);
+    }
+}
+
+#[test]
+fn a_final_refusal_asks_only_open_chats_to_retry() {
+    for (task, expected, placeholder) in [
+        (task(), "⚠ Couldn't start its run, and stopped trying. Send anything to try again.", CARRY_ON),
+        (cancelled_task(), "⚠ Couldn't start its run.", "❯ /new starts another chat, or ← to leave."),
+    ] {
+        let root = root(&Input {
+            rows: Box::new([timed_begin(1, SAID_MS, ATTEMPT), timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Refused)]),
+            task: Some(Box::new(task)),
+            ..Input::empty()
+        });
+        let shown = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&shown, "Couldn't start its run").1, expected);
+        assert_eq!(frame_row(&shown, "or ← to leave.").1, placeholder);
+    }
+}
+
+#[test]
+fn an_interrupted_run_says_why_and_whether_it_retries() {
+    let lost = c::RunEnd::Failed { class: c::HoldFailure::Lost, invalid_reason: None, unreadable: None };
+    let failed = c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None };
+    let suspended = c::RunEnd::Suspended { worker: 2, why: c::SuspendWhy::Restarted };
+    for (end, working, expected) in [
+        (c::RunEnd::Cancelled, false, "⏸ Stopped. Send anything to carry on."),
+        (suspended.clone(), false, "⏸ Its run stopped with its worker. Send anything to carry on."),
+        (suspended, true, "⏸ Its run stopped with its worker. Trying again."),
+        (lost.clone(), false, "⏸ Its run was lost. Send anything to carry on."),
+        (lost, true, "⏸ Its run was lost. Trying again."),
+        (failed.clone(), false, "⚠ Its run failed. Send anything to carry on."),
+        (failed, true, "⚠ Its run failed. Trying again."),
+    ] {
+        let root = root(&Input {
+            rows: Box::new([timed_end(1, ENDED_MS, ATTEMPT, end)]),
+            task: Some(Box::new(backing_off())),
+            working,
+            ..Input::empty()
+        });
+        let mut view = view();
+        let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        let (body, ..) = foot_rows(&shown);
+        assert!(body.trim_end().ends_with(expected), "{body}");
+        assert!(!body.contains("Worked for"), "{body}");
+        assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[look::HINT]);
+    }
 }
 
 #[test]

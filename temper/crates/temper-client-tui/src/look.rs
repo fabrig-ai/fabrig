@@ -92,6 +92,7 @@ pub const WAY_3: Style = Style { owner: OWNER, token: 69 };
 pub const WAY_4: Style = Style { owner: OWNER, token: 70 };
 pub const WAY_5: Style = Style { owner: OWNER, token: 71 };
 pub const WAY_6: Style = Style { owner: OWNER, token: 72 };
+pub const WARN: Style = Style { owner: OWNER, token: 73 };
 pub(crate) const POINT_INSET: Region = Region { owner: OWNER, number: 12 };
 pub const WAITS_ON: Region = Region { owner: OWNER, number: 13 };
 /// The points' inset inside `tui-sections`, in addition to the list mark and its gap.
@@ -173,6 +174,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-way-4",
         b"tui-way-5",
         b"tui-way-6",
+        b"tui-warn",
     ],
     regions: &[
         b"tui-top",

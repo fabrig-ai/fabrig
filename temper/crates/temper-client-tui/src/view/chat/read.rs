@@ -1,6 +1,7 @@
 //! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
-use super::{Entry, Piece, Words, printed, shared};
+use super::{Entry, Piece, Words, printed, run_end, shared};
 use crate::view::waiting::{Form, tag_words};
+use crate::words::Word as TuiWord;
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
@@ -25,9 +26,20 @@ struct Reading<'a> {
     words: &'a Words,
     started: Option<Wall>,
     began: Option<(u64, Wall)>,
+    last_end: Option<u32>,
+    request: Reply,
+    turn_replied: Option<bool>,
+    offered: bool,
     shown_starts: List<u64>,
     shown_ends: List<u64>,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reply {
+    Unseen,
+    Owed,
+    Given,
+}
+
 impl Reading<'_> {
     fn push(&mut self, entry: Entry) {
         self.entries.push(entry).expect("conversation entries fit memory");
@@ -85,31 +97,84 @@ impl Reading<'_> {
             });
         }
     }
-    fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
-        if let c::Activity::RunEnded { attempt, .. } = line.line {
-            self.end_run();
-            // Every end fences the words and beginning of the run before it.
-            let began = self.began.take();
-            let start = if let Some(start) = self.started.take() {
-                Some(start)
-            } else if let Some((began_attempt, at)) = began
-                && began_attempt == attempt
-            {
-                Some(at)
-            } else {
-                None
-            };
-            if let Some(since) = start {
-                self.push(Entry::Worked { since, at: line.at });
+    fn person_spoke(&mut self) {
+        self.request = Reply::Owed;
+        self.turn_replied = Some(false);
+        self.offered = false;
+    }
+    fn last_end(&mut self) -> Option<&mut run_end::Line> {
+        let slot = self.last_end?;
+        let Some(Entry::RunEnd(line)) = self.entries.get_mut(slot) else {
+            unreachable!("the run end's entry stays at its place in the conversation")
+        };
+        Some(line)
+    }
+    fn ended(&mut self, attempt: u64, end: &c::RunEnd, at: Wall) {
+        self.end_run();
+        // Every end fences the words and beginning of the run before it.
+        let began = if let Some((began_attempt, began)) = self.began.take()
+            && began_attempt == attempt
+        {
+            Some(began)
+        } else {
+            None
+        };
+        let since = self.started.take().or(began);
+        let turn_replied = self.turn_replied.replace(false);
+        let replied = core::mem::replace(&mut self.offered, false) || turn_replied == Some(true);
+        let silent = !replied && turn_replied == Some(false);
+        let request = self.request;
+        if replied {
+            self.request = Reply::Given;
+        }
+        let line = match end {
+            c::RunEnd::Refused => {
+                if let Some(run_end::Line::Refused(streak)) = self.last_end() {
+                    streak.refused(at);
+                    return;
+                }
+                Some(run_end::Line::Refused(run_end::Refusal::new(began, at)))
             }
+            c::RunEnd::Parked if silent && request == Reply::Owed => Some(run_end::Line::Parked),
+            c::RunEnd::Parked if silent && request == Reply::Given => {
+                self.last_end = None;
+                return;
+            }
+            c::RunEnd::Parked | c::RunEnd::Finished => None,
+            c::RunEnd::Cancelled => Some(run_end::Line::Cancelled),
+            c::RunEnd::Suspended { .. } => {
+                Some(run_end::Line::Interrupted { reason: TuiWord::RunSuspended, trying: false })
+            }
+            c::RunEnd::Failed { class, .. } => {
+                let reason = if *class == c::HoldFailure::Lost { TuiWord::RunLost } else { TuiWord::RunFailed };
+                Some(run_end::Line::Interrupted { reason, trying: false })
+            }
+        };
+        self.last_end = None;
+        if let Some(line) = line {
+            self.last_end = Some(self.entries.len());
+            self.push(Entry::RunEnd(line));
+        } else if let Some(since) = since {
+            self.push(Entry::Worked { since, at });
+        }
+    }
+    fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
+        if let c::Activity::RunEnded { attempt, end, .. } = &line.line {
+            self.ended(*attempt, end, line.at);
             return;
         }
         if let c::Activity::RunBegan { attempt, .. } = line.line {
             self.began = Some((attempt, line.at));
+            if let Some(run_end::Line::Refused(streak)) = self.last_end() {
+                streak.began(line.at);
+            }
         } else if let c::Activity::Words { by: c::Requester::Person(_) | c::Requester::Deployment { .. }, .. } =
             line.line
         {
             self.started = Some(line.at);
+            self.person_spoke();
+        } else if let c::Activity::Turn { .. } = line.line {
+            self.turn_replied = None;
         }
         if let Some(number) = delegation::heard(&line.line)
             && let Some(task) = chat.delegation(root.client(), number)
@@ -159,11 +224,14 @@ fn committed<'a>(
     } else {
         false
     };
+    // Conversational reads have already turned accepted finish words into assistant text.
+    reading.turn_replied = if turn.cut { None } else { Some(false) };
     for message in &turn.messages {
         for block in &message.blocks {
             match block {
                 c::Block::Text(text) => {
                     if message.speaker == c::Speaker::Assistant && !text.bytes().is_empty() {
+                        reading.turn_replied = Some(true);
                         reading.end_run();
                         reading.push(agent(text.bytes(), chat));
                     }
@@ -171,6 +239,9 @@ fn committed<'a>(
                 c::Block::Call(call) => {
                     if message.speaker != c::Speaker::Assistant {
                         continue;
+                    }
+                    if !reading.offered && run_end::delivered_offer(turn, call) {
+                        reading.offered = true;
                     }
                     if !reading.delegate_call(root, chat, call) {
                         if (document && document_write(call)) || card_call(chat, call) {
@@ -434,8 +505,14 @@ pub(super) fn copy_intro(root: &Domain, chat: &Chat, words: &Words) -> Option<Bo
     Some(concat(parts.as_slice()))
 }
 
-pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]> {
-    let chat = root.pages().chat().expect("chat page");
+pub(super) fn entries(
+    root: &Domain,
+    chat: &Chat,
+    whole: bool,
+    words: &Words,
+    active: bool,
+    status: run_end::Status,
+) -> Box<[Entry]> {
     let rows = root.client().domain_limits().rows;
     let mut reading = Reading {
         run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
@@ -444,6 +521,10 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         words,
         started: None,
         began: None,
+        last_end: None,
+        request: Reply::Unseen,
+        turn_replied: Some(false),
+        offered: false,
         shown_starts: List::uncapped(),
         shown_ends: List::uncapped(),
     };
@@ -457,6 +538,7 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
             && let Some((request, _whole)) = chat.request(root.client())
             && !request.is_empty()
         {
+            reading.person_spoke();
             reading.push(Entry::Said(request.into()));
         }
     }
@@ -470,6 +552,7 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         match line {
             Line::Turn { turn, at, .. } => committed(root, chat, turn, at, since, &mut reading),
             Line::Words { words: bytes, .. } => {
+                reading.person_spoke();
                 reading.end_run();
                 reading.push(Entry::Said(bytes.into()));
             }
@@ -481,10 +564,14 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
             }
             Line::Activity { line } => reading.activity(root, chat, &line.source),
             Line::Undecoded { .. } => {
+                reading.turn_replied = None;
                 reading.end_run();
                 reading.push(Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false });
             }
         }
+    }
+    if let Some(line) = reading.last_end() {
+        line.current(status);
     }
     if let Some(talk) = chat.talk()
         && talk.open().is_none()
@@ -492,7 +579,6 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         return reading.entries.into_boxed();
     }
     // Provisional words close the run before them, not a current call that follows them.
-    let active = shared::active(root, words.view());
     let current = if active { chat.current_call() } else { None };
     let running = active && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);

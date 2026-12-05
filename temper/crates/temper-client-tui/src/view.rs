@@ -736,8 +736,11 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.list = None;
                 }
             }
-            Body::Chat(_) => {
+            Body::Chat(part) => {
                 foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+                if part.carry_on(root, foot.working.active()) {
+                    foot.carry_on(&view.words);
+                }
                 if waiting_available(root, tui, &foot) {
                     view.waiting_first = waiting::list::first(root);
                     if let Some(pick) = tui.waiting_pick() {

@@ -1146,11 +1146,12 @@ fn run_ended(b: &mut Builder, attempt: u64, end: &c::RunEnd, words: &Words, root
                 None => (Word::RunEndedUnreadable, None),
             },
         },
-        c::RunEnd::Parked
-        | c::RunEnd::Finished
-        | c::RunEnd::Cancelled
-        | c::RunEnd::Refused
-        | c::RunEnd::Failed { invalid_reason: None, .. } => (Word::RunEnded, None),
+        c::RunEnd::Parked => (Word::RunParked, None),
+        c::RunEnd::Finished => (Word::RunEnded, None),
+        c::RunEnd::Cancelled => (Word::RunCancelled, None),
+        c::RunEnd::Refused => (Word::RunRefused, None),
+        c::RunEnd::Failed { invalid_reason: None, class: c::HoldFailure::Lost, .. } => (Word::RunLost, None),
+        c::RunEnd::Failed { invalid_reason: None, .. } => (Word::RunFailed, None),
     };
     match detail {
         Some(detail) => words.text(b, word, &[Hole::Number(attempt), Hole::Name(copy_of(detail))]),
