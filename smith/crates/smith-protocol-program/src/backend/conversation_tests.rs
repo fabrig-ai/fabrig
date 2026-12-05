@@ -357,7 +357,7 @@ fn assert_init_failure(line: &[u8], failure: llm::Failure, detail: &[u8]) {
     assert_eq!(init_failure(up), (failure, detail.into()));
 }
 
-const SMITH_CONNECTED: &[u8] = br#"[{"name":"smith","status":"connected"}]"#;
+const CONNECTED_SERVER: &[u8] = br#"[{"name":"smith","status":"connected"}]"#;
 const FINISH_LISTED: &[u8] = br#"["mcp__smith__finish"]"#;
 
 fn inventory_line(servers: &[u8], tools: &[u8]) -> Box<[u8]> {
@@ -385,13 +385,13 @@ fn a_later_init_checks_the_same_mcp_handshake_as_startup() {
             FINISH_LISTED,
             b"unexpected MCP server set",
         ),
-        (SMITH_CONNECTED, b"[]", b"missing MCP tools"),
+        (CONNECTED_SERVER, b"[]", b"missing MCP tools"),
         (
-            SMITH_CONNECTED,
+            CONNECTED_SERVER,
             br#"["mcp__smith__finish","mcp__smith__private fixture tool"]"#,
             b"unexpected or repeated MCP tools",
         ),
-        (SMITH_CONNECTED, br#"["mcp__smith__finish","mcp__smith__finish"]"#, b"unexpected or repeated MCP tools"),
+        (CONNECTED_SERVER, br#"["mcp__smith__finish","mcp__smith__finish"]"#, b"unexpected or repeated MCP tools"),
     ];
     for (servers, tools, reason) in cases {
         let line = inventory_line(servers, tools);
@@ -405,7 +405,7 @@ fn a_malformed_inventory_is_not_an_mcp_handshake_failure() {
     for (servers, tools) in [
         (b"[]".as_slice(), b"[42]".as_slice()),
         (b"{}", FINISH_LISTED),
-        (SMITH_CONNECTED, b"\"private fixture tools\""),
+        (CONNECTED_SERVER, b"\"private fixture tools\""),
         (br#"[{"name":"smith","status":false}]"#, FINISH_LISTED),
         (br#"[{"name":"smith"}]"#, FINISH_LISTED),
     ] {
