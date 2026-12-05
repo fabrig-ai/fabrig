@@ -123,6 +123,23 @@ pub(in crate::tests) fn delegate(number: u64, title: &[u8]) -> c::Task {
     task.requester = c::Requester::Task(TASK);
     task
 }
+
+pub(in crate::tests) fn goal_delegate(number: u64, title: &[u8], made: Wall) -> c::Task {
+    let mut delegate = delegate(number, title);
+    delegate.chip.phase = c::Phase::Running;
+    delegate.chip.details.details.ending = None;
+    delegate.chip.details.details.retry = None;
+    delegate.hold = None;
+    delegate.made = made;
+    delegate.recipes = Some(c::WorkRecipes {
+        name: b"goal".as_slice().into(),
+        source: b"goal".as_slice().into(),
+        revision: 1,
+        shown: Box::default(),
+    });
+    delegate
+}
+
 pub(in crate::tests) fn cancelled_task() -> c::Task {
     let mut task = task();
     task.chip.details.phase = c::ChipPhase::Ended;
@@ -206,6 +223,8 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) draft_title: Option<&'static [u8]>,
     pub(in crate::tests) goal: Option<bool>,
     pub(in crate::tests) copy: Option<CopyFixture>,
+    /// Leave this delegate's watch unanswered.
+    pub(in crate::tests) delegate_pending: Option<u64>,
 }
 impl Input {
     pub(in crate::tests) fn empty() -> Self {
@@ -234,6 +253,7 @@ impl Input {
             draft_title: None,
             goal: None,
             copy: None,
+            delegate_pending: None,
         }
     }
 }
@@ -575,6 +595,9 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
             } if child != TASK => {
                 if child == DELEGATE {
                     watches.delegate = Some(watch);
+                }
+                if input.delegate_pending == Some(child) {
+                    continue;
                 }
                 let mut delegate = task.clone();
                 if let Some(document) = input.delegates.iter().find(|task| task.chip.task == child) {

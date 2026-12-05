@@ -1,9 +1,12 @@
 //! Order of the key against a chat's work (temper/docs/design/client/tui/box.md, 7 and 11).
-use super::{BoxStage, Host, Key, Report, Told, admit, delivery, give, records, signed_host, text, w, watch};
+use super::{
+    BoxStage, Host, Key, Report, Told, admit, delivery, give, maybe_watch, pieces, records, signed_host, text, w, watch,
+};
 use crate::{
     host::Stop,
-    testing::quit::{CHAT, PROJECT, Read},
+    testing::quit::{CHAT, DELEGATE, PROJECT, Read, delegate_document, delegate_facts},
 };
+use jig_client_protocol_wire::Record as _;
 use temper_client_domain::{Address, pages::Act};
 use temper_client_tui::Event;
 
@@ -32,9 +35,20 @@ impl Front {
         task.chip = records::chip_from_rows(&facts);
         task.waits_on = waits_on;
         task.last_activity = self.activity;
+        let delegate = records::chip_from_rows(&delegate_facts(records::wire_owner_chip_details_row()));
+        if read.has_delegate() {
+            let link = w::LiveDelegate { chip: delegate.clone(), takeover_budget: 1 };
+            task.delegates = pieces(&[link.encode(&w::CEILINGS).unwrap()]);
+        }
         let duties = delivery(&mut self.host, self.watch, &w::DeliveryValue::Task(Box::new(task)));
         assert_eq!(duties.stop, None, "{read:?} delivery must not stop the box");
         assert!(!duties.close);
+        if let Some(watch) = maybe_watch(&duties, &w::Subject::Task(w::SubjectTask { task: DELEGATE })) {
+            let delegate = delegate_document(records::task_record(), delegate);
+            let duties = delivery(&mut self.host, watch, &w::DeliveryValue::Task(Box::new(delegate)));
+            assert_eq!(duties.stop, None);
+            assert!(!duties.close);
+        }
         let root = &self.host.root;
         let read_task = root.pages().chat().expect("open chat").task(root.client()).expect("read chat");
         assert_eq!(read_task.last_activity.as_nanos(), self.activity, "fresh {read:?} read");
@@ -95,7 +109,7 @@ fn ctrl_c_asks_through_the_chats_wait_on_its_delegate() {
     let mut front = Front::with_chat();
     front.read(Read::Starting);
     front.read(Read::WaitingOnDelegate);
-    assert!(text(&mut front.host).contains("waiting on 1 delegate"));
+    assert!(text(&mut front.host).contains("Waiting on"));
     front.key_asks();
     let head = "Stop the box? csv-export's running task stops with it.";
     front.head_is(head);

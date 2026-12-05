@@ -26,10 +26,6 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the waiting row, waits list and delegate start and end lines use these words")
-)]
 pub(crate) mod waiting;
 pub(crate) mod working;
 
@@ -718,7 +714,10 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.list = None;
                 }
             }
-            Body::Chat(_) => foot.working = working::read(&mut view.work_seen, root, &view.words, wall),
+            Body::Chat(_) => {
+                foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+                foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
+            }
             Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => view.work_seen = None,
         }
         if !tui.calls_shown() && body.has_run() {

@@ -2010,15 +2010,19 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
     account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
     let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
     let tui = run_tui();
-    for (root, expected) in [(&delegate, "✦ waiting on 1 delegate"), (&account, "✦ Waiting for an account")] {
-        for millis in [ENDED_MS, ENDED_MS + 150] {
-            let mut view = view();
-            let frame = run_frame_at(&mut view, &tui, root, wall_ms(millis), FULL_BODY).text();
-            let (_, blank, row) = foot_rows(&frame);
-            assert_eq!((blank, row, view.tick()), ("", expected, None));
-            let label = expected.strip_prefix("✦ ").unwrap();
-            assert_eq!(f::find(view.tree(), Role::Text, label.as_bytes()).styles.as_slice(), &[look::RUNNING]);
-        }
+    let mut waiting = view();
+    let frame = run_frame_at(&mut waiting, &tui, &delegate, wall_ms(ENDED_MS), FULL_BODY).text();
+    let (_, _, last) = foot_rows(&frame);
+    assert_eq!((last, waiting.tick()), ("", None));
+    assert!(skein_lib::bytes::find(&frame, b"waiting on 1 delegate").is_none());
+
+    for millis in [ENDED_MS, ENDED_MS + 150] {
+        let mut view = view();
+        let frame = run_frame_at(&mut view, &tui, &account, wall_ms(millis), FULL_BODY).text();
+        let (_, blank, row) = foot_rows(&frame);
+        assert_eq!((blank, row, view.tick()), ("", "✦ Waiting for an account", None));
+        let label = f::find(view.tree(), Role::Text, b"Waiting for an account");
+        assert_eq!(label.styles.as_slice(), &[look::RUNNING]);
     }
 }
 

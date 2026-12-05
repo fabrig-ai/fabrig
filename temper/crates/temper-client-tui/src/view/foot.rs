@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, copy, front, pane, text, too_large, working};
+use super::{Binds, chat as conversation, copy, front, pane, text, too_large, waiting, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -34,6 +34,7 @@ pub(crate) struct Foot {
     pub style: Style,
     pub composer: Option<Composer>,
     pub working: working::Row,
+    pub waiting: Option<waiting::Row>,
     pub project: Option<Box<[u8]>>,
     pub own_change: Option<Box<[u8]>>,
     pub paused: bool,
@@ -66,7 +67,9 @@ impl Foot {
     }
 
     pub(super) fn tick(&self) -> Option<Wall> {
-        if self.projects_open() { [self.tick, self.project_tick].into_iter().flatten().min() } else { self.tick }
+        let project = if self.projects_open() { self.project_tick } else { None };
+        let waiting = if let Some(row) = &self.waiting { row.tick() } else { None };
+        [self.tick, project, waiting].into_iter().flatten().min()
     }
 }
 #[derive(Debug)]
@@ -364,6 +367,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             })
         },
         working: working::Row::Empty,
+        waiting: None,
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
             None => None,
@@ -691,6 +695,9 @@ pub(crate) fn draw(
         bottom(b, &part.state, part.style, words);
         return None;
     };
+    if let Some(waiting) = &part.waiting {
+        waiting.draw(b);
+    }
     b.open(Role::Form);
     b.open(Role::Region);
     b.region(look::BOX);
