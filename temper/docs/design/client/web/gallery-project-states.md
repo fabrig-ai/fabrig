@@ -23,12 +23,12 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `home-step-team` | a project's Home with Decided for you and a question (12, Team) |
 | `home-step-stock` | a project's Home with a brief and Decided for you, no need (12, Stock) |
 | `home-step-scale` | a project's Home with a question and a funds card (12, At scale) |
-| `needs-list` | Needs you across two projects, three open: the first open, the others closed rows; Decided for you under them; the whole story's `needs.html`, and `phone-need.html` at a phone's width |
-| `needs-list-second` | `needs-list` with its second row opened |
-| `needs-tell` | `needs-list` with words written in "Or tell it something else" and Send shown |
-| `needs-approval-first` | Needs you with an approval's card open, "Review on GitHub ↗" first, its size under its context as `pair/needs.html`'s second card draws it, "+142 -18 in 4 files" |
+| `needs-list` | Needs you across two projects: three linked rows with no detail open, then Decided for you |
+| `needs-list-second` | the second row of `needs-list` opened at its detail address |
+| `needs-tell` | the first need's detail with words written in "Or tell it something else" and Send shown |
+| `needs-approval-first` | an approval's detail, "Review on GitHub ↗" first, its size under its context as `pair/needs.html`'s second card draws it, "+142 -18 in 4 files" |
 | `night-needs` | `needs-list` by night |
-| `tell-area` | a project's Needs you, its `findings` document holding two areas, the page left a standing role's talk whose role holds the second: Tell temper at its foot, words written, "About PROJECT · the page you were on, ROLE", "Goes to ROLE, AREA's owner" and "File it" enabled (`../pages/needs-you.md`, 1, *Tell temper*; the whole story's `needs.html`, its foot) |
+| `tell-area` | a project's Needs you, its `findings` document holding two areas, the page left a standing role's talk whose role holds the second: Tell temper at its foot, words written, "About PROJECT · the page you were on, ROLE · goes to AREA's owner" and "File it" enabled (`../pages/needs-you.md`, 1, *Tell temper*; the whole story's `needs.html`, its foot) |
 | `tell-page` | the same project's `Tell` page, the page left its Team, its triager a standing role: "Something off?", the lede, "About PROJECT · the page you were on, Team", "Goes to ROLE, PROJECT's triager, who hands it to its area's owner", "File it" and "It's a question: ask temper instead" (`phone-tell.html` at a phone's width) |
 | `home-try-stopped` | a failed trial below Home's intro: "WHO didn’t answer when tried" and Try again; no change to its counts |
 | `home-decided` | hand-made Home deliveries: two `Decision`s of a chat and a goal: the everyday kicker and headline, "Decided for you · 2" with each row's "Allowed:" line, and "Needs you" |

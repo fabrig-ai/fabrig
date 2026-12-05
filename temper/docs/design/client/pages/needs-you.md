@@ -76,16 +76,11 @@
       it, the others quiet. Use 15 px, at least 42 px tall and an 8 px
       radius. Other kinds, including a group's card, use the same head
       and box and keep their own words and acts.
-  - *On a phone*, at 760 px and under, the same list and detail appear
-    in the frame. Rows show the dot, question and age with 12 px above
-    and below; Answered and Decided rows show the time and question.
-    The need's box has 18px 16px 14px padding and 12 px radius, the
-    question is 19 px, facts are one to a line, and choices are stacked
-    full width and at least 44 px tall. No phone-only top bar or pager.
     - *Tell it something else,* `temper-need-tell`, on a question and a
       person task in words. With choices it is their last row, a
       disclosure, `details`, its summary "Tell it something else" in the
-      choices' look (quiet, muted, 15 px), holding the textarea and "Send", folded at first but drawn open
+      choices' look (quiet, muted, 15 px), holding the textarea and
+      "Send", folded at first but drawn open
       where the card holds a reply's words or its reply is open
       (`needs-you-state.md`, 1, *The held send* and *A press stays under
       the finger*), so that words written or refused stay in view; with no
@@ -99,6 +94,12 @@
       "Open", quiet, to its task's or chat's page, and with no such page it
       is left out. The browser draws no "Later"; the terminal's inbox keeps
       it.
+  - *On a phone*, at 760 px and under, the same list and detail appear
+    in the frame. Rows show the dot, question and age with 12 px above
+    and below; Answered and Decided rows show the time and question.
+    The need's box has 18px 16px 14px padding and 12 px radius, the
+    question is 19 px, facts are one to a line, and choices are stacked
+    full width and at least 44 px tall. No phone-only top bar or pager.
   - *By its kind.* A question reads its words by their line form
     (`../../domain/agent/agents.md`, 2); words in no such form are answered by
     *Tell it something else* alone. A proposal's question line is its reason's first
@@ -133,8 +134,8 @@
     words say what a person can do: accept a proposal for more budget, if one
     waits, then release it; otherwise close it and start the work again once
     their pool has room, which closing an open chat makes. A person task: its
-    spec, its acts as plain buttons, its title its from line's (*Its
-    title once*, below). *A person task in words,*
+    spec and plain acts, its title the browser detail's heading or
+    Home's from line (*Its title once*, below). *A person task in words,*
     one addressed to a person with a report as its contract, as a goal
     asks the person who started it (`../../domain/agent/agents.md`, 2), reads as a
     question: its spec's words by the same line form, its kind "a
