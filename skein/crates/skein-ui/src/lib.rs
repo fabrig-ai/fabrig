@@ -9,6 +9,7 @@ pub(crate) mod builder;
 pub mod date;
 pub(crate) mod diff;
 pub mod flow;
+pub mod highlight;
 mod limits;
 pub mod look;
 pub mod markdown;
