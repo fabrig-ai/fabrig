@@ -26,6 +26,11 @@ pub trait Harness: 'static {
     fn github() -> bool {
         false
     }
+    /// A harness that supplies box pipes declares their line bound at construction.
+    #[must_use]
+    fn box_line_bytes() -> Option<u32> {
+        None
+    }
     fn configure(_document: &mut documents::Configuration) {}
     /// Lay private, seed-derived inputs before admitting the service.
     fn prepare(_disk: &mut skein_fake_machine::Machine, _document: &documents::Configuration, _seed: u64) {}
@@ -358,6 +363,7 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     )
     .unwrap_or_else(|problems| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems))));
     checked.engine_mut().demo = documents::playground(&typed_document);
+    checked.engine_mut().welcome_without_box = typed_document["world_settings"]["playground"] == true;
     H::configure_engine(&mut checked.engine_mut().jig, &typed_document);
     checked.engine_mut().directories =
         jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");
@@ -373,8 +379,7 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
             path: b"/worker".as_slice().into(),
             agent: documents::pinned_agent(),
         }),
-        // Demo compositions model the box's welcome and use its default.
-        (typed_document["world_settings"]["playground"] == true).then_some(256),
+        H::box_line_bytes(),
         None,
         Box::new([]),
     )

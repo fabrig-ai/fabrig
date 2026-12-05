@@ -1,5 +1,5 @@
 //! One client host shared by the browser and the journeys' replay (client/web/journeys.md, 2).
-use crate::{limits, records};
+use crate::{PlaygroundEntry, limits, records};
 use jig_client_protocol_http::Heard as Above;
 use jig_client_shell_web::adapter::{Asked, Heard};
 use skein_lib::{Env, List, Queue, Secret, Time, Wall};
@@ -85,6 +85,7 @@ pub struct Host {
     patches: Queue<Patch>,
     address: Address,
     waiting_path: bool,
+    playground_entry: PlaygroundEntry,
     path: Option<Box<[u8]>>,
     hidden: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -132,6 +133,7 @@ impl Host {
             patches: Queue::with_capacity(bounds.tree.patches),
             address: Address::AllHome,
             waiting_path: false,
+            playground_entry: PlaygroundEntry::Welcome,
             path: None,
             hidden: false,
             mapping: jig_client_protocol_http::Mapping::new(b"/jig").expect("mapping prefix"),
@@ -162,6 +164,16 @@ impl Host {
     }
     pub fn forge_sign_in(&mut self, forges: view::forge_sign_in::Forges) {
         self.view.forge_sign_in(forges);
+    }
+    /// Arm one ordinary playground choice for the replacement world's printed sign-in.
+    pub fn start_playground_replay(
+        &mut self,
+        path: &[u8],
+        records: Vec<skein_ui_web::store::Record>,
+        secret: Box<[u8]>,
+    ) {
+        self.playground_entry = PlaygroundEntry::Replay;
+        self.start(path, records, Some(secret));
     }
     pub fn start(&mut self, path: &[u8], records: Vec<skein_ui_web::store::Record>, secret: Option<Box<[u8]>>) {
         let mut kept = List::with_capacity(u32::try_from(records.len()).expect("bounded store"));
@@ -286,6 +298,7 @@ impl Host {
             },
             Report::Carried { reports, writes } => self.carried(reports, writes),
         }
+        self.choose_playground();
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
         let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
@@ -395,6 +408,26 @@ impl Host {
     #[must_use]
     pub fn event_of(&self, node: NodeId, act: Act) -> Option<temper_client_domain::Event> {
         view::event(&self.view, node, act)
+    }
+    /// Only the embedded page intercepts this bound press; hosted pages give it to the domain.
+    #[must_use]
+    pub fn playground_start_over(&self, node: NodeId) -> bool {
+        matches!(
+            self.event_of(node, Act::Press),
+            Some(Event::Act { action: root::Action::Playground(root::PlaygroundAct::StartOver) })
+        )
+    }
+    fn choose_playground(&mut self) {
+        if self.playground_entry == PlaygroundEntry::Replay
+            && self.root.client().link().state == jig_client::Link::Live
+            && self.root.pages().address() == &(Address::Welcome { step: root::Step::Welcome })
+            && self.root.pages().welcome().is_some_and(|page| page.decided)
+            && root::pages::welcome::playground_offered(&self.root) == Some(true)
+            && self.root.forge().playground().is_none()
+        {
+            self.playground_entry = PlaygroundEntry::Welcome;
+            self.event(Event::Act { action: root::Action::Pages(root::pages::Act::Playground) });
+        }
     }
     fn act(&mut self, node: NodeId, act: Act) {
         if let Some(event) = view::shell_event(&self.view, node, &act) {

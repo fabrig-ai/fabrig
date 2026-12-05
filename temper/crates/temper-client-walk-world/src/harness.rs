@@ -12,6 +12,9 @@ const ATTACH: Token = Token::new(u64::MAX);
 pub enum Clients {}
 impl Harness for Clients {
     type Service = Attach;
+    fn box_line_bytes() -> Option<u32> {
+        Some(LINE_BYTES)
+    }
     type Process = Native;
     fn agent_workspace_roots() -> u32 {
         2 // the copy and its sibling documents directory

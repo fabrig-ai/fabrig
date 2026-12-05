@@ -15,6 +15,8 @@ mod closing;
 mod hidden;
 #[path = "host_tests_reload.rs"]
 mod reload;
+#[path = "host_tests_replay.rs"]
+mod replay;
 #[path = "host_tests_tab.rs"]
 mod tab;
 #[path = "host_tests_tasks.rs"]

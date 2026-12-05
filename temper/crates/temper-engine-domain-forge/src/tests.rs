@@ -360,6 +360,9 @@ pub(crate) fn domain() -> Domain {
     domain_with_limits(&LIMITS)
 }
 pub(crate) fn domain_with_limits(limits: &Limits) -> Domain {
+    domain_with_box(limits, false)
+}
+fn domain_with_box(limits: &Limits, under_box: bool) -> Domain {
     Domain::new(
         limits,
         4,
@@ -370,7 +373,7 @@ pub(crate) fn domain_with_limits(limits: &Limits) -> Domain {
         },
         &[GitIdentity { forge: 1, credential: 1 }],
         &configured()[..1],
-        false,
+        under_box,
     )
     .expect("valid connector")
 }

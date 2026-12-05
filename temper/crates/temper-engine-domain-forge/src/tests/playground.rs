@@ -13,13 +13,17 @@ fn place() -> Place {
 }
 
 fn configured() -> Domain {
+    deployment(true)
+}
+
+fn deployment(under_box: bool) -> Domain {
     let mut d = Domain::new(
         &LIMITS,
         4,
         Config { push: None, namespace: b"test".as_slice().into(), writers: Box::new([]) },
         &[],
         &[],
-        true,
+        under_box,
     )
     .expect("empty connector");
     d.set_machine(Machine { github: place(), github_git_program: None });
@@ -74,8 +78,13 @@ fn adopted(d: &mut Domain) {
 }
 
 fn running() -> Domain {
-    let mut d = configured();
-    ask(&mut d, 1, Ask::StartPlayground);
+    running_in(true)
+}
+
+fn running_in(under_box: bool) -> Domain {
+    let mut d = deployment(under_box);
+    let start = ask(&mut d, 1, Ask::StartPlayground);
+    assert_eq!(start.contains(&Request::BoxGroup { forge: 1, kind: BoxKind::Fake, request: Token::new(1) }), under_box);
     connect(&mut d);
     adopted(&mut d);
     outputs(&mut d, Event::PlaygroundMade { request: Token::new(1) });
@@ -226,6 +235,22 @@ fn end_resets_in_order_project_forge_account_then_erases_the_row() {
 }
 
 #[test]
+fn a_boxless_playground_finishes_reset_without_a_box_answer() {
+    let mut d = running_in(false);
+    let (key, _) = reset_act(&ask(&mut d, 2, Ask::EndPlayground));
+    let sent = outputs(&mut d, Event::ResetActAnswered { key, keep: false });
+    assert!(sent.contains(&Request::ForgeGone { forge: 1 }));
+    assert!(!sent.contains(&Request::BoxRemove { forge: 1 }));
+    assert_eq!(d.playground().unwrap().state, PlaygroundState::Resetting(ResetStep::Forge));
+    let (key, act) = reset_act(&outputs(&mut d, Event::SecretsErased { forge: 1 }));
+    assert_eq!(act, ResetAct::RemoveAccount { account: 3 });
+    outputs(&mut d, Event::ResetActAnswered { key, keep: false });
+    assert_eq!(d.record(1), None);
+    assert_eq!(d.playground(), None);
+    assert_eq!(d.application_answer(Token::new(102)), Some(Answered::EndPlayground(EndAnswer::Reset)));
+}
+
+#[test]
 fn a_kept_answer_holds_its_step_for_the_next_start() {
     let mut d = running();
     let sent = ask(&mut d, 2, Ask::EndPlayground);
@@ -275,7 +300,8 @@ fn a_restart_keeps_resetting_until_both_forge_removal_steps_answer() {
         row.state = PlaygroundState::Resetting(ResetStep::Forge);
         let mut forge = d.record(row.forge).unwrap().clone();
         forge.state = ForgeState::Ended { secrets_erased, box_removed };
-        let mut restored = configured();
+        // Even a start without a pipe cannot discharge a kept removal the box still owes.
+        let mut restored = deployment(false);
         outputs(&mut restored, Event::Restore { record: Stored::Forge(forge) });
         outputs(&mut restored, Event::Restore { record: Stored::Playground(row) });
         let sent = outputs(&mut restored, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
