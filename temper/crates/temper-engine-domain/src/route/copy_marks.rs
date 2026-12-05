@@ -42,13 +42,27 @@ pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
         write
         && domain.forge.copy(row.number).is_some()
     {
-        forge_route::marked(domain, &[forge::CHATS_SUBJECT]);
+        if !forge::copy_closed(&row.phase, row.grace.is_some()) && has_released_question(row) {
+            forge_route::marked(domain, &[forge::copy_subject(row.number)]);
+        } else {
+            forge_route::marked(domain, &[forge::CHATS_SUBJECT]);
+        }
     } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::History(row))) = write
         && let Some(amended) = &row.amendment
         && amended.before.spec.words != amended.after.spec.words
     {
         retained_changed(domain, row.task);
     }
+}
+
+/// A release publishes the live holder even when no work task moves.
+fn has_released_question(row: &tasks::TaskRecord) -> bool {
+    for line in &row.question_lines {
+        if line.held_until.is_none() && line.answer.is_none() {
+            return true;
+        }
+    }
+    false
 }
 
 pub(super) fn forge_saved(domain: &mut Domain, record: &forge::Stored) {

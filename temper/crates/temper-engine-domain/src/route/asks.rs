@@ -66,13 +66,17 @@ pub(super) fn connector_ask(
         Ask::Parts(parts::Ask::Read { reply, scope, read, party, .. }) => {
             let right = reply.into_token();
             let reply = ReplyTo::new(right);
-            if super::see::person::is_reading(domain, right) {
+            if super::see::person_reading(domain, right) {
                 let document = if connector == domain.config.forge_connector {
                     domain.forge.document(read.raw(), scope, party, env.wall, &env.limits.forge)
                 } else {
                     None
                 };
-                super::see::person::document(domain, reply, document);
+                let document = match document {
+                    Some(document) => Some(Box::new(document)),
+                    None => None,
+                };
+                super::see::person_answered(domain, reply, temper_engine_domain_see::person::Part::Forge(document));
                 return;
             }
             emit(

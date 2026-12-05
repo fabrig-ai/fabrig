@@ -255,7 +255,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             } else if domain.revision_reads.contains_key(&token) {
                 super::kinds::revision_answered(domain, env, decision, token, *answer, facts);
             } else {
-                super::see::person::named(domain, skein_lib::ReplyTo::new(token), *answer, facts);
+                super::see::person_named(domain, skein_lib::ReplyTo::new(token), *answer, facts);
             }
         }
         Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),

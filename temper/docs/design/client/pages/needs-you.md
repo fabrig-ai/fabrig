@@ -340,9 +340,14 @@
     (`temper_client_view::shared::why`), so that the TUI's walk says it
     too (`../tui/pages/launchpad.md`, 6). By the card's kind:
     - *A question,* by `message` or a person task in words. Its asking task
-      is a question's sender where that is a task (`from`,
-      `Requester::Task`), else the question's own task, and a person task's
-      requester where that is a task. Its row is the newest `asked` row
+      is the first node of its need's path where the need's part holds
+      one (*Its path*, below), else a question's sender where that is a
+      task (`from`, `Requester::Task`), else the question's own task, and
+      a person task's requester where that is a task. Its row is the
+      chat's asked row whose `answered` names the question's sender
+      (`asker`, the path's node before the chat) and the card's question
+      where its path holds a chat and one stands
+      (`../../domain/copies/following.md`, 5), else the newest `asked` row
       (`../forge/records.md`) of that task in the card's project's `decided` document whose
       `at` is at or before the card's `since` (a person task with none
       takes the newest). The row's reach says why: "Reached you because
@@ -454,6 +459,27 @@
     "test-only changes", "new dependencies", "departures from a landed
     design", "starting work on findings", "changes to NAME", with the
     words the reach carries after it as in CLAUSE.
+  - *Its path* (`../../draft/autonomy-dial.md`, 5.2 and 6): a question
+    card whose need part holds a path (`../forge/parts.md`, 3, `NeedPart`)
+    draws one more line under its question, in `temper-path`, above the
+    why line where both are under it, on this page and on Home's cards,
+    from one domain function every shell calls (`pages::needs::path`),
+    its words the view's shared ones, so that the TUI's walk says it too.
+    Its nodes in order, joined by " → ": `build`, `repair` and
+    `resolution` as those words; `change N`, `goal N`, `milestone N` and
+    `task N`, N the node's task; the chat `your chat N`. Then ": " and
+    the chat's judgement: where the project's `decided` document holds
+    the chat's asked row whose `answered` names the path's node before
+    the chat and the card's question (the card's task is the chat,
+    `../forge/parts.md`, 3, *`path`*), "asks you (SUBJECT)", SUBJECT the reach's kind as
+    `.temper/` names it, its set's name, "a path set" where it carries
+    none, or "always" for `always`, and where the row keeps a suggestion
+    "; suggests TOOK", its taken option's words; with no such row and the
+    document delivered and not cut, "didn't judge it"; otherwise nothing
+    after the nodes. So: "build → change 811 → your chat 805: asks you
+    (dependency); suggests crc32fast". The arrows say that each node
+    below the chat passed the question up; why a node asked is the why
+    line's. The card waits as it waits for its why line.
 
 ### 1.5 Only you
 

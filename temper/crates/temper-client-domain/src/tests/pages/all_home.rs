@@ -709,7 +709,7 @@ fn all_home_counts_unfiltered_cards_and_every_approval() {
         let inbox = fixture.watch(Watchable::Jig(c::Subject::Inbox {
             window: fixture.root.pages().inbox().unwrap().window,
             project: None,
-            parts: List::with_capacity(0),
+            parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::NEED_PART)])),
         }));
         let mut rows = List::with_capacity(1);
         rows.push(f::inbox_entry(f::acts::QUESTION, c::InboxGroup::Questions, FIRST, 0)).unwrap();

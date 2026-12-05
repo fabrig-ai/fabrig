@@ -671,6 +671,10 @@ pub(crate) fn apply_message(
 ) -> (u64, Word) {
     let MessagePlan { number, prepared, answer, asked_by, notice, held_until } = plan;
     let task = task_mut(domain, number).expect("admitted task still live");
+    let held_until = match task.record.phase {
+        Phase::Waiting | Phase::Active(_) if task.record.grace.is_none() => held_until,
+        Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } | Phase::Ended(_) => None,
+    };
     task.record.last_activity = env.wall;
     task.record.last_message = prepared.word.number;
     task.record.inbox = prepared.inbox;

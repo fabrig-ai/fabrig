@@ -585,16 +585,13 @@ fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
         Wall::EPOCH,
         None,
     );
-    page.up(Up::Watched {
-        watch: page.inbox.unwrap(),
-        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
-            List::from_boxed(Box::new([entry])),
-            1,
-            c::Count { value: 0, limited: false },
-            0,
-            false,
-        )))),
-    });
+    page.deliver_inbox(super::documents::inbox(
+        List::from_boxed(Box::new([entry])),
+        1,
+        c::Count { value: 0, limited: false },
+        0,
+        false,
+    ));
     page.collect();
     let (read, _) = *page
         .reads

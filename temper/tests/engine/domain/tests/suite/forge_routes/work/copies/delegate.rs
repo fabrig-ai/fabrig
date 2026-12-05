@@ -8,6 +8,9 @@ use temper_engine_domain_world::tier_task_show;
 #[path = "delegate/hearing.rs"]
 pub(super) mod hearing;
 
+#[path = "delegate/held_questions.rs"]
+mod held_questions;
+
 const HAND: &[u8] = b"change";
 const OLD_HAND: &[u8] = b"hand-it-over";
 const LAND: &[u8] = b"land";
@@ -854,41 +857,32 @@ use super::super::super::decided;
 use temper_protocol_reaches::{Class, Kind, Reason};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Always {
+pub(crate) enum Always {
     Neither,
     Chat,
     Asker,
 }
 
+pub(super) const CHAT_CHARTER_WORDS: &[u8] = b"+++\nsettings = 'chat'\n+++\nRead the brief, then name the risk.\n";
+
 const IMPLEMENTATION_QUESTION: &[u8] = b"Which behaviour should we keep?";
 
-pub(super) struct AskingHandover {
-    pub(super) world: World,
-    pub(super) chat: engine::Assignment,
-    producer: engine::Assignment,
-    pub(super) change: u64,
-    pub(super) question: u64,
+pub(crate) struct AskingHandover {
+    pub(crate) world: World,
+    pub(crate) chat: engine::Assignment,
+    pub(crate) producer: engine::Assignment,
+    pub(crate) change: u64,
+    pub(crate) question: u64,
     head: Option<Box<[u8]>>,
 }
 
-pub(super) fn asking_handover(
+pub(crate) fn asking_handover(
     way_class: &str,
     project_class: Class,
     always: Always,
     push: bool,
     rows: u32,
 ) -> AskingHandover {
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    limits.forge.decided_per_project = rows;
-    let defaults = goal_branch::stock_defaults();
-    let mut world = World::configured_stock_limits_with(
-        &defaults,
-        &stock::box_model(),
-        &limits,
-        StoryLimits { kinds: true, ..StoryLimits::default() },
-    );
-    world.fake_env.limits.limits.files = 16;
-    world.fake_env.limits.limits.content_bytes = 2048;
     let method =
         [b"takes = ['words']\n".as_slice(), GIVE, format!("\n[reaches]\nimplementation = '{way_class}'\n").as_bytes()]
             .concat();
@@ -901,26 +895,8 @@ pub(super) fn asking_handover(
     let defaults = format!(
         "offer = ['change']\n[defaults]\nquestions = 'up'\n[defaults.reaches]\nimplementation = '{project_class}'\n"
     );
-    let mut world = method_world(
-        world,
-        &[
-            (WAY_FILE, defaults.as_bytes()),
-            (b".temper/charters/chat.md", CHARTER_WORDS),
-            (CHARTER, CHARTER_WORDS),
-            (CHANGE_PATH, &method),
-        ],
-    );
-    host_stock(&mut world);
-    let mut request = chat_request();
-    if always == Always::Chat {
-        request.words = b"Make the change\nAsks: always".as_slice().into();
-    }
-    let (chat, _, _) = started(begin_chat(&mut world, 180, request), b"chat");
-    let first = first_turn(&mut world, chat);
-    let why = if always == Always::Asker { b"Checked changes\nAsks: always".as_slice() } else { b"Checked changes" };
-    super::multiple::deliver_exit_with_body(&mut world, &first, HAND, b"Proposed change", why);
-    let change = work_task(&application(&mut world, 181, 181, Application::AcceptOffer(accept_request(chat, 1))), None);
-    let producer = wait_producer(&mut world, change);
+    let (mut world, first, change, producer) = start_handover(defaults.as_bytes(), &method, always, rows);
+    let chat = first.task;
     let head = if push { Some(push_handover(&mut world, &producer)) } else { None };
     world.producer_question(&producer, 1, IMPLEMENTATION_QUESTION);
     let run = next_chat(&mut world, chat, first.attempt);
@@ -936,6 +912,46 @@ pub(super) fn asking_handover(
         question,
         head: head.map(|commit| forge_top::commit_text(&commit)),
     }
+}
+
+fn start_handover(
+    project: &[u8],
+    method: &[u8],
+    always: Always,
+    rows: u32,
+) -> (World, engine::Assignment, u64, engine::Assignment) {
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    limits.forge.decided_per_project = rows;
+    let defaults = goal_branch::stock_defaults();
+    let mut world = World::configured_stock_limits_with(
+        &defaults,
+        &stock::box_model(),
+        &limits,
+        StoryLimits { kinds: true, ..StoryLimits::default() },
+    );
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    let mut world = method_world(
+        world,
+        &[
+            (WAY_FILE, project),
+            (b".temper/charters/chat.md", CHAT_CHARTER_WORDS),
+            (CHARTER, CHARTER_WORDS),
+            (CHANGE_PATH, method),
+        ],
+    );
+    host_stock(&mut world);
+    let mut request = chat_request();
+    if always == Always::Chat {
+        request.words = b"Make the change\nAsks: always".as_slice().into();
+    }
+    let (chat, _, _) = started(begin_chat(&mut world, 180, request), b"chat");
+    let first = first_turn(&mut world, chat);
+    let why = if always == Always::Asker { b"Checked changes\nAsks: always".as_slice() } else { b"Checked changes" };
+    super::multiple::deliver_exit_with_body(&mut world, &first, HAND, b"Proposed change", why);
+    let change = work_task(&application(&mut world, 181, 181, Application::AcceptOffer(accept_request(chat, 1))), None);
+    let producer = wait_producer(&mut world, change);
+    (world, first, change, producer)
 }
 
 fn wait_producer(world: &mut World, change: u64) -> engine::Assignment {
@@ -960,26 +976,29 @@ fn next_chat(world: &mut World, chat: u64, after: u64) -> engine::Assignment {
 
 fn open_question(world: &mut World, chat: u64, asker: u64) -> u64 {
     world.drain_cut();
-    let needs =
-        jig_domain_core::test_access::core(world.root.test_engine()).people.inbox_needs(1).expect("person's inbox");
-    let [question] = needs
+    let core = jig_domain_core::test_access::core(world.root.test_engine());
+    let [question] = live_task(world, chat)
+        .question_lines
         .iter()
-        .filter_map(|entry| match entry.kind {
-            people::EntryKind::Question { message } if entry.task == chat => Some(message),
-            _ => None,
+        .filter(|line| line.answer.is_none())
+        .filter_map(|line| {
+            let ticket = core.tasks.question_ticket(chat, line.message)?;
+            (ticket.asker == asker).then_some(line.message)
         })
         .collect::<Vec<_>>()
         .try_into()
-        .expect("one open question in the person's inbox");
-    assert_eq!(
-        jig_domain_core::test_access::core(world.root.test_engine())
-            .tasks
-            .question_ticket(chat, question)
-            .expect("open ticket")
-            .asker,
-        asker
-    );
+        .expect("one open question from the asker at the chat");
     question
+}
+
+pub(super) fn question_needs(world: &World, question: u64) -> Vec<u64> {
+    jig_domain_core::test_access::core(world.root.test_engine())
+        .people
+        .inbox_needs(1)
+        .expect("person's inbox")
+        .iter()
+        .filter_map(|entry| (entry.kind == people::EntryKind::Question { message: question }).then_some(entry.task))
+        .collect()
 }
 
 fn push_handover(world: &mut World, producer: &engine::Assignment) -> skein_forge::api::Commit {
@@ -1056,10 +1075,7 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     );
     assert!(matches!(asked, engine::CallAnswer::MessageRefused(problem)
         if problem.why == tasks::Refusal::PersonAnswers { question }));
-    assert_eq!(
-        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
-        Some(1)
-    );
+    assert_eq!(question_needs(&world, question), Vec::<u64>::new());
     let body = engine::Call {
         completion: live_task(&world, chat.task).turn() + 1,
         position: 1,
@@ -1161,6 +1177,7 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question + 1));
     decided::assert_feedback(&answer, &format!("answers: question {} is not open in your inbox", question + 1), true);
     assert_eq!(decided::rows(&world), []);
+    assert!(question_needs(&world, question).is_empty(), "a refused call releases nothing");
     let tool = decided::question_tool(question);
     let answer = world.scripted_call(&chat, 202, tool.clone());
     decided::assert_feedback(
@@ -1283,10 +1300,7 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     decided::assert_feedback(&answer, &format!("answers: question {question} is not from your work"), true);
     assert_eq!(decided::rows(&world), []);
-    assert_eq!(
-        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
-        Some(1)
-    );
+    assert!(question_needs(&world, question).is_empty(), "a refused call releases nothing");
     world.close();
 }
 
@@ -1303,6 +1317,10 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     world.producer_question(&producer, 2, b"Which test covers it?");
     let next = open_question(&mut world, chat.task, change);
     assert_ne!(next, question);
+    assert_eq!(question_needs(&world, next), Vec::<u64>::new());
+    watch_copy(&mut world, chat.task);
+    assert!(watched_copy(&mut world).started.as_slice()[0].questions.is_empty());
+    world.drain_cut();
     let answer = world.scripted_call(&chat, 202, decided::question_tool(next));
     assert_eq!(
         answer,
@@ -1318,10 +1336,11 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
             .starts_with("Not decided: your person's decided list is full for today.")
     );
     assert_eq!(decided::rows(&world), [row]);
-    assert_eq!(
-        jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, next),
-        Some(1)
-    );
+    assert_eq!(question_needs(&world, next), [chat.task]);
+    let copy = watched_copy(&mut world);
+    let [asked] = copy.started.as_slice()[0].questions.as_slice() else { panic!("one question: {copy:?}") };
+    assert_eq!(asked.number, next);
+    assert!(asked.suggestion.is_none());
     world.close();
 }
 

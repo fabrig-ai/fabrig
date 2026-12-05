@@ -24,16 +24,7 @@ fn root() -> d::Domain {
     };
     let mut source = f::ReadPage::new(Address::Inbox { filter: d::address::Filter::ALL });
     let rows = List::from_boxed(Box::new([super::documents::entry(OBJECT, f::PROJECT, 1, Wall::EPOCH, None)]));
-    source.up(jig_client::Up::Watched {
-        watch: source.inbox.unwrap(),
-        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
-            rows,
-            1,
-            c::Count { value: 0, limited: false },
-            0,
-            false,
-        )))),
-    });
+    source.deliver_inbox(super::documents::inbox(rows, 1, c::Count { value: 0, limited: false }, 0, false));
     source.collect();
     let reads = source.reads.clone();
     for (read, what) in &reads {

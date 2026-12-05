@@ -25,7 +25,9 @@ section 6.
   work (4, *What needs attention*), the client joining the reader's
   waits on you and wording it (5); and a
   need's, of an inbox's need row, what its card's from line names: its
-  task's requester, and the milestone and the goal it comes from.
+  task's requester, and the milestone and the goal it comes from; and,
+  for work a chat's offer started, the path its question took up to
+  that chat.
 - **Their records** (3) are the forge family's, from its version 29.
 - **Made by the engine's root** (4) from the core's live state, the
   forge's rows and loads of notes and ended tasks, keeping memory-only
@@ -48,7 +50,7 @@ version `CLIENT_VERSION`.
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
 | `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
-| `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from |
+| `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
@@ -87,7 +89,9 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
 versioned record ChangePart { attention: option Attention }
 # ChangeFrom: records.md, *A project's changes*.
-versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom }
+enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
+record NeedNode { task: u64 kind: NeedNodeKind }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
 ```
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
@@ -180,6 +184,31 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   words, whose line names its requester, names that requester's: the
   part's milestone and goal, none where that goal is T itself. Its kind
   and record change the client wire's layout, its version frozen.
+  - *`path`,* the nodes a question passed on its way to its person
+    (`../../draft/autonomy-dial.md`, 5.2;
+    `../../domain/copies/following.md`, 5), the asker first. Its need
+    stands under T, the task asked (a chat for its work's question:
+    jig's inbox keeps a conversation's questions under the
+    conversation), and jig hands the need row's facts the question and
+    its sender, a live task of the project, with the sender's requester
+    chain (jig's `domain/engine/views.md`, 2, *An inbox's rows carry
+    their cards and parts*). The walk goes from that sender up its
+    requesters, each task a node, up to and with the first that is a
+    chat holding a copy whose requester is a person
+    (`../../domain/copies/README.md`). Where the sender is a change
+    whose question passed up stands at its requester
+    (`../../domain/forge/change/questions.md`, 1), the agent that asked
+    it comes before the change: `build` for its producing task,
+    `repair` for a repair, `resolution` for a resolution. Each other
+    node by what the forge knows it as: `change`, `goal`, `milestone`,
+    `chat`, else `task`. Empty for a need that is no question or whose
+    sender is no live task, and where the walk reaches no such chat
+    within 4 nodes or leaves the project's live tasks. Each question's
+    need asks its own part, so two questions a chat holds draw two
+    paths, and a change passes one question up at a time, so the path
+    stands for the need's life. Appended with its default, it moves the client wire's
+    layout, its version frozen, and a part of an engine before reads
+    none.
 
 ## 4. Made by the engine's root
 
@@ -202,9 +231,10 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   `concluded`), the forge's closer rows, for a goal's `closing`, and
   the forge's milestone rows, its totals made as
   `temper-engine-domain-views/src/milestones.rs` makes them for `Milestone`.
-  A need's part from the core's live tasks alone: a need waits on a live
-  task (jig's `client/domain/contract/cards.md`, 3), so it loads nothing
-  and is never `busy`.
+  A need's part from the core's live tasks alone, and for its `path` the
+  forge's copy records and its change's record too: a need waits on a
+  live task (jig's `client/domain/contract/cards.md`, 3), so it loads
+  nothing and is never `busy`.
 - **From loads,** through the root's archive reads (`archive.rs`), as its
   note reads and ended task reads load: a goal's notes by description in
   its scope's index; a chat's notes, its scope's first entries; a

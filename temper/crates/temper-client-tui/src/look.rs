@@ -59,6 +59,7 @@ pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
 pub const OFFER: Style = Style { owner: OWNER, token: 38 };
 pub const STRONG: Style = Style { owner: OWNER, token: 39 };
 pub const EMPHASIS: Style = Style { owner: OWNER, token: 40 };
+pub const NEED_PATH: Style = Style { owner: OWNER, token: 41 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -104,6 +105,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-offer",
         b"tui-strong",
         b"tui-emphasis",
+        b"tui-path",
     ],
     regions: &[
         b"tui-top",

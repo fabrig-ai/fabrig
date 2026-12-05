@@ -1827,6 +1827,9 @@ pub(crate) fn publish_claim(
     }
     task.observed_hold = held;
     let escalation = crate::escalation::begin(&mut task.record);
+    if became_held {
+        crate::questions::holds::clear(domain, number);
+    }
     schedule_alarm(domain, env, number);
     save_live(domain, env, number, out);
     if released {

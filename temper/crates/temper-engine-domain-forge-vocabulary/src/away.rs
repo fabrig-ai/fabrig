@@ -95,11 +95,19 @@ pub fn decided_answer_bytes(took: Option<&[u8]>, feedback: Option<&DecidedFeedba
     })
 }
 
-/// A kept question judgement for the root to render or settle in jig.
+/// A question judgement for the root to answer or release in jig.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum QuestionDecision {
-    Answer { asker: u64, question: u64, words: Box<[u8]> },
-    Suggest { question: u64, choice: Box<[u8]> },
+    Answer {
+        asker: u64,
+        question: u64,
+        words: Box<[u8]>,
+    },
+    /// Release even when the suggestion could not be kept.
+    Suggest {
+        question: u64,
+        choice: Option<Box<[u8]>>,
+    },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

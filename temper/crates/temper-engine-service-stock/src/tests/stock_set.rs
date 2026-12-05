@@ -117,6 +117,15 @@ fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
     for command in ["inbox", "task accept", "temper ctl"] {
         assert!(!instructions.contains(command), "the charter names the command {command}");
     }
+    assert!(
+        instructions.contains(
+            "A question from your work waits for your judgement before it reaches your person: call `decided` with \
+             `answers` naming it first, and carry on as its reply says; never answer it by `message`. Your choice \
+             and why in that call are your suggestion, which your person reads beside the question: ask them \
+             nothing else about it here."
+        ),
+        "judge first and let the suggestion stand beside the question instead of asking again"
+    );
 }
 
 fn assert_no_repository_path(name: &str, text: &str) {

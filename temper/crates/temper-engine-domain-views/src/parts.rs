@@ -275,7 +275,7 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
         wire::CHANGE_PART => encoded(encode::change(attention::change(forge, row, facts))),
-        wire::NEED_PART => match need::of(row, facts) {
+        wire::NEED_PART => match need::of(forge, row, facts) {
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),
         },

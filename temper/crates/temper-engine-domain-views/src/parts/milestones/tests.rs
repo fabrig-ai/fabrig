@@ -116,6 +116,7 @@ fn facts(live_delegates: u32, template: &TaskLine, states: &[(bool, Option<TaskH
             hold_words: None,
             requester_name: None,
             requester_chain: List::with_capacity(0),
+            question: None,
             requester_numbers: Box::new([]),
             goal: None,
             milestone: Some(MILESTONE),

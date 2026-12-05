@@ -119,7 +119,9 @@ pub(crate) fn read_notes(root: &Domain, tui: &Tui, words: &Words) -> Notes {
             }
         }
     }
-    if tui.walk().is_some() && super::lists::walk(root, tui, words).is_none() {
+    if tui.walk().is_some()
+        && let super::lists::WalkPrompt::Done = super::lists::walk(root, tui, words)
+    {
         lines.push(words.say(Word::WalkDone, &[])).expect("walk note counted");
     }
     if let Some(address) = tui.not_opened() {

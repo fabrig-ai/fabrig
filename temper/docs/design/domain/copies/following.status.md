@@ -1,6 +1,6 @@
 # following: status
 
-2026-12-02. Where temper's code lags or departs from [following.md](following.md).
+2026-12-04. Where temper's code lags or departs from [following.md](following.md).
 
 
 - **Design departs:** 4: a question is judged once while its row is kept. Once `../forge/attention.md`, 5's limit erases that row, after 7 days, or past its day when the project is at `forge.decided_per_project`, the question may be judged again: the row is the only record of the judgement.

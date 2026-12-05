@@ -361,6 +361,7 @@ fn root_at_with_documents(
     }
     let watch = Token::new(0);
     let mut inbox_watch = None;
+    let mut cards_watch = None;
     // The rail keeps the party-wide watch, not Home/Work's project watch
     // (temper/docs/design/client/pages/needs-you-state.md, 1, The project's needs).
     let mut needs_watch = None;
@@ -383,6 +384,14 @@ fn root_at_with_documents(
         if let Some(read) = activity_token(request.as_ref()) {
             activity_read = Some(read);
         }
+        if let Some((token, cards)) = request.as_ref().and_then(needs::inbox_open) {
+            if cards {
+                cards_watch = Some(token);
+            } else {
+                inbox_watch = Some(token);
+                needs_watch = Some(token);
+            }
+        }
         if let Some(Request::Unlinked {
             request:
                 jig_client::UnlinkedRequest::Down {
@@ -394,9 +403,6 @@ fn root_at_with_documents(
                 account_watch = Some(*token);
             } else if let Subject::Tree { .. } = subject {
                 tree_watch = Some(*token);
-            } else if let Subject::Inbox { project: None, .. } = subject {
-                inbox_watch = Some(*token);
-                needs_watch = Some(*token);
             } else if let Subject::Task { .. } = subject {
                 inbox_watch = Some(*token);
             }
@@ -437,19 +443,12 @@ fn root_at_with_documents(
         {
             account_watch = Some(*watch);
         }
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down:
-                        jig_client::Down::Open {
-                            watch,
-                            subject: jig_client::Watchable::Jig(Subject::Inbox { project: None, .. }),
-                            ..
-                        },
-                },
-        } = &request
-        {
-            needs_watch = Some(*watch);
+        if let Some((watch, cards)) = needs::inbox_open(&request) {
+            if cards {
+                cards_watch = Some(watch);
+            } else {
+                needs_watch = Some(watch);
+            }
         }
         if let Request::Unlinked {
             request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject, .. } },
@@ -632,7 +631,7 @@ fn root_at_with_documents(
     if let (Some(classes), Some(project)) = (classes, classes_project) {
         deliver_classes(&mut root, &env, ways_watch.expect("settings watches ways"), project, classes, &mut out);
     }
-    (root, watch, inbox_watch, tree_watch, account_watch, forges, settings_watch, needs_watch)
+    (root, watch, cards_watch.or(inbox_watch), tree_watch, account_watch, forges, settings_watch, needs_watch)
 }
 pub fn empty_session(root: &mut temper_client_domain::Domain, read: Token, watch: Token) {
     deliver_no_playground(root, read);
@@ -1831,6 +1830,7 @@ pub struct ReadPage {
     pub root: temper_client_domain::Domain,
     pub out: Queue<temper_client_domain::Request>,
     pub inbox: Option<Token>,
+    pub standing_inbox: Option<Token>,
     pub me: Option<Token>,
     pub chats: Option<Token>,
     pub approvals: Option<Token>,
@@ -1845,6 +1845,7 @@ impl ReadPage {
             root: temper_client_domain::unlinked(&domain_limits(), SEED),
             out: Queue::uncapped(),
             inbox: None,
+            standing_inbox: None,
             me: Some(Token::new(0)),
             chats: None,
             approvals: None,
@@ -1858,11 +1859,16 @@ impl ReadPage {
         page.up(Up::Watched { watch: Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) });
         while let Some(request) = page.out.pop() {
             let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
-            match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Inbox { .. }), .. } => {
+            if let Some((watch, cards)) = temper_fixtures::client_documents::inbox_open(&down) {
+                if cards {
                     page.inbox = Some(watch);
-                    page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
+                } else {
+                    page.standing_inbox = Some(watch);
                 }
+                page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
+                continue;
+            }
+            match down {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => {
                     page.chats = Some(watch);
                     page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
@@ -1902,6 +1908,7 @@ impl ReadPage {
                 | Down::Send { .. } => {}
             }
         }
+        page.inbox = page.inbox.or(page.standing_inbox);
         page
     }
     pub fn event(&mut self, event: temper_client_domain::Event) {
@@ -1929,7 +1936,11 @@ impl ReadPage {
         }
     }
     pub fn drop_inbox(&mut self) {
-        self.up(jig_client::Up::WatchEnded { watch: self.inbox.unwrap(), end: c::WatchEnd::Dropped });
+        let inbox = self.inbox.unwrap();
+        self.up(jig_client::Up::WatchEnded { watch: inbox, end: c::WatchEnd::Dropped });
+        if let Some(watch) = self.standing_inbox.filter(|watch| *watch != inbox) {
+            self.up(jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped });
+        }
         if self.root.pages().inbox().is_none() {
             self.up(jig_client::Up::WatchEnded { watch: self.me.unwrap(), end: c::WatchEnd::Dropped });
         }
@@ -1947,21 +1958,24 @@ impl ReadPage {
         });
         self.collect();
     }
+    pub fn deliver_inbox(&mut self, document: c::Inbox) {
+        use temper_fixtures::client_documents::inbox_delivery;
+        let inbox = self.inbox.unwrap();
+        if let Some(watch) = self.standing_inbox.filter(|watch| *watch != inbox) {
+            self.up(inbox_delivery(watch, document.clone()));
+        }
+        self.up(inbox_delivery(inbox, document));
+    }
     pub fn refresh_inbox(&mut self) {
-        self.up(jig_client::Up::Watched {
-            watch: self.inbox.unwrap(),
-            event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
-                needs: List::with_capacity(0),
-                updates: List::with_capacity(0),
-                next: None,
-                party: chat::PARTY,
-                cached_needs: 0,
-                cached_updates: c::Count { value: 0, limited: false },
-                results_seen: 0,
-                updates_time_complete: true,
-                selection: None,
-            }))),
-        });
+        let mut document = temper_fixtures::client_documents::inbox(
+            List::with_capacity(0),
+            0,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        );
+        document.party = chat::PARTY;
+        self.deliver_inbox(document);
         self.collect();
     }
     pub fn answer(&mut self, read: Token, result: c::ReadResult) {

@@ -2531,7 +2531,7 @@ fn other_projects_alone_do_not_add_a_row_or_walk() {
     assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
     tui.step(Told::Walk { first: None });
-    assert!(foot::lists::walk(&root, &tui, &f::words()).is_none());
+    assert!(foot::read(&root, &tui, &f::words(), NOW).list.is_none());
 }
 
 #[test]
@@ -2548,7 +2548,7 @@ fn the_quiet_line_counts_and_walks_only_hello() {
     assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
     tui.step(Told::Walk { first: None });
-    let prompt = foot::lists::walk(&root, &tui, &words).unwrap();
+    let prompt = foot::read(&root, &tui, &words, NOW).list.unwrap();
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
     assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
     tui.step(Told::Walked { object });
