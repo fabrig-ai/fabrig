@@ -139,6 +139,20 @@ pub struct Playground {
     pub cues: Box<[Box<[u8]>]>,
     pub tours: Box<[PlaygroundTour]>,
 }
+
+impl Playground {
+    /// A story's suggestions use its tour order. Only a tourless fixture uses cues.
+    #[must_use]
+    pub fn suggestion(&self, index: usize) -> Option<&[u8]> {
+        if self.tours.is_empty() { Some(self.cues.get(index)?) } else { Some(&self.tours.get(index)?.request) }
+    }
+
+    #[must_use]
+    pub fn suggestion_count(&self) -> usize {
+        if self.tours.is_empty() { self.cues.len() } else { self.tours.len() }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaygroundState {
     Starting,

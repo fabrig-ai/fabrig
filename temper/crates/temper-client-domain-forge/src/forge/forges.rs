@@ -1034,13 +1034,16 @@ fn delivered(
 ) {
     use jig_client::Latest;
     let before = fake_row(&side.forges);
+    let mut revision_changed = false;
     side.linked = None;
     side.full = Box::new([]);
     side.forges = match client.document(handle) {
         Some(document) if document.state == jig_client::State::Ended => State::Ended,
         Some(document) => match document.latest {
             Some(Latest::Family(record)) => match decoded(record, limits) {
-                Some((rows, linked, full, _)) => {
+                Some((rows, linked, full, revision)) => {
+                    revision_changed = side.playground.forges_revision != revision;
+                    side.playground.forges_revision = revision;
                     side.full = full;
                     side.linked = Some(linked);
                     State::Rows(rows)
@@ -1053,7 +1056,7 @@ fn delivered(
         None => State::Unknown,
     };
     if let Some(after) = fake_row(&side.forges)
-        && before.unwrap_or(false) != after
+        && (revision_changed || before.unwrap_or(false) != after)
     {
         super::playground::read(side, out);
     }
@@ -1061,7 +1064,7 @@ fn delivered(
         end(side, out);
     }
 }
-/// A first fake row also reveals a playground started since the live link's read (client/forge/family.md, 7).
+/// A first fake row also reveals a playground started since the live link's read (temper/docs/design/client/forge/family.md, 7).
 fn fake_row(state: &State) -> Option<bool> {
     match state {
         State::Unknown | State::Ended => None,

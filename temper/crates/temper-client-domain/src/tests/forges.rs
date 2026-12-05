@@ -838,6 +838,10 @@ fn connection_steps_replace_settings_with_the_open_row_but_keep_welcome() {
 }
 
 pub(super) fn forges_document(modes: &[w::Mode], linked: bool) -> Family {
+    forges_document_at(modes, linked, 0)
+}
+
+pub(super) fn forges_document_at(modes: &[w::Mode], linked: bool, playground_revision: u32) -> Family {
     let mut forges = List::with_capacity(u32::try_from(modes.len()).unwrap());
     for (number, mode) in modes.iter().enumerate() {
         forges
@@ -854,7 +858,7 @@ pub(super) fn forges_document(modes: &[w::Mode], linked: bool) -> Family {
     Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,
-        bytes: wire::forges(&w::Forges { playground_revision: 0, forges, full: List::with_capacity(0), linked }),
+        bytes: wire::forges(&w::Forges { playground_revision, forges, full: List::with_capacity(0), linked }),
     }
 }
 

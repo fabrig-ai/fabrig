@@ -558,9 +558,12 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         Action::Forge(temper_client_domain::forge::Act::OpenGitHub { to }) => {
             Some(skein_lib::bytes::copy_of(temper_client_domain::forge::github::origin_path(&to)?))
         }
-        Action::Approve(_) | Action::Pages(_) | Action::Forge(_) | Action::Copy { .. } | Action::LoginEnded { .. } => {
-            None
-        }
+        Action::Approve(_)
+        | Action::Pages(_)
+        | Action::Forge(_)
+        | Action::Playground(_)
+        | Action::Copy { .. }
+        | Action::LoginEnded { .. } => None,
     }
 }
 /// Decode a shell act in the current tree; only a press can reload (client/view.md, 1).

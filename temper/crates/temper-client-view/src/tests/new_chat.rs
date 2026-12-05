@@ -76,7 +76,14 @@ fn session_parts_follow_the_requested_order_in_both_shells() {
                     (Role::Form, vec![look::SESSION_FOOT]),
                 ],
             ),
-            (look::THREAD, vec![(Role::Slot, vec![look::STARTER])]),
+            (
+                look::THREAD,
+                vec![
+                    (Role::Slot, vec![look::CONTEXT, look::META_LINE]),
+                    (Role::Paragraph, vec![look::META_LINE]),
+                    (Role::List, vec![look::STARTERS]),
+                ],
+            ),
             (look::SESSION_FOOT, vec![(Role::Slot, vec![look::SESSION_COMPOSER]), (Role::Slot, vec![look::FOOT_ROW])]),
             (look::SESSION_COMPOSER, vec![(Role::TextArea, vec![]), (Role::Button, vec![])]),
         ] {

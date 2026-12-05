@@ -7,6 +7,7 @@ pub struct Domain {
     pub(crate) copy: crate::copy::Copy,
     pub(crate) pages: crate::pages::Pages,
     pub(crate) forge: forge::Side,
+    pub(crate) playground: crate::playground::State,
     pub(crate) client: jig_client::Client,
     pub(crate) unlinked: bool,
     pub(crate) tab: Option<jig_client::Key>,
@@ -45,6 +46,7 @@ fn build(limits: &Limits, seed: u64, unlinked: bool) -> Domain {
         copy: crate::copy::Copy::new(),
         pages: crate::pages::Pages::seeded(rng.next_u64()),
         forge: forge::Side::new(&limits.forge, rng.next_u64()),
+        playground: crate::playground::State::new(),
         client,
         unlinked,
         tab: None,
@@ -214,6 +216,8 @@ pub fn shown(root: &Domain) -> u64 {
         .expect("approval revision fits")
         .checked_add(root.tab_revision)
         .expect("tab revision fits")
+        .checked_add(root.playground.shown)
+        .expect("playground revision fits")
 }
 
 fn welcome(root: &mut Domain, out: &mut Queue<Request>) {

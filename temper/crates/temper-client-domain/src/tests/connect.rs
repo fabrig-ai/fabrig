@@ -430,7 +430,7 @@ fn sent(mut out: Queue<Request>) -> (Token, skein_lib::RequestKey, w::Request) {
     }
     found.expect("sent family request")
 }
-fn reply(root: &mut crate::Domain, attempt: Token, outcome: w::Outcome) -> Queue<Request> {
+pub(super) fn reply(root: &mut crate::Domain, attempt: Token, outcome: w::Outcome) -> Queue<Request> {
     reply_at(root, attempt, outcome, Time::ZERO)
 }
 fn reply_at(root: &mut crate::Domain, attempt: Token, outcome: w::Outcome, now: Time) -> Queue<Request> {
