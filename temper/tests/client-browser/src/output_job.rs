@@ -15,7 +15,10 @@ use std::{
 
 const GOAL: &str = "Close the output fixture's goal";
 const PROJECT: &str = "Hook output";
-const REPOSITORY: &str = "work/output";
+const OWNER: &str = "work";
+const REPOSITORY: &str = "output";
+const LANDING: &str = "main";
+const FORGE: &str = "1";
 const HOOK_PATH: &str = ".temper/hooks/close";
 const RELEASE: &str = "read-output";
 const ADMIN: &str = "output-forge-admin";
@@ -56,10 +59,6 @@ impl Tier {
             "connect",
             "forgejo-admin",
             token.to_str().expect("admin file path"),
-            "--first",
-            REPOSITORY,
-            "--project",
-            PROJECT,
             "--api",
             &address.to_string(),
             "--git",
@@ -68,6 +67,24 @@ impl Tier {
             git.to_str().expect("fixture git path"),
             "--key",
             "output-forge",
+        ]));
+        // The repository and its hook are already on the forge; adopt rather than create it.
+        steps.extend(self.ctl(&["forge", "list", "--until", &format!("connected:{FORGE}")]));
+        steps.extend(self.ctl(&[
+            "repository",
+            "adopt",
+            "--project",
+            PROJECT,
+            "--forge",
+            FORGE,
+            "--owner",
+            OWNER,
+            "--name",
+            REPOSITORY,
+            "--landing",
+            LANDING,
+            "--key",
+            "output-home",
         ]));
         steps.extend(self.ctl(&[
             "work",
@@ -125,8 +142,8 @@ fn forge(root: &Path, listener: TcpListener, address: SocketAddr) -> Peer {
     let release = release.to_str().expect("release path").replace('\'', "'\\''");
     let hook = include_str!("output_job/close.sh").replace("@release@", &release);
     let document = json!({
-        "listen":{"socket":address}, "admin_token":root.join(ADMIN), "owner":"work",
-        "repositories":[{"name":"output","landing":"main","ci":null,"tree":[
+        "listen":{"socket":address}, "admin_token":root.join(ADMIN), "owner":OWNER,
+        "repositories":[{"name":REPOSITORY,"landing":LANDING,"ci":null,"tree":[
             {"path":"README.md","content":"# Hook output\n"},
             {"path":HOOK_PATH,"content":hook}
         ]}]
