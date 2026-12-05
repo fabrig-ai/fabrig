@@ -22,7 +22,10 @@ use temper_client_domain::{
     },
     views::{self, Part},
 };
-use temper_client_view_words::words::Word;
+use temper_client_view_words::words::{
+    Word,
+    run_end::{Cut, parked_or_failed},
+};
 
 struct Reading<'a> {
     run: shared::Run<'a>,
@@ -115,7 +118,7 @@ impl Reading<'_> {
         };
         Some(line)
     }
-    fn ended(&mut self, attempt: u64, end: &c::RunEnd, at: Wall) {
+    fn ended(&mut self, attempt: u64, end: &c::RunEnd, at: Wall, bound: Option<c::RunBound>, cut: &List<c::Text>) {
         self.end_run();
         // Every end fences the words and beginning of the run before it.
         let began = if let Some((began_attempt, began)) = self.began.take()
@@ -133,27 +136,33 @@ impl Reading<'_> {
         if replied {
             self.request = Reply::Given;
         }
-        let line = match end {
-            c::RunEnd::Refused => {
-                if let Some(run_end::Line::Refused(streak)) = self.last_end() {
-                    streak.refused(at);
+        let line = if let Some(bound) = bound
+            && parked_or_failed(end)
+        {
+            Some(run_end::Line::Bound(bound))
+        } else {
+            match end {
+                c::RunEnd::Refused => {
+                    if let Some(run_end::Line::Refused(streak)) = self.last_end() {
+                        streak.refused(at);
+                        return;
+                    }
+                    Some(run_end::Line::Refused(run_end::Refusal::new(began, at)))
+                }
+                c::RunEnd::Parked if silent && request == Reply::Owed => Some(run_end::Line::Parked(Cut::read(cut))),
+                c::RunEnd::Parked if silent && request == Reply::Given => {
+                    self.last_end = None;
                     return;
                 }
-                Some(run_end::Line::Refused(run_end::Refusal::new(began, at)))
-            }
-            c::RunEnd::Parked if silent && request == Reply::Owed => Some(run_end::Line::Parked),
-            c::RunEnd::Parked if silent && request == Reply::Given => {
-                self.last_end = None;
-                return;
-            }
-            c::RunEnd::Parked | c::RunEnd::Finished => None,
-            c::RunEnd::Cancelled => Some(run_end::Line::Cancelled),
-            c::RunEnd::Suspended { .. } => {
-                Some(run_end::Line::Interrupted { reason: TuiWord::RunSuspended, trying: false })
-            }
-            c::RunEnd::Failed { class, .. } => {
-                let reason = if *class == c::HoldFailure::Lost { TuiWord::RunLost } else { TuiWord::RunFailed };
-                Some(run_end::Line::Interrupted { reason, trying: false })
+                c::RunEnd::Parked | c::RunEnd::Finished => None,
+                c::RunEnd::Cancelled => Some(run_end::Line::Cancelled),
+                c::RunEnd::Suspended { .. } => {
+                    Some(run_end::Line::Interrupted { reason: TuiWord::RunSuspended, trying: false })
+                }
+                c::RunEnd::Failed { class, .. } => {
+                    let reason = if *class == c::HoldFailure::Lost { TuiWord::RunLost } else { TuiWord::RunFailed };
+                    Some(run_end::Line::Interrupted { reason, trying: false })
+                }
             }
         };
         self.last_end = None;
@@ -165,8 +174,8 @@ impl Reading<'_> {
         }
     }
     fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
-        if let c::Activity::RunEnded { attempt, end, .. } = &line.line {
-            self.ended(*attempt, end, line.at);
+        if let c::Activity::RunEnded { attempt, end, bound, cut, .. } = &line.line {
+            self.ended(*attempt, end, line.at, *bound, cut);
             return;
         }
         if let c::Activity::RunBegan { attempt, .. } = line.line {

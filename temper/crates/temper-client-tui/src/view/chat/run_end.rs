@@ -15,6 +15,7 @@ use temper_client_domain::{
     Domain,
     pages::{chat::Chat, chats},
 };
+use temper_client_view_words::words::run_end::{Cut, limit_label};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Status {
@@ -74,7 +75,8 @@ pub(super) fn delivered_offer(turn: &c::Turn, call: &c::Call) -> bool {
 
 #[derive(Debug)]
 pub(crate) enum Line {
-    Parked,
+    Parked(Cut),
+    Bound(c::RunBound),
     Cancelled,
     Interrupted { reason: Word, trying: bool },
     Refused(Refusal),
@@ -85,13 +87,14 @@ impl Line {
         match self {
             Self::Refused(streak) => streak.status = status,
             Self::Interrupted { trying, .. } => *trying = status == Status::Trying,
-            Self::Parked | Self::Cancelled => {}
+            Self::Parked(_) | Self::Bound(_) | Self::Cancelled => {}
         }
     }
 
     pub(super) fn carry_on(&self) -> bool {
         match self {
-            Self::Parked | Self::Cancelled => true,
+            Self::Parked(_) | Self::Bound(c::RunBound::Turns(_) | c::RunBound::Time(_)) | Self::Cancelled => true,
+            Self::Bound(c::RunBound::Spend(_)) => false,
             Self::Interrupted { trying, .. } => !trying,
             Self::Refused(streak) => streak.next.is_none() && streak.status == Status::Quiet,
         }
@@ -99,7 +102,11 @@ impl Line {
 
     pub(super) fn words(&self, words: &Words) -> (Box<[u8]>, Style) {
         let line = match self {
-            Self::Parked => words.say(Word::ParkedWithoutReply, &[]),
+            Self::Parked(cut) => parked(words, cut),
+            Self::Bound(bound) => match limit_label(words.view(), *bound) {
+                Some(label) => words.say(Word::RunPausedAt, &[Hole::Name(label)]),
+                None => words.say(Word::RunBudgetSpent, &[]),
+            },
             Self::Cancelled => words.say(Word::RunStopped, &[]),
             Self::Interrupted { reason, trying } => {
                 let ending = if *trying { Word::RunTryingAgain } else { Word::RunCarryOn };
@@ -109,6 +116,19 @@ impl Line {
         };
         (line, look::HINT)
     }
+}
+
+fn parked(words: &Words, cut: &Cut) -> Box<[u8]> {
+    let clause = match cut {
+        Cut::None => Box::default(),
+        Cut::Named { description, more: 0 } => words.say(Word::ParkedCutNamed, &[Hole::Name(description.clone())]),
+        Cut::Named { description, more } => {
+            words.say(Word::ParkedCutMore, &[Hole::Name(description.clone()), Hole::Number(*more)])
+        }
+        Cut::Unnamed { count: 1 } => words.say(Word::ParkedCutOne, &[]),
+        Cut::Unnamed { count } => words.say(Word::ParkedCutMany, &[Hole::Number(*count)]),
+    };
+    concat(&[&words.say(Word::ParkedWithoutReply, &[]), &clause, b".", &words.say(Word::RunCarryOn, &[])])
 }
 
 #[derive(Debug)]

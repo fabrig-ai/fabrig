@@ -1709,8 +1709,22 @@ fn run_end(position: u64, millis: u64) -> c::DecodedActivityLine {
 }
 
 fn timed_end(position: u64, millis: u64, attempt: u64, end: c::RunEnd) -> c::DecodedActivityLine {
-    let mut end =
-        line(position, c::Activity::RunEnded { attempt, end, spent: 0, bound: None, cut: List::with_capacity(0) });
+    timed_end_with_facts(position, millis, attempt, end, None, &[])
+}
+
+fn timed_end_with_facts(
+    position: u64,
+    millis: u64,
+    attempt: u64,
+    end: c::RunEnd,
+    bound: Option<c::RunBound>,
+    descriptions: &[&[u8]],
+) -> c::DecodedActivityLine {
+    let mut cut = List::with_capacity(u32::try_from(descriptions.len()).unwrap());
+    for description in descriptions {
+        cut.push(text(description)).unwrap();
+    }
+    let mut end = line(position, c::Activity::RunEnded { attempt, end, spent: 0, bound, cut });
     end.source.at = wall_ms(millis);
     end
 }
@@ -1848,8 +1862,9 @@ fn a_run_end_without_its_start_adds_no_line() {
 
 const PARKED: &str = "⏸ Stopped without replying. Send anything to carry on.";
 const CARRY_ON: &str = "❯ Send anything to carry on, or ← to leave.";
+const CUT_COMMAND: &[u8] = b"Run the brief's exit tests";
 
-fn parked_mid_work(working: bool) -> Domain {
+fn parked_mid_work(working: bool, cut: &[&[u8]]) -> Domain {
     let mut chat = task();
     chat.chip.title = c::DocumentText::complete(text(b"ways description"));
     root(&Input {
@@ -1869,7 +1884,7 @@ fn parked_mid_work(working: bool) -> Domain {
                 ],
             ),
             timed_reply(3, ENDED_MS, 2, &[call(2, b"wait", b"{}", false)]),
-            run_end(4, ENDED_MS),
+            timed_end_with_facts(4, ENDED_MS, ATTEMPT, c::RunEnd::Parked, None, cut),
         ]),
         ..Input::empty()
     })
@@ -1877,7 +1892,7 @@ fn parked_mid_work(working: bool) -> Domain {
 
 #[test]
 fn parking_mid_work_draws_the_end_after_calls() {
-    let root = parked_mid_work(false);
+    let root = parked_mid_work(false, &[]);
     let mut view = view();
     let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
     let (body, ..) = foot_rows(&shown);
@@ -1892,7 +1907,7 @@ fn parking_mid_work_draws_the_end_after_calls() {
 #[expect(clippy::disallowed_macros, reason = "the frame embeds its generated golden")]
 fn a_chat_parked_mid_work_is_its_golden() {
     const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 100, rows: 24 };
-    let root = parked_mid_work(false);
+    let root = parked_mid_work(false, &[CUT_COMMAND]);
     let mut view = view();
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: SIZE.columns });
@@ -1911,9 +1926,107 @@ fn a_chat_parked_mid_work_is_its_golden() {
 #[test]
 fn the_box_prompts_to_carry_on_until_work_restarts() {
     for (working, expected) in [(false, CARRY_ON), (true, "❯ Reply, or ← to leave.")] {
-        let root = parked_mid_work(working);
+        let root = parked_mid_work(working, &[]);
         let shown = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
         assert_eq!(frame_row(&shown, "or ← to leave.").1, expected);
+    }
+}
+
+fn assert_run_end_line(root: &Domain, expected: &[u8]) {
+    let mut view = view();
+    crate::build(&mut view, &run_tui(), root, wall_ms(ENDED_MS), &mut Queue::uncapped());
+    let line = f::find(view.tree(), Role::Paragraph, expected);
+    assert_eq!(line.styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+fn a_silent_park_names_the_commands_it_cut_short() {
+    // ActivityRunEnded.cut and its item ceiling (jig/docs/design/protocol/client/wire.md, 1).
+    const CUT_MAX: usize = 16;
+    const DESCRIPTION_MAX: usize = 256;
+    let full_words = [b'x'; DESCRIPTION_MAX];
+    let full_cut = [full_words.as_slice(); CUT_MAX];
+    let full_line = skein_lib::bytes::concat(&[
+        "⏸ Stopped without replying, and its commands \"".as_bytes(),
+        &full_words,
+        b"\" and 15 more were cut short. Send anything to carry on.",
+    ]);
+    let named_more = "⏸ Stopped without replying, and its commands \"Run the brief's exit tests\" and 1 more were cut short. Send anything to carry on.";
+    for (descriptions, expected) in [
+        ([CUT_COMMAND, b"Check the fixture"].as_slice(), named_more.as_bytes()),
+        (&[b"", CUT_COMMAND], named_more.as_bytes()),
+        (
+            &[b""],
+            "⏸ Stopped without replying, and a command it started was cut short. Send anything to carry on.".as_bytes(),
+        ),
+        (
+            &[b"", b""],
+            "⏸ Stopped without replying, and 2 commands it started were cut short. Send anything to carry on."
+                .as_bytes(),
+        ),
+        (&full_cut, full_line.as_ref()),
+    ] {
+        assert_run_end_line(&parked_mid_work(false, descriptions), expected);
+    }
+}
+
+// The measured bounds in run-end.md, 1, plus the spend example's budget.
+const ONE_HOUR: c::RunBound = c::RunBound::Time(Duration::from_secs(3_600));
+const EIGHT_HOURS: c::RunBound = c::RunBound::Time(Duration::from_secs(8 * 3_600));
+const FORTY_FIVE_MINUTES: c::RunBound = c::RunBound::Time(Duration::from_secs(45 * 60));
+const TURN_LIMIT: c::RunBound = c::RunBound::Turns(64);
+const SPEND_LIMIT: c::RunBound = c::RunBound::Spend(1_000_000);
+const PAUSED_AT_AN_HOUR: &str = "⏸ Paused at its 1 hour limit. Its work is saved; send anything to carry on.";
+
+fn bounded_chat(end: c::RunEnd, bound: c::RunBound, blocks: &[c::Block], cut: &[&[u8]]) -> Domain {
+    root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"What landed?"),
+            timed_reply(2, ENDED_MS, 1, blocks),
+            timed_end_with_facts(3, ENDED_MS, ATTEMPT, end, Some(bound), cut),
+        ]),
+        ..Input::empty()
+    })
+}
+
+#[test]
+fn a_bounded_end_names_what_ran_out() {
+    let wait = [call(1, b"wait", b"{}", false)];
+    for (end, bound, expected) in [
+        (c::RunEnd::Parked, ONE_HOUR, PAUSED_AT_AN_HOUR),
+        (
+            c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None },
+            TURN_LIMIT,
+            "⏸ Paused at its 64 turn limit. Its work is saved; send anything to carry on.",
+        ),
+        (c::RunEnd::Parked, EIGHT_HOURS, "⏸ Paused at its 8 hour limit. Its work is saved; send anything to carry on."),
+        (
+            c::RunEnd::Parked,
+            FORTY_FIVE_MINUTES,
+            "⏸ Paused at its 45 minute limit. Its work is saved; send anything to carry on.",
+        ),
+        (c::RunEnd::Parked, SPEND_LIMIT, "⏸ Paused: its budget is spent. Its work is saved."),
+    ] {
+        assert_run_end_line(&bounded_chat(end, bound, &wait, &[CUT_COMMAND]), expected.as_bytes());
+    }
+}
+
+#[test]
+fn a_measured_bound_replaces_the_time_after_a_reply() {
+    let root = bounded_chat(c::RunEnd::Parked, ONE_HOUR, &[c::Block::Text(text(b"Here is my reply."))], &[]);
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    let (body, ..) = foot_rows(&frame);
+    assert!(body.contains("✦ Here is my reply.\n\n⏸ Paused at its 1 hour limit."), "{body}");
+    assert!(!body.contains("Worked for"), "{body}");
+}
+
+#[test]
+fn the_composer_follows_a_bounds_invitation() {
+    let reply = [c::Block::Text(text(b"Here is my reply."))];
+    for (bound, expected) in [(ONE_HOUR, CARRY_ON), (SPEND_LIMIT, "❯ Reply, or ← to leave.")] {
+        let root = bounded_chat(c::RunEnd::Parked, bound, &reply, &[]);
+        let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&frame, "or ← to leave.").1, expected);
     }
 }
 

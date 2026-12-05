@@ -358,6 +358,12 @@ pub enum Word {
     KeyEscPane,
     CarryOnReply,
     ParkedWithoutReply,
+    ParkedCutNamed,
+    ParkedCutMore,
+    ParkedCutOne,
+    ParkedCutMany,
+    RunPausedAt,
+    RunBudgetSpent,
     RunStopped,
     RunSuspended,
     RunLost,
@@ -372,7 +378,7 @@ pub enum Word {
     WaitingOnUnnamedCommand,
     WaitingOnCommands,
 }
-pub(crate) const ALL: [Word; 361] = [
+pub(crate) const ALL: [Word; 367] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -721,6 +727,12 @@ pub(crate) const ALL: [Word; 361] = [
     Word::KeyEscPane,
     Word::CarryOnReply,
     Word::ParkedWithoutReply,
+    Word::ParkedCutNamed,
+    Word::ParkedCutMore,
+    Word::ParkedCutOne,
+    Word::ParkedCutMany,
+    Word::RunPausedAt,
+    Word::RunBudgetSpent,
     Word::RunStopped,
     Word::RunSuspended,
     Word::RunLost,
@@ -791,7 +803,8 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::End => 40,
             Self::Title => domain.client.domain.text,
-            Self::CommandDescription => 256, // The jig client wire's Background.description.
+            // Background.description and ActivityRunEnded.cut items have the same wire ceiling.
+            Self::CommandDescription => temper_client_view_words::words::run_end::DESCRIPTION_BYTES,
             // The article and the 32-byte WorkRecipes name (jig client wire).
             Self::DelegateTag => 3 + 32,
             Self::CopyName => {
@@ -1185,6 +1198,12 @@ impl Word {
             Self::WaitingOnCommand => 496,
             Self::WaitingOnUnnamedCommand => 497,
             Self::WaitingOnCommands => 498,
+            Self::ParkedCutMany => 499,
+            Self::RunPausedAt => 500,
+            Self::RunBudgetSpent => 501,
+            Self::ParkedCutNamed => 502,
+            Self::ParkedCutMore => 503,
+            Self::ParkedCutOne => 504,
         }
     }
     const fn id(self) -> PhraseId {
@@ -1466,7 +1485,19 @@ impl Word {
             Self::KeyStop => (&[b"Esc stops the agent or closes a list"], &[]),
             Self::KeyEscPane => (&[b"Esc closes a list, folds the pane or stops the agent"], &[]),
             Self::CarryOnReply => (&[b"Send anything to carry on, or \xe2\x86\x90 to leave."], &[]),
-            Self::ParkedWithoutReply => (&[b"\xe2\x8f\xb8 Stopped without replying. Send anything to carry on."], &[]),
+            Self::ParkedWithoutReply => (&[b"\xe2\x8f\xb8 Stopped without replying"], &[]),
+            Self::ParkedCutNamed => (&[b", and its command \"", b"\" was cut short"], &[Slot::CommandDescription]),
+            Self::ParkedCutMore => (
+                &[b", and its commands \"", b"\" and ", b" more were cut short"],
+                &[Slot::CommandDescription, Slot::Number],
+            ),
+            Self::ParkedCutOne => (&[b", and a command it started was cut short"], &[]),
+            Self::ParkedCutMany => (&[b", and ", b" commands it started were cut short"], &[Slot::Number]),
+            Self::RunPausedAt => (
+                &[b"\xe2\x8f\xb8 Paused at its ", b" limit. Its work is saved; send anything to carry on."],
+                &[Slot::Span],
+            ),
+            Self::RunBudgetSpent => (&[b"\xe2\x8f\xb8 Paused: its budget is spent. Its work is saved."], &[]),
             Self::RunStopped => (&[b"\xe2\x8f\xb8 Stopped. Send anything to carry on."], &[]),
             Self::RunSuspended => (&[b"\xe2\x8f\xb8 Its run stopped with its worker."], &[]),
             Self::RunLost => (&[b"\xe2\x8f\xb8 Its run was lost."], &[]),
