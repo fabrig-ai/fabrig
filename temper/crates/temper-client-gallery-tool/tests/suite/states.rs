@@ -280,7 +280,7 @@ const WORK_DASHBOARD: &[Part] = &[
     },
     Part::Text { text: "checks running 4 min" },
     Part::Absent { role: Role::Navigation, name: "Work's filters" },
-    Part::Links { style: look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+    Part::Links { style: look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
 ];
 
 static HOLDS: [Holds; samples::N] = [
@@ -522,7 +522,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Links {
                 style: temper_client_view::look::RAIL_NAV,
-                names: &["Home", "Needs you 3", "Work", "Team", "How work runs"],
+                names: &["Home", "Needs you 3", "Team", "How work runs"],
             },
             Part::Named { role: Role::Paragraph, name: "Two of you." },
             Part::Named { role: Role::Text, name: "You" },
@@ -707,7 +707,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Destination { name: "Home", href: "/pocket" },
             Part::Named { role: Role::Link, name: "New change" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -717,7 +717,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::FirstButton { disclosure: "vsr", name: "All projects" },
             Part::Destination { name: "Home", href: "/vsr" },
             Part::Named { role: Role::Text, name: "2 projects" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -732,9 +732,9 @@ static HOLDS: [Holds; samples::N] = [
             Part::Destination { name: "Needs 2", href: "/needs" },
             Part::Current { name: "Needs you 2" },
             Part::Current { name: "Needs 2" },
-            Part::Destination { name: "Work", href: "/vsr/work" },
+            Part::Absent { role: Role::Link, name: "Work" },
             Part::Destination { name: "How work runs", href: "/vsr/settings" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs 2", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs 2", "Ask temper"] },
         ],
     },
     Holds { name: "work", heading: "Four pieces of work landed since your last sitting.", parts: WORK_DASHBOARD },
@@ -759,7 +759,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Link, name: "New change" },
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -769,7 +769,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
             Part::Named { role: Role::Navigation, name: "Work's filters" },
             Part::Goals { rows: &["membership-handoff", "fuzz-corpus"] },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -780,7 +780,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Navigation, name: "Work's filters" },
             Part::Named { role: Role::Link, name: "Witness rejoin test" },
             Part::Named { role: Role::Text, name: "checking" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -791,7 +791,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Region, name: "In flight" },
             Part::Absent { role: Role::Region, name: "Landed, last 24 h" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -806,7 +806,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "Prover" },
             Part::Named { role: Role::Text, name: "owner" },
             Part::Named { role: Role::Text, name: "maintainer" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -816,7 +816,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 2 }, name: "vsr · 2" },
             Part::Named { role: Role::Heading { level: 2 }, name: "cowsql" },
             Part::Named { role: Role::Paragraph, name: "Read by the project’s members." },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -832,7 +832,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "4.1 MB of 64 MB" },
             Part::Named { role: Role::Text, name: "9 of 50 tasks" },
             Part::Named { role: Role::Text, name: "3 of 50 tasks" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -841,7 +841,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Limits are seen by the deployment’s owners." },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Capacities" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds { name: "night-work", heading: "Four pieces of work landed since your last sitting.", parts: WORK_DASHBOARD },
@@ -859,7 +859,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "9 of 50 tasks" },
             Part::Named { role: Role::Text, name: "3 of 50 tasks" },
             Part::Pressed { name: "Night mode" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
         ],
     },
     Holds {
@@ -5210,7 +5210,7 @@ fn dashboard_parts(tree: &skein_ui::Tree, sample: &str, tiles: &[&str; 4], bars:
         tags.iter().all(|node| node.binding.is_some() && node.states.as_slice().contains(&skein_ui::State::Collapsed)),
         "{sample}: flight rows start folded"
     );
-    for style in [look::WORK_INTRO, look::WORK_HEADLINE, look::WORK_DAY_CHART, look::HOME_PROGRESS] {
+    for style in [look::WORK_INTRO, look::WORK_HEADLINE, look::HOME_PROGRESS] {
         assert_eq!(styled(style).count(), 0, "{sample}: no standalone Work intro or Brief progress");
     }
     assert!(!has_text(tree, "Latest"), "{sample}: no Latest on Dashboard");

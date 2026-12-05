@@ -444,7 +444,7 @@ fn whole_project() -> Case {
     }
 }
 
-use crate::{Address, Domain, Event, Place, Request, WorkFilter, tests::fixtures as f};
+use crate::{Address, Domain, Event, Place, Request, tests::fixtures as f};
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Queue, Token};
 use temper_client_protocol_wire::{
@@ -1213,12 +1213,6 @@ fn row_part(bytes: Box<[u8]>) -> c::RowPart {
     c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })
 }
 
-fn expansion() -> Fixture {
-    let mut f = expansion_at(Address::Work { project: f::PROJECT, filter: WorkFilter::All });
-    f.out = Queue::uncapped();
-    f
-}
-
 fn dashboard() -> Fixture {
     let mut f = expansion_at(Address::Home { project: f::PROJECT });
     let subject = crate::forge::status::watch(f::PROJECT, &work_limits().forge).unwrap();
@@ -1542,7 +1536,7 @@ fn dashboard_expansion_ends_at_address_and_identity_boundaries() {
         let out = match boundary {
             Boundary::Leave => super::welcome::event(
                 &mut f.root,
-                Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: WorkFilter::All }) },
+                Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) },
             ),
             Boundary::Project => {
                 let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
@@ -1607,7 +1601,7 @@ fn folded_work_uses_whole_direct_progress_without_reads() {
         }
         panic!("missing piece {task}");
     }
-    let mut f = expansion();
+    let mut f = dashboard();
     assert_eq!(progress(&f, OPEN_GOAL), Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 }));
     assert_eq!(progress(&f, OPEN_MILESTONE), Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 }));
     let mut no_children = piece(OPEN_GOAL, None);

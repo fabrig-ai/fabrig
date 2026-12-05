@@ -1,6 +1,6 @@
 //! Work's opened rows (temper/docs/design/client/pages/work.md, 1, Opening a line).
+use crate::Address;
 use crate::pages::{Pages, Request, ended::EndedRead, goal, handle, unwatch};
-use crate::{Address, WorkFilter};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
@@ -248,10 +248,6 @@ pub(in crate::pages) fn toggle(
     false
 }
 
-pub(in crate::pages) const fn project_of(address: &Address) -> Option<u32> {
-    if let Address::Work { project, filter: WorkFilter::All } = address { Some(*project) } else { None }
-}
-
 fn visible_project(pages: &Pages) -> Option<u32> {
     if let Address::Home { project } = pages.address {
         let home = pages.home.as_ref()?;
@@ -260,7 +256,7 @@ fn visible_project(pages: &Pages) -> Option<u32> {
         }
         return None;
     }
-    project_of(&pages.address)
+    None
 }
 
 fn in_project(pages: &Pages, client: &Client, project: u32) -> bool {

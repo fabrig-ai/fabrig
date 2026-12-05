@@ -56,7 +56,6 @@ pub struct Home {
 enum StatusWatch {
     Waiting,
     Watching(Handle),
-    Shared(Handle),
     Ended,
 }
 /// The first status delivery's sitting, held for the Home entry.
@@ -128,17 +127,15 @@ impl Home {
             self.watch_dashboard(next, out);
         }
     }
-    pub(super) fn share_status(&mut self, handle: Option<Handle>, client: &Client, limits: forge::Limits) {
-        if let Some(handle) = handle {
-            if self.status != StatusWatch::Shared(handle) {
-                self.status = StatusWatch::Shared(handle);
-                self.sitting = None;
-                self.receive_status(client.document(handle), limits);
-            }
-        } else {
-            self.status = StatusWatch::Ended;
-            self.document = None;
+    pub(super) fn reset_status(&mut self, out: &mut Queue<Request>) {
+        if let StatusWatch::Watching(handle) = self.status {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
+        self.status = StatusWatch::Waiting;
+        self.document = None;
+        self.sitting = None;
+        self.read = None;
+        self.refreshing_from = None;
     }
 
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
@@ -300,9 +297,7 @@ impl Home {
                 true
             }
             Told::Ended { handle, .. } if self.status_handle() == Some(*handle) => {
-                if self.status == StatusWatch::Watching(*handle) {
-                    out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
-                }
+                out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                 self.status = StatusWatch::Ended;
                 self.document = None;
                 true
@@ -432,7 +427,7 @@ impl Home {
     }
     const fn status_handle(&self) -> Option<Handle> {
         match self.status {
-            StatusWatch::Watching(handle) | StatusWatch::Shared(handle) => Some(handle),
+            StatusWatch::Watching(handle) => Some(handle),
             StatusWatch::Waiting | StatusWatch::Ended => None,
         }
     }
@@ -1238,7 +1233,6 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Repositories { .. }
         | crate::Address::Models { .. }
         | crate::Address::Builders { .. }
-        | crate::Address::Work { .. }
         | crate::Address::Role { .. }
         | crate::Address::Rule { .. }
         | crate::Address::Goals { .. }

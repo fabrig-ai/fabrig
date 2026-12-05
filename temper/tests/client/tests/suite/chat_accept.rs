@@ -60,7 +60,7 @@ fn an_asking_chat_accepts_its_own_proposal() {
             },
             Step::Gone { find: Find::exactly_named(Role::Dialog, b"Accept this proposal?"), within: fixtures::WITHIN },
             see(Find::exactly_named(Role::Paragraph, ACCEPTED)),
-            see(Find::exactly_named(Role::Link, b"Work")),
+            Step::Gone { find: Find::exactly_named(Role::Link, b"Work"), within: fixtures::WITHIN },
         ],
     );
     assert!(world.root(person).person().pages().confirmation().is_none());

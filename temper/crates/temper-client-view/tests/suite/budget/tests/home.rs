@@ -267,7 +267,7 @@ fn home_opens_whole_with_the_look_on_either_side_of_status() {
     }
 }
 
-fn open_dashboard(page: &mut Page) {
+pub(super) fn open_dashboard(page: &mut Page) {
     domain::step(
         &mut page.root,
         &env(),

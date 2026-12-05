@@ -1381,8 +1381,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::Task { task, .. } => ("task", Some(task)),
         Address::ConnectForge { .. } => ("connect-forge", None),
         Address::Forges => ("forges", None),
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -1444,7 +1443,6 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

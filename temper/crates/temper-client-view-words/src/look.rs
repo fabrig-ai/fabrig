@@ -1961,11 +1961,11 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-muted",
         b"temper-flight-detail",
         b"temper-flight-mark",
-        b"temper-work-day-chart",
-        b"temper-work-day-hours",
-        b"temper-work-day-hour",
-        b"temper-work-day-labels",
-        b"temper-work-day-label",
+        b"",
+        b"",
+        b"",
+        b"",
+        b"",
         b"temper-work-day-row",
         b"temper-work-day-time",
         b"temper-work-day-check",
@@ -2762,11 +2762,6 @@ pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1147 };
 pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1148 };
 pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1149 };
 
-pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1150 };
-pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1151 };
-pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1152 };
-pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1153 };
-pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1154 };
 pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1155 };
 pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1156 };
 pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1157 };

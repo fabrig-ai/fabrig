@@ -916,10 +916,7 @@ fn a_refused_live_continuation_does_not_leave_the_chat_step_unknown() {
 
 #[test]
 fn leaving_home_releases_the_independent_chat_search() {
-    for address in [
-        Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All },
-        Address::Home { project: OTHER_PROJECT },
-    ] {
+    for address in [Address::Changes { project: f::PROJECT }, Address::Home { project: OTHER_PROJECT }] {
         let mut me = asking_me();
         me.projects =
             List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), f::project(OTHER_PROJECT, b"other")]));
@@ -3968,10 +3965,7 @@ fn dashboard_summary_follows_home_and_stays_ended_until_return() {
     }
     assert_eq!(summaries, 1);
     open_home_watches(&mut f);
-    let out = event(
-        &mut f.root,
-        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All }) },
-    );
+    let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) });
     assert!(out.iter().any(|request| {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
             request

@@ -1374,7 +1374,6 @@ pub(crate) fn act(
                 | Address::Inbox { .. }
                 | Address::InboxDetail { .. }
                 | Address::NewChat
-                | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }
                 | Address::Tasks { .. }

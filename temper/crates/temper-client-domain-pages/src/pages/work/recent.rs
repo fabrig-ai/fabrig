@@ -1,7 +1,6 @@
-//! Work and Home's shared landing window (temper/docs/design/client/pages/work.md, 1).
+//! The Dashboard's landing window (temper/docs/design/client/pages/work.md, 1).
 use super::super::{Root, changes};
 use core::cmp::Reverse;
-use jig_client::TooLarge;
 use skein_lib::{List, Map, Set, Wall};
 use temper_client_protocol_wire::v1::ChangesLanded;
 
@@ -105,34 +104,13 @@ pub fn select<'a>(rows: &'a List<ChangesLanded>, clock: &Clock) -> Landings<'a> 
 /// The Dashboard's landed tile and rows use one selection, including an answered empty window.
 #[must_use]
 pub fn dashboard_window<'a>(root: &'a dyn Root, project: u32, clock: &Clock) -> Option<Landings<'a>> {
-    match input(root, project) {
-        Input::Ready(Some(rows)) => Some(select(rows, clock)),
-        Input::Ready(None) => Some(Landings { rows: List::with_capacity(0), hours: [0; HOURS] }),
-        Input::Pending | Input::Refused(_) => None,
-    }
-}
-
-/// A refused document must not be used, even if the watch kept its last contents.
-/// Ended is answered and empty; pending does not claim an empty window.
-#[derive(Debug)]
-pub enum Input<'a> {
-    Pending,
-    Refused(TooLarge),
-    Ready(Option<&'a List<ChangesLanded>>),
-}
-
-#[must_use]
-pub fn input(root: &dyn Root, project: u32) -> Input<'_> {
-    let Some(page) = root.pages().changes() else { return Input::Pending };
-    if page.project != project {
-        return Input::Pending;
-    }
-    if let Some(refused) = page.too_large(root.client()) {
-        return Input::Refused(refused);
+    let page = root.pages().changes()?;
+    if page.project != project || page.too_large(root.client()).is_some() {
+        return None;
     }
     match page.state() {
-        changes::State::Shown(panel) => Input::Ready(Some(&panel.landed_default)),
-        changes::State::Ended => Input::Ready(None),
-        changes::State::Loading => Input::Pending,
+        changes::State::Shown(panel) => Some(select(&panel.landed_default, clock)),
+        changes::State::Ended => Some(Landings { rows: List::with_capacity(0), hours: [0; HOURS] }),
+        changes::State::Loading => None,
     }
 }

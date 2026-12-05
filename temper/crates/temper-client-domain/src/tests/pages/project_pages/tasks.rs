@@ -1,7 +1,7 @@
 //! The project-page world drives the unlinked client and supplies only its peer's facts.
 use super::{OTHER, fixtures, two_projects};
 use crate::{
-    Action, Address, Domain, Event, Place, Request, WorkFilter,
+    Action, Address, Domain, Event, Place, Request,
     address::{TasksOrder, TasksView},
     pages::{
         Act,
@@ -259,11 +259,9 @@ fn cut_tasks_census_follows_each_cursor_and_folds_updates_into_the_next_start() 
 #[test]
 fn whole_tasks_window_keeps_phase_clock_and_watches_across_view_and_detail_addresses() {
     let mut f = World::new();
-    for address in [Address::Home { project: PROJECT }, Address::Work { project: PROJECT, filter: WorkFilter::All }] {
-        let out = f.go(address);
-        assert!(reads(&out).is_empty(), "Home and Work have no live-phase census reads");
-        assert!(f.root.pages().tasks().is_none());
-    }
+    let out = f.go(Address::Home { project: PROJECT });
+    assert!(reads(&out).is_empty(), "Home has no live-phase census reads");
+    assert!(f.root.pages().tasks().is_none());
     let (counts, watch) = f.open_at(PROJECT, picked_task_address(None));
     let mut all = rows(PROJECT, 1..3);
     let mut procedure = line(PROJECT, 3);

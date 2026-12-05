@@ -319,7 +319,6 @@ pub(crate) fn route_forge(
                     | Address::Role { .. }
                     | Address::Rule { .. }
                     | Address::Repositories { .. }
-                    | Address::Work { .. }
                     | Address::Goals { .. }
                     | Address::Waits { .. }
                     | Address::Tasks { .. }
@@ -652,8 +651,7 @@ fn page_needs_model(root: &Domain) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -715,8 +713,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
     let mut child = Queue::uncapped();
     let on_tab = match root.pages.address() {
         Address::Settings { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -926,7 +923,6 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::Talk { .. }
         | Address::Task { .. }
         | Address::Home { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

@@ -1458,18 +1458,12 @@ fn only_a_delivered_template_five_executor_changes_chat_path_and_navigation() {
             assert_eq!(style_position(tree.nodes(), look::AGENT_PAGE), None);
             for style in [look::RAIL, look::TABBAR] {
                 if let Some(at) = style_position(tree.nodes(), style) {
-                    for name in [b"Ask temper".as_slice(), b"Work"] {
-                        let nodes = subtree(tree, at);
-                        let link = named_position(nodes, Role::Link, Some(name));
-                        if name == b"Ask temper" && !listed {
-                            assert!(link.is_none());
-                            continue;
-                        }
-                        let link = link.unwrap();
-                        assert_eq!(
-                            nodes[link].states.as_slice().contains(&skein_ui::State::Current),
-                            if name == b"Ask temper" { asking } else { !asking }
-                        );
+                    let nodes = subtree(tree, at);
+                    assert!(named_position(nodes, Role::Link, Some(b"Work")).is_none());
+                    let ask = named_position(nodes, Role::Link, Some(b"Ask temper"));
+                    assert_eq!(ask.is_some(), listed);
+                    if let Some(ask) = ask {
+                        assert_eq!(nodes[ask].states.as_slice().contains(&skein_ui::State::Current), asking);
                     }
                 }
             }
@@ -1608,9 +1602,8 @@ fn asking_chats_keep_the_conversation_and_proposals_whole() {
     }
 }
 
-fn goals_navigation(root: &temper_client_domain::Domain, shown: bool) {
+fn no_work_navigation(root: &temper_client_domain::Domain) {
     let view = fixtures::browser_page_view(root);
-    // Work stays in both navigation surfaces while Goals is offered or held.
     for style in [crate::look::RAIL_NAV, crate::look::TABBAR] {
         let mut at = None;
         for (index, node) in view.tree().nodes().iter().enumerate() {
@@ -1624,24 +1617,24 @@ fn goals_navigation(root: &temper_client_domain::Domain, shown: bool) {
         for node in children {
             found |= node.role == Role::Link && node.name.as_deref() == Some(b"Work");
         }
-        assert_eq!(found, shown);
+        assert!(!found);
     }
 }
 
 #[test]
-fn goals_navigation_shows_when_the_setting_is_on() {
+fn work_is_absent_while_goals_are_offered() {
     let root = fixtures::root_for(temper_client_domain::Address::Home { project: fixtures::PROJECT });
-    goals_navigation(&root, true);
+    no_work_navigation(&root);
 }
 
 #[test]
-fn goals_navigation_keeps_an_existing_goal_when_kind_seven_hides_it() {
+fn work_is_absent_while_existing_goals_are_held() {
     let (mut root, me, _) = fixtures::root_at(
         temper_client_domain::Address::Home { project: fixtures::PROJECT },
         &fixtures::domain_limits(),
     );
     super::rail::with_goal_fact(&mut root, me, Some(true));
-    goals_navigation(&root, true);
+    no_work_navigation(&root);
 }
 
 #[test]

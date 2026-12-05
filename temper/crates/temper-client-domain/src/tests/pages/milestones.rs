@@ -9,7 +9,7 @@ use super::{
     live_lists,
 };
 use crate::{
-    Address, GoalsFilter, WorkFilter,
+    Address, GoalsFilter,
     pages::{
         Request,
         milestones::{self, Count, Headline, HeadlineCase, Mark, MilestoneRead, Milestones, Segment, State},
@@ -361,8 +361,8 @@ fn milestones_read_the_query_and_keep_it_across_the_four_pages() {
         assert_eq!((h.reads().live, h.reads().ended), handles);
         assert!(h.reads().milestone(M).is_some(), "drawn read kept on {address:?}");
     }
-    h.went(Address::Work { project: PROJECT, filter: WorkFilter::All });
-    assert!(h.root.pages().milestones().is_none(), "Work uses roots, not drawn milestones");
+    h.went(Address::Settings { project: PROJECT });
+    assert!(h.root.pages().milestones().is_none(), "Settings does not draw milestones");
     assert!(h.down().contains(&Down::Close { watch: live }));
     let opened = h.open();
     let reopened = watch(&opened, Some(LABEL), None, WINDOW);
@@ -716,15 +716,13 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
     *templates = List::from_boxed(Box::new([templates.get(1).unwrap().clone()]));
     for address in [
         Address::Home { project: PROJECT },
-        Address::Work { project: PROJECT, filter: WorkFilter::All },
         Address::Goals { project: PROJECT, filter: GoalsFilter::All },
         Address::Changes { project: PROJECT },
     ] {
-        let roots_only = address == (Address::Work { project: PROJECT, filter: WorkFilter::All });
         let mut h = Harness::at(identity.clone(), Some(address));
         let opened = h.down();
-        let listed = watch(&opened, Some(LABEL), None, if roots_only { 1 } else { WINDOW });
-        assert_eq!(h.root.pages().milestones().is_none(), roots_only);
+        let listed = watch(&opened, Some(LABEL), None, WINDOW);
+        assert!(h.root.pages().milestones().is_some());
         let read = ended_read(&opened, Some(LABEL), None);
         assert_eq!(
             opened
@@ -772,29 +770,12 @@ fn milestone_facts_take_each_pages_list_and_keep_it_until_their_own_delivery() {
         h.went(Address::Settings { project: PROJECT });
         assert!(h.root.has_goals(PROJECT), "leaving a list cannot blink the entry off");
         let opened = h.down();
-        let own = if roots_only {
-            assert!(!opened.contains(&Down::Close { watch: listed }));
-            for request in &opened {
-                if let Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } = request {
-                    assert_ne!(query.label, Some(LABEL), "Settings keeps Work's standalone fact watch");
-                }
-            }
-            listed
-        } else {
-            let own = watch(&opened, Some(LABEL), None, 1);
-            assert!(opened.contains(&Down::Close { watch: listed }));
-            let read = ended_read(&opened, Some(LABEL), None);
-            h.answer(read, page(&[], false));
-            own
-        };
+        let own = watch(&opened, Some(LABEL), None, 1);
+        assert!(opened.contains(&Down::Close { watch: listed }));
+        let read = ended_read(&opened, Some(LABEL), None);
+        h.answer(read, page(&[], false));
         assert!(h.root.has_goals(PROJECT), "kept until the first own delivery");
-        if roots_only {
-            h.live_at(own, &[], 2);
-            let read = ended_read(&h.down(), Some(LABEL), None);
-            h.answer(read, page_at(&[], false, 2));
-        } else {
-            h.live(own, &[]);
-        }
+        h.live(own, &[]);
         assert!(!h.root.has_goals(PROJECT));
     }
 }

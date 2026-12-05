@@ -14,7 +14,7 @@ mod tests {
     use jig_client_protocol_wire::Record as _;
     use skein_lib::{Duration, Env, List, Queue, Reader, Time, Wall};
     use temper_client_domain::{
-        self as domain, Address, Event, GoalsFilter, Request, WorkFilter,
+        self as domain, Address, Event, GoalsFilter, Request,
         pages::{Budget, work::BUDGET},
     };
     use temper_client_view_kit::{
@@ -134,71 +134,65 @@ mod tests {
         let main = &nodes[index..end];
         contains(&text, "Shop");
         // A full rail window of other projects has no badge for this project.
-        let rail: &[u8] = if project.full_rail { b"Needs you" } else { b"Needs you 1" };
+        let rail = if let Address::Home { .. } = address {
+            format!(
+                "Needs you {}",
+                project.needs.len().checked_add(usize::try_from(project.extra_needs).unwrap()).unwrap()
+            )
+        } else if project.full_rail {
+            "Needs you".into()
+        } else {
+            "Needs you 1".into()
+        };
         assert!(
-            tree.nodes().iter().any(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(rail)),
+            tree.nodes()
+                .iter()
+                .any(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(rail.as_bytes())),
             "rail's Needs count"
         );
         match address {
-            Address::Work { filter, .. } => {
+            Address::Home { .. } => {
                 let main = MainText::new(main);
-                if *filter == WorkFilter::All {
-                    for piece in project.work_roots() {
-                        let title = piece.chip.title.bytes();
-                        main.assert_contains(title);
-                        let row = tree
-                            .nodes()
-                            .iter()
-                            .enumerate()
-                            .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE))
-                            .find_map(|(at, node)| {
-                                let end = at
-                                    .checked_add(usize::try_from(node.size).expect("flight line size"))
-                                    .expect("flight line end");
-                                let row = &tree.nodes()[at..end];
-                                row.iter()
-                                    .any(|node| {
-                                        node.role == skein_ui::Role::Link && node.name.as_deref() == Some(title)
-                                    })
-                                    .then_some(row)
-                            })
-                            .expect("milestone line contains its title");
-                        assert!(row.iter().any(|node| {
-                            node.role == skein_ui::Role::Button
-                                && node.states.as_slice().contains(&skein_ui::State::Collapsed)
-                        }));
-                        assert_eq!(row.iter().filter(|node| node.role == skein_ui::Role::Link).count(), 1);
-                    }
-                    assert!(skein_lib::bytes::find(&main.text, b"Nested goal").is_none());
-                    assert!(skein_lib::bytes::find(&main.text, b"31 spent of 100").is_none());
-                    for queue in &project.changes.queues {
-                        for change in &queue.changes {
-                            assert!(
-                                !main.runs.contains(change.title.as_ref()),
-                                "queue facts alone do not add a Work line"
-                            );
-                        }
-                    }
-                    for landed in &project.changes.landed_default {
-                        main.assert_contains(&landed.title);
+                for piece in project.work_roots() {
+                    let title = piece.chip.title.bytes();
+                    main.assert_contains(title);
+                    let row = tree
+                        .nodes()
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE))
+                        .find_map(|(at, node)| {
+                            let end = at
+                                .checked_add(usize::try_from(node.size).expect("flight line size"))
+                                .expect("flight line end");
+                            let row = &tree.nodes()[at..end];
+                            row.iter()
+                                .any(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(title))
+                                .then_some(row)
+                        })
+                        .expect("milestone line contains its title");
+                    assert!(row.iter().any(|node| {
+                        node.role == skein_ui::Role::Button
+                            && node.states.as_slice().contains(&skein_ui::State::Collapsed)
+                    }));
+                    assert_eq!(row.iter().filter(|node| node.role == skein_ui::Role::Link).count(), 1);
+                }
+                assert!(skein_lib::bytes::find(&main.text, b"Nested goal").is_none());
+                assert!(skein_lib::bytes::find(&main.text, b"31 spent of 100").is_none());
+                for queue in &project.changes.queues {
+                    for change in &queue.changes {
+                        assert!(!main.runs.contains(change.title.as_ref()), "queue facts alone do not add a Work line");
                     }
                 }
+                for landed in &project.changes.landed_default {
+                    main.assert_contains(&landed.title);
+                }
                 assert!(skein_lib::bytes::find(&main.text, "Drafts ·".as_bytes()).is_none());
-                let heading = tree
-                    .nodes()
-                    .iter()
-                    .find(|node| node.role == skein_ui::Role::Heading { level: 1 })
-                    .expect("whole heading");
-                let name = heading.name.as_ref().expect("counted heading");
-                assert_eq!(
-                    name.as_ref(),
-                    if project.goals.len() == 2 {
-                        b"Four in flight, two landed in the last 24 hours.".as_slice()
-                    } else {
-                        b"16 in flight, 32 landed in the last 24 hours.".as_slice()
-                    },
-                    "the heading counts the fixture's roots and landings"
-                );
+                let flight = format!("In flight · {}", project.work_roots().count());
+                let landed = format!("Landed, last 24 h · {}", project.changes.landed_default.len());
+                for name in [flight, landed] {
+                    assert!(kit::find(tree, skein_ui::Role::Region, name.as_bytes()).is_some(), "{name}");
+                }
             }
             Address::Goals { filter, .. } => {
                 for (ended, lines) in [(false, &project.goals), (true, &project.ended)] {
@@ -372,17 +366,10 @@ mod tests {
                 "each retained key keeps its route and identity"
             );
         }
-        let members = if let Address::Work { .. } = address {
-            assert!(root.pages().goals().is_none());
-            assert!(root.pages().milestones().is_none());
-            assert!(root.pages().chats().is_none());
-            vec!["roots", "status", "ways", "needs", "changes", "rail 8", "read 8", "rail 9", "read 9"]
-        } else {
-            assert!(root.pages().goals().expect("goals").known(root.client()));
-            assert!(root.pages().milestones().expect("milestones").known(root.client()));
-            assert!(root.pages().chats().expect("chats").known(root.client()));
-            vec!["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
-        };
+        assert!(root.pages().goals().expect("goals").known(root.client()));
+        assert!(root.pages().milestones().expect("milestones").known(root.client()));
+        assert!(root.pages().chats().expect("chats").known(root.client()));
+        let members = ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"];
         assert_eq!(page_members(&page.engine.batches[0]), members);
         page.draw();
         drawn(page.view.tree(), project, &address);
@@ -438,11 +425,19 @@ mod tests {
     }
     #[test]
     fn reload_does_not_wait_for_kept_keyed_requests() {
-        open_work(Address::Work { project: PROJECT, filter: WorkFilter::All }, false, kept());
+        open_work(Address::Changes { project: PROJECT }, false, kept());
     }
     #[test]
     fn work_all() {
-        both(Address::Work { project: PROJECT, filter: WorkFilter::All });
+        for bounded in [false, true] {
+            let project = Project::new(bounded);
+            let (cost, mut page) = home::cold(&project, List::with_capacity(0), false);
+            home::open_dashboard(&mut page);
+            assert!(page.take().is_empty(), "Dashboard uses Home's reads without another exchange");
+            page.draw();
+            drawn(page.view.tree(), &project, &home::address());
+            assert_eq!(cost, BUDGET);
+        }
     }
     #[test]
     fn goals_all() {

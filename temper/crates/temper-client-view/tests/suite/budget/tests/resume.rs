@@ -6,19 +6,20 @@ use skein_ui::Role;
 
 const TITLE: &[u8] = b"A revised goal while resting";
 
-fn projects(case: impl Fn(&Address, Project, Page)) {
-    for address in [home::address(), Address::Work { project: PROJECT, filter: WorkFilter::All }] {
+fn projects(case: impl Fn(bool, Project, Page)) {
+    for dashboard in [false, true] {
         for bounded in [false, true] {
-            let mut project = if address == home::address() { home::project(bounded) } else { Project::new(bounded) };
+            let mut project = if dashboard { Project::new(bounded) } else { home::project(bounded) };
             // Other projects fill the rail window; one project need is outside both windows.
             project.full_rail = true;
             project.extra_needs = project.extra_needs.checked_add(1).unwrap();
-            let page = if address == home::address() {
-                home::cold(&project, List::with_capacity(0), false).1
-            } else {
-                drive_work(address.clone(), &project, List::with_capacity(0)).1
-            };
-            case(&address, project, page);
+            let mut page = home::cold(&project, List::with_capacity(0), false).1;
+            if dashboard {
+                home::open_dashboard(&mut page);
+                assert!(page.take().is_empty(), "Dashboard is in-place and quiet");
+                page.draw();
+            }
+            case(dashboard, project, page);
         }
     }
 }
@@ -57,7 +58,7 @@ fn changed_subject(subject: &w::Owned, changed_status: bool) -> bool {
     }
     let subject = w::Subject::decode(&w::CEILINGS, &mut Reader::new(&subject.record)).unwrap();
     if let w::Subject::Tasks(tasks) = subject {
-        tasks.query.work_roots || (!changed_status && tasks.query.label == Some(fixture::GOALS))
+        tasks.query.work_roots || tasks.query.label == Some(fixture::GOALS)
     } else if let w::Subject::Inbox(inbox) = subject {
         inbox.project == Some(PROJECT)
     } else {
@@ -97,7 +98,16 @@ fn reopened(
         firsts.push(first);
     }
     assert!(held.is_empty(), "every frame and page watch reopens");
-    assert_eq!(deliveries, if changed { 3 } else { 0 });
+    assert_eq!(
+        deliveries,
+        if !changed {
+            0
+        } else if project.status.red {
+            4
+        } else {
+            3
+        }
+    );
     firsts
 }
 
@@ -185,8 +195,8 @@ fn unchanged_pages_resume_with_one_batch_and_keep_their_drawing() {
 
 #[test]
 fn changed_rows_and_needs_draw_from_the_resume_batch() {
-    projects(|address, project, mut page| {
-        let home = *address == home::address();
+    projects(|dashboard, project, mut page| {
+        let home = !dashboard;
         let window = fixture::limits().client.domain.rows;
         let added = u64::from(window) + 1;
         let question = format!("Need question {added}?");

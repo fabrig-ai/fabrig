@@ -855,19 +855,11 @@ fn list_requests(down: &[Down]) -> (Token, Token) {
 fn pages_with_goals_ask_the_list_before_the_fact() {
     for address in [
         Address::Home { project: fixtures::PROJECT },
-        Address::Work { project: fixtures::PROJECT, filter: crate::WorkFilter::All },
         Address::Goals { project: fixtures::PROJECT, filter: GoalsFilter::All },
         Address::Changes { project: fixtures::PROJECT },
     ] {
-        let roots_only = address == (Address::Work { project: fixtures::PROJECT, filter: crate::WorkFilter::All });
         let mut h = FactHarness::at(me(), address.clone());
-        let opening = h.take();
-        let (watch, read) = if roots_only {
-            assert!(h.root.pages().goals().is_none(), "Work has no legacy goals list");
-            fact_requests(&opening, fixtures::PROJECT)
-        } else {
-            list_requests(&opening)
-        };
+        let (watch, read) = list_requests(&h.take());
         h.answer(read, &[]);
         assert!(!h.root.has_goals(fixtures::PROJECT));
         h.deliver_me(me());
@@ -884,15 +876,6 @@ fn pages_with_goals_ask_the_list_before_the_fact() {
             {
                 read = Some(token);
             }
-        }
-        if roots_only {
-            assert!(read.is_none(), "a standalone goal fact has only its initial ended read");
-            let mut ended_first = FactHarness::at(me(), address);
-            let (live, ended) = fact_requests(&ended_first.take(), fixtures::PROJECT);
-            ended_first.answer(ended, &[line(GOAL, Wall::EPOCH)]);
-            ended_first.live(live, &[]);
-            assert!(ended_first.root.has_goals(fixtures::PROJECT), "the standalone ended read supplies the fact");
-            continue;
         }
         h.up(Up::ReadDone {
             read: read.expect("list's refreshed ended read"),
@@ -992,12 +975,8 @@ fn home_and_work_keep_one_project_needs_watch_until_leaving() {
     deliver(&mut h, watch);
     deliver(&mut h, rail);
     no_inbox_traffic(&h.take());
-    for address in [
-        Address::Work { project, filter: crate::WorkFilter::All },
-        Address::Goals { project, filter: GoalsFilter::Needs },
-        Address::Changes { project },
-        home.clone(),
-    ] {
+    for address in [Address::Goals { project, filter: GoalsFilter::Needs }, Address::Changes { project }, home.clone()]
+    {
         h.go(address);
         let traffic = h.take();
         no_inbox_traffic(&traffic);

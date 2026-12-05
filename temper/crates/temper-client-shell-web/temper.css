@@ -1370,8 +1370,8 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > .temper-rail > .temper-rail-foot > :is(a, [role=status], [data-region=temper-link]) { padding: 6px 10px; border-radius: 6px; }
 #app > .temper-rail > .temper-rail-foot > a:hover { background: var(--gf-rail-hover); color: var(--gf-ink); }
 #app > .temper-rail > .temper-rail-foot > a[aria-current] { background: var(--gf-hover); color: var(--gf-ink); font-weight: 500; }
-#app > .temper-tabbar { grid-template-columns: repeat(4, auto); white-space: nowrap; }
-#app > .temper-tabbar:not(:has(> a:nth-child(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#app > .temper-tabbar { grid-auto-flow: column; grid-auto-columns: auto; white-space: nowrap; }
+#app > .temper-tabbar.temper-tabbar-beginning { grid-auto-columns: minmax(0, 1fr); }
 
 /* ==== ui: switcher ==== */
 /* The row owns the hover band; its button fills the space before the small words. */
@@ -3770,8 +3770,6 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   #app .temper-decision-act > button,
   #app > :is(.temper-home, .temper-needs) .temper-answered-undo,
   #app > .temper-work-page .temper-work-chip,
-  #app > .temper-work-page button.temper-flight-tag,
-  #app > .temper-work-page .temper-work-section-head > a,
   #app > .temper-home .temper-home-list button.temper-flight-tag,
   #app > .temper-home .temper-home-list .temper-work-section-head > a,
   #app > .temper-need-detail .temper-tasks-detail-body > .temper-work-kicker { position: relative; }
@@ -3787,8 +3785,6 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   #app .temper-decision-act > button::after,
   #app > :is(.temper-home, .temper-needs) .temper-answered-undo::after,
   #app > .temper-work-page .temper-work-chip::after,
-  #app > .temper-work-page button.temper-flight-tag::after,
-  #app > .temper-work-page .temper-work-section-head > a::after,
   #app > .temper-home .temper-home-list button.temper-flight-tag::after,
   #app > .temper-home .temper-home-list .temper-work-section-head > a::after,
   #app > .temper-need-detail .temper-tasks-detail-body > .temper-work-kicker::after { content: ''; position: absolute; inset: 50% 0 auto; min-height: 44px; transform: translateY(-50%); }
@@ -3966,17 +3962,6 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 }
 
 /* ==== ui: Work's last 24 hours ==== */
-.temper-work-day-hours,
-.temper-work-day-labels { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
-.temper-work-day-hours { block-size: 36px; }
-.temper-work-day-hour { display: flex; align-items: end; color: var(--gf-line-2); font-size: 0; line-height: 0; }
-.temper-work-day-hour::before { content: ""; inline-size: 100%; block-size: var(--skein-ui-progress); min-block-size: 2px; border-radius: 2px 2px 0 0; background: currentColor; }
-.temper-work-day-labels { margin-block-start: 4px; font: 11px/1.3 var(--gf-mono); color: var(--gf-faint); }
-.temper-work-day-label:nth-child(1) { grid-column: 1 / span 3; }
-.temper-work-day-label:nth-child(2) { grid-column: 7 / span 3; }
-.temper-work-day-label:nth-child(3) { grid-column: 13 / span 3; }
-.temper-work-day-label:nth-child(4) { grid-column: 19 / span 3; }
-.temper-work-day-label:nth-child(5) { grid-column: 22 / -1; text-align: right; }
 .temper-work-day-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
 .temper-work-day-row > p { margin: 0; }
 .temper-work-day-time, .temper-work-day-commit { white-space: nowrap; font: 12px/20px var(--gf-mono); }

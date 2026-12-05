@@ -335,8 +335,6 @@ fn each_phone_target_stands_44_pixels() {
         "#app > :is(.temper-home, .temper-needs) .temper-answered-undo::after",
         "#app > .temper-need-detail .temper-tasks-detail-body > .temper-work-kicker::after",
         "#app > .temper-work-page .temper-work-chip::after",
-        "#app > .temper-work-page button.temper-flight-tag::after",
-        "#app > .temper-work-page .temper-work-section-head > a::after",
         "#app > .temper-home .temper-home-list button.temper-flight-tag::after",
         "#app > .temper-home .temper-home-list .temper-work-section-head > a::after",
         "#app > .temper-settings .temper-settings-row :is(button, a)",
@@ -950,7 +948,7 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
 }
 
 #[test]
-fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
+fn phone_keeps_the_dashboard_landing_time_and_title_but_hides_the_suffix_and_commit() {
     let phone = media_blocks("@media (width < 760px)")
         .into_iter()
         .find(|body| body.contains(".temper-work-day-row"))
@@ -959,13 +957,9 @@ fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_co
     for suffix in [".temper-work-day-inside", ".temper-work-day-commit"] {
         assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
     }
-    for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]
-    {
+    for kept in [".temper-work-day-time", ".temper-work-day-title"] {
         assert!(!property_values_in(phone, kept, "display").contains(&"none"));
     }
-    assert_eq!(property_values(".temper-work-day-hours", "grid-template-columns"), ["repeat(24, minmax(0, 1fr))"]);
-    assert_eq!(property_values(".temper-work-day-hours", "block-size"), ["36px"]);
-    assert_eq!(property_values(".temper-work-day-hour::before", "min-block-size"), ["2px"]);
 }
 
 #[test]

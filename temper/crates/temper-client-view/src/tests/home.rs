@@ -1475,39 +1475,39 @@ fn the_foot_says_what_is_queued() {
             Some(STATUS_NOW - 6 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: 3 queued · last landed 6 min ago · Work · Changes",
+            "Landing: 3 queued · last landed 6 min ago · Changes",
         ),
         (
             3,
             Some(STATUS_NOW - STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: 3 queued · last landed a minute ago · Work · Changes",
+            "Landing: 3 queued · last landed a minute ago · Changes",
         ),
         (
             0,
             Some(STATUS_NOW - 60 * STATUS_MINUTE),
             false,
             b"main".as_slice(),
-            "Landing: main last moved 1 h ago · nothing queued · Work · Changes",
+            "Landing: main last moved 1 h ago · nothing queued · Changes",
         ),
         (
             0,
             Some(MOVED_118_MINUTES_AGO),
             false,
             b"main".as_slice(),
-            "Landing: main last moved 1 h 58 min ago · nothing queued · Work · Changes",
+            "Landing: main last moved 1 h 58 min ago · nothing queued · Changes",
         ),
         (
             0,
             Some(STATUS_NOW),
             false,
             b"main".as_slice(),
-            "Landing: main last moved just now · nothing queued · Work · Changes",
+            "Landing: main last moved just now · nothing queued · Changes",
         ),
-        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
-        (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
-        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Work · Changes"),
+        (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Changes"),
+        (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Changes"),
+        (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Changes"),
     ] {
         let mut parts = status_parts();
         parts.queued = queued;
@@ -1533,22 +1533,28 @@ fn the_foot_says_what_is_queued() {
     }
 }
 #[test]
-fn the_foot_links_to_work_and_changes() {
+fn the_foot_links_only_to_changes() {
     let root = status_home(status_parts(), true, false, false);
     for browser in [false, true] {
         let mut view = status_view(&root, browser);
-        for (label, url, address) in [
-            (
-                b"Work".as_slice(),
-                b"/Shop/work".as_slice(),
-                Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
-            ),
-            (b"Changes".as_slice(), b"/Shop/changes".as_slice(), Address::Changes { project: f::PROJECT }),
-        ] {
-            let link = main_find(view.tree(), Role::Link, label);
-            assert_eq!(crate::href(&mut view, link, root.pages().me(root.client())).as_deref(), Some(url));
-            assert_eq!(crate::act(&mut view, link, Act::Press), Some(d::Action::Pages(d::pages::Act::Go { address })));
+        let foot = home_foot(view.tree());
+        let mut links = List::with_capacity(1);
+        for node in subtree(view.tree(), foot.id) {
+            if node.role == Role::Link {
+                links.push(node).expect("only one link in the foot");
+            }
         }
+        let [link] = links.as_slice() else { panic!("the foot has just one link") };
+        assert_eq!(link.name.as_deref(), Some(b"Changes".as_slice()));
+        let id = link.id;
+        assert_eq!(
+            crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+            Some(b"/Shop/changes".as_slice())
+        );
+        assert_eq!(
+            crate::act(&mut view, id, Act::Press),
+            Some(d::Action::Pages(d::pages::Act::Go { address: Address::Changes { project: f::PROJECT } })),
+        );
     }
 }
 #[test]
@@ -1653,7 +1659,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 } else {
                     b"Needs you".as_slice()
                 };
-                expected.extend([(Role::Link, Some(needs)), (Role::Link, Some(b"Work".as_slice()))]);
+                expected.push((Role::Link, Some(needs)));
             }
             expected.extend([
                 (Role::Link, Some(b"Ask temper".as_slice())),
@@ -1696,7 +1702,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 } else {
                     b"Needs".as_slice()
                 };
-                vec![b"Home".as_slice(), needs, b"Work", b"Ask temper"]
+                vec![b"Home".as_slice(), needs, b"Ask temper"]
             },
             "{address:?}"
         );
@@ -2684,8 +2690,6 @@ fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
     progress_home(Some(status), &progress_goals(), changes)
 }
 
-const PROGRESS_WORK: Address = Address::Work { project: f::PROJECT, filter: d::WorkFilter::All };
-
 fn progress_nodes(tree: &skein_ui::Tree) -> Box<[&skein_ui::Node]> {
     children(subtree(tree, styled(tree, crate::look::HOME_PROGRESS).id))
 }
@@ -2695,7 +2699,7 @@ fn assert_progress_link(view: &mut crate::View, node: &skein_ui::Node) {
     assert_eq!(node.name.as_deref(), Some(b"Work".as_slice()));
     assert_eq!(
         crate::act(view, node.id, Act::Press),
-        Some(d::Action::Pages(d::pages::Act::Go { address: PROGRESS_WORK })),
+        Some(d::Action::Pages(d::pages::Act::OpenDashboard { project: f::PROJECT })),
     );
 }
 
@@ -2957,6 +2961,55 @@ fn home_progress_keeps_three_rows_and_links_the_rest() {
 }
 
 #[test]
+fn each_progress_work_link_opens_dashboard_without_reading_the_brief() {
+    use d::pages::home::{Mode, Status, facts};
+    let project = f::PROJECT;
+    for link_index in [0, 1] {
+        let status = brief_parts(5, BRIEF_LEDE, PROGRESS_BRIEF_AT);
+        let mut root = five_progress_pieces(status);
+        let before = facts(&root, project, PROGRESS_NOW);
+        assert_eq!(before.mode, Mode::Brief);
+        let Status::Shown(status) = before.status else { panic!("a delivered status") };
+        assert!(status.brief.is_some() && status.read.is_none());
+        let mut view = status_view(&root, true);
+        let progress = styled(view.tree(), crate::look::HOME_PROGRESS);
+        let mut links = List::with_capacity(2);
+        for node in subtree(view.tree(), progress.id) {
+            if node.role == Role::Link && node.name.as_deref() == Some(b"Work") {
+                links.push(node.id).unwrap();
+            }
+        }
+        assert_eq!(links.len(), 2);
+        let link = *links.get(link_index).unwrap();
+        let href = crate::href(&mut view, link, root.pages().me(root.client()));
+        let event = crate::act_event(&mut view, link, Act::Press).expect("Progress link acts");
+        f::root_event(&mut root, event);
+        assert_eq!(root.pages().address(), &Address::Home { project });
+        let after = facts(&root, project, PROGRESS_NOW);
+        assert_eq!(after.mode, Mode::Dashboard);
+        assert_eq!(href.as_deref(), Some(b"/Shop?view=dashboard".as_slice()));
+        let Status::Shown(status) = after.status else { panic!("the same status") };
+        assert!(status.brief.is_some() && status.read.is_none());
+        for browser in [true, false] {
+            let view = status_view(&root, browser);
+            let tree = view.tree();
+            let dashboard = f::find(tree, Role::Button, b"Dashboard").expect("Dashboard mode switch");
+            assert!(tree.find(dashboard).unwrap().states.as_slice().contains(&skein_ui::State::Pressed));
+            assert!(styled(tree, crate::look::HOME_TILES).size > 1);
+            assert!(f::find(tree, Role::Region, b"Progress").is_none());
+            let mut home = 0_u32;
+            for node in tree.nodes() {
+                if node.role == Role::Link && node.name.as_deref() == Some(b"Home") {
+                    assert!(node.states.as_slice().contains(&skein_ui::State::Current));
+                    home = home.checked_add(1).unwrap();
+                }
+            }
+            assert_eq!(home, if browser { 2 } else { 1 });
+        }
+    }
+}
+
+#[test]
 fn home_progress_draws_grouping_rows_only_in_the_browser() {
     use crate::look;
     const PALE_ROWS: usize = 3;
@@ -3100,8 +3153,7 @@ fn dashboard_lists_work_below_tiles_without_an_extra_chart() {
         .chain(INDEPENDENT_TITLES.into_iter().rev())
         .chain([b"Settings saving".as_slice()]);
     assert!(links.eq(expected), "newest first, keeping one row per piece");
-    for style in [look::WORK_INTRO, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_DAY_CHART, look::HOME_PROGRESS]
-    {
+    for style in [look::WORK_INTRO, look::WORK_HEADLINE, look::WORK_LANDING, look::HOME_PROGRESS] {
         assert!(main_nodes(tree).iter().all(|node| !node.styles.as_slice().contains(&style)));
     }
     assert_eq!(

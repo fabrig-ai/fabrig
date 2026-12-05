@@ -1083,7 +1083,6 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     assert_eq!(home_bars[22].done, 1, "the older goal piece");
     assert_eq!(home_bars[23].done, u64::from(INDEPENDENT));
     assert_eq!(home_bars[23].total, u64::from(INDEPENDENT));
-    assert_eq!(landing_bars(home_view.tree(), look::WORK_DAY_HOUR), []);
     let root = story.probes[CLIENT.0].root.person();
     let changes = root.pages().changes().expect("Dashboard watches changes");
     let State::Shown(panel) = changes.state() else { panic!("the engine's document decoded: {changes:?}") };

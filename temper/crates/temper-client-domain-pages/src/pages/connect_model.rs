@@ -86,7 +86,6 @@ pub const fn open(address: &Address) -> bool {
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -168,7 +167,6 @@ pub fn address(current: &Address, way: Option<ModelWay>) -> Address {
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -206,7 +204,6 @@ pub fn way(pages: &Pages, client: &Client) -> Option<Way> {
         | Address::Role { .. }
         | Address::Rule { .. }
         | Address::Repositories { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

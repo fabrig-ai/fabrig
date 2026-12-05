@@ -9,26 +9,25 @@ First:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] Work
-  [10] How work runs
-  [11] New change
-  [12] Deployment (current)
+  [9] How work runs
+  [10] New change
+  [11] Deployment (current)
   * Pat
 Deployment
 The models your accounts can run, by what pays for them. Each model can be left off the picker; a task keeps the model it has.
 Deployment:
-  [13] Accounts
-  [14] Forges
-  [15] Models (current)
-  [16] Workers
-  [17] Members
-  [18] Limits
+  [12] Accounts
+  [13] Forges
+  [14] Models (current)
+  [15] Workers
+  [16] Members
+  [17] Limits
 ## Claude
 These come with temper.
 Opus 5.5 claude-opus-5-5 · high · the default On
 Sonnet 5.5 claude-sonnet-5-5 · high Off
 ## OpenAI
 Your ChatGPT plan. Read from OpenAI just now.
-[19] Read again
+[18] Read again
 GPT-6.1 Sol gpt-6.1-sol · high · new On
 To change a default or a role’s models, ask temper.

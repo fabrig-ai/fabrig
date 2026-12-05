@@ -31,13 +31,12 @@ const ORDINARY: Parts = Parts {
     needs_you: true,
     count: 0,
     cut: false,
-    work: true,
     team: false,
     ask: false,
     how: true,
     new: New::Change,
 };
-const ORDINARY_TABS: Tabs = Tabs { needs: true, count: 0, cut: false, work: true, ask: false, deployment: false };
+const ORDINARY_TABS: Tabs = Tabs { needs: true, count: 0, cut: false, ask: false, deployment: false };
 
 #[test]
 fn parts_follow_each_rails_rule_and_to_begin_cut() {
@@ -82,8 +81,8 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
         (
             "to begin",
             Facts { beginning: true, ..BASE },
-            Parts { needs_you: false, work: false, how: true, new: New::Chat, ..ORDINARY },
-            Tabs { needs: false, work: false, deployment: true, ..ORDINARY_TABS },
+            Parts { needs_you: false, how: true, new: New::Chat, ..ORDINARY },
+            Tabs { needs: false, deployment: true, ..ORDINARY_TABS },
         ),
         (
             "to begin with every fact",
@@ -101,13 +100,12 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 needs_you: false,
                 count: NEEDS,
                 cut: true,
-                work: false,
                 team: false,
                 ask: true,
                 how: true,
                 new: New::Chat,
             },
-            Tabs { needs: false, count: NEEDS, cut: true, work: false, ask: true, deployment: true },
+            Tabs { needs: false, count: NEEDS, cut: true, ask: true, deployment: true },
         ),
     ] {
         let parts = rail::parts(&facts);

@@ -40,7 +40,6 @@ pub enum Address {
     Ask { project: u32 },
     Tell { project: u32 },
     Adopt { project: u32 },
-    Work { project: u32, filter: WorkFilter },
     Members,
     Remembered,
     Told,
@@ -58,7 +57,6 @@ impl Address {
     pub const fn project(&self) -> Option<u32> {
         match self {
             Self::Home { project }
-            | Self::Work { project, .. }
             | Self::Tasks { project, .. }
             | Self::Goals { project, .. }
             | Self::Waits { project, .. }
@@ -207,11 +205,6 @@ pub enum GoalsFilter {
     Live,
     Ended,
 }
-/// Work's own filters; Goals and Changes have their own addresses (temper/docs/design/client/web/addresses.md, 1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkFilter {
-    All,
-}
 /// A project's live waits (temper/docs/design/client/pages/waits.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WaitsFilter {
@@ -300,7 +293,6 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         Address::Task { task } => concat(&[b"/tasks/", Decimal::of(*task).as_bytes()]),
         Address::Talk { task, .. } => concat(&[b"/", name, b"/talk/", Decimal::of(*task).as_bytes()]),
         Address::Home { .. } => concat(&[b"/", name]),
-        Address::Work { .. } => concat(&[b"/", name, b"/work"]),
         Address::Tasks { task, view, raw, .. } => tasks::print(name, *task, view, *raw),
         Address::Goals { filter, .. } => {
             let query = match filter {

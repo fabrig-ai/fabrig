@@ -16,7 +16,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
-    Address, ChatsFilter, Domain, WorkFilter,
+    Address, ChatsFilter, Domain,
     forge::{
         self,
         forges::{Connection, Kind, Mode, Start},
@@ -89,7 +89,6 @@ pub fn main(
                     b,
                     flight.as_ref(),
                     landed.as_ref(),
-                    None,
                 );
             }
         }
@@ -479,8 +478,6 @@ fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts
     }
     b.text(Run::Plain, &w.say(Word::HomeLanding, &[]));
     super::changes::landing_parts(b, &super::changes::home_landing_line(&landing, w, times), w);
-    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-    go(b, bindings, &w.say(Word::RailWork, &[]), Address::Work { project, filter: WorkFilter::All }, None);
     b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
     go(b, bindings, &w.say(Word::Changes, &[]), Address::Changes { project }, None);
     b.close();
