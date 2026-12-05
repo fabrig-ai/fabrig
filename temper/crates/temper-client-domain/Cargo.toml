@@ -23,6 +23,7 @@ jig-domain-contract.workspace = true
 jig-test-profile.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-translate.workspace = true
+temper-engine-service-vocabulary.workspace = true
 temper-engine-smith.workspace = true
 temper-limits-fixtures.workspace = true
 temper-fixtures.workspace = true

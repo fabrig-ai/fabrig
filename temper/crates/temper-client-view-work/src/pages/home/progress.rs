@@ -3,20 +3,22 @@ use super::{
     Address, Bindings, Facts, Shell, TimeForm, Times, Word, Words, WorkFilter, empty_shape, go, join_names, look,
     open_section_head, text,
 };
-use crate::pages::work;
 use alloc::boxed::Box;
+use jig_client::contract as c;
 use skein_lib::List;
 use skein_ui::{Builder, Fraction, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
     pages::{
+        attention::Attention,
         goals,
         home::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress},
+        milestones,
         work::Item,
     },
 };
 
-use temper_client_protocol_wire::v1::GoalClosing;
+use temper_client_protocol_wire::v1::{self as wire, GoalClosing};
 
 const PALE_ROWS: u32 = PROGRESS_ROWS - 1;
 
@@ -139,17 +141,54 @@ fn piece_headline(w: &Words, root: &Domain, row: &ProgressPiece) -> Option<Box<[
             let page = root.pages().goals()?;
             let held = page.live(root.client())?;
             let line = goals::goal(held.as_slice(), &[], task)?;
-            Some(work::goal_headline(root, w, line))
+            Some(goal_headline(root, w, line))
         }
         Item::Milestone(task) => {
             let reads = root.pages().milestones()?;
             let milestone = reads.milestone(task)?;
             let line = goals::goal(reads.lines(), &[], task)?;
             let names = crate::pages::goals::Names::of(root);
-            Some(work::milestone::quote(root, w, line, milestone, row.attention.as_ref(), &names))
+            Some(milestone_headline(root, w, line, milestone, row.attention.as_ref(), &names))
         }
         Item::Change(_) | Item::Chat(_) => None,
     }
+}
+
+fn goal_headline(root: &Domain, words: &Words, line: &c::TaskLine) -> Box<[u8]> {
+    let Some(page) = root.pages().goals() else { return Box::default() };
+    let task = line.chip.task;
+    let report = page.report(task);
+    let state = goals::state(&line.chip, page.needs_person(task), report.is_some(), line.delegates_total);
+    let names = crate::pages::goals::Names::of(root);
+    crate::pages::goals::headline(words, line, state, report, &names)
+}
+
+pub(crate) fn milestone_headline(
+    root: &Domain,
+    words: &Words,
+    line: &c::TaskLine,
+    milestone: &milestones::Milestone,
+    attention: Option<&Attention>,
+    names: &crate::pages::goals::Names<'_>,
+) -> Box<[u8]> {
+    let Some(totals) = &milestone.totals else { return Box::default() };
+    let needs = match root.pages().goals() {
+        Some(goals) => goals.needs_person(line.chip.task),
+        None => false,
+    };
+    let mut headline = milestones::headline(line, milestone.goals.as_slice(), Some(totals), needs);
+    if let Some(Attention::Part(wire::Attention::Reds(_))) = attention {
+        headline.reds = 0;
+    }
+    let report = match headline.case {
+        milestones::HeadlineCase::Running { goal, .. } => milestone.headline(goal),
+        milestones::HeadlineCase::Count(_)
+        | milestones::HeadlineCase::Complete(_)
+        | milestones::HeadlineCase::Open(_)
+        | milestones::HeadlineCase::Closed(_)
+        | milestones::HeadlineCase::Ended { .. } => None,
+    };
+    crate::pages::milestones::work_headline(words, headline, milestone.goals.as_slice(), report, names)
 }
 
 fn piece(b: &mut Builder, w: &Words, root: &Domain, row: &ProgressPiece) {

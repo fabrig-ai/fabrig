@@ -68,7 +68,7 @@ fn card(item: Item, changes: &[u64]) -> Card {
     for task in changes {
         rows.push(work::Row { task: *task, signed: None }).unwrap();
     }
-    Card { item, changes: rows, goals: List::uncapped(), attention: None }
+    Card { item, changes: rows, goals: List::uncapped(), attention: None, reds_owed: 0 }
 }
 
 struct Expected {
@@ -447,7 +447,10 @@ fn whole_project() -> Case {
 use crate::{Address, Domain, Event, Place, Request, WorkFilter, tests::fixtures as f};
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Queue, Token};
-use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_protocol_wire::{
+    self as wire,
+    v1::{self as w, Record},
+};
 
 const GOALS_LABEL: u32 = 8;
 const MILESTONES_LABEL: u32 = 9;
@@ -455,6 +458,7 @@ const MILESTONES_LABEL: u32 = 9;
 struct Fixture {
     root: Domain,
     out: Queue<Request>,
+    me: Token,
     goals: Token,
     chats: Token,
     changes: Token,
@@ -524,6 +528,7 @@ impl Fixture {
         Self {
             root,
             out,
+            me: watch,
             goals: goals.unwrap(),
             chats: chats.unwrap(),
             changes: changes.unwrap(),
@@ -620,6 +625,7 @@ impl Fixture {
             catching_up: None,
             landed_default: List::with_capacity(0),
             landed_default_more: 0,
+            landed_signoffs: None,
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
@@ -759,7 +765,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
     }
 }
 #[test]
-fn main_landings_group_goals_but_keep_chat_and_unread_changes_and_count_goal_branches() {
+fn brief_history_groups_goals_but_keeps_chat_and_unread_changes() {
     let mut facts = Facts { known: answered(), ..Facts::default() };
     for (task, at, belongs) in [
         (22, NOW - 10_800, Belongs::Goal(7)),
@@ -836,7 +842,6 @@ fn main_landings_group_goals_but_keep_chat_and_unread_changes_and_count_goal_bra
             },
         ]
     );
-    assert_eq!(got.goal_branches, 2, "each goal-branch task once, only in the window");
     assert_eq!(got.filters.changes, 7, "default-branch history adds no filter rows");
 }
 
@@ -1079,4 +1084,383 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
         crate::pages::goals::groups(&[child], root.pages().milestones(), held).as_slice(),
         [crate::pages::goals::GroupRow::Milestone(100)]
     );
+}
+
+#[test]
+fn a_goal_uses_the_newer_landing_whole_and_ties_use_the_lower_task() {
+    use temper_client_protocol_wire::v1 as w;
+    use work::recent::{Clock, select};
+
+    const HOUR: u64 = 3_600_000_000_000;
+    const CURRENT: u64 = 48 * HOUR + HOUR / 2;
+    const NOW: u64 = CURRENT + HOUR / 2;
+    let clock = Clock::new(Wall::from_nanos(NOW), -210);
+    let mut rows = List::uncapped();
+    for (task, time, title, first_byte, goal) in [
+        (16, CURRENT, b"Other task".as_slice(), 0xab, false),
+        (17, CURRENT - HOUR, b"Older title", 0x11, true),
+        (19, CURRENT, b"Larger task", 0x22, true),
+        (18, CURRENT, b"Newer title", 0x33, true),
+        (20, NOW + 1, b"Future title", 0x44, true),
+    ] {
+        rows.push(w::ChangesLanded {
+            task,
+            at: time,
+            commit: [first_byte; 32],
+            default_branch: true,
+            title: b"Change title".as_slice().into(),
+            signed: List::with_capacity(0),
+            chat: None,
+            milestone: None,
+            goal: if goal { Some(w::ChangeFrom { task: 14, title: title.into() }) } else { None },
+        })
+        .unwrap();
+    }
+    let selected = select(&rows, &clock);
+    let [first, second] = selected.rows.as_slice() else { panic!("two pieces, newest first") };
+    assert_eq!(first.task, 16);
+    assert_eq!((second.task, second.at, second.commit), (18, CURRENT, [0x33; 32]));
+    assert_eq!(second.goal.as_ref().unwrap().title.as_ref(), b"Newer title");
+    assert_eq!(selected.hours[22..], [0, 2]);
+}
+
+const OTHER_PROJECT: u32 = f::PROJECT + 1;
+const OPEN_GOAL: u64 = 201;
+const OTHER_GOAL: u64 = 202;
+const OPEN_MILESTONE: u64 = 203;
+const NESTED_GOAL: u64 = 204;
+const LANDED_TASK: u64 = 211;
+const RUNNING_TASK: u64 = 212;
+const DONE_TASK: u64 = 213;
+const WAITING_TASK: u64 = 214;
+const CLOSED_TASK: u64 = 215;
+const CANCELLED_TASK: u64 = 216;
+const GRANDCHILD: u64 = 217;
+const OTHER_TASK: u64 = 218;
+const OLD_TASK: u64 = 219;
+const FINISHED: Wall = wall(61);
+const OBSERVED: Wall = wall(32);
+const REFRESH: u64 = 1;
+
+fn piece(task: u64, parent: Option<u64>) -> c::TaskLine {
+    let mut row = super::goals::line(task, wall(NOW));
+    let part = w::GoalPart {
+        report: None,
+        milestone: parent,
+        own_branch: true,
+        attention: None,
+        closing: w::GoalClosing::None,
+        reds_owed: 0,
+        live_tasks: Some(3),
+    };
+    row.delegates_total = 7; // Three live, two done, two failed.
+    row.delegates_done = 2;
+    row.parts = list(&[row_part(part.encode(&w::CEILINGS).unwrap())]);
+    row
+}
+
+fn row_part(bytes: Box<[u8]>) -> c::RowPart {
+    c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })
+}
+
+fn expansion() -> Fixture {
+    let mut f = Fixture::open(true);
+    f.lists();
+    f.panel();
+    let mut milestone = super::goals::line(OPEN_MILESTONE, wall(NOW));
+    let part = w::MilestonePart {
+        whole: None,
+        totals: w::MilestoneTotals {
+            task: OPEN_MILESTONE,
+            done: 2,
+            failed: 1,
+            closed: 1,
+            live: 5,
+            ended: None,
+            last_landing: None,
+            spent: 0,
+            reds: 0,
+        },
+        goals: List::uncapped(),
+        more: 9,
+        attention: None,
+        live_goals: None,
+        waiting_goals: Some(3),
+    };
+    milestone.parts = list(&[row_part(part.encode(&w::CEILINGS).unwrap())]);
+    f.live(f.milestones.unwrap(), &[milestone]);
+    f.live(f.goals, &[piece(OPEN_GOAL, None), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))]);
+    f.out = Queue::uncapped();
+    f
+}
+
+fn toggle(fixture: &mut Fixture, project: u32, task: u64) -> List<Down> {
+    let out = super::welcome::event(
+        &mut fixture.root,
+        Event::Act { action: crate::Action::Pages(crate::pages::Act::ToggleWorkRow { project, task }) },
+    );
+    wire_requests(&out)
+}
+
+fn wire_requests(out: &Queue<Request>) -> List<Down> {
+    let mut wire = List::uncapped();
+    for request in out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+            wire.push(down.clone()).unwrap();
+        }
+    }
+    wire
+}
+
+fn query(task: u64) -> c::TaskQuery {
+    c::TaskQuery {
+        project: Some(f::PROJECT),
+        requester: None,
+        root: None,
+        parent: Some(task),
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        order: c::QueryOrder::Number,
+        parts: list(&[temper_client_domain_forge::parts::asks(wire::CHANGE_PART)]),
+    }
+}
+
+fn ended_query(task: u64) -> Readable {
+    Readable::Jig(c::Read::Tasks {
+        query: c::TaskQuery { phase: Some(c::PhaseClass::Ended), order: c::QueryOrder::Ended, ..query(task) },
+        live: None,
+        ended: None,
+    })
+}
+
+fn open_goal(fixture: &mut Fixture, task: u64) -> (Token, Token) {
+    let wire = toggle(fixture, f::PROJECT, task);
+    let [Down::Open { watch, subject, holds: None }, Down::Read { read, what }] = wire.as_slice() else {
+        panic!("expected one delegate watch and ended read, got {wire:?}");
+    };
+    assert_eq!(
+        *subject,
+        Watchable::Jig(c::Subject::Tasks { query: query(task), window: work_limits().client.domain.rows })
+    );
+    assert_eq!(*what, ended_query(task));
+    (*watch, *read)
+}
+
+fn task(parent: u64, number: u64, state: work::GoalTaskState, clock_goal: Option<u64>) -> c::TaskLine {
+    use work::GoalTaskState as State;
+    let mut row = super::goals::line(number, FINISHED);
+    row.requester = c::Requester::Task(parent);
+    let words = row.chip.title.clone();
+    row.chip.phase = match state {
+        State::Landed | State::Done => c::Phase::Done,
+        State::Closed => c::Phase::Failed,
+        State::Running => c::Phase::Running,
+        State::Waiting => c::Phase::Waiting,
+    };
+    row.chip.details.phase = match state {
+        State::Landed | State::Done | State::Closed => c::ChipPhase::Ended,
+        State::Running => c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }),
+        State::Waiting => c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: false },
+    };
+    row.chip.details.details.ending = match state {
+        State::Landed => Some(c::ChipEnding::Done(c::ResultValue::Change {
+            kind: 1,
+            part: c::Part { connector: wire::FORGE, kind: c::PartKind::Result, key: c::PartKey::Number(number) },
+            words,
+        })),
+        State::Done => Some(c::ChipEnding::Done(c::ResultValue::Words(words))),
+        State::Closed => Some(c::ChipEnding::Failed(words)),
+        State::Running | State::Waiting => None,
+    };
+    if row.chip.details.details.ending.is_some() {
+        row.ended_at = Some(FINISHED);
+        row.chip.details.details.ended_at = row.ended_at;
+    }
+    let change = w::ChangePart {
+        attention: None,
+        goal_branch_landing: match clock_goal {
+            Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
+            None => None,
+        },
+    };
+    row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
+    row
+}
+
+fn cancelled(parent: u64) -> c::TaskLine {
+    let mut row = task(parent, CANCELLED_TASK, work::GoalTaskState::Closed, None);
+    row.chip.phase = c::Phase::Cancelled;
+    row.chip.details.details.ending = Some(c::ChipEnding::Cancelled {
+        reason: row.chip.title.clone(),
+        result: None,
+        by: c::Requester::Task(parent),
+        at: FINISHED,
+    });
+    row
+}
+
+fn delegate_page(ended_mark: u64, rows: &[c::TaskLine]) -> c::ReadValue {
+    c::ReadValue::Tasks(Box::new(c::TaskPage {
+        ended_mark,
+        live: List::uncapped(),
+        live_after: None,
+        ended: c::EndedGroup::Rows { rows: list(rows), after: None, cut: false },
+    }))
+}
+
+fn shown_tasks(fixture: &Fixture, task: u64) -> List<(u64, work::GoalTaskState, Option<Wall>)> {
+    let tasks = fixture.root.pages().work_goal_tasks(task).expect("goal open");
+    let rows = tasks.rows(fixture.root.client());
+    let mut summary = List::with_capacity(rows.len());
+    for row in &rows {
+        summary.push((row.task, row.state, row.landed_at)).unwrap();
+    }
+    summary
+}
+
+#[test]
+fn work_delegates_open_independently_and_merge_by_number() {
+    use work::GoalTaskState::{Closed, Done, Landed, Running, Waiting};
+    let mut f = expansion();
+    assert_eq!(toggle(&mut f, f::PROJECT, OPEN_MILESTONE).as_slice(), &[]);
+    assert!(f.root.pages().work_row_open(OPEN_MILESTONE));
+    assert!(f.root.pages().work_goal_tasks(OPEN_MILESTONE).is_none());
+    for (project, task) in [(f::PROJECT, NESTED_GOAL), (f::PROJECT, OTHER_TASK), (OTHER_PROJECT, OPEN_GOAL)] {
+        assert_eq!(toggle(&mut f, project, task).as_slice(), &[]);
+        assert!(!f.root.pages().work_row_open(task));
+    }
+    let (a, a_read) = open_goal(&mut f, OPEN_GOAL);
+    let (b, b_read) = open_goal(&mut f, OTHER_GOAL);
+    f.answer(b_read, delegate_page(0, &[task(OTHER_GOAL, OTHER_TASK, Landed, Some(OPEN_GOAL))]));
+    f.live(b, &[]);
+    let mut old = task(OPEN_GOAL, OLD_TASK, Landed, None);
+    old.parts = list(&[row_part(Box::new([0]))]); // Previous ChangePart, with no attention and no clock.
+    let ended = [
+        task(OPEN_GOAL, CLOSED_TASK, Closed, None),
+        task(OPEN_GOAL, RUNNING_TASK, Done, None),
+        cancelled(OPEN_GOAL),
+        task(OPEN_GOAL, LANDED_TASK, Landed, Some(OPEN_GOAL)),
+        old,
+        task(OPEN_GOAL, DONE_TASK, Done, None),
+    ];
+    f.answer(a_read, delegate_page(0, &ended));
+    let live = [
+        task(OPEN_GOAL, WAITING_TASK, Waiting, None),
+        task(RUNNING_TASK, GRANDCHILD, Running, None),
+        task(OPEN_GOAL, RUNNING_TASK, Running, None),
+    ];
+    f.live(a, &live);
+    let expected = [
+        (LANDED_TASK, Landed, Some(OBSERVED)),
+        (RUNNING_TASK, Running, None),
+        (DONE_TASK, Done, None),
+        (WAITING_TASK, Waiting, None),
+        (CLOSED_TASK, Closed, None),
+        (OLD_TASK, Landed, None),
+    ];
+    assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
+    assert_eq!(shown_tasks(&f, OTHER_GOAL).as_slice(), &[(OTHER_TASK, Landed, None)]);
+    f.out = Queue::uncapped();
+    let mut parent = piece(OPEN_GOAL, None);
+    for changed in [wall(NOW), wall(NOW + 1)] {
+        parent.last_activity = changed;
+        f.live(f.goals, &[parent.clone(), piece(OTHER_GOAL, None), piece(NESTED_GOAL, Some(OPEN_MILESTONE))]);
+        assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
+        assert!(f.root.pages().work_row_open(OTHER_GOAL));
+    }
+    assert_eq!(wire_requests(&f.out).as_slice(), &[]);
+    f.up(Up::Watched {
+        watch: a,
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: REFRESH,
+            rows: list(&live),
+            more: false,
+        }))),
+    });
+    let refresh = wire_requests(&f.out);
+    let [Down::Read { read, what }] = refresh.as_slice() else {
+        panic!("expected just the ended refresh: {refresh:?}")
+    };
+    assert_eq!(*what, ended_query(OPEN_GOAL));
+    assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected, "the former ended page stays while refreshing");
+    f.answer(*read, delegate_page(REFRESH, &ended));
+    assert_eq!(toggle(&mut f, f::PROJECT, OPEN_GOAL).as_slice(), &[Down::Close { watch: a }]);
+    assert!(!f.root.pages().work_row_open(OPEN_GOAL));
+    assert_eq!(shown_tasks(&f, OTHER_GOAL).as_slice(), &[(OTHER_TASK, Landed, None)]);
+}
+
+#[test]
+fn work_removal_fences_the_old_delegate_answers() {
+    use work::GoalTaskState::Done;
+    let mut f = expansion();
+    let (old_watch, old_read) = open_goal(&mut f, OPEN_GOAL);
+    f.live(old_watch, &[]);
+    f.live(f.goals, &[piece(OTHER_GOAL, None)]);
+    assert_eq!(wire_requests(&f.out).as_slice(), &[Down::Close { watch: old_watch }]);
+    assert!(!f.root.pages().work_row_open(OPEN_GOAL));
+    f.live(f.goals, &[piece(OPEN_GOAL, None)]);
+    let (watch, read) = open_goal(&mut f, OPEN_GOAL);
+    assert_ne!(watch, old_watch);
+    assert_ne!(read, old_read);
+    let row = task(OPEN_GOAL, DONE_TASK, Done, None);
+    f.live(old_watch, core::slice::from_ref(&row));
+    f.answer(old_read, delegate_page(0, core::slice::from_ref(&row)));
+    assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &[]);
+    f.answer(read, delegate_page(0, &[row]));
+    assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &[(DONE_TASK, Done, None)]);
+}
+
+#[test]
+fn work_expansion_ends_at_address_and_identity_boundaries() {
+    enum Boundary {
+        Leave,
+        Project,
+        Identity,
+    }
+    for boundary in [Boundary::Leave, Boundary::Project, Boundary::Identity] {
+        let mut f = expansion();
+        toggle(&mut f, f::PROJECT, OPEN_MILESTONE);
+        let (watch, _) = open_goal(&mut f, OPEN_GOAL);
+        f.live(watch, &[]);
+        let out = match boundary {
+            Boundary::Leave => super::welcome::event(
+                &mut f.root,
+                Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) },
+            ),
+            Boundary::Project => super::welcome::event(
+                &mut f.root,
+                Event::Went {
+                    place: Place::Address(Address::Work { project: OTHER_PROJECT, filter: WorkFilter::All }),
+                },
+            ),
+            Boundary::Identity => {
+                let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
+                me.party.number += 1;
+                super::welcome::deliver(&mut f.root, f.me, c::Delivery::Me(Box::new(me)))
+            }
+        };
+        assert!(wire_requests(&out).as_slice().contains(&Down::Close { watch }));
+        assert!(!f.root.pages().work_row_open(OPEN_MILESTONE));
+        assert!(!f.root.pages().work_row_open(OPEN_GOAL));
+    }
+}
+
+#[test]
+fn folded_work_uses_whole_direct_progress_without_reads() {
+    let mut f = expansion();
+    assert_eq!(
+        work::progress(&f.root, Item::Goal(OPEN_GOAL)),
+        Some(work::Progress { total: 7, done: 2, live: 3, waiting: 0 })
+    );
+    assert_eq!(
+        work::progress(&f.root, Item::Milestone(OPEN_MILESTONE)),
+        Some(work::Progress { total: 9, done: 2, live: 2, waiting: 3 })
+    );
+    let old = super::goals::with_part(OPEN_GOAL, temper_fixtures::client_documents::goal_part(None, None));
+    f.live(f.goals, &[old]);
+    assert_eq!(work::progress(&f.root, Item::Goal(OPEN_GOAL)), None);
+    assert_eq!(wire_requests(&f.out).as_slice(), &[]);
 }

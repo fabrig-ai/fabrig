@@ -84,6 +84,7 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     for state in [
         State::Disabled,
         State::Expanded,
+        State::Collapsed,
         State::Busy,
         State::Current,
         State::Invalid,
@@ -97,7 +98,7 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
         State::Options,
     ] {
         if a.states.as_slice().contains(&state) {
-            state_attribute(&mut e, a.role, state);
+            state_attribute(&mut e, a.role, a.bound, state);
         }
     }
     let classes: Vec<_> = a
@@ -341,7 +342,7 @@ fn base(role: Role, id: u32) -> Element {
     e
 }
 
-fn state_attribute(e: &mut Element, role: Role, state: State) {
+fn state_attribute(e: &mut Element, role: Role, bound: bool, state: State) {
     match state {
         State::Disabled => e.set(
             if role.has_native_disabled() { "disabled" } else { "aria-disabled" },
@@ -352,6 +353,7 @@ fn state_attribute(e: &mut Element, role: Role, state: State) {
         State::FoldsAway => e.set("data-folds-away", ""),
         State::ToLogEnd => e.set("data-to-log-end", ""),
         State::Expanded => e.set("aria-expanded", "true"),
+        State::Collapsed if role == Role::Button && bound => e.set("aria-expanded", "false"),
         State::Busy => e.set("aria-busy", "true"),
         State::Current => e.set("aria-current", if role == Role::Link { "page" } else { "true" }),
         State::Invalid => e.set("aria-invalid", "true"),
@@ -369,7 +371,12 @@ fn state_attribute(e: &mut Element, role: Role, state: State) {
             },
             if role.is_selectable() { "" } else { "true" },
         ),
-        State::ShownFolded | State::Completed | State::Continues | State::Options | State::InlineActs => {}
+        State::Collapsed
+        | State::ShownFolded
+        | State::Completed
+        | State::Continues
+        | State::Options
+        | State::InlineActs => {}
         State::Required => {
             let native = role.has_native_required();
             e.set(if native { "required" } else { "aria-required" }, if native { "" } else { "true" });

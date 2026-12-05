@@ -304,6 +304,8 @@ pub enum State {
     Disabled,
     /// The node is expanded.
     Expanded,
+    /// A bound button's content is folded. Mutually exclusive with `Expanded`.
+    Collapsed,
     /// The node is busy.
     Busy,
     /// The node is current.

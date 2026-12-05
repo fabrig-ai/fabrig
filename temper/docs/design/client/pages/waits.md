@@ -17,9 +17,9 @@ milestone's goal rows say too (`milestone.md`, 3). Written from
   `mine=1`; `due=SECONDS`, from 1 to 2,592,000, 30 days; any of them
   together (`../web/addresses.md`, 1). A query that doesn't parse is
   the address's as any page's is.
-- **Reached from Work:** Work's filters hold "Waits", a link to it
-  (`work.md`, 1, *Its filters*). Work makes no read of waits, so the
-  link has no count and is drawn always.
+- **Reached from the other lists:** the Goals and Changes navigation
+  holds "Waits", a link with no count (`work.md`, 1, *Its filters*).
+  Work itself makes no read of waits.
 - **Its read:** the `waits` read of the project, its filter the
   address's, `mine` sending the signed-in party's number as its
   `party` and `due` its seconds as nanoseconds. It reads the first page

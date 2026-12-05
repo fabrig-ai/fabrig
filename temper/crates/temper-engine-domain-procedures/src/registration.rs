@@ -331,6 +331,7 @@ pub fn start(
                 source_head: None,
                 prepared_base: None,
                 goal_base_released: false,
+                goal_branch_landing: None,
                 task_release: None,
                 job: None,
                 signed: Box::new([]),

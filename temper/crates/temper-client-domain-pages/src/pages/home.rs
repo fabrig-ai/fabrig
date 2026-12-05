@@ -6,7 +6,12 @@ pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
-use super::{Request, launchpad::Brief, welcome};
+use super::{
+    Request,
+    launchpad::Brief,
+    welcome,
+    work::recent::{self, Input},
+};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -569,6 +574,7 @@ pub struct Facts {
     pub status: Status,
     pub decided: Option<super::decided::Shown>,
     pub latest: LatestEvents,
+    pub landed: Option<dashboard::Landed>,
 }
 /// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
@@ -778,6 +784,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         status: Status::Unknown,
         decided: None,
         latest: LatestEvents::empty(),
+        landed: None,
     };
     if !facts.to_begin()
         && let Some(home) = home
@@ -791,7 +798,21 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             facts.refreshing_from = home.refreshing_from;
         }
         facts.decided = root.pages().decided(Some(project), wall);
-        facts.latest = latest::facts(root, project, wall);
+        let clock = recent::Clock::new(wall, root.zone_minutes());
+        let empty = List::with_capacity(0);
+        let (rows, refused) = match recent::input(root, project) {
+            Input::Ready(rows) => (Some(rows.unwrap_or(&empty)), None),
+            Input::Pending => (None, None),
+            Input::Refused(refused) => (None, Some(refused)),
+        };
+        let selected = if let Some(rows) = rows { Some(recent::select(rows, &clock)) } else { None };
+        let titles = if let Some(rows) = &selected {
+            facts.landed = Some(dashboard::landed(rows, &clock, &facts.status));
+            rows.rows.as_slice()
+        } else {
+            &[]
+        };
+        facts.latest = latest::facts(root, project, wall, titles, refused);
     }
     facts
 }

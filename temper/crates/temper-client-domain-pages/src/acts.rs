@@ -239,6 +239,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::AddDraft
         | Act::Mode { .. }
         | Act::ShowSection { .. }
+        | Act::ToggleWorkRow { .. }
         | Act::Go { .. } => {
             unreachable!("only deciding acts routed here")
         }

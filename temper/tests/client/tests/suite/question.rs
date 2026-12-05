@@ -228,7 +228,6 @@ fn question_card_links_to_chat_whose_wait_is_for_you() {
 fn a_passed_up_plan_counts_once_in_needs_and_work() {
     const PLAN: &[u8] = b"Plan: add CSV export to widget. May I proceed?";
     const PARTY_WAIT: Duration = Duration::from_secs(4);
-    const WHY: &[u8] = b"Waits on you: one question.";
     let mut world = f::world(f::SEED);
     let chat = f::agreed_question_with_wait(world.front(), PLAN, PARTY_WAIT);
     let question = Question::read(&mut world, chat);
@@ -271,7 +270,7 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
             see(Find::text(PLAN)),
             Step::Go { address: Address::Work { project, filter: temper_client_domain::WorkFilter::All } },
             see(Find::text(b"In flight")),
-            see(Find::text(WHY)),
+            see(Find::text(b"needs you")),
         ],
     );
 }

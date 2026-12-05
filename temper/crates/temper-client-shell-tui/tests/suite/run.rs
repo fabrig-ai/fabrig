@@ -1108,9 +1108,29 @@ impl CommittedChat {
         let record = if let w::Watch::Changes(changes) = &watch.watch
             && changes.project == self.task.project
         {
+            let chat = w::ChangeFrom { task: LANDING_CHAT, title: b"Update README".as_slice().into() };
+            // A second change from the same chat is still queued, so Work has an in-flight chat line.
+            let queues = skein_lib::List::from_boxed(Box::new([w::ChangesQueue {
+                repository: b"Widget".as_slice().into(),
+                branch: b"main".as_slice().into(),
+                red: false,
+                changes: skein_lib::List::from_boxed(Box::new([w::ChangesQueued {
+                    task: 9,
+                    title: b"Fix README spacing".as_slice().into(),
+                    ready_since: 22,
+                    checks_since: None,
+                    goal: None,
+                    chat: Some(chat.clone()),
+                    milestone: None,
+                }])),
+                way: w::Way::Queue,
+                in_flight: None,
+                waiting: 1,
+                home: true,
+            }]));
             let landed = skein_lib::List::from_boxed(Box::new([w::ChangesLanded {
                 goal: None,
-                chat: Some(w::ChangeFrom { task: LANDING_CHAT, title: b"Update README".as_slice().into() }),
+                chat: Some(chat),
                 milestone: None,
                 signed: skein_lib::List::with_capacity(0),
                 commit: [0xab; 32],
@@ -1123,10 +1143,11 @@ impl CommittedChat {
                 project: self.task.project,
                 landing: b"main".as_slice().into(),
                 catching_up: None,
-                queues: skein_lib::List::with_capacity(0),
+                queues,
                 more: 0,
                 landed_default: landed.clone(),
                 landed_default_more: 0,
+                landed_signoffs: None,
                 landed,
                 landed_more: 0,
                 attending: skein_lib::List::with_capacity(0),
@@ -1243,9 +1264,9 @@ fn committed_turn(reply: &[u8]) -> Box<[u8]> {
 #[test]
 fn a_committed_landing_reply_is_visible_in_its_chat() {
     let mut reading = Reading::new(CommittedChat::landing(LANDING_REPLY.as_bytes()));
-    for label in ["Work", "Chats · 1", &format!("T{LANDING_CHAT}")] {
-        reading.select(label);
-    }
+    reading.select("Work");
+    reading.until(|page| page.contains("Landed, last 24 h · 1") && page.contains("abababa"));
+    reading.select("Update README");
     reading.until(|page| page.contains(LANDING_REPLY));
     assert!(reading.frame().contains("Update README"), "the reply is in its own chat");
     reading.close();
@@ -1377,10 +1398,8 @@ impl Reading {
 }
 
 fn control<'a>(frame: &'a str, label: &str) -> Option<&'a str> {
-    frame.lines().find_map(|line| {
-        let line = line.trim_start();
-        let line = line.strip_prefix("- ").unwrap_or(line).strip_prefix('[')?;
-        let (number, text) = line.split_once("] ")?;
+    frame.lines().flat_map(|line| line.split('[').skip(1)).find_map(|control| {
+        let (number, text) = control.split_once("] ")?;
         let matches = text == label
             || text.strip_prefix(label).is_some_and(|rest| rest.starts_with(" (") || rest.starts_with(" · "));
         (matches && !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())).then_some(number)

@@ -59,7 +59,7 @@ The page part keeps the full mapping (web/elements.md); in brief:
 
 | State or property | Attribute |
 |---|---|
-| disabled, expanded, busy, current, invalid | `disabled` or `aria-disabled`; `aria-expanded`; `aria-busy`; `aria-current`; `aria-invalid` |
+| disabled, expanded, collapsed, busy, current, invalid | `disabled` or `aria-disabled`; `aria-expanded="true"`; `aria-expanded="false"`; `aria-busy`; `aria-current`; `aria-invalid` |
 | pressed, selected | `aria-pressed`, a check's `checked`; `aria-selected`, a choice's `checked`, an option's `selected` |
 | required, submits on enter | `required` or `aria-required`; `enterkeyhint="send"` |
 | completed | the page part's word, last in the item, hidden from sight and read (web/elements.md) |
