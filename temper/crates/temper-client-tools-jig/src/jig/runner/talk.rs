@@ -1,4 +1,4 @@
-//! Bound a talk's committed reply by what its turns read (temper/docs/design/client/ctl/tools-acts.md, 1).
+//! Bound a talk's committed reply by what its turns read (client/ctl/tools-acts.md, 1).
 use crate::jig::{Limits, Printed, render};
 use alloc::boxed::Box;
 use jig_client::{contract as c, thread::Thread};
