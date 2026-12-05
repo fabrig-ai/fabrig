@@ -991,6 +991,150 @@ fn tasks_compact_runs_end_only_at_displayed_text() {
     }
 }
 
+const THINKING: &[u8] = b"Checking the count\nA second line.";
+const ONLY_THINKING: &[u8] = b"Recounting independently.";
+const INPUT_TO_COUNT: &[u8] = b"Count the items.";
+const COUNTED: &[u8] = b"I counted the items.";
+
+fn with_thinking(mut row: c::DecodedActivityLine, words: &[u8]) -> c::DecodedActivityLine {
+    // The usual fixture models the default decode. Add the display block after it.
+    let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().expect("archive").turn else {
+        panic!("decoded activity")
+    };
+    let assistant = turn.messages.get_mut(0).expect("assistant message");
+    let mut blocks = List::with_capacity(3);
+    blocks.push(c::Block::Thinking(run::text(words))).unwrap();
+    for block in &assistant.blocks {
+        blocks.push(block.clone()).unwrap();
+    }
+    assistant.blocks = blocks;
+    row
+}
+
+fn count_turns() -> [c::DecodedActivityLine; 6] {
+    let input = incoming(10, 7, c::Requester::Person(23), INPUT_TO_COUNT);
+    let mut counted = with_thinking(
+        activity(
+            20,
+            b"",
+            &[c::Block::Text(run::text(COUNTED)), run::call(1, b"report", b"{}", Some(b"Reported the count."))],
+        ),
+        b"**Checking the count**\nA second line.",
+    );
+    read_fences(&mut counted, Some(7), 7);
+    let opaque = activity(25, b"", &[c::Block::Opaque { dialect: run::text(b"opaque dialect"), size: 77 }]);
+    let check = activity(30, b"", &[run::call(1, b"check", b"{}", Some(b"Checked the count."))]);
+    let thinking = with_thinking(activity(40, b"", &[]), ONLY_THINKING);
+    let finish = activity(50, b"", &[run::call(1, b"finish", b"{}", Some(b"Finished the count."))]);
+    [finish, thinking, check, opaque, counted, input]
+}
+
+fn thinking_ids(tree: &Tree) -> List<NodeId> {
+    let mut ids = List::with_capacity(2);
+    for (at, node) in tree.nodes().iter().enumerate() {
+        if node.styles.as_slice().contains(&crate::look::TASKS_TURN_THINKING) {
+            assert_eq!(node.role, Role::Disclosure);
+            assert!(!node.states.as_slice().contains(&State::Expanded));
+            assert_eq!(node.size, 2);
+            let child = &tree.nodes()[at.checked_add(1).expect("one child")];
+            assert_eq!(child.role, Role::Text);
+            assert!(child.states.as_slice().contains(&State::ShownFolded));
+            let expected = if ids.is_empty() { THINKING } else { ONLY_THINKING };
+            assert_eq!(f::node_text(tree, at).as_ref(), expected);
+            ids.push(node.id).expect("one disclosure per thinking turn");
+        }
+    }
+    assert_eq!(ids.len(), 2, "one independently expandable disclosure per thinking turn");
+    ids
+}
+
+fn check_count_transcript(tree: &Tree, raw: bool) {
+    said_in_order(
+        tree,
+        &[
+            INPUT_TO_COUNT,
+            THINKING,
+            COUNTED,
+            b"Reported the count.",
+            b"Checked the count.",
+            b"00:00:40",
+            ONLY_THINKING,
+            b"Finished the count.",
+            b"now",
+        ],
+    );
+    assert!(!contains(tree, b"**Checking the count**"));
+    assert!(!contains(tree, b"opaque dialect"));
+    let turns = turn_ids(tree);
+    if raw {
+        assert_eq!(turns.len(), 4, "thinking-only and mixed turns are whole, along with two call turns");
+        let mixed = f::node_text(tree, node_at(tree, turns.as_slice()[0]));
+        for words in [b"00:00:20".as_slice(), INPUT_TO_COUNT, THINKING, COUNTED, b"Reported the count."] {
+            assert!(skein_lib::bytes::find(&mixed, words).is_some());
+        }
+        assert_eq!(
+            f::node_text(tree, node_at(tree, turns.as_slice()[2])).as_ref(),
+            b"00:00:40Recounting independently."
+        );
+        assert!(!has_style(tree, crate::look::WORK_RUN));
+    } else {
+        let runs = named_ids(tree, Role::Disclosure, crate::look::WORK_RUN);
+        assert_eq!(runs.len(), 2, "only the displayed thinking between calls splits the run");
+        let first = f::node_text(tree, node_at(tree, runs.as_slice()[0].1));
+        assert!(skein_lib::bytes::find(&first, b"Reported the count.").is_some());
+        assert!(skein_lib::bytes::find(&first, b"Checked the count.").is_some());
+        compact_run(tree, b"finish", Some(b"10 s"), &[(b"finish: Finished the count.", false)]);
+    }
+}
+
+fn check_thinking_print(print: &[u8]) {
+    use skein_lib::bytes::{count, find};
+    let start = find(print, b"Checking the count").expect("first thinking line");
+    let rest = print.get(start..).unwrap();
+    let (first, later) = rest.split_at_checked(find(rest, b"\n").expect("end of first line")).unwrap();
+    assert_eq!(first, b"Checking the count");
+    assert!(later.trim_ascii_start().starts_with(b"A second line.\n"));
+    assert_eq!(count(print, b"Recounting independently.", 2), 1);
+    assert!(find(print, b"**Checking the count**").is_none());
+}
+
+#[test]
+fn tasks_draws_thinking_in_order_in_both_modes_and_keeps_disclosures_on_refresh() {
+    for raw in [false, true] {
+        let mut w = World::new();
+        let out = w.go(Address::Tasks { project: f::PROJECT, task: Some(19), view: address::TasksView::all(), raw });
+        let watch = detail_watch(&out);
+        let mut task = document(false);
+        task.activity = 50;
+        let expect = c::Read::Activity { task: 19, before: None, thinking: true };
+        let read = take_read(&w.deliver(watch, c::Delivery::Task(Box::new(task.clone()))), &expect);
+        let rows = count_turns();
+        w.answer(read, page(&rows, None));
+        let mut browser = f::view_of(f::browser_words());
+        let tree = w.shown(&mut browser);
+        check_count_transcript(tree, raw);
+        let ids = thinking_ids(tree);
+
+        let mut terminal = f::view();
+        assert_eq!(thinking_ids(w.shown(&mut terminal)).len(), 2, "the same disclosures in the line tree");
+        let print = terminal_text(&terminal);
+        check_thinking_print(&print);
+
+        task.activity = 60;
+        let read = take_read(&w.deliver(watch, c::Delivery::Task(Box::new(task))), &expect);
+        let newest = activity(60, b"", &[c::Block::Text(run::text(b"The count is unchanged."))]);
+        let mut refreshed = List::uncapped();
+        refreshed.push(newest).unwrap();
+        for row in rows {
+            refreshed.push(row).unwrap();
+        }
+        w.answer(read, page(refreshed.as_slice(), None));
+        let tree = w.shown(&mut browser);
+        assert_eq!(thinking_ids(tree), ids, "refresh leaves each native disclosure at its original node");
+        assert!(contains(tree, b"The count is unchanged."));
+    }
+}
+
 #[test]
 fn tasks_transcript_places_the_unchanged_brief_only_at_an_established_first_turn() {
     const BRIEF: &[u8] = b"Check the manifest.\nLeave a note about each dependency.";

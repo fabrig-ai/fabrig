@@ -20,6 +20,7 @@ struct Record {
 enum Shown {
     Calls(Vec<(Box<[u8]>, bool)>),
     Words,
+    Thinking { displayed: bool },
     Admission,
     Incoming { admission: usize },
 }
@@ -57,11 +58,28 @@ fn calls(at: usize, rng: &mut Rng) -> Record {
     Record { row: turn(at, &blocks, None), shown: Shown::Calls(expected) }
 }
 
-fn story(rng: &mut Rng) -> Vec<Record> {
+fn thinking(at: usize, displayed: bool) -> Record {
+    let mut row = turn(at, &[], None);
+    // With the projection absent the same activity is not a text barrier.
+    if displayed {
+        let c::TurnRead::Decoded(turn) = &mut row.decoded.as_mut().expect("fixture archive").turn else {
+            panic!("fixture turn")
+        };
+        let message = turn.messages.get_mut(0).expect("assistant head");
+        message.blocks.push(c::Block::Thinking(run::text(b"Checking my work"))).expect("summary fits");
+    }
+    Record { row, shown: Shown::Thinking { displayed } }
+}
+
+fn story(rng: &mut Rng, summaries: &mut Rng) -> Vec<Record> {
     let mut records = Vec::new();
     for cycle in 0..CYCLES {
-        for _ in 0..rng.between(2, 3) {
+        for call_turn in 0..rng.between(2, 3) {
             records.push(calls(records.len(), rng));
+            if call_turn == 0 && summaries.chance(750) {
+                let displayed = summaries.chance(500);
+                records.push(thinking(records.len(), displayed));
+            }
         }
         records.push(Record {
             row: turn(records.len(), &[c::Block::Text(run::text(b"Agent words"))], None),
@@ -96,7 +114,7 @@ fn story(rng: &mut Rng) -> Vec<Record> {
 }
 
 fn read_token(out: &Queue<Request>, before: Option<c::Cursor>) -> Token {
-    let wanted = Readable::Jig(c::Read::Activity { task: TASK, before });
+    let wanted = Readable::Jig(c::Read::Activity { task: TASK, before, thinking: true });
     out.iter()
         .find_map(|request| match down(request) {
             Some(Down::Read { read, what }) if *what == wanted => Some(*read),
@@ -115,6 +133,7 @@ fn check_runs(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
     let expected: Vec<Vec<_>> = records[first..]
         .split(|record| match record.shown {
             Shown::Words => true,
+            Shown::Thinking { displayed } => displayed,
             Shown::Incoming { admission } => admission >= first,
             Shown::Calls(_) | Shown::Admission => false,
         })
@@ -123,7 +142,7 @@ fn check_runs(tree: &Tree, seed: u64, first: usize, records: &[Record]) {
                 .iter()
                 .flat_map(|record| match &record.shown {
                     Shown::Calls(rows) => rows.as_slice(),
-                    Shown::Words | Shown::Admission | Shown::Incoming { .. } => &[],
+                    Shown::Words | Shown::Thinking { .. } | Shown::Admission | Shown::Incoming { .. } => &[],
                 })
                 .map(|(name, failed)| (Some(name.as_ref()), *failed))
                 .collect::<Vec<_>>()
@@ -151,7 +170,8 @@ fn sweep(seed: u64) {
     let mut w = World::new(seed);
     let mut length = Rng::new(seed ^ 0xb10c);
     let mut pages = Rng::new(seed ^ 0xea12);
-    let records = story(&mut length);
+    let mut summaries = Rng::new(seed ^ 0x7a11);
+    let records = story(&mut length, &mut summaries);
     let mut end = records.len();
     let out = w.go(&Address::Tasks { project: FIRST, task: Some(TASK), view: TasksView::all(), raw: false });
     let watch = out

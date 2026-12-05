@@ -10,8 +10,8 @@ use jig_client::{
     contract as c,
     thread::{Thread, window::End},
 };
-use skein_lib::{Map, Wall};
-use skein_ui::{Builder, Key, Role, Run, phrases::Hole};
+use skein_lib::{Map, Wall, Writer};
+use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 
 pub(super) fn draw(b: &mut Builder, view: &Census<'_>, task: &c::Task, thread: &Thread, raw: bool) {
     // The buffer grows only for calls in the already admitted activity window.
@@ -131,11 +131,19 @@ impl<'a> Compact<'a> {
             b.close();
         }
         let Some((_, turn)) = row.decoded_turn() else { return };
-        // Slot zero is reserved for input, which can arrive on an earlier page.
+        if let Some(words) = thinking(turn) {
+            self.flush(b, w);
+            open_entry(b, w, key(129, position, 0), at);
+            thinking_line(b, position, words);
+            b.close();
+            b.close();
+        }
+        // Input and thinking have their own slots; neither shifts the other anchors.
         let mut slot = 1_u64;
         for message in &turn.messages {
             for block in &message.blocks {
                 match block {
+                    c::Block::Thinking(_) => continue,
                     c::Block::Call(call) => {
                         self.end = Some(key(127, position, slot));
                         // Only the turn's first call can measure from the preceding activity.
@@ -149,7 +157,7 @@ impl<'a> Compact<'a> {
                         b.close();
                     }
                     // Call outcomes already belong to their call in this turn.
-                    c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
+                    c::Block::Text(_) | c::Block::Result { .. } | c::Block::Opaque { .. } => {}
                 }
                 slot = slot.checked_add(1).expect("blocks fit the turn");
             }
@@ -162,12 +170,19 @@ fn raw_entry(b: &mut Builder, view: &Census<'_>, task: &c::Task, row: &c::Decode
         Some((_, turn)) => Some(turn),
         None => None,
     };
-    if !inputs.visible() && !visible(turn) {
+    let summary = match turn {
+        Some(turn) => thinking(turn),
+        None => None,
+    };
+    if !inputs.visible() && summary.is_none() && !visible(turn) {
         return;
     }
     let w = view.words;
     open_entry(b, w, key(126, row.source.position, 0), row.source.at);
     inputs.draw(b, view, task);
+    if let Some(words) = summary {
+        thinking_line(b, row.source.position, words);
+    }
     if let Some(turn) = turn {
         for message in &turn.messages {
             if message.speaker == c::Speaker::Assistant {
@@ -215,6 +230,71 @@ fn visible(turn: Option<&c::Turn>) -> bool {
         }
     }
     false
+}
+
+fn thinking(turn: &c::Turn) -> Option<&[u8]> {
+    for message in &turn.messages {
+        if message.speaker == c::Speaker::Assistant {
+            for block in &message.blocks {
+                if let c::Block::Thinking(words) = block
+                    && !words.bytes().is_empty()
+                {
+                    return Some(words.bytes());
+                }
+            }
+        }
+    }
+    None
+}
+
+fn thinking_line(b: &mut Builder, position: u64, words: &[u8]) {
+    let mut size = Writer::measure(words.len());
+    write_summary(&mut size, words);
+    let mut plain = Writer::new(size.written());
+    write_summary(&mut plain, words);
+    // A Raw turn may acquire its incoming text when an earlier page arrives.
+    b.open(Role::Slot);
+    b.key(key(129, position, 1));
+    b.open(Role::Disclosure);
+    b.style(look::TASKS_TURN_THINKING);
+    // One copy: the browser clips its summary when closed; the line shell prints the text.
+    b.open(Role::Text);
+    b.state(State::ShownFolded);
+    b.run(Run::Plain, &plain.finish());
+    b.close();
+    b.close();
+    b.close();
+}
+
+fn write_summary(plain: &mut Writer, words: &[u8]) {
+    let mut start = 0;
+    for (at, byte) in words.iter().enumerate() {
+        if *byte == b'\n' {
+            let end = at.checked_add(1).expect("line end fits");
+            write_summary_line(plain, words.get(start..end).expect("one line"));
+            start = end;
+        }
+    }
+    write_summary_line(plain, words.get(start..).expect("remaining line"));
+}
+
+// Remove only standalone bold heading markers, not inline markup in the prose.
+fn write_summary_line(plain: &mut Writer, line: &[u8]) {
+    let heading = line.trim_ascii();
+    if let Some(after_open) = heading.strip_prefix(b"**")
+        && let Some(body) = after_open.strip_suffix(b"**")
+        && !body.trim_ascii().is_empty()
+        && skein_lib::bytes::find(body, b"**").is_none()
+    {
+        let start = line.len().checked_sub(line.trim_ascii_start().len()).expect("trim shortens the line");
+        let (before, rest) = line.split_at_checked(start).expect("indent is within the line");
+        let (_, after) = rest.split_at_checked(heading.len()).expect("heading is within the line");
+        for part in [before, body, after] {
+            plain.put(part).expect("display text only shrinks");
+        }
+    } else {
+        plain.put(line).expect("display text fits the original bytes");
+    }
 }
 
 fn input(b: &mut Builder, w: &Words, by: &[u8], words: &[u8]) {

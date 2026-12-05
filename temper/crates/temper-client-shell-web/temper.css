@@ -3976,6 +3976,13 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-tasks-turn-input > summary { cursor: pointer; list-style-position: inside; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .temper-tasks-turn-input-whole, .temper-tasks-turn-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 .temper-tasks-turn-words { color: var(--gf-ink); font-size: 14px; }
+.temper-tasks-turn-thinking { color: var(--gf-muted); font: italic 13px/1.5 var(--gf-sans); }
+.temper-tasks-turn-thinking > summary { display: flex; align-items: baseline; gap: 6px; cursor: pointer; list-style: none; }
+.temper-tasks-turn-thinking > summary::-webkit-details-marker { display: none; }
+.temper-tasks-turn-thinking > summary::before { content: '›' / ''; flex: none; }
+.temper-tasks-turn-thinking[open] > summary::before { transform: rotate(90deg); }
+.temper-tasks-turn-thinking > summary > span { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.temper-tasks-turn-thinking:not([open]) > summary > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .temper-tasks-call-input { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 12px/1.5 var(--gf-mono); }
 .temper-tasks-call-outcome { color: var(--gf-muted); font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {

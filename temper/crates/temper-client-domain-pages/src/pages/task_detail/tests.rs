@@ -281,10 +281,35 @@ fn agent_reads_tail_then_earlier_committed_calls() {
     world.answer(read, activity(&[TAIL], Some(older_cursor())));
     world.earlier();
     let older = world.read(c::Read::Activity { task: TASK, before: Some(older_cursor()), thinking: true });
+    let continuation = c::Cursor::new(Box::from(b"next".as_slice()), 4).expect("continued cursor");
+    world.answer(older, activity(&[], Some(continuation.clone())));
+    let older = world.read(c::Read::Activity { task: TASK, before: Some(continuation), thinking: true });
     world.answer(older, activity(&[EARLIER], None));
     assert_eq!(&*call_numbers(world.detail()), &[TAIL, EARLIER]);
     assert!(world.detail().thread().unwrap().live.is_empty());
     world.quiet();
+}
+
+#[test]
+fn opening_chat_or_the_full_task_does_not_select_thinking() {
+    let limits = fixtures::limits();
+    let mut out = Queue::uncapped();
+    super::super::chat::Chat::new(TASK, FIRST_HANDLE, &limits, &mut out);
+    assert_ordinary_activity(&mut out);
+    super::super::task::Task::new(TASK, FIRST_HANDLE, &limits, &mut out);
+    assert_ordinary_activity(&mut out);
+}
+
+fn assert_ordinary_activity(out: &mut Queue<Request>) {
+    let mut seen = false;
+    while let Some(request) = out.pop() {
+        if let Request::Client(Event::Read { read, .. }) = request {
+            assert!(!seen, "only the opening read");
+            assert_eq!(read, Readable::Jig(c::Read::Activity { task: TASK, before: None, thinking: false }));
+            seen = true;
+        }
+    }
+    assert!(seen, "opens activity");
 }
 
 #[test]
