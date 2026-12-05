@@ -100,14 +100,9 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         assert_eq!(crate::escape(&view), None);
         assert_eq!(
             crate::offered(&root, &f::words()).as_ref(),
-            &[
-                d::pages::terminal::Command::New,
-                d::pages::terminal::Command::Chats,
-                d::pages::terminal::Command::Help,
-                d::pages::terminal::Command::Exit
-            ]
+            &[d::pages::terminal::Command::New, d::pages::terminal::Command::Help, d::pages::terminal::Command::Exit]
         );
-        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Tell, Own::Theme]);
+        assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Theme]);
         assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/Hello/team?role=2".as_slice()));
     }
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));
