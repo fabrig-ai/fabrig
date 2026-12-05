@@ -116,6 +116,7 @@ fn help(root: &Domain, tui: &Tui, words: &Words, lines: &mut List<Box<[u8]>>) {
         Some(Word::KeyEnter),
         Some(Word::KeyTab),
         navigation,
+        (navigation == Some(Word::KeyList)).then_some(Word::KeyConfig),
         Some(Word::KeyPage),
         Some(esc),
         pane,

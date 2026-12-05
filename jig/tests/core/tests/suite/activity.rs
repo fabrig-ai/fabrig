@@ -174,7 +174,13 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
             },
             &tasks::Line::Turn { reply: 2, attempt: parent.1, turn: 2, read: Some(message) },
             &tasks::Line::Heard(heard),
-            &tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Parked, spent: 6 },
+            &tasks::Line::RunEnded {
+                attempt: parent.1,
+                end: tasks::EndKind::Parked,
+                spent: 6,
+                bound: None,
+                cut: Box::new([])
+            },
             &tasks::Line::RunBegan {
                 attempt: retry,
                 why: tasks::Why::Message { message: heard_number },
@@ -182,7 +188,13 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
                 fresh: None
             },
             &tasks::Line::Decided { revision: 1, proposal: None },
-            &tasks::Line::RunEnded { attempt: retry, end: tasks::EndKind::Cancelled, spent: 0 },
+            &tasks::Line::RunEnded {
+                attempt: retry,
+                end: tasks::EndKind::Cancelled,
+                spent: 0,
+                bound: None,
+                cut: Box::new([])
+            },
         ]
     );
     for (turn, bytes) in [(1, b"the first committed turn".as_slice()), (2, b"the second committed turn".as_slice())] {
@@ -209,7 +221,14 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         let line = commit.iter().any(|write| match write {
             root::Write::Save(root::Record::Core(core::Record::Tasks(tasks::Stored::Activity(row)))) => {
                 row.task == parent.0
-                    && row.line == tasks::Line::RunEnded { attempt: parent.1, end: tasks::EndKind::Parked, spent: 6 }
+                    && row.line
+                        == tasks::Line::RunEnded {
+                            attempt: parent.1,
+                            end: tasks::EndKind::Parked,
+                            spent: 6,
+                            bound: None,
+                            cut: Box::new([]),
+                        }
             }
             root::Write::Save(_)
             | root::Write::DropHistory { .. }

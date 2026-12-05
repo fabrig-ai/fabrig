@@ -85,37 +85,112 @@ pub struct Writing {
     pub writing: Option<WritingCall>,
 }
 
+/// A live background command as shown to a follower; its host number stays in the views.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Background {
+    pub description: Option<Box<[u8]>>,
+    pub began: skein_lib::Wall,
+}
+
 /// Events from the parent.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
     /// The parent ends this watch's admission, independently of other parties.
-    EndWatch { watcher: Token, end: End },
+    EndWatch {
+        watcher: Token,
+        end: End,
+    },
     /// Admit an opaque subject and party under a unique watcher token.
-    Watch { watcher: Token, party: Token, subject: Token, window: Window, follow: Option<Follow> },
+    Watch {
+        watcher: Token,
+        party: Token,
+        subject: Token,
+        window: Window,
+        follow: Option<Follow>,
+    },
     /// The parent finished changing these subjects.
-    Changed { subjects: List<Token> },
+    Changed {
+        subjects: List<Token>,
+    },
     /// A load that refused a part for this particular watch has room again.
-    WatchChanged { watcher: Token },
+    WatchChanged {
+        watcher: Token,
+    },
     /// The parent made the requested document.
-    Made { watcher: Token, outcome: Made },
+    Made {
+        watcher: Token,
+        outcome: Made,
+    },
     /// A delivery was consumed or dropped.
-    Delivered { watcher: Token },
+    Delivered {
+        watcher: Token,
+    },
     /// A provisional stream delivery was consumed or dropped.
-    StreamDelivered { watcher: Token },
+    StreamDelivered {
+        watcher: Token,
+    },
     /// A live host wrote text starting at this turn's absolute offset.
-    Text { run: Token, turn: TurnName, offset: u32, text: Box<[u8]>, call: Option<Call> },
+    Text {
+        run: Token,
+        turn: TurnName,
+        offset: u32,
+        text: Box<[u8]>,
+        call: Option<Call>,
+    },
     /// A main completion appends to the call it is currently writing.
-    Input { run: Token, turn: TurnName, offset: u32, id: Box<[u8]>, tool: Box<[u8]>, input: Box<[u8]> },
+    Input {
+        run: Token,
+        turn: TurnName,
+        offset: u32,
+        id: Box<[u8]>,
+        tool: Box<[u8]>,
+        input: Box<[u8]>,
+    },
     /// Any content call, independently of the main completion's text identity.
-    Called { run: Token, attempt: u64, call: Call },
+    Called {
+        run: Token,
+        attempt: u64,
+        call: Call,
+    },
     /// Clear a made call only if the slot still names this identity.
-    CallEnded { run: Token, attempt: u64, identity: CallIdentity },
+    CallEnded {
+        run: Token,
+        attempt: u64,
+        identity: CallIdentity,
+    },
+    BackgroundBegun {
+        run: Token,
+        attempt: u64,
+        host: Token,
+        number: u64,
+        description: Option<Box<[u8]>>,
+    },
+    BackgroundEnded {
+        run: Token,
+        attempt: u64,
+        host: Token,
+        number: u64,
+    },
+    /// A lost host may reattach the same attempt, but its best-effort command reports do not survive.
+    BackgroundLost {
+        run: Token,
+        attempt: u64,
+    },
     /// A committed turn stops being provisional without ending its live run.
-    TurnCommitted { run: Token, attempt: u64, turn: u32 },
+    TurnCommitted {
+        run: Token,
+        attempt: u64,
+        turn: u32,
+    },
     /// The run ended; discard its provisional writing, leaving its watches open.
-    RunEnded { run: Token },
+    RunEnded {
+        run: Token,
+    },
     /// A subject ended or became invisible.
-    Gone { subject: Token, why: End },
+    Gone {
+        subject: Token,
+        why: End,
+    },
 }
 
 /// Requests to the parent.

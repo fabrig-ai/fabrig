@@ -188,6 +188,7 @@ pub(crate) fn text(
                 task: domain.conversation.task,
                 attempt: Some(text.attempt),
                 committed_turn: 0,
+                background: skein_lib::List::with_capacity(0),
                 writing: None,
                 call: None,
             }),

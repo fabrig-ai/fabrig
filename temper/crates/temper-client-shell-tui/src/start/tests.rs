@@ -766,24 +766,30 @@ fn an_existing_destination_keeps_its_files_and_discards_the_flat_files() {
 }
 
 #[test]
-fn a_new_origin_takes_only_the_last_origins_theme() {
+fn a_new_origin_takes_only_the_last_origins_preferences() {
+    use temper_client_tui::{THINKING_KEY, theme::THEME_KEY};
     let mut disk = Disk::new(&[]);
     let (previous, _) = disk.prepare(&origin());
-    let store = b"\0\0\0\x02\0\0\0\x05theme\0\0\0\x04dark\0\0\0\x05other\0\0\0\x03bad";
+    let store = b"\0\0\0\x03\0\0\0\x05theme\0\0\0\x04dark\0\0\0\x08thinking\0\0\0\x05shown\0\0\0\x05other\0\0\0\x03bad";
     disk.write(&previous.join("store"), store);
     disk.write(Path::new("tui/address"), SAVED);
     let other = Origin::Http("[::1]:9000".parse().expect("other"));
     let (_, made) = disk.prepare(&other);
     let saved = tui::kept(&disk.read(Path::new("tui/address")));
-    let theme = |disk: &mut Disk, made| {
-        super::deployment::theme_with(Path::new("tui"), &other, saved.as_ref(), USER, made, disk)
+    let preferences = |disk: &mut Disk, made| {
+        super::deployment::preferences_with(Path::new("tui"), &other, saved.as_ref(), USER, made, disk)
     };
-    let record = theme(&mut disk, made).expect("theme carried");
-    assert_eq!(record.key.as_ref(), temper_client_tui::theme::THEME_KEY);
-    assert_eq!(record.bytes.as_ref(), b"dark");
-    assert!(theme(&mut disk, false).is_none(), "only on first start");
+    let carried = preferences(&mut disk, made);
+    assert_eq!(
+        carried,
+        [
+            jig_client::Record { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() },
+            jig_client::Record { key: THINKING_KEY.into(), bytes: b"shown".as_slice().into() },
+        ]
+    );
+    assert!(preferences(&mut disk, false).is_empty(), "only on first start");
     disk.remove_file(&previous.join("store")).expect("no store");
-    assert!(theme(&mut disk, true).is_none(), "Auto without a store");
+    assert!(preferences(&mut disk, true).is_empty(), "defaults without a store");
 }
 
 #[test]

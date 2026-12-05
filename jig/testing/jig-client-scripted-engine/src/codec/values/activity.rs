@@ -52,9 +52,17 @@ pub(in crate::codec) fn wire_activity(value: &c::Activity) -> w::Activity {
             resumed: *(resumed),
             fresh: fresh(*cause),
         }),
-        c::Activity::RunEnded { attempt, end, spent } => {
-            w::Activity::RunEnded(w::ActivityRunEnded { attempt: *(attempt), end: wire_run_end(end), spent: *(spent) })
-        }
+        c::Activity::RunEnded { attempt, end, spent, bound, cut } => w::Activity::RunEnded(w::ActivityRunEnded {
+            attempt: *attempt,
+            end: wire_run_end(end),
+            spent: *spent,
+            bound: bound.map(|bound| match bound {
+                c::RunBound::Turns(value) => w::RunBound::Turns(w::RunBoundTurns { value }),
+                c::RunBound::Time(value) => w::RunBound::Time(w::RunBoundTime { value }),
+                c::RunBound::Spend(value) => w::RunBound::Spend(w::RunBoundSpend { value }),
+            }),
+            cut: list(cut.iter().map(|text| bytes::copy_of(text.bytes()))),
+        }),
         c::Activity::Turn { reply, attempt, turn, read } => {
             w::Activity::Turn(w::ActivityTurn { reply: *(reply), attempt: *(attempt), turn: *(turn), read: *read })
         }

@@ -171,7 +171,14 @@ fn a_turn_reaches_the_hub_only_after_it_is_encoded() {
 fn a_result_is_handed_out_once_and_reaches_the_hub_as_bytes() {
     let mut worker = Worker::started();
     worker.receive(smith::Up::Answer {
-        answer: smith::Answer { read: None, turns: 0, spent: 0, result: fixtures::result() },
+        answer: smith::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: fixtures::result(),
+        },
     });
     let (owner, value) = worker.take_encode();
     assert_eq!(value, Encodable::Result(fixtures::result()));
@@ -196,7 +203,16 @@ fn an_untooled_program_has_its_own_failure_class() {
             detail: b"smith: the program started without smith's tools".as_slice().into(),
         }),
     };
-    worker.receive(smith::Up::Answer { answer: smith::Answer { read: None, turns: 0, spent: 0, result } });
+    worker.receive(smith::Up::Answer {
+        answer: smith::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result,
+        },
+    });
     let (owner, _) = worker.take_encode();
     worker.step(Event::Encoded { owner, encoded: Encoded::Result(Box::new([])) });
     worker.gone();

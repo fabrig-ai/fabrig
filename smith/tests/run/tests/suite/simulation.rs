@@ -162,7 +162,7 @@ fn sub_agents_reserve_from_the_runs_budget_and_spend_never_passes_it() {
         &env,
         &mut out,
         run::Event::Delegated {
-            jobs: None,
+            held: None,
             conversation: main,
             call: Token::new(7),
             name: run::CallName { activation: 1, completion: 1, position: 0 },
@@ -254,7 +254,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
         &env,
         &mut out,
         run::Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call: Token::new(101),
             name: old_name,
@@ -296,7 +296,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
         &mut resumed,
         &env,
         &mut out,
-        run::Event::Yielded { jobs: None, conversation, stop: run::Stop::EndTurn, text: b"ready".as_slice().into() },
+        run::Event::Yielded { held: None, conversation, stop: run::Stop::EndTurn, text: b"ready".as_slice().into() },
     );
     assert!(matches!(waking.as_slice(), [run::Request::Say { peer, text }]
         if *peer == Token::new(99) && text == &notice));
@@ -307,7 +307,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
         &env,
         &mut out,
         run::Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call: Token::new(103),
             name: old_name,
@@ -330,7 +330,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
         &env,
         &mut out,
         run::Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call: Token::new(102),
             name: new_name,

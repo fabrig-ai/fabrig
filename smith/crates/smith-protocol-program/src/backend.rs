@@ -13,6 +13,7 @@ use smith_protocol_llm::{self as protocol, FromDomain, ToDomain};
 use crate::{Programs, mcp};
 use startup::Phase as State;
 
+mod background;
 mod builtins;
 mod calls;
 mod compact;
@@ -270,6 +271,7 @@ pub struct Backend {
     delta_carry: List<redaction::Carry>,
     calls: List<mcp::Up>,
     ledger: List<calls::Call>,
+    background_owner: Option<Token>,
     turns: turns::Turns,
     stderr: Tail,
     stderr_wrapped: bool,
@@ -368,6 +370,7 @@ impl Backend {
             delta_carry,
             calls,
             ledger,
+            background_owner: None,
             turns,
             stderr: Tail::with_capacity(failure_bytes),
             stderr_wrapped: false,

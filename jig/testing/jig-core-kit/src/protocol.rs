@@ -39,6 +39,7 @@ pub(crate) fn ended(channel: Token, run: Token, attempt: Token, answer: host::An
             invalid_saved: false,
             invalid: false,
             part: None,
+            stopped: jig_domain_tasks::RunStop::empty(),
         })),
     }
 }

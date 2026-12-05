@@ -14,7 +14,7 @@ fn meta() -> AnswerMeta {
 
 fn cases(spent: run::Spend) -> [(run::Answer, Status, Option<AnswerClass>, u64); 9] {
     [
-        (run::Answer::Parked { spent, turns: 2 }, Status::Parked, None, 19),
+        (run::Answer::Parked { budget: None, spent, turns: 2 }, Status::Parked, None, 19),
         (run::Answer::Refused(run::Refusal::Busy), Status::Refused, Some(AnswerClass::Busy), 0),
         (
             run::Answer::Refused(run::Refusal::Invalid(run::Invalid::Workspace)),

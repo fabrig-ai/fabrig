@@ -78,7 +78,7 @@ fn an_llm_whose_last_stop_shows_a_fault_fails_the_run_with_it() {
     for (stop, fault) in faults {
         let mut harness = Harness::new(Limits { nudges: 0, ..LIMITS });
         let (_, conversation) = harness.running(1, 100);
-        drop(harness.step(Event::Yielded { jobs: None, conversation, stop, text: bytes(b"") }));
+        drop(harness.step(Event::Yielded { held: None, conversation, stop, text: bytes(b"") }));
         let requests = harness.step(ended(conversation, End::Closed, Spend::ZERO));
         assert_eq!(answered(requests), (1, failed(RunFailure::Model(fault), Spend::ZERO)));
     }
@@ -109,7 +109,7 @@ fn an_llm_with_no_turn_left_is_not_nudged() {
     let (_, conversation) = harness.running(1, 100);
     let all = Spend { turns: BUDGET.turns, ..spend(5) };
     assert!(harness.step(Event::Used { conversation, spend: all }).is_empty(), "at the budget");
-    let yielded = Event::Yielded { jobs: None, conversation, stop: Stop::EndTurn, text: bytes(b"") };
+    let yielded = Event::Yielded { held: None, conversation, stop: Stop::EndTurn, text: bytes(b"") };
     assert_eq!(&*harness.step(yielded), &[Request::Close { peer: PEER }]);
     let requests = harness.step(ended(conversation, End::Closed, all));
     assert_eq!(

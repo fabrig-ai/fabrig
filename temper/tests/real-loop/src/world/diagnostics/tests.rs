@@ -213,6 +213,7 @@ fn finish_review(tree: &mut tasks_domain::Domain, env: &Env<tasks_domain::Limits
             },
             saved: None,
             cause: Cause::Priced { cumulative: 0 },
+            stopped: tasks_domain::RunStop::empty(),
         },
         Event::EffectsSettled { task },
         Event::Settled { task },

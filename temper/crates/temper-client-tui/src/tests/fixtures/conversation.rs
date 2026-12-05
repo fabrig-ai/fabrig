@@ -220,6 +220,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) earlier: Box<[c::DecodedActivityLine]>,
     pub(in crate::tests) writing: Option<&'static [u8]>,
     pub(in crate::tests) current: Option<jig_client_protocol_wire::CurrentCall>,
+    pub(in crate::tests) background: List<jig_client_protocol_wire::Background>,
     /// A current call delivered on the run text after the run state.
     pub(in crate::tests) streamed: Option<jig_client_protocol_wire::CurrentCall>,
     pub(in crate::tests) working: bool,
@@ -254,6 +255,7 @@ impl Input {
             earlier: Box::default(),
             writing: None,
             current: None,
+            background: List::with_capacity(0),
             streamed: None,
             working: false,
             older: false,
@@ -389,6 +391,7 @@ pub(in crate::tests) struct Watches {
 pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Domain, Watches) {
     let env = Env { now: Time::ZERO, wall: f::NOW, limits };
     let mut root = d::unlinked(&limits, f::SEED);
+    root.enable_chat_thinking();
     let step = |root: &mut Domain, event| {
         let mut out = Queue::uncapped();
         d::step(root, &env, event, &mut out);
@@ -476,6 +479,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
         run.writing = Some(writing);
     }
     run.call.clone_from(&input.current);
+    run.background.clone_from(&input.background);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
     let mut watches = Watches {

@@ -55,7 +55,15 @@ pub enum ToDomain {
     /// One program allowance observation, independent of completion and failure.
     Usage { owner: Token, window: smith_domain::UsageWindow },
     /// The program reports a built-in call's result after its completion (protocol/programs-claude-code.md, 1.5).
-    BuiltinResult { owner: Token, id: Box<[u8]>, text: Box<[u8]>, error: bool },
+    BuiltinResult {
+        owner: Token,
+        id: Box<[u8]>,
+        text: Box<[u8]>,
+        error: bool,
+        background: Option<smith_domain::ProgramBackground>,
+    },
+    /// The program reports that a background command ended.
+    ProgramBackgroundEnded { owner: Token, task_id: Box<[u8]> },
     /// The completion and its decoded calls.
     Completed { owner: Token, completion: llm::Completion },
     /// One failure with the skein client's evidence.

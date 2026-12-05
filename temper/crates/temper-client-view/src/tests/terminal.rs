@@ -148,7 +148,14 @@ fn writing_root(reply: &[u8]) -> d::Domain {
     root
 }
 fn writing_state() -> c::RunState {
-    c::RunState { task: f::chat::TASK, attempt: Some(f::chat::ATTEMPT), committed_turn: 0, writing: None, call: None }
+    c::RunState {
+        task: f::chat::TASK,
+        attempt: Some(f::chat::ATTEMPT),
+        committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
+        writing: None,
+        call: None,
+    }
 }
 fn reply_text(reply: &[u8]) -> c::RunText {
     c::RunText {

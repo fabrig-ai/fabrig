@@ -297,7 +297,11 @@ record HeardMessage stands for word
 record NotifiedMessage
 enum Fresh = d::Fresh
 record BeganLine
-record EndedLine
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = d::RunBound { turns tuple, time tuple, spend tuple }
+record EndedLine { cut slice }
 record TurnLine
 record DecidedProposal = d::DecidedProposal
 record DecidedLine

@@ -31,7 +31,8 @@ fn a_builtin_result_reaches_the_session() {
                 owner,
                 id: bytes(b"read"),
                 text: bytes(b"contents"),
-                error: false
+                error: false,
+                background: None,
             }))
             .is_empty()
     );
@@ -78,7 +79,8 @@ fn a_builtin_result_for_a_gone_session_is_dropped() {
                 owner,
                 id: bytes(b"read"),
                 text: bytes(b"late"),
-                error: false
+                error: false,
+                background: None,
             }))
             .is_empty()
     );

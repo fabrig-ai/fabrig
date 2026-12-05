@@ -24,7 +24,15 @@ pub fn answer(ending: jig_domain_host::Ending) -> jig_domain_host::LinkUp {
     jig_domain_host::LinkUp::Answer {
         run: skein_lib::Token::new(7),
         attempt: skein_lib::Token::new(2),
-        answer: jig_domain_host::RunAnswer { read: None, refused: Box::default(), turns: 0, spent: 0, ending },
+        answer: jig_domain_host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
+            read: None,
+            refused: Box::default(),
+            turns: 0,
+            spent: 0,
+            ending,
+        },
     }
 }
 pub(crate) fn assert_worker_only(service: &crate::worker_alone::Service) {

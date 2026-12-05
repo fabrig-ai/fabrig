@@ -96,7 +96,9 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     assert_eq!(chat.name.as_deref(), Some(b"chat".as_slice()));
     assert_eq!(chat.policy.tools, Tools(514));
     assert!(!chat.policy.shell);
-    assert_eq!(chat.policy.waiting, skein_lib::Duration::from_millis(0));
+    assert_eq!(chat.policy.waiting, skein_lib::Duration::ZERO);
+    assert_eq!(chat.policy.turns, 0);
+    assert_eq!(chat.policy.time, skein_lib::Duration::ZERO);
     assert!(chat.policy.resume);
     assert_eq!(chat.wake, WakePolicy::DEFAULT);
     let mut overlay = Overlay::empty();
@@ -113,6 +115,8 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     assert_eq!(overlaid_chat.hosts, implementer.hosts);
     assert_eq!(overlaid_chat.policy.tools, implementer.policy.tools);
     assert_eq!(overlaid_chat.policy.waiting, chat.policy.waiting);
+    assert_eq!(overlaid_chat.policy.turns, chat.policy.turns);
+    assert_eq!(overlaid_chat.policy.time, chat.policy.time);
     assert_eq!(overlaid_chat.policy.resume, chat.policy.resume);
     assert_eq!(overlaid_chat.policy.instructions, chat.policy.instructions);
     assert_eq!(overlaid_chat.wake, chat.wake);
@@ -505,6 +509,7 @@ fn stock_agent_values_are_preserved_for_each_charter() {
         (14, 0, true, 800, 28_800, 300, 2047),
         (15, 0, true, 800, 28_800, 300, 2047),
         (16, 0, true, 800, 28_800, 300, 2047),
+        (17, 0, true, 0, 0, 300, 514),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
         assert_eq!(charter.hosts, jig_domain_core::fleet::Kinds::Workers, "charter {number}: hosts");
@@ -1296,7 +1301,7 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
         let stock = crate::stock::checked_with(models, engine.limits.core.tasks.result_bytes).expect("world stock");
         assert_eq!(stock.rules.minimum_run_spend, 2 * c, "{row}");
         assert_eq!(stock.rules.maximum_run_spend, k, "{row}");
-        for (number, turns, seconds) in [(11, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300)] {
+        for (number, turns, seconds) in [(11, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300), (17, 0, 0)] {
             let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
             assert_eq!(charter.policy.turns, turns, "{row}: charter {}", charter.number);
             assert_eq!(charter.policy.time, skein_lib::Duration::from_secs(seconds), "{row}");

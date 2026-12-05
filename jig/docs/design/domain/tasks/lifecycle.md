@@ -363,6 +363,27 @@ record OpenAttempt { attempt: u64 claimed: option u64 started: option u64 from: 
   every other end none. A row or line written before it reads with
   none. Its retry notice and, past its tries, its hold keep the same
   words, as for any reason (`lifecycle-holds.md`, 1).
+- **What stopped it** (temper's request of 2026-12-05, so that a
+  conversation says a run paused at its limit, or cut its own command
+  short): the `RunEnded` line also keeps, from its host's answer, the
+  bound that ran out, where a part of the run's budget did, parked in
+  the wind-down it began or failed for it, and the description of each
+  background command the end cut short, empty for one with none, in
+  the order they started, at most 16 (smith's
+  `smith/docs/design/protocol/channel.md`, 4, *How a
+  run ended* and *A background command*). A host that tells neither,
+  and every line written before, reads none. The tasks family and the
+  client's wire take them as added fields, their versions unmoved:
+
+  ```
+  enum RunBound { turns: u32, time: duration, spend: u64 }
+  # the activity's RunEnded line, and the client's ActivityRunEnded, after spent:
+  #   bound: option RunBound = none
+  #   cut: list text 256 = []
+  ```
+
+  Each is the run's bound itself, its turns, its time or its spend, so
+  a reader says "its 1 hour limit" without reading the charter.
 - **Closed** at the first phase change after which the phase no longer
   names it, the task's end among them: its row is put whole, `ended`
   that change's time, `end` its run's end where one was heard, `phases`

@@ -520,6 +520,7 @@ fn guide_reports_replace_unreported_only_once_while_open() {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: jig_domain_tasks::RunStop::empty(),
         },
     );
     assert!(report(&mut core, &limits, attempt, Box::new([guide()])).is_empty());
@@ -621,6 +622,7 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: jig_domain_tasks::RunStop::empty(),
         }),
     );
     assert_eq!(core.tasks.task(WITH_SET).expect("parked task").settings.run, None);

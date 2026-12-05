@@ -14,6 +14,7 @@ fn assert_activity(record: LinkUp) {
         | LinkUp::Paused { .. }
         | LinkUp::Draining
         | LinkUp::Piece { .. }
+        | LinkUp::Background { .. }
         | LinkUp::UsageRead { .. }
         | LinkUp::ListRead { .. }
         | LinkUp::Logins { .. }

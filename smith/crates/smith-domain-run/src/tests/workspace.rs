@@ -228,7 +228,7 @@ fn a_run_with_only_finish_does_not_offer_or_accept_wait() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call,
                 name: crate::CallName { activation: 1, completion: 1, position: 0 },

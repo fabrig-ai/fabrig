@@ -61,6 +61,7 @@ impl Tools {
             | LinkUp::UsageRead { .. }
             | LinkUp::ListRead { .. }
             | LinkUp::Piece { .. }
+            | LinkUp::Background { .. }
             | LinkUp::Logins { .. }
             | LinkUp::SignedOut { .. }
             | LinkUp::Activity { .. }
@@ -203,6 +204,7 @@ fn ended(run: Token, attempt: Token, answer: host::Answer, end: Option<tasks::En
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: tasks::RunStop::empty(),
     }))
 }
 fn result(bytes: &[u8]) -> tasks::End {

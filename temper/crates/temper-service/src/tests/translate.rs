@@ -525,6 +525,8 @@ fn documents_save_reaches_the_engine_without_replacing_saved_repository_tags() {
     let token = Token::new(21);
     let detail = b"notes.txt: not a Markdown file";
     let answer = RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,

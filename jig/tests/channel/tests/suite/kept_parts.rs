@@ -76,6 +76,8 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
             Token::new(task),
             Token::new(attempt),
             host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 turns: 1,
                 spent: 3,
                 read: None,

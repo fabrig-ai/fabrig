@@ -185,6 +185,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
         },
     });
     driver.send_agent(host::FromAgent::Finished {
+        stopped: jig_domain_link::RunStop::empty(),
         owner: driver.owner,
         turns: TURN,
         spent: 1,

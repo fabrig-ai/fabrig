@@ -3,7 +3,14 @@ use skein_lib::Duration;
 use skein_lib::List;
 #[must_use]
 pub fn run_state_record() -> w::RunState {
-    w::RunState { task: 7, attempt: None, committed_turn: 7, writing: None, call: None }
+    w::RunState {
+        task: 7,
+        attempt: None,
+        committed_turn: 7,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    }
 }
 #[must_use]
 pub fn run_text_record() -> w::RunText {

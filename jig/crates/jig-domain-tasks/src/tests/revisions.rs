@@ -776,6 +776,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert!(out.iter().any(|request| match request {
         Request::Activate { .. } => true,
@@ -821,6 +822,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(test.domain.task(1).unwrap().due_reason, crate::Why::Narrowed);
 }
@@ -1115,6 +1117,7 @@ fn retry_observations_distinguish_attempt_failures_from_preparation_refusals_and
         end: crate::End::Failed(crate::Class::Lost),
         saved: None,
         cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     let failed = Some(crate::RetryNotice::Failed { class: crate::Class::Lost, count: 1, allowance: 2, reason: None });
     assert_eq!(h.domain.task(1).unwrap().run().unwrap().retry_notice, failed);
@@ -1290,6 +1293,7 @@ fn a_run_records_its_tasks_revision_until_its_attempt_ends() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.task(1).unwrap().settings.run, None);
     h.send(Event::Prepare { reply_to: to(), task: 2 });
@@ -1627,6 +1631,7 @@ fn live_holders_count_each_revision_once_and_reach_zero_as_the_last_ends() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.holders(2), 1);
     settings_end(&mut h, 3);
@@ -1683,6 +1688,7 @@ fn abandoned_preparations_clear_the_run_revision_but_held_attempts_keep_it() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.task(3).unwrap().settings.run, None);
 }
@@ -1707,6 +1713,7 @@ fn restored_holders_count_a_distinct_run_revision_until_its_terminal() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.holders(1), 0);
     assert_eq!(h.domain.holders(2), 1);
@@ -1732,6 +1739,7 @@ fn released_names_only_revisions_with_no_holders_after_the_whole_step() {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert!(!terminal.iter().any(|r| match r {
         Request::Released { .. } => true,

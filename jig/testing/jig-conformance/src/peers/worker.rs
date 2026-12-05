@@ -108,6 +108,8 @@ impl Peers {
                     run: Token::new(task),
                     attempt: Token::new(attempt),
                     answer: host::Answer::Run(Box::new(link::RunAnswer {
+                        bound: None,
+                        cut: Box::new([]),
                         turns: 0,
                         spent,
                         read: read.map(Token::new),
@@ -119,6 +121,7 @@ impl Peers {
                     invalid_saved: false,
                     invalid: false,
                     part: None,
+                    stopped: jig_domain_tasks::RunStop::empty(),
                 });
                 return Arrival::Ended(host::Channel(Token::new(channel)), ended);
             }

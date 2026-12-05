@@ -97,6 +97,7 @@ fn drain_run(stand: &mut fixtures::WorkerStand, peer: &mut AgentPeer) {
                 turns: 1,
             },
             None,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,

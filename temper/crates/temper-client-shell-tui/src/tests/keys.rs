@@ -91,19 +91,23 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
     assert_eq!(host.view.tab(), Some(Tab::Team));
     assert_eq!(host.view.picked(), None, "You is not selectable");
     assert!(host.frame().cursor().is_some());
-    for ch in ['1', '2', '3', '4', 'n', 'q', 'c', '?'] {
+    for ch in ['1', '2', '3', '4', '5', 'n', 'q', 'c', '?'] {
         empty(&press(&mut host, Key::Char(ch)));
     }
     assert_eq!(host.view.tab(), Some(Tab::Team));
-    assert_eq!(host.words(), b"fix the flaky1234nqc?");
+    assert_eq!(host.words(), b"fix the flaky12345nqc?");
 
     let mut host = milestone_host();
     let goal = Row::Goal { task: NEWEST };
     close::pick_row(&mut host, goal);
+    let thinking = Row::Preference { preference: temper_client_tui::Preference::Thinking };
     for (key, tab, row) in [
+        (Key::Tab, Tab::Config, Some(thinking)),
         (Key::Tab, Tab::Chats, Some(FIRST)),
+        (Key::BackTab, Tab::Config, Some(thinking)),
         (Key::BackTab, Tab::Brief, Some(goal)),
         (Key::Char('1'), Tab::Chats, Some(FIRST)),
+        (Key::Char('5'), Tab::Config, Some(thinking)),
         (Key::Char('4'), Tab::Brief, Some(goal)),
         (Key::Char('2'), Tab::Needs, None),
     ] {
@@ -126,7 +130,7 @@ fn list_shortcuts_and_unbound_keys_do_not_type() {
             (Key::Char('c'), false),
             (Key::Char('q'), true),
             (Key::Char('x'), true),
-            (Key::Char('5'), true),
+            (Key::Char('6'), true),
             (Key::Char(' '), true),
             (Key::Left, false),
             (Key::Control(b'g'), false),

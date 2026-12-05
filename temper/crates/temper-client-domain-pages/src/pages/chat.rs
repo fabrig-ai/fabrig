@@ -8,6 +8,8 @@ pub mod doing;
 mod ended;
 mod request;
 mod talking;
+#[cfg(test)]
+mod tests;
 mod views;
 use super::{Act, Request, activity::Asking, delegation};
 use crate::pages::Root;
@@ -164,17 +166,38 @@ impl Chat {
         self.current_call.as_deref()
     }
 
+    /// The run state's commands, unchanged by provisional text deliveries.
+    #[must_use]
+    pub fn background_commands(&self) -> &[c::Background] {
+        match &self.current_run {
+            Some(run) => run.background.as_slice(),
+            None => &[],
+        }
+    }
+
     pub fn new(task: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
+        Self::conversation(task, first, limits, false, out)
+    }
+
+    pub(super) fn conversation(
+        task: u64,
+        first: u64,
+        limits: &Limits,
+        thinking: bool,
+        out: &mut Queue<Request>,
+    ) -> Self {
         let document = handle(first);
         let activity = handle(first.checked_add(1).expect("chat handles fit"));
         let mut thread = Thread::new(task, &thread_limits(limits));
-        thread.reading = Some(jig_client::thread::Reading::Latest { known: 0 });
+        if thinking {
+            thread = thread.with_thinking();
+        }
         out.push(Request::Client(jig_client::Event::Watch {
             handle: document,
             subject: Watchable::Jig(c::Subject::Task { task }),
         }));
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task, before: None, thinking: false }, out);
+        ask_activity(&mut asking, activity, thread.latest(), out);
         Self {
             mode: Mode::Chat,
             talking: None,
@@ -708,12 +731,8 @@ impl Chat {
             && client.link().state == jig_client::Link::Starting
             && super::awaits_first_read(&self.thread)
         {
-            ask_activity(
-                &mut self.asking,
-                self.activity,
-                Some(c::Read::Activity { task: self.task, before: None, thinking: false }),
-                out,
-            );
+            let read = self.asking.asked().cloned();
+            ask_activity(&mut self.asking, self.activity, read, out);
         } else if why.transient() {
             self.asking.ended(now);
         } else {
@@ -731,7 +750,7 @@ impl Chat {
             if let Some(jig_client::thread::Reading::Older) = self.thread.reading {
                 let mut weight = 0_u64;
                 for row in self.thread.lines.rows.iter().chain(page.rows.iter()) {
-                    weight = weight.saturating_add(row.weight());
+                    weight = weight.saturating_add(self.thread.activity_weight(row));
                 }
                 if weight > self.thread.limits.bytes
                     || self.thread.lines.rows.len().saturating_add(page.rows.len()) > self.thread.limits.lines
@@ -754,7 +773,7 @@ impl Chat {
         }
         let mut weight = 0_u64;
         for row in &self.thread.lines.rows {
-            weight = weight.saturating_add(row.weight());
+            weight = weight.saturating_add(self.thread.activity_weight(row));
         }
         let more = match &self.thread.lines.edges.after {
             Edge::More(_) => true,
@@ -810,6 +829,7 @@ impl Chat {
                     task: run.task,
                     attempt: run.attempt,
                     committed_turn: run.committed_turn,
+                    background: run.background.clone(),
                     writing: None,
                     call: None,
                 }));
@@ -820,6 +840,7 @@ impl Chat {
                     task: self.task,
                     attempt: Some(text.attempt),
                     committed_turn: 0,
+                    background: List::with_capacity(0),
                     writing: None,
                     call: None,
                 };

@@ -1097,8 +1097,13 @@ fn a_landing_referee_reads_committed_tools_beyond_the_conversation() {
 
     page.before = None;
     let row = page.rows.get_mut(0).expect("activity row");
-    row.source.line =
-        jig_client::contract::Activity::RunEnded { attempt: 1, end: jig_client::contract::RunEnd::Parked, spent: 0 };
+    row.source.line = jig_client::contract::Activity::RunEnded {
+        attempt: 1,
+        end: jig_client::contract::RunEnd::Parked,
+        spent: 0,
+        bound: None,
+        cut: skein_lib::List::with_capacity(0),
+    };
     row.decoded = None;
     let activity = referee_json(&["task", "activity", "41", "--before", "11", "--json"], &page);
     assert_eq!(evidence.read(&activity), Ok(None));

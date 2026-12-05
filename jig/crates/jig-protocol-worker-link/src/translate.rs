@@ -6,8 +6,8 @@ use crate::{GrantValue, Request, Scheme};
 use alloc::boxed::Box;
 use jig_domain_host as host;
 use jig_domain_link::{
-    Form, Grant, Hello, JobKind, Login, LoginMethod, SignOutResult, SourceName, UsageOutcome, UsageWindow,
-    valid_program_endpoints,
+    BackgroundChange, Form, Grant, Hello, JobKind, Login, LoginMethod, SignOutResult, SourceName, UsageOutcome,
+    UsageWindow, valid_program_endpoints,
 };
 use jig_protocol_worker_wire::{self as wire, Part, Record};
 use skein_channel::{Frame, frame_writer};
@@ -116,6 +116,7 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             let value = wire::FactValue::Piece(mapped::piece_to_record(&piece));
             fact_frame(run, attempt, value, limits)
         }
+        host::LinkUp::Background { run, attempt, change } => fact_frame(run, attempt, background(change), limits),
         host::LinkUp::Logins { logins } => logins_frame(logins, limits),
         host::LinkUp::SignedOut { name, result } => signed_out_frame(name, result, limits),
         host::LinkUp::Activity { run, attempt, activity: value } => fact_frame(run, attempt, activity(value), limits),
@@ -160,20 +161,35 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             frame(0x0102, record.encode(limits).ok()?)
         }
         host::LinkUp::Model { run, attempt, call, model } => model_frame(run, attempt, call, model, limits),
-        host::LinkUp::Answer { run, attempt, answer } => {
-            let record = wire::Answer {
-                task: token_to_record(&run),
-                attempt: token_to_record(&attempt),
-                turns: answer.turns,
-                spent: answer.spent,
-                read: name(answer.read),
-                refused: refused(answer.refused, limits)?,
-                ending: ending(answer.ending, parts)?,
-            };
-            frame(0x0103, record.encode(limits).ok()?)
-        }
+        host::LinkUp::Answer { run, attempt, answer } => answer_frame(run, attempt, answer, parts, limits),
     }
 }
+
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+fn answer_frame(
+    run: Token,
+    attempt: Token,
+    answer: host::RunAnswer,
+    parts: &[Part],
+    limits: &wire::v22::Limits,
+) -> Option<Frame> {
+    let record = wire::Answer {
+        task: token_to_record(&run),
+        attempt: token_to_record(&attempt),
+        turns: answer.turns,
+        spent: answer.spent,
+        read: name(answer.read),
+        refused: refused(answer.refused, limits)?,
+        ending: ending(answer.ending, parts)?,
+        bound: match &answer.bound {
+            Some(bound) => Some(mapped::run_bound_to_record(bound)),
+            None => None,
+        },
+        cut: List::from_boxed(answer.cut),
+    };
+    frame(0x0103, record.encode(limits).ok()?)
+}
+
 fn turn_frame(run: Token, attempt: Token, turn: host::Turn, limits: &wire::v22::Limits) -> Option<Frame> {
     let record = wire::Turn {
         task: token_to_record(&run),
@@ -313,6 +329,15 @@ pub(super) fn preparation_to_record(
         }
     }
 }
+fn background(change: BackgroundChange) -> wire::FactValue {
+    match change {
+        BackgroundChange::Begun { number, description } => {
+            wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description })
+        }
+        BackgroundChange::Ended { number } => wire::FactValue::BackgroundEnded(wire::BackgroundEnded { number }),
+    }
+}
+
 fn activity(activity: host::AgentActivity) -> wire::FactValue {
     match activity {
         host::AgentActivity::Phase(value) => {

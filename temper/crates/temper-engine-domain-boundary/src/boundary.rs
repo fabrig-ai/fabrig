@@ -447,10 +447,6 @@ pub enum Fact {
 }
 
 #[derive(Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::large_enum_variant, reason = "decoded calls carry LLM choices with inline speed names")
-)]
 pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },

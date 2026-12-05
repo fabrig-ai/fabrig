@@ -186,6 +186,8 @@ pub fn refused(why: &[u8]) -> Request {
         run: RUN,
         attempt: ATTEMPT,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,
@@ -328,7 +330,14 @@ pub fn turn(number: u32) -> agent::Turn {
 /// The run's last word: parked, after `turns` turns.
 pub fn parked(turns: u32) -> agent::Up {
     agent::Up::Answer {
-        answer: agent::Answer { read: None, turns, spent: u64::from(turns), result: agent::RunResult::Parked },
+        answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns,
+            spent: u64::from(turns),
+            result: agent::RunResult::Parked,
+        },
     }
 }
 

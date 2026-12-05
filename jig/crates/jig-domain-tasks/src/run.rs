@@ -451,6 +451,7 @@ pub(crate) struct Ended {
     pub(crate) number: u64,
     pub(crate) attempt: u64,
     pub(crate) end: End,
+    pub(crate) stopped: crate::RunStop,
     pub(crate) saved: Option<Box<[SavedResource]>>,
     pub(crate) park: bool,
     pub(crate) quiet_news_due: bool,
@@ -458,7 +459,7 @@ pub(crate) struct Ended {
 
 #[expect(clippy::too_many_lines, reason = "one terminal normalizes the result and settles its current attempt")]
 pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, ended: Ended, out: &mut Queue<Request>) {
-    let Ended { number, attempt, end, saved, park, quiet_news_due } = ended;
+    let Ended { number, attempt, end, stopped, saved, park, quiet_news_due } = ended;
     let (end, reason) = match end {
         End::RefusedWithReason { reason } => {
             let reason = preparation_reason(&reason);
@@ -783,7 +784,13 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         None => (0, 0),
     };
     task.record.numbers.reserved = task.record.numbers.reserved.checked_sub(reserved).expect("run held");
-    crate::activity::append(&mut task.record, env.wall, crate::Line::RunEnded { attempt, end: end_kind, spent }, out);
+    let (bound, cut) = stopped.into_parts();
+    crate::activity::append(
+        &mut task.record,
+        env.wall,
+        crate::Line::RunEnded { attempt, end: end_kind, spent, bound, cut },
+        out,
+    );
     if let Some(words) = stood {
         crate::activity::append(&mut task.record, env.wall, crate::Line::Stood { attempt, words }, out);
     }

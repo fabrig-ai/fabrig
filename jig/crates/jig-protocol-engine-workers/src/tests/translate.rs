@@ -922,3 +922,28 @@ fn received_guides_reach_the_application_with_their_attempt() {
         jig_domain_host::LinkUp::Guides { run: Token::new(7), attempt: Token::new(2), bytes: Box::from([1, 2, 3, 4]) }
     );
 }
+
+#[test]
+fn background_facts_name_the_reported_run_attempt_and_command() {
+    use jig_domain_link::{BackgroundChange, LinkUp};
+    use jig_protocol_worker_wire as wire;
+    let description = Some(Box::from(b"Run the exit tests".as_slice()));
+    let number = u64::MAX;
+    for (value, change) in [
+        (
+            wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description: description.clone() }),
+            BackgroundChange::Begun { number, description },
+        ),
+        (
+            wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description: None }),
+            BackgroundChange::Begun { number, description: None },
+        ),
+        (wire::FactValue::BackgroundEnded(wire::BackgroundEnded { number }), BackgroundChange::Ended { number }),
+    ] {
+        let fact = wire::Fact { task: 83, attempt: 97, value };
+        let mut writer = skein_lib::Writer::new(usize::try_from(fact.measure(&wire::CEILINGS).unwrap()).unwrap());
+        fact.write(&wire::CEILINGS, &mut writer).unwrap();
+        let decoded = translate::decode(wire::Kind::Fact.number(), &writer.finish(), &codec()).unwrap();
+        assert_eq!(up(decoded), LinkUp::Background { run: Token::new(83), attempt: Token::new(97), change });
+    }
+}

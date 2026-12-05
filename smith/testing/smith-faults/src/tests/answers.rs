@@ -16,7 +16,7 @@ fn channel_answers_keep_their_domain_twins_classification() {
             spent: Spend::ZERO,
             turns: 1,
         },
-        Answer::Parked { spent: Spend::ZERO, turns: 1 },
+        Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 },
         Answer::Refused(Refusal::Busy),
     ];
     answers.extend(
@@ -84,6 +84,7 @@ fn channel_answers_keep_their_domain_twins_classification() {
             skein_lib::Time::ZERO,
             answer,
             None,
+            Box::default(),
             &smith_channel::CEILINGS,
             &smith_charter::CEILINGS,
         )
@@ -107,7 +108,7 @@ fn accepted_and_parked_complete_but_entrance_refusals_fail() {
         turns: 1,
     };
     assert_eq!(ended(&accepted), Ended::Completed);
-    assert_eq!(ended(&Answer::Parked { spent: Spend::ZERO, turns: 1 }), Ended::Completed);
+    assert_eq!(ended(&Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 }), Ended::Completed);
     assert_eq!(ended(&Answer::Refused(Refusal::Busy)), Ended::Failed);
     for failure in [
         RunFailure::Cancelled,

@@ -394,3 +394,5 @@ fn retained_metadata_is_token_ordered_and_exposes_committed_without_mutation() {
     assert!(domain.retained_run_states().next().expect("retained run").1.metadata().2);
     assert_eq!(domain.runs(), 2);
 }
+
+mod background;

@@ -86,6 +86,7 @@ impl Domain {
     /// `rg_available` is the inline machine’s startup finding; spawned agents resolve independently.
     pub fn new(mut config: Config, limits: &Limits, rg_available: bool, seed: u64) -> Result<Domain, Invalid> {
         config.validate(limits)?;
+        config.budget = config.budget.with_ceiling_defaults(&limits.smith.run.budget);
         let mut endpoint_limits =
             List::with_capacity(u32::try_from(limits.endpoints.len()).expect("validated endpoints"));
         for endpoint in &limits.endpoints {
@@ -346,6 +347,8 @@ fn agent_terminal(domain: &mut Domain, env: &Env<Limits>, agent: Token, terminal
         | smith_inline_agent::Below::HooksProbed { .. }
         | smith_inline_agent::Below::Checked { .. }
         | smith_inline_agent::Below::Aborted { .. }
+        | smith_inline_agent::Below::ProgramBackgroundEnded { .. }
+        | smith_inline_agent::Below::JobEnded { .. }
         | smith_inline_agent::Below::ReadVersion { .. }
         | smith_inline_agent::Below::Usage { .. }
         | smith_inline_agent::Below::BuiltinResult { .. } => false,
@@ -554,6 +557,8 @@ fn parent_request(domain: &mut Domain, env: &Env<Limits>, event: parent::Request
         },
         // The local host draws no usage; the account observation needs no action.
         parent::Request::Usage { .. }
+        | parent::Request::Background { .. }
+        | parent::Request::BackgroundEnded { .. }
         | parent::Request::Withdrawn { .. }
         | parent::Request::Told { .. }
         | parent::Request::Prepared { .. } => {}
@@ -669,6 +674,8 @@ fn held_completion(domain: &Domain, owner: Token) -> bool {
             | smith_inline_agent::Below::HooksProbed { .. }
             | smith_inline_agent::Below::Checked { .. }
             | smith_inline_agent::Below::Aborted { .. }
+            | smith_inline_agent::Below::ProgramBackgroundEnded { .. }
+            | smith_inline_agent::Below::JobEnded { .. }
             | smith_inline_agent::Below::ReadVersion { .. }
             | smith_inline_agent::Below::Usage { .. }
             | smith_inline_agent::Below::BuiltinResult { .. } => unreachable!("only completion terminals are held"),
@@ -703,7 +710,14 @@ impl Domain {
             env,
             parent::Request::Answered {
                 client: Token::new(1),
-                answer: host::Answer { read: None, turns: 0, spent: 0, result: host::RunResult::Parked },
+                answer: host::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
+                    read: None,
+                    turns: 0,
+                    spent: 0,
+                    result: host::RunResult::Parked,
+                },
                 detail: Box::default(),
             },
             out,

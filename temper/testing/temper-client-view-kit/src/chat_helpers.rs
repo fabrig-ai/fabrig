@@ -70,6 +70,8 @@ pub fn structured_thread() -> Thread {
                     attempt: ATTEMPT,
                     end: jig_client::contract::RunEnd::Finished,
                     spent: 0,
+                    bound: None,
+                    cut: List::with_capacity(0),
                 },
             ),
         ),

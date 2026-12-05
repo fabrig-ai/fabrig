@@ -19,13 +19,33 @@ pub(super) fn page() -> c::ActivityPage {
         ),
         (8, sunday, c::Activity::RunBegan { attempt: 4, why: c::RunWhy::Ready, resumed: false, fresh: None }),
         (7, sunday - 120_000_000_000, c::Activity::SessionEnded { attempt: 2, end: c::SessionEnd::Quiet }),
-        (6, saturday + 1_320_000_000_000, c::Activity::RunEnded { attempt: 3, end: c::RunEnd::Parked, spent: 4 }),
+        (
+            6,
+            saturday + 1_320_000_000_000,
+            c::Activity::RunEnded {
+                attempt: 3,
+                end: c::RunEnd::Parked,
+                spent: 4,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            },
+        ),
         (
             5,
             saturday + 900_000_000_000,
             c::Activity::RunBegan { attempt: 3, why: c::RunWhy::Ready, resumed: true, fresh: None },
         ),
-        (4, saturday + 600_000_000_000, c::Activity::RunEnded { attempt: 2, end: c::RunEnd::Parked, spent: 13 }),
+        (
+            4,
+            saturday + 600_000_000_000,
+            c::Activity::RunEnded {
+                attempt: 2,
+                end: c::RunEnd::Parked,
+                spent: 13,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            },
+        ),
         (
             3,
             saturday + 500_000_000_000,
@@ -49,7 +69,13 @@ pub(super) fn page() -> c::ActivityPage {
             task: 52,
             position: 2,
             at: Wall::from_nanos(friday + 1_860_000_000_000),
-            line: c::Activity::RunEnded { attempt: 1, end: c::RunEnd::Parked, spent: 4 },
+            line: c::Activity::RunEnded {
+                attempt: 1,
+                end: c::RunEnd::Parked,
+                spent: 4,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            },
         }),
         decoded: None,
     })

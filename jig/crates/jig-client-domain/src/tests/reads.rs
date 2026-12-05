@@ -34,6 +34,44 @@ fn a_read_is_told_its_one_page_by_its_handle() {
 }
 
 #[test]
+fn an_activity_read_delivers_the_run_stop_with_its_page() {
+    use super::fixtures::{RUN_ATTEMPT, SUBJECT_TASK};
+    use contract::{
+        Activity, ActivityLine, ActivityPage, DecodedActivityLine, ReadResult, ReadValue, RunBound, RunEnd,
+    };
+    use skein_lib::{Duration, Wall};
+    const POSITION: u64 = 11;
+    const DESCRIPTION: &[u8] = b"Run the brief's exit tests";
+    let mut client = Client::started();
+    let read = client
+        .read(PAGE, Readable::Jig(contract::Read::Activity { task: SUBJECT_TASK, before: None, thinking: false }));
+    let words = contract::Text::new(Box::from(DESCRIPTION), 256).expect("bounded description");
+    let line = DecodedActivityLine {
+        source: Box::new(ActivityLine {
+            task: SUBJECT_TASK,
+            position: POSITION,
+            at: Wall::EPOCH,
+            line: Activity::RunEnded {
+                attempt: RUN_ATTEMPT,
+                end: RunEnd::Parked,
+                spent: 0,
+                bound: Some(RunBound::Time(Duration::from_secs(3_600))),
+                cut: List::from_boxed(Box::new([words])),
+            },
+        }),
+        decoded: None,
+    };
+    let page = Readout::Jig(ReadResult::Value(ReadValue::Activity(Box::new(ActivityPage {
+        cut: false,
+        rows: List::from_boxed(Box::new([line])),
+        before: None,
+        after: None,
+    }))));
+    client.step(Event::Up { up: Up::ReadDone { read, result: page.clone() } });
+    assert_eq!(client.told().as_ref(), &[Told::Page { handle: PAGE, page }]);
+}
+
+#[test]
 fn a_second_read_on_a_handle_drops_the_first_s_page() {
     for what in [project(PROJECT), Readable::Jig(contract::Read::Turn { task: 7, attempt: 44, turn: 3 })] {
         let mut limits = super::fixtures::limits();

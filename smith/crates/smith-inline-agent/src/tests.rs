@@ -695,7 +695,7 @@ fn the_inline_answer_measures_the_exhausted_accounts_wait() {
             spent: run::Spend::ZERO,
             turns: 0,
         };
-        let translated = translate::answer(answer, None, now);
+        let translated = translate::answer(answer, None, Box::default(), now);
         assert_eq!(
             translated.result,
             host::RunResult::Failed {
@@ -857,7 +857,7 @@ fn the_inline_answer_keeps_a_program_failures_report_status() {
             spent: run::Spend::ZERO,
             turns: 0,
         };
-        let translated = translate::answer(answer, None, Time::ZERO);
+        let translated = translate::answer(answer, None, Box::default(), Time::ZERO);
         assert_eq!(
             translated.result,
             host::RunResult::Failed {

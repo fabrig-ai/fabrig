@@ -269,6 +269,8 @@ of domain/host.md, section 2.
 | waiting | the last message read, if any | when the run waits for a message, or awaits its first |
 | long | what it is (`check`, `completion`, `command` or `grant`) and how long, at most, as a duration | when the checks, an LLM completion or a command start, a completion waits out its provider's rate limit (as `completion`, until its retry), or a completion waits for a grant (domain/session.md, section 4) |
 | long done | nothing | when one ends |
+| background | its number in this activation, from one; its description, if its call gave one (below) | when main starts a command that runs on beside its turns: a job, as its `shell` call answers `running` (domain/session.md, section 5); on a program backend, a background command, once its result is told (programs-claude-code.md, 1.12) |
+| background ended | its number | when that command ends before the run answers: a job's process ended, its end read or not; a program's command ended (programs-claude-code.md, 1.12); never for one the run's end stops |
 | unauthorized | an account and a generation | when a provider refused that credential, or a program source's login was lost (programs-claude-code.md, 1.6) |
 | limited | an account, and its reset (below) | when its account reached a usage limit |
 | refused | an account, and the provider's code and reason (below) | when its provider refused the account what the run asked, such as a model its plan does not serve |
@@ -276,7 +278,27 @@ of domain/host.md, section 2.
 | fact | one fact (section 8) | while the run is admitted and has not answered, with room to spare; any other is not projected, and counted (section 7) |
 | live | a piece of live content (below) | while the run is admitted and has not answered, only for a kind the start asked for, with room to spare; any other is dropped, and counted (section 7) |
 | signalled | the signal, `interrupt` or `terminate`; the sender's process id, if the system names one | at most once per run: when the agent hears a termination signal while the run is live, its channel open and the host's cancel not yet heard, or at its admission for one heard before it; a request to the host, never a cancel (agent.md, section 6; domain/host.md, section 4); added in version 12 |
-| answer | the turns it took; what it spent; the last message read, if any; how it ended (below) | the last word |
+| answer | the turns it took; what it spent; the last message read, if any; how it ended (below); the descriptions of the background commands its end cut short (below) | the last word |
+
+**A background command** is main's work that runs on while its turns
+go on, a job or a program's background command, told so that a host can
+show what its run waits on and what its end stopped (temper's request of
+2026-12-05):
+
+- **its description:** a program's command's `description`
+  (programs-claude-code.md, 1.12), cut at a character to 256 bytes, so
+  that a host names it in the agent's own words; none for a job, whose
+  `shell` call has none, or a command whose call gave none, which a
+  host words as a command the run started;
+- **its number** names it for its end alone: a host keeps nothing of
+  it past the run's answer;
+- **cut short,** in the answer: the description of each background
+  command told and not ended when the run answered, empty for one with
+  none, whatever the end, in the order they started, at most 16, the
+  rest left out. Parking closes
+  main's session and ends the program, so a parked run's are stopped
+  too (domain/run-messages.md, 1, *Parking*), as are those the wind-down
+  parked over.
 
 **A piece of live content** is what the run's main conversation's
 completion streamed, in bytes, before its turn commits:
@@ -390,7 +412,10 @@ nothing converts it across builds (temper's `draft/archive/redeploys.md`, 4.4).
 **How a run ended** (domain/run.md, section 9):
 
 - **accepted,** with its result, as bytes (charter.md);
-- **parked;**
+- **parked,** with what ran out where a part of its budget began the
+  wind-down it parked in (domain/budget.md, 1), named as the budget's
+  failure below names it, what ran out, what was used and its bound,
+  else none, so that a host can say a run paused at its limit;
 - **failed,** typed, so the host can act without reading prose:
   - the model, with its provider's failure class, its evidence, the
     charter's index of its model, its attempts and its report, the

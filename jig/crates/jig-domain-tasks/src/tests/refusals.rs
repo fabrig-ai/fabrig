@@ -399,6 +399,7 @@ fn a_job_refuses_parks_followups_and_exceeded_without_changing_its_attempt() {
                 end: end.clone(),
                 saved: None,
                 cause,
+                stopped: crate::RunStop::empty(),
             });
             assert_refusal(&out, crate::Refusal::Executor);
             assert_eq!(h.domain.task(2), Some(&before));
@@ -477,6 +478,7 @@ fn a_job_refusal_pauses_without_a_try() {
         end: crate::End::Refused,
         saved: None,
         cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     let row = h.domain.task(2).unwrap();
     let crate::Phase::Active(crate::Active::BackingOff { .. }) = row.phase else { panic!("job backs off") };
@@ -526,6 +528,7 @@ fn a_jobs_failure_reason_reaches_its_retry_notice_and_hold() {
             cause: crate::Cause::Unpriced,
             saved: None,
             end: crate::End::FailedWithReason { class: crate::Class::Transient, reason: reason.clone() },
+            stopped: crate::RunStop::empty(),
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(
@@ -563,6 +566,7 @@ fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
             end: crate::End::Recheck,
             saved: None,
             cause,
+            stopped: crate::RunStop::empty(),
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
@@ -594,6 +598,7 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
                 why: crate::SuspendWhy::Stopped,
                 window: skein_lib::Duration::from_secs(30),
             }),
+            stopped: crate::RunStop::empty(),
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
@@ -614,7 +619,7 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
             panic!("closed attempt");
         };
         assert_eq!((attempt.ended, attempt.end.as_ref()), (Some(h.env.wall), Some(&end)));
-        let expected = crate::Line::RunEnded { attempt: 1, end, spent: 0 };
+        let expected = crate::Line::RunEnded { attempt: 1, end, spent: 0, bound: None, cut: Box::new([]) };
         let mut activity = false;
         let mut activated = false;
         for request in &out {
@@ -651,6 +656,7 @@ fn a_suspension_survives_preparation_and_closes_at_the_next_claim_or_hold() {
                 why: crate::SuspendWhy::Stopped,
                 window: skein_lib::Duration::from_secs(30),
             }),
+            stopped: crate::RunStop::empty(),
         });
         let suspension = h.domain.suspension(2);
         h.env.wall = Wall::from_nanos(120_000_000_000);
@@ -720,6 +726,7 @@ fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
                 end,
                 cause: crate::Cause::Unpriced,
                 saved: None,
+                stopped: crate::RunStop::empty(),
             });
             let row = h.domain.task(2).unwrap();
             if index == 0 {
@@ -769,6 +776,7 @@ fn infrastructure_backs_off_twelve_times_then_holds_with_its_reason() {
             cause: crate::Cause::Unpriced,
             saved: None,
             end: crate::End::FailedWithReason { class: crate::Class::Infrastructure, reason: reason.clone() },
+            stopped: crate::RunStop::empty(),
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.tries().infrastructure, u32::try_from(attempt).unwrap());
@@ -814,6 +822,7 @@ fn a_version_refusal_keeps_tries_and_its_reason_without_a_retry_bound() {
             cause: crate::Cause::Unpriced,
             saved: None,
             end: crate::End::RefusedWithReason { reason: reason.clone() },
+            stopped: crate::RunStop::empty(),
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.tries(), tries);

@@ -120,6 +120,7 @@ impl Measured {
                     | LinkUp::Logins { .. }
                     | LinkUp::SignedOut { .. }
                     | LinkUp::Piece { .. }
+                    | LinkUp::Background { .. }
                     | LinkUp::Activity { .. }
                     | LinkUp::Unauthorized { .. }
                     | LinkUp::Usage { .. }
@@ -491,7 +492,14 @@ fn transcripts_and_delivery_feedback_keep_their_order() {
             })),
             [Asked::Turn, Asked::Other]
         );
-        host.step(Event::Agent(FromAgent::Finished { read: None, owner, turns: 1, spent: 29, finish: Finish::Parked }));
+        host.step(Event::Agent(FromAgent::Finished {
+            stopped: jig_domain_link::RunStop::empty(),
+            read: None,
+            owner,
+            turns: 1,
+            spent: 29,
+            finish: Finish::Parked,
+        }));
         let [Asked::Save { owner: saving }] =
             host.step(Event::Agent(FromAgent::Gone { owner, detail: bytes(u64::from(limits.detail_bytes)) }))[..]
         else {
@@ -628,6 +636,7 @@ fn maximum_input_pieces_keep_their_payloads_and_order() {
             }
             LinkUp::Activity { .. } => activity += 1,
             other @ (LinkUp::ListRead { .. }
+            | LinkUp::Background { .. }
             // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
             | LinkUp::Guides { .. }
             | LinkUp::Paused { .. }

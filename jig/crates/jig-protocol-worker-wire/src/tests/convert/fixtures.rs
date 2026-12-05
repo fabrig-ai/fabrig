@@ -240,6 +240,8 @@ impl Payloads {
 
     fn run_answer(ending: wire::Ending) -> FromWorker {
         FromWorker::Answer(wire::Answer {
+            bound: None,
+            cut: List::with_capacity(0),
             task: 10,
             attempt: 11,
             turns: 12,

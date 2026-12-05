@@ -48,6 +48,8 @@ fn finishes(h: &mut Harness, fault: agent::ModelFault, failure: host::RunFailure
     h.hold = true;
     h.say(agent::Up::Answer {
         answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,

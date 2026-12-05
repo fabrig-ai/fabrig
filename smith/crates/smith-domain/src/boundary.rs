@@ -269,9 +269,15 @@ pub enum Request {
         to: ReplyTo,
         answer: run::Answer,
         detail: Box<[u8]>,
+        /// Descriptions of background commands cut short, empty for an undescribed command, at most 16 in start order.
+        cut_short: Box<[Box<[u8]>]>,
         /// Last message covered by a told main turn; none before any read.
         read: Option<Token>,
     },
+    /// To the host: main's command continues alongside its turns.
+    Background { host_run: Token, number: u32, description: Option<Box<[u8]>> },
+    /// To the host: a told background command ended before shutdown stopped it.
+    BackgroundEnded { host_run: Token, number: u32 },
     /// To the host: bounded work of `host_run` began; one `LongDone` ends it.
     Long { host_run: Token, operation: Operation, until: Time },
     /// To the host: one announced operation has ended.
@@ -329,6 +335,21 @@ pub enum Operation {
     Grant,
 }
 
+/// A granted program command reported running in a successful built-in result.
+#[derive(PartialEq, Eq, Debug)]
+pub struct ProgramBackground {
+    /// Program identity, absent when the result did not name it.
+    pub task_id: Option<Box<[u8]>>,
+    /// The caller's description, if given, cut to 256 bytes.
+    pub description: Option<Box<[u8]>>,
+    /// First command line, for local feedback only and only when undescribed.
+    pub fallback: Box<[u8]>,
+    /// Fallback deadline measured from the result's receipt.
+    pub until: Time,
+    /// A notice arrived while the result was buffered behind its call.
+    pub ended: bool,
+}
+
 /// Provider and machine terminals returned to the root or its inline owner.
 #[derive(PartialEq, Eq, Debug)]
 pub enum Below {
@@ -339,7 +360,11 @@ pub enum Below {
     /// The program observed this whole file version for the addressed session (smith/docs/design/domain/tools.md, 10).
     ReadVersion { owner: Token, place: tools::Place, version: tools::Version },
     /// The program reports a built-in call's result after its completion (smith/docs/design/protocol/programs-claude-code.md, 1.5).
-    BuiltinResult { owner: Token, id: Box<[u8]>, text: Box<[u8]>, error: bool },
+    BuiltinResult { owner: Token, id: Box<[u8]>, text: Box<[u8]>, error: bool, background: Option<ProgramBackground> },
+    /// A held shell job's process ended, independently of collection.
+    JobEnded { owner: Token },
+    /// The program reports that a background command ended.
+    ProgramBackgroundEnded { owner: Token, task_id: Box<[u8]> },
     /// Terminal for `Complete`: the LLM produced its next message.
     Completed {
         owner: Token,

@@ -667,6 +667,7 @@ fn host_event(up: host::LinkUp) -> Event {
             invalid_saved: false,
             invalid: false,
             part: None,
+            stopped: jig_domain_tasks::RunStop::empty(),
         })),
         other => port::In::Up(other),
     };
@@ -992,6 +993,8 @@ fn either_start_refusal_cause_assembles_a_permanent_end() {
                 run: run.run,
                 attempt: run.attempt,
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,

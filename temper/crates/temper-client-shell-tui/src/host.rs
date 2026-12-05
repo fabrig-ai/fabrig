@@ -240,6 +240,8 @@ impl Host {
         // The TUI reads no earlier page as the head nears, so each chat it opens asks for its
         // opening whole (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
         let client = root::Limits { opening: root::limits::Opening::Whole, ..limits.native.client };
+        let mut root = root::new(&client, seed);
+        root.enable_chat_thinking();
         Host {
             #[cfg(test)]
             events: Vec::new(),
@@ -249,7 +251,7 @@ impl Host {
             #[cfg(test)]
             brief_events: Vec::new(),
             brief_project: None,
-            root: root::new(&client, seed),
+            root,
             state: None,
             view: tui::View::new(&limits.view, words),
             env: Env { now, wall, limits: client },
@@ -409,7 +411,10 @@ impl Host {
                                 self.act(Act::Stop);
                             }
                             Some(event) => self.event(event, &mut duties),
-                            None if self.view.list_focused() && matches!(key, Key::Char(_)) => {
+                            None if self.view.list_focused()
+                                && matches!(key, Key::Char(_))
+                                && (key != Key::Char('o') || self.view.tab() != Some(tui::Tab::Config)) =>
+                            {
                                 self.notice(tui::Notice::Keys);
                             }
                             None => {}
@@ -731,9 +736,12 @@ impl Host {
         self.note = files.note;
         self.project = files.project;
         let mut kept = List::with_capacity(u32::try_from(files.kept.len()).expect("bounded store"));
+        let mut thinking_shown = false;
         for record in files.kept {
             if record.key.as_ref() == THEME_KEY {
                 self.choice = ThemeChoice::read(&record.bytes);
+            } else if record.key.as_ref() == tui::THINKING_KEY {
+                thinking_shown = record.bytes.as_ref() == b"shown";
             } else {
                 kept.push(record).expect("counted store");
             }
@@ -747,6 +755,7 @@ impl Host {
             with: if front { None } else { files.credential.map(With::Held) },
         });
         self.look();
+        self.tell(Told::Thinking { shown: thinking_shown });
         self.step(Event::Launchpad);
     }
 
@@ -982,6 +991,21 @@ impl Host {
                 self.tell(Told::ThemeList { open: false });
                 self.typed(value);
             }
+            tui::Event::ChangePreference { preference } => match preference {
+                tui::Preference::Thinking => {
+                    let shown = !self.state().thinking_shown();
+                    self.tell(Told::Thinking { shown });
+                    self.keep_preference(tui::THINKING_KEY, if shown { b"shown" } else { b"hidden" }, duties);
+                }
+                tui::Preference::Theme => {
+                    let choice = match self.choice {
+                        ThemeChoice::Auto => ThemeChoice::Light,
+                        ThemeChoice::Light => ThemeChoice::Dark,
+                        ThemeChoice::Dark => ThemeChoice::Auto,
+                    };
+                    self.keep_theme(choice, duties);
+                }
+            },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
                 if let Some(choice) = choice {
@@ -2111,11 +2135,13 @@ impl Host {
         };
         self.step(Event::LookKept { look: Look { theme, ..self.root.pages().look() } });
         self.theme = tui::theme(choice.scheme(self.terminal), self.background);
+        self.keep_preference(THEME_KEY, choice.print(), duties);
+    }
+
+    fn keep_preference(&mut self, key: &[u8], bytes: &[u8], duties: &mut Duties) {
         self.route(duties);
         let mut records = List::with_capacity(1);
-        records
-            .push(jig_client::Record { key: THEME_KEY.into(), bytes: choice.print().into() })
-            .expect("one theme record");
+        records.push(jig_client::Record { key: key.into(), bytes: bytes.into() }).expect("one preference record");
         duties.asked.push(jig_client::Request::Save { records });
         self.root_writes.push(false);
     }
@@ -2318,6 +2344,8 @@ impl Host {
             Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
             Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
             Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
+            Key::Char('5') => tui::Arrow::SelectTab(tui::Tab::Config),
+            Key::Char(' ') if self.view.tab() == Some(tui::Tab::Config) => tui::Arrow::Open,
             Key::Char('c') => tui::Arrow::ClosedChats,
             Key::Char('o') => tui::Arrow::Web,
             Key::Enter | Key::Right => tui::Arrow::Open,

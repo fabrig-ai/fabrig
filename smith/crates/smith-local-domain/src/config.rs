@@ -252,8 +252,8 @@ impl Config {
             Ok(()) => {}
             Err(reason) => match reason {
                 run::BudgetRefusal::Reserve(part) => match part {
-                    run::Part::Turns => {}
-                    run::Part::Spend | run::Part::Time => return Err(Invalid::Budget(reason)),
+                    run::Part::Turns if self.budget.turns != 0 => {}
+                    run::Part::Turns | run::Part::Spend | run::Part::Time => return Err(Invalid::Budget(reason)),
                 },
                 run::BudgetRefusal::Ceiling(_)
                 | run::BudgetRefusal::Empty(_)

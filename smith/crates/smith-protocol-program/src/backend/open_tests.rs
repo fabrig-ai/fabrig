@@ -176,6 +176,7 @@ fn a_yield_interrupts_and_returns_the_held_completion() {
         .filter_map(|event| match event {
             ToDomain::Completed { owner, completion } => Some((*owner, completion)),
             ToDomain::BuiltinResult { .. }
+            | ToDomain::ProgramBackgroundEnded { .. }
             | ToDomain::ReadVersion { .. }
             | ToDomain::Usage { .. }
             | ToDomain::Failed { .. }

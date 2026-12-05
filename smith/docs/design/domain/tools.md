@@ -522,7 +522,10 @@ domain checks each call before it runs.
     and the commands' environment (protocol/programs.md, 4.2), and its
     deadline is the program's, within the run's wall time;
   - jobs: a command the program runs in the background is the
-    program's, and ends with it.
+    program's, and ends with it; the run holds it as work still running
+    until the program says it ended, so that main neither waits nor
+    replies into a park that would stop it
+    (../protocol/programs-claude-code.md, 1.12).
 - **Outcomes are text.** A built-in tool's result is told as the text
   the program wrote, never as this domain's typed outcome
   (protocol/transcript.md, section 2).

@@ -237,5 +237,6 @@ fn arrival(up: host::LinkUp) -> In {
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: jig_domain_core::tasks::RunStop::empty(),
     }))
 }

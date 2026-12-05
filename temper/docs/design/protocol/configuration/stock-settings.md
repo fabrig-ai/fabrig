@@ -47,7 +47,9 @@ The stock catalogue of charters, templates, policies and project settings.
   inspect and agents tool families, no modify, no shell; a call's
   timeout 10 s; host families every one but settings and asking, 1,023
   (`stock.md`, 3). They are the stock's values, set on each charter that
-  takes them, never read from a charter at a start.
+  takes them, never read from a charter at a start. Charter 17, the
+  chat's, takes none of their run: its turns and time are none, a run
+  of no bound of its own (`stock.md`, 3, *Charter 17, the chat's*).
 - **Retired** (`../../draft/ways-only.md`, 7 and 9): templates 4, a goal
   landed whole (`draft-goal`), and 6, a design session
   (`design-session`), and charters 1, the chat of today's old pages

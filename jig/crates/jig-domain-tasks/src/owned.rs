@@ -26,13 +26,13 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             crate::Line::Stood { words, .. } => bytes(words.len()),
             crate::Line::NowWritten { line, .. } => bytes(line.len()),
             crate::Line::Kept { pending, .. } => bytes(size_of_val(&**pending)),
+            crate::Line::RunEnded { cut, .. } => Some(jig_domain_contract::ops::cut_bytes(cut)),
             crate::Line::TalkOpened { .. }
             | crate::Line::TalkEnded { .. }
             | crate::Line::SessionEnded { .. }
             | crate::Line::Decided { .. }
             | crate::Line::Milestone { .. }
             | crate::Line::RunBegan { .. }
-            | crate::Line::RunEnded { .. }
             | crate::Line::Turn { .. } => Some(0),
         },
         Stored::Hold(row) => held_bytes(&row.held.was, row.held.source.as_deref()),

@@ -57,6 +57,10 @@ enum ModelEvidence = d::ModelEvidence
 record ModelFailure = d::ModelFailure
 record Failed by hand
 enum Ending by hand
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = l::RunBound { turns tuple, time tuple, spend tuple }
 record Answer by hand
 enum Operation = l::Operation
 record Long by hand
@@ -66,6 +70,8 @@ record PhaseValue by hand
 record InputCall
 enum LiveKind = d::LiveKind { input { id = call } }
 record Piece = d::Piece
+record BackgroundBegun by hand
+record BackgroundEnded by hand
 enum FactValue by hand
 record Fact by hand
 record Unauthorized by hand

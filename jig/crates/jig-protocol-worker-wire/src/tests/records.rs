@@ -16,15 +16,18 @@ const UP_KINDS: u32 = 21;
 const DOWN_KINDS: u32 = 23;
 const CHANNEL_KINDS: u32 = UP_KINDS + DOWN_KINDS;
 fn hello_terms(largest: u32) -> List<Term> {
-    let mut terms = List::with_capacity(UP_KINDS);
-    terms.push(Term { kind: 0x0100, largest }).expect("hello term slot");
     // Hand-counted bounds for Turn, Call, Answer, Fact and the three notices:
     // a refusal's code and reason each take a length and sixteen bytes.
     // ModelFailure.refusal takes an option tag, length and twenty-four bytes.
+    // Answer's bound adds the option and variant tags plus a u64, and cut
+    // adds a list count and up to sixteen length-prefixed descriptions.
+    const ANSWER: u32 = 268 + (1 + 1 + 8) + (4 + 16 * (4 + 256));
+    let mut terms = List::with_capacity(UP_KINDS);
+    terms.push(Term { kind: 0x0100, largest }).expect("hello term slot");
     for (kind, largest) in [
         (0x0101, 96),
         (0x0102, 103),
-        (0x0103, 268),
+        (0x0103, ANSWER),
         (0x0104, 398),
         (0x0105, 28),
         (0x0106, 29),
@@ -465,7 +468,9 @@ fn a_count_fact_carries_kind_time_and_count() {
         other @ (crate::FactValue::Phase(_)
         | crate::FactValue::Long(_)
         | crate::FactValue::LongDone
-        | crate::FactValue::Piece(_)) => {
+        | crate::FactValue::Piece(_)
+        | crate::FactValue::BackgroundBegun(_)
+        | crate::FactValue::BackgroundEnded(_)) => {
             panic!("unexpected activity {other:?}")
         }
     }
@@ -484,7 +489,9 @@ fn a_long_operation_fact_keeps_its_span() {
         other @ (crate::FactValue::Phase(_)
         | crate::FactValue::Count(_)
         | crate::FactValue::LongDone
-        | crate::FactValue::Piece(_)) => {
+        | crate::FactValue::Piece(_)
+        | crate::FactValue::BackgroundBegun(_)
+        | crate::FactValue::BackgroundEnded(_)) => {
             panic!("unexpected activity {other:?}")
         }
     }

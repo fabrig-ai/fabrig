@@ -708,6 +708,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
             end: tasks::End::Failed(tasks::Class::Lost),
             cause: tasks::Cause::Unpriced,
             saved: None,
+            stopped: tasks::RunStop::empty(),
         }),
         &mut out,
     );

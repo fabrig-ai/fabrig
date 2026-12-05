@@ -46,6 +46,7 @@ fn declared_failure(executor: Executor, reason: &[u8], bound: u32) -> Harness {
                 end: End::Finished { result, cancel_delegates: false },
                 saved: None,
                 cause: Cause::Priced { cumulative: 0 },
+                stopped: RunStop::empty(),
             })
         }
         Executor::Person(_) => h.send(Event::AnswerPerson { reply_to: to(), task: 12, person: 10, result }),

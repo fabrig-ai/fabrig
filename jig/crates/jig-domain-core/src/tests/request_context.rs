@@ -292,6 +292,7 @@ pub(super) fn activation(core: &mut Core, limits: &Limits, attempt: u64, end: ta
         end,
         saved: None,
         cause: tasks::Cause::Priced { cumulative: spent },
+        stopped: jig_domain_tasks::RunStop::empty(),
     }
 }
 

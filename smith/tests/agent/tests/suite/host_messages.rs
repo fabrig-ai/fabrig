@@ -138,7 +138,7 @@ fn host_turn_ack_and_send_rights_survive_root_parking_and_exit_tree_empty_eof() 
         .collect();
     assert_eq!(windows, [true, false, false], "only the historical first turn opens the initial window");
     assert!(host.seen.answer.is_some(), "root answer was accepted after all Turns");
-    let run::Answer::Parked { spent, turns } = agent.answer() else { panic!("the final root word is Parked") };
+    let run::Answer::Parked { spent, turns, .. } = agent.answer() else { panic!("the final root word is Parked") };
     assert_accounting(host.seen.answer.as_ref().expect("forwarded answer"), *turns, *spent);
     assert_eq!(host.seen.turns.keys().copied().collect::<Vec<_>>(), [1]);
     assert_eq!(host.seen.turns[&1].value(), &agent.turns()[0], "parent retains the complete record");
@@ -175,7 +175,7 @@ fn assert_accounting(answer: &host::Answer, turns: u32, spent: run::Spend) {
 
 /// Translate the root final `Spend` without session usage or `Turn` metadata.
 fn final_accounting(turns: u32, spent: run::Spend, result: RunResult, read: Option<Token>) -> host::Answer {
-    host::Answer { turns, spent: spent.units, result, read }
+    host::Answer { turns, spent: spent.units, result, read, cut_short: Box::default(), parked_budget: None }
 }
 
 #[test]

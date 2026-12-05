@@ -233,7 +233,13 @@ fn scripted_suspensions_and_worker_waits_keep_their_wire_facts() {
         [(c::SuspendWhy::Stopped, w::SuspendWhy::Stopped), (c::SuspendWhy::Restarted, w::SuspendWhy::Restarted)]
     {
         let end = c::RunEnd::Suspended { worker: 2, why };
-        let value = c::Activity::RunEnded { attempt: 4, end: end.clone(), spent: 19 };
+        let value = c::Activity::RunEnded {
+            attempt: 4,
+            end: end.clone(),
+            spent: 19,
+            bound: None,
+            cut: skein_lib::List::with_capacity(0),
+        };
         let record = values::wire_activity(&value);
         let bytes = record.encode(&w::CEILINGS).unwrap();
         let decoded = w::Activity::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
@@ -242,7 +248,9 @@ fn scripted_suspensions_and_worker_waits_keep_their_wire_facts() {
             w::Activity::RunEnded(w::ActivityRunEnded {
                 attempt: 4,
                 end: w::RunEnd::Suspended(w::RunEndSuspended { worker: 2, why: expected }),
-                spent: 19
+                spent: 19,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
             })
         );
         let value = c::ReadValue::History(Box::new(c::HistoryPage {

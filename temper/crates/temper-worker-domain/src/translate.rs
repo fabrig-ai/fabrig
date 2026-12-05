@@ -9,6 +9,7 @@ use alloc::boxed::Box;
 
 use crate::wire;
 use jig_domain_host as host;
+use jig_domain_link::{RunBound, RunStop};
 use skein_lib::bytes::copy_of;
 use skein_lib::{List, Token};
 use smith_host_domain as agent;
@@ -518,9 +519,96 @@ fn diagnostic_part(text: &mut List<u8>, bytes: &[u8]) {
     }
 }
 
+/// The result and the reason it stopped are separate facts (jig's domain/tasks/lifecycle.md, 12.1).
+pub(crate) fn stopped(answer: &mut agent::Answer) -> RunStop {
+    let bound = match &answer.result {
+        agent::RunResult::Parked => match answer.parked_budget {
+            Some(parked) => run_bound(parked.exhausted, parked.bound),
+            None => None,
+        },
+        agent::RunResult::Failed { failure } => match failure {
+            agent::RunFailure::Budget { exhausted, bound, .. } => run_bound(*exhausted, *bound),
+            agent::RunFailure::Transcript(_)
+            | agent::RunFailure::Model(_)
+            | agent::RunFailure::Policy(_)
+            | agent::RunFailure::Cancelled
+            | agent::RunFailure::Stale => None,
+        },
+        agent::RunResult::Refused { .. } => return RunStop::empty(),
+        agent::RunResult::Accepted { .. } => None,
+    };
+    // Smith's channel already applies these bounds. Keep a typed answer even if a caller did not.
+    let cut = core::mem::replace(&mut answer.cut_short, Box::new([]));
+    let count = cut.len().min(skein_lib::usize_of(RunStop::COMMANDS));
+    let mut kept = List::with_capacity(u32::try_from(count).expect("bounded description count"));
+    for (index, description) in cut.into_iter().enumerate() {
+        if index >= count {
+            break;
+        }
+        if description.len() <= skein_lib::usize_of(RunStop::DESCRIPTION_BYTES)
+            && skein_lib::bytes::is_utf8(&description)
+        {
+            kept.push(description).expect("at most the first bounded descriptions");
+        }
+    }
+    RunStop::new(bound, kept.into_boxed()).expect("bounded UTF-8 descriptions")
+}
+
+fn run_bound(exhausted: agent::Exhausted, bound: Option<u64>) -> Option<RunBound> {
+    let bound = bound?;
+    Some(match exhausted {
+        agent::Exhausted::Turns => RunBound::Turns(u32::try_from(bound).ok()?),
+        agent::Exhausted::Time => RunBound::Time(skein_lib::Duration::from_nanos(bound.checked_mul(1_000_000)?)),
+        agent::Exhausted::Spend => RunBound::Spend(bound),
+        agent::Exhausted::Tokens(_) | agent::Exhausted::Overflow(_) => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smith_times_become_durations_and_other_exhaustion_has_no_bound() {
+        use agent::{Exhausted, Overflow, ReceivingLimit};
+        use skein_lib::Duration;
+
+        const MILLIS: u64 = 3_600_000; // One hour on Smith's channel.
+        for (exhausted, bound, expected) in [
+            (Exhausted::Time, Some(MILLIS), Some(RunBound::Time(Duration::from_secs(3_600)))),
+            (Exhausted::Time, None, None),
+            (Exhausted::Tokens(ReceivingLimit::Output), Some(MILLIS), None),
+            (Exhausted::Overflow(Overflow::Spend), Some(MILLIS), None),
+        ] {
+            assert_eq!(run_bound(exhausted, bound), expected);
+        }
+    }
+
+    #[test]
+    fn worker_trims_the_report_then_drops_overlong_descriptions() {
+        const COMMANDS: u32 = 16; // Worker answer schema.
+        const DESCRIPTION: usize = 256;
+        let at_bound = Box::<[u8]>::from([b'a'; DESCRIPTION]);
+        let mut cut = List::with_capacity(COMMANDS + 1);
+        let mut expected = List::with_capacity(COMMANDS - 1);
+        cut.push(at_bound.clone()).unwrap();
+        expected.push(at_bound).unwrap();
+        for _ in 2..COMMANDS {
+            cut.push(Box::new([])).unwrap();
+            expected.push(Box::new([])).unwrap();
+        }
+        cut.push(Box::new([b'b'; DESCRIPTION + 1])).unwrap();
+        cut.push(Box::from(b"Past the first sixteen".as_slice())).unwrap();
+        let mut answer = agent::Answer {
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: agent::RunResult::Parked,
+            cut_short: cut.into_boxed(),
+            parked_budget: None,
+        };
+        assert_eq!(stopped(&mut answer).into_parts(), (None, expected.into_boxed()));
+    }
 
     #[test]
     fn an_untooled_program_keeps_its_operator_detail() {

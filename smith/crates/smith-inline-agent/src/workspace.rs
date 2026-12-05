@@ -127,7 +127,12 @@ pub(crate) fn terminal(slot: &mut Slot, terminal: Below) -> Option<smith::Event>
             }
             Machine::Read { .. } | Machine::ProbeHooks { .. } => return None,
         },
-        Below::Classified { .. } | Below::Usage { .. } | Below::BuiltinResult { .. } | Below::ReadVersion { .. } => {}
+        Below::Classified { .. }
+        | Below::Usage { .. }
+        | Below::BuiltinResult { .. }
+        | Below::ReadVersion { .. }
+        | Below::JobEnded { .. }
+        | Below::ProgramBackgroundEnded { .. } => {}
     }
     Some(smith::Event::Below(terminal))
 }

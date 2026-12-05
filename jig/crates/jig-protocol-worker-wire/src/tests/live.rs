@@ -118,3 +118,26 @@ fn the_smallest_new_records_have_fixed_widths() {
         38
     );
 }
+
+#[test]
+fn background_facts_round_trip_with_an_optional_bounded_description() {
+    let run = u64::MAX - 1;
+    let attempt = u64::MAX - 2;
+    let number = u64::MAX;
+    for value in [
+        wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description: Some(repeated(b'd', 256)) }),
+        wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description: None }),
+        wire::FactValue::BackgroundEnded(wire::BackgroundEnded { number }),
+    ] {
+        let fact = wire::Fact { task: run, attempt, value };
+        let mut writer = Writer::new(usize::try_from(fact.measure(&wire::CEILINGS).unwrap()).unwrap());
+        fact.write(&wire::CEILINGS, &mut writer).unwrap();
+        assert_eq!(wire::Fact::decode(&wire::CEILINGS, &mut Reader::new(&writer.finish())), Ok(fact));
+    }
+
+    let wide = wire::BackgroundBegun { number, description: Some(repeated(b'd', 257)) };
+    assert_eq!(
+        wide.measure(&wire::CEILINGS),
+        Err(v22::Problem { path: v22::paths::BACKGROUND_BEGUN_DESCRIPTION, reason: skein_codec::Reason::Bound })
+    );
+}

@@ -400,7 +400,14 @@ fn spawned_agent_receives_saved_start_message_and_durable_turn_ack() {
         Event::Process(process::Event::Received {
             owner,
             message: host::Up::Answer {
-                answer: host::Answer { read: Some(Token::new(1)), turns: 1, spent: 0, result: host::RunResult::Parked },
+                answer: host::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
+                    read: Some(Token::new(1)),
+                    turns: 1,
+                    spent: 0,
+                    result: host::RunResult::Parked,
+                },
             },
         }),
         &mut out,
@@ -685,13 +692,18 @@ fn a_one_turn_configuration_keeps_scalar_and_completion_startup_checks() {
     assert_eq!(configured.validate(&limits), Err(Invalid::Budget(run::BudgetRefusal::Completion { most: 4_128 })));
     configured.budget.spend = 4_128;
     assert_eq!(configured.validate(&limits), Ok(()), "the real run still refuses the finishing turns");
-    configured.budget.turns = 0;
-    assert_eq!(configured.validate(&limits), Err(Invalid::Budget(run::BudgetRefusal::Empty(run::Part::Turns))));
     configured.budget.turns = limits.smith.run.budget.turns + 1;
     assert_eq!(
         configured.validate(&limits),
         Err(Invalid::Budget(run::BudgetRefusal::Ceiling(run::Ceiling::Turns(limits.smith.run.budget.turns))))
     );
+    configured.budget.turns = 0;
+    configured.budget.time = Duration::ZERO;
+    configured.budget.spend = limits.smith.run.budget.spend;
+    let domain = Domain::new(configured, &limits, true, 71).expect("zero takes the agent limits");
+    let (charter, _) = domain.charter();
+    assert_eq!(charter.budget.turns, limits.smith.run.budget.turns);
+    assert_eq!(charter.budget.time, limits.smith.run.budget.time);
 }
 
 pub(super) fn saved_window_turn() -> smith_domain::Turn {
@@ -987,6 +999,8 @@ fn each_model_fault_has_its_exit_status() {
         (completion_fault(host::CompletionFailure::Unauthorized), crate::ExitStatus::Credentials { account: 9 }),
     ] {
         let answer = host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,

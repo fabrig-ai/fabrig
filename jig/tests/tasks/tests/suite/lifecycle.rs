@@ -938,6 +938,7 @@ fn open_park_keeps_saved_charge_and_delegates_then_cancel_wins() {
         cause: Cause::Priced { cumulative: 3 },
         end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
         saved: Some(saved.clone()),
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
     assert_eq!(w.record(1).run().expect("hosted fixture").saved.as_ref(), saved.as_ref());
@@ -975,6 +976,7 @@ fn open_still_refuses_bad_saved_work_before_normalizing_a_finish() {
             ]
             .into(),
         ),
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     refused(&w.replies[&call], Refusal::Contract);
     assert_eq!(w.record(1), &before);

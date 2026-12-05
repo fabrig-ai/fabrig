@@ -211,7 +211,7 @@ impl World {
                 Some(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT))
             }
             Request::Encode { owner, value } => Some(Event::Encoded { owner, encoded: protocol::encode(value) }),
-            Request::Fact { owner, body } => Some(Event::Activity { owner, activity: protocol::activity(&body) }),
+            Request::Fact { owner, fact } => Some(protocol::fact(owner, fact)),
             Request::RedsAsk { owner, check, ask: wire::Ask::Reds } => {
                 Some(Event::RedsAsk { owner, check, bytes: b"reds".as_slice().into() })
             }
@@ -418,6 +418,8 @@ impl World {
             index,
             agent::Up::Answer {
                 answer: agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
                     read: None,
                     turns: 0,
                     spent: 0,
@@ -431,7 +433,14 @@ impl World {
         self.say(
             index,
             agent::Up::Answer {
-                answer: agent::Answer { read: None, turns: 0, spent: 0, result: protocol::report(b"done") },
+                answer: agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
+                    read: None,
+                    turns: 0,
+                    spent: 0,
+                    result: protocol::report(b"done"),
+                },
             },
         )
     }
@@ -574,6 +583,8 @@ impl World {
                     index,
                     agent::Up::Answer {
                         answer: agent::Answer {
+                            cut_short: Box::default(),
+                            parked_budget: None,
                             read: None,
                             turns,
                             spent: 0,

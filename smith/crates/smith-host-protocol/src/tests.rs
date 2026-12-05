@@ -558,6 +558,7 @@ fn invalid_start_round_trip_keeps_ripgrep_budget_reasons_and_price_rates() {
             skein_lib::Time::ZERO,
             run::Answer::Refused(run::Refusal::Invalid(reason)),
             None,
+            Box::default(),
             &smith_channel::CEILINGS,
             &smith_charter::CEILINGS,
         )
@@ -614,6 +615,7 @@ fn the_answer_carries_the_exhausted_account_and_its_remaining_wait() {
             Time::from_nanos(20_000_000),
             answer,
             None,
+            Box::default(),
             &smith_channel::CEILINGS,
             &smith_charter::CEILINGS,
         )
@@ -647,6 +649,7 @@ fn the_answer_carries_budget_usage_and_bound_in_the_runs_unit() {
             Time::ZERO,
             answer,
             None,
+            Box::default(),
             &smith_channel::CEILINGS,
             &smith_charter::CEILINGS,
         )
@@ -738,7 +741,14 @@ fn each_version_4_fault_reads_as_its_own() {
         let value = wire::ModelFaultValue { value: fault };
         let reason = wire::RunFailure::Model(value);
         let result = wire::RunResult::Failed(wire::Failed { reason });
-        let record = wire::Answer { turns: 0, spent: 0, last_read: None, result };
+        let record = wire::Answer {
+            turns: 0,
+            spent: 0,
+            last_read: None,
+            result,
+            cut_short: skein_lib::List::with_capacity(0),
+            parked_budget: None,
+        };
         let decoded = crate::answer::decode_answer(&record, &smith_charter::CEILINGS).unwrap();
         assert_eq!(decoded.result, host::RunResult::Failed { failure: host::RunFailure::Model(expected) });
     }
@@ -852,7 +862,14 @@ fn a_completion_report_keeps_status_separate_from_evidence() {
         let fault = wire::ModelFault::Completion(parts);
         let fault = wire::ModelFaultValue { value: fault };
         let result = wire::RunResult::Failed(wire::Failed { reason: wire::RunFailure::Model(fault) });
-        let record = wire::Answer { turns: 0, spent: 0, last_read: None, result };
+        let record = wire::Answer {
+            turns: 0,
+            spent: 0,
+            last_read: None,
+            result,
+            cut_short: skein_lib::List::with_capacity(0),
+            parked_budget: None,
+        };
         let decoded = crate::answer::decode_answer(&record, &smith_charter::CEILINGS).expect("host answer");
         assert_eq!(
             decoded.result,

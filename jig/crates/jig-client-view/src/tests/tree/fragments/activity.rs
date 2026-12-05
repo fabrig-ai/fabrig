@@ -148,7 +148,13 @@ fn owner_activity_all_nine_lines_keep_task_commit_clock_and_exact_variant_facts(
             word: fixture(MessageKind::Words),
         },
         Activity::RunBegan { attempt: u64::MAX, why: RunWhy::Made, resumed: false, fresh: None },
-        Activity::RunEnded { attempt: u64::MAX, end: RunEnd::Refused, spent: u64::MAX },
+        Activity::RunEnded {
+            attempt: u64::MAX,
+            end: RunEnd::Refused,
+            spent: u64::MAX,
+            bound: None,
+            cut: List::with_capacity(0),
+        },
         Activity::Turn { reply: u64::MAX, attempt: u64::MAX, turn: u32::MAX, read: Some(u64::MAX) },
         Activity::Decided { revision: u64::MAX, proposal: None },
         Activity::Milestone { position: u64::MAX },
@@ -234,7 +240,16 @@ fn owner_activity_closed_run_causes_and_ends_keep_all_seven_failure_classes_and_
     goldens.check(&tree);
     let ends: Box<[RunEnd]> = Box::new([RunEnd::Parked, RunEnd::Finished, RunEnd::Cancelled, RunEnd::Refused]);
     for end in ends {
-        let tree = build(&activity(Activity::RunEnded { attempt: u64::MAX, end, spent: u64::MAX }), normal_words());
+        let tree = build(
+            &activity(Activity::RunEnded {
+                attempt: u64::MAX,
+                end,
+                spent: u64::MAX,
+                bound: None,
+                cut: List::with_capacity(0),
+            }),
+            normal_words(),
+        );
         goldens.check(&tree);
     }
     assert_max_tries();
@@ -253,6 +268,8 @@ fn owner_activity_closed_run_causes_and_ends_keep_all_seven_failure_classes_and_
                 attempt: 7,
                 end: RunEnd::Failed { class, invalid_reason: None, unreadable: None },
                 spent: 0,
+                bound: None,
+                cut: List::with_capacity(0),
             }),
             normal_words(),
         );
@@ -560,7 +577,13 @@ fn suspended_run_lines_name_the_worker_and_the_cause() {
         (SuspendWhy::Restarted, b"Run 4 suspended: worker 2 restarted without it"),
     ] {
         let tree = build(
-            &activity(Activity::RunEnded { attempt: 4, end: RunEnd::Suspended { worker: 2, why }, spent: 0 }),
+            &activity(Activity::RunEnded {
+                attempt: 4,
+                end: RunEnd::Suspended { worker: 2, why },
+                spent: 0,
+                bound: None,
+                cut: List::with_capacity(0),
+            }),
             normal_words(),
         );
         assert!(crate::tests::kit::contains(&tree, expected));
