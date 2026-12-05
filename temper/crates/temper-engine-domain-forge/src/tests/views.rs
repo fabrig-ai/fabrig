@@ -705,7 +705,13 @@ fn changes_marks_queue_entry_and_priority_moves() {
     assert!(queue_marked(&out));
     outputs(
         &mut d,
-        Event::Delegated { task: fixtures::CHANGE, child: 90, kind: change::Delegate::Produce, close_at: None },
+        Event::Delegated {
+            task: fixtures::CHANGE,
+            child: 90,
+            kind: change::Delegate::Produce,
+            close_at: None,
+            recipe: None,
+        },
     );
     assert!(marked(&outputs(&mut d, Event::DelegateRefused { task: fixtures::CHANGE, child: 90 })));
 }

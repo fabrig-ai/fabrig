@@ -421,7 +421,7 @@ fn park_with_offer(driver: &mut Driver, run: &engine::Assignment, parts: engine:
     driver.settle();
 }
 
-pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) {
+pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) -> u64 {
     use jig_domain_tasks as tasks;
     use skein_forge::api;
     driver.settle();
@@ -499,6 +499,7 @@ pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool
         },
         Protocol::pushed_part(item.tag, commit),
     );
+    run.task
 }
 
 fn admit_push(driver: &mut Driver, run: &engine::Assignment, ask: worker::Admit) -> worker::Answer {

@@ -610,3 +610,50 @@ fn paused_delegate_reaches_work_and_home(world: &mut ClientWorld, person: Client
             .any(|row| row.state == temper_client_domain::pages::work::WorkState::Paused && row.count == 1)
     );
 }
+
+#[test]
+fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
+    use jig_domain_tasks as tasks;
+    use temper_client_domain::{
+        Action, Event,
+        pages::{Act, work},
+    };
+    let mut front = Joint::with_stock_change_work(fixtures::SEED, &fixtures::domain_limits());
+    let (change, writer) = fixtures::produced_stock_change(&mut front);
+    front.engine.settle();
+    let review = front.engine.last_assignment().task;
+    let review_task = front.engine.task(review).expect("running review");
+    assert_eq!(review_task.requester, tasks::Party::Task(change));
+    assert!(matches!(review_task.contract, tasks::Contract::Verdict { .. }));
+    assert!(review_task.recipe.is_none(), "this is not a Jig recipe edge");
+    assert!(skein_lib::bytes::find(&review_task.spec.words, b"also judges way gate `review`").is_some());
+
+    let mut world =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    let person = world.client(fixtures::PARTY, Address::Work { project: FIRST, filter: WorkFilter::All });
+    let outcome = world.run(Until::Done);
+    assert!(matches!(outcome.verdict, Verdict::Passed), "settled running review: {outcome:?}");
+    super::change_page::finish_review(&mut world, review);
+    let outcome = world.run(Until::Done);
+    assert!(matches!(outcome.verdict, Verdict::Passed), "settled Work: {outcome:?}");
+    assert!(world.front().engine.task(change).is_some(), "a person has not approved the landing");
+    for child in [writer, review] {
+        assert!(world.front().engine.task(child).is_none(), "child {child} ended");
+    }
+    let flight = work::flight(world.root(person).person(), FIRST).expect("Work settled");
+    let [piece] = flight.pieces.as_slice() else { panic!("expected one live piece: {flight:?}") };
+    assert_eq!((piece.task, piece.way.as_ref()), (change, b"change".as_slice()));
+    let progress = piece.progress.expect("whole direct progress");
+    assert_eq!((progress.done, progress.total), (2, 2));
+
+    world.event(
+        person,
+        Event::Act { action: Action::Pages(Act::ToggleWorkRow { project: FIRST, task: change }) }.into(),
+    );
+    let outcome = world.run(Until::Done);
+    assert!(matches!(outcome.verdict, Verdict::Passed), "settled opened row: {outcome:?}");
+    let root = world.root(person).person();
+    let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root.client());
+    let names = opened.as_slice().iter().map(|row| (row.task, row.recipe.as_deref())).collect::<Vec<_>>();
+    assert_eq!(names, [(writer, Some(b"build".as_slice())), (review, Some(b"review".as_slice()))]);
+}

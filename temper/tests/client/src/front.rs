@@ -137,6 +137,7 @@ pub enum HostAnswer {
 #[derive(Clone, Copy)]
 enum LandingMode {
     Change,
+    StockChange,
     CopyChat,
     Settings,
     Goal,
@@ -1578,6 +1579,11 @@ impl Joint {
     pub fn with_change_approval(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Change, true, None, None)
     }
+    /// The stock change way, with the floor's review and an unmet human approval.
+    #[must_use]
+    pub fn with_stock_change_work(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::StockChange, true, None, None)
+    }
     /// Settings and a following change through the same joined engine.
     #[must_use]
     pub fn with_settings_changes(seed: u64, limits: &client::Limits) -> Self {
@@ -1703,7 +1709,7 @@ impl Joint {
             limits.tasks.tree_tasks = tree_tasks;
             limits.tasks.depth = rules.ceiling.delegation.depth;
             limits.tasks.parameters = 5;
-            if matches!(mode, LandingMode::Change | LandingMode::Goal) {
+            if matches!(mode, LandingMode::Change | LandingMode::StockChange | LandingMode::Goal) {
                 fixtures::configure_work_ways(&mut config, &mut limits);
                 limits.tasks.holdings = limits.tasks.holdings.max(3);
                 limits.authority.writes = limits.authority.writes.max(2);
@@ -1725,6 +1731,10 @@ impl Joint {
             limits.tasks.executor_kinds = limits.authority.executors;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
+            if matches!(mode, LandingMode::StockChange) {
+                config.core.defaults.charters[0].name = Some(b"implementer".as_slice().into());
+                config.core.parts = temper_engine_domain_forge::parts::kinds(connector);
+            }
             if matches!(mode, LandingMode::CopyChat) {
                 fixtures::configure_copy_chat(&mut config, &mut limits);
             }

@@ -283,7 +283,14 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
                 Some(change) => change.goal_branch_landing,
                 None => None,
             };
-            encoded(encode::change(attention::change(forge, row, facts), landing))
+            let recipe = match row.requester {
+                tasks::Party::Task(parent) => match attention::change_in(forge, parent, row.project) {
+                    Some(change) => change.child_recipe(task),
+                    None => None,
+                },
+                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+            };
+            encoded(encode::change(attention::change(forge, row, facts), landing, recipe))
         }
         wire::NEED_PART => match need::of(forge, row, facts) {
             Some(part) => encoded(encode::need(&part)),

@@ -464,6 +464,14 @@ fn llm_bytes(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Op
     count.checked_mul(u64::try_from(size_of::<jig_domain_core_vocabulary::tasks::ModelEffort>()).ok()?)
 }
 
+fn child_recipe_bytes(children: &[ChildRecipe]) -> Option<u64> {
+    let mut total = u64::try_from(size_of_val(children)).ok()?;
+    for child in children {
+        total = total.checked_add(skein_lib::len_u64(child.name.len()))?;
+    }
+    Some(total)
+}
+
 /// Checked payload bytes of one connector record for its parent's store page.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one exhaustive connector record payload sum")]
@@ -1085,6 +1093,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(change_way::owned_bytes(row.way_policy.as_deref())?)?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
+            .checked_add(child_recipe_bytes(&row.child_recipes)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
                 Some(Ending::Landed | Ending::NoChange | Ending::Cancelled) | None => 0,
@@ -1162,6 +1171,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(skein_lib::len_u64(row.resolution_tasks.len()).checked_mul(8)?)?
+            .checked_add(child_recipe_bytes(&row.child_recipes)?)?
             .checked_add(match &row.ending {
                 Some(Ending::Failed { line }) => bytes(line),
                 Some(Ending::Landed | Ending::NoChange | Ending::Cancelled) | None => 0,

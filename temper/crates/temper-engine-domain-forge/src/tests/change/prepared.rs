@@ -52,7 +52,7 @@ fn decision(requests: &[Request]) -> c::Decision {
 }
 
 fn delegated(d: &mut Domain, kind: c::Delegate) {
-    outputs(d, Event::Delegated { task: CHANGE, child: CHILD, kind, close_at: None });
+    outputs(d, Event::Delegated { task: CHANGE, child: CHILD, kind, close_at: None, recipe: None });
 }
 
 fn ended(d: &mut Domain) {

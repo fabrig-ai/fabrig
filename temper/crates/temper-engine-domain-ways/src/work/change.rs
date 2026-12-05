@@ -97,6 +97,7 @@ pub fn read(
     };
     let way = ChangeWay {
         producer,
+        producer_recipe: raw.producer_recipe,
         landing: landing(raw.landing.ci, raw.landing.up_to_date, raw.landing.approvals),
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),

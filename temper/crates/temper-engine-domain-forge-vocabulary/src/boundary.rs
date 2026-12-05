@@ -1432,6 +1432,7 @@ pub struct ChangeRow {
     /// Whole-life delegate account; a release resets retry counts alone.
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     /// Bounded, durable observations for the landed result.
     pub result: crate::ChangeResult,
     pub task: u64,
@@ -1584,6 +1585,16 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
+/// A display name captured when the procedure's child is admitted.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChildRecipe {
+    pub task: u64,
+    pub name: Box<[u8]>,
+}
+
+/// The stock lifetime tree fits in the display account (the store's `ChangeHot.child_recipes`).
+pub const CHILD_RECIPES: u32 = 2048;
+
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
@@ -1605,6 +1616,7 @@ pub struct ChangeHot {
     pub ending: Option<Ending>,
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     pub result: crate::ChangeResult,
     pub task: u64,
     pub priority: i32,
@@ -1651,6 +1663,16 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    #[must_use]
+    pub fn child_recipe(&self, task: u64) -> Option<&[u8]> {
+        for child in &self.child_recipes {
+            if child.task == task {
+                return Some(&child.name);
+            }
+        }
+        None
+    }
+
     /// A handed change's opening way, kept with the policy through repairs and restarts.
     #[must_use]
     pub fn opening_way(&self) -> Option<&[u8]> {
@@ -1695,6 +1717,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -1796,6 +1819,7 @@ impl ChangeRow {
                 ending,
                 repair_tasks,
                 resolution_tasks,
+                child_recipes,
                 result,
                 task,
                 priority,
@@ -1887,6 +1911,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             priority,
@@ -1955,6 +1980,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -3519,6 +3545,7 @@ pub enum Event {
         task: u64,
         child: u64,
         kind: change::Delegate,
+        recipe: Option<Box<[u8]>>,
         /// For a close job only, the goal and landing tips read by its decision, if both were read.
         close_at: Option<change::CloseAt>,
     },

@@ -1337,6 +1337,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
         row.chip.details.details.ended_at = row.ended_at;
     }
     let change = w::ChangePart {
+        recipe: None,
         attention: None,
         goal_branch_landing: match clock_goal {
             Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
@@ -1395,13 +1396,21 @@ fn work_delegates_open_independently_and_merge_by_number() {
     f.live(b, &[]);
     let mut old = task(OPEN_GOAL, OLD_TASK, Landed, None);
     old.parts = list(&[row_part(Box::new([0]))]); // Previous ChangePart, with no attention and no clock.
+    let named = |task_number, state, jig: Option<Box<[u8]>>| {
+        let mut row = task(OPEN_GOAL, task_number, state, None);
+        row.recipe = jig;
+        let change =
+            w::ChangePart { recipe: Some(b"qualify".as_slice().into()), attention: None, goal_branch_landing: None };
+        row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
+        row
+    };
     let ended = [
-        task(OPEN_GOAL, CLOSED_TASK, Closed, None),
+        named(CLOSED_TASK, Closed, Some(b"declared".as_slice().into())),
         task(OPEN_GOAL, RUNNING_TASK, Done, None),
         cancelled(OPEN_GOAL),
         task(OPEN_GOAL, LANDED_TASK, Landed, Some(OPEN_GOAL)),
         old,
-        task(OPEN_GOAL, DONE_TASK, Done, None),
+        named(DONE_TASK, Done, None),
     ];
     f.answer(a_read, delegate_page(0, &ended));
     let live = [
@@ -1419,6 +1428,15 @@ fn work_delegates_open_independently_and_merge_by_number() {
         (OLD_TASK, Landed, None),
     ];
     assert_eq!(shown_tasks(&f, OPEN_GOAL).as_slice(), &expected);
+    let rows = f.root.pages().work_direct_tasks(OPEN_GOAL).unwrap().rows(f.root.client());
+    for row in &rows {
+        let expected = match row.task {
+            CLOSED_TASK => Some(b"declared".as_slice()),
+            DONE_TASK => Some(b"qualify".as_slice()),
+            _ => None,
+        };
+        assert_eq!(row.recipe.as_deref(), expected, "child {}", row.task);
+    }
     assert_eq!(shown_tasks(&f, OTHER_GOAL).as_slice(), &[(OTHER_TASK, Landed, None)]);
     f.out = Queue::uncapped();
     let mut parent = piece(OPEN_GOAL, None);

@@ -341,6 +341,44 @@ fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_no
     assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
+#[test]
+fn change_recipe_records_default_at_the_previous_layout_and_keep_names_now() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let before = store_layout().replacen(" producer_recipe: option text 32 = none", "", 1).replacen(
+        " child_recipes: list 2048 ChildRecipe = []",
+        "",
+        1,
+    );
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut row = fixtures::change_row(State::Opening { requested: false });
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    row.goal_branch_landing = Some(d::GoalBranchLanding { goal: 7, at: skein_lib::Wall::from_nanos(31) });
+    let (old_cold, old_hot) = row.clone().split();
+    row.way_policy.as_mut().unwrap().producer_recipe = Some(b"implement".as_slice().into());
+    row.child_recipes = Box::new([
+        d::ChildRecipe { task: 71, name: b"implement".as_slice().into() },
+        d::ChildRecipe { task: 96, name: b"qualify".as_slice().into() },
+    ]);
+    let (cold, hot) = row.clone().split();
+    let bound = temper_protocol_store_codec::v25::CEILINGS.change_hot_child_recipes;
+    assert_eq!(d::CHILD_RECIPES, bound);
+    let mut restored = skein_lib::Queue::with_capacity(2);
+    for (kind, current, expected_old) in [
+        (b"change_cold".as_slice(), d::Stored::ChangeCold(Box::new(cold)), d::Stored::ChangeCold(Box::new(old_cold))),
+        (b"change_hot", d::Stored::ChangeHot(Box::new(hot)), d::Stored::ChangeHot(Box::new(old_hot))),
+    ] {
+        assert_eq!(read_earlier_change_layout(&before, kind, &current), expected_old);
+        restored.push(crate::records::decode(&crate::records::encode(&current), &bounds).unwrap());
+    }
+    let (Some(d::Stored::ChangeCold(cold)), Some(d::Stored::ChangeHot(hot))) = (restored.pop(), restored.pop()) else {
+        panic!("expected the decoded change parts in order");
+    };
+    assert_eq!(d::ChangeRow::join(*cold, *hot), row);
+}
+
 fn store_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }

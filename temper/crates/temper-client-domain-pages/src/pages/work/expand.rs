@@ -184,9 +184,12 @@ impl DirectTasks {
     }
 }
 
-// Jig retains the direct task's recipe, including for procedure children.
+// Jig's recipe edge takes precedence over a display-only name kept by Forge.
 fn recipe(line: &c::TaskLine) -> Option<Box<[u8]>> {
-    line.recipe.clone()
+    if let Some(name) = &line.recipe {
+        return Some(name.clone());
+    }
+    parts::change(line)?.recipe
 }
 
 fn direct_task_state(chip: &c::Chip) -> Option<DirectTaskState> {

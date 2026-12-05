@@ -82,7 +82,7 @@ fn replaying_the_same_refusal_keeps_its_evidence() {
 
 fn admit(kind: change::Delegate, close_at: Option<change::CloseAt>) -> Domain {
     let mut d = close_change(Some(PREVIOUS));
-    outputs(&mut d, Event::Delegated { task: fixtures::CHANGE, child: CHILD, kind, close_at });
+    outputs(&mut d, Event::Delegated { task: fixtures::CHANGE, child: CHILD, kind, close_at, recipe: None });
     d
 }
 

@@ -2392,14 +2392,31 @@ pub fn produced_change(front: &mut Joint, pending_ci: bool) -> (u64, Option<u64>
             work_ways::publish_offer(&mut front.engine, &run, b"change", b"Wait for CI on the pushed change", None);
         (work_ways::accept_offer(&mut front.engine, GOAL_PROJECT, 98, chat, offer, 200), Some(chat))
     } else {
-        let mut start = work_ways::start_request(GOAL_PROJECT, b"change", b"Update repository");
-        start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(200));
-        work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
-        front.engine.settle();
-        (work_ways::started(&front.engine, GOAL_REPLY, b"change"), None)
+        (start_produced_change(front), None)
     };
     work_ways::finish_producer(&mut front.engine, task, pending_ci);
     (task, chat)
+}
+
+fn start_produced_change(front: &mut Joint) -> u64 {
+    let mut start = work_ways::start_request(GOAL_PROJECT, b"change", b"Update repository");
+    start.values.budget = Some(jig_domain_people::TemplateBudget::Amount(200));
+    work_ways::send_start(&mut front.engine, GOAL_REPLY, GOAL_KEY, start);
+    front.engine.settle();
+    work_ways::started(&front.engine, GOAL_REPLY, b"change")
+}
+
+/// Start the stock way on a project without repository ways and finish its writer.
+pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+    front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+        REPOSITORIES,
+        &[b"build"],
+        &[],
+    ));
+    adopt_current_home(front);
+    let task = start_produced_change(front);
+    let writer = work_ways::finish_producer(&mut front.engine, task, false);
+    (task, writer)
 }
 
 /// Prepare both projects' homes with a report way. The first can also have the copy exits.

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x91, 0xf3, 0x0e, 0x86, 0x58, 0x41, 0x78, 0x40, 0x4a, 0x1c, 0x48, 0xc0, 0x82, 0x7c, 0x6b, 0x17, 0xe8, 0xa8, 0xb3,
-    0x81, 0x0b, 0x89, 0x4e, 0x5d, 0x4c, 0xd6, 0x36, 0x85, 0x69, 0x4f, 0x38, 0x4d,
+    0x84, 0x04, 0x4c, 0x66, 0x69, 0x66, 0x87, 0x55, 0xad, 0x76, 0xde, 0xa2, 0x7f, 0x1c, 0xc2, 0xb4, 0x97, 0x45, 0x90,
+    0x45, 0xfd, 0xa6, 0x79, 0x5a, 0x09, 0x55, 0xeb, 0xfa, 0xa3, 0x4d, 0x80, 0xc5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -399,6 +399,7 @@ pub struct Limits {
     pub milestone_goal_line: u32,
     pub milestone_goal_headline_some: u32,
     pub milestone_part_goals: u32,
+    pub change_part_recipe_some: u32,
     pub need_part_path: u32,
     pub changes_attending_title: u32,
     pub changes_sign_off_signed: u32,
@@ -883,6 +884,7 @@ pub const CEILINGS: Limits = Limits {
     milestone_goal_line: 16_384,
     milestone_goal_headline_some: 512,
     milestone_part_goals: 16,
+    change_part_recipe_some: 32,
     need_part_path: 4,
     changes_attending_title: 256,
     changes_sign_off_signed: 8,
@@ -1367,6 +1369,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_goal_line",
     "milestone_goal_headline_some",
     "milestone_part_goals",
+    "change_part_recipe_some",
     "need_part_path",
     "changes_attending_title",
     "changes_sign_off_signed",
@@ -1855,6 +1858,7 @@ impl Limits {
             self.milestone_goal_line,
             self.milestone_goal_headline_some,
             self.milestone_part_goals,
+            self.change_part_recipe_some,
             self.need_part_path,
             self.changes_attending_title,
             self.changes_sign_off_signed,
@@ -2344,6 +2348,7 @@ impl Limits {
             milestone_goal_line: self.milestone_goal_line.min(most),
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
             milestone_part_goals: self.milestone_part_goals.min(most),
+            change_part_recipe_some: self.change_part_recipe_some.min(most),
             need_part_path: self.need_part_path.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
             changes_sign_off_signed: self.changes_sign_off_signed.min(most),
@@ -2841,6 +2846,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_GOAL_LINE,
     paths::MILESTONE_GOAL_HEADLINE,
     paths::MILESTONE_PART_GOALS,
+    paths::CHANGE_PART_RECIPE,
     paths::NEED_PART_PATH,
     paths::CHANGES_ATTENDING_TITLE,
     paths::CHANGES_SIGN_OFF_SIGNED,
@@ -4671,6 +4677,7 @@ pub mod paths {
     pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
     pub const CHANGE_PART_ATTENTION: Path = Path::new("ChangePart.attention");
     pub const CHANGE_PART_GOAL_BRANCH_LANDING: Path = Path::new("ChangePart.goal_branch_landing");
+    pub const CHANGE_PART_RECIPE: Path = Path::new("ChangePart.recipe");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
     pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
@@ -37778,6 +37785,7 @@ impl Record for GoalBranchLanding {
 pub struct ChangePart {
     pub attention: Option<Attention>,
     pub goal_branch_landing: Option<GoalBranchLanding>,
+    pub recipe: Option<Box<[u8]>>,
 }
 
 // Record: ChangePart.
@@ -37787,11 +37795,13 @@ impl ChangePart {
         skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("GoalBranchLanding"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_part_recipe_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 41;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for ChangePart {
@@ -37819,6 +37829,7 @@ impl Record for ChangePart {
         field::put(out, &VERSION.to_be_bytes(), paths::CHANGE_PART_VERSION)?;
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::CHANGE_PART_ATTENTION)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?;
+        field::write(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, &self.recipe, limits, out, paths::CHANGE_PART_RECIPE)?;
         Ok(())
     }
 
@@ -37827,6 +37838,7 @@ impl Record for ChangePart {
         Ok(Self {
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_ATTENTION)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?,
+            recipe: field::read(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, limits, reader, paths::CHANGE_PART_RECIPE)?,
         })
     }
 }
@@ -46485,6 +46497,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_goal_line,
     CEILINGS.milestone_goal_headline_some,
     CEILINGS.milestone_part_goals,
+    CEILINGS.change_part_recipe_some,
     CEILINGS.need_part_path,
     CEILINGS.changes_attending_title,
     CEILINGS.changes_sign_off_signed,

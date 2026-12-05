@@ -409,6 +409,7 @@ pub fn start(
                 draft,
                 ending: None,
                 repair_tasks: Box::new([]),
+                child_recipes: Box::new([]),
                 resolution_tasks: Box::new([]),
                 result: forge::ChangeResult::empty(),
                 gate_remarks: Box::new([]),

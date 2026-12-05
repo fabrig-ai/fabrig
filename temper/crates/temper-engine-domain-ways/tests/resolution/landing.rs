@@ -203,6 +203,7 @@ scope = "project"
 #[test]
 fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
     use temper_engine_domain_forge_change::Freshness;
+    use temper_engine_domain_forge_vocabulary::change_way::WayCharter;
 
     let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(1).core;
@@ -211,21 +212,26 @@ fn recorded_gate_policy_reaches_the_forge_and_keeps_legacy_defaults() {
     let cases = [
         (
             ("advisory = true\nfreshness = \"clean\"\nlens = \"data safety\"", "unless_only = true"),
+            ("recipe = 'implement'", Some(b"implement".as_slice())),
             (false, Freshness::Clean, Some(b"data safety".as_slice()), true),
         ),
-        (("", ""), (true, Freshness::Exact, None, false)),
+        (("", ""), ("", None), (true, Freshness::Exact, None, false)),
     ];
-    for ((gate_fields, rule_fields), expected) in cases {
+    for ((gate_fields, rule_fields), (producer_field, recipe), expected) in cases {
         let text = format!(
             r#"into = "base"
 questions = "none"
+[producer]
+charter = "implementer"
+scope = "project"
+{producer_field}
 [landing]
 ci = false
 up_to_date = false
 approvals = []
 [[gates]]
 from = "way"
-name = "safety"
+name = "qualify"
 charter = "reviewer"
 scope = "project"
 {gate_fields}
@@ -239,7 +245,10 @@ gates = []
 "#,
         );
         let way = read_policy(&core, &context, text.as_bytes(), REVIEWER).expect("recorded change policy reads").way;
+        assert_eq!(way.producer, Some(WayCharter::Project(b"implementer".as_slice().into())));
+        assert_eq!(way.producer_recipe.as_deref(), recipe);
         let [gate] = way.gates.as_ref() else { panic!("one recorded gate") };
+        assert_eq!(gate.name.as_ref(), b"qualify");
         let [rule] = way.rules.as_ref() else { panic!("one recorded rule") };
         assert_eq!((gate.blocking, gate.freshness, gate.lens.as_deref(), rule.unless_only), expected);
     }

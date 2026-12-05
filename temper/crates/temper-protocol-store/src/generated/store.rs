@@ -12079,7 +12079,7 @@ pub fn change_share_to_domain(record: crate::v25::ChangeShare) -> temper_engine_
 }
 
 pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::ChangeWay) -> Result<crate::v25::ChangeWay, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = value;
+    let temper_engine_domain_forge_vocabulary::change_way::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006, producer_recipe: field_000007 } = value;
     Ok(crate::v25::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -12129,13 +12129,20 @@ pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::chang
                 Some(converted)
             }
             None => None,
+        },
+        producer_recipe: match field_000007 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[must_use]
 pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
-    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006 } = record;
+    let crate::v25::ChangeWay { producer: field_000000, landing: field_000001, gates: field_000002, rules: field_000003, way: field_000004, priority: field_000005, share: field_000006, producer_recipe: field_000007 } = record;
     temper_engine_domain_forge_vocabulary::change_way::ChangeWay {
         producer: match field_000000 {
             Some(item) => {
@@ -12182,6 +12189,13 @@ pub fn change_way_to_domain(record: crate::v25::ChangeWay) -> temper_engine_doma
         share: match field_000006 {
             Some(item) => {
                 let converted = change_share_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        producer_recipe: match field_000007 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,
@@ -12858,6 +12872,24 @@ pub fn goal_branch_landing_to_domain(record: crate::v25::GoalBranchLanding) -> t
     temper_engine_domain_forge_vocabulary::GoalBranchLanding {
         goal: field_000000,
         at: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn child_recipe_to_record(value: &temper_engine_domain_forge_vocabulary::ChildRecipe) -> crate::v25::ChildRecipe {
+    let temper_engine_domain_forge_vocabulary::ChildRecipe { task: field_000000, name: field_000001 } = value;
+    crate::v25::ChildRecipe {
+        task: *field_000000,
+        name: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn child_recipe_to_domain(record: crate::v25::ChildRecipe) -> temper_engine_domain_forge_vocabulary::ChildRecipe {
+    let crate::v25::ChildRecipe { task: field_000000, name: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::ChildRecipe {
+        task: field_000000,
+        name: field_000001
     }
 }
 

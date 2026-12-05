@@ -226,6 +226,7 @@ conversation = true
             into,
             producer,
             handed: false,
+            producer_recipe: None,
             producer_llm: None,
             questions,
             landing: ResolvedLanding {

@@ -495,6 +495,7 @@ fn lensed_review() -> (super::forge::ChangeRow, u64) {
         priority: None,
         share: None,
         producer: None,
+        producer_recipe: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([gate]),
         rules: Box::new([]),
@@ -550,6 +551,9 @@ fn only_the_sharing_floor_review_names_the_way_gate_it_judges() {
     {
         let words = super::review_words(&row, number, &SHA1, &[], 512, touched).unwrap();
         assert_eq!(skein_lib::bytes::find(&words, line).is_some(), applies, "gate {number} at {touched:?}");
+        let kind = super::forge_change::Delegate::Gate { number, head: SHA1 };
+        let name = super::forge::change_way::delegate_recipe(&row, &kind, touched);
+        assert_eq!(name.as_deref(), applies.then_some(b"review".as_slice()), "gate {number} at {touched:?}");
     }
 }
 
@@ -1373,6 +1377,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         gate_remarks: Box::new([]),

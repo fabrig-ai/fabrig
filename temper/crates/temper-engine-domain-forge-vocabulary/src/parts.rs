@@ -127,12 +127,20 @@ pub fn milestone(
 }
 
 /// A change row's part (temper/docs/design/client/forge/parts.md, 3).
-pub fn change(attention: Option<w::Attention>, landing: Option<crate::GoalBranchLanding>) -> Option<Box<[u8]>> {
+pub fn change(
+    attention: Option<w::Attention>,
+    landing: Option<crate::GoalBranchLanding>,
+    recipe: Option<&[u8]>,
+) -> Option<Box<[u8]>> {
     let goal_branch_landing = match landing {
         Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
         None => None,
     };
-    w::ChangePart { attention, goal_branch_landing }.encode(&w::CEILINGS).ok()
+    let recipe = match recipe {
+        Some(name) => Some(skein_lib::bytes::copy_of(name)),
+        None => None,
+    };
+    w::ChangePart { attention, goal_branch_landing, recipe }.encode(&w::CEILINGS).ok()
 }
 
 /// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).

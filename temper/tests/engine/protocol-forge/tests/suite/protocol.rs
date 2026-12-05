@@ -84,6 +84,7 @@ fn change_row() -> top::ChangeRow {
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([]),
@@ -1308,7 +1309,7 @@ fn a_landing_merges_on_its_own_wakes_before_any_resource_poll() {
                                 }
                                 other => panic!("unexpected delegate: {other:?}"),
                             };
-                            world.event(top::Event::Delegated { task: 51, child, kind, close_at: None });
+                            world.event(top::Event::Delegated { task: 51, child, kind, close_at: None, recipe: None });
                             world.event(top::Event::DelegateResult {
                                 ended_at: None,
                                 task: 51,

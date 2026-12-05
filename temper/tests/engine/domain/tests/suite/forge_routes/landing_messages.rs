@@ -256,6 +256,7 @@ fn a_main_prepare_gives_only_combines_that_differ_and_flags_only_squashes() {
             if let Some(combine) = combine {
                 row.way_policy = Some(Box::new(ChangeWay {
                     producer: None,
+                    producer_recipe: None,
                     landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
                     gates: Box::new([]),
                     rules: Box::new([]),

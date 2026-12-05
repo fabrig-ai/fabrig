@@ -143,6 +143,7 @@ fn producer(world: &mut World, lane: &Lane, attempt: u64) -> Commit {
         child: task,
         kind: change::Delegate::Produce,
         close_at: None,
+        recipe: None,
     });
     world.event(top::Event::Claim {
         task,

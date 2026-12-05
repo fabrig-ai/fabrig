@@ -22,7 +22,10 @@ fn an_outdated_close_ends_on_its_first_job() {
     outputs(&mut d, Event::Change { row });
 
     let at = c::CloseAt { branch: HEAD, landing: fixtures::BASE, asked: true, refused: None, outdated: None };
-    outputs(&mut d, Event::Delegated { task: CHANGE, child: JOB, kind: c::Delegate::Close, close_at: Some(at) });
+    outputs(
+        &mut d,
+        Event::Delegated { task: CHANGE, child: JOB, kind: c::Delegate::Close, close_at: Some(at), recipe: None },
+    );
     outputs(
         &mut d,
         Event::DelegateResult {

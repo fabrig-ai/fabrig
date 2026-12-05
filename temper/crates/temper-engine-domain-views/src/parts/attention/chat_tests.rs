@@ -206,6 +206,37 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
     }
 }
 
+#[test]
+fn a_change_recipe_joins_only_the_admitted_child_of_its_same_project_requester() {
+    const NAME: &[u8] = b"qualify";
+    let (core, limits) = chat();
+    let mut forge = changes(PROJECT, PRODUCING, PRODUCING);
+    let env = Env { now: Time::ZERO, wall: NOW, limits: temper_engine_step_kit::start::limits().forge };
+    forge::step(
+        &mut forge,
+        &env,
+        forge::Event::Delegated {
+            task: FIRST,
+            child: DELEGATE,
+            kind: change::Delegate::Gate { number: 1, head: [1; 32] },
+            close_at: None,
+            recipe: Some(NAME.into()),
+        },
+        &mut Queue::uncapped(),
+    );
+    for (project, requester, task, expected) in [
+        (PROJECT, FIRST, DELEGATE, Some(NAME)),
+        (PROJECT, FIRST, SECOND, None),
+        (PROJECT + 1, FIRST, DELEGATE, None),
+        (PROJECT, SECOND, DELEGATE, None),
+    ] {
+        let mut row = d::task_line(&core, &limits, PARTY, core.tasks.task(task).unwrap(), None).unwrap();
+        row.project = project;
+        row.requester = tasks::Party::Task(requester);
+        assert_eq!(read(&core, &forge, row).recipe.as_deref(), expected, "{project}/{requester}/{task}");
+    }
+}
+
 fn chat_line(core: &Core, limits: &Limits) -> TaskLine {
     let row = core.tasks.task(CHAT).expect("live chat");
     d::task_line(core, limits, PARTY, row, None).expect("visible chat")

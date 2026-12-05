@@ -1195,6 +1195,7 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
     }));
     row.ended_at = Some(NOW);
     let part = w::ChangePart {
+        recipe: None,
         attention: None,
         goal_branch_landing: Some(w::GoalBranchLanding { goal: branch_goal, at: RECENT }),
     };
