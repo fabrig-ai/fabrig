@@ -1,4 +1,5 @@
-//! Decode an address read (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Decode and render address reads (temper/docs/design/domain/agent/ask-temper.md, 1;
+//! temper/docs/design/domain/agent/tools-ways.md, 2).
 
 pub(crate) mod addresses;
 mod person;
@@ -9,6 +10,7 @@ use skein_lib::{Decimal, List, Writer, bytes};
 use smith_domain_run::HostAnswer;
 use temper_engine_domain::Tool;
 use temper_engine_domain::{self as engine, SeeAnswer};
+use temper_engine_domain_forge::CopyExitKind;
 
 pub(crate) fn decode(value: &Value) -> Result<Result<Tool, HostAnswer>, Problem> {
     let Value::Object(fields) = value else { return Err(Problem::Type(b"see")) };
@@ -195,10 +197,43 @@ fn following(line: &[u8], answer: &SeeAnswer) -> &'static [u8] {
     addresses::following(form)
 }
 
-/// The project's path, rules by path and the reader's permission.
-fn ways_text(document: &engine::ways::WaysDocument) -> Box<[u8]> {
+/// The whole text of `see ways` and of `read_ways` `ways`.
+pub(crate) fn ways_text(document: &engine::ways::WaysDocument) -> Box<[u8]> {
     let mut parts = List::uncapped();
-    parts.push(join(&["Yours · now\n".as_bytes(), &path_text(&document.own), b"\n"])).expect("own path text");
+    parts.push(b"The way a change goes\n".as_slice().into()).expect("path heading");
+    parts.push(path_lines(&document.own)).expect("own path text");
+
+    parts.push(b"\nWays offered\n".as_slice().into()).expect("offer heading");
+    if document.offered.is_empty() {
+        parts.push(b"- none\n".as_slice().into()).expect("empty offer");
+    }
+    for row in &document.offered {
+        parts.push(way_lines(row)).expect("offered way text");
+    }
+
+    parts.push(b"\nExits of a chat\n".as_slice().into()).expect("exits heading");
+    let mut any_exits = false;
+    for row in &document.offered {
+        if let Some(kind) = row.exit {
+            parts.push(exit_line(&row.name, kind)).expect("chat exit line");
+            any_exits = true;
+        }
+    }
+    if !any_exits {
+        parts.push(b"- none\n".as_slice().into()).expect("empty exits");
+    }
+
+    parts.push(b"\nFrom the gallery\n".as_slice().into()).expect("gallery heading");
+    for row in &document.gallery {
+        let need = match &row.needs {
+            Some(need) => join(&[b" It needs ", need, b"."]),
+            None => Box::new([]),
+        };
+        parts
+            .push(join(&[b"- `", &row.name, b"`, ", row.kind.words(), b": ", &row.line, &need, b"\n"]))
+            .expect("gallery line");
+    }
+
     if !document.rules.rows.is_empty() {
         parts.push(b"\nRules by path\n".as_slice().into()).expect("rules heading");
         for row in &document.rules.rows {
@@ -228,12 +263,10 @@ fn ways_text(document: &engine::ways::WaysDocument) -> Box<[u8]> {
     join_parts(&parts)
 }
 
-fn path_text(path: &engine::ways::Path) -> Box<[u8]> {
+/// A path, one stop per line: `- WORDS (ACTOR[, when needed][; OVER])`.
+pub(crate) fn path_lines(path: &engine::ways::Path) -> Box<[u8]> {
     let mut parts = List::uncapped();
-    for (at, stop) in path.stops.iter().enumerate() {
-        if at != 0 {
-            parts.push(" → ".as_bytes().into()).expect("stop separator");
-        }
+    for stop in &path.stops {
         let actor = match stop.actor {
             engine::ways::Actor::Person => b"a person".as_slice(),
             engine::ways::Actor::Agent => b"an agent".as_slice(),
@@ -242,17 +275,50 @@ fn path_text(path: &engine::ways::Path) -> Box<[u8]> {
         };
         parts
             .push(join(&[
+                b"- ",
                 &stop.words,
                 b" (",
                 actor,
                 if stop.needed { b", when needed" } else { b"" },
                 if stop.over.is_empty() { b"" } else { b"; " },
                 &stop.over,
-                b")",
+                b")\n",
             ]))
             .expect("stop text");
     }
     join_parts(&parts)
+}
+
+/// One offered way: its name and words, its path (or that it has none), then its faults.
+pub(crate) fn way_lines(row: &engine::ways::WayRow) -> Box<[u8]> {
+    let mut parts = List::uncapped();
+    let name = if row.headline.is_empty() {
+        join(&[b"`", &row.name, b"`\n"])
+    } else {
+        join(&[b"`", &row.name, b"`: ", &row.headline, b"\n"])
+    };
+    parts.push(name).expect("way name line");
+    if let Some(line) = &row.line {
+        parts.push(join(&[line, b"\n"])).expect("way line");
+    }
+    let path = match &row.path {
+        Some(path) => path_lines(path),
+        None => b"- lands nothing; it has no path\n".as_slice().into(),
+    };
+    parts.push(path).expect("way path text");
+    for fault in &row.faults {
+        parts.push(join(&[b"- fault: ", fault, b"\n"])).expect("way fault line");
+    }
+    join_parts(&parts)
+}
+
+/// One chat exit, named with its kind.
+pub(crate) fn exit_line(name: &[u8], kind: CopyExitKind) -> Box<[u8]> {
+    let kind = match kind {
+        CopyExitKind::Landing => b"a landing exit".as_slice(),
+        CopyExitKind::Delegate => b"a delegate exit".as_slice(),
+    };
+    join(&[b"- `", name, b"`, ", kind, b"\n"])
 }
 
 const NOT_SETTING: &[u8] = b"not a setting yet: whoever runs temper here sets it in temper's configuration (its landing member); no proposal changes it.\n";

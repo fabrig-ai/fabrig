@@ -917,6 +917,7 @@ fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String
 
 #[test]
 fn see_ways_follows_the_project_path_after_a_rule_changes() {
+    const PATH_START: &str = "The way a change goes\n- you ask (a person)\n- produce (an agent)\n";
     let mut driver = path_driver(true);
     driver.hello(Token::new(7));
     driver.settle();
@@ -940,7 +941,7 @@ fn see_ways_follows_the_project_path_after_a_rule_changes() {
     }));
     driver.settle();
     let text = see(&mut driver, 1, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → check (code)"), "{text}");
+    assert_eq!(text.strip_prefix(PATH_START).and_then(|path| path.lines().next()), Some("- check (code)"), "{text}");
     assert!(!text.contains("Agents review"), "{text}");
     ack(&mut driver);
     let mut own = rule();
@@ -951,7 +952,11 @@ fn see_ways_follows_the_project_path_after_a_rule_changes() {
     let document = documents(&driver).last().copied().expect("changed ways");
     assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
     let text = see(&mut driver, 2, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → review (an agent)"), "{text}");
+    assert_eq!(
+        text.strip_prefix(PATH_START).and_then(|path| path.lines().next()),
+        Some("- review (an agent)"),
+        "{text}"
+    );
     let text = see(&mut driver, 3, b"way \"You approve\"", true);
     assert_eq!(text, format!("see: no address way \"You approve\"; addresses: {}", temper_engine_smith::ADDRESSES));
 }

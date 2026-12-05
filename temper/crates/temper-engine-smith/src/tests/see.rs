@@ -7,7 +7,9 @@
 use super::decided;
 use crate::{ADDRESSES, SEE_PART, see_answer};
 use jig_domain_core::settings::Setting;
+use temper_engine_domain::ways::{GalleryKind, GalleryRow, PathRules, WayRow, WaysDocument};
 use temper_engine_domain::{SeeAnswer, Tool};
+use temper_engine_domain_forge::CopyExitKind;
 
 fn rendered(line: &str, from: u32, answer: SeeAnswer, maximum: u32) -> (String, bool) {
     let (body, error) =
@@ -521,30 +523,49 @@ fn branch_path() -> temper_engine_domain::ways::Path {
     Path { gathered: None, repository: None, branch: b"main".as_slice().into(), stops: Box::new(stops) }
 }
 
+const PATH_LINES: &str = concat!(
+    "- ask (a person)\n",
+    "- make (an agent)\n",
+    "- repair (an agent, when needed; tests, review)\n",
+    "- merge (code; into goal)\n",
+    "- main (a branch)\n",
+);
+const EMPTY_WAYS_SECTIONS: &str = "Ways offered\n- none\n\nExits of a chat\n- none\n\nFrom the gallery\n";
+const WAYS_FOLLOWING: &str = "see: settings rules · settings landing · settings charter-words N · help settings\n";
+
+fn ways_document() -> WaysDocument {
+    const PROJECT: u32 = 1;
+    WaysDocument {
+        rules: PathRules::empty(),
+        project: PROJECT,
+        own: branch_path(),
+        may_change: true,
+        files: Box::default(),
+        offered: Box::default(),
+        gallery: Box::default(),
+        writing: None,
+        own_ways: false,
+        written_default: None,
+        classes: None,
+    }
+}
+
+fn rendered_ways(document: WaysDocument) -> (String, bool) {
+    // These small fixtures fit in one part with room for its footer.
+    const ALLOWANCE: u32 = 20_000;
+    rendered("ways", 0, SeeAnswer::Ways(Box::new(document)), ALLOWANCE)
+}
+
 #[test]
 fn ways_text_names_the_projects_path_and_the_readers_permission() {
-    use temper_engine_domain::ways::WaysDocument;
-    const PATH: &str = "ask (a person) → make (an agent) → repair (an agent, when needed; tests, review) → merge (code; into goal) → main (a branch)";
-    const FOLLOWING: &str = "see: settings rules · settings landing · settings charter-words N · help settings\n";
     for (may_change, permission) in [
         (true, "You may change this project's settings."),
         (false, "You may not change this project's settings; an owner may."),
     ] {
-        let document = WaysDocument {
-            rules: temper_engine_domain::ways::PathRules::empty(),
-            project: 1,
-            own: branch_path(),
-            may_change,
-            files: Box::default(),
-            offered: Box::default(),
-            gallery: Box::default(),
-            writing: None,
-            own_ways: false,
-            written_default: None,
-            classes: None,
-        };
-        let expected = format!("Yours · now\n{PATH}\n\n{permission}\n{FOLLOWING}");
-        assert_eq!(rendered("ways", 0, SeeAnswer::Ways(Box::new(document)), 20_000), (expected, false));
+        let document = WaysDocument { may_change, ..ways_document() };
+        let expected =
+            format!("The way a change goes\n{PATH_LINES}\n{EMPTY_WAYS_SECTIONS}\n{permission}\n{WAYS_FOLLOWING}");
+        assert_eq!(rendered_ways(document), (expected, false));
     }
 }
 
@@ -577,18 +598,12 @@ fn the_address_table_keeps_the_instructions_forms_and_short_lines() {
 
 #[test]
 fn ways_text_prints_path_rules_and_empty_cells_as_none() {
-    use temper_engine_domain::ways::{PathRule, PathRules, WaysDocument};
+    use temper_engine_domain::ways::PathRule;
+    const RULES: &str = concat!(
+        "Rules by path\nprotocol/**: review an agent; sign-off you; lands once you sign off\n",
+        "everything else: review none; sign-off none; lands on its own\nA sign-off is for one head.\n",
+    );
     let document = WaysDocument {
-        project: 1,
-        own: branch_path(),
-        may_change: true,
-        files: Box::default(),
-        offered: Box::default(),
-        gallery: Box::default(),
-        writing: None,
-        own_ways: false,
-        written_default: None,
-        classes: None,
         rules: PathRules {
             rows: Box::new([
                 PathRule {
@@ -606,17 +621,100 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
             ]),
             note: b"A sign-off is for one head.".as_slice().into(),
         },
+        ..ways_document()
     };
-    let (text, cut) = rendered("ways", 0, SeeAnswer::Ways(Box::new(document)), 20_000);
-    assert!(!cut);
-    assert_eq!(
-        text,
+    let expected = format!(
+        "The way a change goes\n{PATH_LINES}\n{EMPTY_WAYS_SECTIONS}\n{RULES}\nYou may change this project's settings.\n{WAYS_FOLLOWING}"
+    );
+    assert_eq!(rendered_ways(document), (expected, false));
+}
+
+fn way_row(name: &[u8], exit: Option<CopyExitKind>) -> WayRow {
+    WayRow {
+        name: name.into(),
+        headline: Box::default(),
+        line: None,
+        exit,
+        takes: Box::default(),
+        path: None,
+        faults: Box::default(),
+    }
+}
+
+fn assert_ways_section(document: WaysDocument, heading: &str, expected: &str) {
+    let (text, error) = rendered_ways(document);
+    assert!(!error, "{text}");
+    let section = text.split("\n\n").find_map(|part| part.strip_prefix(heading));
+    assert_eq!(section, Some(expected), "{text}");
+}
+
+#[test]
+fn ways_text_prints_offered_rows_in_offer_order() {
+    let document = WaysDocument {
+        offered: Box::new([
+            WayRow {
+                headline: b"Build and land a change".as_slice().into(),
+                line: Some(b"Wait for review and checks.".as_slice().into()),
+                path: Some(branch_path()),
+                ..way_row(b"change", None)
+            },
+            WayRow {
+                faults: Box::new([b".temper/ways/broken.toml:7: no start recipe".as_slice().into()]),
+                ..way_row(b"broken", None)
+            },
+        ]),
+        ..ways_document()
+    };
+    let expected = format!(
+        "`change`: Build and land a change\nWait for review and checks.\n{PATH_LINES}\
+         `broken`\n- lands nothing; it has no path\n- fault: .temper/ways/broken.toml:7: no start recipe"
+    );
+    assert_ways_section(document, "Ways offered\n", &expected);
+}
+
+#[test]
+fn ways_text_prints_only_chat_exits_in_offer_order() {
+    for (offered, expected) in [
+        (
+            Box::<[WayRow]>::from([
+                way_row(b"land", Some(CopyExitKind::Landing)),
+                way_row(b"change", None),
+                way_row(b"delegate", Some(CopyExitKind::Delegate)),
+            ]),
+            "- `land`, a landing exit\n- `delegate`, a delegate exit",
+        ),
+        (Box::from([way_row(b"change", None)]), "- none"),
+    ] {
+        let document = WaysDocument { offered, ..ways_document() };
+        assert_ways_section(document, "Exits of a chat\n", expected);
+    }
+}
+
+#[test]
+fn ways_text_prints_gallery_kinds_and_held_requirements() {
+    let gallery = [
+        ("second-opinion", GalleryKind::Way, "Ask for another review.", None),
+        ("docs-fast-lane", GalleryKind::Defaults, "Skip CI for documentation.", None),
+        ("floor-example", GalleryKind::Floor, "Require two approvals.", None),
+        ("standing-triage", GalleryKind::Grant, "Let a triager start work.", Some("a triager")),
+    ]
+    .map(|(name, kind, line, needs)| GalleryRow {
+        name: name.as_bytes().into(),
+        kind,
+        line: line.as_bytes().into(),
+        needs: needs.map(|need: &str| need.as_bytes().into()),
+        files: Box::default(),
+        path: None,
+    });
+    let document = WaysDocument { gallery: Box::new(gallery), ..ways_document() };
+    assert_ways_section(
+        document,
+        "From the gallery\n",
         concat!(
-            "Yours · now\nask (a person) → make (an agent) → repair (an agent, when needed; tests, review) → merge (code; into goal) → main (a branch)\n",
-            "\nRules by path\nprotocol/**: review an agent; sign-off you; lands once you sign off\n",
-            "everything else: review none; sign-off none; lands on its own\nA sign-off is for one head.\n",
-            "\nYou may change this project's settings.\n",
-            "see: settings rules · settings landing · settings charter-words N · help settings\n",
-        )
+            "- `second-opinion`, a way: Ask for another review.\n",
+            "- `docs-fast-lane`, a default of ways.toml: Skip CI for documentation.\n",
+            "- `floor-example`, the floor's settings: Require two approvals.\n",
+            "- `standing-triage`, a standing role's grant: Let a triager start work. It needs a triager.",
+        ),
     );
 }
