@@ -483,6 +483,19 @@ program backend sends none of these messages, keeping its own history
 
   The session's classes are these, unchanged (domain/session.md,
   section 4).
+- **A Responses summary refusal is a transport fallback.** On the first
+  pre-stream refusal naming `reasoning.summary` on an attempt that sent
+  it (skein's `llm/wire.md`, 1.8), remember that the configured endpoint,
+  credential account and exact model do not accept it. Keep that fact for
+  the worker's lifetime, across credential generations, and do not apply
+  it to other endpoint, account or model tuples. Give the operator one
+  notice on the transition, containing neither provider text nor a
+  credential. Without advancing the prompt's history or giving the
+  session a failure, measure and submit the same call once without the
+  summary option. Its whole deadline and cancellation still belong to
+  the original call. A pending replacement can expire or be cancelled
+  without sending; the session gets one terminal. The replacement and
+  all other failures follow the ordinary policy.
 - **A failure's detail is the operator's.** The provider's text goes up
   with the failure, within skein's failure detail (limits-derivation.md, 1.2). The
   operator's line on standard error shows it clipped (limits.md, 2.4),
