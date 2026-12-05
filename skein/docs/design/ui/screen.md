@@ -253,6 +253,15 @@ the tree's nodes and the frame's cells.
   than its room, sets it too, so that paging down to the end follows it
   again; paging up clears it (`keys.md`, 2). With no log, `follow` set by the
   application does the same.
+- **A place read back** is kept by its item: while `follow` is clear,
+  the frame notes the keyed item (tree.md, 1.4) whose lines hold the
+  body's first row shown, and that row's offset in its lines. The next
+  frame finds the item by its key and sets `Focus::scroll` so that the
+  same offset of it is the first row shown, whatever was added, grown,
+  shrunk or taken away above it, within the body's last row and keeping
+  the focused node in view as above; where the item is gone, or none
+  was keyed, the scroll stays as it was. A frame of the same tree lays
+  the same rows; while `follow` is set the end is kept, as above.
 - **A pinned node:** of the body's nodes whose token's look is
   `pinned`, take the last in preorder whose first row lies at or above
   the row the body would show first without one. Where its first row
