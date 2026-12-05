@@ -1,6 +1,6 @@
 # queues: status
 
-2026-11-29. Where the tree's code lags or departs from [queues.md](queues.md).
+2026-12-05. Where the tree's code lags or departs from [queues.md](queues.md).
 
 - **Not yet:**
   -  the request-to-repair fuzzy coverage remains `change/gates.status.md`, 1.
@@ -49,10 +49,6 @@
   -  participating objects and external merges remain `README.status.md`, 7.
   -  upstream contributions remain `README.status.md`, 8.
   -  the rule-change gate stories remain `change/gates.status.md`, 3.
-- **Not yet:** the whole document, *The first owns the queue*: the first keeps its turn
-  only until the next ready change steps: `queue_first`
-  (`temper-engine-domain-forge/src/domain.rs`) chooses among `queue_ready`'s
-  changes, which leave out one at `Updating`, `Checking`, `Gating` or `Landing`,
-  so a queued change stepped while the first is there takes `First` too; several
-  ways of leaving the queue keep `owns_turn`; and only a change leaving `Queued`
-  or `First` wakes the next, not one giving up its turn elsewhere or landing.
+- **Not yet:** the whole document, *The first owns the queue*: a ready change
+  into the branch can take the turn and land while the first waits for CI at
+  its cleanly updated head, so the first updates a second time. [in flight: change 34104]
