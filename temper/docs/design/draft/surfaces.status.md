@@ -121,6 +121,11 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
+  - 7, *The intro*: How work runs starts at its tabs except for the To begin
+    ways intro. The ways have their own headlines and ledes; Ask temper
+    stays in the rail and in the ways' and rules' acts, not in the intro
+    (`../client/pages/settings-workflow.md`, 1). Requested by Free Ekanayaka,
+    2026-12-05.
   - 5: Work shows compact in-flight rows in attention then start order, time-windowed main landings, and no filter navigation. The separate Goals, Changes and Waits pages keep their addresses (`../client/pages/work.md`, 1). Requested by free, 2026-12-05.
   - 3 and 12: a project's Home draws no Needs you and no Decided for you, and its brief is up to four points with no lede; Brief and Dashboard take their place (`../client/pages/home.md`, 1, *Home on any project*). Decided by draft-11, 2026-12-02.
   - 5 and 13: `../client/pages/work.md`, 1, *Work*, words a landed

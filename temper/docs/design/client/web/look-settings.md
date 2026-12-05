@@ -25,14 +25,19 @@ Settings and accounts' look is split from [the browser's look](look.md).
   under the `--temper-*` tokens reaches these pages: the old rows' and pages'
   rules go, rather than being overridden. A flow's path takes `Ask`'s
   crumbs' values, its "‹" alone at 760 px and under.
-- **Choosing ways** (`../pages/settings-workflow.md`, 1) has a 260 px
-  column of vertical tabs, headlines 15 px at weight 600, and one pane.
+- **Choosing ways** (`../pages/settings-workflow.md`, 1): the How work
+  runs tab's column (`temper-how-wide`) is at most 1020 px; Repositories
+  keeps the shared Settings width and the phone keeps its width. Ways
+  have a 260 px column of vertical tabs and one pane. Headlines are
+  15 px at weight 600, on one line with an ellipsis where they don't fit;
+  the whole headline is on hover and in the tab's accessible name.
   The selected row and pane take `--gf-hover`. Under 884 px of available
-  width the tabs go above the pane. Its corners are 8 px and padding
-  18 px 24 px 14 px. Its line is on 1.55 at 14 px, in two line-heights
-  and at most 560 px; if the small underlined acts do not fit beside it
-  they go beneath. A removed row has a faint pill; its pane's content
-  fades to .35, with Put back remaining usable. The gallery is two
+  width the tabs go above the pane, with the same headline rules. The
+  pane's corners are 8 px and padding 18 px 24 px 14 px. Its line is at
+  14 px on 1.55, in two line-heights and at most 560 px; if the small
+  underlined acts do not fit beside it they go beneath. Change, Remove
+  and Add show their name once. A removed row has a faint pill; its
+  pane's content fades to .35, with Put back remaining usable. The gallery is two
   columns, one on a phone; names mono 13.5 px at weight 500, lines 13 px
   muted. The foot has a hairline and wraps as its available width asks.
 - **The ways rail** uses a 720 by 186 SVG. Stops before the final bar

@@ -100,10 +100,9 @@ see `../pages/settings-workflow.md`, 1, for the current page.
   exactly, values and all, in `temper.css` under `/* ==== ui: how ==== */`,
   which stands after the ways' rules under Settings' marker, scoped under
   the project's frame on tokens of its own, `temper-how-*`:
-  - *its column,* `temper-how-wide` on Settings' column while How work runs
-    is its tab: `.col.wide`'s 1020 px, the frame's other tabs keeping 720;
-  - *its head,* Settings' own (`.intro`, `.kicker`, `.headline`, `.lede`),
-    "Ask temper to change this" a `.btn.dark`, Settings' primary;
+  - *its column and catalogue* follow `look-settings.md`, 1, *Choosing ways*;
+  - *its head* is the tabs, with Settings' intro styles only for To begin
+    (`../pages/settings-workflow.md`, 1);
   - *a section's head,* `.shead`: its title and, at its right,
     `temper-how-way`, "the way: NAME", as `.shead span`;
   - *the path,* Ask temper's drawing and legend under their own rules
