@@ -35,14 +35,14 @@ pub struct Reading {
     pub(crate) ci_tree: Option<Box<CiTree>>,
 }
 
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 pub(crate) enum Kept {
     Directory { listed: bool, cut: bool },
     File { kind: Format, held: Held },
     Fault(Box<[u8]>),
 }
 
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 pub(crate) enum Held {
     Pending,
     Cut(u32),
@@ -243,6 +243,36 @@ impl Reading {
         }
         if self.ci().is_none() {
             self.ci_tree = None;
+        }
+    }
+
+    /// Copy the evidence of a finished tree read so it can be composed and judged again.
+    ///
+    /// # Panics
+    /// The caller must pass a finished tree read.
+    #[must_use]
+    pub fn evidence(&self) -> Self {
+        assert!(self.pending().is_none(), "only a completed tree has whole evidence");
+        let mut entries = Map::with_capacity(self.entries.capacity());
+        for (path, entry) in &self.entries {
+            let _earlier = entries.insert(path.clone(), entry.clone()).expect("room for the original entries");
+        }
+        #[expect(clippy::manual_map, reason = "step code matches option variants instead of mapping a function")]
+        let ci_tree = match &self.ci_tree {
+            Some(ci) => Some(ci.evidence()),
+            None => None,
+        };
+        Self {
+            head: self.head,
+            answer_bytes: self.answer_bytes,
+            root_present: self.root_present,
+            root_cut: self.root_cut,
+            delivery_hook: self.delivery_hook,
+            entries,
+            asked: self.asked,
+            bytes_read: self.bytes_read,
+            workflows: self.workflows,
+            ci_tree,
         }
     }
 

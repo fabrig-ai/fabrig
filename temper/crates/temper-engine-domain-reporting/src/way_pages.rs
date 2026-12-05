@@ -46,11 +46,12 @@ impl Views {
     }
 }
 
-/// A view drawn from the available facts, or a proposal that needs a core read.
+/// A view drawn from the available facts, or a view that needs another read.
 #[derive(Debug)]
 pub enum ViewRead {
     Drawn(ways::View),
     Proposal { proposer: Proposer, number: u64 },
+    CopyWay { task: u64, name: Box<[u8]> },
 }
 
 /// Draw a self-contained view or tell the root which proposal it needs to read.
@@ -84,7 +85,8 @@ pub fn draw(
             project_ways::rule_card(facts, forge, project, kind, rule_kind, number)
         }
         Address::Proposal { proposer, number } => return ViewRead::Proposal { proposer, number },
-        Address::Way { task: Some(_), .. } | Address::Unknown => not_drawn(&[
+        Address::Way { name, task: Some(task) } => return ViewRead::CopyWay { task, name },
+        Address::Unknown => not_drawn(&[
             b"no view ",
             line,
             "; views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),

@@ -303,7 +303,8 @@ fn read_visible(
         }
         crate::ForgeRead::History(query) => return history_begin(domain, env, decision, reply, sign_in, query),
         crate::ForgeRead::View { project, address } => {
-            return super::ways::view::read_as(domain, env, decision, reply, project, address, frame.party, frame.kind);
+            let reader = super::ways::copy_ways::Reader { party: frame.party, kind: frame.kind };
+            return super::ways::view::read_as(domain, env, decision, reply, project, address, sign_in, reader);
         }
         crate::ForgeRead::Ways { project } => {
             crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))

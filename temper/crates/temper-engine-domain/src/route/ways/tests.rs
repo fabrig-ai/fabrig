@@ -352,8 +352,8 @@ fn read_way_view(domain: &mut Domain, env: &Env<Limits>, address: &[u8]) -> ways
         skein_lib::ReplyTo::new(REPLY),
         PROJECT,
         address.into(),
-        READER,
-        Kind::Person,
+        0,
+        copy_ways::Reader { party: READER, kind: Kind::Person },
     );
     crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
     let mut released = Queue::uncapped();
@@ -399,7 +399,7 @@ fn a_way_not_drawn_says_why_in_one_line() {
         (Some(PROJECT_WAYS), b"way change".as_slice(), b"project-1 offers no way change".as_slice()),
         (None, b"way change", b".temper/: the home's tree isn't read yet"),
         (Some(PROJECT_WAYS), b"way decide", b"way decide lands nothing; it has no path"),
-        (Some(PROJECT_WAYS), b"way ship t12", "no view way ship t12; views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes()),
+        (Some(PROJECT_WAYS), b"way ship t0", "no view way ship t0; views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes()),
     ] {
         let (mut domain, env) = way_view_fixture(files);
         // This step fixture has no declared settings kind to receive a revision notice.

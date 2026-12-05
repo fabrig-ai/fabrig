@@ -10,6 +10,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
 
 pub(crate) mod batch;
+pub(crate) mod copy_ways;
 pub(crate) mod view;
 
 pub(crate) fn inputs(
