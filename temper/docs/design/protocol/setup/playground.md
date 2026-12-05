@@ -301,8 +301,9 @@ them as it does any Forgejo.
   therefore `asked`; the coding agent's and reviewer's briefs stay in
   system text and are `cued`. Skein chooses a system cue first, then
   a cue in the last user message holding text, then the fallback
-  (skein's `testing/fakes/llm.md`, 2.4). An asked script's turns count the
-  assistant messages after that user message. Tool results, the
+  (skein's `testing/fakes/llm.md`, 2.4). A script with `inputs` chooses
+  its turn from fresh input. Otherwise an asked script's turns count
+  the assistant messages after that user message. Tool results, the
   waking words returned by a pending `wait` among them, keep that
   count: the CSV chat delegates, waits, then reports landing and
   waits again. A new user message holding text selects from its own
@@ -343,12 +344,9 @@ them as it does any Forgejo.
     widget's table, three rows of a name and a count, the file the
     playground's change edits; and `.forgejo/workflows/check.yml`, which
     describes the check the fake's CI stands for and is not run;
-  - *its CI,* `Checks` with one context, `check`, with no latency,
-    silence or rerun: on a repository with a cue, the domain's `Cue { path, green
-    }` (skein's `testing/fakes/forge.md`, 2.3), a head whose file at `path` holds
-    `green` passing and any other failing; on one without, every head
-    passing. The box gives none; the process fixture's form gives each repository's
-    (below).
+  - *its CI,* one passing context, `check`, with the document's pace
+    and no silence or rerun. A standalone document may instead give
+    a check a cue or name several sequential checks (section 9).
 
   The bot is reconcile's, and its access to a repository the adoption's
   collaborator grant, which reaches the fake's domain (skein's
