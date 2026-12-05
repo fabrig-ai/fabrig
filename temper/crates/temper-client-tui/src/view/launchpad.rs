@@ -7,7 +7,7 @@ mod needs;
 mod team;
 pub(super) mod window;
 
-use super::{Binds, foot, front, text};
+use super::{Binds, foot, text};
 use crate::{
     Row, Tab, Tui, look,
     words::{Word, Words},
@@ -39,10 +39,10 @@ pub(crate) struct Launchpad {
     pub front: bool,
     pub plain: bool,
     pub version: Box<[u8]>,
-    pub playground: bool,
     pub before: List<Line>,
     pub after: List<Line>,
     summary: brief::Summary,
+    tour: Option<super::playground::Note>,
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
@@ -330,10 +330,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         front: tui.front(),
         plain: tui.plain(),
         version: copy_of(tui.version()),
-        playground: front::playground(root, number),
         before: List::uncapped(),
         after: List::uncapped(),
         summary: brief::Summary::new(),
+        tour: None,
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
@@ -417,6 +417,7 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
         }
     }
     part.tab = Some(tui.tab());
+    part.tour = super::playground::note(root, number, words);
     let count = launchpad::needs(root, number);
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
@@ -536,6 +537,9 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Group);
     b.style(look::SPACED);
     b.open(Role::Region);
+    if let Some(tour) = &part.tour {
+        tour.draw(b);
+    }
     part.summary.draw(b);
     if part.window.top {
         if part.window.first > 0 {

@@ -1,4 +1,5 @@
-//! Browser-local playground controls (temper/docs/design/client/forge/family.md, 7 and 7.1).
+//! Playground controls (temper/docs/design/client/forge/family.md, 7 and 7.1;
+//! temper/docs/design/client/tui/box.md, 6).
 use crate::{Address, Domain, Limits, PlaygroundAct, Request, Step, forge, owner::Owner, pages, route};
 use alloc::boxed::Box;
 use jig_client::{Handle, Key, Link, Told};
@@ -40,7 +41,15 @@ enum Arm {
     Idle,
     Sent { key: Key, words: Box<[u8]> },
     Opening { words: Box<[u8]> },
+    LaunchpadAnswer(LaunchpadTourReply),
     Failed,
+}
+
+/// The acknowledgement of an arm from the native launchpad, not a chat start.
+#[derive(Debug)]
+pub enum LaunchpadTourReply {
+    Draft { words: Box<[u8]> },
+    Refused,
 }
 
 #[derive(Debug)]
@@ -60,6 +69,39 @@ impl State {
 }
 
 impl Domain {
+    /// The running playground's project, while it belongs to this person.
+    #[must_use]
+    pub fn playground_project(&self) -> Option<u32> {
+        let project = running_project(self)?;
+        Some(member_scope(self, project)?.project)
+    }
+
+    /// The launchpad waits for at most one keyed arm at a time.
+    #[must_use]
+    pub fn launchpad_tour_pending(&self) -> bool {
+        if !self.pages.launchpad_enabled() {
+            return false;
+        }
+        let Some(guide) = &self.playground.guide else { return false };
+        match guide.arm {
+            Arm::Sent { .. } => true,
+            Arm::Idle | Arm::Opening { .. } | Arm::LaunchpadAnswer(_) | Arm::Failed => false,
+        }
+    }
+
+    /// The host owns the native box: it takes the reply and decides whether that box still stands.
+    #[must_use]
+    pub fn take_launchpad_tour_reply(&mut self) -> Option<LaunchpadTourReply> {
+        let guide = self.playground.guide.as_mut()?;
+        if let Arm::LaunchpadAnswer(_) = guide.arm {
+            let Arm::LaunchpadAnswer(reply) = core::mem::replace(&mut guide.arm, Arm::Idle) else {
+                unreachable!("the launchpad arm answered")
+            };
+            return Some(reply);
+        }
+        None
+    }
+
     /// Whether this client offers the playground guide on the current page.
     #[must_use]
     pub fn playground_guide_open(&self) -> bool {
@@ -126,6 +168,10 @@ fn scope(root: &Domain) -> Option<Scope> {
     if root.pages.project() != Some(project) {
         return None;
     }
+    member_scope(root, project)
+}
+
+fn member_scope(root: &Domain, project: u32) -> Option<Scope> {
     let me = person(root)?;
     for row in &me.projects {
         if row.project == project {
@@ -209,8 +255,14 @@ fn visible(root: &mut Domain, open: bool) {
 }
 
 fn arm(root: &mut Domain, env: &Env<Limits>, scope: Scope, name: Box<[u8]>, out: &mut Queue<Request>) {
+    if root.pages.launchpad_enabled()
+        && (root.pages.address() != &(Address::Home { project: scope.project })
+            || root.client.link().state != Link::Live)
+    {
+        return;
+    }
     let Some(guide) = &mut root.playground.guide else { return };
-    if let Arm::Sent { .. } | Arm::Opening { .. } = guide.arm {
+    if let Arm::Sent { .. } | Arm::Opening { .. } | Arm::LaunchpadAnswer(_) = guide.arm {
         return;
     }
     let Some(playground) = root.forge.playground() else { return };
@@ -243,7 +295,11 @@ pub(crate) fn told(root: &mut Domain, env: &Env<Limits>, told: &Told, out: &mut 
         unreachable!("the keyed arm was sent")
     };
     if current == Some(guide.scope) {
-        if let Some(w::Outcome::TourStarted) = forge::family::outcome(outcome, env.limits.forge) {
+        let started = forge::family::outcome(outcome, env.limits.forge) == Some(w::Outcome::TourStarted);
+        if root.pages.launchpad_enabled() {
+            let reply = if started { LaunchpadTourReply::Draft { words } } else { LaunchpadTourReply::Refused };
+            guide.arm = Arm::LaunchpadAnswer(reply);
+        } else if started {
             guide.arm = Arm::Opening { words };
             guide.open = false;
             if root.pages.address() != &Address::NewChat {

@@ -219,6 +219,12 @@ pub enum Notice {
     NoRole { project: Box<[u8]>, words: Box<[u8]> },
     NoProject { words: Box<[u8]> },
     NewChat,
+    TourMissing,
+    TourUnknown,
+    TourStarted,
+    TourPending,
+    TourUnavailable,
+    TourRefused,
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
 }
 #[derive(Clone, PartialEq, Eq, Debug)]

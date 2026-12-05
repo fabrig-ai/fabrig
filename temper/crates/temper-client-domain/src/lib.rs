@@ -20,6 +20,7 @@ pub use address::{Address, ChatsFilter, Choice, GoalsFilter, ModelWay, Place, St
 pub use boundary::{Action, Event, Fact, Opening, PlaygroundAct, Request, Tab};
 pub use domain::{Domain, fire, new, next_deadline, settle, shown, step, take, unlinked};
 pub use limits::{Limits, valid};
+pub use playground::LaunchpadTourReply;
 pub use temper_client_domain_forge::{
     address, amend, delegation, forge, key, limits, milestones, owner, parts, public, question, sign_in, views, words,
 };
