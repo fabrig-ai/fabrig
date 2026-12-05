@@ -128,6 +128,31 @@ fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
     );
 }
 
+#[test]
+fn the_stock_chat_charter_says_how_to_write_a_way() {
+    let paragraph = include_str!("../../charters/chat.md")
+        .split("\n\n")
+        .find(|paragraph| paragraph.starts_with("How work runs here"))
+        .expect("a paragraph of its own on how work runs");
+    let words = paragraph.split_whitespace().collect::<Box<[_]>>().join(" ");
+    for instruction in [
+        "files in the project's `.temper/`",
+        "`read_ways` with `ways` says how it runs now",
+        "read `way-file` and `way-gallery` with `read_docs`",
+        "Write the files in your copy",
+        "Save before each `copy` call",
+        "mend what it finds",
+        "`take` gives a stock way's or charter's file the copy needs",
+        "Show your person each way you add or change as a `view` block: `way NAME tN`, where N is your task number",
+        "beside `way NAME` for how it runs now, where the project offers a way of that name",
+        "Then suggest the project's landing exit",
+    ] {
+        assert!(words.contains(instruction), "missing instruction: {instruction}");
+    }
+    let order = words.find("`save`").zip(words.find("`read_ways` with `copy`"));
+    assert!(order.is_some_and(|(save, read)| save < read), "save before judging the copy");
+}
+
 fn assert_no_repository_path(name: &str, text: &str) {
     let path = repository_path(text);
     assert_eq!(path, None, "{name}: repository path or Markdown file");
@@ -136,8 +161,8 @@ fn assert_no_repository_path(name: &str, text: &str) {
 fn repository_path(text: &str) -> Option<&str> {
     for word in text.split(|ch: char| !ch.is_alphanumeric() && !"._-/".contains(ch)) {
         let path = word.trim_end_matches('.');
-        // The way file's protocol path is the same in every project's home.
-        if path == "contracts.md" || path == "AGENTS.md" || path == ".temper/ways.toml" {
+        // The way files' directory and offer path are the same in every project's home.
+        if path == "contracts.md" || path == "AGENTS.md" || path == ".temper/" || path == ".temper/ways.toml" {
             continue;
         }
         for forbidden in
@@ -162,6 +187,8 @@ fn repository_path(text: &str) -> Option<&str> {
 fn stock_paths_allow_bare_contracts_but_not_the_plans_directory() {
     assert_eq!(repository_path("the plan's `contracts.md`"), None);
     assert_eq!(repository_path("Read `AGENTS.md`."), None);
+    assert_eq!(repository_path("Read `.temper/`."), None);
+    assert_eq!(repository_path("Read `some/.temper/`."), Some("temper/"));
     assert_eq!(repository_path("Read `.temper/ways.toml`."), None);
     assert_eq!(repository_path("Read `temper/ways.toml`."), Some("temper/"));
     assert_eq!(repository_path("Read `some/.temper/ways.toml`."), Some("temper/"));

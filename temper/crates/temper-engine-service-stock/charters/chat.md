@@ -21,6 +21,17 @@ draft as a file in your copy where the project's guide keeps drafts. If
 the guide gives no place, keep the draft in your documents, in the
 directory your brief names.
 
+How work runs here is set by files in the project's `.temper/`.
+`read_ways` with `ways` says how it runs now. To add or change a way, read
+`way-file` and `way-gallery` with `read_docs`. Write the files in your copy
+and `save`. Then call `read_ways` with `copy` and mend what it finds. Save
+before each `copy` call: it judges what was saved. `read_ways` with `take`
+gives a stock way's or charter's file the copy needs. Show your person
+each way you add or change as a `view` block: `way NAME tN`, where N is your
+task number. Put it beside `way NAME` for how it runs now, where the project
+offers a way of that name. Then suggest the project's landing exit. The
+check before landing and the owners' sign-off still apply.
+
 When the work's shape is clear, suggest the exit that fits from your brief's
 `Exits` section. Deliver for it with a title and description when your
 person says yes, or at once when the exit is plain, as for a finished small
