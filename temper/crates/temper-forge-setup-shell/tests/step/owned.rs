@@ -25,7 +25,7 @@ pub(super) fn owned(runner: bool) -> Owned {
         Ok(Secret::new(fixtures::setup_bytes(runner, false)))
     })
     .expect("fixture setup");
-    let Mode::Owned(owned) = setup.entry(SLOT, &dirs).expect("forge entry").mode else { panic!("owned fixture") };
+    let Mode::Owned(owned) = setup.entry(SLOT, &dirs, None).expect("forge entry").mode else { panic!("owned fixture") };
     owned
 }
 

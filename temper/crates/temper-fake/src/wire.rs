@@ -71,7 +71,17 @@ pub(crate) fn llm(
     configuration: llm::Configuration,
     recording: bool,
 ) -> Result<skein_fake_peers::llm::Peer, skein_fake_peers::Error> {
-    let mut limits = l::peer();
+    llm_with_connections(configuration, recording, l::CONNECTIONS)
+}
+
+pub(crate) fn llm_with_connections(
+    configuration: llm::Configuration,
+    recording: bool,
+    connections: u32,
+) -> Result<skein_fake_peers::llm::Peer, skein_fake_peers::Error> {
+    let mut limits = l::peer_with_connections(connections);
+    let mut protocol = llm_limits();
+    protocol.calls = connections;
     if recording {
         limits.observations = l::LLM_OBSERVATIONS;
         limits.observation_bytes = l::LLM_OBSERVATION_BYTES;
@@ -82,7 +92,7 @@ pub(crate) fn llm(
         limits,
         llm_config(&configuration.models),
         Credential::key(configuration.key.expose().into()),
-        llm_limits(),
+        protocol,
         configuration.domain,
         configuration.limits,
     )?;

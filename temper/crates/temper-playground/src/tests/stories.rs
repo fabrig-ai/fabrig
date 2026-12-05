@@ -1,7 +1,7 @@
 //! Story data checked before its native walk (temper/docs/design/playground.md, 5.1).
 use crate::{
     documents,
-    stories::{A, all},
+    stories::{A, WHITEBOARD, all, named},
     story,
 };
 use serde_json::{Value, json};
@@ -59,9 +59,16 @@ fn story_a_decodes_within_the_fakes_bounds() {
     assert_eq!(engine.llm.models[0].model.name.as_ref(), model.name.as_ref());
     assert_eq!(engine.llm.models[0].model.window, model.window);
     assert_eq!(engine.llm.models[0].model.output, model.output);
-    assert_eq!(all().len(), 1);
-    assert_eq!(all()[0].name, "a");
-    assert_eq!(all()[0].deployment, A.deployment);
+    let widget = named(b"a").expect("explicit Widget fixture");
+    assert_eq!(widget.name, "a");
+    assert_eq!(widget.deployment, A.deployment);
+}
+
+#[test]
+fn whiteboard_is_the_only_offered_story() {
+    let [whiteboard] = all() else { panic!("one offered story") };
+    assert_eq!(whiteboard.name, "whiteboard");
+    assert_eq!(whiteboard.deployment, WHITEBOARD.deployment);
 }
 
 #[test]
@@ -297,7 +304,7 @@ fn story_as_task_bounds_hold_the_chat_owners_authority() {
 #[test]
 fn story_as_scripts_are_the_binarys() {
     let story: Value = serde_json::from_slice(A.llm).expect("story LLM");
-    let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
+    let template: Value = serde_json::from_slice(temper_fake::demo::WIDGET_SCRIPTS).expect("binary scripts");
     for scripts in ["asked", "cued"] {
         assert_eq!(story[scripts], template[scripts], "{scripts}");
     }

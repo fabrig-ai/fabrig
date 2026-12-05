@@ -1,4 +1,6 @@
 //! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
+pub mod written;
+
 use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;

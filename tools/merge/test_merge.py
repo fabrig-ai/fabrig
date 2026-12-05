@@ -14,9 +14,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = 'temper/scripts/old-forms.txt'
-RECORDING = 'temper/crates/temper-playground/stories/a/story-a.log'
+RECORDING = 'temper/crates/temper-playground/stories/whiteboard/arrival.log'
 GENERATOR = 'temper/tests/playground/tests/suite/walk.rs'
-WALK = 'walk::story_a_walks_from_the_welcome_to_the_csv_change_landed'
+WALK = 'walk::whiteboard_walks_from_the_welcome_to_arrival'
 CODEC = 'a/src/generated/note.rs'
 SCHEMAS = ['b/schema/note-v1.schema', 'b/schema/note-v1-part1.schema']
 CODEC_SOURCES = ['skein/testing/skein-codegen/src/lib.rs', 'skein/crates/skein-codec/src/schema.rs']

@@ -77,13 +77,12 @@ This document holds an owned forge's repositories, split from [`owned.md`](owned
   owned forge enables Actions (`owned.md`, 2), and Forgejo gives a repository
   made through its API the Actions unit (skein's `forge/setup/forgejo.md`,
   section 2). The step needs no network and no action from elsewhere.
-- **The playground's copy,** asked with `SetUp`'s `playground`
+- **The Widget sample,** asked with `SetUp`'s `playground`
   (`../../client/ctl/areas.md`, `forge setup --playground`): the first
   repository is `playground/widget`, its organization and name fixed,
-  made with the playground's `src/main.rs` (`playground.md`, `temper-fake`'s
-  constant, one source for both) beside the starter workflow, in one
-  Create, so that the playground's three suggested requests (`playground.md`) are
-  asked of a real forge and a real model. Forgejo's README stays, since
+  made with the Widget fixture's `src/main.rs` beside the starter workflow,
+  in one Create. This owned-forge sample is separate from the scripted
+  Whiteboard playground (`playground.md`). Forgejo's README stays, since
   Create keeps a file already there (skein's `forge/setup/forgejo.md`, 1.9);
   the fake's `check.yml` is not copied, since the box's runner runs the
   starter. ctl's call adopts it, as below, into a new project named

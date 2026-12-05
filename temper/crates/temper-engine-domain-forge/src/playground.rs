@@ -4,11 +4,16 @@ use crate::{
     PlaygroundState, Request, ResetAct, ResetStep, StartAnswer, StartFailure, Stored,
 };
 use alloc::boxed::Box;
-use skein_lib::{Map, Queue, Time, Token};
+use skein_lib::{Queue, Time, Token};
 
 impl Domain {
     pub fn configure_playground(&mut self, config: Option<PlaygroundConfig>) {
         self.playground_config = config;
+    }
+
+    #[must_use]
+    pub fn playground_config(&self) -> Option<&PlaygroundConfig> {
+        self.playground_config.as_ref()
     }
 
     /// Keep completed start acts in the row that a restart resets (8.4).
@@ -27,6 +32,12 @@ impl Domain {
     pub fn playground(&self) -> Option<&Playground> {
         self.playground.as_ref()
     }
+
+    /// The attempt allowed to advance, including after an early answer.
+    #[must_use]
+    pub const fn playground_request(&self) -> Option<Token> {
+        self.playground_request
+    }
 }
 
 fn save(d: &mut Domain, row: Playground, out: &mut Queue<Request>) {
@@ -34,14 +45,26 @@ fn save(d: &mut Domain, row: Playground, out: &mut Queue<Request>) {
     out.push(Request::Save { record: Stored::Playground(row), release: None, read_afresh: None });
 }
 
-fn answer_starts(d: &mut Domain, answer: StartAnswer, out: &mut Queue<Request>) {
+fn retire(d: &mut Domain) {
     d.playground_due = None;
     d.playground_request = None;
+}
+
+fn remember_answer(d: &mut Domain, token: Token, answer: Answered) {
+    // A later start can take Running while the early answer and its history are still live.
+    if d.playground_answers.len() == d.playground_answers.capacity() {
+        let oldest = *d.playground_answers.first().expect("full answers").0;
+        d.playground_answers.remove(&oldest);
+    }
+    d.playground_answers.insert(token, answer).expect("bounded playground answers");
+}
+
+fn answer_starts(d: &mut Domain, answer: StartAnswer, out: &mut Queue<Request>) {
     for _ in 0..d.playground_pending.len() {
         let Some((request, token)) = d.playground_pending.first() else { break };
         let (request, token) = (*request, *token);
         d.playground_pending.remove(&request);
-        d.playground_answers.insert(token, Answered::StartPlayground(answer.clone())).expect("bounded starts");
+        remember_answer(d, token, Answered::StartPlayground(answer.clone()));
         out.push(Request::ApplicationDone { request, token });
     }
 }
@@ -51,7 +74,7 @@ fn answer_ends(d: &mut Domain, answer: EndAnswer, out: &mut Queue<Request>) {
         let Some((request, token)) = d.playground_ends.first() else { break };
         let (request, token) = (*request, *token);
         d.playground_ends.remove(&request);
-        d.playground_answers.insert(token, Answered::EndPlayground(answer)).expect("bounded ends");
+        remember_answer(d, token, Answered::EndPlayground(answer));
         out.push(Request::ApplicationDone { request, token });
     }
 }
@@ -66,7 +89,6 @@ pub(crate) fn start(d: &mut Domain, now: Time, request: Token, token: Token, out
     if !first {
         return;
     }
-    d.playground_answers = Map::with_capacity(d.playground_answers.capacity());
     if !d.welcome() || d.real_forge_kept() {
         answer_starts(d, StartAnswer::NotOffered, out);
         return;
@@ -81,7 +103,13 @@ pub(crate) fn start(d: &mut Domain, now: Time, request: Token, token: Token, out
                 answer_starts(d, StartAnswer::NotOffered, out);
                 return;
             }
-            PlaygroundState::Starting => {}
+            PlaygroundState::Starting => {
+                // A failed partial history must be reset, not admitted a second time.
+                if d.playground_history_started {
+                    answer_starts(d, StartAnswer::NotOffered, out);
+                    return;
+                }
+            }
         }
     }
     let Some(config) = &d.playground_config else {
@@ -119,6 +147,7 @@ pub(crate) fn chosen(
     let Some(forge) =
         crate::forges::make(d, Kind::Forgejo, Mode::Fake, place, git_program, false, bot, false, None, out)
     else {
+        retire(d);
         answer_starts(d, StartAnswer::Failed(StartFailure::NotConnected), out);
         return;
     };
@@ -169,27 +198,50 @@ pub(crate) fn connected(d: &mut Domain, out: &mut Queue<Request>) {
     }
 }
 
-pub(crate) fn made(d: &mut Domain, project: u32, account: u32, out: &mut Queue<Request>) {
+pub(crate) fn adopted(d: &mut Domain, request: Token, out: &mut Queue<Request>) {
+    if d.playground_request != Some(request) || d.playground_history_started {
+        return;
+    }
+    d.playground_history_started = true;
+    if let Some(config) = &d.playground_config
+        && !config.wait_for_arrival
+    {
+        publish_running(d, out);
+    }
+}
+
+pub(crate) fn made(d: &mut Domain, request: Token, out: &mut Queue<Request>) {
+    if d.playground_request != Some(request) || !d.playground_history_started {
+        return;
+    }
+    retire(d);
+    publish_running(d, out);
+}
+
+fn publish_running(d: &mut Domain, out: &mut Queue<Request>) {
     let Some(mut row) = d.playground else { return };
     if row.state != PlaygroundState::Starting {
         return;
     }
     row.state = PlaygroundState::Running;
-    row.project = Some(project);
-    row.account = Some(account);
     save(d, row, out);
     answer_starts(d, StartAnswer::Running, out);
 }
 
-pub(crate) fn failed(d: &mut Domain, why: StartFailure, out: &mut Queue<Request>) {
-    answer_starts(d, StartAnswer::Failed(why), out);
+pub(crate) fn failed(d: &mut Domain, request: Token, why: StartFailure, out: &mut Queue<Request>) {
+    if d.playground_request == Some(request) {
+        retire(d);
+        answer_starts(d, StartAnswer::Failed(why), out);
+    }
 }
 
 pub(crate) fn expire(d: &mut Domain, now: Time, out: &mut Queue<Request>) {
     if let Some(due) = d.playground_due
         && due <= now
     {
-        failed(d, StartFailure::NotConnected, out);
+        let why = if d.playground_history_started { StartFailure::History } else { StartFailure::NotConnected };
+        retire(d);
+        answer_starts(d, StartAnswer::Failed(why), out);
     }
 }
 
@@ -203,13 +255,13 @@ pub(crate) fn end(d: &mut Domain, request: Token, token: Token, out: &mut Queue<
     if !first {
         return;
     }
-    d.playground_answers = Map::with_capacity(d.playground_answers.capacity());
     let Some(mut row) = d.playground else {
         answer_ends(d, EndAnswer::NotOffered, out);
         return;
     };
     match row.state {
         PlaygroundState::Starting | PlaygroundState::Running => {
+            retire(d);
             answer_starts(d, StartAnswer::NotOffered, out);
             row.state = PlaygroundState::Resetting(ResetStep::Project);
             save(d, row, out);
@@ -277,6 +329,7 @@ fn reset(d: &mut Domain, out: &mut Queue<Request>) {
 
 fn finish(d: &mut Domain, out: &mut Queue<Request>) {
     d.playground = None;
+    d.playground_history_started = false;
     out.push(Request::Erase { key: Key::Playground });
     answer_ends(d, EndAnswer::Reset, out);
 }
@@ -324,7 +377,7 @@ pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
     let Some(mut row) = d.playground else { return };
     match row.state {
         PlaygroundState::Starting | PlaygroundState::Running => {
-            d.playground_request = None;
+            retire(d);
             row.state = PlaygroundState::Resetting(ResetStep::Project);
             save(d, row, out);
             reset(d, out);

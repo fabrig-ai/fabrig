@@ -1,7 +1,7 @@
 //! The kept visit under the forge referee (temper/docs/design/playground.md, 9;
 //! skein/docs/design/playground.md, 6.2).
 
-use crate::{referee::forge::Forge, world::Story};
+use crate::referee::forge::Forge;
 use skein_lib::Time;
 use skein_sim_world::Turns;
 use temper_playground::{programs, programs::Process, stories, story};
@@ -29,17 +29,19 @@ pub enum Replayed {
 }
 
 /// Replays the log's text over the story at its seed and start, with the visitor's reach and
-/// factory parameters installed; the forge referee judges its end. The log's digests check the
-/// visitor's answers; the terminal person's reply count and kept links are outside this replay.
+/// factory parameters installed; the forge referee judges its end. The log's digests check the visitor's answers.
 #[must_use]
 #[expect(clippy::result_large_err, reason = "the replay wrapper preserves the complete mismatch diagnostic")]
-pub fn replay(story: &stories::Story, log: &[u8]) -> Replayed {
+pub fn whiteboard_arrival(log: &[u8]) -> Replayed {
     let read = match skein_ui_web::log::read(log) {
         Ok(read) => read,
         Err(why) => return Replayed::Incomplete { why: format!("session log refused: {why:?}") },
     };
-    let start = story.start(read.seed, read.start);
-    let mut turns = Refereed { finding: None, forge: Forge::new(start.fakes.forge.clone(), Story::PlaygroundA) };
+    if !matches!(read.end, skein_ui_web::log::End::At { .. }) {
+        return Replayed::Incomplete { why: "the Whiteboard arrival recording is cut".into() };
+    }
+    let start = stories::WHITEBOARD.start(read.seed, read.start);
+    let mut turns = Refereed { finding: None, forge: Forge::whiteboard_arrival(start.fakes.forge.clone()) };
     let world = temper_playground::world(start);
     let parameters = story::parameters(&world);
     match programs::with(parameters, || skein_playground::replay::replay(world, story::reach(), &read, &mut turns)) {
@@ -48,11 +50,14 @@ pub fn replay(story: &stories::Story, log: &[u8]) -> Replayed {
             eprintln!("refereed replay: world {} ns, {} world steps", world.now().as_nanos(), world.steps());
             if let Some(why) = turns.finding {
                 Replayed::Incomplete { why }
-            } else if turns.forge.forge_complete() {
+            } else if turns.forge.forge_complete()
+                && matches!(&world.processes()[0], Process::Service(service) if service.service.engine_domain().is_some_and(|engine| engine.forge().project_landing_totals(1).1 == 7))
+            {
                 Replayed::Complete
             } else {
                 Replayed::Incomplete {
-                    why: "main must hold the scripted CSV edit at an observed pushed head or its merge commit, with green CI at main".into(),
+                    why: "main must hold all seven Whiteboard landings at an observed pushed head or its merge commit"
+                        .into(),
                 }
             }
         }

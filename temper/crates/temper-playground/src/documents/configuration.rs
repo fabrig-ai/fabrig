@@ -10,6 +10,13 @@ pub struct Configuration {
     /// The composition's forge address, carried in-process with its start.
     #[serde(skip)]
     pub forge: core::net::SocketAddr,
+    /// A selected story and its local scripted provider, never serialized into deployment bytes.
+    #[serde(skip)]
+    pub demo: Option<temper_service::settings::Demo>,
+    #[serde(skip)]
+    pub(crate) git_route: Option<skein_fake_forge_http::git::Limits>,
+    #[serde(skip)]
+    pub(crate) agent: Option<HostedAgent>,
     #[serde(skip)]
     pub jig: jig_protocol_config::Limits,
     #[serde(skip)]
@@ -21,15 +28,40 @@ pub struct Configuration {
     #[serde(skip)]
     jig_given: Vec<String>,
 }
+/// The browser supplies the same declaration to the worker and its hosted agent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct HostedAgent {
+    pub profile: smith_agent_service::profile::Profile,
+    pub address: core::net::SocketAddr,
+}
+impl HostedAgent {
+    pub fn settings(self) -> temper_service::settings::Agent {
+        let configuration = super::agent_configuration_at(&self.profile, self.address);
+        let mut agent = super::agent_from_configuration(&self.profile, &configuration);
+        agent.bounds.message_bytes = WHITEBOARD_MESSAGE_BYTES;
+        agent.bounds.inbox = WHITEBOARD_INBOX;
+        agent
+    }
+}
 impl Configuration {
     #[must_use]
     pub fn stock(document: Value) -> Self {
-        let stock = limits::stock();
-        let (jig, limits) = limits::base(stock.live_goals, stock.tool_payload, temper_service_core::derived::STOCK)
-            .expect("stock limits");
+        Self::with_live_goals(document, temper_service_core::derived::LIVE_GOALS)
+    }
+
+    fn with_live_goals(document: Value, live_goals: u32) -> Self {
+        let (jig, limits) = limits::base(
+            live_goals,
+            temper_service_core::derived::TOOL_PAYLOAD_FLOOR,
+            temper_service_core::derived::STOCK,
+        )
+        .expect("world's stock-derived limits");
         let mut world = Self {
             document,
             forge: super::FORGE,
+            demo: None,
+            git_route: None,
+            agent: None,
             jig,
             limits,
             workspaces_given: false,
@@ -90,8 +122,18 @@ impl Configuration {
                 }
             }
         }
-        let mut world =
-            Self { document, forge: super::FORGE, jig, limits: own, workspaces_given, operations_given, jig_given };
+        let mut world = Self {
+            document,
+            forge: super::FORGE,
+            demo: None,
+            git_route: None,
+            agent: None,
+            jig,
+            limits: own,
+            workspaces_given,
+            operations_given,
+            jig_given,
+        };
         world.resolve_jig();
         world.derive_places();
         world
@@ -195,6 +237,84 @@ impl core::ops::DerefMut for Configuration {
     fn deref_mut(&mut self) -> &mut Value {
         &mut self.document
     }
+}
+
+const WHITEBOARD_INBOX: u32 = 24;
+const WHITEBOARD_MESSAGE_BYTES: u32 = 8 << 10;
+
+/// Whiteboard's limits, sized for its prelude and both tours (temper/docs/design/playground.md, 8).
+#[must_use]
+pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Configuration {
+    // Goal and change pairs from two ready milestone goals plus cursor and
+    // translations can overlap with a brief; retain the earlier rows too.
+    let mut world = Configuration::with_live_goals(document, 12);
+    world.git_route = Some(whiteboard_forge_wire(world.limits.checkout.workspaces).git());
+    world.jig_over_all([
+        // 18 pieces, six chats, the Triager, and each piece's inner change,
+        // producers, reviewers, landings, repairs and Home status work.
+        ("tasks.tasks", 128),
+        ("tasks.exemptions", 128),
+        ("tasks.project_tasks", 128),
+        ("tasks.tree_tasks", 128),
+        ("tasks.delegates", 32),
+        ("people.inbox_tasks", 256),
+        ("people.operations", 33),
+        // Offline has five goals; comments has four. Branch plus join inputs
+        // fit even with the two predecessors of the offline question.
+        ("tasks.batch", 8),
+        ("tasks.batch_bytes", 1 << 20),
+        ("tasks.dependencies", 8),
+        ("tasks.message_bytes", u64::from(WHITEBOARD_MESSAGE_BYTES)),
+        ("tasks.result_bytes", u64::from(WHITEBOARD_MESSAGE_BYTES)),
+        ("tasks.run_inbox", u64::from(WHITEBOARD_INBOX)),
+        ("notes.scopes", 64),
+        ("notes.party_bytes", 256),
+        ("brief.brief_bytes", 32 << 10),
+        ("core.run_bytes", 64 << 10),
+    ]);
+    world.temper_over("forge.client.entries", 8);
+    // Arrival debits 607 calls in its busiest 10 s window; leave room for paced tours.
+    world.temper_over("forge.client.rate", 800);
+    // The durable writes in a landing include both the change and its goal;
+    // the recent Changes document and landing log should not discard history.
+    for (name, value) in [
+        ("forge.entries", 8_u64),
+        ("forge.issues", 8),
+        ("root.brief.briefs", 8),
+        ("forge.brief_sections", 8 * 10 * 2),
+        ("root.loads.loads", 8),
+        ("forge.changes_landed", 32),
+        ("forge.landings_kept", 32),
+    ] {
+        world.temper_over(name, value);
+    }
+    let mut profile = super::agent_profile();
+    // The pair and repair scripts can read or write several files in one reply.
+    profile.declared.calls_per_response = 4;
+    profile.declared.tool_payload = 12 << 10;
+    let agent = HostedAgent { profile, address };
+    world.agent = Some(agent);
+    let journal = world.limits.root.journal.transcript_bytes;
+    world.agent_bounds(&agent.settings());
+    // The journal also admits complete wrapped task rows, not just turns.
+    world.limits.root.journal.transcript_bytes = world.limits.root.journal.transcript_bytes.max(journal);
+    // Leave room for slot-counted rows on native replay and for several turns
+    // in the read prefix and in a visitor's transcript read.
+    let loads = world.limits.root.loads;
+    world.temper_over("root.loads.bytes", 2 * u64::from(loads.bytes));
+    world.temper_over("root.loads.reply_bytes", 2 * u64::from(loads.reply_bytes));
+    world.temper_over("root.loads.read_bytes", 8 * u64::from(loads.transcript_bytes));
+    world
+}
+
+/// The HTTP peer and its hosted Git client must admit the same arrays. The
+/// largest file union alone has 64 paths; Git also returns object ancestry.
+pub(crate) fn whiteboard_forge_wire(workspaces: u32) -> skein_fake_forge_forgejo::Limits {
+    let mut wire = temper_fake::forge::git_limits();
+    wire.connections = workspaces.checked_add(2).expect("Git workspaces beside two forge API calls");
+    wire.calls = wire.connections;
+    wire.documents.inner = 256;
+    wire
 }
 
 /// The retained figures of story A, supplied typed beside its document.

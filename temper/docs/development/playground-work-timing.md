@@ -107,3 +107,29 @@ done
 
 Use the `timing change` and `timing goal` lines, not nextest's whole-test
 elapsed. The `setup`, `proof` and `drain` lines report the excluded phases.
+
+## Whiteboard's arrival
+
+Measured on 2026-12-05 by the Whiteboard walk in `tests/playground`, at
+seed 7 and 1×, following [playground testing](../design/playground.md#9-testing):
+from the signed-in person's Try the playground to the first answer, and to
+the first observation with every arrival mark holding. World construction,
+sign-in and drain are outside it. Host time is the native monotonic clock;
+simulated time is the world's. Neither is a browser tab's wall time.
+
+| Composition and boundary | Simulated | Host, native |
+|---|---:|---:|
+| Native web host, waiting: answer and full arrival | 52.513 s | 80.883 s |
+| Worker's world, waiting for the comparison: answer and full arrival | 52.513 s | 83.843 s |
+| Shipped worker: answer at adoption | 0 s | 0.166 s |
+| Shipped worker: full arrival | 52.513 s | 79.009 s |
+
+Past about fifteen seconds in the browser's world, so the shipped worker
+answers at adoption (`../design/protocol/setup/playground.md`, 2). At the
+first full arrival the translations' landing is checking its own head,
+CI required and pending, before its main turn; the cursor change is
+checking its head too.
+
+Both waiting compositions peaked at 417 forge calls sent in a rolling 10 s
+window and 607 request debits in a stock 10 s window, under Whiteboard's
+`forge.client.rate` of 800 (`../design/playground.md`, 8).

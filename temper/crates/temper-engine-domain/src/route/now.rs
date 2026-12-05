@@ -1,6 +1,6 @@
 //! The core's immediate outputs: payload reads, preparation and the door
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
-use super::{Domain, Env, Limits, List, Request, forge, forge_route};
+use super::{Decision, Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
@@ -154,7 +154,7 @@ pub(super) fn resume_workspaces(domain: &mut Domain, env: &Env<Limits>) {
     }
 }
 
-pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
+pub(crate) fn party_now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: party::Out) {
     match output {
         party::Out::SignInRefused { to } => {
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::SignInRefused { to }));
@@ -175,12 +175,10 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
                     why: crate::room::engine_words(failure),
                 },
             );
-            let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
-            assert!(super::now(domain, request), "settings refusal door reserved");
+            party_refused(domain, env, decision, to, reply);
         }
         party::Out::Reply { to, reply: reply @ jig_domain_core_vocabulary::people::Reply::Refused(_) } => {
-            let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
-            assert!(super::now(domain, request), "party refusal door reserved");
+            party_refused(domain, env, decision, to, reply);
         }
         party::Out::Reply { .. }
         | party::Out::Read { .. }
@@ -194,5 +192,22 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
         | party::Out::ApplicationDelivery { .. }
         | party::Out::ApplicationWatchEnded { .. }
         | party::Out::Applied { .. } => unreachable!("held party output must not be immediate"),
+    }
+}
+
+fn party_refused(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: skein_lib::ReplyTo,
+    reply: jig_domain_core_vocabulary::people::Reply,
+) {
+    let token = to.into_token();
+    if domain.playground_calls.awaiting(&token) {
+        super::playground::reply(domain, env, decision, token, reply);
+    } else {
+        let to = skein_lib::ReplyTo::new(token);
+        let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
+        assert!(super::now(domain, request), "party refusal door reserved");
     }
 }

@@ -7,7 +7,10 @@ use crate::{
 use jig_client_shell_web::{adapter, sign_in};
 use skein_fake_person::{Doing, Face, Find, Found, Next, Person, TreeFace, Why};
 use skein_lib::{Duration, Time};
-use skein_playground::{memory::Memory, slices::Wake};
+use skein_playground::{
+    memory::Memory,
+    slices::{Slices, Wake},
+};
 use skein_ui::{Act, NodeId, Role, Tree};
 use skein_ui_screen_terminal::Key;
 use skein_ui_web::{
@@ -41,9 +44,10 @@ pub enum Report {
 }
 
 /// One page's life: the story's world behind the bridge, the shipped host in front.
-pub struct Page {
+pub struct Page<H: programs::Harness = Clients> {
     host: host::Host,
-    memory: Memory<Process<Clients>, Machine, Report>,
+    memory: Memory<Process<H>, Machine, Report>,
+    native: Option<NativeWorld<H>>,
     terminal: Option<Terminal>,
     tab: Option<usize>,
     held: Held,
@@ -61,6 +65,9 @@ pub struct Page {
     served: Box<[u8]>,
 }
 
+// Only the hosted walk has native tabs and terminals. The worker world has no harness.
+type NativeWorld<H> = fn(&mut Slices<Process<H>, Machine>) -> &mut crate::Playground;
+
 enum Mount {
     Absent,
     Loading(Option<Result<Box<[u8]>, Failed>>),
@@ -74,11 +81,41 @@ pub enum Failed {
     World(Box<[u8]>),
     Stopped,
     Turns,
+    LogCut,
     NoLink,
     Closed,
     NotBrowsed,
     Asked(&'static str),
     PageLoad { status: Option<u16> },
+}
+
+// A Clock is posted every slice; it is not a new report at the same instant.
+// A real report or a new browser instant starts a fresh allowance of stalled turns.
+struct Stall {
+    instant: Time,
+    turns: u32,
+}
+impl Stall {
+    fn new(instant: Time) -> Self {
+        Self { instant, turns: 0 }
+    }
+
+    fn before(&mut self, instant: Time) -> Result<(), Failed> {
+        if self.instant != instant {
+            *self = Self::new(instant);
+        }
+        if self.turns == TURNS_AT_ONE_INSTANT {
+            return Err(Failed::Turns);
+        }
+        self.turns += 1;
+        Ok(())
+    }
+
+    fn heard(&mut self, progress: bool) {
+        if progress {
+            self.turns = 0;
+        }
+    }
 }
 
 /// The person's terminal result.
@@ -89,22 +126,39 @@ pub enum Walked {
 }
 
 impl Page {
-    /// Start the world, await its printed link, and spend it through the web host.
+    /// Start the hosted world, await its printed link, and spend it through the web host.
     pub fn start(start: story::Start, name: &[u8]) -> Result<Page, Failed> {
-        let seed = start.seed;
-        let wall = start.wall;
-        let mount =
-            if start.deployment["world_settings"]["page"].is_string() { Mount::Loading(None) } else { Mount::Absent };
+        let input = bridge::Start { story: name.into(), seed: start.seed, start: start.wall };
+        let served = start.deployment["world_settings"]["page"].is_string();
+        let slices = Slices::new(crate::world(start), story::reach(), story::SLICE_STEPS, Time::ZERO);
+        Self::start_with(slices, input, served, Some(Slices::world_mut))
+    }
+}
+
+impl Page<()> {
+    /// Drive the same harness-free slices as the shipped worker, through the web host.
+    pub fn worker(input: bridge::Start, wait_for_arrival: bool) -> Result<Self, Failed> {
+        let slices = if wait_for_arrival {
+            let story = temper_playground::stories::named(&input.story).ok_or(Failed::Asked("known story"))?;
+            story::slices(story.start(input.seed, input.start).waiting_for_arrival(), story::SLICE_STEPS, Time::ZERO)
+        } else {
+            story::start_slices(&input, Time::ZERO).ok_or(Failed::Asked("known story"))?
+        };
+        Self::start_with(slices, input, false, None)
+    }
+}
+
+impl<H: programs::Harness> Page<H> {
+    fn start_with(
+        slices: Slices<Process<H>, Machine>,
+        input: bridge::Start,
+        served: bool,
+        native: Option<NativeWorld<H>>,
+    ) -> Result<Self, Failed> {
+        let seed = input.seed;
+        let mount = if served { Mount::Loading(None) } else { Mount::Absent };
         let inbox = Inbox::new();
-        let world = crate::world(start);
-        let mut memory = Memory::new(
-            skein_playground::slices::Slices::new(world, story::reach(), story::SLICE_STEPS, Time::ZERO),
-            bridge::Start { story: name.into(), seed, start: wall },
-            LOG_BYTES,
-            Rc::clone(&inbox),
-            Report::Fetch,
-            Report::World,
-        );
+        let mut memory = Memory::new(slices, input, LOG_BYTES, Rc::clone(&inbox), Report::Fetch, Report::World);
         let mut browser = Time::ZERO;
         let link = loop {
             let parameters = story::parameters(memory.slices().world());
@@ -162,6 +216,7 @@ impl Page {
         let mut page = Page {
             host,
             memory,
+            native,
             inbox,
             store,
             surface,
@@ -224,26 +279,19 @@ impl Page {
         })
     }
 
-    fn until<T>(
+    /// Await an observation between slices without advancing past the first one that satisfies it.
+    pub fn until<T>(
         &mut self,
         end: Time,
         mut ready: impl FnMut(&mut Self) -> Result<Option<T>, Failed>,
     ) -> Result<T, Failed> {
-        let mut instant = self.browser;
-        let mut turns = 0;
+        let mut stall = Stall::new(self.browser);
         loop {
-            if self.browser != instant {
-                instant = self.browser;
-                turns = 0;
-            }
-            turns += 1;
-            if turns > TURNS_AT_ONE_INSTANT {
-                return Err(Failed::Turns);
-            }
+            stall.before(self.browser)?;
             let parameters = story::parameters(self.world());
             let wake = programs::with(parameters, || self.memory.slice(self.browser));
             self.pending_input = false;
-            self.turn()?;
+            stall.heard(self.turn()?);
             if let Some(value) = ready(self)? {
                 return Ok(value);
             }
@@ -281,7 +329,9 @@ impl Page {
     pub fn address(&self) -> Box<[u8]> {
         self.memory.shown().unwrap_or(b"/welcome").into()
     }
+}
 
+impl Page {
     pub fn tui(&mut self) -> Option<&mut tui::Terminal> {
         self.terminal.as_mut()
     }
@@ -303,7 +353,7 @@ impl Page {
         };
         self.pending_input |= terminal.start(connection)?;
         self.terminal = Some(terminal);
-        self.turn()
+        self.turn().map(|_| ())
     }
 
     pub fn tui_key(&mut self, key: Key) -> Result<(), Failed> {
@@ -311,7 +361,7 @@ impl Page {
         // Render before a key, as the shipped run does before reading one.
         self.terminal.as_mut().expect("started").frame();
         self.give_tui(TuiReport::Key(key))?;
-        self.turn()
+        self.turn().map(|_| ())
     }
 
     pub fn tui_wait(&mut self, text: &[u8], within: Duration) -> Result<(), Failed> {
@@ -367,10 +417,13 @@ impl Page {
         let (now, _) = self.memory.clocks(self.browser);
         end.saturating_since(now)
     }
+}
 
+impl<H: programs::Harness> Page<H> {
     fn give_tui(&mut self, report: TuiReport) -> Result<(), Failed> {
         let terminal = self.terminal.as_mut().expect("started terminal");
-        let (_, _, processes) = self.memory.slices_mut().world_mut().parts();
+        let world = self.native.expect("terminal has a native world")(self.memory.slices_mut());
+        let (_, _, processes) = world.parts();
         let Process::Other(Native::Terminal(connection)) = &mut processes[terminal.at] else {
             unreachable!("terminal connection")
         };
@@ -381,7 +434,7 @@ impl Page {
     /// Give an act to the shipped host and draw its result.
     pub fn act(&mut self, node: NodeId, act: Act) -> Result<(), Failed> {
         self.give(host::Report::Act { node, act }, false);
-        self.turn()
+        self.turn().map(|_| ())
     }
 
     /// Restart the host, retaining the world's cookies and the page's small store.
@@ -426,7 +479,7 @@ impl Page {
             Mount::Loading(answer) => answer.take().transpose(),
             Mount::Absent | Mount::Ready => unreachable!("waiting for the page load"),
         });
-        if matches!(loaded, Err(Failed::Bound | Failed::Turns)) {
+        if matches!(loaded, Err(Failed::Bound | Failed::Turns | Failed::LogCut)) {
             self.memory.abandon(PAGE_EXCHANGE);
         }
         let document = loaded?;
@@ -450,28 +503,22 @@ impl Page {
             self.served = document;
         }
         self.mount = Mount::Ready;
-        self.turn()
+        self.turn().map(|_| ())
     }
 
     /// Walk the script, moving browser time only to the world's, host's or person's next instant.
     pub fn walk(&mut self, person: &mut Person<Address>, bound: Duration) -> Walked {
         let end = self.world().now().saturating_add(bound);
-        let mut instant = self.browser;
-        let mut turns = 0;
+        let mut stall = Stall::new(self.browser);
         loop {
-            if self.browser != instant {
-                instant = self.browser;
-                turns = 0;
-            }
-            turns += 1;
-            if turns > TURNS_AT_ONE_INSTANT {
+            if stall.before(self.browser).is_err() {
                 self.failed(person.at(), "turn bound at one browser instant passed");
-                panic!("story exceeded {TURNS_AT_ONE_INSTANT} turns at browser {instant:?}");
+                panic!("story exceeded {TURNS_AT_ONE_INSTANT} stalled turns at browser {:?}", self.browser);
             }
             let parameters = story::parameters(self.world());
             let wake = programs::with(parameters, || self.memory.slice(self.browser));
             self.pending_input = false;
-            self.walk_turn();
+            stall.heard(self.walk_turn());
             let (now, _) = self.memory.clocks(self.browser);
             if now > end {
                 self.failed(person.at(), "world time bound passed");
@@ -482,13 +529,13 @@ impl Page {
             let until = match next {
                 Next::Do(Doing::Act { node, act }) => {
                     self.give(host::Report::Act { node, act }, false);
-                    self.walk_turn();
+                    stall.heard(self.walk_turn());
                     continue;
                 }
                 Next::Do(Doing::Go { address }) => {
                     let path = self.host.path(&address).unwrap_or_else(|| b"/".as_slice().into());
                     self.give(host::Report::Place { path }, false);
-                    self.walk_turn();
+                    stall.heard(self.walk_turn());
                     continue;
                 }
                 Next::Do(Doing::Reload) => panic!("the native walk has no reload"),
@@ -538,14 +585,19 @@ impl Page {
 
     /// The world for end checks, including the shared forge.
     #[must_use]
-    pub fn world(&self) -> &crate::Playground {
+    pub fn world(&self) -> &skein_sim_world::World<Process<H>, Machine> {
         self.memory.slices().world()
     }
 
-    fn turn(&mut self) -> Result<(), Failed> {
+    fn turn(&mut self) -> Result<bool, Failed> {
+        if self.memory.log_cut() {
+            return Err(Failed::LogCut);
+        }
+        let mut progress = false;
         let (now, wall) = self.memory.clocks(self.browser);
         self.host.clocks(now, wall);
         while let Some(report) = self.inbox.next() {
+            progress |= matches!(&report, Report::Fetch(_) | Report::World(Heard::Printed(_)));
             match &report {
                 Report::Fetch(fetch::Report::Answered { exchange, .. } | fetch::Report::Failed { exchange })
                     if Some(*exchange) == self.signing_in =>
@@ -590,7 +642,8 @@ impl Page {
         }
         if let Some(terminal) = &mut self.terminal {
             terminal.host.clocks(now, wall);
-            let (_, _, processes) = self.memory.slices_mut().world_mut().parts();
+            let world = self.native.expect("terminal has a native world")(self.memory.slices_mut());
+            let (_, _, processes) = world.parts();
             let Process::Other(Native::Terminal(connection)) = &mut processes[terminal.at] else {
                 unreachable!("terminal connection")
             };
@@ -605,12 +658,13 @@ impl Page {
         if !matches!(self.mount, Mount::Loading(_)) {
             self.host.draw(&mut self.surface, &mut Vec::new());
         }
-        Ok(())
+        Ok(progress)
     }
 
-    fn walk_turn(&mut self) {
+    fn walk_turn(&mut self) -> bool {
         match self.turn() {
-            Ok(()) => {}
+            Ok(progress) => progress,
+            Err(Failed::LogCut) => panic!("the session log exceeded {LOG_BYTES} bytes"),
             Err(Failed::Stopped) => panic!("world stopped during the walk"),
             Err(Failed::World(words)) => panic!("world failed: {}", String::from_utf8_lossy(&words)),
             Err(why @ (Failed::Closed | Failed::NotBrowsed | Failed::Asked(_))) => panic!("terminal failed: {why:?}"),
@@ -620,22 +674,14 @@ impl Page {
         }
     }
 
-    /// The separate tab's last answer; never part of the page's printed surface.
-    #[must_use]
-    pub fn tab(&self) -> Option<&skein_playground::tab::Shown> {
-        let Process::Other(Native::Tab(tab)) = &self.world().processes()[self.tab?] else {
-            unreachable!("tab process")
-        };
-        tab.shown()
-    }
-
     fn carry_tab(&mut self, act: host::TabAct) {
+        let native = self.native.expect("tab requires the hosted walk");
         if self.tab.is_none() {
             match &act {
                 host::TabAct::Open { .. } => {
                     let parameters = story::parameters(self.world());
                     let config = temper_playground::documents::visitor(&parameters.deployment);
-                    self.tab = Some(self.memory.slices_mut().world_mut().spawn(|| {
+                    self.tab = Some(native(self.memory.slices_mut()).spawn(|| {
                         Process::Other(Native::Tab(Box::new(skein_playground::tab::Tab::new(
                             &config.io,
                             &config.http,
@@ -646,7 +692,7 @@ impl Page {
                 host::TabAct::Point { .. } | host::TabAct::Close => return,
             }
         }
-        let (_, _, processes) = self.memory.slices_mut().world_mut().parts();
+        let (_, _, processes) = native(self.memory.slices_mut()).parts();
         let Process::Other(Native::Tab(tab)) = &mut processes[self.tab.expect("opened tab")] else {
             unreachable!("tab process")
         };
@@ -689,12 +735,23 @@ impl Page {
     }
 
     fn failed(&self, step: u32, why: &str) {
-        eprintln!("story A at {} ns: person step {step}: {why}", self.world().now().as_nanos());
+        eprintln!("playground at {} ns: person step {step}: {why}", self.world().now().as_nanos());
         for node in self.host.tree().nodes() {
             if let Some(name) = &node.name {
-                eprintln!("story A page {:?}: {}", node.role, String::from_utf8_lossy(name));
+                eprintln!("playground page {:?}: {}", node.role, String::from_utf8_lossy(name));
             }
         }
+    }
+}
+
+impl Page {
+    /// The separate tab's last answer; never part of the page's printed surface.
+    #[must_use]
+    pub fn tab(&self) -> Option<&skein_playground::tab::Shown> {
+        let Process::Other(Native::Tab(tab)) = &self.world().processes()[self.tab?] else {
+            unreachable!("tab process")
+        };
+        tab.shown()
     }
 }
 

@@ -29,7 +29,12 @@ fn configured() -> Domain {
         number: 1,
         value: settings::SizedValue { size: 1, value: settings::Value::Welcome(settings::Welcome { shown: true }) },
     }]));
-    d.configure_playground(Some(PlaygroundConfig { provider: 1, deadline: Duration::from_secs(10) }));
+    d.configure_playground(Some(PlaygroundConfig {
+        provider: 1,
+        deadline: Duration::from_secs(10),
+        story: playground_story::Story::widget(),
+        wait_for_arrival: true,
+    }));
     d
 }
 
@@ -63,11 +68,17 @@ fn connect(d: &mut Domain) -> Box<[Request]> {
     outputs(d, Event::Connection { forge, state: Connection::Connected { id: 7, login: b"temper".as_slice().into() } })
 }
 
+fn adopted(d: &mut Domain) {
+    assert!(d.playground_progress(Some(5), Some(3)).is_some());
+    outputs(d, Event::PlaygroundAdopted { request: Token::new(1) });
+}
+
 fn running() -> Domain {
     let mut d = configured();
     ask(&mut d, 1, Ask::StartPlayground);
     connect(&mut d);
-    outputs(&mut d, Event::PlaygroundMade { project: 5, account: 3 });
+    adopted(&mut d);
+    outputs(&mut d, Event::PlaygroundMade { request: Token::new(1) });
     d
 }
 
@@ -152,7 +163,8 @@ fn made_saves_running_and_answers_held_starts() {
     ask(&mut d, 1, Ask::StartPlayground);
     assert!(ask(&mut d, 2, Ask::StartPlayground).is_empty());
     connect(&mut d);
-    let sent = outputs(&mut d, Event::PlaygroundMade { project: 5, account: 3 });
+    adopted(&mut d);
+    let sent = outputs(&mut d, Event::PlaygroundMade { request: Token::new(1) });
     let row = Playground { state: PlaygroundState::Running, forge: 1, project: Some(5), account: Some(3) };
     assert_eq!(
         sent.first(),
@@ -315,7 +327,7 @@ fn failed_and_expired_starts_keep_starting_and_retry_the_same_forge() {
             env.now = env.now.saturating_add(Duration::from_secs(10));
             fire(&mut d, &env, &mut out);
         } else {
-            outputs(&mut d, Event::PlaygroundFailed { why: StartFailure::Account });
+            outputs(&mut d, Event::PlaygroundFailed { request: Token::new(1), why: StartFailure::Account });
         }
         assert_eq!(
             d.application_answer(Token::new(101)),

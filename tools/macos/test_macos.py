@@ -79,7 +79,7 @@ class MacosTests(unittest.TestCase):
         self.assertEqual(parts["browser"], dict(run=True, ids=[browser], pairs=["browser-skein"]))
         self.assertFalse(parts["browser-temper"]["run"])
         self.assertEqual(unheld, [])
-        temper = "temper-client-browser-world::browser_all.story_a_walks_on_the_built_playground"
+        temper = "temper-client-browser-world::browser_all.whiteboard_arrives_on_the_built_playground"
         parts, unheld = self.place("e2e", temper)
         self.assertEqual(parts["browser-temper"], dict(run=True, ids=[temper], pairs=["browser-temper"]))
         self.assertFalse(parts["browser"]["run"])
@@ -127,7 +127,7 @@ class MacosTests(unittest.TestCase):
 
     def test_plan_writes_browser_temper_flag_ids_and_running_parts(self):
         output = self.file("outputs", "")
-        identifier = "temper-client-browser-world::browser_all.story_a_walks_on_the_built_playground"
+        identifier = "temper-client-browser-world::browser_all.whiteboard_arrives_on_the_built_playground"
         result = self.cli("plan", "--packages", self.packages, SET="e2e", TESTS=identifier,
                           GITHUB_OUTPUT=str(output))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

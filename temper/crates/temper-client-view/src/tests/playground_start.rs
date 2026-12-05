@@ -192,6 +192,11 @@ fn starting_waits_and_each_failure_explains_why_with_try_again() {
         (w::StartFailure::Account, "The playground did not start: the scripted model's account was refused."),
         (w::StartFailure::Adoption, "The playground did not start: acme/shop was not adopted."),
         (w::StartFailure::NotConnected, "The playground did not start: Playground forge did not connect."),
+        (
+            w::StartFailure::Prelude(w::PreludeFailed { act: b"copy".as_slice().into() }),
+            "The playground did not start: the prelude act copy was refused.",
+        ),
+        (w::StartFailure::History, "The playground did not start: its history did not finish."),
     ] {
         let mut root = start_root();
         let attempt = f::playground_start_attempt(&mut root);

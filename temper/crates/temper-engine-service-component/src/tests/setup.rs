@@ -2080,6 +2080,32 @@ fn insert_runtime_forge(engine: &mut crate::engine::Engine, record: &domain::For
 mod start_tests;
 
 #[test]
+fn a_kept_fake_file_takes_its_repository_from_the_service_story() {
+    use temper_forge_setup::{machine::BoxKind, setup::Mode, setup_file};
+    let mut config = runtime_config();
+    let record = runtime_record(domain::Kind::Forgejo, domain::Mode::Fake);
+    let file = setup_file::chosen(BoxKind::Fake, record.place.api.port, b"ada", false, &config.directories)
+        .expect("kept fake file");
+    config.setups = Box::new([(record.number, file)]);
+    let mut demo = fixtures::demo();
+    demo.story.owner = b"studio".as_slice().into();
+    demo.story.name = b"canvas".as_slice().into();
+    demo.story.landing = b"stable".as_slice().into();
+    config.demo = Some(demo);
+    let service = local_service(config, local_store(false));
+    let engine = service.engine.as_ref().unwrap();
+    let runtime = engine.setup.runtime.as_ref().unwrap();
+    for (demo, expected) in [
+        (engine.demo.as_ref(), (b"studio".as_slice(), b"canvas".as_slice(), b"stable".as_slice())),
+        (None, (b"playground".as_slice(), b"widget".as_slice(), b"main".as_slice())),
+    ] {
+        let entry = runtime.entry(&record, demo).expect("composed fake entry");
+        let Mode::Fake(entry) = entry.mode else { panic!("fake entry") };
+        let [repo] = entry.repositories.as_ref() else { panic!("one seed repository") };
+        assert_eq!((entry.owner.as_ref(), repo.name.as_ref(), repo.landing.as_ref()), expected);
+    }
+}
+#[test]
 fn a_kept_owned_record_is_served_by_the_host_with_its_entry() {
     let mut service = local_service(runtime_config(), local_store(false));
     let record = runtime_record(domain::Kind::Forgejo, domain::Mode::Owned);
@@ -2503,7 +2529,7 @@ fn fixture_setup(
     let mut layer = prepare(&snapshot.engine, endpoints, &fixtures::seeds().crypto, false)?;
     for source in &snapshot.forges {
         let record = fixtures::configured_forge(source, &snapshot.identities, &snapshot.setup);
-        runtime::keep_layer(&mut layer, source, &record);
+        runtime::keep_layer(&mut layer, source, &record, None);
     }
     layer.fixture_locals(&snapshot.setup);
     Ok(layer)

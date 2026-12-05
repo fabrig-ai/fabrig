@@ -8,37 +8,59 @@ use temper_fake::{credential, forge, llm};
 pub struct Story {
     pub name: &'static str,
     pub deployment: &'static [u8],
+    kind: Kind,
+}
+
+enum Kind {
+    Widget,
+    Whiteboard,
+}
+
+/// The explicit Widget fixture also exports its documents for lower-tier tests.
+pub struct Widget {
+    story: Story,
     pub llm: &'static [u8],
     pub forge: &'static [u8],
 }
+impl core::ops::Deref for Widget {
+    type Target = Story;
+    fn deref(&self) -> &Story {
+        &self.story
+    }
+}
 
-/// The box's three suggested requests, paced for the browser.
-pub const A: Story = Story {
-    name: "a",
-    // The closer procedure and close job give the story seventeen authority executor places.
-    // Its task executor places hold the same eighteen-kind stock delegation.
-    // Two added 8-byte executor places make its largest stock chat payload 1,117 bytes.
-    deployment: include_bytes!("../stories/a/deployment.json"),
+/// The box's three Widget requests, paced for the browser.
+pub const A: Widget = Widget {
+    story: Story { name: "a", deployment: include_bytes!("../stories/a/deployment.json"), kind: Kind::Widget },
     llm: include_bytes!("../stories/a/llm.json"),
     forge: include_bytes!("../stories/a/forge.json"),
 };
 
+/// The checked Whiteboard screenplay, with the browser's own deployment.
+pub const WHITEBOARD: Story = Story {
+    name: "whiteboard",
+    deployment: include_bytes!("../stories/whiteboard/deployment.json"),
+    kind: Kind::Whiteboard,
+};
+
+mod whiteboard;
+
 /// Story A's model catalogue.
 pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
 
-/// Story A's kept session log. Separate from `Story` so the worker does not link it.
-pub const A_RECORDING: &[u8] = include_bytes!("../stories/a/story-a.log");
+/// The kept Whiteboard arrival. Separate from `Story` so the worker does not link it.
+pub const WHITEBOARD_RECORDING: &[u8] = include_bytes!("../stories/whiteboard/arrival.log");
 
-/// Stories offered by the playground's frame.
+/// The frame offers Whiteboard; Widget is an explicit fixture.
 #[must_use]
 pub fn all() -> &'static [Story] {
-    &[A]
+    &[WHITEBOARD]
 }
 
 /// The story a start message names, by its `name`.
 #[must_use]
 pub fn named(name: &[u8]) -> Option<&'static Story> {
-    all().iter().find(|story| story.name.as_bytes() == name)
+    if name == A.name.as_bytes() { Some(&A.story) } else { all().iter().find(|story| story.name.as_bytes() == name) }
 }
 
 /// The synthetic admin credential accepted by this story's forge peer.
@@ -50,7 +72,12 @@ pub fn admin_token(seed: u64) -> [u8; 40] {
 impl Story {
     #[must_use]
     pub fn configuration(&self) -> crate::documents::Configuration {
-        crate::documents::configuration::story_a(serde_json::from_slice(self.deployment).expect("story document"))
+        match self.kind {
+            Kind::Widget => {
+                documents::configuration::story_a(serde_json::from_slice(self.deployment).expect("story document"))
+            }
+            Kind::Whiteboard => whiteboard::configuration(self.deployment),
+        }
     }
 
     /// Decode the compiled documents and build the same peers as `temper fake`.
@@ -62,9 +89,12 @@ impl Story {
     /// Start the composition at the caller's forge address (temper/docs/design/playground.md, 4).
     #[must_use]
     pub fn start_at(&self, seed: u64, wall: Wall, address: SocketAddr) -> Start {
+        if let Kind::Whiteboard = self.kind {
+            return whiteboard::start(self.deployment, seed, wall, address);
+        }
         let seeds = documents::seeds(seed);
-        let llm = llm::Document::decode(self.llm).expect("compiled story's LLM document");
-        let forge = forge::Document::decode(self.forge).expect("compiled story's forge document");
+        let llm = llm::Document::decode(A.llm).expect("compiled story's LLM document");
+        let forge = forge::Document::decode(A.forge).expect("compiled story's forge document");
         let llm = llm::peer(llm::configuration(&llm, documents::KEY, seeds.llm)).expect("story's LLM peer");
         let token = admin_token(seed);
         let (mut peer, shared) = forge::peer(&forge, &token, seeds.forge).expect("story's forge peer");

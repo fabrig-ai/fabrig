@@ -85,7 +85,10 @@ impl Profile {
             temper_engine_service_startup::startup::engine_limits(&mut jig, own, None).expect("startup root limits");
         let core = temper_engine_domain::core_limits(&root);
         let (demo_owner, demo_name) = demo.map_or((0, 0), |demo| {
-            (u32::try_from(demo.owner.len()).expect("demo owner"), u32::try_from(demo.name.len()).expect("demo name"))
+            (
+                u32::try_from(demo.story.owner.len()).expect("demo owner"),
+                u32::try_from(demo.story.name.len()).expect("demo name"),
+            )
         });
         Self { name, jig, core, own: *own, demo_owner, demo_name }
     }

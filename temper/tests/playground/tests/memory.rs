@@ -4,8 +4,8 @@ use skein_lib::Wall;
 use skein_sim_world::Meter;
 use temper_playground::{
     Fakes, Start, machine,
-    programs::{Process, prepared_schemas},
-    stories::A,
+    programs::{self, Process, prepared_schemas},
+    stories::{A, Story, WHITEBOARD, WHITEBOARD_RECORDING},
     story,
 };
 
@@ -109,8 +109,8 @@ fn freed<T>(value: T) -> i64 {
     -span.end().net
 }
 
-fn prebuilt() -> ([i64; 3], i64) {
-    let Start { fakes: Fakes { llm, peer, forge, .. }, .. } = A.start(SEED, Wall::EPOCH);
+fn prebuilt(story: &Story) -> ([i64; 3], i64) {
+    let Start { fakes: Fakes { llm, peer, forge, .. }, .. } = story.start(SEED, Wall::EPOCH);
     let llm = freed(llm);
     let peer = freed(peer);
     let shared = freed(forge);
@@ -138,7 +138,7 @@ fn story_as_world_at_its_first_step_and_start() {
     let schemas = span.end().net;
     println!("prepared schemas before start: {schemas} bytes (outside process spans)");
     within("prepared schemas", "before start", "retained", schemas, PREPARED_SCHEMAS_BEFORE_START_RETAINED);
-    let (prebuilt, shared) = prebuilt();
+    let (prebuilt, shared) = prebuilt(&A);
     println!("shared forge before start: {shared} bytes (outside process spans)");
     within("shared forge", "before start", "retained", shared, SHARED_FORGE_BEFORE_START_RETAINED);
     for after_start in [false, true] {
@@ -203,4 +203,69 @@ fn story_as_world_at_its_first_step_and_start() {
         // Reset the root bindings outside the next world's process spans.
         drop(machine::fresh());
     }
+}
+
+type Metered = skein_sim_world::World<Process<()>, machine::Machine, Heap>;
+
+fn whiteboard_heap() -> Metered {
+    let span = Span::start();
+    let _ = prepared_schemas();
+    println!("Whiteboard prepared schemas: {} bytes retained", span.end().net);
+    let (prebuilt, shared) = prebuilt(&WHITEBOARD);
+    println!("Whiteboard seeded shared forge: {shared} bytes retained");
+    story::world_metered(WHITEBOARD.start(SEED, Wall::EPOCH), Heap { prebuilt, processes: Vec::new() })
+}
+
+fn whiteboard_figures(world: Metered, phase: &str) {
+    let mut figures = std::collections::BTreeMap::<_, (usize, i64, i64, i64)>::new();
+    assert_eq!(world.processes().len(), world.meter().processes.len());
+    for (process, held) in world.processes().iter().zip(&world.meter().processes) {
+        let (count, now, sum_peaks, max_peak) = figures.entry(name(process)).or_default();
+        *count += 1;
+        *now += held.now;
+        *sum_peaks += held.peak;
+        *max_peak = (*max_peak).max(held.peak);
+    }
+    let parameters = story::parameters(&world);
+    let (disk, forge) = (parameters.disk, parameters.forge);
+    drop(world);
+    println!("Whiteboard {phase} native process heap (process count, held, sum of peaks, largest peak): {figures:#?}");
+    println!("Whiteboard {phase} retained heap: fake disk {}, shared forge {}", freed(disk), freed(forge));
+}
+
+#[test]
+fn whiteboard_heap_at_its_first_step() {
+    let mut world = whiteboard_heap();
+    story::step(&mut world);
+    // At the paced worker's first step (seed 7); keep the native held and
+    // peak figures with a quarter's headroom, like the explicit Widget test.
+    let figures = [
+        ("service (engine + worker)", 451_909, 739_502),
+        ("fake LLM", 112_128, 112_128),
+        ("fake forge HTTP", 63_827, 63_827),
+        ("visitor", 1_062, 1_076),
+    ];
+    assert_eq!(world.processes().len(), figures.len());
+    for (process, held) in world.processes().iter().zip(&world.meter().processes) {
+        let (_, now, peak) =
+            figures.iter().find(|&(expected, _, _)| *expected == name(process)).expect("Whiteboard process");
+        within(name(process), "first step", "held", held.now, now + now / 4);
+        within(name(process), "first step", "peak", held.peak, peak + peak / 4);
+    }
+    whiteboard_figures(world, "first step");
+}
+
+#[test]
+#[ignore = "meter the kept arrival by hand; playback does not return to the landing gate"]
+fn whiteboard_heap_at_arrival() {
+    let read = skein_ui_web::log::read(WHITEBOARD_RECORDING).expect("the kept arrival");
+    assert_eq!((read.seed, read.start), (SEED, Wall::EPOCH));
+    assert!(matches!(read.end, skein_ui_web::log::End::At { .. }));
+    let world = whiteboard_heap();
+    let parameters = story::parameters(&world);
+    let world = programs::with(parameters, || {
+        skein_playground::replay::replay(world, story::reach(), &read, &mut ())
+            .unwrap_or_else(|differs| panic!("memory replay differs at record {}", differs.line))
+    });
+    whiteboard_figures(world, "arrival");
 }

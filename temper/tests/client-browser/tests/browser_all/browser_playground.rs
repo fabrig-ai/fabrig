@@ -93,42 +93,6 @@ impl Play for Walk {
     }
 }
 
-/// Choosing the playground opens `NewChat`. Later native moves use the rail's New change link:
-/// a document navigation would start a fresh worker. The CSV offer and its Accept
-/// are ordinary page acts, carried across from the native story unchanged.
-fn story_steps() -> Vec<Step> {
-    let mut first_new_chat = true;
-    temper_playground_world::stories::a()
-        .into_iter()
-        .enumerate()
-        .flat_map(|(index, step)| {
-            vec![Step::Person(match step {
-                PersonStep::Go { address } => {
-                    let path = temper_client_domain::address::print(&address, None).expect("fixed page path");
-                    if index == 0 {
-                        assert_eq!(path.as_ref(), b"/welcome");
-                        return Vec::new();
-                    }
-                    assert_eq!(path.as_ref(), b"/chats/new");
-                    if first_new_chat {
-                        first_new_chat = false;
-                        return Vec::new();
-                    }
-                    return Vec::from(temper_client_browser_world::start_change());
-                }
-                PersonStep::Press { find } => PersonStep::Press { find },
-                PersonStep::Near { find, edge } => PersonStep::Near { find, edge },
-                PersonStep::Type { find, words } => PersonStep::Type { find, words },
-                PersonStep::Send { find } => PersonStep::Send { find },
-                PersonStep::See { find, within } => PersonStep::See { find, within },
-                PersonStep::Gone { find, within } => PersonStep::Gone { find, within },
-                PersonStep::Reload => PersonStep::Reload,
-                PersonStep::Pause { span } => PersonStep::Pause { span },
-            })]
-        })
-        .collect()
-}
-
 fn start_download_measurement(directory: &Path, compressed: &Path) -> (u64, Option<Child>) {
     let mut files = Vec::new();
     let raw = download_files(directory, &mut files);
@@ -162,7 +126,7 @@ fn download_files(directory: &Path, files: &mut Vec<PathBuf>) -> u64 {
 
 #[test]
 #[expect(clippy::result_large_err, reason = "the replay wrapper preserves the complete mismatch diagnostic")]
-fn story_a_walks_on_the_built_playground() {
+fn whiteboard_arrives_on_the_built_playground() {
     let out =
         PathBuf::from(temper_test_env::value(&temper_test_env::PLAYGROUND).expect("run temper/scripts/browser.sh"))
             .canonicalize()
@@ -179,7 +143,15 @@ fn story_a_walks_on_the_built_playground() {
         Step::Person(PersonStep::Gone { find: Find::text("Loading the playground…".as_bytes()), within: WITHIN }),
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, "10×".as_bytes()) }),
     ];
-    steps.extend(story_steps());
+    steps.extend([
+        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Try the playground") }),
+        see(Find::text(b"playground/whiteboard")),
+        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Work") }),
+        see(Find::text(b"Landed, last 24 h")),
+        see(Find::text(b"Offline mode")),
+        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Home") }),
+        see(Find::text(b"7 landed today, Offline mode is three fifths done, and one question waits for you.")),
+    ]);
     steps
         .push(Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Download the session log") }));
     let mut walk = Walk { script: Script::new(steps.into_boxed_slice()), figures: vec![], download: None, until: None };
@@ -190,8 +162,7 @@ fn story_a_walks_on_the_built_playground() {
     let bytes = fs::read(walk.download.expect("completed session log download")).expect("downloaded log");
     let read = skein_ui_web::log::read(&bytes).expect("session log");
     assert!(matches!(read.end, skein_ui_web::log::End::At { .. }), "the complete story fits the log");
-    let a = &temper_playground::stories::A;
-    let world = temper_playground::world(a.start(read.seed, read.start));
+    let world = temper_playground::world(temper_playground::stories::WHITEBOARD.start(read.seed, read.start));
     let parameters = story::parameters(&world);
     programs::with(parameters, || skein_playground::replay::replay(world, story::reach(), &read, &mut ()))
         .unwrap_or_else(|differs| panic!("{differs:#?}"));

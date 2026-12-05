@@ -702,6 +702,20 @@ fn a_starting_playground_can_have_no_project() {
 }
 
 #[test]
+fn a_starting_read_waits_for_the_local_start_answer() {
+    let mut side = confirmed();
+    refresh(&mut side, Readout::Family { family: wire::FORGE, record: None });
+    let request = sent(&mut choose(&mut side, forge::Act::StartPlayground), w::Request::StartPlayground);
+    let pending = refresh(&mut side, page_with_state(w::PlaygroundState::Starting));
+    assert!(pending.is_empty(), "the pending start, not a tight read loop, advances the page");
+    let mut answered = result(&mut side, request, w::Outcome::Running);
+    let Some(forge::Request::Client { asked: jig_client::Event::Read { .. } }) = answered.pop() else {
+        panic!("the terminal answer rereads the playground");
+    };
+    assert!(answered.is_empty());
+}
+
+#[test]
 fn a_failed_start_can_retry_with_a_new_key_before_resetting() {
     let mut side = confirmed();
     refresh(&mut side, Readout::Family { family: wire::FORGE, record: None });

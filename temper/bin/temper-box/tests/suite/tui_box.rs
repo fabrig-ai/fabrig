@@ -250,13 +250,16 @@ impl Referee<Root> for Judge {
                     }
                     self.phase = Phase::Project;
                 }
-                Phase::Project if terminal.screen.has(b"What do you want to do in ") && !terminal.writing => {
+                Phase::Project
+                    if terminal.screen.has(b"What do you want to do in whiteboard?") && !terminal.writing =>
+                {
                     terminal.bytes.clear();
-                    terminal.keys(b"Add CSV export to widget\r");
+                    terminal.keys(b"Snap shapes to a grid while dragging\r");
                     self.phase = Phase::Offer;
                 }
                 Phase::Offer
-                    if terminal.screen.has("Change · Export widget's table as CSV".as_bytes()) && !terminal.writing =>
+                    if terminal.screen.has("Change · Snap dragged shapes to the grid".as_bytes())
+                        && !terminal.writing =>
                 {
                     terminal.screen.watch(b"waiting on 1 delegate");
                     terminal.keys(b"\r");
@@ -342,10 +345,6 @@ fn run(case: Case, name: &str) {
     let root = scratch.path();
     let initialized = box_link::command(root, "init").arg("--box").output().expect("initialize box");
     assert!(initialized.status.success());
-    if matches!(case, Case::Working) {
-        // Hold the accepted CSV hand-over at landing so it stays live after the chat parks.
-        fs::write(root.join("data/landing-held"), b"").expect("hold landings for the working sitting");
-    }
     support::own_listener_files(&root.join("config"));
     let document: serde_json::Value = serde_json::from_slice(
         &support::read_start(

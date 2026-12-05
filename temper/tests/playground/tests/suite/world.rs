@@ -4,7 +4,7 @@ use skein_io::kernel::Exit;
 use skein_lib::Wall;
 use skein_sim::{Faults, Trace};
 use skein_sim_world::Host;
-use temper_playground::{programs::Process, stories::A};
+use temper_playground::{programs::Process, stories::WHITEBOARD};
 use temper_playground_world::{digests, printed_link, start_idle};
 
 const SEED: u64 = 7;
@@ -12,8 +12,8 @@ const OTHER_SEED: u64 = 8;
 const WALL: Wall = Wall::EPOCH;
 
 #[test]
-fn story_a_starts_with_no_box_calm_and_prints_its_link() {
-    let mut started = start_idle(&A, SEED, WALL);
+fn whiteboard_starts_with_no_box_calm_and_prints_its_link() {
+    let mut started = start_idle(&WHITEBOARD, SEED, WALL);
     let link = printed_link(&started.printed);
     let (_, secret) = link.split_once("/sign-in?secret=").expect("the service's sign-in link");
     assert!(!secret.is_empty() && !secret.contains(['\r', '\n']), "one whole link line");
@@ -51,8 +51,9 @@ fn story_a_starts_with_no_box_calm_and_prints_its_link() {
 
 #[test]
 fn the_clients_listener_is_at_the_documents_address() {
-    let mut started = start_idle(&A, SEED, WALL);
-    let document: serde_json::Value = serde_json::from_slice(A.deployment).expect("story A's deployment document");
+    let mut started = start_idle(&WHITEBOARD, SEED, WALL);
+    let document: serde_json::Value =
+        serde_json::from_slice(WHITEBOARD.deployment).expect("Whiteboard deployment document");
     let address = document["application"]["clients"]["listener"]["socket"].as_str().expect("clients socket");
     let expected = address.parse::<std::net::SocketAddr>().expect("clients address");
     let Process::Service(service) = started.world.process(0) else { panic!("the service is process zero") };
@@ -81,10 +82,10 @@ fn the_clients_listener_is_at_the_documents_address() {
 
 #[test]
 fn one_seed_makes_one_world() {
-    let first = start_idle(&A, SEED, WALL);
-    let second = start_idle(&A, SEED, WALL);
+    let first = start_idle(&WHITEBOARD, SEED, WALL);
+    let second = start_idle(&WHITEBOARD, SEED, WALL);
     assert_eq!(digests(&first.world), digests(&second.world), "one seed replays the world");
     assert_eq!(first.printed, second.printed, "one seed replays its output");
-    let other = start_idle(&A, OTHER_SEED, WALL);
+    let other = start_idle(&WHITEBOARD, OTHER_SEED, WALL);
     assert_ne!(printed_link(&first.printed), printed_link(&other.printed), "another seed changes the sign-in link");
 }

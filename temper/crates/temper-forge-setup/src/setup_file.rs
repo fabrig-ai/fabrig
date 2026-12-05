@@ -49,8 +49,15 @@ impl SetupFile {
             Self::Fake(_) => Box::new([]),
         }
     }
+    /// Compose a fake entry with the supplied owner, repository and landing branch.
+    /// None is sufficient for an owned entry; the setup file holds no fake seed identity.
     #[must_use]
-    pub fn entry(&self, forge: u16, directories: &config::Directories) -> Option<Entry> {
+    pub fn entry(
+        &self,
+        forge: u16,
+        directories: &config::Directories,
+        fake_repository: Option<(&[u8], &[u8], &[u8])>,
+    ) -> Option<Entry> {
         use crate::setup::{Account, Fake, Mode, Owned, Repository};
         let mode = match self {
             Self::Owned(o) => Mode::Owned(Owned {
@@ -61,15 +68,15 @@ impl SetupFile {
                 listen: o.listen,
                 person: o.person.clone(),
             }),
-            Self::Fake(f) => Mode::Fake(Fake {
-                listen: f.listen,
-                git: f.git.clone(),
-                owner: Box::from(b"playground".as_slice()),
-                repositories: Box::new([Repository {
-                    name: Box::from(b"widget".as_slice()),
-                    landing: Box::from(b"main".as_slice()),
-                }]),
-            }),
+            Self::Fake(f) => {
+                let (owner, name, landing) = fake_repository?;
+                Mode::Fake(Fake {
+                    listen: f.listen,
+                    git: f.git.clone(),
+                    owner: owner.into(),
+                    repositories: Box::new([Repository { name: name.into(), landing: landing.into() }]),
+                })
+            }
         };
         Some(Entry {
             forge,

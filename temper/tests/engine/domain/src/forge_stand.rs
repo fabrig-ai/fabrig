@@ -102,7 +102,13 @@ impl ForgeStand {
     /// Calls remain synchronous; delayed required reads use the forge route world.
     #[must_use]
     pub fn with_setup(setups: Box<[raw::Setup]>) -> ForgeStand {
+        Self::with_setup_and_branches(setups, temper_engine_forge_world::fake_config().limits.branches)
+    }
+
+    #[must_use]
+    pub fn with_setup_and_branches(setups: Box<[raw::Setup]>, branches: u32) -> ForgeStand {
         let mut config = temper_engine_forge_world::fake_config();
+        config.limits.branches = branches;
         config.limits.repositories = u32::try_from(setups.len()).expect("bounded repositories");
         // The fake holds owner/repository as one name; callers can supply long
         // names to exercise the real root's independent field admission limits.

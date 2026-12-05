@@ -203,6 +203,7 @@ fn failed(why: Failed, bound: &str) -> String {
         Failed::World(words) => format!("the world failed: {}", String::from_utf8_lossy(&words)),
         Failed::Stopped => "the world stopped".into(),
         Failed::Turns => "the turn bound at one instant passed".into(),
+        Failed::LogCut => "the session log ran out of room".into(),
         Failed::NoLink => "the service printed no sign-in link".into(),
         Failed::PageLoad { status: Some(status) } => format!("the service returned HTTP {status} for the page"),
         Failed::PageLoad { status: None } => "the page request failed".into(),

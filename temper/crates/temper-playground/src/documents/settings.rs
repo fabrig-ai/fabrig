@@ -1,5 +1,25 @@
 //! Stock settings in ctl's JSON vocabulary (temper/docs/design/playground.md, 3).
 use serde_json::{Value, json};
+
+/// The selected story crosses startup typed. A legacy playground flag still
+/// supplies the Widget fixture for worlds that don't select a screenplay.
+#[must_use]
+pub fn playground(deployment: &super::Configuration) -> Option<temper_service::settings::Demo> {
+    if let Some(demo) = &deployment.demo {
+        return Some(demo.clone());
+    }
+    if deployment["world_settings"]["playground"] != true {
+        return None;
+    }
+    let scripts = temper_fake::demo::widget_scripts().expect("binary scripts");
+    Some(temper_service::settings::Demo {
+        provider: 1,
+        key_file: b"/setup/demo/llm.key".as_slice().into(),
+        story: temper_engine_domain_forge::playground_story::Story::widget(),
+        wait_for_arrival: false,
+        cues: scripts.asked.into_vec().into_iter().map(|script| script.cue).collect(),
+    })
+}
 fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).expect("stock text")
 }

@@ -173,14 +173,12 @@ impl Document {
     /// skein's provider retains no model list and performs no per-model admission.
     #[must_use]
     pub fn domain(&self, seed: u64) -> domain::Domain {
-        domain::Domain::played_by_input(
-            &self.limits(),
-            seed,
-            self.scripts.clone(),
-            self.menu.clone(),
-            self.rules.clone(),
-        )
-        .expect("checked scripts, rules and menu")
+        self.played(seed, &self.limits())
+    }
+
+    fn played(&self, seed: u64, limits: &domain::Config) -> domain::Domain {
+        domain::Domain::played_by_input(limits, seed, self.scripts.clone(), self.menu.clone(), self.rules.clone())
+            .expect("checked scripts, rules and menu")
     }
 }
 /// `OpenAI`'s public-route configuration, accepting the primary and added keys.
@@ -202,6 +200,10 @@ pub const ROUTE: &[u8] = b"/v1/responses";
 /// Builds the played domain with its default reply range, and its accepted keys.
 #[must_use]
 pub fn configuration(document: &Document, key: &[u8], seed: u64) -> Configuration {
+    configure(document, key, seed, document.limits())
+}
+
+fn configure(document: &Document, key: &[u8], seed: u64, limits: domain::Config) -> Configuration {
     let mut added_keys = List::with_capacity(u32::try_from(document.added_keys.len()).expect("fifteen keys"));
     for i in 0..u32::try_from(document.added_keys.len()).expect("fifteen keys") {
         let key = credential::credential(seed, credential::added_key(i));
@@ -214,8 +216,8 @@ pub fn configuration(document: &Document, key: &[u8], seed: u64) -> Configuratio
         key: skein_lib::Secret::new(skein_lib::bytes::copy_of(key)),
         added_keys: added_keys.into_boxed(),
         models: document.models.clone(),
-        domain: document.domain(seed),
-        limits: document.limits(),
+        domain: document.played(seed, &limits),
+        limits,
     }
 }
 /// A plan's model rows, escaped by the JSON writer (skein/docs/design/testing/fakes/llm.md, 3.2).
@@ -604,6 +606,18 @@ pub const LIMITS: domain::Config = domain::Config {
 /// Constructs the checked configuration's peer without io (protocol/setup/playground.md).
 pub fn peer(configuration: Configuration) -> Result<skein_fake_peers::llm::Peer, skein_fake_peers::Error> {
     crate::wire::llm(configuration, false)
+}
+
+/// Construct the checked peer with room for a composed host's concurrent requests.
+pub fn peer_with_connections(
+    document: &Document,
+    key: &[u8],
+    seed: u64,
+    connections: u32,
+) -> Result<skein_fake_peers::llm::Peer, skein_fake_peers::Error> {
+    let limits = domain::Config { calls: connections, ..document.limits() };
+    let configuration = configure(document, key, seed, limits);
+    crate::wire::llm_with_connections(configuration, false, connections)
 }
 
 /// Constructs a peer retaining the real loop's bounded outside query records.

@@ -15,6 +15,7 @@ temper-forge-setup.workspace = true
 skein-forge-setup.workspace = true
 temper-protocol-store.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
+temper-protocol-ways.workspace = true
 skein-fake-forge-domain.workspace = true
 skein-fake-forge-forgejo.workspace = true
 skein-fake-llm-domain.workspace = true

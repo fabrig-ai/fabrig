@@ -187,7 +187,7 @@ impl Inputs for Facts {
         }
         bytes(node, bound).map(Secret::new)
     }
-    fn forge_entry(&mut self, directories: &Directories, forge: u16) -> Result<Entry, String> {
+    fn forge_entry(&mut self, directories: &Directories, forge: u16, story: &super::Story) -> Result<Entry, String> {
         assert_eq!(directories.data.as_ref(), ROOT.as_bytes());
         assert_eq!(forge, 1);
         let dirs = crate::directories::jig_directories(directories);
@@ -195,7 +195,7 @@ impl Inputs for Facts {
             br#"{"version":1,"kind":"fake","listen":{"socket":"127.0.0.1:9"},"remote":"http://127.0.0.1:9","git":"demo/bin/git"}"#,
             &dirs,
         ).expect("fixture setup");
-        Ok(setup.entry(forge, &dirs).expect("setup entry"))
+        Ok(setup.entry(forge, &dirs, Some(story.repository())).expect("setup entry"))
     }
 }
 fn bytes(node: &Node, bound: u32) -> Result<Box<[u8]>, Unread> {
@@ -324,7 +324,7 @@ fn refused_documents() {
 const SETUP_TOKEN: &str = "/fixture/playground-1/admin_token";
 
 #[test]
-fn forge_setup_and_standalone_admit_the_same_ci_pace() {
+fn widget_fixture_and_standalone_admit_the_same_ci_pace() {
     use skein_fake_forge_domain::{
         self as domain,
         api::{Answer, Check, Read},
@@ -332,28 +332,24 @@ fn forge_setup_and_standalone_admit_the_same_ci_pace() {
     use skein_lib::{Duration, Env, Queue, Time, Wall};
     use temper_fake::forge;
 
-    let setup = Source::Setup {
-        directories: super::check_directories(ROOT, ROOT, "/fixture/cache", skein_shell::Origin::Flag),
-        forge: 1,
-    };
-    let mut setup_facts = Facts::new([(SETUP_TOKEN, file(ADMIN))]);
+    let directories = super::check_directories(ROOT, ROOT, "/fixture/cache", skein_shell::Origin::Flag);
+    let mut setup_facts = Facts::new([]);
     let mut created = Created::default();
     let pace = br#"{"pace":{"ci_ms":{"min":1500,"max":2000}}}"#;
-    let (from_setup, token) = forge_document(&mut setup_facts, &setup, 23, &mut created, pace).unwrap();
-    assert_eq!(&token, ADMIN);
-    assert_eq!(setup_facts.reads, [(SETUP_TOKEN.into(), 40, true)]);
-    assert_eq!(setup_facts.effects, []);
+    let entry = setup_facts.forge_entry(&directories, 1, &super::Story::widget()).expect("Widget setup");
+    let temper_forge_setup::setup::Mode::Fake(widget) = entry.mode else { panic!("fake fixture") };
+    let from_setup = forge::Document::fake_paced(&widget, SETUP_TOKEN.as_bytes(), pace).unwrap();
 
     let standalone = Source::Document(DOCUMENT.into());
     let value = serde_json::json!({"listen":{"socket":"127.0.0.1:9"},"owner":"playground","admin_token":SETUP_TOKEN,
         "repositories":[{"name":"widget","landing":"main","ci":null}],"pace":{"ci_ms":{"min":1500,"max":2000}}});
     let mut standalone_facts = Facts::new([(DOCUMENT, json_node(&value))]);
-    let (from_standalone, _) =
-        forge_document(&mut standalone_facts, &standalone, 23, &mut created, b"ignored").unwrap();
+    let (from_standalone, _) = forge_document(&mut standalone_facts, &standalone, 23, &mut created).unwrap();
     assert_eq!(from_setup, from_standalone, "setup identity and the admitted pace match");
 
-    let (stock, _) = forge_document(&mut setup_facts, &setup, 23, &mut created, temper_fake::demo::FORGE_PACE).unwrap();
-    for (doc, (min, max)) in [(stock, (0, 0)), (from_setup, (1500, 2000))] {
+    let immediate =
+        forge::Document::fake_paced(&widget, SETUP_TOKEN.as_bytes(), temper_fake::demo::WIDGET_FORGE_PACE).unwrap();
+    for (doc, (min, max)) in [(immediate, (0, 0)), (from_setup, (1500, 2000))] {
         let (mut fake, _) = doc.seed(23);
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: fake.config.clone() };
         let repo = b"playground/widget";
@@ -383,8 +379,8 @@ fn forge_setup_and_standalone_admit_the_same_ci_pace() {
         }
     }
 
-    let refusal = forge_document(&mut setup_facts, &setup, 23, &mut created, br#"{"owner":"other"}"#).unwrap_err();
-    assert_eq!(refusal, "demo/forge-pace.json: owner: unknown member\n");
+    let refusal = forge::Document::fake_paced(&widget, SETUP_TOKEN.as_bytes(), br#"{"owner":"other"}"#).unwrap_err();
+    assert_eq!(refusal.line().as_ref(), b"owner: unknown member\n");
 }
 
 fn refused_setup() {

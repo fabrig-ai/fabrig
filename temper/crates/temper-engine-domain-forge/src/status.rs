@@ -491,6 +491,21 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
 }
 
 impl Domain {
+    /// The landing totals used by the ordinary status run.
+    #[must_use]
+    pub fn project_landing_totals(&self, project: u32) -> (u64, u64) {
+        match self.project_facts.get(&project) {
+            Some(facts) => (facts.landed, facts.main),
+            None => (0, 0),
+        }
+    }
+
+    /// The same person's row that supplies Home's brief.
+    #[must_use]
+    pub fn person_brief(&self, party: u64, project: u32) -> Option<&PersonBrief> {
+        self.person_briefs.get(&(party, project))
+    }
+
     /// The party and project whose current status run names this task (temper/docs/design/domain/forge/attention.md, 3).
     #[must_use]
     pub fn status_owner(&self, task: u64) -> Option<(u64, u32)> {

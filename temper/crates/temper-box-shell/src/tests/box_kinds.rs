@@ -215,9 +215,10 @@ fn forge_commands_compose_the_recorded_kind_with_the_machine() {
     forge_setups(&directories);
     let groups = scratch.path().join("box/groups");
     fs::create_dir_all(&groups).expect("groups");
+    let story = temper_engine_domain_forge::playground_story::Story::widget();
     for (kind, directory) in [("owned", "forge-17"), ("fake", "playground-17")] {
         fs::write(groups.join("17"), format!("{kind}\n")).expect("group kind");
-        let entry = crate::forge::entry(&directories, 17).expect("composed entry");
+        let entry = crate::forge::entry(&directories, 17, Some(&story)).expect("composed entry");
         assert_eq!(entry.forge, 17);
         assert_eq!(entry.directory.as_ref(), scratch.path().join(directory).as_os_str().as_encoded_bytes());
         match entry.mode {
@@ -234,7 +235,7 @@ fn forge_commands_compose_the_recorded_kind_with_the_machine() {
         }
     }
     fs::write(groups.join("17"), b"unknown\n").expect("invalid group");
-    assert!(crate::forge::entry(&directories, 17).is_err());
+    assert!(crate::forge::entry(&directories, 17, None).is_err());
 }
 
 fn forge_setups(directories: &crate::Directories) {
@@ -260,9 +261,10 @@ fn a_checked_machine_keeps_resolved_programs_for_both_group_kinds() {
     super::configuration::setup(scratch.path(), 17, file);
     let groups = scratch.path().join("box/groups");
     fs::create_dir_all(&groups).expect("groups");
+    let story = temper_engine_domain_forge::playground_story::Story::widget();
     for kind in ["owned", "fake"] {
         fs::write(groups.join("17"), format!("{kind}\n")).expect("group kind");
-        let entry = crate::forge::entry(&directories, 17).expect("checked entry");
+        let entry = crate::forge::entry(&directories, 17, Some(&story)).expect("checked entry");
         match entry.mode {
             Mode::Owned(owned) => {
                 assert_eq!(kind, "owned");
@@ -287,7 +289,7 @@ fn a_forge_with_no_group_file_is_the_machines_owned() {
     let scratch = skein_scratch::Scratch::new("forge-no-group-entry");
     let directories = super::configuration::directories(scratch.path());
     forge_setups(&directories);
-    let entry = crate::forge::entry(&directories, 17).expect("machine's owned entry");
+    let entry = crate::forge::entry(&directories, 17, None).expect("machine's owned entry");
     assert_eq!(entry.forge, 17);
     assert_eq!(entry.directory.as_ref(), scratch.path().join("forge-17").as_os_str().as_encoded_bytes());
     let Mode::Owned(owned) = entry.mode else { panic!("the machine's owned part") };
@@ -350,7 +352,7 @@ fn unreadable_group_files_keep_their_refusals() {
     forge_setups(&directories);
     for (number, reason) in [(17, "not a file"), (18, "absent")] {
         assert_eq!(
-            crate::forge::entry(&directories, number),
+            crate::forge::entry(&directories, number, None),
             Err(format!("{}: {reason}", groups.join(number.to_string()).display()))
         );
     }
