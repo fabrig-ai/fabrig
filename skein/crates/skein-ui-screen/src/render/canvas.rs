@@ -5,7 +5,7 @@ use skein_lib::{List, usize_of};
 use skein_ui::{EntryKind, Node, Role, Tree};
 
 use super::{Info, words};
-use crate::{Align, Cell, Focus, Frame, Paint, Position, RegionLook, Theme, width};
+use crate::{Align, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Viewport {
@@ -49,6 +49,12 @@ struct PendingItem {
     description: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct RowMark {
+    mark: Mark,
+    paint: Paint,
+}
+
 /// A gap waits for a child's first row, keeping the enclosing region's blank cells.
 #[derive(Debug)]
 struct Gap {
@@ -84,6 +90,7 @@ pub(super) struct Canvas {
     tagged: bool,
     code: bool,
     quote: bool,
+    row_mark: Option<RowMark>,
     cut: bool,
     align: Align,
     band: Option<Paint>,
@@ -129,6 +136,7 @@ impl Canvas {
             tagged: false,
             code: false,
             quote: false,
+            row_mark: None,
             cut: false,
             align: Align::Start,
             band: None,
@@ -219,9 +227,25 @@ impl Canvas {
     pub fn clip_line(&mut self, clipped: bool) {
         self.clipped = clipped;
     }
-    pub fn block(&mut self, code: bool, quote: bool) {
+    pub fn block(&mut self, code: bool, quote: bool, mark: Option<Mark>, paint: Paint) {
         self.code = code;
-        self.quote = quote;
+        self.quote = quote && mark.is_none();
+        if let Some(mark) = mark {
+            self.row_mark = Some(RowMark { mark, paint });
+            self.continuation(self.indent.saturating_add(1).saturating_add(u16::from(mark.gap)));
+            self.column = self.column.max(self.line_start());
+        }
+    }
+
+    pub fn end_block(&mut self) {
+        self.code = false;
+        self.quote = false;
+        self.row_mark = None;
+    }
+
+    fn line_start(&self) -> u16 {
+        let end = if self.row_mark.is_some() { self.right } else { self.right.saturating_sub(1) };
+        self.left.saturating_add(self.continuation).min(end)
     }
     pub fn looks(&mut self, align: Align, band: Option<Paint>) {
         self.align = align;
@@ -314,7 +338,11 @@ impl Canvas {
             }
             begin = at.saturating_add(1);
         }
-        self.safe(bytes.get(begin..).expect("content suffix exists"), paint, focused, frame);
+        let suffix = bytes.get(begin..).expect("content suffix exists");
+        if self.code && self.row_mark.is_some() && !suffix.is_empty() {
+            self.line();
+        }
+        self.safe(suffix, paint, focused, frame);
     }
 
     fn glyph(&mut self, glyph: char, paint: Paint, focused: bool, frame: &mut Frame) {
@@ -336,7 +364,8 @@ impl Canvas {
         }
         if glyph == '\n' {
             self.blank_line(frame);
-            self.dirty = true;
+            // In marked code a newline ends its row; it does not draw another bar on its own.
+            self.dirty = !self.code || self.row_mark.is_none();
             return;
         }
         if self.code && self.cut {
@@ -350,7 +379,7 @@ impl Canvas {
         if count == 0 || self.room() == 0 {
             return;
         }
-        let start = self.left.saturating_add(self.continuation).min(self.right.saturating_sub(1));
+        let start = self.line_start();
         if count > self.right.saturating_sub(start) {
             self.cut = self.code;
             return;
@@ -391,7 +420,7 @@ impl Canvas {
     }
 
     fn wrap(&mut self, frame: &mut Frame) {
-        let begin = self.left.saturating_add(self.continuation).min(self.right.saturating_sub(1));
+        let begin = self.line_start();
         let mut space = None;
         for column in begin..self.column {
             if self.cells.get(u32::from(column)).expect("column exists").cell.glyph == ' ' {
@@ -515,6 +544,7 @@ impl Canvas {
     }
 
     fn lay_line(&mut self) {
+        self.lay_mark();
         if let Some(paint) = self.band {
             // An item's prefix can precede its child's indentation.
             for column in self.left..self.right {
@@ -541,6 +571,34 @@ impl Canvas {
             }
         }
     }
+    // A row's mark is laid after wrapping, outside the range searched for a space.
+    fn lay_mark(&mut self) {
+        let Some(row) = self.row_mark else { return };
+        let at = self.left.saturating_add(self.indent);
+        if at >= self.right {
+            return;
+        }
+        self.set(
+            at,
+            Ink {
+                cell: Cell { glyph: row.mark.glyph, paint: row.mark.paint.over(row.paint) },
+                focused: self.tagged,
+                caret: false,
+            },
+        );
+        let after = at.saturating_add(1);
+        let start = self.line_start();
+        if self.column > start {
+            for column in after..start {
+                self.set(column, Ink::blank(row.paint));
+            }
+        } else {
+            // A blank line is just the glyph, without the gap.
+            self.column = after;
+        }
+        self.content_start = self.content_start.min(at);
+    }
+
     pub fn finish(&mut self, frame: &mut Frame) {
         if self.dirty {
             self.commit(frame);
@@ -571,6 +629,9 @@ impl Canvas {
         self.annotate_items(tree, info, frame);
         let mut items = core::mem::replace(&mut self.items, List::with_capacity(tree.len()));
         self.finish(frame);
+        if self.row_mark.is_some() {
+            self.end_block();
+        }
         let indent = self.indent;
         for item in &items {
             let n = tree.get(item.at).expect("item exists");

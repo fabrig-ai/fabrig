@@ -352,6 +352,60 @@ fn golden_frames_lay_bands_text_fields_scroll_and_roles() {
     assert!(failures.is_empty(), "{failures}");
 }
 
+fn markdown_tree(input: &[u8]) -> Tree {
+    // One level for the table or links and one for the fixture's inline markup.
+    let limits = skein_ui::Limits { markdown_depth: 2, ..LIMITS };
+    let mut b = Builder::new(&limits);
+    b.open(Role::Page);
+    skein_ui::markdown::read(input, 0, &mut b);
+    b.close();
+    fixtures::finish(b)
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "the hand-written frames independently pin the Markdown layout and paints"
+)]
+#[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
+fn markdown_blocks_and_runs_take_their_theme_paints() {
+    // Both paragraphs and the link fit, the long code line cuts, and the quote wraps.
+    const SIZE: Size = Size { columns: 28, rows: 8 };
+    let tree = markdown_tree(
+        b"a `b` c [go](https://a.test)\n\n```\nfirst\n\n012345678901234567890123456789\n```\n\n> alpha beta gamma delta epsilon zeta eta\n\nAfter.",
+    );
+    for (theme, expected) in [
+        (fixtures::markdown_theme(), include_bytes!("golden/markdown-painted.txt").as_slice()),
+        (fixtures::theme(), include_bytes!("golden/markdown-unpainted.txt").as_slice()),
+    ] {
+        let mut frame = Frame::new(SIZE);
+        render(&tree, &theme, SIZE, &mut Focus::default(), &mut frame);
+        let printed = frame.print();
+        assert_eq!(String::from_utf8_lossy(&printed), String::from_utf8_lossy(expected));
+        assert_eq!(printed.as_ref(), expected);
+    }
+}
+
+#[test]
+fn a_link_only_repeats_an_address_its_label_does_not_say() {
+    // Both links, including the second one's address, fit on their own row.
+    const SIZE: Size = Size { columns: 31, rows: 2 };
+    let tree = markdown_tree(b"[https://a.test](https://a.test)\n\n[https://A.test](https://a.test)");
+    let mut frame = Frame::new(SIZE);
+    render(&tree, &fixtures::markdown_theme(), SIZE, &mut Focus::default(), &mut frame);
+    assert_eq!(frame.text().as_ref(), b"https://a.test\nhttps://A.test <https://a.test>\n");
+}
+
+#[test]
+fn a_table_measures_inline_code_without_its_backticks() {
+    // The two-column table fits with room left over; its first column is two cells.
+    const SIZE: Size = Size { columns: 10, rows: 3 };
+    let tree = markdown_tree(b"| x | y |\n| --- | --- |\n| `xy` | z |");
+    let mut frame = Frame::new(SIZE);
+    render(&tree, &fixtures::markdown_theme(), SIZE, &mut Focus::default(), &mut frame);
+    assert_eq!(frame.text().as_ref(), "x  │ y\n───┼──\nxy │ z\n".as_bytes());
+}
+
 #[test]
 #[expect(clippy::disallowed_macros, reason = "the hand-written grids pin text and paint at each room")]
 #[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
