@@ -13,7 +13,6 @@ mod forge_page;
 mod frame;
 mod goals;
 mod new_chat;
-mod output;
 mod playground;
 mod public;
 mod repository_link;

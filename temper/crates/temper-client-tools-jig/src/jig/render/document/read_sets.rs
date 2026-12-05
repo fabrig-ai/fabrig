@@ -296,6 +296,10 @@ pub(super) fn encode(
             None => out.null(),
         }
     }
+    if let Some(output) = reading.output_page() {
+        out.key(b"output");
+        output.encode(out);
+    }
     if compound {
         out.object_end();
     }

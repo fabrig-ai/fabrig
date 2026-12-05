@@ -34,7 +34,19 @@ fn a_goals_close_job_and_its_output_read_by_number_and_through_the_ended_plan() 
     let owner = world.signed_in.expect("project owner session");
     let guest = sign_in_guest(&mut world);
 
-    let sent = send_output(&mut world, &job);
+    let sent = output_parts(world.env.wall);
+    send_output(&mut world, &job, 1, 0, &sent[0]);
+    send_output(&mut world, &job, 2, 0, &sent[1]);
+    let task_arg = task.to_string();
+    let output_args = [b"task".as_slice(), b"output", task_arg.as_bytes()];
+    let running = tier_task_show::print(&mut world, &output_args, false);
+    assert_ctl_output(&running, job.attempt.raw(), "running since ", false);
+    let selected = world.signed_in.replace(guest);
+    let hidden = tier_task_show::print(&mut world, &output_args, false);
+    assert_eq!(hidden.status, 2);
+    assert_eq!(hidden.stderr.as_ref(), b"unknown\n");
+    world.signed_in = selected;
+    send_output(&mut world, &job, 3, LENGTH, &sent[2]);
     let [task_read, process_read, log_read] = &job_reads;
     let reads::Answer::Document(document) = world.party_read(task_read.clone()) else { panic!("live job document") };
     let documents::Document::Task(live) = *document else { panic!("task document") };
@@ -59,6 +71,12 @@ fn a_goals_close_job_and_its_output_read_by_number_and_through_the_ended_plan() 
     assert!(!text.contains("unknown"), "{text}");
     assert!(!text.contains("settled"), "job payload is not rendered: {text}");
 
+    let printed = tier_task_show::print(&mut world, &output_args, false);
+    assert_ctl_output(&printed, job.attempt.raw(), "exit 0", true);
+    let joined = tier_task_show::print(&mut world, &[b"task", b"show", task_arg.as_bytes(), b"--output"], false);
+    assert_ctl_output(&joined, job.attempt.raw(), "exit 0", true);
+    assert!(joined.stdout.starts_with(format!("task {task} · job 4 · Ended").as_bytes()));
+
     for (parent, child) in [(goal, closer), (closer, change), (change, task)] {
         assert_ended_task(&mut world, child);
         assert_ended_delegate(&mut world, parent, child);
@@ -70,25 +88,33 @@ fn a_goals_close_job_and_its_output_read_by_number_and_through_the_ended_plan() 
     world.close();
 }
 
-fn send_output(world: &mut World, job: &host::JobAssignment) -> [OutputPart; 3] {
-    let now = world.env.wall;
-    let parts = [
+fn output_parts(now: skein_lib::Wall) -> [OutputPart; 3] {
+    [
         OutputPart::Begin(OutputBegin { label: LABEL.as_bytes().into(), started: now }),
         OutputPart::Chunk(OutputChunk { bytes: BYTES.as_slice().into(), runs: Box::new(RUNS) }),
         OutputPart::End(OutputEnd { ending: OutputEnding::Exited { code: 0 }, ended: now, read: LENGTH, dropped: 0 }),
-    ];
-    for (number, at, part) in [(1, 0, &parts[0]), (2, 0, &parts[1]), (3, LENGTH, &parts[2])] {
-        world.send(protocol::up(
-            CHANNEL,
-            host::LinkUp::Output {
-                run: job.run,
-                attempt: job.attempt,
-                output: Output { number, process: PROCESS, at, part: part.clone() },
-            },
-            engine::Parts::none(),
-        ));
-    }
-    parts
+    ]
+}
+
+fn send_output(world: &mut World, job: &host::JobAssignment, number: u32, at: u64, part: &OutputPart) {
+    world.send(protocol::up(
+        CHANNEL,
+        host::LinkUp::Output {
+            run: job.run,
+            attempt: job.attempt,
+            output: Output { number, process: PROCESS, at, part: part.clone() },
+        },
+        engine::Parts::none(),
+    ));
+}
+
+fn assert_ctl_output(printed: &temper_client_tools::jig::Printed, attempt: u64, ending: &str, ended: bool) {
+    assert_eq!(printed.status, 0, "{}", String::from_utf8_lossy(&printed.stderr));
+    let text = std::str::from_utf8(&printed.stdout).expect("ctl task output text");
+    assert!(text.contains(&format!("process {attempt}.{PROCESS}: {LABEL} · {ending}")), "{text}");
+    assert!(text.contains("\nout| check\nerr| warn\n"), "{text}");
+    assert_eq!(text.contains("\nEnded: exit 0 after 0 s.\n"), ended, "{text}");
+    assert!(text.ends_with("no more\n"), "{text}");
 }
 
 fn assert_output(job: &host::JobAssignment, processes: &reads::Answer, output: &reads::Answer, sent: &[OutputPart; 3]) {

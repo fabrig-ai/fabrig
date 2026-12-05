@@ -31,6 +31,7 @@ const GOLDENS: &[(Option<u8>, &str)] = &[
     (Some(jig::rows::CHAT_CREATE_AT), "help_chat_start"),
     (Some(jig::rows::MODELS_AT), "help_model_list"),
     (Some(jig::rows::TASK_TEXT_AT), "help_task_text"),
+    (Some(jig::rows::TASK_OUTPUT_AT), "help_task_output"),
     (Some(jig::rows::LIFT_AT), "help_hold_lift"),
     (Some(3), "help_task_show"),
     (Some(12), "help_proposal_decide"),

@@ -7,6 +7,7 @@ pub mod accounts;
 mod client;
 pub mod facts;
 mod limits;
+pub mod output;
 pub mod shapes;
 mod store;
 pub mod thread;

@@ -6,13 +6,13 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
+use jig_client::output::{self, Line, LocatedLine};
 use skein_lib::bytes::copy_of;
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::pages::{
     Act,
     task_output::{Output, ReadState, Shown},
 };
-use temper_client_view_parts::output::{self, Line, LocatedLine};
 
 pub(super) fn main(b: &mut Builder, output: &Output, words: &Words, bindings: &mut Bindings) {
     b.open(Role::Region);
