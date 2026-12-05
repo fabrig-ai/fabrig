@@ -1429,7 +1429,7 @@ fn the_brand_links_by_shell_with_its_accessible_label() {
 }
 
 #[test]
-fn the_banner_is_one_line_with_its_set_up_link() {
+fn the_terminal_banner_is_one_line_with_its_set_up_link() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Step};
     for address in [
@@ -1478,7 +1478,7 @@ fn the_banner_is_one_line_with_its_set_up_link() {
     }
 }
 #[test]
-fn the_link_sends_end_playground_and_shows_leaving() {
+fn the_terminal_banner_link_sends_end_playground_and_shows_leaving() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Event, forge};
     let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);

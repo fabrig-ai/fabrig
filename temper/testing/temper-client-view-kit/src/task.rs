@@ -103,10 +103,21 @@ pub fn supplied_root(document: c::Task, held: bool) -> temper_client_domain::Dom
 }
 #[must_use]
 pub fn supplied_root_watching(document: c::Task, held: bool) -> (temper_client_domain::Domain, Token) {
+    let (root, watch, _) = supplied_root_with_forges(document, held);
+    (root, watch)
+}
+#[must_use]
+pub fn supplied_root_with_forges(document: c::Task, held: bool) -> (temper_client_domain::Domain, Token, Token) {
     use jig_client::{Event as E, Up};
     let limits = domain_limits();
-    let (mut root, _, watch, tree_watch) =
-        root_at_with_tree(temper_client_domain::Address::Task { task: document.chip.task }, &limits);
+    let (mut root, _, watch, tree_watch, _, forges) = super::root_at_with_forges(
+        temper_client_domain::Address::Task { task: document.chip.task },
+        &limits,
+        b"Shop",
+        None,
+        None,
+        None,
+    );
     let card = document.clone();
     let mut tree = tree();
     if let c::Delivery::Tree(value) = &mut tree {
@@ -166,7 +177,7 @@ pub fn supplied_root_watching(document: c::Task, held: bool) -> (temper_client_d
             }
         }
     }
-    (root, watch.expect("task watch"))
+    (root, watch.expect("task watch"), forges.expect("Forges watch"))
 }
 
 pub const HOLD_REVISION: c::Revision = c::Revision { value: 7 };

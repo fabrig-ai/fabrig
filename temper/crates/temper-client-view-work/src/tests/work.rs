@@ -87,6 +87,7 @@ struct Fixture {
     changes: Token,
     status: Token,
     me: Token,
+    forges: Token,
     milestones: Option<Token>,
     answers: List<Up>,
 }
@@ -96,7 +97,7 @@ impl Fixture {
         Self::at(Address::Work { project: f::PROJECT, filter: WorkFilter::All })
     }
     fn at(address: Address) -> Self {
-        let (mut root, me, ..) = f::root_at_with_values(
+        let (mut root, me, _, _, _, forges, _, _) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
             b"Shop",
@@ -124,6 +125,7 @@ impl Fixture {
             changes: Token::new(0),
             status: Token::new(0),
             me,
+            forges: forges.expect("Forges watch"),
             milestones: None,
             answers: List::uncapped(),
         };
@@ -1847,4 +1849,28 @@ fn subtree_contains(tree: &Tree, parent: &skein_ui::Node, child: &skein_ui::Node
 
 fn day_title(task: u64) -> Box<[u8]> {
     skein_lib::bytes::concat(&[b"Landing ", skein_lib::Decimal::of(task).as_bytes()])
+}
+
+#[test]
+fn tour_work_rings_its_exact_visible_root_and_expanded_child() {
+    let (mut page, _, kids) = compact_flight();
+    let child = kids[1].chip.task;
+    let tasks = List::from_boxed(Box::new([M, child]));
+    f::playground::focus(&mut page.root, &limits(), page.forges, w::TourFocus::Work(w::TourWork { tasks }));
+    let browser = f::browser_words();
+    let (tree, bindings) = page.tree(&browser);
+    let rings = styled(&tree, look::PLAYGROUND_RING);
+    assert_eq!(rings.len(), 1, "no ring on a folded child or any other root");
+    assert!(rings[0].styles.as_slice().contains(&look::FLIGHT_LINE));
+    assert!(subtree_contains(&tree, rings[0], title_link(&tree, &bindings, Address::Task { task: M })));
+    page.press_tag(M, State::Collapsed);
+    let (watch, read) = delegate_reads(&page, M);
+    page.answer(read, ended_page(&[]));
+    page.live(watch, &kids);
+    let (tree, bindings) = page.tree(&browser);
+    let rings = styled(&tree, look::PLAYGROUND_RING);
+    assert_eq!(rings.len(), 2, "the other open child stays unringed");
+    assert!(rings[1].styles.as_slice().contains(&look::FLIGHT_DETAIL));
+    assert!(subtree_contains(&tree, rings[1], title_link(&tree, &bindings, Address::Task { task: child })));
+    assert!(styled(&page.tree(&f::words()).0, look::PLAYGROUND_RING).is_empty());
 }

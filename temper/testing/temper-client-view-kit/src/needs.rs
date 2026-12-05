@@ -102,13 +102,25 @@ pub fn fixture_role(
     owner: bool,
     projects: u32,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    fixture_with_task(words, cut, count, more, filter, title, owner, projects, None, None)
+    let (root, watch, decided, _) =
+        fixture_with_task(words, cut, count, more, filter, title, owner, projects, None, None);
+    (root, watch, decided)
+}
+
+/// The ordinary project inbox with two read question cards and its Forges watch.
+#[must_use]
+pub fn questions_with_forges() -> (d::Domain, skein_lib::Token) {
+    let filter = d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL };
+    let (mut root, _, decided, forges) =
+        fixture_with_task(QUESTION, false, 2, false, filter, None, false, 2, None, None);
+    deliver_asked(&mut root, decided, None);
+    (root, forges)
 }
 
 #[must_use]
 pub fn with_task(task: c::Task, filter: d::address::Filter) -> d::Domain {
     let title = task.chip.title.clone();
-    let (mut root, _, decided) =
+    let (mut root, _, decided, _) =
         fixture_with_task(QUESTION, false, 1, false, filter, Some(title.bytes()), false, 2, Some(&task), None);
     deliver_asked(&mut root, decided, None);
     root
@@ -117,7 +129,7 @@ pub fn with_task(task: c::Task, filter: d::address::Filter) -> d::Domain {
 /// Follow a Home row's open act into the unfiltered inbox before delivering its cards.
 #[must_use]
 pub fn from_home(count: u32, more: bool, message: u64) -> d::Domain {
-    let (mut root, _, decided) = fixture_with_task(
+    let (mut root, _, decided, _) = fixture_with_task(
         QUESTION,
         false,
         count,
@@ -149,8 +161,8 @@ fn fixture_with_task(
     projects: u32,
     document: Option<&c::Task>,
     from_home: Option<c::ObjectKey>,
-) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    let (mut root, me_watch, _, _, _, _, _, standing) = f::root_at_with_values(
+) -> (d::Domain, skein_lib::Token, skein_lib::Token, skein_lib::Token) {
+    let (mut root, me_watch, _, _, _, forges, _, standing) = f::root_at_with_values(
         Address::Settings { project: f::PROJECT },
         &limits(),
         b"Shop",
@@ -327,7 +339,7 @@ fn fixture_with_task(
         }
     }
     assert!(root.pages().inbox().unwrap().delivered(root.client()));
-    (root, watch, decided.unwrap())
+    (root, watch, decided.unwrap(), forges.expect("Forges watch"))
 }
 
 pub fn deliver_asked(root: &mut d::Domain, watch: skein_lib::Token, reach: Option<temper_protocol_reaches::Reach>) {

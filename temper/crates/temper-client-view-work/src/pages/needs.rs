@@ -282,6 +282,16 @@ fn closed_row(
 ) {
     b.open(Role::Button);
     b.style(look::NEED_ROW);
+    let object = match need {
+        MergedNeed::Existing(need) => Some(need.object()),
+        MergedNeed::Row(row) => Some(row.card_key()),
+        MergedNeed::Finding(_) => None,
+    };
+    if let Some(object) = object
+        && question_focused(root, w, object)
+    {
+        b.style(look::PLAYGROUND_RING);
+    }
     b.bind(bindings.insert(need.open()));
     from_all(b, root, need, w, bindings, times);
     let question = match need {
@@ -316,6 +326,14 @@ fn closed_row(
         ask::text(b, Role::Text, &line, look::REFUSAL);
     }
     b.close();
+}
+
+fn question_focused(root: &Domain, w: &Words, object: jig_client::contract::ObjectKey) -> bool {
+    if let jig_client::contract::ObjectKey::Question { task, message } = object {
+        super::tour_focus::shown(root, w) == Some(&temper_client_domain::forge::TourFocus::Need { task, message })
+    } else {
+        false
+    }
 }
 
 fn row_from(b: &mut Builder, root: &Domain, row: &jig_client::contract::InboxEntry, w: &Words, times: &mut Times) {
@@ -439,6 +457,9 @@ fn card_main(
         Some(_) | None => &asked.title,
     };
     open_card(b, w, bindings, name, corner);
+    if question_focused(root, w, card.object) {
+        b.style(look::PLAYGROUND_RING);
+    }
     from(b, root, needs::Need::Card(card), w, bindings, times, true);
     if let Some(question) = question {
         ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);

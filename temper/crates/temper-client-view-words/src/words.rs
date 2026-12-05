@@ -2612,6 +2612,18 @@ pub enum Word {
     BeginSettingsKicker,
     BeginSettingsHeading,
     BeginSettingsLede,
+    PlaygroundTag,
+    PlaygroundProgress,
+    PlaygroundGuide,
+    PlaygroundIntro,
+    PlaygroundTours,
+    PlaygroundStart,
+    PlaygroundTerminal,
+    PlaygroundStartOver,
+    PlaygroundGotIt,
+    PlaygroundLookAround,
+    PlaygroundTourRefused,
+    PlaygroundCloseGuide,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2701,7 +2713,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-const PHRASES: u32 = 3274;
+const PHRASES: u32 = 3286;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2741,10 +2753,10 @@ const PHRASES: u32 = 3274;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6097;
+const SEGMENTS: u32 = 6119;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75778;
-const ALL: [Word; 2510] = [
+const ENGLISH_BYTES: u32 = 76116;
+const ALL: [Word; 2522] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5255,6 +5267,18 @@ const ALL: [Word; 2510] = [
     Word::BeginSettingsKicker,
     Word::BeginSettingsHeading,
     Word::BeginSettingsLede,
+    Word::PlaygroundTag,
+    Word::PlaygroundProgress,
+    Word::PlaygroundGuide,
+    Word::PlaygroundIntro,
+    Word::PlaygroundTours,
+    Word::PlaygroundStart,
+    Word::PlaygroundTerminal,
+    Word::PlaygroundStartOver,
+    Word::PlaygroundGotIt,
+    Word::PlaygroundLookAround,
+    Word::PlaygroundTourRefused,
+    Word::PlaygroundCloseGuide,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -7810,6 +7834,18 @@ impl Word {
             Self::BeginSettingsKicker => 11315,
             Self::BeginSettingsHeading => 11316,
             Self::BeginSettingsLede => 11317,
+            Self::PlaygroundTag => 11320,
+            Self::PlaygroundProgress => 11321,
+            Self::PlaygroundGuide => 11322,
+            Self::PlaygroundIntro => 11323,
+            Self::PlaygroundTours => 11324,
+            Self::PlaygroundStart => 11325,
+            Self::PlaygroundTerminal => 11326,
+            Self::PlaygroundStartOver => 11327,
+            Self::PlaygroundGotIt => 11328,
+            Self::PlaygroundLookAround => 11329,
+            Self::PlaygroundTourRefused => 11330,
+            Self::PlaygroundCloseGuide => 11331,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -7884,6 +7920,12 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    }
+    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+        return Ok(6); // temper
+    }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
     }
@@ -9171,6 +9213,18 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChangesNine => (&[b"Nine"], &[]),
 
         Word::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Use the wizard to"], &[]),
+        Word::PlaygroundTag => (&[b"Playground \xc2\xb7 scripted model, in-memory forge"], &[]),
+        Word::PlaygroundProgress => (&[b"Playground \xc2\xb7 ", b", ", b" of ", b""], &[Name, Number, Number]),
+        Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
+        Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
+        Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundStartOver => (&[b"Start over"], &[]),
+        Word::PlaygroundGotIt => (&[b"Got it"], &[]),
+        Word::PlaygroundLookAround => (&[b"Look around"], &[]),
+        Word::PlaygroundTourRefused => (&[b"That tour couldn\xe2\x80\x99t be started. You can still look around."], &[]),
+        Word::PlaygroundCloseGuide => (&[b"Close playground guide"], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),

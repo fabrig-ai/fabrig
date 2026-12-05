@@ -30,6 +30,7 @@ mod task_output;
 pub mod tasks;
 pub mod tell;
 pub mod terminal;
+mod tour_focus;
 pub mod waits;
 pub mod work;
 pub use temper_client_view_parts::common::{chat_line, project_name, serves_pages, ways};

@@ -82,13 +82,20 @@ fn root_chat_with_reads(
     activity: c::ActivityPage,
     delegates: &[u64],
     receiving: &temper_client_domain::Limits,
-) -> (Domain, Queue<Request>) {
+) -> (Domain, Queue<Request>, skein_lib::Token) {
     let mut reads = Queue::uncapped();
     let chat_number = match chat_document {
         Some(chat) => chat.chip.task,
         None => CHAT,
     };
-    let (mut root, _, _) = fixtures::root_at(Address::Chats { filter: ChatsFilter::All }, receiving);
+    let (mut root, _, _, _, _, forges) = fixtures::root_at_with_forges(
+        Address::Chats { filter: ChatsFilter::All },
+        receiving,
+        b"Shop",
+        None,
+        None,
+        None,
+    );
     let mut out = Queue::uncapped();
     temper_client_domain::step(
         &mut root,
@@ -196,7 +203,7 @@ fn root_chat_with_reads(
         }
     }
     assert!(out.is_empty(), "delegation fixture settles");
-    (root, reads)
+    (root, reads, forges.expect("Forges watch"))
 }
 
 fn activity(called: &[u64], heard: bool) -> c::ActivityPage {
@@ -804,7 +811,7 @@ fn csv_chat_hears_its_result(turn_text: u32) {
     details.live_delegates = 0;
     let mut task = change();
     task.requester = c::Requester::Task(CHAT);
-    let (mut root, mut reads) = root_chat_with_reads(Some(&chat), &[task], activity, &[], &receiving);
+    let (mut root, mut reads, _) = root_chat_with_reads(Some(&chat), &[task], activity, &[], &receiving);
     let mut view = crate::View::new(
         &crate::Limits { tree: fixtures::tree_limits() },
         &receiving,
@@ -1033,4 +1040,31 @@ fn a_browser_chat_card_keeps_its_semantic_steps() {
         session |= node.styles.as_slice().contains(&look::SESSION);
     }
     assert!(session, "the card is in the browser session");
+}
+
+#[test]
+fn chat_work_focus_rings_its_ordinary_delegation_card() {
+    use temper_client_protocol_wire::v1 as w;
+    let first = change();
+    let mut other = change();
+    other.chip.task = CHANGE + 1;
+    let tasks = [CHANGE, other.chip.task];
+    let limits = limits();
+    let (mut root, _, forges) = root_chat_with_reads(None, &[first, other], activity(&tasks, false), &tasks, &limits);
+    fixtures::playground::focus(&mut root, &limits, forges, w::TourFocus::ChatWork(w::TourChatWork { task: CHANGE }));
+    let view = fixtures::browser_page_view(&root);
+    let mut rings = 0_u32;
+    let mut cards = 0_u32;
+    for node in view.tree().nodes() {
+        if node.styles.as_slice().contains(&look::TASK_CARD) {
+            cards = cards.checked_add(1).unwrap();
+        }
+        if node.styles.as_slice().contains(&look::PLAYGROUND_RING) {
+            rings = rings.checked_add(1).unwrap();
+            assert_eq!(node.role, Role::Region);
+            assert_eq!(node.name.as_deref(), Some(b"Task 2".as_slice()));
+            assert!(node.styles.as_slice().contains(&look::TASK_CARD));
+        }
+    }
+    assert_eq!((cards, rings), (2, 1));
 }

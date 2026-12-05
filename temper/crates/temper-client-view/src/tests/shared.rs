@@ -568,7 +568,7 @@ fn card_lines(rows: &mut List<Row>, w: &Words) {
     let task = super::delegation::change();
     let mut b = Builder::new(&f::tree_limits());
     let mut bindings = crate::frame::Bindings::new(32);
-    crate::cards::delegation::terminal_card(&mut b, &task, w, &mut bindings);
+    crate::cards::delegation::terminal_card(&mut b, &task, w, &mut bindings, false);
     let tree = b.finish();
     let name = |role| tree.nodes().iter().find(|n| n.role == role).unwrap().name.clone().unwrap();
     rows.push(Row {

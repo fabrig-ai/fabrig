@@ -796,7 +796,7 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
   #app:not(:empty):not(:has(*)) { width: calc(100% - 28px); }
 }
 
-/* The playground strip spans the frame above every work page. */
+/* The accounts strip spans the frame above the work page. */
 #app > section.temper-accounts { width: 100%; margin: 0; padding: 4px 25px; border: 0; border-bottom: 1px solid var(--temper-line); gap: 4px 18px; }
 #app > section.temper-accounts p { flex: 0 1 auto; }
 @media (max-width: 600px) {
@@ -4182,3 +4182,30 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-new-chat-foot > button:hover { background: var(--gf-primary-hover); }
 .temper-settings .temper-how-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .temper-settings .temper-how-optional { padding: 1px 8px; border: 1px solid var(--gf-line-2); border-radius: 999px; font-size: 12px; line-height: 1.5; color: var(--gf-muted); }
+
+/* The playground guide lives above ordinary pages, not in their layout. */
+#app > .temper-playground-tag { position: fixed; inset: 14px 18px auto auto; z-index: 19; max-width: calc(100% - 88px); }
+.temper-playground-tag > :is(button, [role=status]) { margin: 0; padding: 6px 12px; border: 1px solid var(--gf-line-2); border-radius: 999px; background: var(--gf-surface); color: var(--gf-ink-2); font: 500 12px/1.35 var(--gf-sans); overflow-wrap: anywhere; }
+.temper-playground-tag > button { cursor: pointer; }
+.temper-playground-tag > button:hover { border-color: var(--gf-control-hover-line); }
+@media (max-width: 760px) {
+  #app > .temper-playground-tag { right: 68px; max-width: calc(100% - 88px); }
+  .temper-playground-tag > button { min-height: 36px; }
+}
+
+#app > dialog.temper-playground-guide { box-sizing: border-box; width: min(680px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--gf-line-2); border-radius: 14px; background: var(--gf-surface); color: var(--gf-ink); font: 400 15px/1.55 var(--gf-sans); overflow-wrap: anywhere; }
+#app > dialog.temper-playground-tour { width: min(560px, calc(100% - 32px)); }
+.temper-playground-guide::backdrop { background: var(--gf-backdrop); }
+.temper-playground-guide h2 { margin: 0 42px 12px 0; font-size: 22px; }
+.temper-playground-guide :is(p, [role=status]) { margin: 0 0 14px; color: var(--gf-muted); }
+.temper-playground-guide button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); font: inherit; cursor: pointer; }
+.temper-playground-guide button:hover { border-color: var(--gf-control-hover-line); }
+.temper-playground-guide .temper-playground-close { position: absolute; inset: 18px 18px auto auto; min-width: 36px; padding: 0; font-size: 22px; }
+.temper-playground-list { margin: 0 0 14px; padding: 0; list-style: none; }
+.temper-playground-list > li { padding: 10px 0; border-top: 1px solid var(--gf-line); }
+.temper-playground-list > li[aria-current] { padding-inline: 10px; background: var(--gf-paper); }
+.temper-playground-list h3 { margin: 0; font-size: 15px; }
+.temper-playground-list p { margin: 3px 0 0; }
+.temper-playground-list button { margin-top: 5px; }
+.temper-playground-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#app .temper-playground-ring { outline: 2px solid var(--gf-primary); outline-offset: -2px; }

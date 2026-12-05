@@ -135,7 +135,9 @@ fn shown(
     }
     watched_plan(b, root, words, bindings, rows, page.tree, Plan::of(page, task));
     if let Some(change) = change {
-        super::change::finish(b, change, words);
+        let focused = super::tour_focus::shown(root, words)
+            == Some(&temper_client_domain::forge::TourFocus::FailedCheck { task: task.chip.task });
+        super::change::finish(b, change, words, focused);
     }
 }
 

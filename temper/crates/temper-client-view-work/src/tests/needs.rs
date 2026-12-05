@@ -648,3 +648,41 @@ fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
     assert!(shows(&tree, b"Release approval"));
     assert!(!shows(&tree, notice));
 }
+
+#[test]
+fn need_focus_rings_the_question_row_and_its_open_card_not_the_other_message() {
+    use d::pages::{Act, needs};
+    use jig_client::contract::ObjectKey;
+    use skein_ui::Role;
+    use temper_client_protocol_wire::v1 as w;
+    let (mut root, forges) = f::needs::questions_with_forges();
+    let inbox = root.pages().inbox().unwrap();
+    let first = inbox.rows.get(0).unwrap().card_key();
+    let second = inbox.rows.get(1).unwrap().card_key();
+    let ObjectKey::Question { task, message } = first else { panic!("a question") };
+    assert_ne!(first, second);
+    f::playground::focus(&mut root, &f::needs::limits(), forges, w::TourFocus::Need(w::TourNeed { task, message }));
+    let browser = f::browser_words();
+    f::root_event(
+        &mut root,
+        d::Event::Act { action: d::Action::Pages(Act::Needs(needs::Act::Open { object: first })) },
+    );
+    let (tree, bindings) = draw_inbox(&root, &browser, &mut crate::words::Times::new(f::NOW));
+    let mut rings = 0_u32;
+    for node in tree.nodes() {
+        if !node.styles.as_slice().contains(&crate::look::PLAYGROUND_RING) {
+            continue;
+        }
+        rings = rings.checked_add(1).unwrap();
+        if node.styles.as_slice().contains(&crate::look::NEED_ROW) {
+            assert_eq!(
+                bindings.decode(node.binding.unwrap().token, skein_ui::Act::Press),
+                Some(d::Action::Pages(Act::Needs(needs::Act::Open { object: first })))
+            );
+        } else {
+            assert!(node.styles.as_slice().contains(&crate::look::ASK));
+            assert_eq!(node.role, Role::Form);
+        }
+    }
+    assert_eq!(rings, 2);
+}
