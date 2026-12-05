@@ -303,6 +303,10 @@ desktop browsers are well supported (the user, 10-26).
   the prelude and both tours in either order, including retained tasks,
   branches and items, two concurrent goals with their agents and checkouts,
   and the largest edited tree. The box uses its own deployment limits.
+  Whiteboard's world sets the forge client's `forge.client.rate` to 800
+  debits per window: its arrival's busiest 10 s window debits 607 on both
+  hosts at seed 7, and the rest is room for the paced tours. The stock
+  and Widget configurations keep 100 (decided 2026-12-05).
   The trace is off (skein's `testing/world.md`, 7) and nothing is captured.
 - **Clear of the bounds that count slots:** a bound that counts what it
   holds by its slots' size (jig's and temper's byte bounds that add

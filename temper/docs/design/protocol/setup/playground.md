@@ -98,7 +98,8 @@ fake's deliveries and polls it as it does any Forgejo.
   project's home, not against intermediate goal-branch merges. With the
   marks present together, save *running* before answering the start. If
   arrival in the browser's world takes more than about fifteen seconds,
-  that composition answers at adoption instead; the same prelude runs
+  that composition answers at adoption instead, as it does: its arrival
+  takes 52.5 simulated seconds at 1× (`../../../development/playground-work-timing.md`); the same prelude runs
   under the same sign-in while the last work becomes visible. The box
   still waits for arrival.
 - **Start failure and retry.** The row keeps the project and account as

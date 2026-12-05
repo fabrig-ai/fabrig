@@ -34,6 +34,10 @@ looks for.
     Whiteboard; the former Widget figures in
     `temper/docs/development/playground-figures.md` are not Whiteboard's.
     The focused walkthrough sizes capacity separately from those bars.
+  - 9: Whiteboard's native heap at arrival is not held in the gate:
+    `tests/playground`'s `memory` holds its first step alone, and its
+    arrival is metered by hand from the kept log
+    (`temper/docs/development/playground-memory.md`, *Whiteboard*).
   - 9: story A's high water in the one-process world:
     `temper/tests/one-process/tests/memory.rs` remains ignored: the
     story walks, but a service world's observer has no way to keep its
