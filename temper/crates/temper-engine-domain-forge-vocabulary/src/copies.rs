@@ -400,6 +400,56 @@ pub struct CopyRecord {
     /// Number of work lines sent, including those jig refused to hold.
     pub work_lines: u64,
     pub repair_holding: Option<CopyHolding>,
+    /// Last number given to a sent file, including those still waiting.
+    pub sent_files: u64,
+    /// Last number given to a kept handed file.
+    pub handed_files: u64,
+    /// Files recorded as sent, newest last (temper/docs/design/domain/copies/files.md, 3.5).
+    pub sent: Box<[SentFile]>,
+}
+
+/// Waiting or incoming file metadata (temper/docs/design/domain/copies/files.md, 3.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitingFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub started: u64,
+    pub received: u32,
+    pub admitted: Option<u64>,
+    pub holding: Option<CopyHolding>,
+}
+
+/// Handed file metadata (temper/docs/design/domain/copies/files.md, 4.2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HandedFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub attempt: u64,
+    pub at: u64,
+    pub received: u32,
+}
+
+/// One row of file bytes; its identity is in the key.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChatFilePiece {
+    pub bytes: Box<[u8]>,
+}
+
+/// A file that reached a workspace, without its bytes.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SentFile {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub at: u64,
+    pub attempt: u64,
 }
 
 /// A copy holding reuses the finding's state, and keeps the original line for retries
@@ -579,6 +629,9 @@ impl CopyRecord {
             milestones: Box::default(),
             work_lines: 0,
             repair_holding: None,
+            sent_files: 0,
+            handed_files: 0,
+            sent: Box::default(),
         }
     }
 }

@@ -390,6 +390,14 @@ pub fn stored_key(row: &Stored) -> Key {
         Stored::HistoryLast(row) => Key::HistoryLast { project: row.project, number: row.number, change: row.change },
         Stored::Forge(row) => Key::Forge(row.number),
         Stored::PersonLink(row) => Key::PersonLink { forge: row.forge, person: row.person },
+        Stored::WaitingFile(row) => Key::WaitingFile { task: row.task, number: row.number },
+        Stored::WaitingPiece { task, number, index, piece: _ } => {
+            Key::WaitingPiece { task: *task, number: *number, index: *index }
+        }
+        Stored::HandedFile(row) => Key::HandedFile { task: row.task, number: row.number },
+        Stored::HandedPiece { task, number, index, piece: _ } => {
+            Key::HandedPiece { task: *task, number: *number, index: *index }
+        }
         Stored::ForgeNumber { .. } => Key::ForgeNumber,
         Stored::Red(row) => Key::Red { goal: row.goal, key: row.key.clone() },
         Stored::RedNumber { .. } => Key::RedNumber,
@@ -1013,6 +1021,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::Looked(_)
         | Stored::Dismissed { .. }
         | Stored::PersonLink(_)
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
+        | Stored::HandedFile(_)
+        | Stored::HandedPiece { .. }
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Ci(_)

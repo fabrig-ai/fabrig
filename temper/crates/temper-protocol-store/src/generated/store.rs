@@ -930,6 +930,134 @@ pub fn copy_holding_to_domain(record: crate::v25::CopyHolding) -> temper_engine_
     }
 }
 
+#[must_use]
+pub fn waiting_file_record_to_record(value: &temper_engine_domain_forge_vocabulary::WaitingFileRecord) -> crate::v25::WaitingFileRecord {
+    let temper_engine_domain_forge_vocabulary::WaitingFileRecord { task: field_000000, number: field_000001, name: field_000002, size: field_000003, sha256: field_000004, started: field_000005, received: field_000006, admitted: field_000007, holding: field_000008 } = value;
+    crate::v25::WaitingFileRecord {
+        task: *field_000000,
+        number: *field_000001,
+        name: field_000002.clone(),
+        size: *field_000003,
+        sha256: *field_000004,
+        started: *field_000005,
+        received: *field_000006,
+        admitted: match field_000007 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        holding: match field_000008 {
+            Some(item) => {
+                let converted = copy_holding_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn waiting_file_record_to_domain(record: crate::v25::WaitingFileRecord) -> temper_engine_domain_forge_vocabulary::WaitingFileRecord {
+    let crate::v25::WaitingFileRecord { task: field_000000, number: field_000001, name: field_000002, size: field_000003, sha256: field_000004, started: field_000005, received: field_000006, admitted: field_000007, holding: field_000008 } = record;
+    temper_engine_domain_forge_vocabulary::WaitingFileRecord {
+        task: field_000000,
+        number: field_000001,
+        name: field_000002,
+        size: field_000003,
+        sha256: field_000004,
+        started: field_000005,
+        received: field_000006,
+        admitted: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        holding: match field_000008 {
+            Some(item) => {
+                let converted = copy_holding_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn handed_file_record_to_record(value: &temper_engine_domain_forge_vocabulary::HandedFileRecord) -> crate::v25::HandedFileRecord {
+    let temper_engine_domain_forge_vocabulary::HandedFileRecord { task: field_000000, number: field_000001, name: field_000002, size: field_000003, sha256: field_000004, attempt: field_000005, at: field_000006, received: field_000007 } = value;
+    crate::v25::HandedFileRecord {
+        task: *field_000000,
+        number: *field_000001,
+        name: field_000002.clone(),
+        size: *field_000003,
+        sha256: *field_000004,
+        attempt: *field_000005,
+        at: *field_000006,
+        received: *field_000007
+    }
+}
+
+#[must_use]
+pub fn handed_file_record_to_domain(record: crate::v25::HandedFileRecord) -> temper_engine_domain_forge_vocabulary::HandedFileRecord {
+    let crate::v25::HandedFileRecord { task: field_000000, number: field_000001, name: field_000002, size: field_000003, sha256: field_000004, attempt: field_000005, at: field_000006, received: field_000007 } = record;
+    temper_engine_domain_forge_vocabulary::HandedFileRecord {
+        task: field_000000,
+        number: field_000001,
+        name: field_000002,
+        size: field_000003,
+        sha256: field_000004,
+        attempt: field_000005,
+        at: field_000006,
+        received: field_000007
+    }
+}
+
+#[must_use]
+pub fn chat_file_piece_to_record(value: &temper_engine_domain_forge_vocabulary::ChatFilePiece) -> crate::v25::ChatFilePiece {
+    let temper_engine_domain_forge_vocabulary::ChatFilePiece { bytes: field_000000 } = value;
+    crate::v25::ChatFilePiece {
+        bytes: field_000000.clone()
+    }
+}
+
+#[must_use]
+pub fn chat_file_piece_to_domain(record: crate::v25::ChatFilePiece) -> temper_engine_domain_forge_vocabulary::ChatFilePiece {
+    let crate::v25::ChatFilePiece { bytes: field_000000 } = record;
+    temper_engine_domain_forge_vocabulary::ChatFilePiece {
+        bytes: field_000000
+    }
+}
+
+#[must_use]
+pub fn sent_file_to_record(value: &temper_engine_domain_forge_vocabulary::SentFile) -> crate::v25::SentFile {
+    let temper_engine_domain_forge_vocabulary::SentFile { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003, at: field_000004, attempt: field_000005 } = value;
+    crate::v25::SentFile {
+        number: *field_000000,
+        name: field_000001.clone(),
+        size: *field_000002,
+        sha256: *field_000003,
+        at: *field_000004,
+        attempt: *field_000005
+    }
+}
+
+#[must_use]
+pub fn sent_file_to_domain(record: crate::v25::SentFile) -> temper_engine_domain_forge_vocabulary::SentFile {
+    let crate::v25::SentFile { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003, at: field_000004, attempt: field_000005 } = record;
+    temper_engine_domain_forge_vocabulary::SentFile {
+        number: field_000000,
+        name: field_000001,
+        size: field_000002,
+        sha256: field_000003,
+        at: field_000004,
+        attempt: field_000005
+    }
+}
+
 pub fn documents_ending_to_record(value: &temper_engine_domain_forge_vocabulary::DocumentsEnding) -> Result<crate::v25::DocumentsEnding, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::DocumentsEnding { attempt: field_000000, save: field_000001 } = value;
     Ok(crate::v25::DocumentsEnding {
@@ -1592,7 +1720,7 @@ pub fn milestone_start_to_domain(record: crate::v25::MilestoneStart) -> temper_e
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::CopyRecord) -> Result<crate::v25::CopyRecord, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017, work_lines: field_000018, repair_holding: field_000019, turn_from: field_000020 } = value;
+    let temper_engine_domain_forge_vocabulary::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017, work_lines: field_000018, repair_holding: field_000019, turn_from: field_000020, sent_files: field_000021, handed_files: field_000022, sent: field_000023 } = value;
     Ok(crate::v25::CopyRecord {
         task: *field_000000,
         repository: *field_000001,
@@ -1701,6 +1829,18 @@ pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::Copy
                 Some(converted)
             }
             None => None,
+        },
+        sent_files: *field_000021,
+        handed_files: *field_000022,
+        sent: {
+            let source = field_000023;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::COPY_RECORD_SENT.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = sent_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
@@ -1708,7 +1848,7 @@ pub fn copy_record_to_record(value: &temper_engine_domain_forge_vocabulary::Copy
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_domain_forge_vocabulary::CopyRecord {
-    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017, work_lines: field_000018, repair_holding: field_000019, turn_from: field_000020 } = record;
+    let crate::v25::CopyRecord { task: field_000000, repository: field_000001, base: field_000002, copy_head: field_000003, offer_head: field_000004, saved: field_000005, next_offer: field_000006, offer: field_000007, change: field_000008, due: field_000009, conflicts: field_000010, asks: field_000011, saves_after: field_000012, turn: field_000013, offers: field_000014, older_offers: field_000015, tracked_from: field_000016, milestones: field_000017, work_lines: field_000018, repair_holding: field_000019, turn_from: field_000020, sent_files: field_000021, handed_files: field_000022, sent: field_000023 } = record;
     temper_engine_domain_forge_vocabulary::CopyRecord {
         task: field_000000,
         repository: field_000001,
@@ -1817,6 +1957,18 @@ pub fn copy_record_to_domain(record: crate::v25::CopyRecord) -> temper_engine_do
                 Some(converted)
             }
             None => None,
+        },
+        sent_files: field_000021,
+        handed_files: field_000022,
+        sent: {
+            let source = field_000023;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = sent_file_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
         }
     }
 }

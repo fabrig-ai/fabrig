@@ -522,6 +522,47 @@ fn history_keys_have_their_assigned_families_and_jig_fields() {
 }
 
 #[test]
+fn chat_file_keys_keep_the_task_file_and_piece_prefixes() {
+    const CHAT: u64 = 23;
+    const FILE: u64 = 7;
+    const INDEX: u32 = 2;
+    for (key, bytes, restored, census) in [
+        (
+            Key::WaitingFile { task: CHAT, number: FILE },
+            &[62, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 7][..],
+            true,
+            "temper.waiting-files",
+        ),
+        (
+            Key::WaitingPiece { task: CHAT, number: FILE, index: INDEX },
+            &[63, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 2],
+            true,
+            "temper.waiting-pieces",
+        ),
+        (
+            Key::HandedFile { task: CHAT, number: FILE },
+            &[64, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 7],
+            true,
+            "temper.handed-files",
+        ),
+        (
+            Key::HandedPiece { task: CHAT, number: FILE, index: INDEX },
+            &[132, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 2],
+            false,
+            "temper.handed-pieces",
+        ),
+    ] {
+        let encoded = keys::encode(&key, u32::MAX).expect("chat file key fits");
+        assert_eq!(encoded.as_ref(), bytes);
+        assert_eq!(keys::decode(bytes, &fixtures::LIMITS), Some(key.clone()));
+        assert!(crate::KEYSPACES.families.contains(&(*bytes.first().unwrap(), census)));
+        let tagged = jig_protocol_store::keys::application(&encoded, u32::MAX).expect("tagged");
+        assert_eq!(fixtures::within(&crate::interval(), &tagged), restored);
+        assert_eq!(temper_engine_domain::Range::Forge.contains(&temper_engine_domain::Key::Forge(key)), restored);
+    }
+}
+
+#[test]
 fn every_written_family_has_one_unique_temper_census_name() {
     for (index, &(tag, name)) in crate::KEYSPACES.families.iter().enumerate() {
         assert!(name.starts_with("temper.") && name.len() <= 48, "{name}");

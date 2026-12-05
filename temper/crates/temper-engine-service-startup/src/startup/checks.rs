@@ -245,6 +245,35 @@ pub fn limits(limits: &limits::Limits, _: &limits::GitComponent, problems: &mut 
         against(problems, b"clients.bundle_bytes", b"a nonempty bundle");
     }
 }
+/// The assignment, tell and copy view must carry the configured chat file counts.
+/// Retention must fit a whole turn, and each byte budget must fit one whole file
+/// (temper/docs/design/domain/copies/files.md, 6).
+pub(super) fn chat_files(forge: &temper_engine_domain_forge::Limits, problems: &mut Problems) {
+    for (name, count, bound) in [
+        (b"forge.chat_waiting_files".as_slice(), forge.chat_waiting_files, 16),
+        (b"forge.chat_kept_files", forge.chat_kept_files, 64),
+    ] {
+        if count > bound {
+            problems.push(own(name), What::Override(limits::Refused::Range));
+        }
+    }
+    for (name, has, other, bound) in [
+        (
+            b"forge.chat_hand_files".as_slice(),
+            forge.chat_hand_files,
+            b"forge.chat_kept_files".as_slice(),
+            forge.chat_kept_files,
+        ),
+        (b"forge.chat_hand_bytes", forge.chat_hand_bytes, b"forge.chat_kept_bytes", forge.chat_kept_bytes),
+        (b"forge.chat_file_bytes", forge.chat_file_bytes, b"forge.chat_waiting_bytes", forge.chat_waiting_bytes),
+        (b"forge.chat_file_bytes", forge.chat_file_bytes, b"forge.chat_hand_bytes", forge.chat_hand_bytes),
+        (b"forge.chat_file_bytes", forge.chat_file_bytes, b"forge.chat_kept_bytes", forge.chat_kept_bytes),
+    ] {
+        if has > bound {
+            against(problems, name, other);
+        }
+    }
+}
 /// The longest routed remote: base, two separators, owner, name and `.git`.
 #[must_use]
 pub fn longest_remote(

@@ -360,6 +360,10 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::RefusedSetting(_)
         | Stored::Flight { .. }
         | Stored::PersonLink(_)
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
+        | Stored::HandedFile(_)
+        | Stored::HandedPiece { .. }
         | Stored::Forge(_)
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)

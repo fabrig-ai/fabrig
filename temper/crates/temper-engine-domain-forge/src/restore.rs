@@ -777,6 +777,10 @@ pub(super) fn row(d: &Domain, l: &Limits, row: &Stored) -> Result<(), RestoreFit
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
+        | Stored::HandedFile(_)
+        | Stored::HandedPiece { .. }
         | Stored::ForgeNumber { .. }
         | Stored::Playground(_)
         | Stored::Client(_)

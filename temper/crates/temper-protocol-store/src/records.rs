@@ -119,6 +119,16 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::Verification(row) => w::Value::Verification(verification::encode(row)),
         d::Stored::Forge(row) => w::Value::Forge(forges::encode(row)),
         d::Stored::PersonLink(row) => w::Value::PersonLink(crate::generated::store::person_link_to_record(row)),
+        d::Stored::WaitingFile(row) => {
+            w::Value::WaitingFile(crate::generated::store::waiting_file_record_to_record(row))
+        }
+        d::Stored::WaitingPiece { piece, .. } => {
+            w::Value::WaitingPiece(crate::generated::store::chat_file_piece_to_record(piece))
+        }
+        d::Stored::HandedFile(row) => w::Value::HandedFile(crate::generated::store::handed_file_record_to_record(row)),
+        d::Stored::HandedPiece { piece, .. } => {
+            w::Value::HandedPiece(crate::generated::store::chat_file_piece_to_record(piece))
+        }
         d::Stored::ForgeNumber { last } => w::Value::ForgeNumber(w::ForgeNumber { last: *last }),
         d::Stored::Playground(row) => w::Value::Playground(forges::encode_playground(row)),
         d::Stored::Landing(row) => w::Value::Landing(Box::new(landing::encode(row))),
@@ -173,9 +183,13 @@ fn revision_files_fit(files: &skein_lib::List<w::DotTemperFile>) -> Result<(), U
     Ok(())
 }
 
-/// Decode one supported row with the checked startup bounds.
-#[expect(clippy::too_many_lines, reason = "an exhaustive dispatch translates each stored family")]
+/// Decode a self-identifying row with the checked startup bounds. File pieces need `row`.
 pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
+    decode_value(bytes, bounds, None)
+}
+
+#[expect(clippy::too_many_lines, reason = "an exhaustive dispatch translates each stored family")]
+fn decode_value(bytes: &[u8], bounds: &Bounds, key: Option<&[u8]>) -> Result<d::Stored, Undecodable> {
     let row = match w::Row::decode(bounds.limits(), &mut Reader::new(bytes)) {
         Ok(row) => row,
         Err(_) => {
@@ -240,6 +254,38 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Verification(row) => d::Stored::Verification(verification::decode(row)?),
         w::Value::Forge(row) => d::Stored::Forge(forges::decode(row)?),
         w::Value::PersonLink(row) => d::Stored::PersonLink(forges::decode_person_link(row)?),
+        w::Value::WaitingFile(row) => {
+            let row = crate::generated::store::waiting_file_record_to_domain(row);
+            check_copy_holding(row.task, row.holding.as_ref())?;
+            d::Stored::WaitingFile(row)
+        }
+        w::Value::WaitingPiece(piece) => {
+            let Some(d::Key::WaitingPiece { task, number, index }) =
+                crate::keys::decode(key.ok_or(Undecodable::Malformed)?, bounds.forge())
+            else {
+                return Err(Undecodable::Malformed);
+            };
+            d::Stored::WaitingPiece {
+                task,
+                number,
+                index,
+                piece: crate::generated::store::chat_file_piece_to_domain(piece),
+            }
+        }
+        w::Value::HandedFile(row) => d::Stored::HandedFile(crate::generated::store::handed_file_record_to_domain(row)),
+        w::Value::HandedPiece(piece) => {
+            let Some(d::Key::HandedPiece { task, number, index }) =
+                crate::keys::decode(key.ok_or(Undecodable::Malformed)?, bounds.forge())
+            else {
+                return Err(Undecodable::Malformed);
+            };
+            d::Stored::HandedPiece {
+                task,
+                number,
+                index,
+                piece: crate::generated::store::chat_file_piece_to_domain(piece),
+            }
+        }
         w::Value::ForgeNumber(row) => {
             let w::ForgeNumber { last } = row;
             d::Stored::ForgeNumber { last }
@@ -314,7 +360,7 @@ pub fn row(key: &[u8], value: &[u8], bounds: &Bounds) -> Result<d::Stored, Undec
 }
 
 pub(crate) fn raw_row(key: &[u8], value: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
-    let row = match decode(value, bounds) {
+    let row = match decode_value(value, bounds, Some(key)) {
         Ok(row) => row,
         Err(Undecodable::Setting(setting)) => {
             let encoded = crate::keys::encode(&d::Key::Setting(setting), u32::MAX).ok_or(Undecodable::Malformed)?;

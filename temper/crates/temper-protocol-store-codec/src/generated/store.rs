@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xfe, 0xb0, 0x99, 0x59, 0x57, 0x21, 0x45, 0x24, 0x18, 0x06, 0xa6, 0x2e, 0x10, 0x73, 0x39, 0x8c, 0xb3, 0x8b, 0x2c,
-    0xeb, 0xdb, 0x63, 0x4c, 0x93, 0x7b, 0xe4, 0xb0, 0xe3, 0x14, 0x8c, 0x83, 0x1f,
+    0x26, 0x6d, 0x89, 0x22, 0x14, 0x90, 0xeb, 0x9f, 0x1c, 0xc1, 0xe7, 0xd3, 0xe6, 0x3b, 0x1d, 0x71, 0x8e, 0x43, 0x33,
+    0xcb, 0x31, 0x4e, 0x06, 0xec, 0x95, 0x67, 0xf0, 0xfb, 0x3e, 0xde, 0x05, 0xf5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -44,6 +44,10 @@ pub struct Limits {
     pub copy_diagnostic_output: u32,
     pub finding_deferred_words: u32,
     pub copy_holding_line: u32,
+    pub waiting_file_record_name: u32,
+    pub handed_file_record_name: u32,
+    pub chat_file_piece_bytes: u32,
+    pub sent_file_name: u32,
     pub documents_reference: u32,
     pub offer_landing_recipe_way: u32,
     pub offer_landing_recipe_recipe: u32,
@@ -70,6 +74,7 @@ pub struct Limits {
     pub copy_record_offers: u32,
     pub copy_record_older_offers: u32,
     pub copy_record_milestones: u32,
+    pub copy_record_sent: u32,
     pub limit_hold_member: u32,
     pub landings_topic_branch: u32,
     pub release_row_comment_some: u32,
@@ -545,6 +550,10 @@ pub const CEILINGS: Limits = Limits {
     copy_diagnostic_output: 512,
     finding_deferred_words: 200,
     copy_holding_line: 256,
+    waiting_file_record_name: 128,
+    handed_file_record_name: 128,
+    chat_file_piece_bytes: 65_536,
+    sent_file_name: 128,
     documents_reference: 1_024,
     offer_landing_recipe_way: 32,
     offer_landing_recipe_recipe: 232_000,
@@ -571,6 +580,7 @@ pub const CEILINGS: Limits = Limits {
     copy_record_offers: 16,
     copy_record_older_offers: 256,
     copy_record_milestones: 16,
+    copy_record_sent: 64,
     limit_hold_member: 128,
     landings_topic_branch: 4_096,
     release_row_comment_some: 1_048_576,
@@ -1046,6 +1056,10 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_diagnostic_output",
     "finding_deferred_words",
     "copy_holding_line",
+    "waiting_file_record_name",
+    "handed_file_record_name",
+    "chat_file_piece_bytes",
+    "sent_file_name",
     "documents_reference",
     "offer_landing_recipe_way",
     "offer_landing_recipe_recipe",
@@ -1072,6 +1086,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_record_offers",
     "copy_record_older_offers",
     "copy_record_milestones",
+    "copy_record_sent",
     "limit_hold_member",
     "landings_topic_branch",
     "release_row_comment_some",
@@ -1551,6 +1566,10 @@ impl Limits {
             self.copy_diagnostic_output,
             self.finding_deferred_words,
             self.copy_holding_line,
+            self.waiting_file_record_name,
+            self.handed_file_record_name,
+            self.chat_file_piece_bytes,
+            self.sent_file_name,
             self.documents_reference,
             self.offer_landing_recipe_way,
             self.offer_landing_recipe_recipe,
@@ -1577,6 +1596,7 @@ impl Limits {
             self.copy_record_offers,
             self.copy_record_older_offers,
             self.copy_record_milestones,
+            self.copy_record_sent,
             self.limit_hold_member,
             self.landings_topic_branch,
             self.release_row_comment_some,
@@ -2057,6 +2077,10 @@ impl Limits {
             copy_diagnostic_output: self.copy_diagnostic_output.min(most),
             finding_deferred_words: self.finding_deferred_words.min(most),
             copy_holding_line: self.copy_holding_line.min(most),
+            waiting_file_record_name: self.waiting_file_record_name.min(most),
+            handed_file_record_name: self.handed_file_record_name.min(most),
+            chat_file_piece_bytes: self.chat_file_piece_bytes.min(most),
+            sent_file_name: self.sent_file_name.min(most),
             documents_reference: self.documents_reference.min(most),
             offer_landing_recipe_way: self.offer_landing_recipe_way.min(most),
             offer_landing_recipe_recipe: self.offer_landing_recipe_recipe.min(most),
@@ -2083,6 +2107,7 @@ impl Limits {
             copy_record_offers: self.copy_record_offers.min(most),
             copy_record_older_offers: self.copy_record_older_offers.min(most),
             copy_record_milestones: self.copy_record_milestones.min(most),
+            copy_record_sent: self.copy_record_sent.min(most),
             limit_hold_member: self.limit_hold_member.min(most),
             landings_topic_branch: self.landings_topic_branch.min(most),
             release_row_comment_some: self.release_row_comment_some.min(most),
@@ -2571,6 +2596,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_DIAGNOSTIC_OUTPUT,
     paths::FINDING_DEFERRED_WORDS,
     paths::COPY_HOLDING_LINE,
+    paths::WAITING_FILE_RECORD_NAME,
+    paths::HANDED_FILE_RECORD_NAME,
+    paths::CHAT_FILE_PIECE_BYTES,
+    paths::SENT_FILE_NAME,
     paths::DOCUMENTS_REFERENCE,
     paths::OFFER_LANDING_RECIPE_WAY,
     paths::OFFER_LANDING_RECIPE_RECIPE,
@@ -2597,6 +2626,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_RECORD_OFFERS,
     paths::COPY_RECORD_OLDER_OFFERS,
     paths::COPY_RECORD_MILESTONES,
+    paths::COPY_RECORD_SENT,
     paths::LIMIT_HOLD_MEMBER,
     paths::LANDINGS_TOPIC_BRANCH,
     paths::RELEASE_ROW_COMMENT,
@@ -3216,6 +3246,34 @@ pub mod paths {
     pub const COPY_HOLDING_HOLDING: Path = Path::new("CopyHolding.holding");
     pub const COPY_HOLDING_LINE: Path = Path::new("CopyHolding.line");
     pub const COPY_HOLDING_TAIL: Path = Path::new("CopyHolding (tail)");
+    pub const WAITING_FILE_RECORD_TASK: Path = Path::new("WaitingFileRecord.task");
+    pub const WAITING_FILE_RECORD_NUMBER: Path = Path::new("WaitingFileRecord.number");
+    pub const WAITING_FILE_RECORD_NAME: Path = Path::new("WaitingFileRecord.name");
+    pub const WAITING_FILE_RECORD_SIZE: Path = Path::new("WaitingFileRecord.size");
+    pub const WAITING_FILE_RECORD_SHA256: Path = Path::new("WaitingFileRecord.sha256");
+    pub const WAITING_FILE_RECORD_STARTED: Path = Path::new("WaitingFileRecord.started");
+    pub const WAITING_FILE_RECORD_RECEIVED: Path = Path::new("WaitingFileRecord.received");
+    pub const WAITING_FILE_RECORD_ADMITTED: Path = Path::new("WaitingFileRecord.admitted");
+    pub const WAITING_FILE_RECORD_HOLDING: Path = Path::new("WaitingFileRecord.holding");
+    pub const WAITING_FILE_RECORD_TAIL: Path = Path::new("WaitingFileRecord (tail)");
+    pub const HANDED_FILE_RECORD_TASK: Path = Path::new("HandedFileRecord.task");
+    pub const HANDED_FILE_RECORD_NUMBER: Path = Path::new("HandedFileRecord.number");
+    pub const HANDED_FILE_RECORD_NAME: Path = Path::new("HandedFileRecord.name");
+    pub const HANDED_FILE_RECORD_SIZE: Path = Path::new("HandedFileRecord.size");
+    pub const HANDED_FILE_RECORD_SHA256: Path = Path::new("HandedFileRecord.sha256");
+    pub const HANDED_FILE_RECORD_ATTEMPT: Path = Path::new("HandedFileRecord.attempt");
+    pub const HANDED_FILE_RECORD_AT: Path = Path::new("HandedFileRecord.at");
+    pub const HANDED_FILE_RECORD_RECEIVED: Path = Path::new("HandedFileRecord.received");
+    pub const HANDED_FILE_RECORD_TAIL: Path = Path::new("HandedFileRecord (tail)");
+    pub const CHAT_FILE_PIECE_BYTES: Path = Path::new("ChatFilePiece.bytes");
+    pub const CHAT_FILE_PIECE_TAIL: Path = Path::new("ChatFilePiece (tail)");
+    pub const SENT_FILE_NUMBER: Path = Path::new("SentFile.number");
+    pub const SENT_FILE_NAME: Path = Path::new("SentFile.name");
+    pub const SENT_FILE_SIZE: Path = Path::new("SentFile.size");
+    pub const SENT_FILE_SHA256: Path = Path::new("SentFile.sha256");
+    pub const SENT_FILE_AT: Path = Path::new("SentFile.at");
+    pub const SENT_FILE_ATTEMPT: Path = Path::new("SentFile.attempt");
+    pub const SENT_FILE_TAIL: Path = Path::new("SentFile (tail)");
     pub const DOCUMENTS_ENDING_ATTEMPT: Path = Path::new("DocumentsEnding.attempt");
     pub const DOCUMENTS_ENDING_SAVE: Path = Path::new("DocumentsEnding.save");
     pub const DOCUMENTS_ENDING_TAIL: Path = Path::new("DocumentsEnding (tail)");
@@ -3317,6 +3375,9 @@ pub mod paths {
     pub const COPY_RECORD_WORK_LINES: Path = Path::new("CopyRecord.work_lines");
     pub const COPY_RECORD_REPAIR_HOLDING: Path = Path::new("CopyRecord.repair_holding");
     pub const COPY_RECORD_TURN_FROM: Path = Path::new("CopyRecord.turn_from");
+    pub const COPY_RECORD_SENT_FILES: Path = Path::new("CopyRecord.sent_files");
+    pub const COPY_RECORD_HANDED_FILES: Path = Path::new("CopyRecord.handed_files");
+    pub const COPY_RECORD_SENT: Path = Path::new("CopyRecord.sent");
     pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
@@ -8955,6 +9016,288 @@ impl Record for CopyHolding {
     }
 }
 
+// Type: WaitingFileRecord.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaitingFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub started: u64,
+    pub received: u32,
+    pub admitted: Option<u64>,
+    pub holding: Option<CopyHolding>,
+}
+
+// Record: WaitingFileRecord.
+impl WaitingFileRecord {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, waiting_file_record_name) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Named("CopyHolding"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 10] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 144;
+}
+
+impl Record for WaitingFileRecord {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAITING_FILE_RECORD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitingFileRecord")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaitingFileRecord")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::WAITING_FILE_RECORD_TASK)?;
+        field::write(field::U64, &self.number, limits, out, paths::WAITING_FILE_RECORD_NUMBER)?;
+        field::write(field::Bytes { limit: limits.waiting_file_record_name.min(CEILINGS.waiting_file_record_name) }, &self.name, limits, out, paths::WAITING_FILE_RECORD_NAME)?;
+        field::write(field::U32, &self.size, limits, out, paths::WAITING_FILE_RECORD_SIZE)?;
+        field::write(field::Fixed::<32>, &self.sha256, limits, out, paths::WAITING_FILE_RECORD_SHA256)?;
+        field::write(field::U64, &self.started, limits, out, paths::WAITING_FILE_RECORD_STARTED)?;
+        field::write(field::U32, &self.received, limits, out, paths::WAITING_FILE_RECORD_RECEIVED)?;
+        field::write(field::Optional { item: field::U64 }, &self.admitted, limits, out, paths::WAITING_FILE_RECORD_ADMITTED)?;
+        field::write(field::Optional { item: field::Nested }, &self.holding, limits, out, paths::WAITING_FILE_RECORD_HOLDING)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::WAITING_FILE_RECORD_TASK)?,
+            number: field::read(field::U64, limits, reader, paths::WAITING_FILE_RECORD_NUMBER)?,
+            name: field::read(field::Bytes { limit: limits.waiting_file_record_name.min(CEILINGS.waiting_file_record_name) }, limits, reader, paths::WAITING_FILE_RECORD_NAME)?,
+            size: field::read(field::U32, limits, reader, paths::WAITING_FILE_RECORD_SIZE)?,
+            sha256: field::read(field::Fixed::<32>, limits, reader, paths::WAITING_FILE_RECORD_SHA256)?,
+            started: field::read(field::U64, limits, reader, paths::WAITING_FILE_RECORD_STARTED)?,
+            received: field::read(field::U32, limits, reader, paths::WAITING_FILE_RECORD_RECEIVED)?,
+            admitted: field::read(field::Optional { item: field::U64 }, limits, reader, paths::WAITING_FILE_RECORD_ADMITTED)?,
+            holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WAITING_FILE_RECORD_HOLDING)?,
+        })
+    }
+}
+
+// Type: HandedFileRecord.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HandedFileRecord {
+    pub task: u64,
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub attempt: u64,
+    pub at: u64,
+    pub received: u32,
+}
+
+// Record: HandedFileRecord.
+impl HandedFileRecord {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, handed_file_record_name) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 76;
+}
+
+impl Record for HandedFileRecord {
+    type Limits = Limits;
+    const TAIL: Path = paths::HANDED_FILE_RECORD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HandedFileRecord")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HandedFileRecord")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::HANDED_FILE_RECORD_TASK)?;
+        field::write(field::U64, &self.number, limits, out, paths::HANDED_FILE_RECORD_NUMBER)?;
+        field::write(field::Bytes { limit: limits.handed_file_record_name.min(CEILINGS.handed_file_record_name) }, &self.name, limits, out, paths::HANDED_FILE_RECORD_NAME)?;
+        field::write(field::U32, &self.size, limits, out, paths::HANDED_FILE_RECORD_SIZE)?;
+        field::write(field::Fixed::<32>, &self.sha256, limits, out, paths::HANDED_FILE_RECORD_SHA256)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::HANDED_FILE_RECORD_ATTEMPT)?;
+        field::write(field::U64, &self.at, limits, out, paths::HANDED_FILE_RECORD_AT)?;
+        field::write(field::U32, &self.received, limits, out, paths::HANDED_FILE_RECORD_RECEIVED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::HANDED_FILE_RECORD_TASK)?,
+            number: field::read(field::U64, limits, reader, paths::HANDED_FILE_RECORD_NUMBER)?,
+            name: field::read(field::Bytes { limit: limits.handed_file_record_name.min(CEILINGS.handed_file_record_name) }, limits, reader, paths::HANDED_FILE_RECORD_NAME)?,
+            size: field::read(field::U32, limits, reader, paths::HANDED_FILE_RECORD_SIZE)?,
+            sha256: field::read(field::Fixed::<32>, limits, reader, paths::HANDED_FILE_RECORD_SHA256)?,
+            attempt: field::read(field::U64, limits, reader, paths::HANDED_FILE_RECORD_ATTEMPT)?,
+            at: field::read(field::U64, limits, reader, paths::HANDED_FILE_RECORD_AT)?,
+            received: field::read(field::U32, limits, reader, paths::HANDED_FILE_RECORD_RECEIVED)?,
+        })
+    }
+}
+
+// Type: ChatFilePiece.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChatFilePiece {
+    pub bytes: Box<[u8]>,
+}
+
+// Record: ChatFilePiece.
+impl ChatFilePiece {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, chat_file_piece_bytes) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ChatFilePiece {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHAT_FILE_PIECE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChatFilePiece")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChatFilePiece")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.chat_file_piece_bytes.min(CEILINGS.chat_file_piece_bytes) }, &self.bytes, limits, out, paths::CHAT_FILE_PIECE_BYTES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bytes: field::read(field::Bytes { limit: limits.chat_file_piece_bytes.min(CEILINGS.chat_file_piece_bytes) }, limits, reader, paths::CHAT_FILE_PIECE_BYTES)?,
+        })
+    }
+}
+
+// Type: SentFile.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SentFile {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+    pub at: u64,
+    pub attempt: u64,
+}
+
+// Record: SentFile.
+impl SentFile {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, sent_file_name) },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 64;
+}
+
+impl Record for SentFile {
+    type Limits = Limits;
+    const TAIL: Path = paths::SENT_FILE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SentFile")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "SentFile")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::SENT_FILE_NUMBER)?;
+        field::write(field::Bytes { limit: limits.sent_file_name.min(CEILINGS.sent_file_name) }, &self.name, limits, out, paths::SENT_FILE_NAME)?;
+        field::write(field::U32, &self.size, limits, out, paths::SENT_FILE_SIZE)?;
+        field::write(field::Fixed::<32>, &self.sha256, limits, out, paths::SENT_FILE_SHA256)?;
+        field::write(field::U64, &self.at, limits, out, paths::SENT_FILE_AT)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::SENT_FILE_ATTEMPT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::SENT_FILE_NUMBER)?,
+            name: field::read(field::Bytes { limit: limits.sent_file_name.min(CEILINGS.sent_file_name) }, limits, reader, paths::SENT_FILE_NAME)?,
+            size: field::read(field::U32, limits, reader, paths::SENT_FILE_SIZE)?,
+            sha256: field::read(field::Fixed::<32>, limits, reader, paths::SENT_FILE_SHA256)?,
+            at: field::read(field::U64, limits, reader, paths::SENT_FILE_AT)?,
+            attempt: field::read(field::U64, limits, reader, paths::SENT_FILE_ATTEMPT)?,
+        })
+    }
+}
+
 // Type: DocumentsEnding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DocumentsEnding {
@@ -9842,6 +10185,9 @@ pub struct CopyRecord {
     pub work_lines: u64,
     pub repair_holding: Option<CopyHolding>,
     pub turn_from: Option<[u8; 32]>,
+    pub sent_files: u64,
+    pub handed_files: u64,
+    pub sent: List<SentFile>,
 }
 
 // Record: CopyRecord.
@@ -9880,11 +10226,15 @@ impl CopyRecord {
         skein_codec::bounds::Node::Option { item: 29 },
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 31 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 28, 30, 32] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("SentFile"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_sent), item: 35, size: size_of::<SentFile>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 28, 30, 32, 33, 34, 36] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 774;
+    pub const ENCODED_AT_ZERO: u64 = 794;
 }
 
 impl Record for CopyRecord {
@@ -9930,6 +10280,9 @@ impl Record for CopyRecord {
         field::write(field::U64, &self.work_lines, limits, out, paths::COPY_RECORD_WORK_LINES)?;
         field::write(field::Optional { item: field::Nested }, &self.repair_holding, limits, out, paths::COPY_RECORD_REPAIR_HOLDING)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.turn_from, limits, out, paths::COPY_RECORD_TURN_FROM)?;
+        field::write(field::U64, &self.sent_files, limits, out, paths::COPY_RECORD_SENT_FILES)?;
+        field::write(field::U64, &self.handed_files, limits, out, paths::COPY_RECORD_HANDED_FILES)?;
+        field::write(field::Sequence { limit: limits.copy_record_sent.min(CEILINGS.copy_record_sent), minimum: 64, item: field::Nested }, &self.sent, limits, out, paths::COPY_RECORD_SENT)?;
         Ok(())
     }
 
@@ -9956,6 +10309,9 @@ impl Record for CopyRecord {
             work_lines: field::read(field::U64, limits, reader, paths::COPY_RECORD_WORK_LINES)?,
             repair_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_RECORD_REPAIR_HOLDING)?,
             turn_from: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_RECORD_TURN_FROM)?,
+            sent_files: field::read(field::U64, limits, reader, paths::COPY_RECORD_SENT_FILES)?,
+            handed_files: field::read(field::U64, limits, reader, paths::COPY_RECORD_HANDED_FILES)?,
+            sent: field::read(field::Sequence { limit: limits.copy_record_sent.min(CEILINGS.copy_record_sent), minimum: 64, item: field::Nested }, limits, reader, paths::COPY_RECORD_SENT)?,
         })
     }
 }
@@ -51723,6 +52079,10 @@ pub enum Value {
     Escalation(Escalation),
     RepositoryRevision(RepositoryRevision),
     PersonLink(PersonLink),
+    WaitingFile(WaitingFileRecord),
+    WaitingPiece(ChatFilePiece),
+    HandedFile(HandedFileRecord),
+    HandedPiece(ChatFilePiece),
 }
 
 // Record: Value.
@@ -51796,7 +52156,11 @@ impl Value {
         skein_codec::bounds::Node::Named("Escalation"),
         skein_codec::bounds::Node::Named("RepositoryRevision"),
         skein_codec::bounds::Node::Named("PersonLink"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67] },
+        skein_codec::bounds::Node::Named("WaitingFileRecord"),
+        skein_codec::bounds::Node::Named("ChatFilePiece"),
+        skein_codec::bounds::Node::Named("HandedFileRecord"),
+        skein_codec::bounds::Node::Named("ChatFilePiece"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -51887,6 +52251,10 @@ impl Record for Value {
             Self::Escalation(value) => { field::put(out, &[58], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::RepositoryRevision(value) => { field::put(out, &[59], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::PersonLink(value) => { field::put(out, &[60], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::WaitingFile(value) => { field::put(out, &[61], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::WaitingPiece(value) => { field::put(out, &[62], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::HandedFile(value) => { field::put(out, &[63], paths::VALUE_TAG)?; value.write(limits, out) },
+            Self::HandedPiece(value) => { field::put(out, &[64], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -51954,7 +52322,11 @@ impl Record for Value {
             58 => Ok(Self::Escalation(Escalation::read(limits, reader)?)),
             59 => Ok(Self::RepositoryRevision(RepositoryRevision::read(limits, reader)?)),
             60 => Ok(Self::PersonLink(PersonLink::read(limits, reader)?)),
-            61..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            61 => Ok(Self::WaitingFile(WaitingFileRecord::read(limits, reader)?)),
+            62 => Ok(Self::WaitingPiece(ChatFilePiece::read(limits, reader)?)),
+            63 => Ok(Self::HandedFile(HandedFileRecord::read(limits, reader)?)),
+            64 => Ok(Self::HandedPiece(ChatFilePiece::read(limits, reader)?)),
+            65..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -52084,6 +52456,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeWay", nodes: ChangeWay::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterValue", nodes: CharterValue::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterWords", nodes: CharterWords::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChatFilePiece", nodes: ChatFilePiece::SHAPE },
     skein_codec::bounds::Declaration { name: "Check", nodes: Check::SHAPE },
     skein_codec::bounds::Declaration { name: "ChecksAnswer", nodes: ChecksAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "ChecksRevision", nodes: ChecksRevision::SHAPE },
@@ -52292,6 +52665,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "GoalFrom", nodes: GoalFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "GoalView", nodes: GoalView::SHAPE },
     skein_codec::bounds::Declaration { name: "HandedDocuments", nodes: HandedDocuments::SHAPE },
+    skein_codec::bounds::Declaration { name: "HandedFileRecord", nodes: HandedFileRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "HeadBeside", nodes: HeadBeside::SHAPE },
     skein_codec::bounds::Declaration { name: "Held", nodes: Held::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryAfter", nodes: HistoryAfter::SHAPE },
@@ -52618,6 +52992,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RunnerHold", nodes: RunnerHold::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
     skein_codec::bounds::Declaration { name: "Segments", nodes: Segments::SHAPE },
+    skein_codec::bounds::Declaration { name: "SentFile", nodes: SentFile::SHAPE },
     skein_codec::bounds::Declaration { name: "SetReviewers", nodes: SetReviewers::SHAPE },
     skein_codec::bounds::Declaration { name: "SetStatus", nodes: SetStatus::SHAPE },
     skein_codec::bounds::Declaration { name: "SettingEdit", nodes: SettingEdit::SHAPE },
@@ -52701,6 +53076,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Verification", nodes: Verification::SHAPE },
     skein_codec::bounds::Declaration { name: "Waiting", nodes: Waiting::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitingCopy", nodes: WaitingCopy::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaitingFileRecord", nodes: WaitingFileRecord::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitingProducer", nodes: WaitingProducer::SHAPE },
     skein_codec::bounds::Declaration { name: "Watch", nodes: Watch::SHAPE },
     skein_codec::bounds::Declaration { name: "Way", nodes: Way::SHAPE },
@@ -52775,6 +53151,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_diagnostic_output,
     CEILINGS.finding_deferred_words,
     CEILINGS.copy_holding_line,
+    CEILINGS.waiting_file_record_name,
+    CEILINGS.handed_file_record_name,
+    CEILINGS.chat_file_piece_bytes,
+    CEILINGS.sent_file_name,
     CEILINGS.documents_reference,
     CEILINGS.offer_landing_recipe_way,
     CEILINGS.offer_landing_recipe_recipe,
@@ -52801,6 +53181,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_record_offers,
     CEILINGS.copy_record_older_offers,
     CEILINGS.copy_record_milestones,
+    CEILINGS.copy_record_sent,
     CEILINGS.limit_hold_member,
     CEILINGS.landings_topic_branch,
     CEILINGS.release_row_comment_some,

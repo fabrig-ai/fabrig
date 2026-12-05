@@ -182,6 +182,14 @@ pub(super) fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), 
             }
             limits.forge.history_events = value;
         }
+        b"forge.chat_file_bytes" => limits.forge.chat_file_bytes = positive(value)?,
+        b"forge.chat_waiting_files" => limits.forge.chat_waiting_files = positive(value)?,
+        b"forge.chat_waiting_bytes" => limits.forge.chat_waiting_bytes = positive(value)?,
+        b"forge.chat_incoming_seconds" => limits.forge.chat_incoming_seconds = positive(value)?,
+        b"forge.chat_hand_files" => limits.forge.chat_hand_files = positive(value)?,
+        b"forge.chat_hand_bytes" => limits.forge.chat_hand_bytes = positive(value)?,
+        b"forge.chat_kept_files" => limits.forge.chat_kept_files = positive(value)?,
+        b"forge.chat_kept_bytes" => limits.forge.chat_kept_bytes = positive(value)?,
         b"forge.findings_per_project" => {
             limits.forge.findings_per_project = u32::try_from(value).or(Err(Refused::Range))?;
         }
@@ -397,7 +405,7 @@ pub struct Name {
 }
 
 /// Every name the service override parser takes, including delegated setup host names.
-pub static NAMES: [Name; 204] = [
+pub static NAMES: [Name; 212] = [
     Name {
         name: "live_goals",
         unit: Unit::Count,
@@ -901,6 +909,62 @@ pub static NAMES: [Name; 204] = [
         applies: Applies::NextStart,
         line: "Events retained per project, at least 1; oldest last-event changes swept whole past it.",
         value: |limits| limits.forge.history_events,
+    },
+    Name {
+        name: "forge.chat_file_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds a single file sent to or handed by a chat.",
+        value: |limits| u64::from(limits.forge.chat_file_bytes),
+    },
+    Name {
+        name: "forge.chat_waiting_files",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Bounds a chat's incoming and waiting sent files, at most 16.",
+        value: |limits| u64::from(limits.forge.chat_waiting_files),
+    },
+    Name {
+        name: "forge.chat_waiting_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the total bytes in a chat's incoming and waiting sent files.",
+        value: |limits| u64::from(limits.forge.chat_waiting_bytes),
+    },
+    Name {
+        name: "forge.chat_incoming_seconds",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Seconds a sent file has to arrive whole.",
+        value: |limits| u64::from(limits.forge.chat_incoming_seconds),
+    },
+    Name {
+        name: "forge.chat_hand_files",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Bounds the files a chat can hand in one turn.",
+        value: |limits| u64::from(limits.forge.chat_hand_files),
+    },
+    Name {
+        name: "forge.chat_hand_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the bytes a chat can hand in one turn.",
+        value: |limits| u64::from(limits.forge.chat_hand_bytes),
+    },
+    Name {
+        name: "forge.chat_kept_files",
+        unit: Unit::Count,
+        applies: Applies::NextStart,
+        line: "Bounds a chat's kept handed files, at most 64.",
+        value: |limits| u64::from(limits.forge.chat_kept_files),
+    },
+    Name {
+        name: "forge.chat_kept_bytes",
+        unit: Unit::Bytes,
+        applies: Applies::NextStart,
+        line: "Bounds the total bytes in a chat's kept handed files.",
+        value: |limits| u64::from(limits.forge.chat_kept_bytes),
     },
     Name {
         name: "forge.findings_per_project",

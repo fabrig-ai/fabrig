@@ -12162,6 +12162,11 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
+        // File rows are only store forms until the forge can write and restore them.
+        | Stored::WaitingFile(_)
+        | Stored::WaitingPiece { .. }
+        | Stored::HandedFile(_)
+        | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.
         | Stored::LandedDraft(_) => {}

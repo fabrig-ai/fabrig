@@ -1039,6 +1039,14 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::Writer(row) => top::Key::Writer(row.forge),
         top::Stored::Forge(row) => top::Key::Forge(row.number),
         top::Stored::PersonLink(row) => top::Key::PersonLink { forge: row.forge, person: row.person },
+        top::Stored::WaitingFile(row) => top::Key::WaitingFile { task: row.task, number: row.number },
+        top::Stored::WaitingPiece { task, number, index, .. } => {
+            top::Key::WaitingPiece { task: *task, number: *number, index: *index }
+        }
+        top::Stored::HandedFile(row) => top::Key::HandedFile { task: row.task, number: row.number },
+        top::Stored::HandedPiece { task, number, index, .. } => {
+            top::Key::HandedPiece { task: *task, number: *number, index: *index }
+        }
         top::Stored::ForgeNumber { .. } => top::Key::ForgeNumber,
         top::Stored::Red(row) => top::Key::Red { goal: row.goal, key: row.key.clone() },
         top::Stored::RedNumber { .. } => top::Key::RedNumber,

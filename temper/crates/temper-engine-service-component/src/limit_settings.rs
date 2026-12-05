@@ -672,6 +672,10 @@ fn opening_value(
         | forge::Stored::Landing(_)
         | forge::Stored::Receipt { .. }
         | forge::Stored::PersonLink(_)
+        | forge::Stored::WaitingFile(_)
+        | forge::Stored::WaitingPiece { .. }
+        | forge::Stored::HandedFile(_)
+        | forge::Stored::HandedPiece { .. }
         | forge::Stored::Forge(_)
         | forge::Stored::ForgeNumber { .. }
         | forge::Stored::Playground(_)

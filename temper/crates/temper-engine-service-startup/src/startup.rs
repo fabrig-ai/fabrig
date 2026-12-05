@@ -208,6 +208,7 @@ pub fn engine_limits(
     let mut problems = Problems::empty();
     checks::call_answer(Path::root().member(b"engine"), jig.core.call_answer_bytes, &mut problems);
     checks::engine_envelope(&root, &mut problems);
+    checks::chat_files(&root.forge, &mut problems);
     if !problems.is_empty() {
         return Err(problems);
     }

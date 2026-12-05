@@ -237,6 +237,10 @@ impl Reconciliation {
             | Stored::HistoryChange(_)
             | Stored::HistoryLanding(_)
             | Stored::HistoryLast(_)
+            | Stored::WaitingFile(_)
+            | Stored::WaitingPiece { .. }
+            | Stored::HandedFile(_)
+            | Stored::HandedPiece { .. }
             | Stored::PersonLink(_)
             | Stored::Forge(_)
             | Stored::ForgeNumber { .. }

@@ -73,6 +73,109 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     assert_eq!(records::row(&wrong, &value, &bounds), Err(crate::Undecodable::Malformed));
 }
 
+const CHAT: u64 = 70;
+const FILE: u64 = 11;
+const ATTEMPT: u64 = 7;
+// The store's name, piece and sent-history ceilings (temper/docs/design/domain/copies/files.md, 2, 3.5 and 6).
+const FILE_NAME_BYTES: usize = 128;
+const PIECE_BYTES: usize = 65_536;
+const SENT_HISTORY: u32 = 64;
+
+fn copy_with_sent_history() -> forge::CopyRecord {
+    let mut copy = forge::CopyRecord::new(CHAT, forge::tag(fixtures::REPO.forge, fixtures::REPO.repository), [1; 32]);
+    copy.turn_from = Some([2; 32]);
+    copy.sent_files = u64::from(SENT_HISTORY) + 1;
+    copy.handed_files = FILE;
+    let mut sent = skein_lib::List::with_capacity(SENT_HISTORY);
+    for number in 1..=SENT_HISTORY {
+        sent.push(forge::SentFile {
+            number: u64::from(number),
+            name: Box::new([b'f'; FILE_NAME_BYTES]),
+            size: 2,
+            sha256: [3; 32],
+            at: 41,
+            attempt: ATTEMPT,
+        })
+        .expect("room for sent history");
+    }
+    copy.sent = sent.into_boxed();
+    copy
+}
+
+#[test]
+fn a_copy_round_trips_at_the_sent_history_ceiling() {
+    new_family_round_trip(&forge::Stored::Copy(Box::new(copy_with_sent_history())));
+}
+
+#[test]
+fn the_previous_copy_layout_defaults_the_file_counts_and_history() {
+    let mut copy = copy_with_sent_history();
+    let stored = forge::Stored::Copy(Box::new(copy.clone()));
+    let previous =
+        fixtures::layouts::BINARY.replace(" sent_files: u64 = 0 handed_files: u64 = 0 sent: list 64 SentFile = []", "");
+    let mut before = super::dev_layouts::Dev::with_layout(&previous);
+    let row = before.row(&stored, "copy");
+    copy.sent_files = 0;
+    copy.handed_files = 0;
+    copy.sent = Box::default();
+    assert_eq!(before.read(&row, "copy"), forge::Stored::Copy(Box::new(copy)));
+}
+
+#[test]
+fn chat_file_metadata_round_trips_at_the_name_ceiling() {
+    const SIZE: u32 = 1_048_576; // The stock file bound (temper/docs/design/domain/copies/files.md, 6).
+    for row in [
+        forge::Stored::WaitingFile(forge::WaitingFileRecord {
+            task: CHAT,
+            number: FILE,
+            name: Box::new([b'w'; FILE_NAME_BYTES]),
+            size: SIZE,
+            sha256: [1; 32],
+            started: 100,
+            received: SIZE,
+            admitted: Some(200),
+            holding: Some(forge::CopyHolding {
+                holding: forge::FindingHolding::started(1, CHAT, Wall::from_nanos(200)),
+                line: b"Your person sent a file.".as_slice().into(),
+            }),
+        }),
+        forge::Stored::HandedFile(forge::HandedFileRecord {
+            task: CHAT,
+            number: FILE,
+            name: Box::new([b'h'; FILE_NAME_BYTES]),
+            size: SIZE,
+            sha256: [2; 32],
+            attempt: ATTEMPT,
+            at: 200,
+            received: SIZE,
+        }),
+    ] {
+        new_family_round_trip(&row);
+    }
+}
+
+#[test]
+fn chat_file_pieces_round_trip_at_the_piece_ceiling() {
+    let mut handed = skein_lib::bytes::zeroed(PIECE_BYTES);
+    handed.fill(0xff);
+    for row in [
+        forge::Stored::WaitingPiece {
+            task: CHAT,
+            number: FILE,
+            index: 0,
+            piece: forge::ChatFilePiece { bytes: skein_lib::bytes::zeroed(PIECE_BYTES) },
+        },
+        forge::Stored::HandedPiece {
+            task: CHAT,
+            number: FILE,
+            index: 1,
+            piece: forge::ChatFilePiece { bytes: handed },
+        },
+    ] {
+        new_family_round_trip(&row);
+    }
+}
+
 #[test]
 fn a_limit_hold_keeps_its_task_revision_figures_time_and_entrance() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
@@ -2784,13 +2887,13 @@ fn new_family_round_trip(row: &forge::Stored) {
     assert_eq!(records::row(&key, &bytes, &bounds), Ok(row.clone()));
     assert_eq!(records::row(&[0], &bytes, &bounds), Err(crate::Undecodable::Malformed));
     assert_eq!(
-        records::decode(&bytes[..bytes.len().checked_sub(1).expect("versioned row is nonempty")], &bounds),
+        records::row(&key, &bytes[..bytes.len().checked_sub(1).expect("versioned row is nonempty")], &bounds),
         Err(crate::Undecodable::Malformed)
     );
     let mut trailing = skein_lib::Writer::new(bytes.len().checked_add(1).expect("small row"));
     trailing.put(&bytes).expect("row room");
     trailing.put(&[0]).expect("trailing byte room");
-    assert_eq!(records::decode(&trailing.finish(), &bounds), Err(crate::Undecodable::Malformed));
+    assert_eq!(records::row(&key, &trailing.finish(), &bounds), Err(crate::Undecodable::Malformed));
 }
 
 #[test]

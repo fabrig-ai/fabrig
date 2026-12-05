@@ -179,6 +179,10 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::Landing(_)
             | d::Stored::Receipt { .. }
             | d::Stored::PersonLink(_)
+            | d::Stored::WaitingFile(_)
+            | d::Stored::WaitingPiece { .. }
+            | d::Stored::HandedFile(_)
+            | d::Stored::HandedPiece { .. }
             | d::Stored::Forge(_)
             | d::Stored::ForgeNumber { .. }
             | d::Stored::Playground(_)

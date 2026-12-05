@@ -2670,6 +2670,20 @@ pub enum Stored {
     /// A task held on a configured limit (protocol/configuration/limit-settings.md, 6).
     LimitHold(LimitHold),
     Copy(Box<crate::CopyRecord>),
+    WaitingFile(crate::WaitingFileRecord),
+    WaitingPiece {
+        task: u64,
+        number: u64,
+        index: u32,
+        piece: crate::ChatFilePiece,
+    },
+    HandedFile(crate::HandedFileRecord),
+    HandedPiece {
+        task: u64,
+        number: u64,
+        index: u32,
+        piece: crate::ChatFilePiece,
+    },
     /// One held resource.
     Hold(Hold),
     /// A live task's resources, or a kept task's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).
@@ -2881,11 +2895,15 @@ pub enum Key {
     Escalation { task: u64 },
     RepositoryRevision { forge: u16, repository: u32 },
     PersonLink { forge: u16, person: u64 },
+    WaitingFile { task: u64, number: u64 },
+    WaitingPiece { task: u64, number: u64, index: u32 },
+    HandedFile { task: u64, number: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
     HistoryLanding { project: u32, landing: u64, number: u64 },
     HistoryLast { project: u32, number: u64, change: u64 },
+    HandedPiece { task: u64, number: u64, index: u32 },
 }
 pub use jig_domain_contract::lifecycle::RestartStage;
 /// Volatile connection information, rebuilt from routing at every start (domain/forge/adoption-connection.md, 1).
