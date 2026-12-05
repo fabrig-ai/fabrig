@@ -80,6 +80,11 @@ for any presentation of a chat or of any agent task's activity.
   and admit the extra block from spare display room. Taking it away does
   not alter the other blocks, their call pairing, or the turn's cut flag.
   An unreadable envelope or summary gives no display text, not a bad turn.
+  The engine fits the ordinary archive and page at the existing carrier
+  and reply bounds before keeping any extra encoded summary bytes. It
+  keeps the same ordered rows and cursor when those lists are cleared.
+  The client fits the ordinary turn before the optional display block;
+  the opaque block's ordinary size does not count the display list.
 - **What the conversation last ran on.** `Thread.latest_llm` is the `llm`
   of the newest decoded turn that names a model, taken when the window
   reaches the end where live rows are added; reading older pages leaves it
