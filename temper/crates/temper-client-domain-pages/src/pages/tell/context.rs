@@ -10,7 +10,10 @@ use skein_lib::Time;
 
 #[expect(clippy::match_like_matches_macro, reason = "the strict subset names the address variants without matches!")]
 pub(in crate::pages) fn showing(address: &Address) -> bool {
-    if let Address::Tell { .. } | Address::Inbox { filter: crate::address::Filter { project: Some(_), .. } } = address {
+    if let Address::Tell { .. }
+    | Address::Inbox { filter: crate::address::Filter { project: Some(_), .. } }
+    | Address::InboxDetail { filter: crate::address::Filter { project: Some(_), .. }, .. } = address
+    {
         true
     } else {
         false
@@ -23,7 +26,7 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         super::super::address_project(&pages.address)
     };
     let title = match &pages.address {
-        Address::Inbox { .. } | Address::Tell { .. } | Address::Ask { .. } => return,
+        Address::Inbox { .. } | Address::InboxDetail { .. } | Address::Tell { .. } | Address::Ask { .. } => return,
         Address::Task { .. } => match task_document(pages, client) {
             Some(task) => {
                 project = project.or(Some(task.project));

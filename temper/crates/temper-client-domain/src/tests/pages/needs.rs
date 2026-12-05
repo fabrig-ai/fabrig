@@ -1,6 +1,7 @@
 //! What the client keeps (temper/docs/design/client/pages/README.md).
 use crate::{
     Address, ChatsFilter,
+    address::{Filter as InboxFilter, InboxDetail, Kind as InboxKind, NeedKey, TaskNeed},
     pages::{
         self, Pages, Request,
         needs::{self, Act, Label, Toasted},
@@ -2039,4 +2040,227 @@ fn needs_interleave_approvals_with_inbox_cards_oldest_first_and_later_last() {
         cards.push(need.object()).unwrap();
     }
     assert_eq!(cards.as_slice(), expected);
+}
+
+fn addressed(filter: InboxFilter, key: NeedKey) -> Address {
+    Address::InboxDetail { filter, detail: InboxDetail::Need(key) }
+}
+fn question_key(object: ObjectKey) -> NeedKey {
+    let ObjectKey::Question { task, message } = object else { panic!("expected a question") };
+    NeedKey::Task { task, at: Some(TaskNeed::Question(message)) }
+}
+fn addressed_key(root: &crate::Domain) -> Option<NeedKey> {
+    root.pages().needs().open_all(root.pages().inbox().unwrap(), root.forge().approvals())?.key()
+}
+fn navigation(out: &Queue<crate::Request>) -> Box<[(Address, bool)]> {
+    let mut shows = List::with_capacity(out.len());
+    for request in out {
+        if let crate::Request::Show { address, replace } = request {
+            shows.push((address.clone(), *replace)).unwrap();
+        }
+    }
+    shows.into_boxed()
+}
+fn addressing_rows(objects: &[ObjectKey]) -> List<c::InboxEntry> {
+    let mut rows = List::with_capacity(u32::try_from(objects.len()).unwrap());
+    for (index, object) in objects.iter().enumerate() {
+        let at = u64::try_from(index).unwrap().checked_add(1).unwrap();
+        rows.push(crate::tests::documents::entry(*object, fixtures::PROJECT, at, Wall::from_nanos(at), None)).unwrap();
+    }
+    rows
+}
+
+#[test]
+fn a_direct_question_address_matches_its_number_and_never_falls_through() {
+    let detail = addressed(InboxFilter::ALL, question_key(SECOND));
+    let mut root = crate::unlinked(&fixtures::limits(), fixtures::SEED);
+    let me = fixtures::start(&mut root, List::with_capacity(0));
+    // Open the URL before the session's first frame and inbox delivery.
+    let boot = root_went(&mut root, detail.clone());
+    let frame = super::welcome::deliver(&mut root, me, c::Delivery::Me(Box::new(fixtures::chats::me())));
+    let watches = opens(&boot);
+    let after_frame = opens(&frame);
+    let watch = *watches.get(0).or(after_frame.get(0)).expect("the detail reads the inbox");
+    assert_eq!(root.pages().address(), &detail);
+    assert_eq!(navigation(&boot).as_ref(), &[]);
+    assert_eq!(navigation(&frame).as_ref(), &[]);
+    assert!(addressed_key(&root).is_none());
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    assert_eq!(addressed_key(&root), Some(question_key(SECOND)));
+    let gone = fixtures::inbox_entries(&mut root, watch, addressing_rows(&[FIRST]));
+    assert!(addressed_key(&root).is_none());
+    assert_eq!(navigation(&gone).as_ref(), &[(inbox_address(), true)]);
+}
+
+fn deliver_needs_page(root: &mut crate::Domain, result: c::ReadResult) -> Queue<crate::Request> {
+    let handle = root.pages().inbox().unwrap().queries[0];
+    let mut out = Queue::uncapped();
+    crate::route::told(
+        root,
+        &fixtures::env(&fixtures::limits()),
+        Told::Page { handle, page: jig_client::Readout::Jig(result) },
+        &mut out,
+    );
+    out
+}
+fn needs_page(objects: &[ObjectKey], cut: bool, after: Option<c::Cursor>) -> c::ReadResult {
+    c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
+        rows: addressing_rows(objects),
+        cut,
+        after,
+        before: None,
+        selection: None,
+    })))
+}
+
+#[test]
+fn a_cut_partial_or_refused_needs_read_does_not_resolve_absence_or_uniqueness() {
+    let filter = InboxFilter { project: Some(fixtures::PROJECT), kind: Some(InboxKind::Question), ..InboxFilter::ALL };
+    let filtered_list = Address::Inbox { filter };
+    let cursor = c::Cursor::new(Box::from([17]), 1).unwrap();
+    for key in [NeedKey::Task { task: f::TASK, at: None }, question_key(SECOND)] {
+        let (mut root, watch) = fixtures::inbox_home(filter);
+        root_went(&mut root, addressed(filter, key));
+        fixtures::inbox_entries(&mut root, watch, addressing_rows(&[FIRST]));
+        let incomplete = [
+            needs_page(&[FIRST], false, Some(cursor.clone())),
+            c::ReadResult::None(c::ReadNone::Refused),
+            needs_page(&[FIRST], true, None),
+        ];
+        for (index, page) in incomplete.into_iter().enumerate() {
+            if index == 2 {
+                fixtures::inbox_entries(&mut root, watch, addressing_rows(&[FIRST]));
+            }
+            let out = deliver_needs_page(&mut root, page);
+            assert_eq!(navigation(&out).as_ref(), &[], "{key:?} cannot be declared missing on an incomplete read");
+            assert!(addressed_key(&root).is_none(), "{key:?} cannot select the only retained row");
+        }
+        fixtures::inbox_entries(&mut root, watch, addressing_rows(&[FIRST]));
+        let out = deliver_needs_page(&mut root, needs_page(&[FIRST], false, None));
+        if key == question_key(SECOND) {
+            assert_eq!(navigation(&out).as_ref(), &[(filtered_list.clone(), true)]);
+        } else {
+            assert_eq!(addressed_key(&root), Some(question_key(FIRST)));
+            assert_eq!(navigation(&out).as_ref(), &[]);
+            fixtures::inbox_entries(&mut root, watch, addressing_rows(&[FIRST, SECOND]));
+            let out = deliver_needs_page(&mut root, needs_page(&[FIRST, SECOND], false, None));
+            assert_eq!(
+                navigation(&out).as_ref(),
+                &[(filtered_list.clone(), true)],
+                "the bare address is now ambiguous"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_addressed_unread_row_takes_the_last_card_slot() {
+    let (mut root, watch) = fixtures::inbox_home(InboxFilter::ALL);
+    let window = root.pages().inbox().unwrap().window;
+    let target = object(window);
+    let mut objects = List::with_capacity(window.checked_add(1).unwrap());
+    for number in 0..=window {
+        objects.push(object(number)).unwrap();
+    }
+    let key = question_key(target);
+    root_went(&mut root, addressed(InboxFilter::ALL, key));
+    fixtures::inbox_entries(&mut root, watch, addressing_rows(objects.as_slice()));
+    let inbox = root.pages().inbox().unwrap();
+    assert_eq!(inbox.cards.len(), window);
+    let mut selected = None;
+    for card in &inbox.cards {
+        assert_ne!(card.object, object(window.checked_sub(1).unwrap()));
+        if card.object == target {
+            selected = Some(card.handle);
+        }
+    }
+    let handle = selected.expect("bounded open read");
+    let shown = root.pages().needs().open_all(inbox, root.forge().approvals()).unwrap();
+    let pages::findings::Need::Row(_) = shown else { panic!("expected unread row") };
+    assert_eq!(shown.key(), Some(key));
+    refresh_page(&mut root, handle, f::question());
+    let inbox = root.pages().inbox().unwrap();
+    assert_eq!(addressed_key(&root), Some(key));
+    let shown = root.pages().needs().open_all(inbox, root.forge().approvals()).unwrap();
+    let pages::findings::Need::Existing(needs::Need::Card(_)) = shown else { panic!("expected read card") };
+    fixtures::inbox_entries(&mut root, watch, addressing_rows(objects.as_slice()));
+    let inbox = root.pages().inbox().unwrap();
+    let shown = root.pages().needs().open_all(inbox, root.forge().approvals()).unwrap();
+    let pages::findings::Need::Existing(needs::Need::Card(_)) = shown else {
+        panic!("the refresh must keep the read card")
+    };
+}
+
+#[test]
+fn stepping_replaces_the_detail_at_the_same_filter_and_keeps_list_reads() {
+    let (mut root, watch) = fixtures::inbox_home(InboxFilter::ALL);
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    let entries = root.pages().inbox().unwrap().entries;
+    let first = addressed(InboxFilter::ALL, question_key(FIRST));
+    let second = addressed(InboxFilter::ALL, question_key(SECOND));
+    assert_eq!(
+        navigation(&root_page_act(&mut root, pages::Act::Go { address: first.clone() })).as_ref(),
+        &[(first.clone(), false)]
+    );
+    assert_eq!(opens(&root_went(&mut root, first)).as_slice(), &[]);
+    let next = root_page_act(&mut root, pages::Act::StepNeed { key: question_key(SECOND) });
+    assert_eq!(navigation(&next).as_ref(), &[(second.clone(), true)]);
+    assert_eq!(opens(&root_went(&mut root, second)).as_slice(), &[]);
+    assert_eq!(addressed_key(&root), Some(question_key(SECOND)));
+    let at_end = root_page_act(&mut root, pages::Act::StepNeed { key: question_key(THIRD) });
+    assert_eq!(navigation(&at_end).as_ref(), &[]);
+    let back = root_event(&mut root, crate::Event::Returned { place: crate::Place::Address(inbox_address()) });
+    assert_eq!(opens(&back).as_slice(), &[]);
+    assert_eq!(root.pages().inbox().unwrap().entries, entries);
+    assert!(addressed_key(&root).is_none());
+}
+
+#[test]
+fn holding_an_addressed_answer_replaces_with_its_successor_or_the_list_and_undo_stays_there() {
+    let (mut root, watch) = fixtures::inbox_home(InboxFilter::ALL);
+    deliver_questions(&mut root, watch, &QUESTIONS);
+    root_went(&mut root, addressed(InboxFilter::ALL, question_key(FIRST)));
+    for (object, address) in [(FIRST, addressed(InboxFilter::ALL, question_key(SECOND))), (SECOND, inbox_address())] {
+        let out = root_page_act(&mut root, pages::Act::Needs(Act::Choose { object, words: Box::from(CHOICE) }));
+        assert_eq!(navigation(&out).as_ref(), &[(address.clone(), true)]);
+        assert!(root.pages().needs().held(needs::Subject::Object(object)));
+        root_went(&mut root, address.clone());
+        let undo = root_page_act(&mut root, pages::Act::Needs(Act::Undo { subject: needs::Subject::Object(object) }));
+        assert_eq!(navigation(&undo).as_ref(), &[]);
+        assert_eq!(root.pages().address(), &address);
+        assert_eq!(root_fire(&mut root, HOLD_DUE).len(), 0);
+    }
+    assert!(addressed_key(&root).is_none());
+}
+
+#[test]
+fn an_immediate_act_waits_for_the_delivery_that_removes_its_need() {
+    let (mut root, watch) = fixtures::inbox_home(InboxFilter::ALL);
+    let object = ObjectKey::Proposal(f::PROPOSAL);
+    let key = if let c::Proposer::Task(task) = f::PROPOSAL.proposer {
+        NeedKey::Task { task, at: Some(TaskNeed::Proposal(f::PROPOSAL.number)) }
+    } else {
+        panic!("expected a task proposal")
+    };
+    fixtures::inbox_entries(&mut root, watch, addressing_rows(&[object]));
+    let handle = root.pages().inbox().unwrap().cards.get(0).unwrap().handle;
+    refresh_page(&mut root, handle, f::proposal(c::ActKind::Withdraw, c::Admission::Allowed));
+    let detail = addressed(InboxFilter::ALL, key);
+    root_went(&mut root, detail.clone());
+    root_page_act(&mut root, f::decide(object, c::ActKind::Withdraw));
+    let out = root_page_act(&mut root, pages::Act::Confirm);
+    let mut sends = 0_u32;
+    for request in &out {
+        if let crate::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { .. } },
+        } = request
+        {
+            sends = sends.checked_add(1).unwrap();
+        }
+    }
+    assert_eq!(sends, 1);
+    assert_eq!(navigation(&out).as_ref(), &[]);
+    assert_eq!(root.pages().address(), &detail);
+    let after = fixtures::inbox_entries(&mut root, watch, addressing_rows(&[]));
+    assert_eq!(navigation(&after).as_ref(), &[(inbox_address(), true)]);
 }

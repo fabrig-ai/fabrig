@@ -98,7 +98,7 @@ pub fn needs_facts(root: &dyn Root, wall: Wall) -> NeedsFacts {
         ),
         None => (false, 0),
     };
-    let project = if let crate::Address::Inbox { filter } = root.pages().address() { filter.project } else { None };
+    let project = if let Some(filter) = root.pages().address().inbox_filter() { filter.project } else { None };
     let findings =
         if let Some(project) = project { root.pages().needs().findings().document(project).is_some() } else { false };
     NeedsFacts {

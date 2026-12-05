@@ -207,7 +207,7 @@ fn controls_at(
 }
 
 fn answering_reply(root: &Domain, card: &Card, answering: bool) -> bool {
-    if answering && let temper_client_domain::Address::Inbox { .. } = root.pages().address() {
+    if answering && root.pages().address().inbox_filter().is_some() {
         return needs::answers_in_words(card);
     }
     false

@@ -141,6 +141,7 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         Address::Chats { .. } => w.say(Word::Chats, &[]),
         Address::NewChat => w.say(Word::NewChat, &[]),
         Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Tell { .. }
         | Address::Ask { .. }
         | Address::Adopt { .. }

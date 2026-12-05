@@ -34,6 +34,7 @@ pub(crate) fn told(root: &mut Domain, told: &Told, out: &mut Queue<Request>) {
             }
             Address::AllHome
             | Address::Inbox { .. }
+            | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
             | Address::Told

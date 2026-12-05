@@ -1544,6 +1544,7 @@ impl Chat {
             | Act::AmendAgain
             | Act::OpenResult { .. }
             | Act::ToggleWorkRow { .. }
+            | Act::StepNeed { .. }
             | Act::Go { .. } => unreachable!("only conversation acts routed here"),
         }
         self.doing_changed(env.now);

@@ -82,6 +82,7 @@ fn message(b: &mut Builder, address: &Address, words: &Words, reading: bool) {
         ),
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Work { .. }

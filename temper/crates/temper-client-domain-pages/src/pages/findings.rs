@@ -7,7 +7,7 @@ use super::{
 use crate::pages::{Root, Routing};
 use crate::{
     Limits,
-    address::{Filter, Kind},
+    address::{Filter, InboxDetail, Kind, NeedKey, TaskNeed},
     forge,
     owner::Owner,
 };
@@ -257,6 +257,18 @@ impl Store {
             }
         }
         None
+    }
+    pub(super) fn complete(&self, project: u32) -> bool {
+        for held in &self.projects {
+            if held.project == project
+                && self.background != Some(project)
+                && held.too_large.is_none()
+                && let Some(document) = &held.document
+            {
+                return !document.cut;
+            }
+        }
+        false
     }
     #[must_use]
     pub fn areas(&self, id: Id) -> &[w::AreaRow] {
@@ -599,7 +611,20 @@ impl Need<'_> {
     pub fn same(self, other: Self) -> bool {
         self.subject() == other.subject()
     }
-    fn subject(self) -> needs::Subject {
+    /// The same address identity for a row and its loaded card.
+    #[must_use]
+    pub fn key(self) -> Option<NeedKey> {
+        match self {
+            Self::Finding(card) => Some(NeedKey::Finding(card.id)),
+            Self::Existing(needs::Need::Approval(row)) => Some(NeedKey::Approval(row.task)),
+            Self::Existing(needs::Need::Follow { row, .. }) => {
+                Some(NeedKey::Follow { project: row.project, follow: row.follow, after: row.after })
+            }
+            Self::Existing(needs::Need::Card(card)) => object_key(card.object),
+            Self::Row(row) => object_key(row.card_key()),
+        }
+    }
+    pub(super) fn subject(self) -> needs::Subject {
         match self {
             Self::Existing(need) => needs::Subject::Object(need.object()),
             Self::Row(row) => needs::Subject::Object(row.card_key()),
@@ -629,6 +654,57 @@ impl Need<'_> {
         }
     }
 }
+pub(super) fn object_key(object: c::ObjectKey) -> Option<NeedKey> {
+    let (task, at) = match object {
+        c::ObjectKey::Question { task, message } => (task, TaskNeed::Question(message)),
+        c::ObjectKey::Words { task, message } => (task, TaskNeed::Words(message)),
+        c::ObjectKey::Escalation(task) => (task, TaskNeed::Held),
+        c::ObjectKey::PersonTask(task) => (task, TaskNeed::PersonTask),
+        c::ObjectKey::Proposal(c::ProposalKey { proposer: c::Proposer::Task(task), number }) => {
+            (task, TaskNeed::Proposal(number))
+        }
+        c::ObjectKey::Proposal(c::ProposalKey { proposer: c::Proposer::Party(party), number }) => {
+            return Some(NeedKey::PartyProposal { party, number });
+        }
+        c::ObjectKey::Task(_) | c::ObjectKey::Result(_) | c::ObjectKey::Note { .. } => return None,
+    };
+    Some(NeedKey::Task { task, at: Some(at) })
+}
+
+fn addressed_index(inbox: &Inbox, rows: &[Need<'_>], key: NeedKey) -> Option<usize> {
+    let mut found = None;
+    // A whole answer can disambiguate a bare task. Between whole answers keep
+    // its last identity; never fall through to a different need on that task.
+    let resolved = if inbox.whole_needs() { key } else { inbox.bare_key.unwrap_or(key) };
+    for (index, need) in rows.iter().enumerate() {
+        let Some(candidate) = need.key() else { continue };
+        let matches_key = if let NeedKey::Task { task, at: None } = resolved {
+            if !inbox.whole_needs() {
+                return None;
+            }
+            if let NeedKey::Task { task: candidate, .. } = candidate { task == candidate } else { false }
+        } else {
+            resolved == candidate
+        };
+        if matches_key {
+            // A card retained for a pending send is not a live need once its row leaves.
+            if let Need::Existing(needs::Need::Card(card)) = need
+                && inbox.need_row(card.object).is_none()
+            {
+                continue;
+            }
+            if let Some((_, first)) = found
+                && first != candidate
+            {
+                return None;
+            }
+            found = Some((index, candidate));
+        }
+    }
+    let (index, candidate) = found?;
+    if inbox.bare_key.is_none() || inbox.bare_key == Some(candidate) { Some(index) } else { None }
+}
+
 impl needs::Session {
     #[must_use]
     pub const fn findings(&self) -> &Store {
@@ -649,7 +725,7 @@ impl needs::Session {
     }
     #[must_use]
     pub fn all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Box<[Need<'a>]> {
-        if !inbox.known() {
+        if !inbox.known() && inbox.detail.is_none() {
             return Box::default();
         }
         let existing = self.existing_needs(inbox, approvals);
@@ -796,7 +872,13 @@ impl needs::Session {
             findings,
         }
     }
-    fn open_index(&self, rows: &[Need<'_>]) -> Option<usize> {
+    fn open_index(&self, inbox: &Inbox, rows: &[Need<'_>]) -> Option<usize> {
+        if let Some(detail) = inbox.detail {
+            return match detail {
+                InboxDetail::Need(key) => addressed_index(inbox, rows, key),
+                InboxDetail::Decided { .. } => None,
+            };
+        }
         let selected = self.selected()?;
         for (index, need) in rows.iter().enumerate() {
             if need.subject() == selected {
@@ -808,19 +890,45 @@ impl needs::Session {
     /// The explicitly open need, if still in the merged list.
     #[must_use]
     pub fn open_all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Option<Need<'a>> {
-        self.selected()?;
+        if inbox.detail.is_none() {
+            self.selected()?;
+        }
         let rows = self.all(inbox, approvals);
-        rows.get(self.open_index(&rows)?).copied()
+        rows.get(self.open_index(inbox, &rows)?).copied()
     }
     #[must_use]
     pub fn shown_all<'a>(&'a self, inbox: &'a Inbox, approvals: &'a forge::approvals::Approvals) -> Option<Need<'a>> {
         let rows = self.all(inbox, approvals);
-        rows.get(self.open_index(&rows).unwrap_or(0)).copied()
+        let index = if inbox.detail.is_some() {
+            self.open_index(inbox, &rows)?
+        } else {
+            self.open_index(inbox, &rows).unwrap_or(0)
+        };
+        rows.get(index).copied()
     }
     pub(super) fn next_open(&self, inbox: &Inbox, approvals: &forge::approvals::Approvals) -> Option<needs::Subject> {
         let rows = self.all(inbox, approvals);
-        let next = self.open_index(&rows)?.checked_add(1).expect("index within needs");
+        let next = self.open_index(inbox, &rows)?.checked_add(1).expect("index within needs");
         Some(rows.get(next)?.subject())
+    }
+    /// Whether this answer advances the addressed card, and its successor before the press.
+    pub(super) fn after_answer(
+        &self,
+        inbox: &Inbox,
+        approvals: &forge::approvals::Approvals,
+        subject: needs::Subject,
+    ) -> Option<crate::Address> {
+        let rows = self.all(inbox, approvals);
+        let index = self.open_index(inbox, &rows)?;
+        if rows.get(index)?.subject() != subject {
+            return None;
+        }
+        let next = index.checked_add(1).expect("index within needs");
+        let key = match rows.get(next) {
+            Some(need) => need.key(),
+            None => None,
+        };
+        Some(needs::address_for(inbox.filter, key))
     }
 }
 
@@ -1010,7 +1118,7 @@ fn sent(card: &mut Card, key: Key) {
 // Goal menus follow the shown finding, including the phone's pager.
 fn shown_route(root: &dyn Root) -> Option<u32> {
     let pages = root.pages();
-    let crate::Address::Inbox { .. } = pages.address else { return None };
+    pages.address.inbox_filter()?;
     let inbox = pages.inbox()?;
     let session = pages.needs();
     for held in &session.findings.projects {
@@ -1024,12 +1132,39 @@ fn shown_route(root: &dyn Root) -> Option<u32> {
     None
 }
 
+fn prioritize_addressed(root: &dyn Root, wanted: &mut List<u32>) {
+    let crate::Address::InboxDetail { filter, detail: InboxDetail::Need(NeedKey::Finding(id)) } =
+        *root.pages().address()
+    else {
+        return;
+    };
+    if wanted.is_empty()
+        || wanted.as_slice().contains(&id.project)
+        || filter.project.is_some()
+        || filter.goal.is_some()
+        || (filter.kind.is_some() && filter.kind != Some(Kind::Finding))
+    {
+        return;
+    }
+    let Some(me) = root.pages().me(root.client()) else { return };
+    for row in &me.projects {
+        if row.project == id.project {
+            if wanted.len() == PROJECTS {
+                wanted.swap_remove(PROJECTS.checked_sub(1).expect("projects are nonempty"));
+            }
+            wanted.push(id.project).expect("addressed finding fits the project window");
+            return;
+        }
+    }
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the store correlates its person's, open findings' and goal menu watches together"
 )]
 pub fn reconcile(root: &mut dyn Routing, env: &Env<Limits>) {
     let mut wanted = super::decided::wanted(&*root);
+    prioritize_addressed(root, &mut wanted);
     let more = match root.pages().me(root.client()) {
         Some(me) => wanted.len() == PROJECTS && me.projects.len() > wanted.len(),
         None => false,

@@ -426,6 +426,7 @@ fn welcome(root: &Domain) -> bool {
         | Address::ConnectForge { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         // page-view: draw Remembered.

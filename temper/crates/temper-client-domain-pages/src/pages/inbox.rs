@@ -7,8 +7,8 @@ use super::{
     activity::{self, Asking},
 };
 use crate::{
-    Limits,
-    address::{Filter, Kind},
+    Address, Limits,
+    address::{Filter, InboxDetail, Kind, NeedKey},
     owner::Owner,
 };
 use alloc::boxed::Box;
@@ -178,6 +178,9 @@ impl Card {
 #[expect(clippy::partial_pub_fields, reason = "refresh bookkeeping is private to the page")]
 pub struct Inbox {
     pub filter: Filter,
+    pub(super) detail: Option<InboxDetail>,
+    pub(super) bare_key: Option<NeedKey>,
+    needs_current: bool,
     pub entries: Handle,
     pub cards: List<Card>,
     /// Needs' rows through the last page, bounded independently of the cards.
@@ -234,6 +237,9 @@ impl Inbox {
         let cards = if launchpad { limits.client.domain.rows } else { card_capacity(limits.client.domain.reads) };
         Self {
             filter,
+            detail: None,
+            bare_key: None,
+            needs_current: false,
             long_text: limits.client.domain.long_text,
             cut: [false; 2],
             entries: handle(first),
@@ -308,7 +314,24 @@ impl Inbox {
         }
         false
     }
+    pub(super) fn goal_selection_known(&self, client: &Client) -> bool {
+        match &self.milestone {
+            Some(milestone) => milestone.known(client),
+            None => match &self.goal {
+                Some(goal) => goal.answered(),
+                None => self.filter.goal.is_none(),
+            },
+        }
+    }
+    pub(super) fn detail_at(&mut self, address: &Address) {
+        self.detail = if let Address::InboxDetail { detail, .. } = address { Some(*detail) } else { None };
+        self.bare_key = None;
+    }
+    pub(super) const fn whole_needs(&self) -> bool {
+        self.needs_current && !*self.cut.first().expect("needs section")
+    }
     fn refresh(&mut self, source: &Client, out: &mut Queue<Request>) {
+        self.needs_current = false;
         self.arrived = [None, None];
         self.needs_page = None;
         self.needs_asking = Asking::new();
@@ -317,6 +340,7 @@ impl Inbox {
             self.release_previous(out);
             self.rows.clear();
             self.answered = [true, false];
+            self.needs_current = true;
             self.cut = [false; 2];
             return;
         }
@@ -518,13 +542,18 @@ impl Inbox {
         for index in 0..2 {
             if let Some(page) = self.arrived.get_mut(index).expect("inbox section").take() {
                 if index == 0 {
+                    self.needs_current = true;
                     self.selection.clone_from(&page.selection);
                     self.rows.clone_from(&page.rows);
                 }
                 *self.answered.get_mut(index).expect("inbox section") = true;
                 *self.cut.get_mut(index).expect("inbox section") = page.cut;
-                for row in &page.rows {
-                    self.add(row, out);
+                if index == 0 {
+                    self.add_needs(&page.rows, out);
+                } else {
+                    for row in &page.rows {
+                        self.add(row, out);
+                    }
                 }
             } else {
                 for old_index in 0..self.previous.len() {
@@ -537,6 +566,39 @@ impl Inbox {
             }
         }
         self.release_previous(out);
+    }
+    fn add_needs(&mut self, rows: &List<contract::InboxEntry>, out: &mut Queue<Request>) {
+        let addressed = match self.detail {
+            Some(InboxDetail::Need(key)) => Self::detail_row(rows, self.bare_key.unwrap_or(key)),
+            Some(InboxDetail::Decided { .. }) | None => None,
+        };
+        for row in rows {
+            if let Some(selected) = addressed {
+                // Keep the address's one slot through refresh, so the carried card
+                // and its reply survive until the refreshing read has answered.
+                let mut slots = self.window;
+                for card in self.needs() {
+                    slots = slots.saturating_sub(1);
+                    if card.object == selected.card_key() {
+                        slots = 0;
+                        break;
+                    }
+                }
+                if slots == 1 {
+                    self.add(selected, out);
+                }
+            }
+            self.add(row, out);
+        }
+    }
+    #[expect(clippy::manual_find, reason = "the step subset does not use closures")]
+    fn detail_row(rows: &List<contract::InboxEntry>, key: NeedKey) -> Option<&contract::InboxEntry> {
+        for row in rows {
+            if super::findings::object_key(row.card_key()) == Some(key) {
+                return Some(row);
+            }
+        }
+        None
     }
     fn add(&mut self, row: &contract::InboxEntry, out: &mut Queue<Request>) {
         if let Some(filter) = self.filter.project
@@ -761,8 +823,15 @@ impl Inbox {
         {
             if self.too_large(source).is_none() {
                 self.refresh(source, out);
+            } else {
+                self.needs_current = false;
             }
             return true;
+        }
+        if let Told::Ended { handle, .. } = &told
+            && *handle == self.entries
+        {
+            self.needs_current = false;
         }
         if let Told::Ended { handle, .. } = &told
             && self.queries.contains(handle)

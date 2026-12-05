@@ -1489,7 +1489,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::NewChat => return Some("chat.html?id=new".to_owned()),
         Address::Chats { .. } => ("chats", None),
         Address::Chat { task } => ("chat", Some(task)),
-        Address::AllHome | Address::Inbox { .. } => ("inbox", None),
+        Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => ("inbox", None),
         Address::Told | Address::Remembered | Address::Members | Address::Limits | Address::Accounts => {
             ("accounts", None)
         }
@@ -1528,6 +1528,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         }
         Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told

@@ -65,6 +65,7 @@ pub const fn open(address: &Address) -> bool {
         | Address::ConnectForge { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told
@@ -146,6 +147,7 @@ pub fn address(current: &Address, way: Option<ModelWay>) -> Address {
         | Address::ConnectForge { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told
@@ -183,6 +185,7 @@ pub fn way(pages: &Pages, client: &Client) -> Option<Way> {
         | Address::ConnectForge { .. }
         | Address::AllHome
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Told

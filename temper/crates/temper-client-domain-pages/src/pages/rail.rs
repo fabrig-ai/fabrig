@@ -148,7 +148,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
 #[must_use]
 pub fn across(root: &dyn Root) -> bool {
     root.pages().address() == &Address::AllHome
-        || if let Address::Inbox { filter } = root.pages().address() { filter.project.is_none() } else { false }
+        || if let Some(filter) = root.pages().address().inbox_filter() { filter.project.is_none() } else { false }
 }
 
 /// Home reached from the browser's root and marks (client/web/addresses.md, 1).

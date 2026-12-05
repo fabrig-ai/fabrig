@@ -671,6 +671,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 Address::Home { .. }
                 | Address::AllHome
                 | Address::Inbox { .. }
+                | Address::InboxDetail { .. }
                 | Address::Chats { .. }
                 | Address::NewChat
                 | Address::Ask { .. }

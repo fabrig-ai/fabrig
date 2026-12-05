@@ -4,13 +4,16 @@ use jig_client::contract::{Me, WaitKind};
 use jig_domain_contract::ops::party::{NAME_BYTES, name_rule};
 use skein_lib::{Decimal, Writer, bytes::concat};
 
+mod inbox;
 mod tasks;
+pub use inbox::{InboxDetail, NeedKey, TaskNeed};
 pub use tasks::{TASKS_STATES, TasksOrder, TasksView, tasks_kind_cmp, tasks_kind_key, tasks_state_name};
 /// Jig's raw authorization query ceiling, shared with its wire codec.
 pub const QUERY_BYTES: u32 = jig_client_protocol_wire::CEILINGS.authorize_query;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Address {
     Inbox { filter: Filter },
+    InboxDetail { filter: Filter, detail: InboxDetail },
     Chats { filter: ChatsFilter },
     NewChat,
     Accounts,
@@ -44,6 +47,12 @@ pub enum Address {
     Limits,
 }
 impl Address {
+    /// The Needs you list's filter, also kept by each detail.
+    #[must_use]
+    pub const fn inbox_filter(&self) -> Option<Filter> {
+        if let Self::Inbox { filter } | Self::InboxDetail { filter, .. } = self { Some(*filter) } else { None }
+    }
+
     /// A page scoped to a project, not a deployment page that merely filters by project.
     #[must_use]
     pub const fn project(&self) -> Option<u32> {
@@ -66,6 +75,7 @@ impl Address {
             | Self::Tell { project }
             | Self::Adopt { project } => Some(*project),
             Self::Inbox { .. }
+            | Self::InboxDetail { .. }
             | Self::Chats { .. }
             | Self::NewChat
             | Self::Accounts
@@ -245,7 +255,8 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         None => b"",
     };
     Some(match address {
-        Address::Inbox { filter } => print_filter(*filter),
+        Address::Inbox { filter } => print_filter(b"/needs", *filter, b"", b""),
+        Address::InboxDetail { filter, detail } => inbox::print(*filter, *detail),
         Address::AllHome => b"/home".as_slice().into(),
         Address::Welcome { step } => match step {
             Step::Welcome => b"/welcome".as_slice().into(),
@@ -377,6 +388,7 @@ pub fn parse(path: &[u8]) -> Place {
     let (number, tail) = segment(rest);
     let address = match (name, number, tail) {
         (b"needs", b"", b"") => Address::Inbox { filter: parse_filter(fields) },
+        (b"needs", _, _) => return inbox::parse(number, tail, fields),
         (b"terminal", b"", b"") => return Place::Approve { code: approve_code(fields) },
         (b"forges", b"", b"") => Address::Forges,
         (b"forges", b"connect", b"") => Address::ConnectForge { forge: forge_choice(fields) },
@@ -403,8 +415,8 @@ pub fn parse(path: &[u8]) -> Place {
             Address::Task { task }
         }
         (
-            b"needs" | b"terminal" | b"forges" | b"accounts" | b"home" | b"deployment" | b"told" | b"remembered"
-            | b"welcome" | b"chats" | b"tasks" | b"oauth",
+            b"terminal" | b"forges" | b"accounts" | b"home" | b"deployment" | b"told" | b"remembered" | b"welcome"
+            | b"chats" | b"tasks" | b"oauth",
             _,
             _,
         ) => return Place::Missing,
@@ -595,7 +607,7 @@ fn parse_goals(query: &[u8]) -> GoalsFilter {
     GoalsFilter::All
 }
 
-fn print_filter(filter: Filter) -> Box<[u8]> {
+fn print_filter(base: &[u8], filter: Filter, extra: &[u8], value: &[u8]) -> Box<[u8]> {
     let project = Decimal::of(u64::from(filter.project.unwrap_or(0)));
     let goal = Decimal::of(filter.goal.unwrap_or(0));
     let kind = match filter.kind {
@@ -610,8 +622,9 @@ fn print_filter(filter: Filter) -> Box<[u8]> {
         (b"project=".as_slice(), project.as_bytes(), filter.project.is_some()),
         (b"kind=".as_slice(), kind, filter.kind.is_some()),
         (b"goal=".as_slice(), goal.as_bytes(), filter.goal.is_some()),
+        (extra, value, !extra.is_empty()),
     ];
-    let mut size = b"/needs".len();
+    let mut size = base.len();
     for (name, value, set) in fields {
         if set {
             size = size.checked_add(1).expect("query fits usize");
@@ -620,7 +633,7 @@ fn print_filter(filter: Filter) -> Box<[u8]> {
         }
     }
     let mut path = Writer::new(size);
-    path.put(b"/needs").expect("inbox path fits");
+    path.put(base).expect("inbox path fits");
     let mut separator = b"?";
     for (name, value, set) in fields {
         if set {

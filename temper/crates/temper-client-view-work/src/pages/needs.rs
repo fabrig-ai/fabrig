@@ -11,6 +11,7 @@ use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
+    address::{Filter, InboxDetail},
     forge::approvals::Approvals,
     pages::{
         Act,
@@ -45,6 +46,7 @@ pub fn main(
     let approvals_refused = root.forge().approvals_too_large(root.client());
     let empty = Approvals::default();
     let approvals = if approvals_refused.is_some() { &empty } else { root.forge().approvals() };
+    let detail = detail_filter(root).is_some();
     let too_large = match inbox {
         Some(inbox) => inbox.too_large(root.client()),
         None => None,
@@ -57,11 +59,24 @@ pub fn main(
         crate::common::too_large::part(b, w, &heading, refused);
         b.close();
         ask::answered_lines(b, &lines, w, bindings);
-    } else if parts.list
+    } else if (parts.list || detail)
         && let Some(inbox) = inbox
         && let Some(shown) = session.shown_all(inbox, approvals)
+        && (!detail || shown.ready(root))
     {
         flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in, approvals, shown);
+    } else if detail {
+        let heading = w.say(Word::NeedsYou, &[]);
+        b.state(State::Busy);
+        ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
+        if let Some(refused) = approvals_refused {
+            crate::common::too_large::part(b, w, &heading, refused);
+        }
+        if let Some(inbox) = inbox {
+            super::findings::refused_list(b, root, w, inbox.filter);
+        }
+        b.close();
+        return;
     } else if approvals_refused.is_some() {
         let heading = w.say(Word::NeedsYou, &[]);
         ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
@@ -139,6 +154,10 @@ pub(crate) fn recent<'a>(
         times.next = [times.next, Some(at)].into_iter().flatten().min();
     }
     lines
+}
+
+fn detail_filter(root: &Domain) -> Option<Filter> {
+    if let Address::InboxDetail { filter, .. } = root.pages().address() { Some(*filter) } else { None }
 }
 
 fn home_address(root: &Domain) -> Option<Address> {
@@ -226,6 +245,7 @@ fn flow(
         let corner = if opened.is_some() {
             Some(Corner {
                 place: &head,
+                detail_filter: detail_filter(root),
                 escape: !confirmation_takes_escape(root, inbox),
                 previous: match position.checked_sub(1) {
                     Some(i) => open.get(i).copied(),
@@ -280,9 +300,16 @@ fn closed_row(
     bindings: &mut Bindings,
     times: &mut Times,
 ) {
-    b.open(Role::Button);
+    if let (Some(filter), Some(key)) = (root.pages().address().inbox_filter(), need.key()) {
+        b.open(Role::Link);
+        let to = bindings.insert(Act::Go { address: Address::InboxDetail { filter, detail: InboxDetail::Need(key) } });
+        b.bind(to);
+        b.link(to);
+    } else {
+        b.open(Role::Button);
+        b.bind(bindings.insert(need.open()));
+    }
     b.style(look::NEED_ROW);
-    b.bind(bindings.insert(need.open()));
     from_all(b, root, need, w, bindings, times);
     let question = match need {
         temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
@@ -366,6 +393,7 @@ fn confirmation_takes_escape(root: &Domain, inbox: &Inbox) -> bool {
 
 struct Corner<'a> {
     place: &'a [u8],
+    detail_filter: Option<Filter>,
     escape: bool,
     previous: Option<MergedNeed<'a>>,
     next: Option<MergedNeed<'a>>,
@@ -375,13 +403,23 @@ impl Corner<'_> {
     fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
         b.open(Role::Group);
         b.style(look::NEED_NAV);
-        step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), Shortcut::LEFT, self.previous);
+        step(
+            b,
+            bindings,
+            &w.say(Word::NeedsPreviousNeed, &[]),
+            Shortcut::LEFT,
+            self.previous,
+            self.detail_filter.is_some(),
+        );
         b.text(Run::Plain, self.place);
-        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), Shortcut::RIGHT, self.next);
+        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), Shortcut::RIGHT, self.next, self.detail_filter.is_some());
         b.open(Role::Button);
         b.name(&w.say(Word::Close, &[]));
         b.style(look::NEED_CLOSE);
-        b.bind(bindings.insert(Act::Needs(needs::Act::Close)));
+        b.bind(bindings.insert(match self.detail_filter {
+            Some(filter) => Act::Go { address: Address::Inbox { filter } },
+            None => Act::Needs(needs::Act::Close),
+        }));
         if self.escape {
             b.shortcut(Shortcut::ESCAPE);
         }
@@ -390,12 +428,31 @@ impl Corner<'_> {
     }
 }
 
-fn step(b: &mut Builder, bindings: &mut Bindings, name: &[u8], shortcut: Shortcut, need: Option<MergedNeed<'_>>) {
+fn step(
+    b: &mut Builder,
+    bindings: &mut Bindings,
+    name: &[u8],
+    shortcut: Shortcut,
+    need: Option<MergedNeed<'_>>,
+    detail: bool,
+) {
     b.open(Role::Button);
     b.name(name);
     if let Some(need) = need {
-        b.bind(bindings.insert(need.open()));
-        b.shortcut(shortcut);
+        let act = if detail {
+            match need.key() {
+                Some(key) => Some(Act::StepNeed { key }),
+                None => None,
+            }
+        } else {
+            Some(need.open())
+        };
+        if let Some(act) = act {
+            b.bind(bindings.insert(act));
+            b.shortcut(shortcut);
+        } else {
+            b.state(State::Disabled);
+        }
     } else {
         b.state(State::Disabled);
     }

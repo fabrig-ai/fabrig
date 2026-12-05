@@ -4,7 +4,13 @@ use super::{
     inbox::{Card, Inbox},
 };
 use crate::pages::Root;
-use crate::{Address, Limits, acts, address::Filter, forge, forge::approvals::Approvals, owner::Owner};
+use crate::{
+    Address, Limits, acts,
+    address::{Filter, InboxDetail, NeedKey},
+    forge,
+    forge::approvals::Approvals,
+    owner::Owner,
+};
 use alloc::boxed::Box;
 use jig_client::{
     Client, Handle, Key, Latest, Outcome, State, Told,
@@ -641,7 +647,7 @@ impl Session {
         needs
     }
     pub(super) fn existing_needs<'a>(&self, inbox: &'a Inbox, approvals: &'a Approvals) -> List<Need<'a>> {
-        if !inbox.known() {
+        if !inbox.known() && inbox.detail.is_none() {
             return List::with_capacity(0);
         }
         let capacity = inbox
@@ -767,10 +773,10 @@ impl Session {
                 return;
             }
             // An Open from Home names the card before its Inbox is reached.
-            let Address::Inbox { .. } = before else {
+            if before.inbox_filter().is_none() {
                 self.close_reply();
                 return;
-            };
+            }
         }
         self.set_open(None);
     }
@@ -1177,6 +1183,13 @@ fn hold(
     } else {
         None
     };
+    let detail = if let Address::InboxDetail { detail: InboxDetail::Need(_), .. } = pages.address
+        && let Some(inbox) = &pages.inbox
+    {
+        pages.needs.after_answer(inbox, approvals, line.subject)
+    } else {
+        None
+    };
     if !make_room(&mut pages.needs) {
         pages.needs.say(Toasted::NotSent, env.now);
         return false;
@@ -1188,7 +1201,9 @@ fn hold(
     line.held = Some((request, deadline));
     pages.needs.answered.push(line).expect("room for answer");
     pages.needs.toast = Some((toast, toast_deadline));
-    if advance {
+    if let Some(address) = detail {
+        out.push(Request::Replace { address });
+    } else if advance {
         select(pages, next);
         read_at(pages, out);
     }
@@ -1220,6 +1235,73 @@ pub(super) fn read_at(pages: &mut Pages, out: &mut Queue<Request>) {
         pages.next = pages.next.max(inbox.next);
     }
 }
+pub(super) fn address_for(filter: Filter, key: Option<NeedKey>) -> Address {
+    match key {
+        Some(key) => Address::InboxDetail { filter, detail: InboxDetail::Need(key) },
+        None => Address::Inbox { filter },
+    }
+}
+
+pub(super) fn step_need(pages: &Pages, approvals: &Approvals, key: NeedKey, out: &mut Queue<Request>) {
+    if let Address::InboxDetail { filter, detail: InboxDetail::Need(at) } = pages.address
+        && let Some(inbox) = &pages.inbox
+        && key != inbox.bare_key.unwrap_or(at)
+    {
+        for need in &pages.needs.all(inbox, approvals) {
+            if need.key() == Some(key) {
+                out.push(Request::Replace { address: address_for(filter, Some(key)) });
+                return;
+            }
+        }
+    }
+}
+
+/// Resolve an addressed need using only the page's ordinary reads.
+pub fn reconcile_address(pages: &mut Pages, client: &Client, approvals: &Approvals, out: &mut Queue<Request>) {
+    let Address::InboxDetail { filter, detail: InboxDetail::Need(key) } = pages.address else { return };
+    if pages.me(client).is_none() {
+        return;
+    }
+    let Some(inbox) = &mut pages.inbox else { return };
+    if let Some(need) = pages.needs.open_all(inbox, approvals) {
+        let exact = need.key();
+        let unread = if let findings::Need::Row(row) = need { Some(row.card_key()) } else { None };
+        if let NeedKey::Task { at: None, .. } = key {
+            inbox.bare_key = exact;
+        }
+        if let Some(object) = unread {
+            inbox.next = inbox.next.max(pages.next);
+            inbox.open(object, out);
+            pages.next = pages.next.max(inbox.next);
+        }
+        return;
+    }
+    let complete = match key {
+        NeedKey::Task { .. } | NeedKey::PartyProposal { .. } => {
+            inbox.whole_needs() && inbox.too_large(client).is_none()
+        }
+        NeedKey::Approval(task) => {
+            approvals.known() && approvals.more() == 0 && approval_selection_known(inbox, client, approvals, task)
+        }
+        NeedKey::Follow { .. } => approvals.known() && approvals.more() == 0,
+        NeedKey::Finding(id) => pages.needs.findings.complete(id.project),
+    };
+    if complete {
+        out.push(Request::Replace { address: Address::Inbox { filter } });
+    }
+}
+
+fn approval_selection_known(inbox: &Inbox, client: &Client, approvals: &Approvals, task: u64) -> bool {
+    if inbox.filter.goal.is_some() && inbox.filter.kind.is_none() {
+        for row in approvals.rows() {
+            if row.task == task && inbox.filter.project.unwrap_or(row.project) == row.project {
+                return inbox.goal_selection_known(client);
+            }
+        }
+    }
+    true
+}
+
 pub(crate) fn act(
     pages: &mut Pages,
     env: &Env<Limits>,
@@ -1290,6 +1372,7 @@ pub(crate) fn act(
                 Address::Home { project } => Some(project),
                 Address::AllHome
                 | Address::Inbox { .. }
+                | Address::InboxDetail { .. }
                 | Address::NewChat
                 | Address::Work { .. }
                 | Address::Goals { .. }

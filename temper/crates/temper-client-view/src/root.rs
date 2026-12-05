@@ -176,6 +176,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Task { .. }
             | temper_client_domain::Address::AllHome
             | temper_client_domain::Address::Inbox { .. }
+            | temper_client_domain::Address::InboxDetail { .. }
             | temper_client_domain::Address::Forges
             | temper_client_domain::Address::ConnectForge { .. }
             | temper_client_domain::Address::Home { .. }
@@ -217,6 +218,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Task { .. }
             | temper_client_domain::Address::AllHome
             | temper_client_domain::Address::Inbox { .. }
+            | temper_client_domain::Address::InboxDetail { .. }
             | temper_client_domain::Address::Forges
             | temper_client_domain::Address::ConnectForge { .. }
             | temper_client_domain::Address::Home { .. }
@@ -292,7 +294,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             view.limits.tree.text_per_node,
             &view.forge_sign_in,
         );
-    } else if let temper_client_domain::Address::Inbox { .. } = root.pages().address() {
+    } else if root.pages().address().inbox_filter().is_some() {
         crate::pages::inbox::main(
             &mut builder,
             root,

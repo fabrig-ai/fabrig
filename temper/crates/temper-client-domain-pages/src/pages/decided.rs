@@ -301,8 +301,8 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
         Address::Talk { project, .. } | Address::Tell { project } => {
             wanted.push(project).expect("one Talk or Tell project");
         }
-        Address::AllHome | Address::Inbox { .. } => {
-            let project = if let Address::Inbox { filter } = pages.address { filter.project } else { None };
+        Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => {
+            let project = if let Some(filter) = pages.address.inbox_filter() { filter.project } else { None };
             if let Some(project) = project {
                 wanted.push(project).expect("one filtered project");
             } else {
@@ -474,11 +474,14 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
     let shown = match root.pages().address {
         Address::Home { project: home } if home == project => super::home::facts(&*root, project, env.wall).decided,
         Address::AllHome => root.pages().decided(None, env.wall),
-        Address::Inbox { filter } if filter.project.is_none() || filter.project == Some(project) => {
+        Address::Inbox { filter } | Address::InboxDetail { filter, .. }
+            if filter.project.is_none() || filter.project == Some(project) =>
+        {
             root.pages().decided(filter.project, env.wall)
         }
         Address::Home { .. }
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Team { .. }
         | Address::NewChat
         | Address::Chats { .. }

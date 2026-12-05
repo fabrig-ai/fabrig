@@ -53,6 +53,8 @@ impl World {
         host.went(path);
         let starting_watch = if let Address::Tasks { task: Some(TASK), .. } = host.root.pages().address() {
             Some(detail_watch(&host))
+        } else if host.root.pages().address().inbox_filter().is_some() {
+            Some(inbox_watch(&host))
         } else {
             None
         };
@@ -68,6 +70,48 @@ impl World {
     fn patch(&mut self) -> viewport::Plan {
         self.host.draw(&mut self.page, &mut Vec::new());
         self.tasks.paint(self.host.task_frame())
+    }
+
+    fn deliver_needs(&mut self) {
+        use temper_fixtures::client_documents as docs;
+        let watch = self.starting_watch.expect("opening inbox watch");
+        let mut rows = List::with_capacity(2);
+        for message in [FIRST_NEED, SECOND_NEED] {
+            let object = c::ObjectKey::Question { task: TASK, message };
+            let mut row = docs::entry(object, 3, message, Wall::from_nanos(message), None);
+            row.project = None;
+            rows.push(row).unwrap();
+        }
+        let inbox = docs::inbox(rows, 2, c::Count { value: 0, limited: false }, 0, false);
+        self.up(docs::inbox_delivery(watch, inbox));
+        for (message, words) in [(FIRST_NEED, b"First question?".as_slice()), (SECOND_NEED, b"Second question?")] {
+            let read = self
+                .host
+                .out
+                .iter()
+                .find_map(|request| {
+                    if let Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Read { read, what } } } =
+                        request
+                        && *what == Readable::Jig(c::Read::Question { task: TASK, message })
+                    {
+                        Some(*read)
+                    } else {
+                        None
+                    }
+                })
+                .expect("question card read");
+            self.up(Up::ReadDone {
+                read,
+                result: Readout::Jig(c::ReadResult::Value(temper_client_view_kit::goal::question(
+                    TASK, message, words,
+                ))),
+            });
+        }
+    }
+
+    fn addressed_need(&self) -> Option<root::address::NeedKey> {
+        let root = &self.host.root;
+        root.pages().needs().open_all(root.pages().inbox()?, root.forge().approvals())?.key()
     }
 
     fn awaiting_activity(&mut self, tail: u64) -> (Token, Token) {
@@ -202,6 +246,25 @@ fn turn_with(position: u64, blocks: &[c::Block]) -> c::DecodedActivityLine {
     row.source.task = TASK;
     row.decoded.as_mut().expect("fixture turn archive").task = TASK;
     row
+}
+
+fn inbox_watch(host: &Host) -> Token {
+    host.out
+        .iter()
+        .find_map(|request| {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
+                    },
+            } = request
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        })
+        .expect("inbox watch")
 }
 
 fn earlier_cursor() -> c::Cursor {
@@ -459,4 +522,51 @@ fn a_page_return_canonicalizes_the_legacy_detail_address() {
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));
     assert_eq!(effects, &[Effect::Heading { new_page: false }, Effect::Restore]);
+}
+
+const NEEDS_LIST: &[u8] = b"/needs";
+const FIRST_NEED: u64 = 3;
+const SECOND_NEED: u64 = 4;
+const FIRST_NEED_PATH: &[u8] = b"/needs/19?at=question-3";
+const SECOND_NEED_PATH: &[u8] = b"/needs/19?at=question-4";
+
+fn need_key(message: u64) -> root::address::NeedKey {
+    root::address::NeedKey::Task { task: TASK, at: Some(root::address::TaskNeed::Question(message)) }
+}
+
+#[test]
+fn needs_links_push_steps_replace_and_history_resolves_the_destination() {
+    let mut world = World::at(NEEDS_LIST);
+    world.deliver_needs();
+    world.patch();
+    let links: Vec<_> = world.host.tree().nodes().iter().filter(|n| n.role == Role::Link).map(|n| n.id).collect();
+    let link = links
+        .into_iter()
+        .find(|id| world.host.href(*id).as_deref() == Some(FIRST_NEED_PATH))
+        .expect("a bound link to the exact need");
+    let opened = world.report(Report::Act { node: link, act: Act::Press });
+    assert_eq!(opened.entry, Some(Entry::Show { path: FIRST_NEED_PATH.into(), replace: false, keep: false }));
+    assert_eq!(world.addressed_need(), Some(need_key(FIRST_NEED)));
+
+    let next = node(&world.host, Role::Button, b"Next need");
+    let stepped = world.report(Report::Act { node: next, act: Act::Press });
+    assert_eq!(stepped.entry, Some(Entry::Show { path: SECOND_NEED_PATH.into(), replace: true, keep: false }));
+    assert_eq!(world.addressed_need(), Some(need_key(SECOND_NEED)));
+
+    let back = world.pop(NEEDS_LIST);
+    assert_eq!((back.entry, back.scroll), (None, Some(RECORDED)));
+    assert_eq!(world.addressed_need(), None);
+
+    let path = world.history.gone_to(SECOND_NEED_PATH, RECORDED);
+    let returned = world.report(Report::Returned { path });
+    assert_eq!((returned.entry, returned.scroll), (None, Some(RECORDED)));
+    assert_eq!(world.addressed_need(), Some(need_key(SECOND_NEED)));
+    assert!(world.host.root.pages().needs().toast().is_none());
+
+    let mut reloaded = World::at(SECOND_NEED_PATH);
+    assert_eq!(reloaded.addressed_need(), None);
+    reloaded.deliver_needs();
+    assert_eq!(reloaded.report(Report::Start).entry, None);
+    assert_eq!(reloaded.addressed_need(), Some(need_key(SECOND_NEED)));
+    assert!(reloaded.host.root.pages().needs().toast().is_none());
 }

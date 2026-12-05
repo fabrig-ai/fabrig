@@ -1238,7 +1238,9 @@ impl Host {
         match *pages.address() {
             Address::Chat { .. } => Some(BoxKey::Chat { task: pages.chat()?.task }),
             Address::Talk { .. } => Some(BoxKey::Talk { task: pages.chat()?.task }),
-            Address::Home { .. } | Address::AllHome | Address::Inbox { .. } => Some(BoxKey::Launchpad),
+            Address::Home { .. } | Address::AllHome | Address::Inbox { .. } | Address::InboxDetail { .. } => {
+                Some(BoxKey::Launchpad)
+            }
             Address::Chats { .. }
             | Address::NewChat
             | Address::Accounts
@@ -1926,7 +1928,7 @@ impl Host {
                 self.went(address);
                 return;
             }
-            Address::Inbox { filter } if *filter == Filter::ALL => {
+            Address::Inbox { filter } | Address::InboxDetail { filter, .. } if *filter == Filter::ALL => {
                 self.went(address);
                 return;
             }
@@ -1945,7 +1947,7 @@ impl Host {
             | Address::Ask { project }
             | Address::Tell { project }
             | Address::Adopt { project } => Some(*project),
-            Address::Inbox { filter } => filter.project,
+            Address::Inbox { filter } | Address::InboxDetail { filter, .. } => filter.project,
             Address::Chats { .. }
             | Address::NewChat
             | Address::Told

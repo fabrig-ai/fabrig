@@ -188,7 +188,7 @@ fn all_projects(
     let name = w.say(Word::AllProjects, &[]);
     let count = w.say(Word::RailProjectsCount, &[Hole::Number(u64::from(projects))]);
     let address = match root.pages().address() {
-        Address::Inbox { filter } => {
+        Address::Inbox { filter } | Address::InboxDetail { filter, .. } => {
             let mut filter = *filter;
             filter.project = None;
             Address::Inbox { filter }
@@ -585,7 +585,7 @@ struct Shown {
 fn shown(root: &Domain) -> Shown {
     let (home, inbox, work, how) = match root.pages().address() {
         Address::AllHome | Address::Home { .. } => (true, false, false, false),
-        Address::Inbox { .. } => (false, true, false, false),
+        Address::Inbox { .. } | Address::InboxDetail { .. } => (false, true, false, false),
         Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
@@ -767,6 +767,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Remembered
         | Address::Home { .. }
         | Address::Inbox { .. }
+        | Address::InboxDetail { .. }
         | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
