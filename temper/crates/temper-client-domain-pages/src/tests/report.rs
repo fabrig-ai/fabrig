@@ -54,6 +54,8 @@ fn every_line_is_optional() {
     for (body, left, risk, decided) in [
         (&b""[..], None, None, parts(&[])),
         (&b"Left: Later."[..], Some(Box::from(&b"Later."[..])), None, parts(&[])),
+        (&b"Left: nothing but the switch."[..], Some(Box::from(&b"nothing but the switch."[..])), None, parts(&[])),
+        (&b"Left: NoNe.."[..], Some(Box::from(&b"NoNe.."[..])), None, parts(&[])),
         (&b"Risk: Rain."[..], None, Some(Box::from(&b"Rain."[..])), parts(&[])),
         (&b"Decided: wait, 05:40"[..], None, None, parts(&[b"wait, 05:40"])),
         ("Decided: a · · b".as_bytes(), None, None, parts(&[b"a", "· b".as_bytes()])),
@@ -77,7 +79,7 @@ fn every_line_is_optional() {
 fn only_a_lines_start_makes_a_field() {
     let note = note(
         b"report: Ready.",
-        b"We saw Left: inside a line.\nAnd Risk: inside too.\nAlso Decided: in prose.\nLeft: first\nA paragraph follows.\nRisk: old\nLeft: last\nRisk: last risk\nDecided: old\nDecided: last, 05:12\nThe final paragraph.",
+        b"We saw Left: inside a line.\nAnd Risk: inside too.\nAlso Decided: in prose.\nLeft: none\nA paragraph follows.\nRisk: old\nLeft: last\nRisk: last risk\nDecided: old\nDecided: last, 05:12\nThe final paragraph.",
     );
     let report = report::parse(&note);
     assert_eq!(
@@ -91,6 +93,19 @@ fn only_a_lines_start_makes_a_field() {
     assert_eq!(report.left.as_deref(), Some(&b"last"[..]));
     assert_eq!(report.risk.as_deref(), Some(&b"last risk"[..]));
     assert_eq!(report.decided, parts(&[b"last, 05:12"]));
+}
+
+#[test]
+fn a_placeholder_clears_the_goal_reports_earlier_left_field() {
+    for body in [
+        b"Left: earlier\nLeft: none".as_slice(),
+        b"Left: earlier\nLeft: None.",
+        b"Left: earlier\nLeft: nothing",
+        b"Left: earlier\n \tLeft:  nOtHiNg.  \r\nA paragraph",
+    ] {
+        let report = report::parse(&note(b"report: Ready.", body));
+        assert_eq!(report.left, None, "{body:?}");
+    }
 }
 
 #[test]

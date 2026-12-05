@@ -85,7 +85,7 @@ pub fn first_line(words: &[u8]) -> &[u8] {
     }
 }
 
-/// The last `Left: ` field of the goal's report, as the client reads it.
+/// The last `Left: ` field of the goal's report, unless it says there is no work left.
 #[must_use]
 pub fn goal_left(body: &[u8]) -> Option<&[u8]> {
     let mut left = None;
@@ -101,7 +101,9 @@ pub fn goal_left(body: &[u8]) -> Option<&[u8]> {
         }
         rest = rest.get(end.saturating_add(1)..).expect("a newline has a following suffix");
     }
-    left
+    let value = left?;
+    let marker = value.strip_suffix(b".").unwrap_or(value);
+    if marker.eq_ignore_ascii_case(b"none") || marker.eq_ignore_ascii_case(b"nothing") { None } else { Some(value) }
 }
 
 /// The first `Asked: ` block, without leading spaces or the final line ending.

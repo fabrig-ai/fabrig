@@ -854,8 +854,8 @@ fn a_released_closer_waits_for_the_work_cut_instead() {
     world.close();
 }
 
-fn unheld_report_words(body: &[u8]) -> String {
-    let ReportStory { mut world, goal, branch, change, .. } = goal_with_report(body);
+fn unheld_report_words(story: ReportStory) -> String {
+    let ReportStory { mut world, goal, branch, change, .. } = story;
     let (closer, landing) = finish_closing(&mut world, goal, &branch);
     assert_report(&world, goal, closer, landing, &[(change, b"Parser")]);
     assert_eq!(goal_runs(&world, goal), 1);
@@ -865,8 +865,27 @@ fn unheld_report_words(body: &[u8]) -> String {
 }
 
 #[test]
+fn a_goal_with_a_left_placeholder_closes_without_attention() {
+    use crate::root_routes::parts::attention::read_attention;
+    use temper_client_protocol_wire::GOAL_PART;
+    for body in [
+        b"I landed the parser.\nLeft: none".as_slice(),
+        b"I landed the parser.\nLeft: None.",
+        b"I landed the parser.\nLeft: nothing",
+    ] {
+        let mut story = goal_with_report(body);
+        let closer = closer_of(&mut story.world, story.goal);
+        story.world.until(Until::ForgeReplies);
+        assert_eq!(read_attention(&mut story.world, GOAL_PART, story.goal), None, "live goal attention: {body:?}");
+        assert!(!matches!(live_task(&story.world, closer).phase, tasks::Phase::Held { .. }), "report hold: {body:?}");
+        let words = unheld_report_words(story);
+        assert!(!words.contains("Left by the goal:"), "{words}");
+    }
+}
+
+#[test]
 fn a_goal_whose_report_answers_its_request_ends_with_the_answers() {
-    let words = unheld_report_words(REPORT_WITH_ANSWERS);
+    let words = unheld_report_words(goal_with_report(REPORT_WITH_ANSWERS));
     assert!(
         words.contains("\n  Left: none given\nAsked: the parser's figures.\n  parse: 41 ms before, 12 ms after\n  allocations: 310 before, 96 after\nThe landing:"),
         "{words}"
@@ -875,7 +894,7 @@ fn a_goal_whose_report_answers_its_request_ends_with_the_answers() {
 
 #[test]
 fn a_goal_whose_report_answers_nothing_ends_as_before() {
-    let words = unheld_report_words(b"I landed the parser.");
+    let words = unheld_report_words(goal_with_report(b"I landed the parser."));
     assert!(!words.contains("Asked:"), "{words}");
     assert!(words.contains("\n  Left: none given\nThe landing:"), "{words}");
 }

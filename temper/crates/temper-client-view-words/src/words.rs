@@ -1155,7 +1155,6 @@ pub enum Word {
     HomeWorkNeedsYouTitleWithoutFunds,
     HomeWorkStuck,
     HomeWorkStuckTitle,
-    HomeWorkStuckTitleWithoutBudgets,
     HomeWorkFailed,
     HomeWorkFailedTitle,
     HomeWorkRedOnMain,
@@ -1282,7 +1281,7 @@ pub enum Word {
     TasksKindWrite,
     TasksPerson,
     HomeLandingQueue,
-    HomeLandedToday,
+    HomeLandedLast24Hours,
     HomeTileNamedCount,
     HomeTileOther,
     HomeTileQueued,
@@ -2629,7 +2628,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3205;
+const PHRASES: u32 = 3204;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2666,10 +2665,10 @@ const PHRASES: u32 = 3205;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 5996;
+const SEGMENTS: u32 = 5995;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73573;
-const ALL: [Word; 2441] = [
+const ENGLISH_BYTES: u32 = 73413;
+const ALL: [Word; 2440] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3759,7 +3758,6 @@ const ALL: [Word; 2441] = [
     Word::HomeWorkNeedsYouTitleWithoutFunds,
     Word::HomeWorkStuck,
     Word::HomeWorkStuckTitle,
-    Word::HomeWorkStuckTitleWithoutBudgets,
     Word::HomeWorkFailed,
     Word::HomeWorkFailedTitle,
     Word::HomeWorkRedOnMain,
@@ -3886,7 +3884,7 @@ const ALL: [Word; 2441] = [
     Word::TasksKindWrite,
     Word::TasksPerson,
     Word::HomeLandingQueue,
-    Word::HomeLandedToday,
+    Word::HomeLandedLast24Hours,
     Word::HomeTileNamedCount,
     Word::HomeTileOther,
     Word::HomeTileQueued,
@@ -6253,7 +6251,7 @@ impl Word {
             Self::HomeWorkNeedsYouTitleWithoutFunds => 10380,
             Self::HomeWorkStuck => 10353,
             Self::HomeWorkStuckTitle => 10354,
-            Self::HomeWorkStuckTitleWithoutBudgets => 10381,
+            // 10381 is reserved.
             Self::HomeWorkFailed => 10355,
             Self::HomeWorkFailedTitle => 10356,
             Self::HomeWorkRedOnMain => 10357,
@@ -6380,7 +6378,7 @@ impl Word {
             Self::TasksKindHead => 11088,
             Self::TasksKindWrite => 11089,
             Self::HomeLandingQueue => 10214,
-            Self::HomeLandedToday => 10215,
+            Self::HomeLandedLast24Hours => 10215,
             Self::HomeTileNamedCount => 10243,
             Self::HomeTileOther => 10244,
             Self::HomeTileQueued => 10251,
@@ -9253,14 +9251,13 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWorkNeedsYouTitle => (&[b"a question, an approval or funds that only you can give."], &[]),
         Word::HomeWorkNeedsYouTitleWithoutFunds => (&[b"a question or an approval that only you can give."], &[]),
         Word::HomeWorkStuck => (&[b"stuck"], &[]),
-        Word::HomeWorkStuckTitle => (&[b"temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it."], &[]),
-        Word::HomeWorkStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
+        Word::HomeWorkStuckTitle => (&[b"it is held and cannot move on its own. Someone needs to decide what happens next."], &[]),
         Word::HomeWorkFailed => (&[b"failed"], &[]),
         Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
-        Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
-        Word::HomeWorkRedOnMainTitle => (&[b"tests went red on main after it landed, and were blamed on it; a repair is owed."], &[]),
+        Word::HomeWorkRedOnMain => (&[b"red after landing"], &[]),
+        Word::HomeWorkRedOnMainTitle => (&[b"after it landed, tests on main went red and were blamed on it; it owes their repair."], &[]),
         Word::HomeWorkRepairing => (&[b"repairing"], &[]),
-        Word::HomeWorkRepairingTitle => (&[b"before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself."], &[]),
+        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem before landing without waiting for someone outside the work."], &[]),
         Word::HomeWorkLanding => (&[b"landing"], &[]),
         Word::HomeWorkLandingTitle => (&[b"all its work is built, and it is going into main."], &[]),
         Word::HomeWorkMoving => (&[b"moving"], &[]),
@@ -9381,7 +9378,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TasksEnded => (&[b"Ended"], &[]),
         Word::TasksPerson => (&[b"person ", b""], &[Number]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
-        Word::HomeLandedToday => (&[b"Landed today"], &[]),
+        Word::HomeLandedLast24Hours => (&[b"Landed, last 24 h"], &[]),
         Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
         Word::HomeTileOther => (&[b"other ", b""], &[Number]),
         Word::HomeTileQueued => (&[b"queued ", b""], &[Number]),

@@ -17,7 +17,12 @@ pub const fn word(attention: &Attention) -> Word {
     match attention {
         Attention::Part(w::Attention::Held(_) | w::Attention::ForgeHeld(_)) => Word::HomeHeld,
         Attention::Part(w::Attention::Failed(_)) => Word::GoalFailed,
-        Attention::Part(w::Attention::Repairing(_) | w::Attention::CloseRepairing(_)) => Word::HomeProgressRepairing,
+        Attention::Part(
+            w::Attention::Repairing(_)
+            | w::Attention::CloseRepairing(_)
+            | w::Attention::HeldRepairing(_)
+            | w::Attention::ForgeHeldRepairing(_),
+        ) => Word::HomeProgressRepairing,
         Attention::Waits(_) => Word::GoalWaitsYou,
         Attention::Part(w::Attention::Reds(_)) => Word::HomeProgressRedsOwed,
     }
@@ -43,10 +48,16 @@ fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times, budge
             }
             held(value.since, crate::cards::hold_phrase(value.task, &category, words, budgets), words, times)
         }
-        w::Attention::ForgeHeld(value) => {
-            let (word, holes) = change::hold_cause(&value.hold);
-            held(value.since, crate::common::change::say(words, word, &holes), words, times)
+        w::Attention::ForgeHeld(value) => held(value.since, forge_hold_reason(&value.hold, words), words, times),
+        w::Attention::HeldRepairing(value) => {
+            let category = decode_hold_category(&value.hold)?;
+            if crate::cards::hides_hold_reason(&category, budgets) {
+                words.say(Word::HomeProgressRepairing, &[])
+            } else {
+                crate::cards::hold_phrase(value.task, &category, words, budgets)
+            }
         }
+        w::Attention::ForgeHeldRepairing(value) => forge_hold_reason(&value.hold, words),
         w::Attention::Failed(value) => match value.at {
             Some(at) => {
                 let clock = times.say(words, TimeForm::Clock, Wall::from_nanos(at));
@@ -64,6 +75,11 @@ fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times, budge
         w::Attention::Reds(value) if value.owed == 1 => words.say(Word::AttentionOneRed, &[]),
         w::Attention::Reds(value) => words.say(Word::AttentionReds, &[Hole::Name(count(value.owed, words))]),
     })
+}
+
+fn forge_hold_reason(hold: &w::Hold, words: &Words) -> Box<[u8]> {
+    let (word, holes) = change::hold_cause(hold);
+    crate::common::change::say(words, word, &holes)
 }
 
 fn close_reason(close: &w::AttentionClose, words: &Words) -> Box<[u8]> {

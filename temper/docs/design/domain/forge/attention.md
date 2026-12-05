@@ -78,11 +78,10 @@ read.
   - `recent_main`, the walls at which `main` moved in the 26 hours
     before its latest, oldest first, at most 512: a landing that adds
     one to `main` appends its wall, and drops the walls 26 hours or more
-    before it and, past 512, the oldest. 26 hours hold any person's day
-    by their own clock, 25 hours on a day the clocks go back, so that a
-    page counts the pieces of work landed in its person's day, hour by
-    hour (`../../client/pages/home.md`, 1, *Landed today*). Empty in a
-    row stored before it, so a day counts from the upgrade.
+    before it and, past 512, the oldest. Home bins these walls into the
+    person's current clock hour and the 23 before it
+    (`../../client/pages/home.md`, 1, *Landed, last 24 h*). Empty in a
+    row stored before it, so the window counts from the upgrade.
 
   The facts are the project's and read the same for everyone; a brief
   and its run are each person's (3).

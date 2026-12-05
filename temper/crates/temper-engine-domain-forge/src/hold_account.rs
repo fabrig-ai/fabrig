@@ -7,6 +7,32 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 
+/// The task hold category for a change cause, shared by routing and parts.
+#[must_use]
+pub fn task_hold_kind(why: change::Cause) -> tasks::Hold {
+    match why {
+        change::Cause::BranchMoved
+        | change::Cause::BranchMissing
+        | change::Cause::Retargeted
+        | change::Cause::PullClosed => tasks::Hold::Drift,
+        change::Cause::Authority(cause) => match cause.lack {
+            change::AuthorityLack::Tasks | change::AuthorityLack::Depth => tasks::Hold::Procedure,
+            change::AuthorityLack::Spend => tasks::Hold::Budget,
+        },
+        change::Cause::Stalled => tasks::Hold::Stalled,
+        change::Cause::Runner
+        | change::Cause::RedStands
+        | change::Cause::Copy { .. }
+        | change::Cause::Repairs
+        | change::Cause::Resolutions
+        | change::Cause::Updates
+        | change::Cause::Questions => tasks::Hold::Procedure,
+        change::Cause::Failed | change::Cause::Rejected | change::Cause::CloseRefused | change::Cause::GoalBase => {
+            tasks::Hold::EffectFailed
+        }
+    }
+}
+
 // A judgement's fresh line is never part of the account it replays
 // (temper/docs/design/domain/forge/change/repairs-releases.md, 4).
 #[must_use]

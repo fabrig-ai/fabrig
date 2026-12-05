@@ -203,7 +203,7 @@ pub struct Tiles {
     pub running_too_large: Option<jig_client::TooLarge>,
     pub landing_queue: Option<LandingQueue>,
     pub landing_queue_too_large: Option<jig_client::TooLarge>,
-    pub today: Option<Today>,
+    pub landed: Option<Landed>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -252,17 +252,19 @@ impl LandingQueue {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Today {
+pub struct Landed {
     pub count: u32,
+    /// The viewer's last 24 clock hours, oldest first.
     pub hours: [u32; 24],
-    /// Local hour of the read and count of landings strictly after it.
     pub read: Option<Read>,
-    pub midnight: Option<Wall>,
+    pub next_hour: Option<Wall>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Read {
+    /// Bar index in `Landed::hours`.
     pub hour: usize,
+    /// Landings in the window strictly after the read.
     pub since: u32,
 }
 
@@ -293,13 +295,13 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
     } else {
         None
     };
-    let today = match status {
-        Status::Shown(status) => Some(today(status, now, root.zone_minutes())),
+    let landed = match status {
+        Status::Shown(status) => Some(landed(status, now, root.zone_minutes())),
         Status::Unknown | Status::TooLarge(_) => None,
     };
     let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
     let work = if let Some(reads) = reads { reads.work.tile() } else { Ok(None) };
-    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, today }
+    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, landed }
 }
 
 /// Record the counts after the root has routed changes to all of the shared inputs.
@@ -436,13 +438,15 @@ fn name_slots(live: u32, rows: u32) -> u32 {
 
 const MINUTE: i128 = 60_000_000_000;
 const HOUR: i128 = 3_600_000_000_000;
-const DAY: i128 = 86_400_000_000_000;
+const WINDOW: i128 = 24 * HOUR;
 
-fn today(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Today {
+fn landed(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Landed {
     let now = i128::from(now.as_nanos());
     let offset = i128::from(zone_minutes).checked_mul(MINUTE).expect("zone fits i128");
     let local = now.checked_add(offset).expect("local wall fits i128");
-    let start = now.checked_sub(local.rem_euclid(DAY)).expect("midnight fits i128");
+    let current = now.checked_sub(local.rem_euclid(HOUR)).expect("hour start fits i128");
+    let next = current.checked_add(HOUR).expect("next hour fits i128");
+    let start = next.checked_sub(WINDOW).expect("window start fits i128");
     let read = if let Some(at) = status.read
         && let Some(hour) = hour(at, start)
     {
@@ -450,14 +454,14 @@ fn today(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Today {
     } else {
         None
     };
-    let midnight = match u64::try_from(start.checked_add(DAY).expect("next midnight fits i128")) {
+    let next_hour = match u64::try_from(next) {
         Ok(at) => Some(Wall::from_nanos(at)),
         Err(_) => None,
     };
-    let mut result = Today { count: 0, hours: [0; 24], read, midnight };
+    let mut result = Landed { count: 0, hours: [0; 24], read, next_hour };
     for at in &status.recent_main {
         let Some(hour) = hour(*at, start) else { continue };
-        let bar = result.hours.get_mut(hour).expect("hour is in the day");
+        let bar = result.hours.get_mut(hour).expect("hour is in the window");
         *bar = bar.checked_add(1).expect("recent landings fit");
         result.count = result.count.checked_add(1).expect("recent landings fit");
         if let Some(read) = &mut result.read
@@ -470,8 +474,8 @@ fn today(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Today {
 }
 
 fn hour(at: u64, start: i128) -> Option<usize> {
-    let since = i128::from(at).checked_sub(start).expect("day difference fits i128");
-    if (0..DAY).contains(&since) {
+    let since = i128::from(at).checked_sub(start).expect("window difference fits i128");
+    if (0..WINDOW).contains(&since) {
         return usize::try_from(since.checked_div(HOUR).expect("hour is nonzero")).ok();
     }
     None

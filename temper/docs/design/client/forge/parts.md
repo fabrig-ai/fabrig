@@ -80,7 +80,8 @@ record AttentionFailed { at: option u64 }
 # why: the change panel's Reason (records.md, 4).
 record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
-enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds }
+record AttentionClose { refusal: option CloseFailures }
+enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
 enum GoalClosing { none, closing, landing }
 versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
 versioned record ChatPart { document: option bytes 512 }
@@ -167,8 +168,11 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   the close-check reason for `repairing`, with `refusal: option CloseFailures`
   (`../../domain/forge/change/repairs-releases.md`, 1), `none` as the
   piece prepares to check again. An older stored refusal with no names
-  uses a present refusal with no names or omissions; `reds`, the reds
-  after landing owed. Times are nanoseconds since the epoch. These
+  uses a present refusal with no names or omissions; `held_repairing`
+  and `forge_held_repairing`, the same hold payloads but reported as
+  repairs (4), with the hold's own reason, worded as for a held task or
+  landing without the held age; `reds`, the reds after landing owed.
+  Times are nanoseconds since the epoch. These
   fields and the new kind change the client wire's layout, its version
   frozen (`../../protocol/wires.md`, 9).
 - **`NeedPart`,** of an inbox need row's task T, each field a
@@ -268,16 +272,26 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     change part with none;
   - *the facts,* the first that holds in this order: `held`, a task of
     the piece held, or `forge_held`, a change the forge holds, its cause
-    standing for its task's own hold; `failed`, the goal ended failed, or
-    one of the milestone's goals; `repairing`, a change of the piece in
-    its repairing step or a goal of the piece repairing its close check
-    (`../../domain/forge/change/repairs.md`, 1); and
+    standing for its task's own hold, unless the hold reads as a repair;
+    `failed`, the goal ended failed, or one of the milestone's goals;
+    repairing (a change's repair step, a hold the goal or closer can
+    resolve, or a close check being repaired); and
     `reds`, the uncleared reds after landing blamed on the goal or the
     milestone, counted as a milestone's totals count its `reds`
     (`../../domain/red-findings.md`, section 10), none on a change's. A
     gate's or a close check's refusal is no failure: its change or goal
     repairs or holds, and says so. *Waits on you* comes before these facts: it is the reader's, the
     client joining it from the needs it holds (5), never the part;
+  - *a hold the work can resolve:* if the hold's decision awaits its own
+    live, unheld goal or that goal's live closer, stand the corresponding
+    repairing fact in place of the hold. Use the goal and holder facts of
+    that task, not the milestone or another goal in the part. A rejected
+    decision or a wait on someone else (including a person or role)
+    leaves the hold as held, as does a held or ended goal. A goal's own
+    non-placed hold stands before the child hold it prevents resolving,
+    where both are in the piece. A placed hold alone stays paused and
+    does not obscure a hold the work cannot resolve. These facts do not
+    change any task's phase or the authority to release it.
   - *a close check:* a live goal can repair its closer's refused close
     (`../../domain/forge/branches-closer.md`, 1). Stand `close_repairing`
     in place of both the forge hold and the same close task's own hold
@@ -291,16 +305,19 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     pins again is current at those pins. A missing or older observation
     cannot invalidate a refusal; use the forge's accepted observations,
     including a move outside its writer, not a notification alone.
-    A goal's own hold takes precedence over its close. A close itself
-    remains held, not repairing, for an ended goal or where its
-    escalation was rejected or awaits judgement outside that goal's
-    subtree (jig's `domain/engine/peers.md`, 5.2). Other holds of the
-    piece keep their place. None of this changes a task's phase;
+    A non-placed hold on the goal takes precedence over its close. A
+    close itself remains held, not repairing, for a held or ended goal,
+    a rejected decision or a wait on someone other than that goal or
+    closer, as for any hold (jig's `domain/engine/peers.md`, 5.2). This
+    special reason also covers routing and preparation before the
+    replacement is checked. For a milestone closing its own branch,
+    use the milestone and its closer for that close check alone
+    (`../../domain/milestones.md`, 12). Other holds keep their place;
   - *within a fact,* the oldest: the hold begun first, either kind; the
     failed goal ended first among the ended goals the milestone's part
     reads (3), `at` none where its totals count a failed goal none of
-    those is; the change whose repairing step began first; a tie the
-    lower task first;
+    those is; the repair begun first, using the hold's start for a hold
+    that reads as repairing; a tie the lower task first;
   - *from memory:* the core's live tasks, the forge's change rows and its
     findings, and the ended goals the milestone's part already reads; it
     loads nothing of its own, and its visibility is its row's: only the
@@ -319,7 +336,8 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   marks the milestone by jig's task marks. What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
-  marks; the root sends `parts::Up::Marked` naming a change, its goal,
+  marks, as does a change to the hold's decision; the core also marks
+  rows that depend on the goal or closer for that hold. The root sends `parts::Up::Marked` naming a change, its goal,
   that goal's milestone and its chat, as the changes' rows name them
   (`records.md`, *A project's changes*), wherever the forge saves the
   change into or out of its held or repairing step. The close-check

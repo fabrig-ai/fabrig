@@ -450,6 +450,7 @@ fn open_follow(
             window,
             inbox_tasks: List::with_capacity(0),
             inbox_needs: List::with_capacity(0),
+            goal_inputs: Map::uncapped(),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

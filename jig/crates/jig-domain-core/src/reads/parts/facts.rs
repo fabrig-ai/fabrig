@@ -1,15 +1,16 @@
 //! Joined task facts for connector rows and in-process pages (jig/docs/design/domain/engine/peers.md, 5.2).
 
+use super::goal;
 use crate::{Core, Limits, documents, reads::Row};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use jig_domain_contract::parts::{
-    Descendant, EndedCounts, HoldDecision, QuestionNeed, RelatedTask, TaskFacts, TaskHold,
+    Descendant, EndedCounts, HoldDecision, LiveGoal, QuestionNeed, RelatedTask, TaskFacts, TaskHold,
 };
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Queue};
 
-fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
+pub(super) fn hold(row: &tasks::TaskRecord) -> Option<TaskHold> {
     match &row.phase {
         tasks::Phase::Held { why, .. } => {
             Some(TaskHold { why: *why, since: row.held_since.unwrap_or(row.phase_since) })
@@ -109,7 +110,7 @@ fn place(
     chain: &List<RelatedTask>,
 ) -> (Option<u64>, Option<u64>) {
     let gathering = tasks::gathering::executor(executor);
-    let mut goal = if tracked.is_some() && !gathering { Some(task) } else { None };
+    let mut goal = if goal::is_goal(tracked, executor) { Some(task) } else { None };
     let mut milestone = if gathering { Some(task) } else { None };
     for ancestor in chain {
         if tasks::gathering::executor(ancestor.executor) {
@@ -134,7 +135,9 @@ fn hold_decision(core: &Core, row: &tasks::TaskRecord) -> Option<HoldDecision> {
     match row.escalation {
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(number), .. } => {
             match core.tasks.task(number) {
-                Some(holder) if holder.project == row.project => Some(HoldDecision::Task(number)),
+                Some(holder) if holder.project == row.project && holder.ended_at.is_none() => {
+                    Some(HoldDecision::Task(number))
+                }
                 Some(_) | None => Some(HoldDecision::OutsideProject),
             }
         }
@@ -147,23 +150,28 @@ fn hold_decision(core: &Core, row: &tasks::TaskRecord) -> Option<HoldDecision> {
     }
 }
 
-fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits) -> List<Descendant> {
+fn descendants(core: &Core, row: &tasks::TaskRecord, limits: &Limits, live_goal: Option<LiveGoal>) -> List<Descendant> {
     let mut facts = List::uncapped();
     let mut pending = Queue::uncapped();
     for &child in &row.delegates {
-        pending.push(child);
+        pending.push((child, live_goal));
     }
     for _ in 0..limits.tasks.tree_tasks {
-        let Some(task) = pending.pop() else { break };
+        let Some((task, inherited_goal)) = pending.pop() else { break };
         let Some(child) = core.tasks.task(task) else { continue };
-        if child.project != row.project {
+        if child.project != row.project || child.ended_at.is_some() {
             continue;
         }
         let hold = hold(child);
         let decision = if hold.is_some() { hold_decision(core, child) } else { None };
-        facts.push(Descendant { task, hold, decision }).expect("bounded tree");
+        let live_goal = if goal::is_goal(child.tracked, child.executor()) {
+            goal::read(core, row.project, task)
+        } else {
+            inherited_goal
+        };
+        facts.push(Descendant { task, hold, decision, live_goal }).expect("bounded tree");
         for &child in &child.delegates {
-            pending.push(child);
+            pending.push((child, live_goal));
         }
     }
     facts
@@ -194,6 +202,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
     }
     let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor(), &requester_chain);
+    let live_goal = current_goal(core, row.project, goal);
     let ended = row.ended_delegates;
     TaskFacts {
         task: row.number,
@@ -206,6 +215,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         requester_chain,
         question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: match row.concluded() {
             Some(value) => Some(value.at),
@@ -218,13 +228,18 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         live_delegates: core.tasks.live_delegate_count(row),
         ended: EndedCounts { done: ended.done, failed: ended.failed, cancelled: Some(ended.cancelled) },
         spent,
-        descendants: descendants(core, row, limits),
+        descendants: descendants(core, row, limits, live_goal),
     }
+}
+
+fn current_goal(core: &Core, project: u32, number: Option<u64>) -> Option<LiveGoal> {
+    goal::read(core, project, number?)
 }
 
 fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts {
     let requester_chain = lineage(core, limits, row.project, row.requester, false);
     let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
+    let live_goal = current_goal(core, row.project, goal);
     let ended = &row.ended_delegates;
     TaskFacts {
         task: row.number,
@@ -237,6 +252,7 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
         requester_chain,
         question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: None,
         pending: Box::new([]),
@@ -327,6 +343,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
     let requester_chain = lineage(core, limits, line.project, line.requester, false);
     let executor = line.chip.details.executor;
     let (goal, milestone) = place(line.chip.number, line.tracked, executor, &requester_chain);
+    let live_goal = current_goal(core, line.project, goal);
     TaskFacts {
         task: line.chip.number,
         root: None,
@@ -341,6 +358,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
         requester_chain,
         question: None,
         goal,
+        live_goal,
         milestone,
         concluded_at: None,
         pending: Box::new([]),

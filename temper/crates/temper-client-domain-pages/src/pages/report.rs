@@ -56,7 +56,13 @@ fn read_line(report: &mut Report, paragraph: &mut List<u8>, line: &[u8]) {
     let line = line.trim_ascii_start();
     if let Some(value) = line.strip_prefix(b"Left: ") {
         finish_paragraph(report, paragraph);
-        report.left = Some(bytes::copy_of(value.trim_ascii()));
+        let value = value.trim_ascii();
+        let marker = value.strip_suffix(b".").unwrap_or(value);
+        report.left = if marker.eq_ignore_ascii_case(b"none") || marker.eq_ignore_ascii_case(b"nothing") {
+            None
+        } else {
+            Some(bytes::copy_of(value))
+        };
     } else if let Some(value) = line.strip_prefix(b"Risk: ") {
         finish_paragraph(report, paragraph);
         report.risk = Some(bytes::copy_of(value.trim_ascii()));
