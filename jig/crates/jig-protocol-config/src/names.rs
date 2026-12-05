@@ -1498,7 +1498,7 @@ pub static NAMES: [Name; 261] = [
         name: "core.brief_core_budgets.now",
         unit: Unit::Bytes,
         applies: Applies::NextStart,
-        line: "Bounds a standing task's Now body in one brief.",
+        line: "Bounds a standing role's status note in one brief.",
         value: |limits| u64::from(limits.core.brief_core_budgets.now),
     },
     Name {

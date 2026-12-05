@@ -285,7 +285,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `core.brief_core_budgets.plan` | bytes | 2,048 | next start | Bounds plan section text bytes in one brief. |
 | `core.brief_core_budgets.notes` | bytes | 2,048 | next start | Bounds note index text bytes in one brief. |
 | `core.brief_core_budgets.preferences` | bytes | 2,048 | next start | Bounds whole requester preferences in one brief. |
-| `core.brief_core_budgets.now` | bytes | 4,096 | next start | Bounds a standing task's Now body in one brief. |
+| `core.brief_core_budgets.now` | bytes | 4,096 | next start | Bounds a standing role's status note in one brief. |
 | `core.brief_core_budgets.holdings` | bytes | 4,096 | next start | Bounds connector holding lines in one brief. |
 | `core.public.goals` | count | 0 | next start | Bounds live public goals per board. |
 | `core.public.ended` | count | 0 | next start | Bounds ended public goals kept per project. |
