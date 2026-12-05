@@ -138,13 +138,13 @@ fn text(b: &mut Builder, role: Role, words: &[u8], style: Option<skein_ui::Style
 
 /// The selected way in Settings: a scene if the words fit, an ordinary
 /// stop list with its cards, and a key.
-pub fn rail(b: &mut Builder, path: &wire::BranchPath, all_paths: &[&wire::BranchPath], w: &Words) {
+pub fn rail(b: &mut Builder, path: &wire::BranchPath, w: &Words) {
     use temper_client_view_words::rail::{DATA, KIND, data};
 
     let label = w.say(Word::WaysPath, &[]);
     b.open(Role::Group);
     b.style(look::WAY_RAIL);
-    if let Some(data) = data(path, all_paths, w) {
+    if let Some(data) = data(path, w) {
         b.drawing(KIND, &label, &data, DATA);
     } else {
         b.open(Role::Figure);

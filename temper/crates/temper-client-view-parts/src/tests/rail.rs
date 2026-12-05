@@ -43,7 +43,7 @@ fn settings_rail_fallback_exposes_engine_card_words_without_project_acts() {
             },
         ])),
     };
-    ways::rail(&mut b, &path, &[], &w);
+    ways::rail(&mut b, &path, &w);
     let tree = b.finish();
     let nodes = tree.nodes();
     assert!(nodes.iter().all(|node| node.binding.is_none()));
@@ -80,6 +80,7 @@ fn a_crowded_settings_rail_shows_the_stop_disclosures_and_key_without_a_drawing(
         (Person, Approve, b"a release-maintainer approves"),
         (Person, Approve, b"a security-maintainer approves"),
         (Person, Approve, b"a repository-maintainer approves"),
+        (Person, Approve, b"an infrastructure-maintainer approves"),
         (Code, Merge, b"merge"),
         (Code, Verify, b"verify"),
         (Bar, Branch, b"main"),
@@ -105,7 +106,7 @@ fn a_crowded_settings_rail_shows_the_stop_disclosures_and_key_without_a_drawing(
     };
     let w = super::fixtures::browser_words();
     let mut b = Builder::new(&super::fixtures::tree_limits());
-    ways::rail(&mut b, &path, &[], &w);
+    ways::rail(&mut b, &path, &w);
     let tree = b.finish();
     let nodes = tree.nodes();
     assert!(nodes.iter().all(|node| node.drawing.is_none()));
@@ -113,6 +114,9 @@ fn a_crowded_settings_rail_shows_the_stop_disclosures_and_key_without_a_drawing(
     assert_eq!(nodes[figure].role, Role::Figure);
     let key = figure + usize::try_from(nodes[figure].size).unwrap();
     assert!(nodes[key].styles.as_slice().contains(&look::WAY_RAIL_KEY));
+    for mark in [look::WAY_RAIL_KEY_PERSON, look::WAY_RAIL_KEY_CODE] {
+        assert!(nodes[key..].iter().any(|node| node.styles.as_slice().contains(&mark)));
+    }
     let list = &nodes[figure + 1..key];
     assert_eq!(list[0].role, Role::List);
     assert!(list[0].styles.as_slice().contains(&look::WAY_RAIL_STOPS));

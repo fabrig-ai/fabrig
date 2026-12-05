@@ -92,7 +92,7 @@ fn draw_catalogue(
         let mut earlier = false;
         for row in &shown {
             if selected == Some(row.name) {
-                pane(b, words, bindings, project, ways, row, &shown, editable, ask, earlier);
+                pane(b, words, bindings, project, ways, row, editable, ask, earlier);
                 break;
             }
             earlier |= !row.removed;
@@ -214,7 +214,6 @@ fn pane(
     project: u32,
     ways: &ProjectWays,
     row: &Row<'_>,
-    shown: &List<Row<'_>>,
     editable: bool,
     ask: bool,
     earlier: bool,
@@ -237,20 +236,12 @@ fn pane(
     }
     b.close();
     if let Some(path) = row.path {
-        let mut paths = List::with_capacity(shown.len());
-        for other in shown {
-            if other.name != row.name
-                && let Some(path) = other.path
-            {
-                paths.push(path).expect("at most one path per shown way");
-            }
-        }
         b.open(Role::Slot);
         b.key(row_key(project, row.name, 107));
         if row.removed {
             b.style(look::CATALOGUE_REMOVED);
         }
-        crate::common::ways::rail(b, path, paths.as_slice(), words);
+        crate::common::ways::rail(b, path, words);
         b.close();
     }
     b.close();
