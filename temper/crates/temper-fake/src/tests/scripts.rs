@@ -56,6 +56,7 @@ fn given_scripts_use_document_checks_and_allow_empty_otherwise() {
     }
     for (given, expected) in [
         (json!({"mystery":[]}), "mystery: unknown member\n"),
+        (json!({"pace":{"reply_ms":12}}), "pace: unknown member\n"),
         (json!({"cued":[{"cue":"x","turns":[]}]}), "cued[0].turns: must be non-empty\n"),
         (
             json!({"asked":[{"cue":"x","turns":["yes"],"inputs":[{"cue":"","turn":1}]}]}),
@@ -75,7 +76,41 @@ fn given_scripts_use_document_checks_and_allow_empty_otherwise() {
     }
 }
 
-fn call(document: &llm::Document, query: api::Query) -> Result<api::Answer, api::Failure> {
+#[test]
+fn invalid_script_ranges_name_the_nested_member() {
+    for (range, suffix) in [
+        (json!({"min":2,"max":1}), "max: must be at least min\n"),
+        (json!({"min":0,"max":PACE_MAX_MS + 1}), "max: past its bound\n"),
+        (json!({"min":PACE_MAX_MS + 1,"max":PACE_MAX_MS}), "min: past its bound\n"),
+        (json!({"min":0,"max":1,"other":0}), "other: unknown member\n"),
+        (json!({"min":0}), "max: missing\n"),
+        (json!({"min":0,"max":1.5}), "max: past its bound\n"),
+    ] {
+        let script = json!([{"cue":"request", "turns":["answer"], "pace":{"reply_ms":range}}]);
+        let embedded = json!({"asked": script, "otherwise": ["fallback"]});
+        let error = crate::demo::decode_scripts(&serde_json::to_vec(&embedded).unwrap()).unwrap_err();
+        let mut standalone = llm_document();
+        standalone["asked"] = script;
+        assert_eq!(error.line().as_ref(), format!("demo.asked[0].pace.reply_ms.{suffix}").as_bytes());
+        let error = llm::Document::decode(&serde_json::to_vec(&standalone).unwrap()).unwrap_err();
+        assert_eq!(error.line().as_ref(), format!("asked[0].pace.reply_ms.{suffix}").as_bytes());
+    }
+}
+
+#[test]
+fn standalone_accepts_both_cue_groups_at_the_bound() {
+    let mut value = llm_document();
+    let group: Vec<_> = (0..SCRIPT_BOUND).map(|i| json!({"cue":i.to_string(), "turns":["answer"]})).collect();
+    // Standalone bounds each group independently and allows a cue in both groups.
+    value["asked"] = json!(group);
+    value["cued"] = json!(group);
+    value["otherwise"] = json!([]);
+    let checked = llm::Document::decode(&serde_json::to_vec(&value).unwrap()).unwrap();
+    assert_eq!(checked.asked().len(), SCRIPT_BOUND);
+    assert_eq!(checked.domain(23).scripts().len(), SCRIPT_BOUND * 2);
+}
+
+pub(super) fn call(document: &llm::Document, query: api::Query) -> Result<api::Answer, api::Failure> {
     let configuration = llm::configuration(document, b"key", 23);
     let mut domain = configuration.domain;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: configuration.limits };
@@ -121,9 +156,11 @@ fn strict_document_fails_when_a_script_runs_out() {
 fn joined_cued_and_asked_concatenate_in_source_order() {
     let document = serde_json::to_vec(&llm_document()).expect("model");
     let mut joined = llm::ScriptJoin::empty();
-    joined
-        .push(&document, br#"{"cued":[{"cue":"first","turns":["a"]}],"asked":[{"cue":"request one","turns":["one"]}]}"#)
-        .expect("first");
+    let first = json!({
+        "cued":[{"cue":"first","turns":["a"],"pace":{"reply_ms":{"min":0,"max":12}}}],
+        "asked":[{"cue":"request one","turns":["one"]}]
+    });
+    joined.push(&document, &serde_json::to_vec(&first).unwrap()).expect("first");
     joined
         .push(
             &document,
@@ -131,8 +168,8 @@ fn joined_cued_and_asked_concatenate_in_source_order() {
         )
         .expect("second");
     let value: Value = serde_json::from_slice(&joined.into_bytes()).expect("joined JSON");
-    assert_eq!(value["cued"], json!([{"cue":"first","turns":["a"]},{"cue":"second","turns":["b"]}]));
-    assert_eq!(value["asked"], json!([{"cue":"request one","turns":["one"]},{"cue":"request two","turns":["two"]}]));
+    assert_eq!(value["cued"], json!([first["cued"][0], {"cue":"second","turns":["b"]}]));
+    assert_eq!(value["asked"], json!([first["asked"][0], {"cue":"request two","turns":["two"]}]));
 }
 #[test]
 fn joined_otherwise_last_present_wins_and_absence_keeps_it() {

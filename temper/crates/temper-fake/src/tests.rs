@@ -23,6 +23,10 @@ mod scripts;
 mod stretches;
 mod take;
 
+// protocol/setup/playground.md, 4 and 9: cue groups and inclusive pace range.
+const SCRIPT_BOUND: usize = 40;
+const PACE_MAX_MS: u64 = 60_000;
+
 fn llm_document() -> Value {
     json!({"listen":{"socket":"127.0.0.1:0"},"key":"/tmp/key","tls":null,
         "models":[{"name":"qa","window":4096,"output":1024}],"cued":[],"asked":[],"otherwise":["fallback"]})
@@ -144,8 +148,8 @@ fn llm_document_checks() {
         ("/models/0/output", json!(4097), "models[0].output: must not exceed window\n"),
         ("/models/0", json!({"name":"qa","window":1,"output":1,"extra":0}), "models[0].extra: unknown member\n"),
         ("/models", Value::Array((0..2).map(|_| models[0].clone()).collect()), "models[1].name: must be unique\n"),
-        ("/cued", Value::Array((0..17).map(|_| scripts[0].clone()).collect()), "cued: past its bound\n"),
-        ("/asked", Value::Array((0..17).map(|_| scripts[0].clone()).collect()), "asked: past its bound\n"),
+        ("/cued", json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1]), "cued: past its bound\n"),
+        ("/asked", json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1]), "asked: past its bound\n"),
         ("/asked", json!([{"cue":"","turns":["x"]}]), "asked[0].cue: must be non-empty\n"),
         ("/cued", json!([{"cue":"x".repeat(257),"turns":["x"]}]), "cued[0].cue: past its bound\n"),
         ("/asked", Value::Array((0..2).map(|_| scripts[0].clone()).collect()), "asked[1].cue: must be unique\n"),
@@ -877,7 +881,7 @@ fn standalone_pieces_and_control() {
         let checked = llm::Document::decode(&serde_json::to_vec(&doc).unwrap()).unwrap();
         assert_eq!(checked.control(), Some("[::1]:0".parse().unwrap()));
         let d = crate::read::document(&serde_json::to_vec(&doc["otherwise"][0]).unwrap()).unwrap();
-        let turn = turn::into_skein(turn::Turn::read_standalone(&d, 0, &Path::root(), Some(1)).unwrap());
+        let turn = turn::into_skein(turn::Turn::read_script(&d, 0, &Path::root(), Some(1)).unwrap());
         let api::Line::Pieces { pieces } = &turn.lines[0] else { panic!("pieces preserved") };
         assert_eq!(pieces.len(), 8);
         assert_eq!(pieces[0].text.as_ref(), b"delta");

@@ -1,4 +1,5 @@
 //! Scripted-provider checks over typed world configuration.
+use super::{PACE_MAX_MS, SCRIPT_BOUND};
 use crate::{demo, llm};
 use jig_protocol_config::{self as config, Path};
 use serde_json::{Value, json};
@@ -71,15 +72,12 @@ pub(super) fn read(value: &Value) -> Result<Option<llm::Document>, crate::Refusa
         scripts.as_object_mut().unwrap().remove(name);
     }
     let scripts = demo::decode_scripts(&serde_json::to_vec(&scripts).unwrap())?;
-    let llm = llm::Document::checked(
+    Ok(Some(llm::Document::embedded(
         checked.llm().listen(),
         checked.llm().key().into(),
-        None,
         checked.llm().models().into(),
         scripts,
-        &Path::root().member(b"demo"),
-    )?;
-    Ok(Some(llm))
+    )))
 }
 #[test]
 fn demo_refusals() {
@@ -124,7 +122,7 @@ fn demo_refusals() {
             "demo: names an endpoint not in OpenAI's dialect\n",
         ),
         (
-            vec![("/scripts/asked", Some(json!((0..17).map(|_| scripts[0].clone()).collect::<Vec<_>>())))],
+            vec![("/scripts/asked", Some(json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1])))],
             "demo.asked: past its bound\n",
         ),
         (
@@ -231,6 +229,29 @@ fn demo_acceptance() {
 }
 
 #[test]
+fn both_readers_set_the_default_reply_range() {
+    for (pace, min, max) in [
+        (None, 0_u64, 0_u64),
+        (Some(json!({"reply_ms":1200})), 1200, 1200),
+        (Some(json!({"reply_ms":{"min":1200,"max":PACE_MAX_MS}})), 1200, PACE_MAX_MS),
+    ] {
+        let mut embedded = fixture();
+        let mut standalone = super::llm_document();
+        if let Some(pace) = pace {
+            embedded["scripts"]["pace"] = pace.clone();
+            standalone["pace"] = pace;
+        }
+        let embedded = read(&embedded).unwrap().unwrap();
+        let standalone = llm::Document::decode(&serde_json::to_vec(&standalone).unwrap()).unwrap();
+        for document in [embedded, standalone] {
+            let limits = llm::configuration(&document, b"key", 23).limits;
+            assert_eq!(limits.latency_min, Duration::from_millis(min));
+            assert_eq!(limits.latency_max, Duration::from_millis(max));
+        }
+    }
+}
+
+#[test]
 fn cued_scripts_keep_their_system_placement() {
     let mut value = fixture();
     value["scripts"]["cued"] = json!([
@@ -248,7 +269,7 @@ fn cued_scripts_keep_their_system_placement() {
 
 #[test]
 fn cued_refusals_and_shared_bounds() {
-    let scripts: Vec<_> = (0..16).map(|i| json!({"cue":i.to_string(),"turns":["x"]})).collect();
+    let scripts: Vec<_> = (0..SCRIPT_BOUND).map(|i| json!({"cue":i.to_string(),"turns":["x"]})).collect();
     for (cued, expected) in [
         (json!(null), "demo.cued: wrong value kind\n"),
         (json!({}), "demo.cued: wrong value kind\n"),
@@ -263,21 +284,23 @@ fn cued_refusals_and_shared_bounds() {
             "demo.otherwise: scripts past their joint byte bound\n",
         ),
         (json!(scripts), "demo.cued: past its bound\n"),
-        (json!(vec![scripts[0].clone(); 17]), "demo.cued: past its bound\n"),
+        (json!(vec![scripts[0].clone(); SCRIPT_BOUND + 1]), "demo.cued: past its bound\n"),
     ] {
         let mut value = fixture();
         value["scripts"]["cued"] = cued;
         assert_eq!(read(&value).unwrap_err().line().as_ref(), expected.as_bytes());
     }
-    for cued in [json!([]), json!(&scripts[..15]), json!([{"cue":"x".repeat(256),"turns":vec!["x";8]}])] {
+    for cued in [json!([]), json!(&scripts[..SCRIPT_BOUND - 1]), json!([{"cue":"x".repeat(256),"turns":vec!["x";8]}])] {
         let mut value = fixture();
         value["scripts"]["cued"] = cued;
         assert!(read(&value).unwrap().is_some());
     }
-    let mut value = fixture();
-    value["scripts"]["asked"] = json!([]);
-    value["scripts"]["cued"] = json!(scripts);
-    assert!(read(&value).unwrap().is_some());
+    for (full, empty) in [("cued", "asked"), ("asked", "cued")] {
+        let mut value = fixture();
+        value["scripts"][empty] = json!([]);
+        value["scripts"][full] = json!(scripts);
+        assert!(read(&value).unwrap().is_some());
+    }
 }
 
 #[test]

@@ -20,10 +20,10 @@ pub struct Turn {
 impl Turn {
     /// Reads and checks either deployment spelling at its document path.
     pub fn read(d: &Document, at: u32, p: &Path) -> Result<Self, Refusal> {
-        Self::read_standalone(d, at, p, None)
+        Self::read_script(d, at, p, None)
     }
-    /// The standalone document also permits pieces, takes, credential failures and stretches.
-    pub(crate) fn read_standalone(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Self, Refusal> {
+    /// A credential count admits standalone-only pieces, failures and stretches.
+    pub(crate) fn read_script(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Self, Refusal> {
         let token = d.token(at).ok_or(read::why(p, b"missing"))?;
         if token.kind == Kind::String {
             let text = read::text(d, at, crate::ANSWER_BYTES, p)?;
@@ -52,10 +52,14 @@ impl Turn {
         let items = read::list(d, lines_at, 1, &lines_path)?;
         let mut lines = List::with_capacity(items.len());
         let mut drawn = false;
+        let mut check_position = credentials.is_some();
         for (i, at) in items.iter().enumerate() {
             let line = line(d, *at, &read::index(&lines_path, i), credentials)?;
             if let Line::Drawn { .. } = &line {
                 drawn = true;
+            }
+            if let Line::Take { .. } = &line {
+                check_position = true;
             }
             lines.push(line).expect("bounded lines");
         }
@@ -72,7 +76,7 @@ impl Turn {
         check_answer(&value, p)?;
         // Let skein own line-position rules; diagnose the individual turn before
         // the document's joint script check loses its path.
-        if credentials.is_some() {
+        if check_position {
             let scripts =
                 api::Scripts { cued: Box::new([]), asked: Box::new([]), otherwise: Box::new([value.clone()]) };
             let menu = api::Menu { arguments: Box::new([]), invalid: Box::new([]), slots: Box::new([]) };
@@ -96,9 +100,10 @@ fn line(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Lin
     let args_at = o.member(d, b"arguments");
     let pieces_at = if credentials.is_some() { o.member(d, b"pieces") } else { None };
     let fail_at = if credentials.is_some() { o.member(d, b"fail") } else { None };
-    let take_at = if credentials.is_some() { o.member(d, b"take") } else { None };
-    let before_at = if credentials.is_some() { o.member(d, b"before") } else { None };
-    let after_at = if credentials.is_some() { o.member(d, b"after") } else { None };
+    let take_at = o.member(d, b"take");
+    let before_at = o.member(d, b"before");
+    let after_at = o.member(d, b"after");
+    let source_at = o.member(d, b"source");
     let drawn_at = if credentials.is_some() { o.member(d, b"drawn") } else { None };
     read::finish(o, d, p)?;
     if let Some(at) = drawn_at {
@@ -110,12 +115,13 @@ fn line(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Lin
             || take_at.is_some()
             || before_at.is_some()
             || after_at.is_some()
+            || source_at.is_some()
         {
             return Err(read::why(p, b"expected drawn alone"));
         }
         return stretch(d, at, &p.member(b"drawn"));
     }
-    if take_at.is_some() || before_at.is_some() || after_at.is_some() {
+    if take_at.is_some() || before_at.is_some() || after_at.is_some() || source_at.is_some() {
         if text_at.is_some() || call_at.is_some() || args_at.is_some() || pieces_at.is_some() || fail_at.is_some() {
             return Err(read::why(p, b"expected take, before and after alone"));
         }
@@ -127,7 +133,17 @@ fn line(d: &Document, at: u32, p: &Path, credentials: Option<u32>) -> Result<Lin
         let at = after_at.ok_or(read::why(&p.member(b"after"), b"missing"))?;
         let after = read::text(d, at, crate::ANSWER_BYTES, &p.member(b"after"))?;
         read::nonempty(&after, &p.member(b"after"))?;
-        return Ok(Line::Take { name, before, after, source: api::TakeSource::Conversation });
+        let source = match source_at {
+            None => api::TakeSource::Conversation,
+            Some(at) => {
+                let sp = p.member(b"source");
+                if read::text(d, at, crate::ANSWER_BYTES, &sp)?.as_ref() != b"system" {
+                    return Err(read::why(&sp, b"expected system"));
+                }
+                api::TakeSource::System
+            }
+        };
+        return Ok(Line::Take { name, before, after, source });
     }
     if let Some(at) = fail_at {
         if text_at.is_some() || call_at.is_some() || args_at.is_some() || pieces_at.is_some() {
