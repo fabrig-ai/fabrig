@@ -78,7 +78,8 @@ below is illustrative: its words and look are refined on the recording
 - **Its changes,** in the terminal alone: the page reads its copy's
   base and turn spans as 10 says, and keeps the answer that stands for
   each, a `CopyChangesShown`, for the page's life
-  (`Chat::copy_changes(since)`, none before one is taken).
+  (`Chat::copy_changes(since)`, none before one is taken), and each
+  ended run's turn span answer by its attempt (10, *Each run's*).
 
 ## 3. Its first line
 
@@ -293,7 +294,7 @@ Close this chat? Its work goes on, and what it asks comes to you.
   *Closing*). The browser's close sheet, which asks each delegate's
   fate, is unchanged.
 
-## 10. Its changes in the pane
+## 10. Its changes, in the pane and the conversation
 
 The copy's changes beside the conversation
 (`../../../draft/one-door.execution.md`, C5.4), from the user's design
@@ -339,12 +340,14 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   It can show on every chat in a copy, with a change or none; the
   root's `Act::Mode` moves a chat in a copy's mode as an Ask temper
   chat's.
-  - *It opens by itself* at half the first time the base span's answer
-    (below) lists a file, unless the pane has moved on this page
-    already, by itself or by the person's Ctrl-o: after that only the
-    person's keys, Ctrl-o and Esc, move it. The mode is the page's (`design-session.md`, 1), so a
-    chat opened again starts folded and opens at its first answer
-    listing a file.
+  - *Never by itself* (the user's request of 2026-12-05: "I'd suggest to
+    never open the side pane automatically, since it's a bit
+    surprising, also during the chat"): only the person's Ctrl-o opens
+    it, and Ctrl-o or Esc folds it, on a chat opened again and while
+    its agent works alike. The mode is the page's
+    (`design-session.md`, 1), so every chat opens folded; what the
+    conversation offers instead is a turn's row (*A turn's changes in
+    the conversation*, below).
 - **Its reads,** the root's, `Chat::copy_changes` (2), each the client
   wire's `Read::CopyChanges(CopyChangesRead { task, since, path: none,
   diff })`, family FORGE, in the deployment's scope, as the copy's
@@ -354,13 +357,26 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     shows as all below `HALVES`; the diff costs no forge read, each
     counted file's sides being read for its counts
     (`../../../domain/copies/changes.md`, 3 and 5).
-  - *the turn span,* `since: turn`, at half and at all alone: `diff`
-    true at half, false at all, where its files alone mark the list.
+  - *the turn span,* `since: turn`, in every state: `diff` true at half
+    alone; false while folded, for a turn's row (below), and at all,
+    where its files alone mark the list.
   - *When:* each span the state wants is read once the watch holds a
     copy; again each time the copy's answer names a `head` or a `base`
     other than the one the span's latest read was asked at; and as the
     state changes, where it wants a span or a diff the span's latest
-    read didn't ask. Nothing else is read while folded.
+    read didn't ask. While folded, the turn span is read only once the
+    watch holds a copy and as each of the chat's runs ends (its
+    `RunEnded` taken into the thread), never as the head moves while a
+    run works. No diff is read while folded: the counts alone, until
+    Ctrl-o.
+  - *Each run's:* a turn span's answer that stands (below) and is taken
+    while no run of the chat works is the latest ended run's, kept by
+    that run's attempt for the page's life (2), the latest such answer
+    for an attempt replacing an earlier one; one taken while a run
+    works is "This turn, so far" alone. A run that ended before the
+    page opened has one only where it is the latest and no run works
+    then: the engine keeps the latest turn's span alone
+    (`../../../domain/copies/changes.md`, 2).
   - *Which answer stands:* a span's answer is taken from its latest
     read alone. Its `changes` are taken where they name the copy as
     drawn, `to` the copy's `head` and, for the base span, `from` its
@@ -474,13 +490,50 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     renames, which never hold text;
   - *the diff's cut:* "The diff stops in PATH." (`tui-faint`), PATH the
     answer's `diff_cut`; the files after it are not named above.
+- **A turn's changes in the conversation** (the user's request of
+  2026-12-05: "we should somehow clearly show that diff is available",
+  picked as Claude Code and Codex end a turn in their transcripts):
+  each run of the chat whose kept answer (*Each run's*, above) lists
+  files ends with one row of its own, after its calls and words and
+  before its "Worked for" or its end's line (`chat.md`, 1, *a turn's
+  time*; `run-end.md`, 1), a blank row before it. Illustrative, at 100
+  columns:
+
+  ```
+  ± Changed 2 files: chat-files.md +322 −310, chat-files.status.md +4 −4 · Ctrl-o shows them
+  ```
+
+  - *Its parts:* "±" (`tui-hint`) in the glyph's column, then "Changed
+    N files: " ("Changed 1 file: ") and, for up to three files, each
+    file's last path part, after its last "/", with its counts, "+A −R"
+    (`tui-added`, `tui-removed`, a side with none left out, none for a
+    file not counted), joined by ", "; past three, "Changed N files"
+    and the sums of the counted files' counts, "Changed 7 files +912
+    −140"; "more than N files" where the list has a cut; then " · Ctrl-o
+    shows them" (" · Ctrl-o shows it" for one) (`tui-hint`). The words
+    and names are the conversation's own text.
+  - *A narrow window:* the row never wraps. Whole where it fits; else
+    cut at a name, the names that fit whole with their counts, then
+    " …" (`tui-hint`); where not one fits, the unnamed form with the
+    sums; then the hint goes; then what still does not fit is cut at
+    the window's edge.
+  - *Drawn once,* a keyed entry of the conversation scrolling with its
+    turn (`chat.md`, 1, *Reading back*), with the run's attempt in its
+    key. A run whose answer lists no file, or with no answer kept,
+    draws none. The pane's state changes nothing in it.
 - **The quiet line** on a chat in a copy, its right side after the
   change's "TN · STATE" (5), in place of the pane's parts of
   `design-session.md`, 1, *The quiet line*:
   - *folded,* with the base span's answer listing files: "N files
-    changed · Ctrl-o shows them", one "1 file changed · Ctrl-o shows
-    it", "more than N files changed" where the list has a cut; else
-    "pane: folded · Ctrl-o opens", as for a document;
+    changed · Ctrl-o", one "1 file changed · Ctrl-o", "more than N
+    files changed · Ctrl-o" where the list has a cut, while the
+    conversation's latest such row (above) is not in view; nothing of
+    the pane while it is. In view is read as the host knows it: the
+    body follows its end, and no person's words come after the row,
+    so a followed body shows it among its last rows; reading back, or
+    once the person has written again, it is not; with no row at all,
+    not in view. With no file listed, "pane: folded · Ctrl-o opens",
+    as for a document;
   - *half,* "pane: half · Ctrl-o widens · Esc folds", as for a
     document;
   - *all,* "since BRANCH · PgUp PgDn scroll · Ctrl-o or Esc folds",
@@ -491,11 +544,13 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   `tui-hunk-rule` and `tui-turn-mark`, the pane's alone.
 - **Tests,** focused: the root's, in `temper-client-domain-pages`'s
   tests of the copy (which reads each state makes, in the terminal
-  alone; opening by itself once; the answer that stands); the
+  alone, no diff while folded; never opening by itself; the answer
+  that stands; each run's kept by its attempt); the
   terminal's, in `temper-client-tui`'s tests of the copy, with goldens
   of the three states at 80x24 and 110x32 in both themes from a
-  fixture's base and turn answers; a busy end asked again, its words
-  never drawn, in `temper-client-shell-tui`'s tests of the copy.
+  fixture's base and turn answers, and of a turn's row with one, three
+  and seven files and in a narrow window; a busy end asked again, its
+  words never drawn, in `temper-client-shell-tui`'s tests of the copy.
 
 ## 11. Open questions
 
@@ -511,9 +566,6 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   as the quiet line keeps "TN · landed" (5), until the engine names the
   chat's next change. Default: as it is, until the user asks otherwise
   on a recorded frame.
-- **The pane's state** is the page's (10), so a chat opened again starts
-  folded and opens at half again at its first answer listing a file.
-  Default: as it is, until the TUI keeps a chat's pane across its pages.
 
 ## 12. Later
 

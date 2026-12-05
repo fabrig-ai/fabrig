@@ -192,6 +192,11 @@ its Chats tab open, the box holding the focus:
     3).
   - *the other projects' statuses,* only while the TUI's list of
     projects stands (`projects.md`, 1, *Its reads*).
+  - *the person's dial,* for Config's Your dial row (`config.md`, 3):
+    the `dial` document, one watch in the person's own scope holding
+    every project's row, opened the first time the Config tab shows, as
+    Brief's are on Brief's, and kept as they are. Nothing at the start
+    waits on it (*Drawn together at the start*, below).
 
   Leaving Home leaves none of the launchpad's own (*Read once, then kept
   by watches*, below).
@@ -245,7 +250,8 @@ its Chats tab open, the box holding the focus:
     reads hold about eight watches before Brief opens (the needs watch,
     Home's chats', the roles' watch, the project's document, decided,
     findings) and four more once it has (the project's status, and the
-    work roots, ways and changes of Brief's work); a role's Now and a
+    work roots, ways and changes of Brief's work), and one more once
+    Config has shown (the person's dial); a role's Now and a
     cursor read of the roots past their window are reads, each handle
     given back at its answer, so they take none. The rest of the 17 is for the
     later reads that join them. A launchpad that would keep more than 17

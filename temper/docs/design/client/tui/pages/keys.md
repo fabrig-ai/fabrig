@@ -65,6 +65,13 @@ holding words:
     Emacs or of a shell's line takes it, nor did temper. On a chat and a
     talk it means the same, into the chat's list of what it waits on,
     and out of it again (`waiting.md`, 2).
+  - *Up on a chat's empty box* (or Ctrl-p), while its waiting row
+    stands (`waiting.md`, 1, *When*), is Ctrl-g's alias there, into the
+    list of what it waits on, its first row in focus (the user's request
+    of 2026-12-05): a terminal that keeps Ctrl-g, as Emacs vterm does
+    unless it is sent as C-c C-g, still reaches the list. With words in
+    the box, with no waiting row, or with a list standing, Up does what
+    it did before.
   - *Left on an empty box* does the same, as Claude Code and Codex
     open their agent lists; with words in the box Left is the caret's,
     at their start too.
