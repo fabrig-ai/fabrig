@@ -121,11 +121,9 @@ the box's scripted provider, and what the document loses.
   (`../setup/playground.md`). The fake LLM reads it at its start, and the
   playground's start adds it as the scripted account, as both do today.
 - **Its scripts are in the binary:** `temper-fake`'s
-  `demo/scripts.json`, the `asked`, `cued` and `otherwise` that
-  `temper-box init --box` wrote under `application.demo.llm`, unchanged,
-  read and checked by `temper_fake::demo` as the document's were
-  (`../setup/playground.md`), into the scripts the fake LLM plays and the
-  cues the client suggests.
+  `demo/scripts.json` gives the scripts and their pace. The box and the
+  browser use one script reader (`../setup/playground.md`, 4 and 9). The
+  box plays the rules the reader gives it and suggests the `asked` cues.
 - **The playground is the box's:** the box's typed configuration holds
   its `Demo` at every start, its provider 3, its key file
   `demo/llm.key`, its cues the scripts'; an engine alone holds none, and

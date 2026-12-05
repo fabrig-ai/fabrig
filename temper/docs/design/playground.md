@@ -169,10 +169,11 @@ desktop browsers are well supported (the user, 10-26).
   const is linked only where it is used and the log stays out of the
   worker's module. Another package reads them through this API, never
   by path (`draft/archive/own-files.md`, 2).
-- **Its pace** is the fakes' latencies, which their documents gain: the
-  fake LLM's before each reply's pieces, the fake forge's CI's before
-  its verdict, each a fixed duration, so that a delegate's phases show
-  at 1×. The box's fakes keep none.
+- **Its pace** is the fakes' latencies from their documents
+  (`protocol/setup/playground.md`, 9), on the box too. The model takes
+  a seeded delay before each reply, inheriting the document's range
+  unless the script supplies its own. A fixed or zero delay is a range
+  with equal ends. The delegate's phases show at 1×.
 - **One world per story.** A story's scripts rely on its repository's
   state, so a story is chosen in the frame, and a reset starts the same
   story again on a fresh world.
