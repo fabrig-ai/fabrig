@@ -15,7 +15,8 @@ const GOAL_WATCH: Token = Token::new(831);
 const MILESTONE_WATCH: Token = Token::new(832);
 const CHANGE_WATCH: Token = Token::new(833);
 const GOAL_BUDGET: u64 = 300;
-const WATCH_ROWS: u32 = 8; // The fixture has one milestone, goal, change and producer.
+const WATCH_ROWS: u32 = 8; // Room for the fixture's four task lines.
+const HOLD_TICKS: u32 = 200; // The fixture's forge observation horizon.
 
 struct Piece {
     milestone: u64,
@@ -44,6 +45,36 @@ fn story() -> (World, Piece, engine::Assignment) {
     let change = made[0].task;
     let producer = reviews::next_assignment(&mut world, before);
     (world, Piece { milestone, goal: goal.task, change }, producer)
+}
+
+fn failed_producer() -> (World, Piece, engine::Assignment, w::AttentionForgeHeld, u64) {
+    let (mut world, piece, producer) = story();
+    let goal = world.assigned.iter().find(|run| run.task == piece.goal).expect("goal assignment").clone();
+    answer(
+        &mut world,
+        &producer,
+        5,
+        tasks::End::Finished {
+            result: tasks::TaskResult::Failure { reason: b"Could not make the fix".as_slice().into() },
+            cancel_delegates: false,
+        },
+    );
+    for _ in 0..HOLD_TICKS {
+        let task = live_task(&world, piece.change);
+        if let tasks::Escalation::Waiting { revision, holder: tasks::EscalationHolder::Task(holder), .. } =
+            task.escalation
+            && holder == piece.goal
+        {
+            assert_eq!(task.revisions.hold, revision);
+            let row = world.store.change(piece.change).expect("forge change");
+            let change::State::Held { hold, .. } = row.change.state else { panic!("failed forge change") };
+            assert_eq!(hold.cause, change::Cause::Failed);
+            let expected = w::AttentionForgeHeld { since: hold.since.as_nanos(), hold: w::Hold::Failed };
+            return (world, piece, goal, expected, revision);
+        }
+        world.tick();
+    }
+    panic!("the failed change never escalated to its goal: {:?}", live_task(&world, piece.change).escalation);
 }
 
 fn repairing() -> (World, Piece, engine::Assignment, Box<[u8]>) {
@@ -138,6 +169,26 @@ fn assert_reads(world: &mut World, piece: &Piece, expected: Option<&w::Attention
     for (_, kind, task) in piece.rows() {
         assert_eq!(read_attention(world, kind, task).as_ref(), expected, "kind {kind}, task {task}");
     }
+}
+
+fn expect_watched(world: &mut World, watcher: Token, kind: u32, task: u64, expected: &w::Attention) {
+    let mut last = None;
+    for _ in 0..HOLD_TICKS {
+        if world.documents.iter().any(|(name, _)| *name == watcher) {
+            if let Some(line) = delivered_line(world, watcher, task)
+                && matches!(line.parts.get(0), Some(d::RowPart::Made(_)))
+            {
+                last = decode(line, kind);
+            }
+            acknowledge(world, watcher);
+            if last.as_ref() == Some(expected) {
+                return;
+            }
+        } else {
+            world.tick();
+        }
+    }
+    panic!("watched kind {kind}, task {task}: expected {expected:?}; last made part had {last:?}");
 }
 
 fn ask(world: &mut World, key: u8, op: Op) {
@@ -291,7 +342,6 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
 
 #[test]
 fn a_forge_hold_stands_for_the_change_tasks_jig_hold() {
-    const HOLD_TICKS: u32 = 200; // The repair worlds' CI observation horizon.
     let (mut world, piece, repair, _) = repairing();
     ask(&mut world, 94, Op::Cancel { task: repair.task, reason: b"No repair".as_slice().into(), grace: None });
     answer(&mut world, &repair, 1, tasks::End::Parked);
@@ -305,6 +355,56 @@ fn a_forge_hold_stands_for_the_change_tasks_jig_hold() {
         &piece,
         Some(&w::Attention::ForgeHeld(w::AttentionForgeHeld { since: hold.since.as_nanos(), hold: w::Hold::Failed })),
     );
+    close_piece(&mut world, &piece);
+}
+
+#[test]
+fn passing_a_failed_change_up_refreshes_its_three_parts() {
+    let (mut world, piece, goal, payload, revision) = failed_producer();
+    let repairing = w::Attention::ForgeHeldRepairing(payload.clone());
+    assert_reads(&mut world, &piece, Some(&repairing));
+    for (watcher, kind, task) in piece.rows() {
+        watch_attention(&mut world, watcher, kind, task);
+        expect_watched(&mut world, watcher, kind, task, &repairing);
+    }
+
+    let answer = world.scripted_call(
+        &goal,
+        95,
+        engine::Tool::DecideEscalation { task: piece.change, revision, decision: engine::EscalationDecision::Pass },
+    );
+    assert!(
+        matches!(
+            answer,
+            engine::CallAnswer::EscalationDecided { outcome: tasks::EscalationOutcome::Passed { .. }, .. }
+        ),
+        "{answer:?}"
+    );
+    let expected = w::Attention::ForgeHeld(payload);
+    for (watcher, kind, task) in piece.rows() {
+        expect_watched(&mut world, watcher, kind, task, &expected);
+    }
+    assert_eq!(live_task(&world, piece.change).revisions.hold, revision);
+    assert_reads(&mut world, &piece, Some(&expected));
+    close_piece(&mut world, &piece);
+}
+
+#[test]
+fn holding_the_goal_refreshes_the_failed_changes_own_part() {
+    let (mut world, piece, _goal, payload, revision) = failed_producer();
+    watch_attention(&mut world, CHANGE_WATCH, wire::CHANGE_PART, piece.change);
+    expect_watched(
+        &mut world,
+        CHANGE_WATCH,
+        wire::CHANGE_PART,
+        piece.change,
+        &w::Attention::ForgeHeldRepairing(payload.clone()),
+    );
+    stop(&mut world, piece.goal);
+    assert_eq!(live_task(&world, piece.change).revisions.hold, revision);
+    let held = w::Attention::ForgeHeld(payload);
+    expect_watched(&mut world, CHANGE_WATCH, wire::CHANGE_PART, piece.change, &held);
+    assert_eq!(read_attention(&mut world, wire::CHANGE_PART, piece.change), Some(held));
     close_piece(&mut world, &piece);
 }
 
