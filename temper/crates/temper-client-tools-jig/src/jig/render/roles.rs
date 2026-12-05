@@ -21,7 +21,7 @@ pub(crate) fn refusal(word: &[u8], refusal: &c::Refusal, me: Option<&c::Me>, out
 pub(crate) fn reply_page(
     thread: &jig_client::thread::Thread,
     from: u64,
-    through: Option<u64>,
+    through: u64,
     limits: &Limits,
 ) -> Result<Box<[u8]>, Printed> {
     let bound = u32::try_from(limits.result_bytes).expect("result bound");
@@ -34,10 +34,10 @@ pub(crate) fn reply_page(
     reply_text(thread, from, through, limits, &mut out);
     Ok(out.finish())
 }
-fn reply_text(thread: &jig_client::thread::Thread, from: u64, through: Option<u64>, limits: &Limits, out: &mut Text) {
+fn reply_text(thread: &jig_client::thread::Thread, from: u64, through: u64, limits: &Limits, out: &mut Text) {
     for row in thread.lines.rows.as_slice().iter().rev() {
-        if row.source.position > from
-            && row.source.position <= through.unwrap_or(u64::MAX)
+        if row.source.position >= from
+            && row.source.position <= through
             && let Some(turn) = &row.decoded
         {
             super::turn::reply(thread.task, turn.name, &turn.turn, limits, out);
@@ -46,11 +46,11 @@ fn reply_text(thread: &jig_client::thread::Thread, from: u64, through: Option<u6
 }
 pub(crate) fn reply(reply: &crate::jig::runner::talk::Reply, json: bool, limits: &Limits) -> Printed {
     let mut measure = Text::measure();
-    for chunk in reply.chunks.values() {
+    for chunk in &reply.chunks {
         measure.put(chunk);
     }
     let mut out = Text::writing_exact(measure);
-    for chunk in reply.chunks.values() {
+    for chunk in &reply.chunks {
         out.put(chunk);
     }
     let text = out.finish();
