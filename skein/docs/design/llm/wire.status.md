@@ -13,3 +13,5 @@ Later pages remain `README.md`, section 6's deferred work.
   `skein-llm/src/translate.rs`'s `write_request` sends
   `"text":{"verbosity":"low"}` on every Responses request, using
   `openai/request.rs`'s `VERBOSITY`; no reason is recorded.
+
+- **Not yet:** 1.5 and 1.8: ask for a Responses reasoning summary, keep its display text out of input replay, and identify a summary refusal from HTTP error evidence [in flight: change 33993]
