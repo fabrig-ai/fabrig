@@ -12,7 +12,7 @@ const KEY_COLUMNS: usize = 11;
 const MOVING: [&str; 4] = ["↑ ↓ ^p ^n", "PgUp PgDn", "Home End", "Esc"];
 const CHAT: [&str; 6] = ["Enter", "r", "d ⌫ Del", "o", "n", "c"];
 const BOX: [&str; 6] = ["Esc", "^g", "←", "?", "/", "/ a word"];
-const TABS: [&str; 2] = ["Tab ⇧Tab", "1 2 3 4"];
+const TABS: [&str; 3] = ["Tab ⇧Tab", "1 2 3 4 5", "Enter ␣"];
 
 // A group's phrase holds its head followed by one description per key.
 #[expect(clippy::disallowed_methods, reason = "split validated phrase text into the group's lines")]

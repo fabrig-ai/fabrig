@@ -1,6 +1,7 @@
 //! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
 mod activity;
 mod brief;
+mod config;
 mod keys;
 mod needs;
 mod team;
@@ -96,6 +97,7 @@ pub(crate) enum Entry {
     Activity(Activity),
     Need(NeedRow),
     Team(team::TeamRow),
+    Preference(config::PreferenceRow),
 }
 
 impl Entry {
@@ -104,6 +106,7 @@ impl Entry {
         match self {
             Self::Activity(row) => Some(row.row),
             Self::Need(row) => Some(Row::Need { object: row.object }),
+            Self::Preference(row) => Some(row.selection()),
             Self::Team(row) => match row.role {
                 Some((project, task)) => Some(Row::Role { project, task }),
                 None => None,
@@ -139,6 +142,7 @@ impl Launchpad {
             Row::Need { .. } => Word::NeedRowKeys,
             Row::Role { .. } => Word::RoleRowKeys,
             Row::Goal { .. } => Word::GoalRowKeys,
+            Row::Preference { .. } => Word::PreferenceRowKeys,
         }
     }
 
@@ -401,7 +405,9 @@ fn row_name(part: &Launchpad, root: &Domain, tui: &Tui) -> Option<RowName> {
 
 fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u32, me: &c::Me) {
     if let Some(until) = tui.launchpad_deadline() {
-        if part.wall < until && !launchpad::answered(root, number) {
+        if part.wall >= until || launchpad::answered(root, number) {
+            part.start = Start::Ended;
+        } else if tui.tab() != Tab::Config {
             part.start = Start::Reading;
             part.chat_return_seen = false;
             part.tick = Some(until);
@@ -410,7 +416,6 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
             push(&mut part.before, Role::Paragraph, &reading, Some(look::HINT));
             return;
         }
-        part.start = Start::Ended;
     }
     part.tab = Some(tui.tab());
     let count = launchpad::needs(root, number);
@@ -419,6 +424,8 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
     team::read(part, root, me, number, words);
     if part.tab == Some(Tab::Brief) {
         brief::read(part, root, me, number, count, words);
+    } else if part.tab == Some(Tab::Config) {
+        config::read(part, tui);
     }
 }
 
@@ -433,6 +440,7 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
         (Tab::Needs, Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
         (Tab::Team, Word::TeamTab, u64::from(part.team_count), false),
         (Tab::Brief, Word::BriefTab, 0, false),
+        (Tab::Config, Word::ConfigTab, 0, false),
     ] {
         if used > 0 {
             span(b, b"   ", None);
@@ -483,6 +491,7 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
 fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
     let activity = activity::widths(&part.entries);
     let team = team::widths(&part.entries);
+    let config = if part.tab == Some(Tab::Config) { config::name_width(&part.entries, words) } else { 0 };
     let mut list = false;
     for (index, entry) in part.entries.as_slice().iter().enumerate().take(part.window.after).skip(part.window.first) {
         if part.window.closed && part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
@@ -508,6 +517,7 @@ fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
             Entry::Activity(row) => activity::draw(b, row, activity, part, words),
             Entry::Need(row) => needs::draw(b, row, part, words),
             Entry::Team(row) => team::draw(b, row, team, part, words),
+            Entry::Preference(row) => config::draw(b, row, config, part, words),
         }
     }
     if list {

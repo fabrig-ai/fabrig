@@ -6,7 +6,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use temper_client_tui::{Note, Origin, theme::THEME_KEY};
+use temper_client_tui::{Note, Origin, THINKING_KEY, theme::THEME_KEY};
 use temper_shell::directories;
 
 pub(super) fn relative(origin: &Origin) -> PathBuf {
@@ -51,24 +51,39 @@ pub(super) fn open_with(
     Ok((destination, made))
 }
 
-pub(super) fn theme(
+pub(super) fn preferences(
     directory: &Path,
     origin: &Origin,
     saved: Option<&Origin>,
     user: u32,
     made: bool,
-) -> Option<jig_client::Record> {
-    theme_with(directory, origin, saved, user, made, &mut Disk)
+) -> Vec<jig_client::Record> {
+    preferences_with(directory, origin, saved, user, made, &mut Disk)
 }
 
-pub(super) fn theme_with(
+pub(super) fn preferences_with(
     directory: &Path,
     origin: &Origin,
     saved: Option<&Origin>,
     user: u32,
     made: bool,
     files: &mut impl Files,
-) -> Option<jig_client::Record> {
+) -> Vec<jig_client::Record> {
+    let Some(bytes) = last_store(directory, origin, saved, user, made, files) else { return Vec::new() };
+    [THEME_KEY, THINKING_KEY]
+        .into_iter()
+        .filter_map(|key| jig_client_shell_native::store_record(bytes.expose(), key))
+        .collect()
+}
+
+fn last_store(
+    directory: &Path,
+    origin: &Origin,
+    saved: Option<&Origin>,
+    user: u32,
+    made: bool,
+    files: &mut impl Files,
+) -> Option<Secret> {
     if !made {
         return None;
     }
@@ -81,8 +96,7 @@ pub(super) fn theme_with(
         files.private_root(&component, user).ok()?;
     }
     let max = super::limits::tui().native.connections.body_bytes;
-    let bytes = files.read_private(&other.join("store"), max, user)?;
-    jig_client_shell_native::store_record(bytes.expose(), THEME_KEY)
+    files.read_private(&other.join("store"), max, user)
 }
 
 const FILES: [&str; 3] = ["token", "store", "sign-in"];

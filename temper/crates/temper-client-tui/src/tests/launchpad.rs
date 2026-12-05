@@ -1399,6 +1399,7 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
                         Some(Row::Goal { .. }) => Tab::Brief,
                         Some(Row::Need { .. }) => Tab::Needs,
                         Some(Row::Role { .. }) => Tab::Team,
+                        Some(Row::Preference { .. }) => Tab::Config,
                         Some(Row::Chat { .. }) | None => Tab::Chats,
                     },
                 });
@@ -1559,10 +1560,11 @@ fn the_launchpad_keys_cycle_tabs() {
     use crate::{Arrow, Event};
     let root = list_home();
     for (tab, forward, back) in [
-        (Tab::Chats, Tab::Needs, Tab::Brief),
+        (Tab::Chats, Tab::Needs, Tab::Config),
         (Tab::Needs, Tab::Team, Tab::Chats),
         (Tab::Team, Tab::Brief, Tab::Needs),
-        (Tab::Brief, Tab::Chats, Tab::Team),
+        (Tab::Brief, Tab::Config, Tab::Team),
+        (Tab::Config, Tab::Chats, Tab::Brief),
     ] {
         let view = build(&root, &on(tab));
         assert_eq!(crate::arrow(&view, Arrow::Tab), Some(Event::Tab { tab: forward }));
@@ -1599,6 +1601,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
             Row::Goal { .. } => Tab::Brief,
             Row::Need { .. } => Tab::Needs,
             Row::Role { .. } => Tab::Team,
+            Row::Preference { .. } => Tab::Config,
         };
         tui.step(Told::Tab { tab });
         pick(&mut tui, Some(row), true);
@@ -1807,7 +1810,7 @@ fn the_tab_band_sits_under_the_header_and_above_the_body() {
         assert_eq!(lines.next().unwrap().trim(), "");
         let first = lines.next().unwrap().trim();
         if section {
-            assert!(first.starts_with("Chats   Needs you   Team   Brief"));
+            assert!(first.starts_with("Chats   Needs you   Team   Brief   Config"));
             assert!(first.ends_with("Tab switches"));
             assert_eq!(lines.next().unwrap().trim(), "─────");
             assert_eq!(lines.next().unwrap().trim(), "Open");

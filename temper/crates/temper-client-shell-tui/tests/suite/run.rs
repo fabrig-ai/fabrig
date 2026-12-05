@@ -170,7 +170,7 @@ impl World {
         front: bool,
         config: Config,
         files: Option<Machine>,
-        deployment: Option<(u16, Option<jig_client::Record>)>,
+        deployment: Option<(u16, Vec<jig_client::Record>)>,
     ) -> Self {
         let (mut files, root) = if let Some(mut files) = files {
             let root = files.reopen_root(0);
@@ -228,7 +228,7 @@ impl World {
                 port,
             )))),
             directory: format!("tui/at/127.0.0.1/{port}").as_bytes().into(),
-            theme: deployment.and_then(|(_, theme)| theme),
+            preferences: deployment.map_or_else(Vec::new, |(_, preferences)| preferences),
             address: temper_client_tui::Origin::Http(std::net::SocketAddr::from(([127, 0, 0, 1], port))),
             scheme,
             plain: false,
@@ -421,7 +421,7 @@ impl World {
         self.files.close(root);
         self.run.prepared_origin(Ok(PreparedOrigin {
             directory: HANDED_DIRECTORY.into(),
-            theme: None,
+            preferences: Vec::new(),
             note: None,
             project: None,
         }));
@@ -1844,7 +1844,7 @@ fn deployment_files() -> Machine {
     files
 }
 
-fn at_deployment(files: Machine, port: u16, theme: Option<jig_client::Record>) -> World {
+fn at_deployment(files: Machine, port: u16, preferences: Vec<jig_client::Record>) -> World {
     World::front_configured(
         false,
         false,
@@ -1858,7 +1858,7 @@ fn at_deployment(files: Machine, port: u16, theme: Option<jig_client::Record>) -
         false,
         Config::calm(),
         Some(files),
-        Some((port, theme)),
+        Some((port, preferences)),
     )
 }
 
@@ -1867,7 +1867,7 @@ fn switching_origins_never_loads_another_origins_credential() {
     use temper_client_shell_tui::journey::Line;
     let mut files = deployment_files();
     for (port, held) in [(8367, true), (9000, false), (8367, true)] {
-        let mut world = at_deployment(files, port, None);
+        let mut world = at_deployment(files, port, Vec::new());
         world.settle();
         world.keys(b"\x1bS");
         let lines = replay(&world.recording_file().expect("start facts").0);
@@ -1882,20 +1882,23 @@ fn switching_origins_never_loads_another_origins_credential() {
 }
 
 #[test]
-fn a_carried_theme_is_saved_once_and_loaded_on_return() {
+fn carried_preferences_are_saved_once_and_loaded_on_return() {
     use temper_client_shell_tui::journey::Line;
-    use temper_client_tui::theme::THEME_KEY;
-    let theme = jig_client::Record { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() };
-    let mut first = at_deployment(deployment_files(), 9000, Some(theme));
+    use temper_client_tui::{THINKING_KEY, theme::THEME_KEY};
+    let preferences = [(THEME_KEY, b"dark".as_slice()), (THINKING_KEY, b"shown".as_slice())];
+    let carried = preferences.map(|(key, bytes)| jig_client::Record { key: key.into(), bytes: bytes.into() });
+    let mut first = at_deployment(deployment_files(), 9000, carried.to_vec());
     first.settle();
     first.keys(b"\x1bS");
     let lines = replay(&first.recording_file().expect("first facts").0);
-    assert!(lines.contains(&Line::Stored { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() }));
-    let (store, mode) = first.file(b"tui/at/127.0.0.1/9000/store").expect("theme saved in new store");
+    let (store, mode) = first.file(b"tui/at/127.0.0.1/9000/store").expect("preferences saved in new store");
     assert_eq!(mode, 0o600);
-    assert_eq!(jig_client_shell_native::store_record(&store, THEME_KEY).expect("kept theme").bytes.as_ref(), b"dark");
+    for (key, bytes) in preferences {
+        assert!(lines.contains(&Line::Stored { key: key.into(), bytes: bytes.into() }));
+        assert_eq!(jig_client_shell_native::store_record(&store, key).expect("kept preference").bytes.as_ref(), bytes);
+    }
     assert!(first.file(b"tui/store").is_none());
-    assert_eq!(first.stores, 1, "one Save of the carried theme alone");
+    assert_eq!(first.stores, 1, "one Save of the carried preferences alone");
     first.draining = true;
     first.keys(b"\x03");
     first.drained(false);
@@ -1904,12 +1907,14 @@ fn a_carried_theme_is_saved_once_and_loaded_on_return() {
     first.files.write(address, 0, b"http://127.0.0.1:9000").expect("last address changed");
     first.files.close(address);
     first.files.close(root);
-    let mut second = at_deployment(first.files, 9000, None);
+    let mut second = at_deployment(first.files, 9000, Vec::new());
     second.settle();
     second.keys(b"\x1bS");
     let lines = replay(&second.recording_file().expect("second facts").0);
-    assert!(lines.contains(&Line::Stored { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() }));
-    assert_eq!(second.stores, 0, "a return reads its own theme without carrying again");
+    for (key, bytes) in preferences {
+        assert!(lines.contains(&Line::Stored { key: key.into(), bytes: bytes.into() }));
+    }
+    assert_eq!(second.stores, 0, "a return reads its own preferences without carrying again");
     second.draining = true;
     second.keys(b"\x03");
     second.drained(false);
@@ -2543,7 +2548,7 @@ fn a_same_origin_front_opens_its_directory_once() {
         true,
         Config::calm(),
         Some(files),
-        Some((8367, None)),
+        Some((8367, Vec::new())),
     );
     world.settle();
     assert_eq!(world.run.signed_in().map(Origin::print).as_deref(), Some(HANDED_ADDRESS));

@@ -12,7 +12,7 @@ fn ready(found: bool) -> Run {
     let settings = Settings {
         engine: jig_client_shell_native::Engine::Plain(io::Addr::Ip("127.0.0.1:8367".parse().expect("loopback"))),
         directory: b"tui/at/127.0.0.1/8367".as_slice().into(),
-        theme: None,
+        preferences: Vec::new(),
         address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
         scheme: Some(Scheme::Dark),
         plain: false,

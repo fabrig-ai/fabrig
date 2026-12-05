@@ -807,9 +807,14 @@ fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Wor
             continue;
         }
         view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close || part.renaming())));
-        let address = page_address(root, &part.address, &row_page(row, root.pages().project()));
-        view.row_event = Some(row_event(row, &address));
-        view.focus = Some(address);
+        let address = match row_page(row, root.pages().project()) {
+            Some(page) => Some(page_address(root, &part.address, &page)),
+            None => None,
+        };
+        view.row_event = Some(row_event(row, address.as_deref()));
+        if address.is_some() {
+            view.focus = address;
+        }
         return if part.renaming() {
             Some(Word::RowRenameKeys)
         } else {
@@ -1109,22 +1114,24 @@ pub enum Arrow {
     Web,
 }
 
-fn row_page(row: Row, project: Option<u32>) -> Address {
-    match row {
+fn row_page(row: Row, project: Option<u32>) -> Option<Address> {
+    Some(match row {
         Row::Chat { task } => Address::Chat { task },
         Row::Goal { task } => Address::Task { task },
         Row::Need { .. } => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
         Row::Role { project, task } => Address::Team { project, role: Some(task) },
-    }
+        Row::Preference { .. } => return None,
+    })
 }
 
-fn row_event(row: Row, web: &[u8]) -> Event {
+fn row_event(row: Row, web: Option<&[u8]>) -> Event {
     use temper_client_domain::pages::Act;
     match row {
         Row::Chat { task } => Event::Act { act: Act::Go { address: Address::Chat { task } } },
-        Row::Goal { .. } => Event::Open { address: copy_of(web) },
+        Row::Goal { .. } => Event::Open { address: copy_of(web.expect("a goal has a page")) },
         Row::Need { object } => Event::WalkFrom { object },
         Row::Role { project, task } => Event::Act { act: Act::Go { address: Address::Talk { project, task } } },
+        Row::Preference { preference } => Event::ChangePreference { preference },
     }
 }
 
@@ -1132,8 +1139,9 @@ fn turn_tab(tab: Tab, forward: bool) -> Tab {
     match (tab, forward) {
         (Tab::Chats, true) | (Tab::Team, false) => Tab::Needs,
         (Tab::Needs, true) | (Tab::Brief, false) => Tab::Team,
-        (Tab::Team, true) | (Tab::Chats, false) => Tab::Brief,
-        (Tab::Brief, true) | (Tab::Needs, false) => Tab::Chats,
+        (Tab::Team, true) | (Tab::Config, false) => Tab::Brief,
+        (Tab::Brief, true) | (Tab::Chats, false) => Tab::Config,
+        (Tab::Config, true) | (Tab::Needs, false) => Tab::Chats,
     }
 }
 
@@ -1217,6 +1225,7 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
             return (keys.tab == Tab::Chats).then_some(Event::ClosedChats { shown: !keys.closed_shown });
         }
         Arrow::Open => return view.row_event.clone(),
+        Arrow::Web if keys.tab == Tab::Config => return None,
         Arrow::Web => return Some(Event::Open { address: view.focus.clone()? }),
         Arrow::EnterList | Arrow::Tab | Arrow::BackTab => return None,
     };

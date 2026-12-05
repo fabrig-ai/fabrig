@@ -688,9 +688,9 @@ fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
     let mut host = waiting_at(false);
     let object = shared_question(&host);
     typed(&mut host, b"draft in the box");
-    assert_eq!(host.event_of(&Key::BackTab), Some(Event::Tab { tab: Tab::Brief }));
+    assert_eq!(host.event_of(&Key::BackTab), Some(Event::Tab { tab: Tab::Config }));
     host.report(Report::Key(Key::BackTab));
-    assert_eq!(host.view.tab(), Some(Tab::Brief));
+    assert_eq!(host.view.tab(), Some(Tab::Config));
     assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Chats }));
     host.report(Report::Key(Key::Tab));
     assert_eq!(host.words(), b"draft in the box");
@@ -714,8 +714,11 @@ fn moving_tabs_from_the_list_picks_the_first_row_of_the_new_tab() {
     let mut host = milestone_host();
     host.report(Report::Key(Key::Up));
     assert_eq!(host.view.picked(), Some((Row::Goal { task: NEWEST }, true)));
-    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Chats }));
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Config }));
     host.report(Report::Key(Key::Tab));
-    assert_eq!(host.view.picked(), Some((Row::Chat { task: NEWEST }, true)));
+    assert_eq!(
+        host.view.picked(),
+        Some((Row::Preference { preference: temper_client_tui::Preference::Thinking }, true))
+    );
     assert!(host.frame().cursor().is_none());
 }
