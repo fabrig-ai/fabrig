@@ -19,6 +19,7 @@ pub enum Event {
     Answer { words: Box<[u8]> },
     ReplyAside { turn: jig_client::contract::TurnName },
     Dismiss,
+    BareWordAside,
     Stop,
     Stay,
     Log,

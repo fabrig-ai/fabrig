@@ -665,6 +665,7 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
         catching_up: None,
         landed_default: Box::new([]),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: 7,
         landing: b"main".as_slice().into(),
         more: 0,

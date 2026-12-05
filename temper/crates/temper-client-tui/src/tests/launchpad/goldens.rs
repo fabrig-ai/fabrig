@@ -351,6 +351,26 @@ fn row_name_golden(root: &mut Domain) {
 }
 
 #[test]
+#[expect(clippy::disallowed_macros, reason = "the golden embeds its reviewed print")]
+fn the_bare_word_launchpad_is_its_golden() {
+    let mut root = root(false);
+    super::chat_words(&mut root, b"t");
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Size { columns: FULL.columns });
+    let scheme = Scheme::Dark;
+    let view = laid(&root, &mut tui, scheme, FULL, false);
+    super::super::goldens::check(&[super::super::goldens::Golden {
+        name: "launchpad-word-80x24-dark",
+        tree: view.tree(),
+        scheme,
+        size: FULL,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: Focus::default(),
+        want: include_bytes!("../golden/launchpad-word-80x24-dark.txt"),
+    }]);
+}
+
+#[test]
 fn a_note_that_wraps_takes_two_rows_from_the_window() {
     let root = root(false);
     let mut tui = on(Tab::Chats);

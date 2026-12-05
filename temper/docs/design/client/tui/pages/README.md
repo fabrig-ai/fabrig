@@ -557,7 +557,9 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   the words (`terminal::Act::Dismiss`). A command moved to stays active
   while it matches, and gives way to the first that does once it
   doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
-  the words, no list stands.
+  the words, no list stands. On a project's launchpad a bare word
+  lists the commands it begins (`launchpad.md`, 7, *Commands from a
+  bare word*).
 - **Pressed,** or sent whole, which with its list standing is the same
   press: `/quit` closes the TUI (`../README.md`, 4) and never reaches the root;
   `/new` opens the launchpad (`../host.md`, 1), whose next question starts a new

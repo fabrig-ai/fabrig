@@ -3,6 +3,8 @@
 mod goldens;
 #[path = "launchpad/team.rs"]
 pub(super) mod team;
+#[path = "launchpad/word.rs"]
+mod word;
 use super::fixtures as f;
 use crate::{
     Row, Scheme, Tab, Told, Tui, look,
@@ -1223,7 +1225,11 @@ fn close_rows(session_delegates: u32) -> Domain {
 }
 
 pub(super) fn slash_words(root: &mut Domain) {
-    f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"/".as_slice().into() }) });
+    chat_words(root, b"/");
+}
+
+fn chat_words(root: &mut Domain, words: &[u8]) {
+    f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: words.into() }) });
 }
 
 #[test]

@@ -45,12 +45,14 @@ pub fn goal(
     own_branch: bool,
     attention: Option<w::Attention>,
     closing: w::GoalClosing,
+    reds_owed: u32,
+    live_tasks: Option<u32>,
 ) -> Option<Box<[u8]>> {
     let report = match report {
         Some((headline, at)) => Some(w::GoalReport { headline: headline.clone(), at: at.as_nanos() }),
         None => None,
     };
-    let record = w::GoalPart { report, milestone, own_branch, attention, closing };
+    let record = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed, live_tasks };
     record.encode(&w::CEILINGS).ok()
 }
 
@@ -81,6 +83,7 @@ pub fn milestone(
     goals: &[(TaskLine, Option<Box<[u8]>>)],
     attention: Option<w::Attention>,
     live_goals: Option<w::MilestoneLiveGoals>,
+    waiting_goals: Option<u32>,
 ) -> Option<Box<[u8]>> {
     let limits = &w::CEILINGS;
     let total = value.done.checked_add(value.failed)?.checked_add(value.closed)?.checked_add(value.live)?;
@@ -89,8 +92,15 @@ pub fn milestone(
         Some(at) => Some(at.as_nanos()),
         None => None,
     };
-    let mut record =
-        w::MilestonePart { whole, totals: totals(value), goals: kept.clone(), more: total, attention, live_goals };
+    let mut record = w::MilestonePart {
+        whole,
+        totals: totals(value),
+        goals: kept.clone(),
+        more: total,
+        attention,
+        live_goals,
+        waiting_goals,
+    };
     for (line, headline) in goals {
         if kept.len() == 16 {
             break;
@@ -104,6 +114,7 @@ pub fn milestone(
             more: total.saturating_sub(kept.len()),
             attention: record.attention.clone(),
             live_goals: record.live_goals.clone(),
+            waiting_goals,
         };
         if candidate.measure(limits).ok()? > wire::MILESTONE_PART_BYTES {
             break;
@@ -114,8 +125,12 @@ pub fn milestone(
 }
 
 /// A change row's part (temper/docs/design/client/forge/parts.md, 3).
-pub fn change(attention: Option<w::Attention>) -> Option<Box<[u8]>> {
-    w::ChangePart { attention }.encode(&w::CEILINGS).ok()
+pub fn change(attention: Option<w::Attention>, landing: Option<crate::GoalBranchLanding>) -> Option<Box<[u8]>> {
+    let goal_branch_landing = match landing {
+        Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
+        None => None,
+    };
+    w::ChangePart { attention, goal_branch_landing }.encode(&w::CEILINGS).ok()
 }
 
 /// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).

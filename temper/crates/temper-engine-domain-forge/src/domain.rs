@@ -3669,6 +3669,12 @@ fn outcome_facts(
                 None => Box::new([]),
             };
             if !turn {
+                if let Some(kept) = d.entries.get(&entry)
+                    && let skein_forge_client::Condition::Merge { base } = &kept.entry.effect.condition
+                {
+                    let base = base.clone();
+                    crate::landing_log::observe_goal_branch(d, task, &base, env.wall, out);
+                }
                 crate::landing_log::landed(d, env.wall, commit, task, signed, out);
                 if !d.releases.contains_key(&task) {
                     crate::verification::landed(d, commit, task, out);
@@ -7982,7 +7988,16 @@ fn decide_step(
                     // A turn already asked for the record when it handed the landed prefix.
                     match facts.ask {
                         Some(change::Handed { ask: change::Ask::Landed { .. }, .. }) => {}
-                        Some(_) | None => crate::goal_plan::landed(d, &row),
+                        Some(_) | None => {
+                            let destination = match &pending.pull {
+                                Some(pull) if pull.merged == Some(commit) => pull.base.as_ref(),
+                                Some(_) | None => row.base.as_ref(),
+                            };
+                            crate::landing_log::observe_goal_branch(d, row.task, destination, env.wall, out);
+                            row.goal_branch_landing =
+                                d.changes.get(&row.task).expect("landed change").goal_branch_landing;
+                            crate::goal_plan::landed(d, &row);
+                        }
                     }
                     crate::landing_log::landed(d, env.wall, commit, row.task, Box::new([]), out);
                 }

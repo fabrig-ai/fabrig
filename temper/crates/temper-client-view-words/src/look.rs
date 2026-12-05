@@ -1806,6 +1806,42 @@ pub const NAMES: Names<'static> = Names {
         b"temper-output-stderr",
         b"temper-output-gap",
         b"temper-output-end",
+        b"temper-reserved-996",
+        b"temper-reserved-997",
+        b"temper-reserved-998",
+        b"temper-reserved-999",
+        b"temper-flight-rows",
+        b"temper-flight-line",
+        b"temper-flight-tag",
+        b"temper-flight-name",
+        b"temper-flight-link",
+        b"temper-flight-reds",
+        b"temper-flight-bar",
+        b"temper-flight-segments",
+        b"temper-flight-share",
+        b"temper-flight-done",
+        b"temper-flight-live",
+        b"temper-flight-waiting",
+        b"temper-flight-rest",
+        b"temper-flight-count",
+        b"temper-flight-state",
+        b"temper-flight-signal",
+        b"temper-flight-good",
+        b"temper-flight-muted",
+        b"temper-flight-detail",
+        b"temper-flight-mark",
+        b"temper-work-day-chart",
+        b"temper-work-day-hours",
+        b"temper-work-day-hour",
+        b"temper-work-day-labels",
+        b"temper-work-day-label",
+        b"temper-work-day-row",
+        b"temper-work-day-time",
+        b"temper-work-day-check",
+        b"temper-work-day-title",
+        b"temper-work-day-milestone",
+        b"temper-work-day-commit",
+        b"temper-work-day-fold",
     ],
     regions: &[b"temper-link"],
 };
@@ -2496,6 +2532,41 @@ pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 992 };
 pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
 pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
 pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
+
+// Work’s compact In flight lines (temper/docs/design/client/pages/work.md, 1).
+pub const FLIGHT_ROWS: Style = Style { owner: owner(), token: 1000 };
+pub const FLIGHT_LINE: Style = Style { owner: owner(), token: 1001 };
+pub const FLIGHT_TAG: Style = Style { owner: owner(), token: 1002 };
+pub const FLIGHT_NAME: Style = Style { owner: owner(), token: 1003 };
+pub const FLIGHT_LINK: Style = Style { owner: owner(), token: 1004 };
+pub const FLIGHT_REDS: Style = Style { owner: owner(), token: 1005 };
+pub const FLIGHT_BAR: Style = Style { owner: owner(), token: 1006 };
+pub const FLIGHT_SEGMENTS: Style = Style { owner: owner(), token: 1007 };
+pub const FLIGHT_SHARE: Style = Style { owner: owner(), token: 1008 };
+pub const FLIGHT_DONE: Style = Style { owner: owner(), token: 1009 };
+pub const FLIGHT_LIVE: Style = Style { owner: owner(), token: 1010 };
+pub const FLIGHT_WAITING: Style = Style { owner: owner(), token: 1011 };
+pub const FLIGHT_REST: Style = Style { owner: owner(), token: 1012 };
+pub const FLIGHT_COUNT: Style = Style { owner: owner(), token: 1013 };
+pub const FLIGHT_STATE: Style = Style { owner: owner(), token: 1014 };
+pub const FLIGHT_SIGNAL: Style = Style { owner: owner(), token: 1015 };
+pub const FLIGHT_GOOD: Style = Style { owner: owner(), token: 1016 };
+pub const FLIGHT_MUTED: Style = Style { owner: owner(), token: 1017 };
+pub const FLIGHT_DETAIL: Style = Style { owner: owner(), token: 1018 };
+pub const FLIGHT_MARK: Style = Style { owner: owner(), token: 1019 };
+
+pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1020 };
+pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1021 };
+pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1022 };
+pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1023 };
+pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1024 };
+pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1025 };
+pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1026 };
+pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1027 };
+pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1028 };
+pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1029 };
+pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1030 };
+pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1031 };
 
 #[cfg(test)]
 mod tests {

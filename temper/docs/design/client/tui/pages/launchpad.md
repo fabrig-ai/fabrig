@@ -652,6 +652,25 @@ no bare letter starts the walk. On a chat a chat's question is its own.
     `ClosedChats { shown }` and `Keys { shown }` (`../host.md`, 1). The
     close's confirmation and the rename are the root's (`chat.md`, 1,
     *Renaming*; `keys.md`, 4).
+- **Commands from a bare word** (the user's request of 2026-12-05, as
+  Claude Code's agents panel, `claude agents`, does; a chat lists them
+  from "/" alone, as Claude Code's does): while a project's launchpad's
+  box holds one word, no white space and no leading "/", and no
+  place not yet started, rename or other list stands, the commands
+  offered whose names begin with "/" and the word, byte for byte as
+  the "/" list matches, stand under the box in the quiet line's
+  place: "t" lists `/talk`, `/tell` and `/theme`, "sp" `/speed`. It is
+  the commands' list (`README.md`, 2, *The list*) holding those alone,
+  in its order, the first active, none faint. Up and Down move the
+  active one, the rows out of reach. Tab or Enter puts its name in the
+  box in the word's place, the caret at its end, as if typed: nothing
+  is sent or run, and the "/" list stands with it active, so that a
+  second Enter presses it (the user's word of 2026-12-05). So while it
+  stands Enter never sends the word as a chat. A letter that leaves no
+  command matching, or a space, takes it away, and Enter sends the
+  words as a chat again (`README.md`, 1, *Enter*). Esc closes it and
+  keeps the words, until the box holds no such word. With no project,
+  where Enter starts no chat, no word lists them.
 - **Another project:** `/project` and its list are `projects.md`'s.
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the open tab, each in `tui-note`.

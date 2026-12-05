@@ -2,8 +2,11 @@ use super::fixtures::{self, OWNER};
 use crate::{
     dom::{self, Element},
     mapping::{self, Primary, Words},
+    page::{Op, Page},
 };
-use skein_ui::{Fraction, Made, Modifier, Picture, Region, Role, Run, Shortcut, State, Style, TextRun, Value};
+use skein_ui::{
+    Builder, Fraction, Made, Modifier, NodeId, Picture, Region, Role, Run, Shortcut, State, Style, TextRun, Value, View,
+};
 
 const ROLES: &[(Role, &str, &[&[u8]])] = &[
     (Role::Page, "<div></div>", &[b"generic"]),
@@ -449,6 +452,61 @@ fn each_state_and_property_maps_to_its_attribute() {
             _ => Primary::Control,
         };
         assert_eq!(dom::print(&property_element(&made, &look, primary, *case)), *expected, "{role:?}: {case:?}");
+    }
+}
+
+fn bound_button(builder: &mut Builder, state: Option<State>) {
+    builder.open(Role::Button);
+    builder.name(b"Details");
+    builder.bind(fixtures::binding(1));
+    if let Some(state) = state {
+        builder.state(state);
+    }
+    builder.close();
+}
+
+#[test]
+fn a_bound_button_maps_only_its_explicit_disclosure_state() {
+    let look = fixtures::look();
+    for (state, expected) in [
+        (Some(State::Collapsed), r#"<button data-node="1" type="button" aria-expanded="false">Details</button>"#),
+        (Some(State::Expanded), r#"<button data-node="1" type="button" aria-expanded="true">Details</button>"#),
+        (None, r#"<button data-node="1" type="button">Details</button>"#),
+    ] {
+        let mut builder = Builder::new(&fixtures::LIMITS);
+        bound_button(&mut builder, state);
+        let tree = builder.finish();
+        let mut made = Made::of(tree.get(0).expect("bound button"));
+        made.id = NodeId(1);
+        assert_eq!(dom::print(&mapping::element(&made, &look, b"/", Primary::Control, &Words::ENGLISH)), expected);
+    }
+}
+
+#[test]
+fn changing_a_bound_buttons_disclosure_state_patches_its_attribute() {
+    const BUTTON: NodeId = NodeId(1); // The only node in the tree.
+    let limits = &fixtures::LIMITS;
+    let mut view = View::new(limits);
+    let mut page = Page::new(fixtures::look(), limits, b"/", Primary::Control);
+    let mut shown = 0;
+    page.apply(&fixtures::patches(&mut view, shown, |b| bound_button(b, None)), &mut Vec::new());
+    for (state, expanded) in [
+        (Some(State::Collapsed), Some("false")),
+        (Some(State::Expanded), Some("true")),
+        (None, None),
+        (Some(State::Expanded), Some("true")),
+        (Some(State::Collapsed), Some("false")),
+        (None, None),
+    ] {
+        shown += 1;
+        let patches = fixtures::patches(&mut view, shown, |b| bound_button(b, state));
+        let mut ops = Vec::new();
+        page.apply(&patches, &mut ops);
+        assert!(
+            matches!(ops.as_slice(), [Op::Attributes { node: BUTTON, element, own_content_changed: false }]
+                if element.attribute("aria-expanded") == expanded),
+            "expected only aria-expanded={expanded:?} on the same button, got {ops:?}"
+        );
     }
 }
 

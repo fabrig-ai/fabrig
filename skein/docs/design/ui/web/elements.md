@@ -82,7 +82,9 @@ the host tests (`testing.md`).
     gives them a `<span>` through its own elements (`elements.md`, section 5). Its words
     join the summary's, the disclosure's accessible name;
   - *states:* disabled is `disabled` where the element takes it, else
-    `aria-disabled`; expanded `aria-expanded`; busy `aria-busy`; current
+    `aria-disabled`; expanded and collapsed `aria-expanded="true"` and
+    `aria-expanded="false"` respectively on a bound control; busy
+    `aria-busy`; current
     `aria-current`, `page` on a link; invalid `aria-invalid`; pressed
     `aria-pressed`, a check's `checked`; selected `aria-selected`, a
     choice's `checked`, an option's `selected`; required `required`

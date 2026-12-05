@@ -620,7 +620,9 @@ impl Host {
 
     fn build_view(&mut self) {
         let keys_were_shown = self.view.keys_shown();
-        tui::sync_offers(self.state.as_mut().expect("started TUI"), &self.root);
+        let state = self.state.as_mut().expect("started TUI");
+        state.sync_bare_word(&self.root);
+        tui::sync_offers(state, &self.root);
         if tui::build(
             &mut self.view,
             self.state.as_ref().expect("started TUI"),
@@ -1066,6 +1068,7 @@ impl Host {
             }
             tui::Event::ReplyAside { turn } => self.tell(Told::ReplyAside { turn }),
             tui::Event::Dismiss => self.dismiss(),
+            tui::Event::BareWordAside => self.tell(Told::BareWordAside { aside: true }),
         }
     }
 
@@ -2467,6 +2470,12 @@ fn list_command(
             return Command::Nothing;
         }
     }
+    if matches!(key, Key::Tab | Key::Enter)
+        && tui::escape(view) == Some(tui::Event::BareWordAside)
+        && let Some(completed) = complete_bare_word(view, focus, bounds)
+    {
+        return completed;
+    }
     if *key == Key::Tab
         && let Some(completed) = complete_project(view, focus, bounds)
     {
@@ -2476,6 +2485,18 @@ fn list_command(
         return command(key, view.tree(), focus, deleted, &paste::link_bounds(bounds, node));
     }
     command(key, view.tree(), focus, deleted, bounds)
+}
+
+// A bare word is a prefix only after the slash (temper/docs/design/client/tui/pages/launchpad.md, 7,
+// *Commands from a bare word*). Enter and Tab both edit the box here, not run the command.
+fn complete_bare_word(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limits) -> Option<Command> {
+    use skein_ui_screen::options;
+    let tree = view.tree();
+    let field = tree.find(focus.node?)?;
+    let menu = options::menu(tree, focus.node)?;
+    let active = options::active(tree, menu.id, focus.active)?;
+    let tui::Event::Typed { value } = tui::event(view, active, skein_ui::Act::Press)? else { return None };
+    complete_name(field, active, value, focus, bounds)
 }
 
 // Skein's Tab completes literal prefixes. The project picker also admits ASCII-case variants.
@@ -2493,13 +2514,23 @@ fn complete_project(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limi
     if start == prefix || !start.eq_ignore_ascii_case(prefix) {
         return None;
     }
-    let other = skein_lib::usize_of(field.text_bytes()).saturating_sub(value.len());
-    if name.len().saturating_add(other) > skein_lib::usize_of(bounds.text_per_node) {
+    complete_name(field, active, name.into(), focus, bounds)
+}
+
+fn complete_name(
+    field: &skein_ui::Node,
+    active: skein_ui::NodeId,
+    value: Box<[u8]>,
+    focus: &mut Focus,
+    bounds: &skein_ui::Limits,
+) -> Option<Command> {
+    let other = skein_lib::usize_of(field.text_bytes()).saturating_sub(field.value.as_ref()?.text.len());
+    if value.len().saturating_add(other) > skein_lib::usize_of(bounds.text_per_node) {
         return Some(Command::Nothing);
     }
     focus.active = Some(active);
-    focus.caret = u32::try_from(name.len()).expect("item name fits node text bound");
-    Some(Command::Act { node: field.id, act: skein_ui::Act::Input { value: name.into() } })
+    focus.caret = u32::try_from(value.len()).expect("item name fits node text bound");
+    Some(Command::Act { node: field.id, act: skein_ui::Act::Input { value } })
 }
 
 fn same_origin(origin: &tui::Origin, authority: &[u8]) -> bool {

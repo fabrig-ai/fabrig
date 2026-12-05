@@ -46,8 +46,13 @@ fn still_drawn(page: &mut Page, before: &[u8], turn: &str) {
     assert_eq!(kit::text(page.view.tree()).as_ref(), before, "{turn}");
 }
 
-fn changed_subject(subject: &w::Owned) -> bool {
+fn changed_subject(subject: &w::Owned, changed_status: bool) -> bool {
     if subject.owner != w::Owner::Jig {
+        use temper_client_protocol_wire::{self as wire, v1 as f};
+        let owner = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&subject.record)).unwrap();
+        if let f::Watch::Status(_) = wire::decode_watching(&owner.record, &f::CEILINGS).unwrap().watch {
+            return changed_status;
+        }
         return false;
     }
     let subject = w::Subject::decode(&w::CEILINGS, &mut Reader::new(&subject.record)).unwrap();
@@ -80,7 +85,7 @@ fn reopened(
             Some(w::Digest { bytes: digest_held }),
             "the digest names the last document taken for this watch"
         );
-        let first = if changed && changed_subject(&open.subject) {
+        let first = if changed && changed_subject(&open.subject, project.status.red) {
             deliveries = deliveries.checked_add(1).unwrap();
             let document = project.answer(&open.subject, true);
             let digest = digest(&document.record);
@@ -92,7 +97,14 @@ fn reopened(
         firsts.push(first);
     }
     assert!(held.is_empty(), "every frame and page watch reopens");
-    assert_eq!(deliveries, if changed { 2 } else { 0 });
+    assert_eq!(
+        deliveries,
+        match (changed, project.status.red) {
+            (false, _) => 0,
+            (true, false) => 2,
+            (true, true) => 3,
+        }
+    );
     firsts
 }
 
@@ -162,10 +174,15 @@ fn add_need(project: &mut Project, number: u64, goal: u64) {
 }
 
 fn work_need_drawn(tree: &skein_ui::Tree) -> bool {
-    tree.nodes().iter().enumerate().filter(|(_, node)| node.role == Role::Item).any(|(index, _)| {
-        let row = kit::node_text(tree, index);
-        skein_lib::bytes::find(&row, b"Nested goal 0").is_some() && skein_lib::bytes::find(&row, b"needs you").is_some()
-    })
+    tree.nodes()
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINE))
+        .any(|(index, _)| {
+            let row = kit::node_text(tree, index);
+            skein_lib::bytes::find(&row, b"Live milestone 0").is_some()
+                && skein_lib::bytes::find(&row, b"needs you").is_some()
+        })
 }
 
 #[test]
@@ -194,6 +211,9 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
             |project| {
                 project.goals[usize::from(!home)].chip.title = kit::task::document_words(TITLE);
                 add_need(project, added, if home { 101 } else { 3000 });
+                if !home {
+                    project.status.red = true;
+                }
             },
             true,
         );
@@ -203,7 +223,8 @@ fn changed_rows_and_needs_draw_from_the_resume_batch() {
             home::assert_progress_piece(page.view.tree(), TITLE);
             assert!(page.root.pages().goals().unwrap().needs_person(101));
         } else {
-            assert!(work_need_drawn(page.view.tree()), "the nested goal draws its new needs state");
+            assert!(work_need_drawn(page.view.tree()), "the milestone draws the nested goal's needs state");
+            contains(&main, "main red");
         }
     });
 }

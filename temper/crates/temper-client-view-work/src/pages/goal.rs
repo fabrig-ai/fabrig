@@ -600,38 +600,27 @@ impl<'a> Delegates<'a> {
         let mut more = false;
         let mut refused = None;
         if let Some(page) = root.pages().task() {
+            let mut ended_rows = &[][..];
+            let mut tree_rows = &[][..];
             if let Some(ended) = &page.ended
                 && let Some(page) = &ended.page
-                && let c::EndedGroup::Rows { rows: ended, after, cut } = &page.ended
+                && let c::EndedGroup::Rows { rows, after, cut } = &page.ended
             {
                 more = after.is_some() || *cut;
-                for row in ended {
-                    rows.insert(
-                        row.chip.task,
-                        Delegate { chip: &row.chip, ended: row.ended_at, line: delegate_line(&row.chip, &open) },
-                    )
-                    .expect("delivered delegate rows fit");
-                }
+                ended_rows = rows.as_slice();
             }
             if let Some(document) = root.client().document(page.tree) {
                 refused = document.too_large;
                 if refused.is_none()
                     && let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest
                 {
-                    for row in &tree.rows {
-                        if row.parent == page.number {
-                            rows.insert(
-                                row.chip.task,
-                                Delegate {
-                                    chip: &row.chip,
-                                    ended: row.chip.details.details.ended_at,
-                                    line: delegate_line(&row.chip, &open),
-                                },
-                            )
-                            .expect("delivered delegate rows fit");
-                        }
-                    }
+                    tree_rows = tree.rows.as_slice();
                 }
+            }
+            let delegates = goal::delegates(page.number, ended_rows, goal::DelegateSource::Tree(tree_rows));
+            for (task, row) in &delegates {
+                rows.insert(*task, Delegate { chip: row.chip, ended: row.ended, line: delegate_line(row.chip, &open) })
+                    .expect("delivered delegate rows fit");
             }
         }
         Self { rows, more, refused }

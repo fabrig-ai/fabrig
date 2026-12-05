@@ -304,7 +304,7 @@ fn milestone_parts_keep_live_and_ended_goal_lines_from_the_party_read() {
     assert_eq!((totals.live, totals.done), (1, 1));
     // The second goal has been assigned and has not begun closing, so it is neither waiting nor landing.
     let expected =
-        forge_top::parts::milestone(None, &totals, &[(live.clone(), None), (ended.clone(), None)], None, None)
+        forge_top::parts::milestone(None, &totals, &[(live.clone(), None), (ended.clone(), None)], None, None, Some(0))
             .expect("the two goal lines encode");
     assert_eq!(part(&mut world, milestone).encode(&w::CEILINGS).unwrap(), expected);
     world.close();

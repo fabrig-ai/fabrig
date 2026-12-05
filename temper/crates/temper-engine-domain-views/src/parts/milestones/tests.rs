@@ -227,3 +227,15 @@ fn landing_takes_precedence_when_all_goals_also_qualify_as_waiting() {
     set_closer(&mut forge, &env, FIRST_GOAL, closer::Step::Land);
     assert_eq!(part(&mut memory, &forge, &row, &facts).live_goals, Some(MilestoneLiveGoals::Landing));
 }
+
+#[test]
+fn waiting_counts_include_goals_beyond_the_drawn_lines() {
+    let (row, goal) = lines();
+    let (forge, _) = forge();
+    let mut states = [MOVING; ALL_GOALS];
+    *states.last_mut().unwrap() = WAITING;
+    let (mut memory, facts) = facts(u32::try_from(ALL_GOALS).unwrap(), &goal, &states);
+    let part = part(&mut memory, &forge, &row, &facts);
+    assert_eq!(part.more, 1, "the only waiting goal is beyond the line bound");
+    assert_eq!(part.waiting_goals, Some(1));
+}
