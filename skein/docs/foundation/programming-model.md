@@ -206,7 +206,11 @@ to a file.
   binary and its tests share one build of each dependency; every
   binary's `main` therefore installs `skein_fail_stop`'s hook before
   anything else, which reports the panic and aborts before anything
-  unwinds, and each repository's gate checks that it does. A binary that
+  unwinds, and each repository's gate checks that it does. A fuzz
+  target has no `main` of its own: libFuzzer's runs it, and
+  `libfuzzer-sys` installs a hook that aborts on a panic before the
+  first input, so fail-stop holds, and the gate's check names each
+  target as an exception (cli.md, 9). A binary that
   changed its terminal gives the hook a restoration to run before its
   report (`before_report`; ../design/runtime/shell-startup.md, 1.3), so the report reaches the
   person's own screen. In a client compiled

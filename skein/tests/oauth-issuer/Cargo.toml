@@ -7,17 +7,49 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[package.metadata]
+cargo-fuzz = true
+
 [lib]
 test = false
 doctest = false
 
+[[bin]]
+name = "authorize"
+path = "fuzz/targets/authorize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "token"
+path = "fuzz/targets/token.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bearer"
+path = "fuzz/targets/bearer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "state"
+path = "fuzz/targets/state.rs"
+test = false
+doc = false
+bench = false
+
 [dependencies]
+libfuzzer-sys.workspace = true
 skein-lib.workspace = true
 skein-json.workspace = true
+skein-oauth-issuer.workspace = true
 skein-tls.workspace = true
 
 [dev-dependencies]
-skein-oauth-issuer.workspace = true
 skein-oauth.workspace = true
 skein-heap.workspace = true
 skein-world.workspace = true

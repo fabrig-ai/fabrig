@@ -35,6 +35,14 @@ fn exceptions_only_shrink() {
 }
 
 #[test]
+fn fuzz_target_exceptions_pass_with_or_without_a_finding() {
+    let exceptions = [Exception { what: "demo fuzz", until: "never: a fuzz target" }];
+    for findings in [vec![], vec!["demo fuzz".to_owned()]] {
+        assert_eq!(judged("demo", &findings, &exceptions), None);
+    }
+}
+
+#[test]
 fn layout_requires_the_named_package_path_and_no_library_or_other_binary() {
     for (package, path, extra, expected) in [
         ("demo", "/workspace/skein/bin/demo/main.rs", None, vec![]),
