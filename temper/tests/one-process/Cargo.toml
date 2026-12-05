@@ -83,6 +83,7 @@ smith-charter.workspace = true
 smith-faults.workspace = true
 smith-transcript.workspace = true
 skein-lib.workspace = true
+skein-channel.workspace = true
 skein-codec.workspace = true
 skein-deflate.workspace = true
 skein-oauth-accounts.workspace = true

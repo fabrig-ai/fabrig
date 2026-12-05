@@ -1,15 +1,18 @@
-//! The stopped engine's opening, catch-up and worker verdict on the settled image.
+//! The stopped engine's opening, catch-up and worker verdict on the settled image
+//! (temper/docs/design/protocol/wires.md, 10.2).
 use crate::{
     fixtures, golden,
     testing::{Disk, USER},
 };
 use jig_domain_core::{CoreKey, CoreRecord, Key, Record};
-use jig_protocol_store::{Event, Get, Request, Row, Write};
+use jig_protocol_store::{Event, Get, OpenedTerm, OpenedWire, Request, Row, WorkerOpening, Write};
+use jig_protocol_worker_wire as worker_wire;
+use skein_channel::Direction;
 use skein_fake_machine::Machine;
 use skein_forge::api::Repository;
 use skein_forge_client as client;
 use skein_io::{Addr, Name, kernel::Op};
-use skein_lib::{Env, List, Queue, Token};
+use skein_lib::{Env, List, Queue, Token, Wall};
 use temper_engine_domain_forge as forge;
 use temper_engine_service::{self as service, startup};
 use temper_playground::programs::prepared_schemas;
@@ -17,7 +20,7 @@ use temper_shell::directories::Directories;
 
 pub(super) const OWNER: Token = Token::new(77);
 
-fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
+fn seed(disk: &mut Disk, inputs: &startup::LimitInputs, opening: WorkerOpening) -> Box<[u8]> {
     let (mut jig, own) = inputs.stock().expect("fixture stock limits");
     let root = startup::engine_limits(&mut jig, &own, None).expect("fixture engine limits");
     let limits = startup::checked_store(&root, &jig.store, None).expect("fixture store limits");
@@ -65,6 +68,7 @@ fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
         Write::Remove { key: playground },
         Write::Put { key: key.clone(), value: temper_protocol_store::records::encode(&forge) },
         Write::Save(Record::Core(CoreRecord::Deployment(header))),
+        Write::Opening(opening),
     ];
     keep_change_watch(&env, &mut writes);
     store.ask(Request::Commit { number: last + 1, writes: writes.into_boxed_slice() });
@@ -75,6 +79,37 @@ fn seed(disk: &mut Disk, inputs: &startup::LimitInputs) -> Box<[u8]> {
     );
     disk.close(store);
     key
+}
+
+// State the stock channel figures so the rehearsal isolates the wire refusal.
+fn local_opening(engine: &service::settings::Engine, at: Wall) -> WorkerOpening {
+    let limits = service::workers::limits(engine).expect("fixture worker channel limits");
+    let codec = worker_wire::sizes::limits(&limits.sizes).expect("fixture worker record bounds");
+    let schema = worker_wire::schema(&codec).expect("fixture worker channel table");
+    WorkerOpening {
+        worker: "local".into(),
+        wires: worker_wire::spoken()
+            .iter()
+            .chain(&[temper_protocol_worker_wire::spoken()])
+            .map(|wire| {
+                let mut layout = wire.layout;
+                if wire.name == "smith-pieces" {
+                    // Pieces cross as written; the judge compares the layout without reading this text.
+                    layout[..8].copy_from_slice(&0x52a2_d3c5_6ef3_b207_u64.to_be_bytes());
+                }
+                OpenedWire { name: wire.name.into(), layout, text: wire.text.as_bytes().into() }
+            })
+            .collect(),
+        output: limits.room,
+        terms: schema
+            .kinds
+            .iter()
+            .filter(|kind| kind.direction == Direction::FromResponder)
+            .map(|kind| OpenedTerm { kind: kind.kind, largest: kind.largest })
+            .collect(),
+        jobs: service::limits::jobs(&engine.jig.limits),
+        at,
+    }
 }
 
 // Give story A's still-live writer a watch on the landed change's pull.
@@ -203,14 +238,25 @@ pub fn a_live_change_and_uncertain_write_reach_the_opening_without_network(
     given: &service::stock::Given,
 ) {
     let directories_jig = temper_service_shell::jig_directories(directories);
-    let engine = temper_engine_shell::serve::settings(document, directories, given);
-    let accounts = accounts(&engine);
     let seeds = fixtures::seeds();
-    let models = jig_protocol_config::core(&engine, seeds.deployment, seeds.seed).settings.models;
     let files = service::settings::Files { entries: List::with_capacity(0) };
+    let stock = startup::checked_start_with(
+        document,
+        &directories_jig,
+        &files,
+        None,
+        &seeds,
+        List::with_capacity(0),
+        None,
+        given,
+    )
+    .expect("checked stock fixture engine");
+    let accounts = accounts(&stock.engine.jig);
+    let models = jig_protocol_config::core(&stock.engine.jig, seeds.deployment, seeds.seed).settings.models;
     let inputs = startup::LimitInputs::new(document, &directories_jig, &files, None, &seeds, given, false, None);
     let mut disk = Disk::new(machine);
-    let key = seed(&mut disk, &inputs);
+    let opening = local_opening(&stock.engine, disk.sim.wall());
+    let key = seed(&mut disk, &inputs, opening);
     let before = golden::files::image_root(&mut disk.machine, 0);
     let mut store = service::store::Store::for_limits(&inputs, &models).expect("rehearsal store limits");
     store.prepared_schemas(prepared_schemas());
