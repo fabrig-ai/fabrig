@@ -398,6 +398,7 @@ pub fn config(seed: u64) -> engine::Config {
                     }]),
                 },
             },
+            reserved: &[],
             seed_projects: Box::new([jig_domain_core::SeedProject {
                 number: 1,
                 name: "Project 1".into(),

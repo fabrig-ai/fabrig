@@ -22,11 +22,19 @@ pub struct Fixed {
     pub connectors: Option<Box<[u16]>>,
     pub acts: Option<Box<[jig_domain_core_vocabulary::people::ActGrant]>>,
     pub projects: Option<Box<[Project]>>,
+    pub reserved: &'static [&'static str],
     pub clients: Option<FixedClients>,
 }
 impl Fixed {
-    pub const NONE: Self =
-        Self { deployment: None, providers: None, connectors: None, acts: None, projects: None, clients: None };
+    pub const NONE: Self = Self {
+        deployment: None,
+        providers: None,
+        connectors: None,
+        acts: None,
+        projects: None,
+        reserved: &[],
+        clients: None,
+    };
 }
 
 pub(crate) fn refuse(
@@ -64,6 +72,17 @@ pub(crate) fn check(fixed: &Fixed, limits: &Limits, problems: &mut Problems) {
     }
     if let Some(providers) = &fixed.providers {
         crate::domain::check_providers(providers, &Path::root().member(b"providers"), problems);
+    }
+    if let Some(projects) = &fixed.projects {
+        let path = Path::root().member(b"projects");
+        for (index, project) in projects.iter().enumerate() {
+            let name = &project.name;
+            if jig_domain_core_vocabulary::people::name_rule(name, fixed.reserved).is_some() {
+                problems.push(crate::check::index(&path, index).member(b"name"), What::Form);
+            } else if crate::projects::duplicate_name(projects, index, name) {
+                problems.push(crate::check::index(&path, index).member(b"name"), What::Unique);
+            }
+        }
     }
     if let Some(connectors) = &fixed.connectors {
         crate::domain::check_connectors(

@@ -59,6 +59,8 @@ pub(crate) fn refusal(value: p::Refusal, limits: &w::Limits) -> Result<w::Refusa
                                 p::NameRule::Control => w::NameRule::Control,
                                 p::NameRule::Space => w::NameRule::Space,
                                 p::NameRule::Digits => w::NameRule::Digits,
+                                p::NameRule::Character => w::NameRule::Character,
+                                p::NameRule::Reserved => w::NameRule::Reserved,
                             },
                         }),
                     p::Malformed::Cycle => w::Malformed::Cycle,

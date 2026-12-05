@@ -68,7 +68,7 @@ mod templates;
 pub use templates::{TemplateBudget, TemplateDeadline, TemplateExecutor, TemplateOverride};
 mod amendment;
 mod names;
-pub use names::{NAME_BYTES, NameRule, name_rule, same_name};
+pub use names::{NAME_BYTES, NameRule, STORED_NAME_BYTES, name_rule, same_name};
 mod models;
 pub use models::{
     MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES, Models, remap_operation_models, valid_model_context, valid_model_names,

@@ -57,6 +57,8 @@ pub enum JigPhrase {
     NameControl,
     NameSpace,
     NameDigits,
+    NameCharacter,
+    NameReserved,
     EngineLimitProjects,
 
     BoundsWorker,
@@ -1153,6 +1155,8 @@ impl JigPhrase {
             Self::NameControl => 7833,
             Self::NameSpace => 7834,
             Self::NameDigits => 7835,
+            Self::NameCharacter => 7842,
+            Self::NameReserved => 7843,
             Self::EngineLimitProjects => 7836,
             Self::BoundsWorker => 7840,
             Self::WaitUntooled => 7931,
@@ -1936,6 +1940,8 @@ impl JigPhrase {
             | Self::NameControl
             | Self::NameSpace
             | Self::NameDigits
+            | Self::NameCharacter
+            | Self::NameReserved
             | Self::EngineLimitProjects
             | Self::EngineLimitPlacedHolds
             | Self::EngineLimitProjectPlacedHolds
@@ -2502,7 +2508,7 @@ impl JigPhrase {
     }
 }
 /// Every jig phrase; loading checks this whole contract.
-pub const ALL: [JigPhrase; 674] = [
+pub const ALL: [JigPhrase; 676] = [
     JigPhrase::TooLinked,
     JigPhrase::SettingsChanged,
     JigPhrase::SettingProjectPolicy,
@@ -2553,6 +2559,8 @@ pub const ALL: [JigPhrase; 674] = [
     JigPhrase::NameControl,
     JigPhrase::NameSpace,
     JigPhrase::NameDigits,
+    JigPhrase::NameCharacter,
+    JigPhrase::NameReserved,
     JigPhrase::EngineLimitProjects,
     JigPhrase::BoundsWorker,
     JigPhrase::WaitUntooled,

@@ -1232,7 +1232,7 @@ pub enum SignInRedirectWhy {
     TooMany,
 }
 
-/// Why a project's name is out of shape (domain/model.md, 6.1).
+/// Why a name was refused (domain/model.md, 6.1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum NameRule {
     Empty,
@@ -1240,4 +1240,54 @@ pub enum NameRule {
     Control,
     Space,
     Digits,
+    Character,
+    Reserved,
+}
+
+/// The most bytes a project name may be given.
+pub const NAME_BYTES: usize = 32;
+
+/// The first rule a project name breaks, or none when in shape and not reserved.
+#[must_use]
+pub fn name_rule(name: &str, reserved: &[&str]) -> Option<NameRule> {
+    if name.is_empty() {
+        return Some(NameRule::Empty);
+    }
+    if name.len() > NAME_BYTES {
+        return Some(NameRule::Long);
+    }
+    for character in name.chars() {
+        if character.is_control() {
+            return Some(NameRule::Control);
+        }
+    }
+    for edge in [name.chars().next(), name.chars().next_back()] {
+        if let Some(character) = edge
+            && character.is_whitespace()
+        {
+            return Some(NameRule::Space);
+        }
+    }
+    let bytes = name.as_bytes();
+    let first = bytes.first().expect("name is not empty");
+    let last = bytes.last().expect("name is not empty");
+    if !first.is_ascii_alphanumeric() || !last.is_ascii_alphanumeric() {
+        return Some(NameRule::Character);
+    }
+    let mut digits = true;
+    for &byte in bytes {
+        if !(byte.is_ascii_alphanumeric() || b"-_.".contains(&byte)) {
+            return Some(NameRule::Character);
+        }
+        digits &= byte.is_ascii_digit();
+    }
+    if digits {
+        return Some(NameRule::Digits);
+    }
+    for &word in reserved {
+        if name.eq_ignore_ascii_case(word) {
+            return Some(NameRule::Reserved);
+        }
+    }
+    None
 }

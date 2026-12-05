@@ -326,7 +326,7 @@ pub fn two_projects(seed: u64) -> (root::Config, root::Limits) {
             policy.period_spend = if number == 1 { 1000 } else { 700 };
             core::SeedProject {
                 number,
-                name: format!("Project {number}").into_boxed_str(),
+                name: format!("project-{number}").into_boxed_str(),
                 policy: core::ConfiguredPolicy {
                     name: None,
                     policy,

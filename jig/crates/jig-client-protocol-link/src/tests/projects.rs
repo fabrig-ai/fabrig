@@ -50,6 +50,8 @@ fn project_refusals_keep_each_name_rule_and_the_deployment_limit() {
         (w::NameRule::Control, c::NameRule::Control),
         (w::NameRule::Space, c::NameRule::Space),
         (w::NameRule::Digits, c::NameRule::Digits),
+        (w::NameRule::Character, c::NameRule::Character),
+        (w::NameRule::Reserved, c::NameRule::Reserved),
     ] {
         let refusal = w::Refusal::Malformed(w::RefusalMalformed {
             at: 0,

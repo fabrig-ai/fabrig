@@ -457,7 +457,7 @@ record RefusalAuthority { lacking: Lacking proposable: option bool }
 record RefusalLimit { which: Limit }
 record RefusalMoved { now: Revision what: Moved }
 record RefusalEnded { how: Ending }
-enum NameRule { empty, long, control, space, digits }
+enum NameRule { empty, long, control, space, digits, character, reserved }
 record MalformedName { rule: NameRule }
 enum LlmWhy { unconfigured, effort, charter, authority, procedure, repeated, speed }
 record RefusalLlm { model: text 4096 why: LlmWhy }

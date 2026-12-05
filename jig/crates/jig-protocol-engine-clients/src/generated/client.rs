@@ -1740,6 +1740,8 @@ pub fn name_rule_to_record(value: &jig_domain_core_vocabulary::people::NameRule)
         jig_domain_core_vocabulary::people::NameRule::Control => jig_client_protocol_wire::v44::NameRule::Control,
         jig_domain_core_vocabulary::people::NameRule::Space => jig_client_protocol_wire::v44::NameRule::Space,
         jig_domain_core_vocabulary::people::NameRule::Digits => jig_client_protocol_wire::v44::NameRule::Digits,
+        jig_domain_core_vocabulary::people::NameRule::Character => jig_client_protocol_wire::v44::NameRule::Character,
+        jig_domain_core_vocabulary::people::NameRule::Reserved => jig_client_protocol_wire::v44::NameRule::Reserved,
     }
 }
 

@@ -167,8 +167,8 @@ fn project_world() -> (World, u64) {
     }
     let policy = policy.clone();
     config.core.seed_projects = Box::new([
-        core::SeedProject { number: PROJECT, name: "Run's project".into(), policy: policy.clone() },
-        core::SeedProject { number: OTHER_PROJECT, name: "Person's other project".into(), policy },
+        core::SeedProject { number: PROJECT, name: "Runs-project".into(), policy: policy.clone() },
+        core::SeedProject { number: OTHER_PROJECT, name: "Persons-other-project".into(), policy },
     ]);
     limits.engine.authority.projects = 2;
     limits.engine.people.projects = 3; // The two projects and deployment roles.

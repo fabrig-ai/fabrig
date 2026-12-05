@@ -20,7 +20,7 @@ pub(super) fn two_projects(front: &mut Scripted, party: u64) {
         members: 0,
         defaults: skein_lib::List::with_capacity(0),
         project,
-        name: DocumentText::complete(fixture::text(if project == 1 { b"Tally" } else { b"Project 2" })),
+        name: DocumentText::complete(fixture::text(if project == 1 { b"Tally" } else { b"project-2" })),
         role: HeldRole::Owner,
         pool: None,
         creating: None,
@@ -50,7 +50,7 @@ pub(super) fn two_projects(front: &mut Scripted, party: u64) {
 pub(super) fn profile(front: &mut Scripted) {
     let mut frame = fixture::frame(1);
     frame.deployment_role = Some(HeldRole::Owner);
-    frame.projects.get_mut(0).expect("project").name = DocumentText::complete(fixture::text(b"Project 1"));
+    frame.projects.get_mut(0).expect("project").name = DocumentText::complete(fixture::text(b"project-1"));
     let mut project = fixture::project();
     project.policy.period_spend = 1000;
     project.policy.escalation_role = Some(0);

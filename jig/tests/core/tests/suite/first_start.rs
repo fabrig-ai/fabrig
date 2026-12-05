@@ -147,7 +147,7 @@ fn numbered_projects(people_projects: u32, second: u32) -> (root::Config, root::
             policy.period_spend = spend;
             core::SeedProject {
                 number,
-                name: if number == 1 { Box::from("Tally") } else { format!("Project {number}").into_boxed_str() },
+                name: if number == 1 { Box::from("Tally") } else { format!("project-{number}").into_boxed_str() },
                 policy: core::ConfiguredPolicy {
                     name: None,
                     policy,
@@ -419,7 +419,7 @@ fn a_first_start_names_each_project() {
     });
     world.client_peer = Some(ClientPeer::default());
     let (_, signed) = sign_in(&mut world, FIRST_OWNER_SUBJECT);
-    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"Project 2"[..]))]);
+    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"project-2"[..]))]);
 }
 
 #[test]
@@ -435,11 +435,11 @@ fn a_restart_keeps_each_projects_name() {
     world.client_peer = Some(ClientPeer::default());
     let (mut changed, _) = named_projects();
     // Even swapped configured names cannot collide with the names being restored.
-    changed.core.seed_projects[0].name = Box::from("Project 2");
+    changed.core.seed_projects[0].name = Box::from("project-2");
     changed.core.seed_projects[1].name = Box::from("Tally");
     world.restart_with(changed);
     let (_, signed) = sign_in(&mut world, FIRST_OWNER_SUBJECT);
-    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"Project 2"[..]))]);
+    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"project-2"[..]))]);
 }
 
 const LAST_SEEDED_PROJECT: u32 = 5;
@@ -512,7 +512,7 @@ fn a_restart_restores_a_project_whose_policy_configuration_no_longer_names() {
         changed.core.seed_projects.into_vec().into_iter().filter(|project| project.number == 1).collect();
     world.restart_with(changed);
     let (_, signed) = sign_in(&mut world, FIRST_OWNER_SUBJECT);
-    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"Project 2"[..]))]);
+    assert_eq!(project_names(&mut world, signed), [(1, Box::from(&b"Tally"[..])), (2, Box::from(&b"project-2"[..]))]);
     let restored = project_at(&mut world, signed, REMOVED_PROJECT);
     assert_eq!(restored.policy.ceiling.ceiling.spend, 1000);
     assert_eq!(restored.policy.escalation_role, Some(0));

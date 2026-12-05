@@ -64,7 +64,7 @@ fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[A
     cfg.seed_projects[0].policy.policy.roles[0].authority.delegation.kinds = kinds;
     let mut project = cfg.seed_projects[0].clone();
     project.number = PROJECT;
-    project.name = Box::from("Project 3");
+    project.name = Box::from("project-3");
     cfg.seed_projects = Box::new([cfg.seed_projects[0].clone(), project]);
     let mut limits = limits();
     limits.tasks.charters = 3;

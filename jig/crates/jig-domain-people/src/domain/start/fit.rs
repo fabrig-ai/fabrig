@@ -199,7 +199,7 @@ fn op(key: &Key, limits: &Limits, value: &Op) -> Result<(), RestoreCause> {
         }
         Op::SetRoles { holdings, .. } => within(key, RestoreBound::Holdings, holdings.len(), limits.holdings),
         Op::Rename { name, .. } | Op::MakeProject { name, .. } => {
-            within(key, RestoreBound::NameBytes, name.len(), u32::try_from(crate::NAME_BYTES).expect("name bound fits"))
+            within(key, RestoreBound::NameBytes, name.len(), crate::STORED_NAME_BYTES)
         }
         Op::ChangePolicy { change, .. } => bytes(
             key,
@@ -260,9 +260,7 @@ pub(super) fn act(key: &Key, limits: &Limits, value: &DeploymentIntent) -> Resul
     match &value.op {
         Op::Close { reason, .. } => within(key, RestoreBound::Words, reason.len(), limits.words),
         Op::Adopt { adoption: value } => adoption(key, limits, value),
-        Op::MakeProject { name, .. } => {
-            within(key, RestoreBound::NameBytes, name.len(), u32::try_from(crate::NAME_BYTES).expect("name bound fits"))
-        }
+        Op::MakeProject { name, .. } => within(key, RestoreBound::NameBytes, name.len(), crate::STORED_NAME_BYTES),
         Op::AddKey { .. } | Op::RemoveAccount { .. } | Op::RemoveProject { .. } => Ok(()),
         Op::Create { .. }
         | Op::Delegate { .. }

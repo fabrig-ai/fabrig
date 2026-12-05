@@ -732,9 +732,10 @@ pub(crate) fn config(seed: u64) -> Config {
             project: 1,
             identity: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
         }]),
+        reserved: &[],
         seed_projects: Box::new([SeedProject {
             number: 1,
-            name: Box::from("Project 1"),
+            name: Box::from("project-1"),
             policy: ConfiguredPolicy {
                 name: None,
                 policy,
@@ -1048,7 +1049,7 @@ fn documents_frame_carries_roles_retention_and_configured_charters() {
             public: false,
             project: 1,
             role: people::Role::Owner,
-            name: Text { bytes: Box::from(&b"Project 1"[..]), cut: false },
+            name: Text { bytes: Box::from(&b"project-1"[..]), cut: false },
             pool: None,
             creating: Some(crate::acts::Creating {
                 within: documents::frame_facts::owner_creating(limits.documents.lines, 1, 1),
