@@ -96,10 +96,9 @@ fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs,
 }
 
 fn goals(root: &Domain) -> (Option<&c::Tasks>, Option<jig_client::TooLarge>) {
-    let Some(reads) = root.pages().left_off() else { return (None, None) };
+    let Some(reads) = root.pages().launchpad_brief() else { return (None, None) };
     let client = root.client();
-    let [_, refused] = reads.too_large(client);
-    (reads.goals(client), refused)
+    (reads.goals(client), reads.too_large(client))
 }
 
 fn gap(part: &mut Launchpad) {

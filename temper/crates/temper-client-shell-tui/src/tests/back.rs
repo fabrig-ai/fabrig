@@ -26,21 +26,22 @@ fn live_chats(host: &mut Host, watched: u64, tasks: &w::Tasks) {
     admit(host, duties);
 }
 
-fn family_watch(duties: &Duties, subject: jig_client::Watchable) -> u64 {
-    let jig_client::Watchable::Family { record, .. } = subject else { panic!("a family watch") };
-    all_openings(duties)
-        .into_iter()
-        .find_map(|open| {
-            if open.subject.owner == w::Owner::Jig {
-                return None;
-            }
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-            (envelope.record == record.bytes).then_some(open.watch)
-        })
-        .expect("the launchpad opened this family watch")
+pub(super) fn family_watch(duties: &Duties, subject: &jig_client::Watchable) -> u64 {
+    maybe_family_watch(duties, subject).expect("the launchpad opened this family watch")
 }
 
-fn family(host: &mut Host, watch: u64, record: Box<[u8]>) {
+pub(super) fn maybe_family_watch(duties: &Duties, subject: &jig_client::Watchable) -> Option<u64> {
+    let jig_client::Watchable::Family { record, .. } = subject else { panic!("a family watch") };
+    all_openings(duties).into_iter().find_map(|open| {
+        if open.subject.owner == w::Owner::Jig {
+            return None;
+        }
+        let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
+        (envelope.record == record.bytes).then_some(open.watch)
+    })
+}
+
+pub(super) fn family(host: &mut Host, watch: u64, record: Box<[u8]>) {
     let event = w::StreamEvent::Delivery(w::Delivery {
         watch,
         document: w::Owned {
@@ -60,8 +61,8 @@ fn empty_tasks() -> w::Tasks {
     w::Tasks { live_tail: None, ended_mark: 0, rows: Box::default(), more: false }
 }
 
-fn answered_home() -> (Host, u64, u64, Duties) {
-    let (mut host, left_off, duties) = observed_home(&home_tasks(false), false, true);
+pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
+    let (mut host, live, duties) = observed_home(&home_tasks(false), true);
     let limits = host.env.limits.forge;
     let window = host.root.pages().inbox().unwrap().window;
     let openings = all_openings(&duties);
@@ -93,28 +94,20 @@ fn answered_home() -> (Host, u64, u64, Duties) {
         })
         .expect("standing roles")
         .watch;
-    let goals = openings
-        .iter()
-        .find(|open| open.subject.owner == w::Owner::Jig && matches!(
-            w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
-            w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.tracked == Some(true)
-                && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
-        ))
-        .expect("personal tracked goals")
-        .watch;
-    for watch in [roles, goals] {
-        let arrived = delivery(&mut host, watch, &w::DeliveryValue::Tasks(empty_tasks()));
-        admit(&mut host, arrived);
-    }
-    family(
-        &mut host,
-        family_watch(&duties, root::forge::status::watch(PROJECT, &limits).unwrap()),
-        brief_document().record,
-    );
+    let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(empty_tasks()));
+    admit(&mut host, arrived);
+    let settings = w::SettingsDocument {
+        newest: 0,
+        settings: List::uncapped(),
+        held: List::uncapped(),
+        pending: List::uncapped(),
+    };
+    let arrived = delivery(&mut host, watch(&duties, &w::Subject::Settings), &w::DeliveryValue::Settings(settings));
+    admit(&mut host, arrived);
     let approvals = f::Approvals { rows: List::with_capacity(0), more: 0, follows: List::with_capacity(0) };
     family(
         &mut host,
-        family_watch(&duties, root::forge::approvals::watch(&limits).unwrap()),
+        family_watch(&duties, &root::forge::approvals::watch(&limits).unwrap()),
         wire::approvals(&approvals),
     );
     let findings = f::Findings {
@@ -128,10 +121,10 @@ fn answered_home() -> (Host, u64, u64, Duties) {
     };
     family(
         &mut host,
-        family_watch(&duties, root::forge::findings::watch(PROJECT, &limits).unwrap()),
+        family_watch(&duties, &root::forge::findings::watch(PROJECT, &limits).unwrap()),
         wire::findings(&findings),
     );
-    (host, left_off, needs, duties)
+    (host, live, needs, duties)
 }
 
 fn older(host: &mut Host) -> Duties {
@@ -175,6 +168,13 @@ fn closes(duties: &Duties) -> Vec<u64> {
     closed_watches
 }
 
+fn count_watches(held: &mut std::collections::BTreeSet<u64>, duties: &Duties) {
+    held.extend(all_openings(duties).iter().map(|open| open.watch));
+    for watch in closes(duties) {
+        held.remove(&watch);
+    }
+}
+
 fn idle_chat(host: &mut Host, duties: &Duties) -> Duties {
     let watched = watch(duties, &w::Subject::Task(w::SubjectTask { task: OLDER }));
     let mut task = records::task_record();
@@ -202,6 +202,11 @@ fn back_picks_the_older_chat_and_enter_reopens_it_with_its_words() {
     assert!(!page.contains("Reading"), "{page}");
     picked(&mut host, OLDER, "Older  ", HOME_WORDS);
     let kept: Vec<_> = all_openings(&opening).iter().map(|open| open.watch).collect();
+    let mut engine_watches = std::collections::BTreeSet::from([0]); // The hello admits Me.
+    count_watches(&mut engine_watches, &opening);
+    let launchpad = engine_watches.len();
+    count_watches(&mut engine_watches, &leaving);
+    assert_eq!((launchpad, engine_watches.len()), (14, 16), "launchpad, then an idle chat beside it");
     for duties in [&leaving, &returned] {
         assert!(closes(duties).iter().all(|watch| !kept.contains(watch)), "a kept watch closed");
     }
@@ -333,7 +338,7 @@ fn a_place_not_yet_started_keeps_the_box_side_pick() {
 #[test]
 fn switching_projects_starts_without_the_old_pick() {
     const OTHER_PROJECT: u32 = 5; // Second project in launchpad_me.
-    let (mut host, left_off, inbox, _) = answered_home();
+    let (mut host, live, inbox, _) = answered_home();
     host.frame();
     host.report(Report::Key(Key::Up));
     host.report(Report::Key(Key::Char('c')));
@@ -347,7 +352,7 @@ fn switching_projects_starts_without_the_old_pick() {
     assert_eq!(host.state().tab(), Tab::Chats);
     assert!(!host.state().closed_chats_shown());
     assert!(host.frame().cursor().is_some());
-    for watch in [left_off, inbox] {
+    for watch in [live, inbox] {
         assert!(closes(&switched).contains(&watch), "old project watch {watch}");
     }
 }
@@ -366,7 +371,7 @@ fn design_rows() -> w::Tasks {
 
 #[test]
 fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
-    let (mut host, watched, _) = observed_home(&empty_tasks(), false, true);
+    let (mut host, watched, _) = observed_home(&empty_tasks(), true);
     let duties = give(&mut host, go(DESIGN));
     admit(&mut host, duties);
     live_chats(&mut host, watched, &design_rows());
@@ -383,7 +388,7 @@ fn back_picks_the_design_session_and_typing_resumes_the_launchpad_box() {
 
 #[test]
 fn a_key_before_the_chats_frame_keeps_focus_in_the_box() {
-    let (mut host, watched, _) = observed_home(&empty_tasks(), false, true);
+    let (mut host, watched, _) = observed_home(&empty_tasks(), true);
     let duties = give(&mut host, go(DESIGN));
     admit(&mut host, duties);
     left(&mut host);
@@ -425,7 +430,7 @@ fn a_chat_window_moves_one_row_and_is_kept_on_return() {
         rows.push(row.encode(&w::CEILINGS).unwrap());
     }
     let tasks = tasks_with_parts(&w::Tasks { rows: pieces(&rows), ..empty_tasks() }, 2);
-    let mut host = home_with_brief(&tasks, false);
+    let mut host = launchpad_with_rows(&tasks);
     host.report(Report::Resize(Size { columns: 80, rows: 24 }));
     let first = text(&mut host);
     assert!(first.contains("↓ 1 more  ·  c shows closed"), "{first}");

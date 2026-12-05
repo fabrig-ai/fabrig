@@ -551,7 +551,7 @@ fn launchpad_close_host_with_first(first: w::Chip) -> Host {
         rows.push(row.encode(&w::CEILINGS).expect("chat row fits"));
     }
     let tasks = w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&rows), more: false };
-    home_with_brief(&tasks_with_parts(&tasks, RAIL_PARTS), false)
+    launchpad_with_rows(&tasks_with_parts(&tasks, RAIL_PARTS))
 }
 
 fn pick_row(host: &mut Host, row: Row) {

@@ -138,7 +138,7 @@ enum Screen {
 
 fn at(screen: Screen) -> Host {
     match screen {
-        Screen::Home => one_chat_host(false),
+        Screen::Home => one_chat_host(),
         Screen::Chat => {
             let mut host = home_host(false);
             person_chat(&mut host);
@@ -279,7 +279,7 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
 fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
     for (command, from, label, expected) in [(Own::Ask, Address::Home { project: 3 }, 7, b"fix the README".as_slice())]
     {
-        let mut host = one_chat_host(false);
+        let mut host = one_chat_host();
         give(&mut host, Event::Own { command });
         for character in "fix the README".chars() {
             host.frame();
@@ -360,7 +360,7 @@ fn left_goes_back_from_a_place_and_escape_only_closes_its_list() {
         assert_eq!(host.root.pages().address(), &address, "{screen:?}: not Leave");
         assert!(host.state().notice().is_none());
     }
-    let mut host = one_chat_host(false);
+    let mut host = one_chat_host();
     key_words(&mut host, "/ask");
     host.report(Report::Key(Key::Enter));
     host.frame();

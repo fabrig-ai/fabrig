@@ -21,7 +21,7 @@ fn no_send(duties: &Duties) {
 }
 
 fn launchpad() -> (Host, u64) {
-    watched_home(&home_tasks(false), false)
+    watched_home(&home_tasks(false))
 }
 
 fn chat() -> (Host, u64) {

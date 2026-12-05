@@ -214,6 +214,7 @@ enum LoadRead {
     Other,
     Chats,
     Goals,
+    Ways,
     Inbox,
     Approvals,
     Status,
@@ -242,6 +243,7 @@ fn load_read(down: &Down) -> LoadRead {
             what: Readable::Jig(c::Read::Question { .. } | c::Read::Escalation { .. } | c::Read::Inbox { .. }),
             ..
         } => LoadRead::Inbox,
+        Down::Open { subject: Watchable::Jig(c::Subject::Settings), .. } => LoadRead::Ways,
         Down::Open { subject, .. } if Some(subject) == d::forge::approvals::watch(&limits).as_ref() => {
             LoadRead::Approvals
         }
@@ -304,6 +306,7 @@ fn read_home(
     mut loading: Option<&mut Loading>,
 ) -> (Domain, Option<skein_lib::Token>) {
     let chat = address == (Address::Chat { task: CHAT });
+    let open_brief = if let Address::Home { .. } = address { loading.is_none() } else { false };
     let mut playground = playground;
     let mut limits = f::limits();
     if third_project {
@@ -345,6 +348,9 @@ fn read_home(
     let mut me_output = client(&mut root, jig_client::Event::Up { up: me_opened });
     while let Some(request) = me_output.pop() {
         out.push(request);
+    }
+    if open_brief {
+        append(&mut out, event(&mut root, Event::Brief { shown: true }));
     }
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
@@ -440,6 +446,17 @@ fn read_home(
                 let record = family(wire::project_status(&status));
                 assert!(d::forge::status::document(&record, limits.forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
+            }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } if loading.is_some() => {
+                Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
+                        newest: 0,
+                        settings: List::uncapped(),
+                        held: List::uncapped(),
+                        pending: List::uncapped(),
+                    }))),
+                }
             }
             // The start's all-read fixtures receive an empty, whole approvals answer.
             Down::Open { watch, subject, .. }
@@ -673,13 +690,12 @@ fn later(at: Wall, span: Duration) -> Wall {
 }
 fn start_home(loading: &mut Loading) -> Domain {
     let chat = line(CHAT, b"Away mode", BRIEF_AT, false);
-    let goal = goal(OLDER_CHAT, BRIEF_AT, PARTY, false);
     let mut needs = entries();
     needs.swap_remove(1).unwrap(); // One listed question has an asking-task read.
     read_home(
         Some(true),
         &[chat],
-        &[goal],
+        &[],
         &needs,
         None,
         Address::Home { project: PROJECT },
@@ -725,7 +741,8 @@ fn the_start_draws_tabs_after_its_last_answer() {
         findings: None,
         project_inbox: None,
     };
-    start_home(&mut loading);
+    let root = start_home(&mut loading);
+    assert!(root.pages().launchpad_brief().is_none());
     let staged = loading.staged.unwrap();
     assert_eq!(staged.last, LoadRead::Findings);
     assert_eq!(staged.view.tab(), Some(Tab::Chats));

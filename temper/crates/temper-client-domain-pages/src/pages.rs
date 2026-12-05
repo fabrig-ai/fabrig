@@ -119,7 +119,6 @@ pub struct Pages {
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
-    left_off: Option<launchpad::LeftOff>,
     kept_launchpad: Option<Box<launchpad::Kept>>,
     projects: launchpad::Projects,
     row_close: Option<launchpad::RowClose>,
@@ -413,10 +412,16 @@ impl Pages {
             reads.stop_follows(out);
         }
     }
-    /// Left-off handles on a launchpad Home; each read is unknown until delivered.
+    pub(super) fn on_launchpad(&self) -> bool {
+        match &self.home {
+            Some(home) => home.launchpad,
+            None => false,
+        }
+    }
+    /// Brief's reads, once opened on the foreground launchpad.
     #[must_use]
-    pub const fn left_off(&self) -> Option<&launchpad::LeftOff> {
-        self.left_off.as_ref()
+    pub fn launchpad_brief(&self) -> Option<&launchpad::Brief> {
+        self.home.as_ref()?.brief.as_ref()
     }
     /// The look a person chose (client/pages/README.md, A chat's terminal).
     #[must_use]
@@ -449,7 +454,6 @@ impl Pages {
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
-            left_off: None,
             kept_launchpad: None,
             projects: launchpad::Projects::new(),
             row_close: None,
@@ -1579,9 +1583,6 @@ fn step_with_approvals(
         Link::SignedOut | Link::OutOfDate => None,
         Link::Starting | Link::Live | Link::Offline => me,
     };
-    if let Some(left_off) = &mut pages.left_off {
-        left_off.configure(me, &env.limits, out);
-    }
     let project = conversation_project(pages);
     let chats_offered = !rail_chats(&pages.address)
         || match (me, project) {
@@ -1596,13 +1597,10 @@ fn step_with_approvals(
     {
         goals.configure(work_me, project, client, &env.limits, out);
     }
-    let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
+    let signed_in = work_me.is_some();
     // Home's project watches join the opening batch after the hello, beside the lists.
-    if signed_in && let Some(home) = &mut pages.home {
-        home.watch_status(&mut pages.next, env.limits.forge, out);
-        if pages.left_off.is_none() {
-            home.watch_dashboard(&mut pages.next, out);
-        }
+    if let (Some(me), Some(home)) = (work_me, &mut pages.home) {
+        home.configure(me, &mut pages.next, &env.limits, out);
     }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
@@ -1686,7 +1684,7 @@ fn configure_project_needs(
             let refused = pages.needs.project_too_large(client, project.number).is_some();
             goals.project_needs(project.ended, refused, latest);
         }
-        if pages.left_off.is_some() {
+        if pages.on_launchpad() {
             launchpad::configure_inbox(&mut pages.inbox, project, &mut pages.next, env, client, out);
         }
     } else if let Some(goals) = &mut pages.goals {
@@ -1769,11 +1767,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return true;
     }
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
-        return true;
-    }
-    if let Some(left_off) = &pages.left_off
-        && left_off.told(&told)
-    {
         return true;
     }
     if pages.projects.told(&told, client, env.limits.forge, out) {
@@ -3348,7 +3341,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
-            if pages.left_off.is_some()
+            if pages.on_launchpad()
                 && let Some(inbox) = pages.inbox.take()
             {
                 pages.next = pages.next.max(inbox.leave(out));
@@ -3833,9 +3826,6 @@ pub fn forge_ended(root: &mut dyn Routing, env: &Env<Limits>, number: u16) {
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
     pages.projects.leave(out);
-    if let Some(reads) = pages.left_off.take() {
-        reads.leave(out);
-    }
     if let Some(reads) = pages.all_home.take() {
         reads.leave(out);
     }

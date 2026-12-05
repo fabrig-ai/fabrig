@@ -1779,8 +1779,19 @@ fn typing_open_opens_the_selected_launchpad_chat() {
     }
 }
 
-fn goal_host() -> Host {
-    let (mut host, _, mut duties) = observed_home(&home_tasks(false), false, true);
+fn goals_watch(duties: &Duties, project: u32) -> Option<u64> {
+    all_openings(duties).into_iter().find_map(|open| {
+        (open.subject.owner == w::Owner::Jig
+            && matches!(
+                w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
+                w::Subject::Tasks(tasks) if tasks.query.project == Some(project) && tasks.query.tracked == Some(true)
+                    && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
+            ))
+        .then_some(open.watch)
+    })
+}
+
+fn deliver_goal(host: &mut Host, watch: u64) {
     let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, b"Goal"));
     row.project = 3;
     row.label = 9;
@@ -1788,23 +1799,107 @@ fn goal_host() -> Host {
     row.ended_at = None;
     let tasks =
         w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), more: false };
-    let open = all_openings(&duties)
-        .into_iter()
-        .find(|open| {
-            open.subject.owner == w::Owner::Jig
-                && matches!(
-                    w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
-                    w::Subject::Tasks(tasks) if tasks.query.project == Some(3) && tasks.query.tracked == Some(true)
-                        && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
-                )
-        })
-        .expect("personal tracked goals");
-    let arrived = delivery(&mut host, open.watch, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
-    duties.asked.extend(admit_with(&mut host, arrived, true).asked);
-    deliver_brief(&mut host, &mut duties);
-    finish_launchpad_wait(&mut host);
-    host.report(Report::Key(Key::BackTab));
+    let arrived = delivery(host, watch, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
+    admit(host, arrived);
+}
+
+fn goal_host() -> Host {
+    let (mut host, _, _, _) = back::answered_home();
+    let opened = host.report(Report::Key(Key::BackTab));
+    let duties = admit(&mut host, opened);
+    deliver_brief(&mut host, &duties);
+    deliver_goal(&mut host, goals_watch(&duties, 3).expect("personal tracked goals"));
     host
+}
+
+#[test]
+fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
+    const PROJECT: u32 = 3;
+    const HOME: Address = Address::Home { project: PROJECT };
+    let (mut host, _, _, initial) = back::answered_home();
+    let status = root::forge::status::watch(PROJECT, &host.env.limits.forge).unwrap();
+    assert!(root::pages::launchpad::answered(&host.root, PROJECT));
+    assert_eq!(host.view.tab(), Some(Tab::Chats));
+    assert_eq!(host.brief_events.as_slice(), []);
+    assert_eq!(back::maybe_family_watch(&initial, &status), None);
+    assert_eq!(goals_watch(&initial, PROJECT), None);
+    assert!(host.root.pages().launchpad_brief().is_none());
+
+    let opened = host.report(Report::Key(Key::BackTab));
+    assert_eq!(host.brief_events, [true]);
+    assert_eq!(host.view.tab(), Some(Tab::Brief));
+    assert!(host.root.pages().launchpad_brief().is_some());
+    let reading = text(&mut host);
+    assert!(reading.contains("Reading Project's brief…"), "{reading}");
+    let opened = admit(&mut host, opened);
+    let watched_goals = goals_watch(&opened, PROJECT).expect("personal tracked goals");
+    deliver_brief(&mut host, &opened);
+    let answered = text(&mut host);
+    for words in
+        ["One piece of work landed since you last looked.", "The CSV export landed.", "written by the status agent"]
+    {
+        assert!(answered.contains(words), "{answered}");
+    }
+    assert!(!answered.contains("Reading") && !answered.contains("Your goals"), "{answered}");
+    deliver_goal(&mut host, watched_goals);
+    assert!(text(&mut host).contains("Your goals"));
+    assert_eq!(host.brief_events, [true], "deliveries did not change visibility");
+
+    let hidden = host.report(Report::Key(Key::Tab));
+    assert_eq!(host.view.tab(), Some(Tab::Chats));
+    assert_eq!(host.brief_events, [true, false]);
+    let shown = host.report(Report::Key(Key::BackTab));
+    assert_eq!(host.brief_events, [true, false, true]);
+    let chat = show_page(&mut host, Address::Chat { task: NEWEST });
+    assert_eq!(host.brief_events, [true, false, true, false]);
+    assert!(host.root.pages().launchpad_brief().is_none());
+    let returned = show_page(&mut host, HOME);
+    assert_eq!(host.brief_events, [true, false, true, false, true]);
+    for duties in [&hidden, &shown, &chat, &returned] {
+        assert_eq!(back::maybe_family_watch(duties, &status), None);
+        assert_eq!(goals_watch(duties, PROJECT), None);
+    }
+    let text = text(&mut host);
+    assert!(
+        !text.contains("Reading") && text.contains("The CSV export landed.") && text.contains("Your goals"),
+        "{text}"
+    );
+}
+
+#[test]
+fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
+    for destination in ["talk", "place", "project"] {
+        let mut host = goal_host();
+        assert_eq!(host.brief_events, [true]);
+        let departed = match destination {
+            "talk" => show_page(&mut host, Address::Talk { project: 3, task: NEWEST }),
+            "place" => {
+                typed(&mut host, b"/ask");
+                let left = give(&mut host, Event::Send);
+                assert!(host.state().place().is_some());
+                left
+            }
+            "project" => {
+                typed(&mut host, b"/project Project");
+                let left = give(&mut host, Event::Send);
+                assert_eq!(host.root.pages().address(), &Address::Home { project: 5 });
+                left
+            }
+            _ => unreachable!("fixture destination"),
+        };
+        assert_ne!(host.view.tab(), Some(Tab::Brief), "{destination}");
+        assert_eq!(host.brief_events, [true, false], "{destination}");
+        admit(&mut host, departed);
+        assert_eq!(host.brief_events, [true, false], "{destination} stayed hidden");
+        if destination == "project" {
+            let status = root::forge::status::watch(5, &host.env.limits.forge).unwrap();
+            assert!(host.root.pages().launchpad_brief().is_none());
+            let opened = host.report(Report::Key(Key::BackTab));
+            let opened = admit(&mut host, opened);
+            assert!(back::maybe_family_watch(&opened, &status).is_some());
+            assert!(goals_watch(&opened, 5).is_some());
+        }
+    }
 }
 
 #[test]
@@ -3051,7 +3146,7 @@ fn the_launchpad_takes_its_own_words() {
         let mut host = if matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow | LaunchAt::Need) {
             waiting_at(false)
         } else {
-            one_chat_host(matches!(&want, LaunchWant::Brief))
+            one_chat_host()
         };
         if matches!(at, LaunchAt::NewChat) {
             host.went(Address::NewChat);
@@ -3102,7 +3197,10 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!(host.state().place(), None);
                 assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
-            LaunchWant::Brief => assert_eq!(host.state().tab(), Tab::Brief, "{words:?}"),
+            LaunchWant::Brief => {
+                assert_eq!(host.view.tab(), Some(Tab::Brief), "{words:?}");
+                assert!(text(&mut host).contains("Reading Project's brief…"));
+            }
             LaunchWant::Walk => {
                 assert!(host.state().walk().is_some_and(|walk| walk.first().is_none()), "{words:?}");
                 assert_eq!((host.words()).len(), 0);
@@ -3873,28 +3971,28 @@ fn working_chip(task: u64, title: &[u8]) -> w::Chip {
 }
 
 pub(crate) fn home_host(running: bool) -> Host {
-    home_with_brief(&home_tasks(running), false)
+    launchpad_with_rows(&home_tasks(running))
 }
 
-fn one_chat_host(brief: bool) -> Host {
+fn one_chat_host() -> Host {
     let mut tasks = home_tasks(false);
     let mut reader = Reader::new(&tasks.rows);
     skein_codec::piece::split(&mut reader).expect("older chat");
     let newest = skein_codec::piece::split(&mut reader).expect("newest chat").expect("one chat");
     tasks.rows = pieces(&[newest]);
-    home_with_brief(&tasks, brief)
+    launchpad_with_rows(&tasks)
 }
 
-fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
-    watched_home(tasks, brief).0
+fn launchpad_with_rows(tasks: &w::Tasks) -> Host {
+    watched_home(tasks).0
 }
 
-fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
-    let (host, left, _) = observed_home(tasks, brief, false);
-    (host, left)
+fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
+    let (host, live, _) = observed_home(tasks, false);
+    (host, live)
 }
 
-fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host, u64, Duties) {
+fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
     let me = launchpad_me_offering_goals(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
     let mut duties = admit_with(&mut host, duties, answer_projects);
@@ -3918,24 +4016,6 @@ fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host,
         duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let live = watch(&duties, &subject);
-    let w::Subject::Tasks(subject) = subject else { panic!("chat tasks subject") };
-    let mut subject = subject;
-    let mut query = subject.query;
-    query.parts = skein_lib::List::with_capacity(0);
-    subject.query = query;
-    let subject = w::Subject::Tasks(subject);
-    for _ in 0..host.env.limits.client.domain.watches {
-        if maybe_watch(&duties, &subject).is_some() {
-            break;
-        }
-        let due = root::next_deadline(&host.root).expect("left-off chat watch retry");
-        host.clocks(due, Wall::EPOCH);
-        let again = host.report(Report::Due);
-        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
-    }
-    let left_off = watch(&duties, &subject);
-    let arrived = delivery(&mut host, left_off, &w::DeliveryValue::Tasks(tasks_with_parts(tasks, 0)));
-    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
     let window = host.root.pages().inbox().expect("launchpad inbox").window;
     let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
     let mut inbox = records::owner_inbox_record();
@@ -3944,11 +4024,8 @@ fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host,
     inbox.cached_needs = 0;
     let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
     duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
-    if brief {
-        deliver_brief(&mut host, &mut duties);
-    }
     if !answer_projects {
-        // These fixtures exercise Home's rows and brief after the incomplete start reads.
+        // These fixtures exercise Home's rows after the incomplete start reads.
         host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
         host.draw();
         host.frame();
@@ -3956,67 +4033,12 @@ fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host,
     (host, live, duties)
 }
 
-fn deliver_brief(host: &mut Host, duties: &mut Duties) {
-    use temper_client_protocol_wire::{self as wire, v1 as f};
-    let jig_client::Watchable::Family { record, .. } =
-        root::forge::status::watch(3, &host.env.limits.forge).expect("status watch")
-    else {
-        panic!("family watch")
-    };
-    let watched = all_openings(duties)
-        .into_iter()
-        .find_map(|open| {
-            if open.subject.owner == w::Owner::Jig {
-                return None;
-            }
-            let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(open.subject.record.as_ref()))
-                .expect("family subject");
-            (envelope.record.as_ref() == record.bytes.as_ref()).then_some(open.watch)
-        })
-        .expect("status watched");
-    let ended = all_openings(duties)
-        .into_iter()
-        .filter_map(|open| {
-            if open.watch == watched {
-                return None;
-            }
-            let end = if open.subject.owner == w::Owner::Jig {
-                matches!(
-                    w::Subject::decode(&w::CEILINGS, &mut Reader::new(open.subject.record.as_ref())).expect("subject"),
-                    w::Subject::Settings
-                )
-            } else {
-                true
-            };
-            end.then_some(open.watch)
-        })
-        .collect::<Vec<_>>();
-    for watch in ended {
-        let event = w::StreamEvent::Ended(w::WatchEnded { watch, why: w::WatchEnd::Unknown });
-        let more = host.report(Report::Heard(jig_client::Event::Streamed {
-            message: jig_client::Streamed::Record(stream_bytes(&event)),
-        }));
-        duties.asked.extend(stored(host, more).asked);
-    }
-    let document = brief_document();
-    let event = w::StreamEvent::Delivery(w::Delivery { watch: watched, document, digest: [0; 32] });
-    host.report(Report::Heard(jig_client::Event::Streamed {
-        message: jig_client::Streamed::Record(stream_bytes(&event)),
-    }));
-    // Complete the outstanding look request.
-    for request in &duties.asked {
-        let Request::Exchange { exchange, message: Message::Request(bytes), .. } = request else { continue };
-        let ask = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).expect("keyed ask");
-        if ask.owner != w::Owner::Jig {
-            let answer = f::Answer { outcome: f::Outcome::Looked };
-            let document =
-                w::Owned { owner: ask.owner.clone(), version: wire::CLIENT_VERSION, record: wire::answer(&answer) };
-            reply(host, *exchange, keyed_bytes(document));
-        }
-    }
+fn deliver_brief(host: &mut Host, duties: &Duties) {
+    let subject = root::forge::status::watch(3, &host.env.limits.forge).expect("status watch");
+    back::family(host, back::family_watch(duties, &subject), brief_document());
 }
 
-fn brief_document() -> w::Owned {
+fn brief_document() -> Box<[u8]> {
     use temper_client_protocol_wire::{self as wire, v1 as f};
     let status = f::ProjectStatus {
         project: 3,
@@ -4049,11 +4071,7 @@ fn brief_document() -> w::Owned {
             main: 1,
         }),
     };
-    w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: wire::project_status(&status),
-    }
+    wire::project_status(&status)
 }
 
 pub(crate) fn home_tasks(running: bool) -> w::Tasks {
@@ -4267,7 +4285,7 @@ fn bare_chats_opens_the_project_chat_list() {
 #[test]
 fn up_and_enter_open_the_newest_chat_in_the_project() {
     let tasks = home_tasks(false);
-    let mut host = home_with_brief(&tasks, false);
+    let mut host = launchpad_with_rows(&tasks);
     assert!(!text(&mut host).contains("/chats "));
     host.report(Report::Key(Key::Up));
     host.frame();

@@ -167,6 +167,9 @@ pub struct Host {
     #[cfg(test)]
     project_events: Vec<bool>,
     projects_open: bool,
+    #[cfg(test)]
+    brief_events: Vec<bool>,
+    brief_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -241,6 +244,9 @@ impl Host {
             #[cfg(test)]
             project_events: Vec::new(),
             projects_open: false,
+            #[cfg(test)]
+            brief_events: Vec::new(),
+            brief_project: None,
             root: root::new(&client, seed),
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -328,7 +334,7 @@ impl Host {
                 | Report::Lent { .. } => {}
             }
             self.settle_report(&mut duties);
-            self.draw();
+            self.draw_report(&mut duties);
             return duties;
         }
         let project = self.root.pages().project();
@@ -500,7 +506,7 @@ impl Host {
         if self.state().last_linked() != Some(linked) {
             self.tell(Told::Linked { linked });
         }
-        self.draw();
+        self.draw_report(&mut duties);
         if !self.closed
             && let Some(project) = self.project_drawn()
             && self.project != Some(project)
@@ -564,6 +570,29 @@ impl Host {
 
     fn refused(&self) -> bool {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
+    }
+
+    // The frame, not the selected tab, decides whether Brief is visible.
+    fn draw_report(&mut self, duties: &mut Duties) {
+        self.draw();
+        let brief = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Brief) {
+            self.shown_launchpad()
+        } else {
+            None
+        };
+        if brief == self.brief_project {
+            return;
+        }
+        if self.brief_project.is_some() {
+            self.step(Event::Brief { shown: false });
+        }
+        self.brief_project = brief;
+        if brief.is_some() {
+            self.step(Event::Brief { shown: true });
+        }
+        root::settle(&mut self.root, &self.env, &mut self.out);
+        self.route(duties);
+        self.draw();
     }
 
     fn draw(&mut self) {
@@ -827,6 +856,10 @@ impl Host {
         #[cfg(test)]
         if let Event::Projects { open } = &event {
             self.project_events.push(*open);
+        }
+        #[cfg(test)]
+        if let Event::Brief { shown } = &event {
+            self.brief_events.push(*shown);
         }
         root::step(&mut self.root, &self.env, event, &mut self.out);
     }

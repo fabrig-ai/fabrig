@@ -190,7 +190,7 @@ impl AllHome {
                 let home = match found {
                     Some(index) => self.homes.swap_remove(index).expect("held project").1,
                     None => {
-                        let mut home = Home::new(row.project);
+                        let mut home = Home::new(row.project, false);
                         home.watch_status(next, limits, out);
                         home
                     }
