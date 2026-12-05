@@ -193,7 +193,8 @@ start and stop are this section's own.
   project.
 - **Brief** (`pages/launchpad.md`, 3) shows the line above in place of
   Home's brief and headline while Whiteboard runs. A playground without
-  tours keeps the former line, without the tour commands. Other tabs,
+  tours describes the scripted model and in-memory forge and points to
+  setting up in the browser, without listing tour commands. Other tabs,
   work in flight, Connecting, out of date and a sign-in not kept are
   drawn as on any launchpad. The header names no playground
   (`pages/README.md`, 3): the quiet line does.
