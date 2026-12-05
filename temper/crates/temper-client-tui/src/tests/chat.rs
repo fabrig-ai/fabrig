@@ -1978,12 +1978,16 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
     let mut delegate = task();
     delegate.chip.details.details.live_delegates = 1;
     let delegate = root(&Input { task: Some(Box::new(delegate)), rows: working_rows(true), ..Input::empty() });
-    let mut account = task();
-    account.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
-    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
-    let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
+    let account = account_wait(None, None, c::TaskWaitWhy::Empty);
+    let unsigned = account_wait(Some(4), Some(7), c::TaskWaitWhy::Host);
+    let untooled = account_wait(Some(4), Some(7), c::TaskWaitWhy::Untooled { worker: 2 });
     let tui = run_tui();
-    for (root, expected) in [(&delegate, "✦ waiting on 1 delegate"), (&account, "✦ Waiting for an account")] {
+    for (root, expected) in [
+        (&delegate, "✦ waiting on 1 delegate"),
+        (&account, "✦ Waiting for an account"),
+        (&unsigned, "✦ Waiting for an account"),
+        (&untooled, "✦ Program started without its tools on worker 2. Check the program login to retry."),
+    ] {
         for millis in [ENDED_MS, ENDED_MS + 150] {
             let mut view = view();
             let frame = run_frame_at(&mut view, &tui, root, wall_ms(millis), FULL_BODY).text();
@@ -1993,6 +1997,13 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
             assert_eq!(f::find(view.tree(), Role::Text, label.as_bytes()).styles.as_slice(), &[look::RUNNING]);
         }
     }
+}
+
+fn account_wait(account: Option<u32>, source: Option<u32>, why: c::TaskWaitWhy) -> Domain {
+    let mut task = task();
+    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    task.run_wait = Some(c::TaskRunWait::Account { account, source, why });
+    root(&Input { task: Some(Box::new(task)), rows: working_rows(true), ..Input::empty() })
 }
 
 #[test]
