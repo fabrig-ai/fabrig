@@ -504,6 +504,10 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
                 &engine.workers.encoding.limits,
             )));
         }
+        root::HostDelivery::FileAskRefused { asking } => {
+            let down = crate::translate::refused_file_ask(asking, &engine.workers.encoding.limits);
+            engine.workers.send(engine.env.now, asking.channel, down, &engine.values, &mut engine.worker_inputs);
+        }
         root::HostDelivery::Settings {
             to,
             answer,

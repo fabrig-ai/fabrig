@@ -3,7 +3,7 @@ use super::{Decision, Domain, Env, Limits, copy_hearing, findings, forge_route};
 use alloc::boxed::Box;
 use jig_domain_contract::topics::HoldingNews;
 use skein_lib::{Decimal, Queue, bytes};
-use temper_engine_domain_forge::{CopyHoldingKind, REPAIR_HOLDING_PREFIX, UNSAVED_DOCUMENTS};
+use temper_engine_domain_forge::{CopyHoldingKind, REPAIR_HOLDING_PREFIX, SENT_FILE_HOLDING_PREFIX, UNSAVED_DOCUMENTS};
 
 // The temper-owned subjects; anything else belongs to no handler here.
 enum Subject {
@@ -46,6 +46,10 @@ fn parse(subject: &[u8]) -> Option<Subject> {
     if let Some(tail) = subject.strip_prefix(REPAIR_HOLDING_PREFIX) {
         let change = number(tail)?;
         return if change == 0 { None } else { Some(Subject::Copy(CopyHoldingKind::Repair(change))) };
+    }
+    if let Some(tail) = subject.strip_prefix(SENT_FILE_HOLDING_PREFIX) {
+        let file = number(tail)?;
+        return if file == 0 { None } else { Some(Subject::Copy(CopyHoldingKind::SentFile(file))) };
     }
     let line = number(subject.strip_prefix(copy_hearing::WORK_LINE)?)?;
     if line == 0 { None } else { Some(Subject::WorkLine) }

@@ -335,15 +335,31 @@ pub fn documents_sibling(reference: &[u8], task: u64, sibling: u64, bound: u32) 
     Some(bytes::concat(&[DOCUMENTS_REF_PREFIX, tree, b"/d", number.as_bytes()]))
 }
 
+/// The first name not taken by one of the workspace repositories.
+#[must_use]
+pub fn directory_index(base: &[u8], repositories: &[&[u8]]) -> u64 {
+    let last = skein_lib::len_u64(repositories.len()).saturating_add(1);
+    for index in 1..=last {
+        if !repositories.contains(&directory_name(base, index).as_ref()) {
+            return index;
+        }
+    }
+    unreachable!("at most one candidate is taken by each repository")
+}
+
 /// The directory for one assignment, numbered past its repository names.
 #[must_use]
-pub fn documents_directory(index: u64) -> Box<[u8]> {
-    if index == 1 {
-        Box::from(b"documents".as_slice())
-    } else {
-        bytes::concat(&[b"documents-", Decimal::of(index).as_bytes()])
-    }
+pub fn directory_name(base: &[u8], index: u64) -> Box<[u8]> {
+    if index == 1 { base.into() } else { bytes::concat(&[base, b"-", Decimal::of(index).as_bytes()]) }
 }
+
+#[must_use]
+pub fn documents_directory(index: u64) -> Box<[u8]> {
+    directory_name(b"documents", index)
+}
+
+pub const RECEIVED_DIRECTORY: &[u8] = b"received";
+pub const TO_HAND_DIRECTORY: &[u8] = b"to-hand";
 
 /// An engine-owned copy or offer ref (temper/docs/design/domain/copies/README.md, 2).
 #[must_use]

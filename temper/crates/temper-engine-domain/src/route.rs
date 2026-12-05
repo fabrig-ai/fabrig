@@ -23,6 +23,7 @@ pub(crate) mod land_offer;
 mod making;
 pub(crate) mod playground;
 pub(crate) mod publication;
+pub(crate) mod sent_files;
 mod worker_asks;
 mod written;
 pub use host_route::{AskHow, HostDelivery, HostRequest};

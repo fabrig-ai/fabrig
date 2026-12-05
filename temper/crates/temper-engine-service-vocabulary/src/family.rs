@@ -1182,7 +1182,10 @@ pub fn answer(
         ) => w::Outcome::ConnectRefused(w::ConnectRefused { why: maps::forge_refusal_to_record(&why) }),
         Some(root::ApplicationAnswer::LinkAccount(answer)) => link_answer(answer),
         Some(root::ApplicationAnswer::StartPlayground(answer)) => start_answer(answer, limits)?,
-        Some(root::ApplicationAnswer::File(answer)) => match answer {
+        Some(
+            root::ApplicationAnswer::File(answer)
+            | root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::File(answer)),
+        ) => match answer {
             forge::FileAnswer::Sent { task, number, received, admitted } => {
                 w::Outcome::FileSent(w::FileSent { task, number, received, admitted })
             }

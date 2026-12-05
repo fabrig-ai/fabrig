@@ -71,7 +71,7 @@ pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
 
 fn copy_signals(domain: &mut Domain, env: &Env<Limits>, copies: &Set<(u64, Wall, CopyHoldingKind)>) {
     let mut holder = None;
-    let mut kinds = List::with_capacity(2);
+    let mut kinds = List::with_capacity(32);
     for &(task, _, kind) in copies {
         if holder != Some(task) {
             if let Some(previous) = holder {
@@ -80,7 +80,7 @@ fn copy_signals(domain: &mut Domain, env: &Env<Limits>, copies: &Set<(u64, Wall,
             kinds.clear();
             holder = Some(task);
         }
-        kinds.push(kind).expect("a work holds at most a repair and unsaved documents");
+        kinds.push(kind).expect("bounded page of due holdings");
     }
     if let Some(task) = holder {
         signal_copy(domain, env, task, kinds.as_slice());
@@ -93,20 +93,24 @@ fn signal_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64, kinds: &[Cop
         forge_route::subscribe_copy(domain, env, holder);
         return;
     };
-    let words = match kinds {
-        [one] => bytes::concat(&[b"You hold 1 item not heard yet: ", &one.subject(), b"."]),
-        [first, second] => {
-            bytes::concat(&[b"You hold 2 items not heard yet: ", &first.subject(), b", ", &second.subject(), b"."])
+    let mut words = List::uncapped();
+    super::append(&mut words, b"You hold ");
+    super::append(&mut words, Decimal::of(len_u64(kinds.len())).as_bytes());
+    super::append(&mut words, if kinds.len() == 1 { b" item not heard yet: " } else { b" items not heard yet: " });
+    for (index, kind) in kinds.iter().enumerate() {
+        if index != 0 {
+            super::append(&mut words, b", ");
         }
-        [] | [_, _, _, ..] => unreachable!("one or two subjects per holder"),
-    };
+        super::append(&mut words, &kind.subject());
+    }
+    super::append(&mut words, b".");
     let subscription = subscription.number;
     news(
         domain,
         holder,
         subscription,
         false,
-        temper_engine_domain_forge::text::fit(&words, usize_of(env.limits.tasks.message_bytes), b"..."),
+        temper_engine_domain_forge::text::fit(words.as_slice(), usize_of(env.limits.tasks.message_bytes), b"..."),
     );
 }
 

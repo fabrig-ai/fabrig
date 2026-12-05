@@ -4,7 +4,9 @@ use crate::route::forge_route::{landed_for_run, push_admission};
 use crate::{Domain, reds_for_run};
 use jig_domain_contract::ops::RunContext;
 
-pub use temper_engine_domain_boundary::wire::{Answer, Ask, Asking, CheckResults, Flake, Verdict, goals};
+pub use temper_engine_domain_boundary::wire::{
+    Answer, Ask, Asking, CheckResults, Flake, NO_LIVE_FILE_ATTEMPT, Verdict, goals,
+};
 
 /// Read an admitted ask without deciding or recording anything.
 #[must_use]
@@ -20,10 +22,8 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
         }
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
         Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
+        Ask::WaitingPiece { .. } | Ask::Received { .. } => Answer::Unadmitted { words: NO_LIVE_FILE_ATTEMPT.into() },
         Ask::Hand { .. } => Answer::Unadmitted { words: b"handing a file requires a decision".as_slice().into() },
-        Ask::WaitingPiece { .. } | Ask::Received { .. } => {
-            Answer::Unadmitted { words: b"chat files aren't served yet".as_slice().into() }
-        }
         Ask::Landed { head } => {
             if serves_attempt(run, attempt) && landed_for_run(domain, run, &head) {
                 Answer::Landed

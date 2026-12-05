@@ -156,6 +156,17 @@ pub fn asked(
     engine::WorkerInput::Asked { asking, answer, refused_at_fence }
 }
 
+/// Carry the fleet's refusal as the file protocol's unadmitted terminal.
+#[must_use]
+pub fn refused_file_ask(asking: engine::wire::Asking, limits: &v1::Limits) -> jig_domain_link::LinkDown {
+    let value = engine::wire::Answer::Unadmitted { words: engine::wire::NO_LIVE_FILE_ATTEMPT.into() };
+    let answer = match answer(value, limits) {
+        Ok(bytes) => jig_domain_link::AskAnswer::Bytes(bytes),
+        Err(_) => jig_domain_link::AskAnswer::Refused,
+    };
+    jig_domain_link::LinkDown::Asked { run: asking.run, attempt: asking.attempt, number: asking.number, answer }
+}
+
 /// A workspace's remotes and programs, made from each configured forge.
 pub fn items(
     assignment: &engine::Assignment,

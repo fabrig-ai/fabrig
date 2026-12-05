@@ -76,7 +76,7 @@ pub fn forge_brief_kind(source: &forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Exits { .. } => ForgeBriefKind::Exits,
         forge::BriefSource::Ways { .. } => ForgeBriefKind::Ways,
         forge::BriefSource::Recipes { .. } => ForgeBriefKind::Recipes,
-        forge::BriefSource::Documents { .. } => ForgeBriefKind::Documents,
+        forge::BriefSource::Documents { .. } | forge::BriefSource::ChatFiles { .. } => ForgeBriefKind::Documents,
         forge::BriefSource::Ci { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,

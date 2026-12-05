@@ -7,20 +7,26 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Connector, ops::RunContext};
 use jig_domain_core::engine::host;
 use jig_domain_link::AskAnswer;
-use skein_lib::Token;
+use skein_lib::{Queue, Token};
 
 pub(super) fn arrival(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    Asking { channel, run, attempt, number }: Asking,
+    asking @ Asking { channel, run, attempt, number }: Asking,
     decoded: Option<Box<Ask>>,
 ) {
-    let mut hand = false;
+    let mut refusal = None;
     let decoded = match decoded {
         Some(ask) => {
             if let Ask::Hand { .. } = ask.as_ref() {
-                hand = true;
+                refusal = Some(HostDelivery::Asked {
+                    refused_at_fence: true,
+                    asking,
+                    answer: Answer::Unadmitted { words: super::forge::HAND_ATTEMPT_WORDS.into() },
+                });
+            } else if let Ask::WaitingPiece { .. } | Ask::Received { .. } = ask.as_ref() {
+                refusal = Some(HostDelivery::FileAskRefused { asking });
             }
             let owner = domain.fresh_part();
             let connector = Connector(domain.config.forge_connector);
@@ -39,30 +45,31 @@ pub(super) fn arrival(
         host::In::Ask(Box::new(host::Ask { run, attempt, number, decoded })),
     );
     let mut outputs = forge_route::step_engine(domain, env, input);
-    if hand {
+    if refusal.is_some() {
         // Keep Jig's fence. Only translate its terminal for this typed ask.
         use jig_domain_core::engine::{Peer, Request};
-        if let Some(Request::Now(Peer::Host(
-            host::Channel(to),
-            host::Down::Link(
-                jig_domain_link::LinkDown::Asked {
-                    run: named_run,
-                    attempt: named_attempt,
-                    number: named_number,
-                    answer: AskAnswer::Refused,
-                },
-                None,
-            ),
-        ))) = outputs.iter().next()
-            && (*to, *named_run, *named_attempt, *named_number) == (channel, run, attempt, number)
-        {
-            drop(outputs.pop());
-            let delivery = Delivery::Host(Box::new(HostDelivery::Asked {
-                refused_at_fence: true,
-                asking: Asking { channel, run, attempt, number },
-                answer: Answer::Unadmitted { words: super::forge::HAND_ATTEMPT_WORDS.into() },
-            }));
-            let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
+        for _ in 0..outputs.len() {
+            let output = outputs.pop().expect("engine output count");
+            if let Request::Now(Peer::Host(
+                host::Channel(to),
+                host::Down::Link(
+                    jig_domain_link::LinkDown::Asked {
+                        run: named_run,
+                        attempt: named_attempt,
+                        number: named_number,
+                        answer: AskAnswer::Refused,
+                    },
+                    None,
+                ),
+            )) = output
+                && (to, named_run, named_attempt, named_number) == (channel, run, attempt, number)
+                && let Some(refusal) = refusal.take()
+            {
+                let delivery = Delivery::Host(Box::new(refusal));
+                let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));
+            } else {
+                outputs.push(output);
+            }
         }
     }
     super::route_engine_requests(domain, env, decision, outputs);
@@ -115,15 +122,18 @@ pub(super) fn take_up(
             context,
             super::publication::Proposed { tag, branch: &branch, base, commit },
         ),
+        Ask::WaitingPiece { number, offset } => super::sent_files::waiting_piece(domain, asking, number, offset),
+        Ask::Received { numbers } => {
+            super::sent_files::received(domain, env, decision, asking, &numbers);
+            return;
+        }
         Ask::Hand { name, size, sha256, offset, bytes } => {
             hand(domain, env, decision, asking, context, super::forge::HandPiece { name, size, sha256, offset, bytes });
             return;
         }
-        ask @ (Ask::Reds
-        | Ask::Landed { .. }
-        | Ask::CheckOfferWay { .. }
-        | Ask::WaitingPiece { .. }
-        | Ask::Received { .. }) => wire::answer(domain, context, attempt, ask),
+        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. }) => {
+            wire::answer(domain, context, attempt, ask)
+        }
     };
     immediate(domain, asking, answer);
 }
@@ -138,7 +148,7 @@ fn hand(
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
-    let mut out = skein_lib::Queue::uncapped();
+    let mut out = Queue::uncapped();
     let answer = if super::forge::copy_closed(&context.phase, context.in_grace) {
         Answer::Unadmitted { words: super::forge::hand_closed_words(task) }
     } else if !forge_route::push_admission::hand_claim(domain, task, attempt) {

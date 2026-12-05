@@ -6164,35 +6164,22 @@ fn copy_changes_read_and_answer_cross_the_engine_boundary() {
 }
 
 #[test]
-fn chat_file_requests_reach_the_forge_and_answer_not_served() {
+fn chat_file_requests_and_refusal_cross_the_forge_wire() {
     const CHAT: u64 = 41;
     const FILE: u64 = 3;
     const NAME: &[u8] = b"shot.png";
     const SIZE: u32 = 70_000;
     const SHA256: [u8; 32] = [7; 32];
     const OFFSET: u32 = 65_536;
-    const REFUSAL: &[u8] = b"chat files aren't served yet";
-    let (limits, _, _) = fixtures::store_limits();
-    let env = skein_lib::Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits: limits.forge };
-    let mut domain = forge::Domain::new(
-        &env.limits,
-        4,
-        forge::Config { push: None, namespace: b"test".as_slice().into(), writers: Box::new([]) },
-        &[],
-        &[],
-        false,
-    )
-    .unwrap();
+    const REFUSAL: &[u8] = b"task 41 holds no copy, so it takes no file";
     let client_limits = jig_protocol_config_fixtures::small().clients.wire;
     let bytes = skein_lib::bytes::zeroed(usize::try_from(SIZE - OFFSET).unwrap());
-    for (number, wire_request, expected) in [
+    for (wire_request, expected) in [
         (
-            1,
             w::Request::SendFile(w::SendFile { task: CHAT, name: NAME.into(), size: SIZE, sha256: SHA256 }),
             forge::Ask::SendFile(forge::SendFile { task: CHAT, name: NAME.into(), size: SIZE, sha256: SHA256 }),
         ),
         (
-            2,
             w::Request::FilePiece(w::FilePiece { task: CHAT, number: FILE, offset: OFFSET, bytes: bytes.clone() }),
             forge::Ask::FilePiece(forge::FilePiece { task: CHAT, number: FILE, offset: OFFSET, bytes }),
         ),
@@ -6204,7 +6191,7 @@ fn chat_file_requests_reach_the_forge_and_answer_not_served() {
             key,
             digest,
             scope,
-            carried,
+            carried: None,
             request: root::Application::Forge(ask),
         }) = event
         else {
@@ -6215,25 +6202,7 @@ fn chat_file_requests_reach_the_forge_and_answer_not_served() {
             (REPLY, 3, REQUEST_KEY, [7; 32], people::ApplicationScope::Project(7))
         );
         assert_eq!(ask, expected);
-        let request = Token::new(number);
-        let token = Token::new(number);
-        let mut out = skein_lib::Queue::uncapped();
-        forge::step(
-            &mut domain,
-            &env,
-            forge::Event::Application {
-                request,
-                token,
-                retention: skein_lib::Duration::from_secs(60),
-                ask,
-                role: None,
-                carried,
-            },
-            &mut out,
-        );
-        assert_eq!(out.pop(), Some(forge::Request::ApplicationDone { request, token }));
-        assert!(out.is_empty());
-        let Some(forge::Answered::File(answer)) = domain.application_answer(token) else { panic!("the file answer") };
+        let answer = forge::FileAnswer::Refused(REFUSAL.into());
         let reply = family::answer(Some(root::ApplicationAnswer::File(answer)), &w::CEILINGS, &client_limits).unwrap();
         assert_eq!(
             w::Answer::decode(&w::CEILINGS, &mut Reader::new(&reply)).unwrap().outcome,

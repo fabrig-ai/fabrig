@@ -134,6 +134,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::ResourceHold { .. }
             | forge::Event::HoldGoal { .. }
             | forge::Event::Claim { .. }
+            | forge::Event::FileUpload { .. }
             | forge::Event::CopyAssigned { .. }
             | forge::Event::CopyAnswered { .. }
             | forge::Event::StartDocuments { .. }

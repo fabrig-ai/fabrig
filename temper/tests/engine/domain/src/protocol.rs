@@ -656,7 +656,8 @@ impl Protocol {
                     engine::HostDelivery::Ways { to, from, room, answer } if self.host_calls => {
                         Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)])
                     }
-                    other @ (engine::HostDelivery::Settings { .. }
+                    other @ (engine::HostDelivery::FileAskRefused { .. }
+                    | engine::HostDelivery::Settings { .. }
                     | engine::HostDelivery::Ways { .. }
                     | engine::HostDelivery::See { .. }
                     | engine::HostDelivery::Message { .. }

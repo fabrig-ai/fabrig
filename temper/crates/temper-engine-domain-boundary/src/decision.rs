@@ -877,7 +877,9 @@ fn assignment_within(assignment: &crate::Assignment, limits: &Limits) -> bool {
 fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
     match host {
         crate::HostDelivery::Asked { answer, .. } => match answer {
-            crate::wire::Answer::Admitted | crate::wire::Answer::PublicationAdmitted => true,
+            crate::wire::Answer::Admitted | crate::wire::Answer::PublicationAdmitted | crate::wire::Answer::Kept => {
+                true
+            }
             crate::wire::Answer::Offered { way, .. } => match way {
                 Some(way) => way.len() <= 32,
                 None => true,
@@ -885,8 +887,7 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
             crate::wire::Answer::Unadmitted { words } => {
                 words.len() <= skein_lib::usize_of(temper_engine_domain_forge::EFFECT_ACCOUNT_BYTES)
             }
-            crate::wire::Answer::Kept
-            | crate::wire::Answer::Landed
+            crate::wire::Answer::Landed
             | crate::wire::Answer::Unlanded
             | crate::wire::Answer::Reds { .. }
             | crate::wire::Answer::Piece { .. }
@@ -895,7 +896,9 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
         },
         // The core admits these with the same document bounds as Delivery::Read.
         // Their held-output payload is priced by core reads::answer_bound.
-        crate::HostDelivery::Settings { .. } | crate::HostDelivery::Message { .. } => true,
+        crate::HostDelivery::Settings { .. }
+        | crate::HostDelivery::Message { .. }
+        | crate::HostDelivery::FileAskRefused { .. } => true,
         crate::HostDelivery::See { answer, .. } => match answer.as_ref() {
             crate::SeeAnswer::Call { answer, .. } => {
                 bytes_within(crate::store::call_answer_bytes(answer), limits.transcript_bytes)

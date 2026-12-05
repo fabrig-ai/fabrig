@@ -120,7 +120,7 @@ record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn
 record MilestoneStart = d::MilestoneStart { goals slice, made slice }
-record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice, milestones slice, sent slice }
+record CopyRecord = d::CopyRecord { conflicts slice, asks slice, offers slice, older_offers slice, milestones slice, sent slice, turn_files slice }
 record LimitHold = d::LimitHold { at via s::wall }
 record LandingsTopic
 record CiTopic
@@ -365,7 +365,11 @@ record WaysProposal = d::WaysProposal
 record WaysTarget = d::WaysTarget
 record WaysWriting = d::WaysWriting
 record WaysWriteFailed = d::WaysWriteFailed
-enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple, ways_pushed tuple, ways_writing tuple boxed, ways_write_failed tuple }
+record UploadSent
+record UploadRefused stands for words
+enum UploadAnswer = d::FileAnswer { refused tuple }
+record UploadOutcome stands for answer
+enum ApplicationOutcome = d::ApplicationOutcome { adopted tuple, core_refused tuple, forge_refused tuple, make_refused tuple, follow tuple, open_refused tuple, work tuple, ways_pushed tuple, ways_writing tuple boxed, ways_write_failed tuple, file tuple }
 record Application by hand
 record ForgeWriter = skein_forge_client::Writer
 record Binding by hand

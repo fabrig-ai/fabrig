@@ -114,6 +114,7 @@ pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 mod change_ci;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod domain;
+pub use domain::WaitingPiece;
 pub use domain::handed_files::{
     ATTEMPT_WORDS as HAND_ATTEMPT_WORDS, HandPiece, PIECE_BYTES as HANDED_PIECE_BYTES,
     closed_words as hand_closed_words,
@@ -211,7 +212,7 @@ pub use tiers::tier_report_words;
 mod topics;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod verification;
-pub use brief::{DOCUMENTS_SECTION_BYTES, HOME_SECTION_BYTES, hex, home_access_reason};
+pub use brief::{CHAT_FILES_SECTION_BYTES, DOCUMENTS_SECTION_BYTES, HOME_SECTION_BYTES, hex, home_access_reason};
 pub use commit::commit_text;
 pub use domain::full::Reservation as RoomReservation;
 pub use domain::{

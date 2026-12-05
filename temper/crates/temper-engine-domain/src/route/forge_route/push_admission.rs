@@ -378,6 +378,26 @@ pub(crate) fn has_claim(domain: &Domain, task: u64, attempt: u64) -> bool {
     if let Some(claim) = domain.push_claims.get(&task) { claim.attempt == attempt } else { false }
 }
 
+pub(super) fn file_numbers(workspace: &ForgeWorkspace) -> Option<Box<[u64]>> {
+    let files = workspace.files.as_ref()?;
+    let mut numbers = List::with_capacity(u32::try_from(files.waiting.len()).expect("bounded files item"));
+    for file in &files.waiting {
+        numbers.push(file.number).expect("one number per waiting file");
+    }
+    Some(numbers.into_boxed())
+}
+
+/// The fleet has fenced this ask. A reattached attempt has no local push Claim,
+/// but keeps the same files item in the copy's durable claim.
+pub(crate) fn sent_files(domain: &Domain, task: u64, attempt: u64) -> Option<&[u64]> {
+    if let Some(claim) = domain.push_claims.get(&task)
+        && claim.attempt != attempt
+    {
+        return None;
+    }
+    domain.forge.copy(task)?.file_assignment(attempt)
+}
+
 fn documents_directory(
     domain: &Domain,
     env: &Env<Limits>,

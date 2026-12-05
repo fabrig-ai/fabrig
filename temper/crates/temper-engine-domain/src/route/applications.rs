@@ -338,6 +338,32 @@ pub(super) fn admitted(
         Application::Dismiss { what } => {
             domain.work.push(Work::Forge(forge::Event::Dismiss { request, token, party: person, what }));
         }
+        Application::Forge(forge::Ask::SendFile(call)) => {
+            return_unused(domain, carried);
+            let admission = super::work::Admission { request, token, retention };
+            super::sent_files::start(
+                domain,
+                env,
+                decision,
+                admission,
+                person,
+                facts.kind,
+                forge::FileUpload::Start(call),
+            );
+        }
+        Application::Forge(forge::Ask::FilePiece(call)) => {
+            return_unused(domain, carried);
+            let admission = super::work::Admission { request, token, retention };
+            super::sent_files::start(
+                domain,
+                env,
+                decision,
+                admission,
+                person,
+                facts.kind,
+                forge::FileUpload::Piece(call),
+            );
+        }
         Application::Forge(ask) => {
             if let forge::Ask::SetUp { forge: forge::Making::New(forge::ForgeAsk::Owned), .. } = &ask {
                 domain.forge.setup_person(request, facts.login);

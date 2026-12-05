@@ -242,7 +242,9 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         }
         Out::Read { reply, answer, facts } => {
             let token = reply.into_token();
-            if let Some(pending) = domain.copy_reads.remove(&token) {
+            if let Some(pending) = domain.file_uploads.remove(&token) {
+                super::sent_files::visible(domain, env, decision, pending, &answer);
+            } else if let Some(pending) = domain.copy_reads.remove(&token) {
                 super::copy_read::answered(domain, env, decision, pending, *answer, facts);
             } else if let Some(pending) = domain.decided_reads.remove(&token) {
                 crate::decided::answered(domain, env, decision, pending, *answer, facts);

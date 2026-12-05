@@ -1136,11 +1136,12 @@ pub(super) fn workspace_claimed(
             break;
         }
     }
+    let files = push_admission::file_numbers(workspace);
     if !writes.is_empty() || !designs.is_empty() {
         super::forge_event(domain, env, decision, forge::Event::Claim { task, attempt, writes, designs, holders });
     }
     if let Some(turn) = copy_turn {
-        super::forge_event(domain, env, decision, forge::Event::CopyAssigned { task, turn });
+        super::forge_event(domain, env, decision, forge::Event::CopyAssigned { task, turn, files });
     }
 }
 

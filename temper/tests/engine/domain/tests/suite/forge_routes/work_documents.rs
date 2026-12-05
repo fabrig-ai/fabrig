@@ -35,13 +35,18 @@ pub(super) fn chat_line(name: &str) -> String {
     )
 }
 
-pub(super) fn assert_line(run: &engine::Assignment, line: &str) {
+pub(super) fn documents_text(run: &engine::Assignment) -> &[u8] {
     let section = run
         .sections
         .iter()
         .find(|section| section.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Documents))
         .expect("documents brief section");
-    assert_eq!(section.body, engine::BriefBody::Text(line.as_bytes().into()));
+    let engine::BriefBody::Text(words) = &section.body else { panic!("documents brief text") };
+    words
+}
+
+pub(super) fn assert_line(run: &engine::Assignment, line: &str) {
+    assert_eq!(documents_text(run), line.as_bytes());
 }
 
 pub(super) fn record(world: &World, work: u64) -> Option<&forge_top::Documents> {

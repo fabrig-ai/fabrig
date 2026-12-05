@@ -50,6 +50,8 @@ pub enum BriefSource {
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
     /// The documents appearing in this workspace.
     Documents { directory: u64, from: DocumentsBrief },
+    /// A chat's documents and file directories in workspace order.
+    ChatFiles { documents: Option<u64>, received: Box<[u8]>, to_hand: Box<[u8]>, hand: crate::workspace::HandBounds },
     /// The chat's exits from the project's newest good ways revision.
     Exits { project: u32 },
     /// A role's grant, applied to the project's newest good ways revision.
@@ -931,6 +933,7 @@ pub enum ApplicationOutcome {
     Opened { task: u64 },
     OpenRefused(OpenRefusal),
     Work(WorkOutcome),
+    File(crate::FileAnswer),
     OfferLanding { task: u64 },
     LandRefused { task: u64, offer: u32, reason: LandRefusal },
     OfferStarted { task: u64, after: Option<u64>, goals: Box<[u64]> },
@@ -3308,6 +3311,14 @@ pub enum Event {
         state: Option<Installation>,
     },
     /// Decide one core-admitted keyed adoption and keep its outcome.
+    FileUpload {
+        request: Token,
+        token: Token,
+        retention: skein_lib::Duration,
+        person: Option<u64>,
+        upload: crate::FileUpload,
+        chat: Option<crate::FileChat>,
+    },
     Application {
         request: Token,
         token: Token,
@@ -3456,6 +3467,7 @@ pub enum Event {
     CopyAssigned {
         task: u64,
         turn: crate::CopyTurn,
+        files: Option<Box<[u64]>>,
     },
     /// A fenced answer from a copy's turn.
     CopyAnswered {

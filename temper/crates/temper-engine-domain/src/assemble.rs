@@ -332,13 +332,21 @@ fn plan_forge_section(
 ) -> Token {
     let kind = forge_kind_number(&forge_brief_kind(&source));
     // An owner can work without the guide, but a change needs to know its pinned input.
-    let required = if let forge::BriefSource::Documents { from, .. } = source {
-        match from {
+    let required = match &source {
+        forge::BriefSource::ChatFiles { .. } => false,
+        forge::BriefSource::Documents { from, .. } => match from {
             forge::DocumentsBrief::Chat | forge::DocumentsBrief::Work => false,
             forge::DocumentsBrief::Goal(_) | forge::DocumentsBrief::Handed(_) => true,
-        }
-    } else {
-        true
+        },
+        forge::BriefSource::Home { .. }
+        | forge::BriefSource::Exits { .. }
+        | forge::BriefSource::Ways { .. }
+        | forge::BriefSource::Recipes { .. }
+        | forge::BriefSource::Ci { .. }
+        | forge::BriefSource::Reviews { .. }
+        | forge::BriefSource::Pull { .. }
+        | forge::BriefSource::Document
+        | forge::BriefSource::Request { .. } => true,
     };
     let token = bind(domain, task, kind, true);
     domain.work.push(Work::Forge(forge::Event::PlanBrief { section: token, source, partner }));
@@ -362,7 +370,7 @@ pub(crate) fn finish_brief_plan(
     context: &parts::Preparation,
     workspace: parts::Workspace,
     design: Option<forge::DotGoal>,
-    documents: Option<(u64, forge::DocumentsBrief)>,
+    documents: Option<forge::BriefSource>,
     start: Option<forge::BriefSource>,
 ) {
     let parent = match context.requester {
@@ -382,12 +390,18 @@ pub(crate) fn finish_brief_plan(
             plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
         }
         let mut home_documents = None;
-        if let Some((directory, from)) = documents {
-            if design.is_some() {
-                home_documents = Some(directory);
+        if let Some(source) = documents {
+            let limit = if let forge::BriefSource::ChatFiles { .. } = &source {
+                forge::CHAT_FILES_SECTION_BYTES
             } else {
-                let source = forge::BriefSource::Documents { directory, from };
-                plan_forge_section(domain, context.task, source, None, 5, forge::DOCUMENTS_SECTION_BYTES, &mut plan);
+                forge::DOCUMENTS_SECTION_BYTES
+            };
+            if let forge::BriefSource::Documents { directory, .. } = &source
+                && design.is_some()
+            {
+                home_documents = Some(*directory);
+            } else {
+                plan_forge_section(domain, context.task, source, None, 5, limit, &mut plan);
             }
         }
         plan_home_access(domain, env, context, parent, design, home_documents, &mut plan);

@@ -275,7 +275,7 @@ fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
             holders: Box::new([]),
         },
     );
-    outputs(d, Event::CopyAssigned { task: HOLDER, turn: CopyTurn { attempt, start } });
+    outputs(d, Event::CopyAssigned { task: HOLDER, turn: CopyTurn { attempt, start }, files: None });
 }
 
 fn facts() -> OfferFacts {

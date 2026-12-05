@@ -97,6 +97,7 @@ impl Kept {
                 | ApplicationOutcome::WaysWriteFailed(_)
                 | ApplicationOutcome::OpenRefused(_)
                 | ApplicationOutcome::Work(_)
+                | ApplicationOutcome::File(_)
                 | ApplicationOutcome::OfferLanding { .. }
                 | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::OfferStarted { .. },
@@ -1365,6 +1366,7 @@ fn writing(kept: &Kept) -> bool {
             | ApplicationOutcome::Opened { .. }
             | ApplicationOutcome::OpenRefused(_)
             | ApplicationOutcome::Work(_)
+            | ApplicationOutcome::File(_)
             | ApplicationOutcome::OfferLanding { .. }
             | ApplicationOutcome::LandRefused { .. }
             | ApplicationOutcome::OfferStarted { .. }
@@ -1415,6 +1417,7 @@ pub(crate) fn retire_repository(d: &mut Domain, repository: api::Repository) {
                 | ApplicationOutcome::OfferStarted { .. }
                 | ApplicationOutcome::LandRefused { .. }
                 | ApplicationOutcome::Work(_)
+                | ApplicationOutcome::File(_)
                 | ApplicationOutcome::CoreRefused(_)
                 | ApplicationOutcome::ForgeRefused(_)
                 | ApplicationOutcome::MakeKept

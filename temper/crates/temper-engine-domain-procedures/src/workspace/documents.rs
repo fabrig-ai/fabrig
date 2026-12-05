@@ -125,16 +125,6 @@ fn reading(kind: &forge_change::Delegate) -> bool {
 
 #[must_use]
 pub fn directory_index(repositories: &[ForgeRepository]) -> u64 {
-    // At most one candidate is taken by each repository, even when names repeat.
-    let last = skein_lib::len_u64(repositories.len()).saturating_add(1);
-    'candidate: for index in 1..=last {
-        let candidate = forge::routing::documents_directory(index);
-        for repository in repositories {
-            if repository.name == candidate {
-                continue 'candidate;
-            }
-        }
-        return index;
-    }
-    unreachable!("a workspace always has a free documents directory name")
+    let names = super::repository_names(repositories);
+    forge::routing::directory_index(b"documents", names.as_slice())
 }

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x26, 0x6d, 0x89, 0x22, 0x14, 0x90, 0xeb, 0x9f, 0x1c, 0xc1, 0xe7, 0xd3, 0xe6, 0x3b, 0x1d, 0x71, 0x8e, 0x43, 0x33,
-    0xcb, 0x31, 0x4e, 0x06, 0xec, 0x95, 0x67, 0xf0, 0xfb, 0x3e, 0xde, 0x05, 0xf5,
+    0xba, 0x6f, 0x85, 0x69, 0x5f, 0x6c, 0x7f, 0xb2, 0xdf, 0x5e, 0x20, 0x1f, 0xfb, 0x73, 0xee, 0x16, 0x2a, 0xc4, 0x7b,
+    0xc5, 0x78, 0x05, 0xcd, 0x1f, 0x63, 0xad, 0x29, 0xc1, 0x57, 0xff, 0x3e, 0x27,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -75,6 +75,7 @@ pub struct Limits {
     pub copy_record_older_offers: u32,
     pub copy_record_milestones: u32,
     pub copy_record_sent: u32,
+    pub copy_record_turn_files_some: u32,
     pub limit_hold_member: u32,
     pub landings_topic_branch: u32,
     pub release_row_comment_some: u32,
@@ -226,6 +227,7 @@ pub struct Limits {
     pub ways_target_branch: u32,
     pub ways_writing_problem_some: u32,
     pub ways_write_failed_words: u32,
+    pub upload_refused_words: u32,
     pub binding_address: u32,
     pub binding_subject: u32,
     pub landing_member_gates: u32,
@@ -581,6 +583,7 @@ pub const CEILINGS: Limits = Limits {
     copy_record_older_offers: 256,
     copy_record_milestones: 16,
     copy_record_sent: 64,
+    copy_record_turn_files_some: 16,
     limit_hold_member: 128,
     landings_topic_branch: 4_096,
     release_row_comment_some: 1_048_576,
@@ -732,6 +735,7 @@ pub const CEILINGS: Limits = Limits {
     ways_target_branch: 1_024,
     ways_writing_problem_some: 1_024,
     ways_write_failed_words: 1_024,
+    upload_refused_words: 1_024,
     binding_address: 254,
     binding_subject: 255,
     landing_member_gates: 64,
@@ -1087,6 +1091,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_record_older_offers",
     "copy_record_milestones",
     "copy_record_sent",
+    "copy_record_turn_files_some",
     "limit_hold_member",
     "landings_topic_branch",
     "release_row_comment_some",
@@ -1238,6 +1243,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "ways_target_branch",
     "ways_writing_problem_some",
     "ways_write_failed_words",
+    "upload_refused_words",
     "binding_address",
     "binding_subject",
     "landing_member_gates",
@@ -1597,6 +1603,7 @@ impl Limits {
             self.copy_record_older_offers,
             self.copy_record_milestones,
             self.copy_record_sent,
+            self.copy_record_turn_files_some,
             self.limit_hold_member,
             self.landings_topic_branch,
             self.release_row_comment_some,
@@ -1748,6 +1755,7 @@ impl Limits {
             self.ways_target_branch,
             self.ways_writing_problem_some,
             self.ways_write_failed_words,
+            self.upload_refused_words,
             self.binding_address,
             self.binding_subject,
             self.landing_member_gates,
@@ -2108,6 +2116,7 @@ impl Limits {
             copy_record_older_offers: self.copy_record_older_offers.min(most),
             copy_record_milestones: self.copy_record_milestones.min(most),
             copy_record_sent: self.copy_record_sent.min(most),
+            copy_record_turn_files_some: self.copy_record_turn_files_some.min(most),
             limit_hold_member: self.limit_hold_member.min(most),
             landings_topic_branch: self.landings_topic_branch.min(most),
             release_row_comment_some: self.release_row_comment_some.min(most),
@@ -2259,6 +2268,7 @@ impl Limits {
             ways_target_branch: self.ways_target_branch.min(most),
             ways_writing_problem_some: self.ways_writing_problem_some.min(most),
             ways_write_failed_words: self.ways_write_failed_words.min(most),
+            upload_refused_words: self.upload_refused_words.min(most),
             binding_address: self.binding_address.min(most),
             binding_subject: self.binding_subject.min(most),
             landing_member_gates: self.landing_member_gates.min(most),
@@ -2627,6 +2637,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_RECORD_OLDER_OFFERS,
     paths::COPY_RECORD_MILESTONES,
     paths::COPY_RECORD_SENT,
+    paths::COPY_RECORD_TURN_FILES,
     paths::LIMIT_HOLD_MEMBER,
     paths::LANDINGS_TOPIC_BRANCH,
     paths::RELEASE_ROW_COMMENT,
@@ -2778,6 +2789,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAYS_TARGET_BRANCH,
     paths::WAYS_WRITING_PROBLEM,
     paths::WAYS_WRITE_FAILED_WORDS,
+    paths::UPLOAD_REFUSED_WORDS,
     paths::BINDING_ADDRESS,
     paths::BINDING_SUBJECT,
     paths::LANDING_MEMBER_GATES,
@@ -3378,6 +3390,7 @@ pub mod paths {
     pub const COPY_RECORD_SENT_FILES: Path = Path::new("CopyRecord.sent_files");
     pub const COPY_RECORD_HANDED_FILES: Path = Path::new("CopyRecord.handed_files");
     pub const COPY_RECORD_SENT: Path = Path::new("CopyRecord.sent");
+    pub const COPY_RECORD_TURN_FILES: Path = Path::new("CopyRecord.turn_files");
     pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
@@ -4209,6 +4222,16 @@ pub mod paths {
     pub const WAYS_WRITING_TAIL: Path = Path::new("WaysWriting (tail)");
     pub const WAYS_WRITE_FAILED_WORDS: Path = Path::new("WaysWriteFailed.words");
     pub const WAYS_WRITE_FAILED_TAIL: Path = Path::new("WaysWriteFailed (tail)");
+    pub const UPLOAD_SENT_TASK: Path = Path::new("UploadSent.task");
+    pub const UPLOAD_SENT_NUMBER: Path = Path::new("UploadSent.number");
+    pub const UPLOAD_SENT_RECEIVED: Path = Path::new("UploadSent.received");
+    pub const UPLOAD_SENT_ADMITTED: Path = Path::new("UploadSent.admitted");
+    pub const UPLOAD_SENT_TAIL: Path = Path::new("UploadSent (tail)");
+    pub const UPLOAD_REFUSED_WORDS: Path = Path::new("UploadRefused.words");
+    pub const UPLOAD_REFUSED_TAIL: Path = Path::new("UploadRefused (tail)");
+    pub const UPLOAD_ANSWER_TAG: Path = Path::new("UploadAnswer (tag)");
+    pub const UPLOAD_OUTCOME_ANSWER: Path = Path::new("UploadOutcome.answer");
+    pub const UPLOAD_OUTCOME_TAIL: Path = Path::new("UploadOutcome (tail)");
     pub const APPLICATION_OUTCOME_TAG: Path = Path::new("ApplicationOutcome (tag)");
     pub const APPLICATION_TOKEN: Path = Path::new("Application.token");
     pub const APPLICATION_UNTIL: Path = Path::new("Application.until");
@@ -10188,6 +10211,7 @@ pub struct CopyRecord {
     pub sent_files: u64,
     pub handed_files: u64,
     pub sent: List<SentFile>,
+    pub turn_files: Option<List<u64>>,
 }
 
 // Record: CopyRecord.
@@ -10230,11 +10254,14 @@ impl CopyRecord {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("SentFile"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_sent), item: 35, size: size_of::<SentFile>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 28, 30, 32, 33, 34, 36] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_turn_files_some), item: 37, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Option { item: 38 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 28, 30, 32, 33, 34, 36, 39] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 794;
+    pub const ENCODED_AT_ZERO: u64 = 799;
 }
 
 impl Record for CopyRecord {
@@ -10283,6 +10310,7 @@ impl Record for CopyRecord {
         field::write(field::U64, &self.sent_files, limits, out, paths::COPY_RECORD_SENT_FILES)?;
         field::write(field::U64, &self.handed_files, limits, out, paths::COPY_RECORD_HANDED_FILES)?;
         field::write(field::Sequence { limit: limits.copy_record_sent.min(CEILINGS.copy_record_sent), minimum: 64, item: field::Nested }, &self.sent, limits, out, paths::COPY_RECORD_SENT)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.copy_record_turn_files_some.min(CEILINGS.copy_record_turn_files_some), minimum: 8, item: field::U64 } }, &self.turn_files, limits, out, paths::COPY_RECORD_TURN_FILES)?;
         Ok(())
     }
 
@@ -10312,6 +10340,7 @@ impl Record for CopyRecord {
             sent_files: field::read(field::U64, limits, reader, paths::COPY_RECORD_SENT_FILES)?,
             handed_files: field::read(field::U64, limits, reader, paths::COPY_RECORD_HANDED_FILES)?,
             sent: field::read(field::Sequence { limit: limits.copy_record_sent.min(CEILINGS.copy_record_sent), minimum: 64, item: field::Nested }, limits, reader, paths::COPY_RECORD_SENT)?,
+            turn_files: field::read(field::Optional { item: field::Sequence { limit: limits.copy_record_turn_files_some.min(CEILINGS.copy_record_turn_files_some), minimum: 8, item: field::U64 } }, limits, reader, paths::COPY_RECORD_TURN_FILES)?,
         })
     }
 }
@@ -25535,6 +25564,225 @@ impl Record for WaysWriteFailed {
     }
 }
 
+// Type: UploadSent.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UploadSent {
+    pub task: u64,
+    pub number: u64,
+    pub received: u32,
+    pub admitted: bool,
+}
+
+// Record: UploadSent.
+impl UploadSent {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 21;
+}
+
+impl Record for UploadSent {
+    type Limits = Limits;
+    const TAIL: Path = paths::UPLOAD_SENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadSent")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadSent")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::UPLOAD_SENT_TASK)?;
+        field::write(field::U64, &self.number, limits, out, paths::UPLOAD_SENT_NUMBER)?;
+        field::write(field::U32, &self.received, limits, out, paths::UPLOAD_SENT_RECEIVED)?;
+        field::write(field::Boolean, &self.admitted, limits, out, paths::UPLOAD_SENT_ADMITTED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::UPLOAD_SENT_TASK)?,
+            number: field::read(field::U64, limits, reader, paths::UPLOAD_SENT_NUMBER)?,
+            received: field::read(field::U32, limits, reader, paths::UPLOAD_SENT_RECEIVED)?,
+            admitted: field::read(field::Boolean, limits, reader, paths::UPLOAD_SENT_ADMITTED)?,
+        })
+    }
+}
+
+// Type: UploadRefused.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UploadRefused {
+    pub words: Box<[u8]>,
+}
+
+// Record: UploadRefused.
+impl UploadRefused {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, upload_refused_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for UploadRefused {
+    type Limits = Limits;
+    const TAIL: Path = paths::UPLOAD_REFUSED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadRefused")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadRefused")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.upload_refused_words.min(CEILINGS.upload_refused_words) }, &self.words, limits, out, paths::UPLOAD_REFUSED_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.upload_refused_words.min(CEILINGS.upload_refused_words) }, limits, reader, paths::UPLOAD_REFUSED_WORDS)?,
+        })
+    }
+}
+
+// Type: UploadAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum UploadAnswer {
+    Sent(UploadSent),
+    Refused(UploadRefused),
+}
+
+// Record: UploadAnswer.
+impl UploadAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("UploadSent"),
+        skein_codec::bounds::Node::Named("UploadRefused"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 22;
+}
+
+impl Record for UploadAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::UPLOAD_ANSWER_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Sent(value) => { field::put(out, &[0], paths::UPLOAD_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Refused(value) => { field::put(out, &[1], paths::UPLOAD_ANSWER_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::UPLOAD_ANSWER_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Sent(UploadSent::read(limits, reader)?)),
+            1 => Ok(Self::Refused(UploadRefused::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::UPLOAD_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: UploadOutcome.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UploadOutcome {
+    pub answer: UploadAnswer,
+}
+
+// Record: UploadOutcome.
+impl UploadOutcome {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("UploadAnswer"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 22;
+}
+
+impl Record for UploadOutcome {
+    type Limits = Limits;
+    const TAIL: Path = paths::UPLOAD_OUTCOME_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadOutcome")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "UploadOutcome")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.answer, limits, out, paths::UPLOAD_OUTCOME_ANSWER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            answer: field::read(field::Nested, limits, reader, paths::UPLOAD_OUTCOME_ANSWER)?,
+        })
+    }
+}
+
 // Type: ApplicationOutcome.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ApplicationOutcome {
@@ -25553,6 +25801,7 @@ pub enum ApplicationOutcome {
     WaysPushed(WaysPushed),
     WaysWriting(WaysWriting),
     WaysWriteFailed(WaysWriteFailed),
+    File(UploadOutcome),
 }
 
 // Record: ApplicationOutcome.
@@ -25573,7 +25822,8 @@ impl ApplicationOutcome {
         skein_codec::bounds::Node::Named("WaysPushed"),
         skein_codec::bounds::Node::Named("WaysWriting"),
         skein_codec::bounds::Node::Named("WaysWriteFailed"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
+        skein_codec::bounds::Node::Named("UploadOutcome"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -25618,6 +25868,7 @@ impl Record for ApplicationOutcome {
             Self::WaysPushed(value) => { field::put(out, &[12], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::WaysWriting(value) => { field::put(out, &[13], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
             Self::WaysWriteFailed(value) => { field::put(out, &[14], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
+            Self::File(value) => { field::put(out, &[15], paths::APPLICATION_OUTCOME_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -25639,7 +25890,8 @@ impl Record for ApplicationOutcome {
             12 => Ok(Self::WaysPushed(WaysPushed::read(limits, reader)?)),
             13 => Ok(Self::WaysWriting(WaysWriting::read(limits, reader)?)),
             14 => Ok(Self::WaysWriteFailed(WaysWriteFailed::read(limits, reader)?)),
-            15..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
+            15 => Ok(Self::File(UploadOutcome::read(limits, reader)?)),
+            16..=u8::MAX => Err(Problem { path: paths::APPLICATION_OUTCOME_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -53070,6 +53322,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "UpdateStyle", nodes: UpdateStyle::SHAPE },
     skein_codec::bounds::Declaration { name: "UpdateWrite", nodes: UpdateWrite::SHAPE },
     skein_codec::bounds::Declaration { name: "Updating", nodes: Updating::SHAPE },
+    skein_codec::bounds::Declaration { name: "UploadAnswer", nodes: UploadAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "UploadOutcome", nodes: UploadOutcome::SHAPE },
+    skein_codec::bounds::Declaration { name: "UploadRefused", nodes: UploadRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "UploadSent", nodes: UploadSent::SHAPE },
     skein_codec::bounds::Declaration { name: "Value", nodes: Value::SHAPE },
     skein_codec::bounds::Declaration { name: "Verdict", nodes: Verdict::SHAPE },
     skein_codec::bounds::Declaration { name: "VerdictFiling", nodes: VerdictFiling::SHAPE },
@@ -53182,6 +53438,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_record_older_offers,
     CEILINGS.copy_record_milestones,
     CEILINGS.copy_record_sent,
+    CEILINGS.copy_record_turn_files_some,
     CEILINGS.limit_hold_member,
     CEILINGS.landings_topic_branch,
     CEILINGS.release_row_comment_some,
@@ -53333,6 +53590,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.ways_target_branch,
     CEILINGS.ways_writing_problem_some,
     CEILINGS.ways_write_failed_words,
+    CEILINGS.upload_refused_words,
     CEILINGS.binding_address,
     CEILINGS.binding_subject,
     CEILINGS.landing_member_gates,

@@ -126,7 +126,7 @@ CopyOffer: ceilings encoded=566866 decoded=570752; at_most(3) encoded=459 decode
 CopyOfferState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 CopyPushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
 CopyPushReason: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-CopyRecord: ceilings encoded=15387750 decoded=15547368; at_most(3) encoded=3794 decoded=6150
+CopyRecord: ceilings encoded=15387883 decoded=15547496; at_most(3) encoded=3823 decoded=6174
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopyRepair: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 CopyReplay: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
@@ -595,7 +595,7 @@ Review: ceilings encoded=2097228 decoded=2097152; at_most(3) encoded=82 decoded=
 ReviewsAnswer: ceilings encoded=2097158 decoded=2097152; at_most(3) encoded=9 decoded=3
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Route: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-Row: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7342
+Row: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7398
 RuleApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 RuleGate: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 RulePattern: ceilings encoded=69641 decoded=69632; at_most(3) encoded=15 decoded=6
@@ -683,7 +683,11 @@ UpdateCondition: ceilings encoded=64 decoded=0; at_most(3) encoded=64 decoded=0
 UpdateStyle: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 UpdateWrite: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Updating: ceilings encoded=72 decoded=0; at_most(3) encoded=72 decoded=0
-Value: ceilings encoded=3226013843 decoded=3226140672; at_most(3) encoded=4689 decoded=7342
+UploadAnswer: ceilings encoded=1029 decoded=1024; at_most(3) encoded=22 decoded=3
+UploadOutcome: ceilings encoded=1029 decoded=1024; at_most(3) encoded=22 decoded=3
+UploadRefused: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
+UploadSent: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
+Value: ceilings encoded=3226013843 decoded=3226140672; at_most(3) encoded=4689 decoded=7398
 Verdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 VerdictFiling: ceilings encoded=473354 decoded=710608; at_most(3) encoded=436 decoded=624
 Verification: ceilings encoded=34213838 decoded=34608640; at_most(3) encoded=421 decoded=636
@@ -734,4 +738,4 @@ WrittenPull: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WrittenPush: ceilings encoded=65 decoded=0; at_most(3) encoded=65 decoded=0
 WrittenRetarget: ceilings encoded=2097168 decoded=2097152; at_most(3) encoded=22 decoded=6
 WrittenUpdate: ceilings encoded=105 decoded=0; at_most(3) encoded=105 decoded=0
-family: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7342
+family: ceilings encoded=3226013845 decoded=3226140672; at_most(3) encoded=4691 decoded=7398

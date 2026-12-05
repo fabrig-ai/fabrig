@@ -1390,6 +1390,14 @@ impl World {
                         &temper_protocol_worker_wire::v1::CEILINGS,
                     )
                 }
+                engine::HostDelivery::FileAskRefused { asking } => {
+                    let down = temper_engine_service_vocabulary::translate::refused_file_ask(
+                        asking,
+                        &temper_protocol_worker_wire::v1::CEILINGS,
+                    );
+                    self.delivery(Delivery::Link { channel: asking.channel, down });
+                    return Ok(Vec::new());
+                }
                 engine::HostDelivery::Render { to, answer, tool, key, read, job, page, ask, .. } => {
                     engine::WorkerInput::RenderedHostCall {
                         to,

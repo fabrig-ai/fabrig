@@ -120,6 +120,32 @@ pub struct FilePiece {
     pub bytes: Box<[u8]>,
 }
 
+/// The file forms after the root has checked the named task's visibility.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum FileUpload {
+    Start(SendFile),
+    Piece(FilePiece),
+}
+
+impl FileUpload {
+    #[must_use]
+    pub fn task(&self) -> u64 {
+        match self {
+            Self::Start(call) => call.task,
+            Self::Piece(call) => call.task,
+        }
+    }
+}
+
+/// The person and lifecycle of a visible chat, joined by the root.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FileChat {
+    pub requester: u64,
+    pub closed: bool,
+    pub during_turn: bool,
+    pub received: Box<[u8]>,
+}
+
 /// The terminal answer to a start or a piece (temper/docs/design/domain/copies/files.md, 3.1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum FileAnswer {
@@ -395,6 +421,8 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    /// The files item named by `turn`, retained for a reattached attempt.
+    pub turn_files: Option<Box<[u64]>>,
     pub turn_from: Option<Commit>,
     pub milestones: Box<[MilestoneStart]>,
     /// Number of work lines sent, including those jig refused to hold.
@@ -468,12 +496,14 @@ impl CopyHolding {
 }
 
 pub const REPAIR_HOLDING_PREFIX: &[u8] = b"repair of change ";
+pub const SENT_FILE_HOLDING_PREFIX: &[u8] = b"sent file ";
 pub const UNSAVED_DOCUMENTS: &[u8] = b"unsaved documents";
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum CopyHoldingKind {
     Repair(u64),
     Documents,
+    SentFile(u64),
 }
 
 impl CopyHoldingKind {
@@ -482,6 +512,7 @@ impl CopyHoldingKind {
         match self {
             Self::Repair(change) => bytes::concat(&[REPAIR_HOLDING_PREFIX, Decimal::of(change).as_bytes()]),
             Self::Documents => UNSAVED_DOCUMENTS.into(),
+            Self::SentFile(number) => bytes::concat(&[SENT_FILE_HOLDING_PREFIX, Decimal::of(number).as_bytes()]),
         }
     }
 }
@@ -522,6 +553,11 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    #[must_use]
+    pub fn file_assignment(&self, attempt: u64) -> Option<&[u64]> {
+        if self.turn?.attempt == attempt { self.turn_files.as_deref() } else { None }
+    }
+
     /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
     #[must_use]
     pub const fn last_turn_start(&self) -> Option<Commit> {
@@ -625,6 +661,7 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            turn_files: None,
             turn_from: None,
             milestones: Box::default(),
             work_lines: 0,

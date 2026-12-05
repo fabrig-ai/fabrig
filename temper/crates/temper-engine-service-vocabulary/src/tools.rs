@@ -367,6 +367,7 @@ pub fn send_host(delivery: Box<engine::HostDelivery>) -> Result<(Token, host::Li
         | engine::HostDelivery::Render { .. }
         | engine::HostDelivery::See { .. }
         | engine::HostDelivery::Ways { .. }
+        | engine::HostDelivery::FileAskRefused { .. }
         | engine::HostDelivery::Settings { .. } => Err(delivery),
     }
 }

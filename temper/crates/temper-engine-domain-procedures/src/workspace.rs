@@ -138,41 +138,19 @@ pub fn run_workspace(
     if pinned.is_some() && adopted.is_none() {
         return None;
     }
-    let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
-    if let Some(repository) = adopted {
-        include_repository(&mut selected, repository)?;
-    }
     let saved = saved_tags(&context.saved, connector)?;
-    if inherited.is_none() {
-        for parameter in &context.spec.parameters {
-            match parameter {
-                tasks::Parameter::Resource { connector: reported, resource, .. } if *reported == connector => {
-                    let repository = forge.repository_tag(context.project, *resource)?;
-                    include_repository(&mut selected, &repository)?;
-                }
-                tasks::Parameter::Resource { .. }
-                | tasks::Parameter::Number { .. }
-                | tasks::Parameter::Bytes { .. } => {}
-            }
-        }
-        for tag in &saved {
-            let Some(repository) = forge.repository_tag(context.project, *tag) else {
-                if adopted.is_some() {
-                    return None;
-                }
-                continue;
-            };
-            include_repository(&mut selected, &repository)?;
-        }
-    }
-    // The head and write jobs check out their change's repository alone.
-    if pinned.is_none() {
-        let context_repositories = forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
-        for provider in &context_repositories {
-            let repository = forge.repository(*provider)?.for_project(context.project)?;
-            include_repository(&mut selected, &repository)?;
-        }
-    }
+    let parameters: &[tasks::Parameter] = if inherited.is_none() { &context.spec.parameters } else { &[][..] };
+    let extra_saved: &[u64] = if inherited.is_none() { &saved } else { &[][..] };
+    let selected = select_repositories(
+        forge,
+        connector,
+        env,
+        context.project,
+        adopted,
+        parameters,
+        extra_saved,
+        pinned.is_none(),
+    )?;
     let mut workspace_bytes = 0_u64;
     let mut repositories = List::with_capacity(env.limits.forge.resources_per_task);
     let mut writes = List::with_capacity(env.limits.authority.writes);
@@ -329,10 +307,23 @@ pub fn run_workspace(
             return None;
         }
     }
+    let files = if let tasks::Executor::Agent { .. } = context.executor
+        && let tasks::Party::Person(_) = context.requester
+        && has_copy(repositories.as_slice())
+    {
+        let item = files_item(forge, env, context.task, repositories.as_slice());
+        workspace_bytes = workspace_bytes.checked_add(files_bytes(&item)?)?;
+        if workspace_bytes > u64::from(env.limits.journal.run_bytes) {
+            return None;
+        }
+        Some(Box::new(item))
+    } else {
+        None
+    };
     let run = RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
-            files: None,
+            files,
             documents: match documents {
                 Some(item) => Some(Box::new(item)),
                 None => None,
@@ -378,6 +369,129 @@ fn documents_only_workspace(
         }
     }
     Some(WorkspacePlan::required(run))
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "repository selection joins the workspace sources and its expansion mode"
+)]
+fn select_repositories(
+    forge: &forge::Domain,
+    connector: u16,
+    env: &Env<Limits>,
+    project: u32,
+    adopted: Option<&forge::Repository>,
+    parameters: &[tasks::Parameter],
+    saved: &[u64],
+    include_context: bool,
+) -> Option<List<forge::Repository>> {
+    let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
+    if let Some(repository) = adopted {
+        include_repository(&mut selected, repository)?;
+    }
+    for parameter in parameters {
+        match parameter {
+            tasks::Parameter::Resource { connector: reported, resource, .. } if *reported == connector => {
+                let repository = forge.repository_tag(project, *resource)?;
+                include_repository(&mut selected, &repository)?;
+            }
+            tasks::Parameter::Resource { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } => {}
+        }
+    }
+    for tag in saved {
+        let Some(repository) = forge.repository_tag(project, *tag) else {
+            if adopted.is_some() {
+                return None;
+            }
+            continue;
+        };
+        include_repository(&mut selected, &repository)?;
+    }
+    // The head and write jobs check out their change's repository alone.
+    if include_context {
+        let context_repositories = forge.context_repositories(project, env.limits.forge.resources_per_task)?;
+        for provider in &context_repositories {
+            let repository = forge.repository(*provider)?.for_project(project)?;
+            include_repository(&mut selected, &repository)?;
+        }
+    }
+    Some(selected)
+}
+
+fn has_copy(repositories: &[ForgeRepository]) -> bool {
+    for repository in repositories {
+        if repository.copy.is_some() {
+            return true;
+        }
+    }
+    false
+}
+
+fn repository_names(repositories: &[ForgeRepository]) -> List<&[u8]> {
+    let mut names = List::with_capacity(u32::try_from(repositories.len()).expect("bounded repository count"));
+    for repository in repositories {
+        names.push(repository.name.as_ref()).expect("one name per repository");
+    }
+    names
+}
+
+fn files_directory(base: &[u8], repositories: &[&[u8]]) -> Box<[u8]> {
+    forge::routing::directory_name(base, forge::routing::directory_index(base, repositories))
+}
+
+fn files_item(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    task: u64,
+    repositories: &[ForgeRepository],
+) -> forge::workspace::FilesItem {
+    let names = repository_names(repositories);
+    forge::workspace::FilesItem {
+        received: files_directory(forge::routing::RECEIVED_DIRECTORY, names.as_slice()),
+        to_hand: files_directory(forge::routing::TO_HAND_DIRECTORY, names.as_slice()),
+        waiting: forge.waiting_file_items(task),
+        hand: forge::workspace::HandBounds {
+            file_bytes: env.limits.forge.chat_file_bytes,
+            files: env.limits.forge.chat_hand_files,
+            bytes: env.limits.forge.chat_hand_bytes,
+        },
+    }
+}
+
+fn files_bytes(item: &forge::workspace::FilesItem) -> Option<u64> {
+    let mut bytes =
+        size_of::<forge::workspace::FilesItem>().checked_add(item.received.len())?.checked_add(item.to_hand.len())?;
+    bytes = bytes.checked_add(size_of_val(item.waiting.as_ref()))?;
+    for file in &item.waiting {
+        bytes = bytes.checked_add(file.name.len())?;
+    }
+    u64::try_from(bytes).ok()
+}
+
+/// Use the same repository sources and directory names before a chat has an assignment.
+#[must_use]
+pub fn received_directory(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    connector: u16,
+    context: &tasks::RunContext,
+) -> Option<Box<[u8]>> {
+    let saved = saved_tags(&context.saved, connector)?;
+    let selected = select_repositories(
+        forge,
+        connector,
+        env,
+        context.project,
+        forge.home(context.project),
+        &context.spec.parameters,
+        &saved,
+        true,
+    )?;
+    let mut names = List::with_capacity(selected.len());
+    for repository in &selected {
+        names.push(repository.name.as_ref()).expect("one name per selected repository");
+    }
+    Some(files_directory(forge::routing::RECEIVED_DIRECTORY, names.as_slice()))
 }
 
 // Unlike an ordinary workspace write, this takes no writable resource hold.

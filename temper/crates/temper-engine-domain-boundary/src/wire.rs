@@ -90,6 +90,8 @@ pub struct Asking {
     pub number: u64,
 }
 
+pub const NO_LIVE_FILE_ATTEMPT: &[u8] = b"no live attempt of this chat asks for files";
+
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
     Admitted,

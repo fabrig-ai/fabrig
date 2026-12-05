@@ -883,6 +883,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     Some(held)
                 }
             },
+            ApplicationOutcome::File(answer) => Some(match answer {
+                FileAnswer::Sent { .. } => 0,
+                FileAnswer::Refused(words) => bytes(words),
+            }),
             ApplicationOutcome::Work(work) => match work {
                 WorkOutcome::Started { way, source, ignored, .. } => {
                     let mut held = bytes(way).checked_add(bytes(source))?.checked_add(

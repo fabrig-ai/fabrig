@@ -95,6 +95,11 @@ pub enum HostDelivery {
         asking: crate::wire::Asking,
         answer: crate::wire::Answer,
     },
+    /// The fleet refused this file ask before connector admission. Its typed
+    /// refusal only answers the link; it must not re-enter the attempt fence.
+    FileAskRefused {
+        asking: crate::wire::Asking,
+    },
     /// Settings reads have no durable call part; inventories include project repositories and people.
     Settings {
         to: ReplyTo,

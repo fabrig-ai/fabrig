@@ -56,13 +56,24 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     let mut documents = None;
     let workspace = match workspace {
         Some(workspace) => {
-            let document_brief = if let Some(item) = &workspace.run.workspace.documents {
-                Some((
-                    temper_engine_domain_procedures::workspace::documents::directory_index(
-                        &workspace.run.workspace.repositories,
-                    ),
-                    forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
-                ))
+            let items = &workspace.run.workspace;
+            let directory = if items.documents.is_some() {
+                Some(temper_engine_domain_procedures::workspace::documents::directory_index(&items.repositories))
+            } else {
+                None
+            };
+            let document_brief = if let Some(files) = &items.files {
+                Some(forge::BriefSource::ChatFiles {
+                    documents: directory,
+                    received: files.received.clone(),
+                    to_hand: files.to_hand.clone(),
+                    hand: files.hand,
+                })
+            } else if let Some(item) = &items.documents {
+                Some(forge::BriefSource::Documents {
+                    directory: directory.expect("a documents directory is named"),
+                    from: forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
+                })
             } else {
                 None
             };

@@ -78,6 +78,7 @@ mod fuzzy {
     mod restarts;
     mod roles;
     mod see;
+    mod sent_files;
     mod walking;
     mod work_source;
     mod workload;

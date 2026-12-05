@@ -531,6 +531,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
             | forge::ApplicationOutcome::WaysPushed(_)
             | forge::ApplicationOutcome::WaysWriting(_)
             | forge::ApplicationOutcome::WaysWriteFailed(_)
+            | forge::ApplicationOutcome::File(_)
             | forge::ApplicationOutcome::Work(_) => false,
         },
         forge::Stored::Landing(row) => row.landing.members.iter().any(|member| {

@@ -78,7 +78,7 @@ enum CopyDue { replay: CopyReplay, repair: CopyRepair }
 record CopyTurn { attempt: u64 start: option CopyDue }
 # At most eight recipes with two task spec parameters apiece and two work parameters.
 record MilestoneStart { offer: u32 project: u32 person: u64 sign_in: u64 key: fixed 16 digest: fixed 32 budget: option u64 milestone: u64 way: bytes 32 after: option u64 documents: option fixed 32 goals: list 16 OfferGoal made: list 16 u64 refusal: option bytes 1024 = none landing: option u64 = none }
-record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] work_lines: u64 = 0 repair_holding: option CopyHolding = none turn_from: option fixed 32 = none sent_files: u64 = 0 handed_files: u64 = 0 sent: list 64 SentFile = [] }
+record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] work_lines: u64 = 0 repair_holding: option CopyHolding = none turn_from: option fixed 32 = none sent_files: u64 = 0 handed_files: u64 = 0 sent: list 64 SentFile = [] turn_files: option list 16 u64 = none }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).
 record LandingsTopic { repository: Repository branch: bytes 4096 }
@@ -348,7 +348,11 @@ record WaysProposal { attempt: u64 commit: fixed 32 }
 record WaysTarget { branch: bytes 1024 job: option u64 = none proposal: option WaysProposal = none settling: bool = false }
 record WaysWriting { task: u64 files: fixed 32 repository: Repository base: option Commit = none target: option WaysTarget = none problem: option text 1024 = none }
 record WaysWriteFailed { words: text 1024 }
-enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused, offer_started: OfferStarted, ways_pushed: WaysPushed, ways_writing: WaysWriting, ways_write_failed: WaysWriteFailed }
+record UploadSent { task: u64 number: u64 received: u32 admitted: bool }
+record UploadRefused { words: bytes 1024 }
+enum UploadAnswer { sent: UploadSent, refused: UploadRefused }
+record UploadOutcome { answer: UploadAnswer }
+enum ApplicationOutcome { adopted: ApplicationAdopted, core_refused: CoreRefused, forge_refused: ForgeRefused, make_kept, make_refused: MakeRefused, follow: FollowOutcome, opened: Opened, open_refused: OpenRefused, work: WorkAnswer, offer_landing: OfferLanding, land_refused: LandRefused, offer_started: OfferStarted, ways_pushed: WaysPushed, ways_writing: WaysWriting, ways_write_failed: WaysWriteFailed, file: UploadOutcome }
 record Application { token: u64 until: u64 outcome: ApplicationOutcome }
 # Family 16: each forge's writer, before restored effects (protocol/store.md, 2).
 record ForgeWriter { forge: u16 author: u64 }

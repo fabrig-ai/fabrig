@@ -3627,6 +3627,17 @@ impl World {
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::WaysBatch(answer) } => {
                         self.ways_batches.push((reply, answer));
                     }
+                    Delivery::Host(delivery) if let engine::HostDelivery::FileAskRefused { asking } = *delivery => {
+                        let host::LinkDown::Asked { number, answer, .. } =
+                            temper_engine_service_vocabulary::translate::refused_file_ask(
+                                asking,
+                                &worker_wire::CEILINGS,
+                            )
+                        else {
+                            unreachable!("an addressed file refusal")
+                        };
+                        assert!(self.push_answers.insert(number, answer).is_none(), "one answer per ask");
+                    }
                     Delivery::Link { down: host::LinkDown::Asked { number, answer, .. }, .. } => {
                         assert!(self.push_answers.insert(number, answer).is_none(), "one answer per ask");
                     }
@@ -3693,6 +3704,7 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::File(_)
                                     | engine::ApplicationAnswer::WaysRefused { .. }
                                     | engine::ApplicationAnswer::Attend(_)
                                     | engine::ApplicationAnswer::Adopt(

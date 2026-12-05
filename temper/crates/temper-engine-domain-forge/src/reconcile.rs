@@ -215,6 +215,7 @@ impl Reconciliation {
                 | crate::ApplicationOutcome::OfferStarted { .. }
                 | crate::ApplicationOutcome::LandRefused { .. }
                 | crate::ApplicationOutcome::Work(_)
+                | crate::ApplicationOutcome::File(_)
                 | crate::ApplicationOutcome::MakeRefused(_) => Ok(()),
             },
             // The plan outlives the goal's end, erased on unnaming or repository release (goal-plan.md, 7).

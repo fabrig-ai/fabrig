@@ -30,6 +30,8 @@ mod copy_attention;
 pub(crate) mod copy_branch;
 mod copy_holdings;
 pub(crate) mod handed_files;
+mod sent_files;
+pub use sent_files::WaitingPiece;
 
 pub(crate) mod copy_repair;
 #[cfg(test)]
@@ -350,6 +352,8 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    waiting_files: Map<(u64, u64), crate::WaitingFileRecord>,
+    waiting_pieces: Map<(u64, u64, u32), crate::ChatFilePiece>,
     handed_files: Map<u64, handed_files::Files>,
     pub(crate) copy_trees: skein_lib::Lru<crate::CopyTree, temper_protocol_temper_dir::Reading>,
     pub(crate) milestone_keys: Map<(u64, [u8; 16]), (u64, u32)>,
@@ -776,6 +780,7 @@ impl Domain {
                 None => None,
             },
             Some(crate::ApplicationOutcome::WaysWriteFailed(row)) => Some(ways_failure(&row.words)),
+            Some(crate::ApplicationOutcome::File(answer)) => Some(crate::Answered::File(answer.clone())),
             Some(crate::ApplicationOutcome::Work(answer)) => Some(crate::Answered::Work(answer.clone())),
             Some(crate::ApplicationOutcome::Follow(words)) => Some(crate::Answered::Follow(words.clone())),
             Some(crate::ApplicationOutcome::MakeKept) => Some(crate::Answered::Make(crate::MakeAnswer::Kept)),
@@ -1225,7 +1230,7 @@ impl Domain {
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
-            holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(2))),
+            holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
             reds: Map::with_capacity(l.branch_reds.checked_mul(l.holds).expect("checked red capacity")),
@@ -1254,6 +1259,8 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
+            waiting_files: Map::uncapped(),
+            waiting_pieces: Map::uncapped(),
             handed_files: Map::with_capacity(l.tasks),
             milestone_keys: Map::with_capacity(crate::milestone_key_capacity(l.tasks)),
             attendance: copy_attention::Attendance::new(l.tasks),
@@ -2515,6 +2522,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::LinkAccount { request, token, person, call } => {
             crate::link_account::asked(d, request, token, person, call, out);
         }
+        Event::FileUpload { request, token, retention, person, upload, chat } => {
+            sent_files::application(d, env, request, token, retention, person, upload, chat.as_ref(), out);
+        }
         Event::Application { request, token, retention, ask, role, carried } => match ask {
             crate::Ask::LinkClient { forge, client } => {
                 if let Some(value) = carried {
@@ -2538,11 +2548,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             crate::Ask::StartPlayground => crate::playground::start(d, env.now, request, token, out),
             crate::Ask::EndPlayground => crate::playground::end(d, request, token, out),
             crate::Ask::SendFile(_) | crate::Ask::FilePiece(_) => {
-                if let Some(value) = carried {
-                    out.push(Request::CarriedUnused { number: value.number });
-                }
-                let answer = crate::FileAnswer::Refused(b"chat files aren't served yet".as_slice().into());
-                d.connect.answer(request, token, crate::Answered::File(answer), out);
+                unreachable!("file uploads go through the root's task read")
             }
             crate::Ask::DismissMaking { forge, org, name, into } => {
                 if let Some(value) = carried {
@@ -2659,6 +2665,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
                 | crate::BriefSource::Documents { .. }
+                | crate::BriefSource::ChatFiles { .. }
                 | crate::BriefSource::Exits { .. }
                 | crate::BriefSource::Ways { .. }
                 | crate::BriefSource::Recipes { .. }
@@ -2747,7 +2754,10 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 d.waiting_claims.insert(task, (attempt, writes, designs, holders)).expect("one claim per live run");
             }
         }
-        Event::CopyAssigned { task, turn } => copy_branch::assigned(d, task, turn, out),
+        Event::CopyAssigned { task, turn, files } => {
+            sent_files::expire(d, env, task, None, out);
+            copy_branch::assigned(d, task, turn, files, out);
+        }
         Event::CopyAnswered { task, attempt, work } => copy_branch::answered(d, env, task, attempt, *work, out),
         Event::StartDocuments { task, source, commit } => {
             writes::documents::start(d, task, source, commit, env.limits.name_bytes, out);
@@ -12166,12 +12176,14 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        | Stored::WaitingFile(_)
-        | Stored::WaitingPiece { .. }
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.
         | Stored::LandedDraft(_) => {}
+        Stored::WaitingFile(row) => sent_files::restore_file(d, row),
+        Stored::WaitingPiece { task, number, index, piece } => {
+            d.waiting_pieces.insert((task, number, index), piece).expect("restored waiting piece");
+        }
         Stored::HandedFile(row) => handed_files::restore(d, &env.limits, row, out),
         Stored::Making(mut row) => {
             row.state = match row.state {
@@ -12449,6 +12461,7 @@ pub(super) fn restored(
             | Topic::Documents { .. } => {}
         }
     }
+    sent_files::restored(d, env, out);
     d.rebuild_settings();
     d.restore_landing_settings(out);
     crate::landing_log::restored(d, out);
