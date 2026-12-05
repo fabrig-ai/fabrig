@@ -77,16 +77,25 @@ fn summary_list(view: (&Document, json::Span)) -> Result<Option<(&Document, json
 }
 
 pub(crate) fn without_summary(value: Json, limits: &DocumentLimits) -> Result<Json, DecodeError> {
+    match cleared_payload(&value, limits)? {
+        Some(bytes) => {
+            drop(value);
+            Json::from_bytes(&bytes, limits)
+        }
+        None => Ok(value),
+    }
+}
+
+pub(crate) fn cleared_payload(value: &Json, limits: &DocumentLimits) -> Result<Option<Box<[u8]>>, DecodeError> {
     let bounded = limits.writer_limits();
     let mut measure = Encoder::measure(&bounded);
-    if !write_without_summary(&mut measure, &value)? {
-        return Ok(value);
+    if !write_without_summary(&mut measure, value)? {
+        return Ok(None);
     }
     let length = measured(measure, bounded, Cap::Retained)?;
     let mut out = Encoder::write(length, &bounded);
-    let _changed = write_without_summary(&mut out, &value)?;
-    drop(value);
-    Json::from_bytes(&out.finish(), limits)
+    let _changed = write_without_summary(&mut out, value)?;
+    Ok(Some(out.finish()))
 }
 
 fn write_without_summary(out: &mut Encoder, value: &Json) -> Result<bool, DecodeError> {

@@ -122,8 +122,9 @@ pub(crate) fn record_payload(limits: &Limits) -> Option<u64> {
         .checked_add(messages.checked_mul(u64::try_from(size_of::<session::llm::Message>()).ok()?)?)
 }
 
-/// Largest owned concrete turn the domain may tell, including allocated record envelopes.
-/// A host's acknowledgement window must reserve this much for its next turn.
+/// Largest owned concrete turn handoff, including allocated record envelopes.
+/// A host's acknowledgement window reserves this much per turn regardless of
+/// display replay. Handoffs count both ordinary and alternate envelopes within it.
 #[must_use]
 pub fn max_turn_bytes(limits: &Limits) -> Option<u64> {
     record_payload(limits)

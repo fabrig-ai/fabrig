@@ -12,7 +12,7 @@ use crate::limits::{Error, Limits};
 use smith_domain::run;
 use smith_domain_session::record;
 use smith_protocol_translate::{DecodedStart, Endpoints, answer_record};
-use smith_protocol_translate::{encode_part, encode_turn};
+use smith_protocol_translate::{encode_part, encode_turn, encode_turn_within};
 
 mod cancellation;
 mod ending;
@@ -25,6 +25,25 @@ use ending::Ending;
 use state::State;
 
 use smith_channel::reason::RULES;
+
+struct DisplayFrame {
+    frame: Frame,
+    bytes: u64,
+}
+
+fn turn_carrier(
+    number: u32,
+    read: Option<Token>,
+    spent: run::Spend,
+    opens_window: bool,
+    body: Box<[u8]>,
+) -> smith_channel::Turn {
+    let last_read = match read {
+        Some(name) => Some(name.raw()),
+        None => None,
+    };
+    smith_channel::Turn { number, spent: spent.units, last_read, opens_window, body }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct CallKey {
@@ -431,27 +450,80 @@ impl Component {
             return Err(Error::Order);
         }
         let body = encode_turn(turn, &self.transcript, &self.endpoints)?;
-        let body_bytes = turn.owned_bytes().ok_or(Error::Window)?;
-        self.state.active()?.turns.check(number, body_bytes)?;
-        let last_read = match read {
-            Some(name) => Some(name.raw()),
-            None => None,
-        };
-        let record = smith_channel::Turn { number, spent: spent.units, last_read, opens_window, body };
-        match record.measure(&self.bodies) {
-            Ok(_) => (),
-            Err(problem) => return Err(Error::ChannelBody(problem)),
+        let bytes = turn.owned_bytes().ok_or(Error::Window)?;
+        self.state.active()?.turns.check(number, bytes)?;
+        let frame = self.turn_frame(turn_carrier(number, read, spent, opens_window, body))?;
+        self.publish_turn(number, bytes, token, frame, to_service, below)
+    }
+
+    /// Tell a whole archive, falling back to the same ordinary turn if display does not fit.
+    #[expect(clippy::too_many_arguments, reason = "the optional archive uses the ordinary turn's envelope and outputs")]
+    pub fn send_archive_turn(
+        &mut self,
+        number: u32,
+        read: Option<Token>,
+        spent: run::Spend,
+        opens_window: bool,
+        turn: &mut record::Turn,
+        display: Option<record::TurnDisplay>,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
+        if self.state.admitted()
+            && number != 0
+            && let Some(mut display) = display
+            && display.exchange(turn)
+        {
+            let carrier = turn_carrier(number, read, spent, opens_window, Box::default());
+            let rich = self.display_frame(&carrier, turn);
+            assert!(display.exchange(turn), "restore the ordinary source after the archival attempt");
+            if let Some(rich) = rich {
+                return self.publish_turn(number, rich.bytes, token, rich.frame, to_service, below);
+            }
         }
-        let frame = match smith_channel::frame(smith_channel::Body::Turn(record)) {
-            Ok(value) => value,
-            Err(problem) => return Err(Error::Frame(problem)),
-        };
+        self.send_turn(number, read, spent, opens_window, turn, token, to_service, below)
+    }
+
+    fn publish_turn(
+        &mut self,
+        number: u32,
+        body_bytes: u64,
+        token: Token,
+        frame: Frame,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
         self.state.turns_mut()?.keep(number, body_bytes)?;
         self.state.active_mut()?.answered_turn = false;
         self.machine.down(Request::Send { token, frame }, &mut self.events, below);
         self.drain(to_service, below);
         self.fire(to_service, below);
         Ok(())
+    }
+
+    // Only one candidate is encoded at a time. The ordinary envelopes stay in
+    // the already priced handoff, not in a second turn or queued frame.
+    fn display_frame(&self, carrier: &smith_channel::Turn, turn: &record::Turn) -> Option<DisplayFrame> {
+        let bytes = turn.owned_bytes()?;
+        self.state.active().ok()?.turns.check(carrier.number, bytes).ok()?;
+        let body = encode_turn_within(turn, self.bodies.turn_body, &self.transcript, &self.endpoints)?;
+        let frame = self.turn_frame(smith_channel::Turn { body, ..*carrier }).ok()?;
+        if !self.machine.takes_frame(&frame) {
+            return None;
+        }
+        Some(DisplayFrame { frame, bytes })
+    }
+
+    fn turn_frame(&self, carrier: smith_channel::Turn) -> Result<Frame, Error> {
+        match carrier.measure(&self.bodies) {
+            Ok(_) => (),
+            Err(problem) => return Err(Error::ChannelBody(problem)),
+        }
+        match smith_channel::frame(smith_channel::Body::Turn(carrier)) {
+            Ok(frame) => Ok(frame),
+            Err(problem) => Err(Error::Frame(problem)),
+        }
     }
 
     /// Tell the host a turn part, consuming the same credit as a turn.

@@ -177,6 +177,7 @@ pub(super) fn start(
         }
         WindowState::Used => {}
     }
+    conversation.display = None;
     super::builtin::forget(conversation);
     let mut blocks = 0_u32;
     for message in &conversation.transcript {

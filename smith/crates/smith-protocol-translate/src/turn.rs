@@ -26,6 +26,24 @@ pub fn encode_turn(
     encode_record(&turn, limits)
 }
 
+/// Encode an optional archive candidate only within the carrier's body allocation.
+#[must_use]
+pub fn encode_turn_within(
+    source: &record::Turn,
+    maximum: u32,
+    limits: &wire::v8::Limits,
+    endpoints: &Endpoints,
+) -> Option<Box<[u8]>> {
+    let turn = turn_record(source, limits, endpoints, false).ok()?;
+    let length = turn.measure(limits).ok()?;
+    if length > maximum {
+        return None;
+    }
+    let mut out = Writer::new(skein_lib::usize_of(length));
+    turn.write(limits, &mut out).ok()?;
+    Some(out.finish())
+}
+
 /// Encode a part body, whose first-turn result carries no conversation opening.
 pub fn encode_part(
     source: &record::Turn,

@@ -146,6 +146,7 @@ pub(crate) fn completion_with(
     agent::Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         content,
         stop,
         usage,
@@ -184,6 +185,7 @@ pub fn classify(
         content: decoded.into(),
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::default(),
+        display_replay: Box::default(),
         usage: agent::Usage::NONE,
         stop: agent::Stop::ToolUse,
     })

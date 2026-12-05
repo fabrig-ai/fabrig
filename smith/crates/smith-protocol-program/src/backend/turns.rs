@@ -342,6 +342,7 @@ impl Turns {
         self.closed = self.closed.checked_add(1).ok_or(Rejection::Overflow)?;
         self.ready.push(llm::Completion {
             reasoning_dropped: Box::default(),
+            display_replay: Box::default(),
             content: message.blocks.into_boxed(),
             stop: if calls { llm::Stop::ToolUse } else { llm::Stop::EndTurn },
             usage: message.usage,
@@ -366,6 +367,7 @@ impl Turns {
             self.closed = self.closed.checked_add(1).ok_or(Rejection::Overflow)?;
             self.ready.push(llm::Completion {
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content: Box::default(),
                 stop: llm::Stop::EndTurn,
                 usage: llm::Usage::ZERO,
@@ -483,6 +485,7 @@ impl Turns {
             self.completion_room()?;
             let completion = llm::Completion {
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content: Box::new([finish_block(input)]),
                 stop: llm::Stop::ToolUse,
                 usage: llm::Usage::ZERO,

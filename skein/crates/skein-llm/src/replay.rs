@@ -29,6 +29,24 @@ pub fn replay_bound(limits: &DocumentLimits) -> Option<u64> {
         .checked_add(u64::from(REPLAY_HEADER_BYTES))
 }
 
+fn envelope(data: &[u8], provider: Provider, limits: &DocumentLimits) -> Result<Box<[u8]>, Error> {
+    let length = u32::try_from(data.len()).or(Err(Error::limit(crate::Cap::Retained, limits.bytes)))?;
+    let total = length.checked_add(REPLAY_HEADER_BYTES).ok_or(Error::limit(crate::Cap::Retained, limits.bytes))?;
+    if length > limits.bytes {
+        return Err(Error::limit(crate::Cap::Retained, limits.bytes));
+    }
+    let mut out = Writer::new(usize_of(total));
+    out.put(&VERSION.to_be_bytes()).expect("measured replay header");
+    let provider = match provider {
+        Provider::OpenAi => 3_u8,
+        Provider::Anthropic => 2_u8,
+    };
+    out.put(&[provider]).expect("measured provider tag");
+    out.put(&length.to_be_bytes()).expect("measured replay length");
+    out.put(data).expect("measured replay payload");
+    Ok(out.finish())
+}
+
 impl Replay {
     /// Reads a UTF-8 prefix of the nonempty `OpenAI` Responses summary entries,
     /// joined with line breaks in replay order and capped by `REASONING_SUMMARY_BYTES`.
@@ -54,6 +72,25 @@ impl Replay {
         }
     }
 
+    /// Encodes the ordinary envelope and reports whether it cleared a Responses summary list.
+    /// The original remains available to an archival caller without cloning its document.
+    pub fn ordinary_reasoning_bytes(&self, limits: &DocumentLimits) -> Result<(Box<[u8]>, bool), Error> {
+        if self.provider == Provider::OpenAi {
+            match crate::openai::replay::cleared_payload(&self.value, limits) {
+                Ok(Some(data)) => {
+                    match Json::from_bytes(&data, limits) {
+                        Ok(value) => drop(value),
+                        Err(error) => return Err(crate::translate::decode_invalid(error, Invalid::Replay)),
+                    }
+                    return Ok((envelope(&data, self.provider, limits)?, true));
+                }
+                Ok(None) => {}
+                Err(error) => return Err(crate::translate::decode_invalid(error, Invalid::Replay)),
+            }
+        }
+        Ok((self.to_bytes(limits)?, false))
+    }
+
     /// Encodes complete metadata under the raw opaque cap plus the exported header.
     /// Unknown provider-owned fields stay in the envelope. Its interpretation
     /// and compatibility are checked again by the receiving Client.
@@ -66,21 +103,7 @@ impl Replay {
             Ok(data) => data,
             Err(error) => return Err(crate::translate::decode(error)),
         };
-        let length = u32::try_from(data.len()).or(Err(Error::limit(crate::Cap::Retained, limits.bytes)))?;
-        let total = length.checked_add(REPLAY_HEADER_BYTES).ok_or(Error::limit(crate::Cap::Retained, limits.bytes))?;
-        if length > limits.bytes {
-            return Err(Error::limit(crate::Cap::Retained, limits.bytes));
-        }
-        let mut out = Writer::new(usize_of(total));
-        out.put(&VERSION.to_be_bytes()).expect("measured replay header");
-        let provider = match self.provider {
-            Provider::OpenAi => 3_u8,
-            Provider::Anthropic => 2_u8,
-        };
-        out.put(&[provider]).expect("measured provider tag");
-        out.put(&length.to_be_bytes()).expect("measured replay length");
-        out.put(&data).expect("measured replay payload");
-        Ok(out.finish())
+        envelope(&data, self.provider, limits)
     }
 
     /// Admits one complete bounded replay envelope. No trailing bytes, unknown

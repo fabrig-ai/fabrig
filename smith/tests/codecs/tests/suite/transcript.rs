@@ -382,7 +382,23 @@ fn saved_resumes_forward_the_same_answer_window_with_or_without_display() {
         encode_turn(&second, &limits, &endpoints).expect("ordinary follow-up"),
     ])
     .expect("ordinary piece");
-    first.messages[0].content[0] = llm::Block::Opaque { bytes: envelope(skein_llm::Provider::OpenAi, POPULATED) };
+    let offered =
+        |block| Box::new([llm::DisplayReplay { block, bytes: envelope(skein_llm::Provider::OpenAi, POPULATED) }]);
+    let source = &first.messages[0].content;
+    assert!(record::TurnDisplay::new(0, offered(1), source).is_none(), "a call cannot be overwritten");
+    let mut display = record::TurnDisplay::new(0, offered(0), source).expect("fits the opaque position");
+    assert!(display.exchange(&mut first));
+    assert!(encode_turn(&first, &limits, &endpoints).is_err(), "rich replay exceeds the exact ordinary codec field");
+    let rich = encode_turn(&first, &CEILINGS, &endpoints).expect("rich archive fits the larger carrier");
+    let archived = smith_protocol_translate::decode_turn(&rich, 1, &CEILINGS, &endpoints).expect("readable archive");
+    let llm::Block::Opaque { bytes } = &archived.messages[0].content[0] else { panic!("archive replay") };
+    assert_eq!(bytes, &envelope(skein_llm::Provider::OpenAi, POPULATED));
+    let working =
+        smith_protocol_translate::encode_resume_turn(&first, &limits, &endpoints).expect("ordinary carrier fits");
+    assert_eq!(
+        smith_protocol_translate::decode_turn(&working, 1, &limits, &endpoints).expect("working turn"),
+        expected_turns[0]
+    );
     let head = save_turn(1, None, true, &first, &CEILINGS, &endpoints).expect("archival opening");
     let last = save_turn(2, None, false, &second, &CEILINGS, &endpoints).expect("archival follow-up");
     let mut files = [head.bytes, last.bytes];

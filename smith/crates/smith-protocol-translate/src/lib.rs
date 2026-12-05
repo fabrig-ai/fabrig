@@ -62,4 +62,4 @@ pub use start::{DecodedStart, Grant, Mount, start_context};
 pub use transcript::{
     decode_part, decode_resume_part, decode_resume_transcript, decode_transcript, decode_turn, transcript_piece,
 };
-pub use turn::{encode_part, encode_resume_part, encode_resume_turn, encode_turn};
+pub use turn::{encode_part, encode_resume_part, encode_resume_turn, encode_turn, encode_turn_within};

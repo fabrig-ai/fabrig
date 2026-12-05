@@ -13,6 +13,67 @@ fn rules(why: Closed) -> bool {
 }
 
 #[test]
+fn a_whole_turn_uses_display_only_when_its_carrier_fits() {
+    use smith_domain_session::llm;
+    fn replay(block: u32) -> Box<[llm::DisplayReplay]> {
+        Box::new([llm::DisplayReplay { block, bytes: Box::from(*b"ordinary replay and display") }])
+    }
+    let mut turn = window_turn_fixture();
+    turn.messages = Box::new([llm::Message {
+        role: llm::Role::Assistant,
+        content: Box::new([llm::Block::Opaque { bytes: Box::from(*b"ordinary replay") }]),
+    }]);
+    let ordinary = smith_protocol_translate::encode_turn(&turn, &smith_transcript::CEILINGS, &test_endpoints())
+        .expect("ordinary carrier");
+    let mut rich = turn.clone();
+    assert!(record::TurnDisplay::new(0, replay(0), &turn.messages[0].content).expect("target").exchange(&mut rich));
+    let archive = smith_protocol_translate::encode_turn(&rich, &smith_transcript::CEILINGS, &test_endpoints())
+        .expect("rich carrier");
+    for expected in [ordinary, archive] {
+        let bodies = smith_channel::Limits {
+            turn_body: u32::try_from(expected.len()).expect("small carrier"),
+            ..smith_channel::CEILINGS
+        };
+        let mut world = World::new(bodies, bodies, StreamMode::Two);
+        world.settle();
+        world.send_start(smallest_charter());
+        world.settle();
+        world.agent_admits();
+        world.settle();
+        let Half::Agent(agent) = &mut world.agent.half else { panic!("agent half") };
+        let mut source = turn.clone();
+        let display = record::TurnDisplay::new(0, replay(0), &source.messages[0].content);
+        agent
+            .send_archive_turn(
+                1,
+                None,
+                smith_domain::run::Spend::ZERO,
+                true,
+                &mut source,
+                display,
+                Token::new(28),
+                &mut world.agent.agent_events,
+                &mut world.agent.below,
+            )
+            .expect("ordinary always fits");
+        assert_eq!(source, turn, "handoff preserves the ordinary source on either branch");
+        world.settle();
+        let told: Vec<_> = world
+            .observations()
+            .iter()
+            .filter_map(|event| match event {
+                Observation::HostTurn { number: 1, body, .. } => Some(body.as_ref()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(told, [expected.as_ref()]);
+        world.host_acknowledges(1);
+        world.settle();
+        assert!(world.observations().contains(&Observation::AgentAcknowledged { turn: 1 }));
+    }
+}
+
+#[test]
 fn an_unasked_part_is_a_rule_fault() {
     let mut world = World::admitted();
     let body =
