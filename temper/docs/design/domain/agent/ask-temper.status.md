@@ -1,7 +1,10 @@
 # ask-temper: status
 
-2026-12-04. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
+2026-12-05. Where the tree's code lags or departs from [ask-temper.md](ask-temper.md).
 
+- **Not yet:** *Its instructions*: `ask.txt`'s line on a project's own
+  ways has Ask temper propose a way as its files whole, in the
+  document, and sends no one to a chat [in flight: change 35768].
 
 
 
