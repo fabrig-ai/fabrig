@@ -45,22 +45,19 @@ pub(crate) fn main(
         b.style(look::WORK_SECTION_HEAD);
     }
     text(b, Role::Heading { level: 2 }, &heading, None);
-    if w.shell == Shell::Browser {
-        let limits = w.say(Word::DecidedLimits, &[]);
-        let act = if let Some(project) = project {
-            Act::Decided(temper_client_domain::pages::decided::Act::Limits { project })
+    if let Some(project) = project {
+        let reaches = w.say(Word::HowReaches, &[]);
+        let binding = bindings.insert(Act::Decided(temper_client_domain::pages::decided::Act::Limits { project }));
+        if w.shell == Shell::Browser {
+            bindings::link(b, &reaches, binding);
+            b.text(Run::Plain, &reaches);
         } else {
-            Act::Go { address: Address::Limits }
-        };
-        bindings::link(b, &limits, bindings.insert(act));
-        b.text(Run::Plain, &limits);
+            b.open(Role::Button);
+            b.name(&reaches);
+            b.bind(binding);
+        }
         b.close();
-    } else if let Some(project) = project {
-        b.open(Role::Button);
-        b.name(&w.say(Word::DecidedLimits, &[]));
-        b.bind(bindings.insert(Act::Decided(temper_client_domain::pages::decided::Act::Limits { project })));
-        b.close();
-    } else {
+    } else if w.shell == Shell::Terminal {
         text(b, Role::Text, &w.say(Word::NeedsDecidedLifetime, &[]), None);
     }
     b.close();

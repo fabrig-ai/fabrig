@@ -2,7 +2,10 @@ use super::tasks::{agent_document, detail_watch, tasks_host};
 use super::*;
 use crate::viewport::{self, Effect, Entry, Motion};
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
-use skein_ui_web::history::History;
+use skein_ui_web::{
+    history::History,
+    page::{Event as Native, Op},
+};
 use temper_client_view_kit::first_run as run;
 
 const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=kind";
@@ -28,6 +31,7 @@ struct World {
     history: History,
     tasks: viewport::Tasks,
     starting_watch: Option<Token>,
+    starting_decided: Option<Token>,
 }
 
 struct Draw {
@@ -36,6 +40,7 @@ struct Draw {
     checkpoint: Option<Position>,
     scroll: Option<Position>,
     effects: &'static [Effect],
+    ops: Vec<Op>,
     motion: Motion,
 }
 
@@ -58,17 +63,28 @@ impl World {
         } else {
             None
         };
+        let starting_decided = decided_watch(&host);
         let initial = host.report(Report::Start);
         assert_eq!(initial.show, None, "the opening path is already canonical");
         let page = page(&host.bounds.tree, Primary::Control);
-        let mut world =
-            Self { host, page, history: History::default(), tasks: viewport::Tasks::default(), starting_watch };
+        let mut world = Self {
+            host,
+            page,
+            history: History::default(),
+            tasks: viewport::Tasks::default(),
+            starting_watch,
+            starting_decided,
+        };
         world.patch();
         world
     }
 
     fn patch(&mut self) -> viewport::Plan {
-        self.host.draw(&mut self.page, &mut Vec::new());
+        self.paint(&mut Vec::new())
+    }
+
+    fn paint(&mut self, ops: &mut Vec<Op>) -> viewport::Plan {
+        self.host.draw(&mut self.page, ops);
         self.tasks.paint(self.host.task_frame())
     }
 
@@ -222,8 +238,10 @@ impl World {
             Some(Entry::Checkpoint) => Some(self.history.keep(VISIBLE)),
             None => None,
         };
-        let plan = self.patch();
-        let effects = duties.viewport.unwrap_or(Viewport::Restore).after_patches();
+        let mut ops = Vec::new();
+        let plan = self.paint(&mut ops);
+        let focus = viewport::requested_focus(self.host.tree(), &ops);
+        let effects = duties.viewport.unwrap_or(Viewport::Restore).after_patches(focus, &ops);
         let mut scroll = None;
         for effect in effects {
             match effect {
@@ -232,7 +250,7 @@ impl World {
                 Effect::Heading { .. } | Effect::CancelHeading => {}
             }
         }
-        Draw { entry, viewport: duties.viewport, checkpoint, scroll, effects, motion: plan.motion }
+        Draw { entry, viewport: duties.viewport, checkpoint, scroll, effects, ops, motion: plan.motion }
     }
 }
 
@@ -265,6 +283,24 @@ fn inbox_watch(host: &Host) -> Token {
             }
         })
         .expect("inbox watch")
+}
+
+fn decided_watch(host: &Host) -> Option<Token> {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    host.out.iter().find_map(|request| {
+        let Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
+                },
+        } = request
+        else {
+            return None;
+        };
+        let subject = wire::decode_watching(&record.bytes, &w::CEILINGS)?;
+        let w::Watch::Decided(project) = subject.watch else { return None };
+        (project.project == PLAYGROUND_PROJECT).then_some(*watch)
+    })
 }
 
 fn earlier_cursor() -> c::Cursor {
@@ -525,10 +561,63 @@ fn a_page_return_canonicalizes_the_legacy_detail_address() {
 }
 
 const NEEDS_LIST: &[u8] = b"/needs";
+const PROJECT_NEEDS: &[u8] = b"/needs?project=7";
+const PROJECT_SETTINGS: &[u8] = b"/playground-widget/settings";
+const REACHES: &[u8] = b"What reaches you";
 const FIRST_NEED: u64 = 3;
 const SECOND_NEED: u64 = 4;
 const FIRST_NEED_PATH: &[u8] = b"/needs/19?at=question-3";
 const SECOND_NEED_PATH: &[u8] = b"/needs/19?at=question-4";
+
+fn open_reaches(world: &mut World) -> Draw {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    use temper_client_view_kit::home::{STATUS_NOW, decisions_fixture};
+    const ONE_DECISION: u32 = 1;
+    world.host.clocks(Time::ZERO, Wall::from_nanos(STATUS_NOW));
+    let watch = world.starting_decided.expect("project decisions watch");
+    let decisions = w::Decisions {
+        project: PLAYGROUND_PROJECT,
+        rows: decisions_fixture(ONE_DECISION),
+        asked: List::with_capacity(0),
+        cut: false,
+    };
+    world.up(Up::FamilyDelivered {
+        watch,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::decisions(&decisions),
+        },
+        digest: [0; 32],
+    });
+    world.patch();
+    let link = node(&world.host, Role::Link, REACHES);
+    let (node, act) =
+        world.page.act(Native::Click { node: link, modifier: false }, &mut Vec::new()).expect("project reaches link");
+    world.report(Report::Act { node, act })
+}
+
+#[test]
+fn a_section_reveal_wins_over_the_new_entry_top() {
+    let mut world = World::at(PROJECT_NEEDS);
+    let draw = open_reaches(&mut world);
+    let heading = node(&world.host, Role::Heading { level: 2 }, REACHES);
+    assert_eq!(draw.entry, Some(Entry::Show { path: PROJECT_SETTINGS.into(), replace: false, keep: false }));
+    assert!(draw.ops.windows(2).any(|pair| pair == [Op::Focus { node: heading }, Op::Reveal { node: heading }]));
+    assert_eq!(draw.effects, &[Effect::CancelHeading]);
+    assert_eq!(draw.scroll, None);
+}
+
+#[test]
+fn reaches_navigation_does_not_repeat_on_history_traversal() {
+    let mut world = World::at(PROJECT_NEEDS);
+    open_reaches(&mut world);
+    let back = world.pop(PROJECT_NEEDS);
+    let forward = world.pop(PROJECT_SETTINGS);
+    let heading = node(&world.host, Role::Heading { level: 2 }, REACHES);
+    assert!(!forward.ops.contains(&Op::Reveal { node: heading }));
+    assert_eq!((back.scroll, forward.scroll), (Some(RECORDED), Some(RECORDED)));
+}
 
 fn need_key(message: u64) -> root::address::NeedKey {
     root::address::NeedKey::Task { task: TASK, at: Some(root::address::TaskNeed::Question(message)) }

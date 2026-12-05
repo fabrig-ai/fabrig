@@ -109,7 +109,8 @@ pub struct Pages {
     decided: decided::Store,
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
-    limits_focus: u64,
+    reaches_focus_count: u64,
+    reaches_focus_for: Option<u32>,
     address: Address,
     landing: Option<Landing>,
     project: Option<u32>,
@@ -466,7 +467,8 @@ impl Pages {
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
-            limits_focus: 0,
+            reaches_focus_count: 0,
+            reaches_focus_for: None,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             landing: None,
             project: None,
@@ -1007,6 +1009,7 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
             leave_work_reads(pages, out);
             launchpad::Kept::discard(pages, out);
@@ -2539,6 +2542,11 @@ fn went(
         work::expand::leave(pages, out);
     }
     let changing = returned || pages.address != address;
+    if let Some(project) = pages.reaches_focus_for
+        && (returned || address != (Address::Settings { project }))
+    {
+        pages.reaches_focus_for = None;
+    }
     if changing {
         pages.chat_sheet = None;
     }

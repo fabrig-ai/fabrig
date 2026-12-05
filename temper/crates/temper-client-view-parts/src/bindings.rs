@@ -29,6 +29,7 @@ pub struct Bindings {
     pub remembered_field: Option<u64>,
     pub remembered_return: Option<u64>,
     pub model_times: crate::words::Times,
+    reaches_focus: Option<u64>,
     entries: List<(Token, Act)>,
     next: u64,
     submissions: bool,
@@ -40,6 +41,7 @@ impl Bindings {
             remembered_field: None,
             remembered_return: None,
             model_times: crate::words::Times::new(skein_lib::Wall::EPOCH),
+            reaches_focus: None,
             entries: List::with_capacity(capacity),
             next: 0,
             submissions: true,
@@ -49,6 +51,11 @@ impl Bindings {
         self.remembered_return = None;
         self.entries.clear();
         self.submissions = true;
+    }
+    /// Draw each request to focus What reaches you only once.
+    #[must_use]
+    pub fn take_reaches_focus(&mut self, count: u64) -> bool {
+        self.reaches_focus.replace(count) != Some(count)
     }
     pub fn block_submissions(&mut self) {
         self.submissions = false;
