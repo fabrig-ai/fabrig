@@ -6,9 +6,9 @@ use jig_client::contract as c;
 pub(super) fn text(result: &c::Result, vocabulary: &dyn Parts, out: &mut Text) {
     out.put(b"result: ");
     match &result.ending {
-        c::Ending::Done => done(result.value.as_ref(), vocabulary, out),
+        c::Ending::Done => done(result.value.as_ref(), &result.task.executor, vocabulary, out),
         c::Ending::Task(ending) => match ending.as_ref() {
-            c::ChipEnding::Done(value) => done(Some(value), vocabulary, out),
+            c::ChipEnding::Done(value) => done(Some(value), &result.task.executor, vocabulary, out),
             c::ChipEnding::Failed(reason) => said(b"Failed", Some(reason.bytes()), out),
             c::ChipEnding::Cancelled { reason, .. } => said(b"Cancelled", Some(reason.bytes()), out),
         },
@@ -37,12 +37,17 @@ fn said(state: &[u8], words: Option<&[u8]>, out: &mut Text) {
         out.result_words(words);
     }
 }
-fn done(value: Option<&c::ResultValue>, vocabulary: &dyn Parts, out: &mut Text) {
+fn done(value: Option<&c::ResultValue>, executor: &c::ChipExecutor, vocabulary: &dyn Parts, out: &mut Text) {
     if let Some(c::ResultValue::Change { kind, part, words }) = value {
         vocabulary.change(*kind, part, words, out);
     } else {
         out.put(b"Completed");
-        if let Some(value) = value {
+        if let Some(c::ResultValue::Report(words)) = value
+            && let c::ChipExecutor::Job { .. } = executor
+            && words.bytes().is_empty()
+        {
+            out.result_words(b"job");
+        } else if let Some(value) = value {
             value_words(value, vocabulary, out);
         }
     }

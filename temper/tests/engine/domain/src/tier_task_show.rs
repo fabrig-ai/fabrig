@@ -298,8 +298,8 @@ fn client_value(world: &World, bytes: &[u8]) -> c::ReadValue {
     jig_client_protocol_link::translate::reads::value(bytes, &limits).expect("client translation")
 }
 
-// The engine client component owns conversion of the waits page and its cursor.
-fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
+// Let the engine client component convert queries and their pages and cursors.
+fn query_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
     use jig_protocol_engine_clients as engine;
     use skein_lib::{Reader, Secret, Token};
 
@@ -327,7 +327,7 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         &mut out,
     );
     let Some(engine::Request::Secrets(engine::SecretsRequest::Get { owner })) = out.pop() else {
-        panic!("waits credential lookup")
+        panic!("query credential lookup")
     };
     assert_eq!(owner, engine::SecretOwner::SignIn(sign_in));
     component.down(
@@ -342,14 +342,14 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         &mut out,
     );
     assert!(component.up(&env, &mut out));
-    let Some(engine::Request::Party(request)) = out.pop() else { panic!("engine project waits read") };
+    let Some(engine::Request::Party(request)) = out.pop() else { panic!("engine query read") };
     let jig_domain_core::engine::party::In::Read { reader: reads::Reader::Party { reply, sign_in: reader }, read } =
         *request
     else {
         panic!("party read")
     };
     assert_eq!(reader, sign_in);
-    assert!(matches!(read, reads::Read::Waits { .. }));
+    assert!(matches!(read, reads::Read::Waits { .. } | reads::Read::Tasks { .. }));
     let answer = world.party_read(read);
     component.down(&env, engine::Event::Read { reply, answer }, &mut out);
     assert!(component.up(&env, &mut out));
@@ -358,12 +358,12 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         reply: engine::Reply::Record(bytes),
     })) = out.pop()
     else {
-        panic!("engine waits reply: {out:?}")
+        panic!("engine query reply: {out:?}")
     };
     assert_eq!(answered, exchange);
     let w::ReadAnswer::Value(answer) = w::ReadAnswer::decode(limits, &mut Reader::new(&bytes)).expect("wire answer")
     else {
-        panic!("waits read returned no value")
+        panic!("query read returned no value")
     };
     client_value(world, &answer.record)
 }
@@ -381,7 +381,7 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
                 client::UnlinkedRequest::Down { down: client::Down::Read { read, what: client::Readable::Jig(what) } },
         } => {
             let value = match &what {
-                c::Read::Waits { .. } => waits_answer(world, &what),
+                c::Read::Waits { .. } | c::Read::Tasks { .. } => query_answer(world, &what),
                 _ => answer(world, source_read(&what)),
             };
             client::Event::Up {

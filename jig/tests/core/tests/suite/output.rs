@@ -4,13 +4,14 @@ use jig_core_kit::jobs::OUTPUT_STORE;
 use jig_core_world::{Fault, fixtures, reads as party_reads, watches, world::World};
 use jig_domain_core::{
     self as core,
-    documents::{Document, OutputFrontier, Watched},
+    documents::{Document, Ending, OutputFrontier, PhaseClass, PhaseLine, QueryOrder, ResultValue, Text, Watched},
     engine::host::{Channel, In},
-    reads::{Answer, Cursor, OutputFrom, OutputPage, ProcessPage, Read, Why},
+    reads::{Answer, Cursor, EndedGroup, EndedValue, OutputFrom, OutputPage, ProcessPage, Read, Why},
 };
 use jig_domain_link::{
     self as link, OutputBegin, OutputChunk, OutputEnd, OutputEnding, OutputGap, OutputPart, OutputPipe, OutputRun,
 };
+use jig_domain_tasks as tasks;
 use jig_protocol_store::{OutputAnswer, OutputProcess, OutputRead};
 use jig_test_domain as root;
 use skein_lib::{Token, Wall};
@@ -199,21 +200,50 @@ fn turns_retention_drops_job_output_but_lists_its_process() {
     for record in &records {
         send(&mut world, job, record.clone());
     }
-    let live_list = process_page(&mut world, 1, job, None);
-    let live_page = output_page(&mut world, 2, job, OutputFrom::Start);
+    let task = job.run.raw();
+    let read = Read::Task { task };
+    let Answer::Document(live) = ask(&mut world, 1, read.clone()) else { panic!("live job document") };
+    let Document::Task(live) = *live else { panic!("task document") };
+    assert_eq!(live.chip.number, task);
+    assert!(matches!(live.chip.phase, PhaseLine::Active(_)));
+    let live_list = process_page(&mut world, 2, job, None);
+    let live_page = output_page(&mut world, 3, job, OutputFrom::Start);
     assert_eq!(live_page.before, None);
     assert_eq!(live_page.records.as_slice(), &records.each_ref().map(|record| kept(job, record)));
     assert_eq!(Some(&live_page.process), live_list.processes.get(0));
     finish(&mut world, procedure, job);
-    assert_eq!(process_page(&mut world, 3, job, None), live_list);
-    assert_eq!(output_page(&mut world, 4, job, OutputFrom::Start), live_page);
-    let task = job.run.raw();
+    assert_eq!(process_page(&mut world, 4, job, None), live_list);
+    assert_eq!(output_page(&mut world, 5, job, OutputFrom::Start), live_page);
+    let answer = ask(&mut world, 6, read.clone());
+    let Answer::Ended(ended) = answer else { panic!("retained job: {answer:?}") };
+    let EndedValue::Task { document, result } = ended.value else { panic!("ended task document and result") };
+    assert_eq!(document.chip.number, task);
+    let report = Ending::Done(ResultValue::Report(Text { bytes: Box::new([]), cut: false }));
+    assert_eq!(result.ending, report);
+    assert_eq!(document.chip.details.ending, Some(report.clone()));
+
+    let query = core::documents::TaskQuery {
+        project: Some(document.project),
+        requester: None,
+        parent: Some(procedure),
+        phase: Some(PhaseClass::Ended),
+        order: QueryOrder::Ended,
+        ..jig_test_profile::fixtures::own_tasks()
+    };
+    let Answer::Tasks(page) = ask(&mut world, 7, Read::Tasks { query, live: None, ended: None }) else {
+        panic!("procedure's ended delegates")
+    };
+    let EndedGroup::Rows { rows, next: None, .. } = page.ended else { panic!("ended task lines") };
+    let [delegate] = rows.as_slice() else { panic!("one ended delegate: {rows:?}") };
+    assert_eq!(delegate.chip.number, task);
+    assert_eq!(delegate.requester, tasks::Party::Task(procedure));
+    assert_eq!(delegate.chip.details.ending, Some(report));
     let ended = jobs::ended(&world, task).clone();
     retention::at(&mut world, &ended, TURNS_STAGE_DAY);
     retention::pass(&mut world);
     sign_back_in(&mut world);
-    assert_eq!(ask(&mut world, 5, read_page(job, PROCESS, OutputFrom::Start)), Answer::None(Why::Gone));
-    let listed = process_page(&mut world, 6, job, None);
+    assert_eq!(ask(&mut world, 8, read_page(job, PROCESS, OutputFrom::Start)), Answer::None(Why::Gone));
+    let listed = process_page(&mut world, 9, job, None);
     assert_eq!(listed.processes, live_list.processes);
     assert_eq!(listed.after, None);
     assert!(listed.gone);
@@ -222,7 +252,8 @@ fn turns_retention_drops_job_output_but_lists_its_process() {
     retention::pass(&mut world);
     sign_back_in(&mut world);
     assert!(!retention::has(&world, task));
-    assert_eq!(ask(&mut world, 7, read_processes(job, None)), Answer::None(Why::Unknown));
+    assert_eq!(ask(&mut world, 10, read_processes(job, None)), Answer::None(Why::Unknown));
+    assert_eq!(ask(&mut world, 11, read), Answer::None(Why::Gone));
 }
 
 const SHORT: &[u8; 5] = b"hello";
@@ -469,7 +500,8 @@ fn output_reads_hide_live_and_retained_tasks_from_a_party_without_a_project_role
     };
     let guest = *sign_in;
     assert_eq!(world.domain.core().people.role(*person, fixtures::PROJECT), None);
-    let reads = [read_processes(job, None), read_page(job, PROCESS, OutputFrom::Start)];
+    let reads =
+        [Read::Task { task: job.run.raw() }, read_processes(job, None), read_page(job, PROCESS, OutputFrom::Start)];
     for (stage, ended) in [(0, false), (1, true)] {
         world.sign_in = Some(owner);
         if ended {
@@ -478,7 +510,12 @@ fn output_reads_hide_live_and_retained_tasks_from_a_party_without_a_project_role
         world.sign_in = Some(guest);
         for (index, read) in reads.iter().cloned().enumerate() {
             assert_eq!(
-                ask(&mut world, stage * 2 + u64::try_from(index).expect("two reads"), read),
+                ask(
+                    &mut world,
+                    stage * u64::try_from(reads.len()).expect("reads fit u64")
+                        + u64::try_from(index).expect("read index fits u64"),
+                    read
+                ),
                 Answer::None(Why::Unknown)
             );
         }
