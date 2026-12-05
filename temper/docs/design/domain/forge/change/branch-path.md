@@ -226,7 +226,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   it as a rule with none: so does every landing rule stored with sets,
   kind 8 being retired (`../../../protocol/configuration/settings-kinds.md`,
   1). A stop that only rules by path ask is theirs
-  alone: CI's "check", and the second after a repair, where every covering
+  alone: CI, and its repeat after a repair, where every covering
   rule that enforces and asks CI is one; a gate's stop where every
   covering rule asking that gate is one; a role's sign-off where every
   approval of it is one. Its small words say so: "if NAME", NAME the one
@@ -251,7 +251,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
     queue"; its facts "When", "the change reaches the front of the
     queue: BRANCH is merged into it, never by an agent" ("the goal's
     branch reaches" after a goal's), "Merged cleanly", "it is checked
-    again and lands" where the segment draws a "check", else "it
+    again and lands" where the segment draws CI, else "it
     lands", and "A clash", "it leaves the queue and goes to resolve";
   - "resolve": `who` "an agent · settles a conflict with its branch,
     then goes back through the checks"; the producer's card;
@@ -347,9 +347,9 @@ stands then (`../../../draft/ways-recipes.md`, 5):
     chat"; its line "You and the chat work out what to do." A delegate
     exit adds the fact "Starts", "when you accept the chat's offer".
     "It makes" opens the chat's agent, in its copy, not a coding agent
-    on a separate branch: "an agent · makes the change with you".
-    The delivery check is "code · runs the delivery check as the chat
-    offers"; its line "The delivery check runs before you accept the
+    on a separate branch: "an agent · makes the change with you"; its
+    line "The chat makes the change in its copy, with you." The delivery
+    check is "code · runs the delivery check as the chat offers"; its line "The delivery check runs before you accept the
     change." "You accept" is "a person · decides whether it lands",
     with the same fixed line as a role's sign-off but no role or count.
   A gallery's entry whose own charter a way names reads that charter's

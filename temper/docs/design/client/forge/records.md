@@ -629,8 +629,8 @@
     empty here, since the last good tree has none, and filled only by the
     read `WaysBatch` (below). `ways.toml`'s `[chat]` is no way and has no
     row. No rows where the home's `.temper/` is unread or no catalogue
-    reads. The stock ways, `ways`, stay beside them until W14's pages
-    retire them (`../../draft/ways.execution.md`, W14).
+    reads. Legacy readers of the panel still have `ways`; How work
+    runs reads `offered` and `gallery` (`../pages/settings-workflow.md`, 1).
   - `gallery`, at most 32, `[]` when absent, the gallery's entries in its
     order (`../../protocol/way-gallery.md`, 2), each a `GalleryRow`:
     `name`, at most 32 bytes; `kind`, `GalleryKind`: `way`, `defaults`,

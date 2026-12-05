@@ -281,8 +281,9 @@ configuration/limits.md).
   its entries, and erased as `../domain/forge/writes.md`, 6 says.
 - **The project's repository revision** (`../domain/forge/temper-dir.md`,
   3): 53 `DotTemperRevision`, keyed `DotTemperRevision { project }`. One row
-  for the last good home, commit, number, method and method files, the
-  latest observation and any refusal (its commit, observation and words).
+  for the last good home, commit, number, method, method files and
+  whether the tree lists the delivery hook (default false for the older
+  layout), the latest observation and any refusal (its commit, observation and words).
   `DotTemperFile` holds each file and `DotTemperRefusal` holds the refusal.
   Its `Value` variant is `dot_temper_revision`, named
   `temper.dot-temper-revision` for the census. Written whole when a read's

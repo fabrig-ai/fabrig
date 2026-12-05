@@ -36,7 +36,7 @@
     with no kicker and no heading, so that the ways have the room (the
     look request `ask-temper-ways`, the user, 2026-11-08). Every path,
     mark, way's word and card in it comes from the project's `ways` read
-    (`../forge/records.md`; `settings.md`, 2, *A way's acts*), none written by hand; a way's words are
+    (`../forge/records.md`, 13), none written by hand; a way's words are
     the read's. Until the read answers, the ways' region holds nothing; if
     its watch ends, it says, muted, "The ways can't be read now.". It shows
     the project's own path, with no preset menu or act. In this order:
@@ -107,8 +107,7 @@
     10), so its tabs close the page under the composer, "Ask" current, the
     composer and its picker standing wholly over them, as on Home (`../view-navigation.md`, 1):
     the four tabs, or while To begin shows its three, "Home", "Ask" and
-    "Deployment" (the look request `to-begin-two-steps`, whose rail and tab
-    bar hold on Ask temper's page as Start opens it). An Ask temper chat
+    "Deployment" (`home-to-begin.md`, 1). An Ask temper chat
     keeps them so too; any other chat draws none on a phone. The night
     switch stands at the bar's right (`../view-navigation.md`, 1).
 
@@ -134,8 +133,9 @@
   words kept. "How does temper work?" is the same act with its fixed
   words in place of the composer's: one request, the same template,
   model and refusal, its refusal under the composer, the composer's own
-  words left as they were. The chat names no repository. A way's act starts no chat:
-  it changes the settings at once (`settings.md`, 2).
+  words left as they were. The chat names no repository.
+  On How work runs, Change prefills this composer with the way's name
+  and a request, leaving the send to the person (`settings-workflow.md`, 1).
 - **temper's own way,** the stock page `how-temper-builds-temper`
   (`../../protocol/documentation.md`, 2.2), has no way in from this page
   (the look request `ask-temper-ways`, the user, 2026-11-08): the client
@@ -143,7 +143,7 @@
   temper's pages, which Ask temper reads (`../../domain/agent/agents.md`, 1).
   Where else it is reached from is `../../draft/own-way.md`'s.
 - **An Ask temper chat** is a chat whose chip's executor is the charter
-  of template 5 as `me` lists it (`home-to-begin.md`, 1). In `Chats` it is listed
+  of template 5 as `me` lists it. In `Chats` it is listed
   with the others, tagged "Ask temper". Its `Chat { task }`, opened from
   there, from its start, from the rail's "Ask temper" or from its
   proposal's review (`settings.md`, 2), has this layout: the same top bar, its path

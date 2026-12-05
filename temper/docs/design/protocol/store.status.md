@@ -1,6 +1,6 @@
 # store: status
 
-2026-12-03. Where temper's code lags or departs from [store.md](store.md).
+2026-12-05. Where temper's code lags or departs from [store.md](store.md).
 
 
 - **Not yet:** 2: tag 15's rows are never erased early to make room for
@@ -15,3 +15,6 @@
 
 - **Not yet:** 2: family 22 `Delivery` (no `Key` or `Stored` variant); family 30 `LandingLog`'s trailers and tier verdicts, until `../domain/after-landing.md`, sections 6, 8 and 9 need them; the families of findings, `Finding`, `Mark` and `QaPass`.
 - **Design departs:** 2, from the request `ui-away` of 2026-11-05, decided by its plan's cut: `Decided` keeps `party`, a field it doesn't name (`../domain/forge/attention.status.md`, 5).
+
+- **Not yet:** 2, `DotTemperRevision`: keep the delivery-hook hint with
+  the good revision. [in flight: change 34427]

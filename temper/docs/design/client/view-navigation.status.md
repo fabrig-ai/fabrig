@@ -1,6 +1,6 @@
 # view-navigation: status
 
-2026-12-03. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
+2026-12-05. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no
@@ -34,3 +34,6 @@
   button of a menu with "Accounts" and "Sign out", where the mock draws the
   person's name as plain text, and a browser over 760 px signs out there rather
   than on the `Accounts` tab. `web/greenfield/README.md` notes it.
+
+- **Not yet:** 1: the short rail offers the same New chat sheet as To
+  begin. [in flight: change 34431]
