@@ -1,5 +1,5 @@
-//! A chat's saved `.temper/` through a view or `read_ways` (temper/docs/design/domain/copies/ways.md, 4–5;
-//! temper/docs/design/domain/agent/tools-ways.md, 3 and 5).
+//! A chat's saved `.temper/` through a view or `read_ways` (temper/docs/design/domain/copies/ways.md, 2–5;
+//! temper/docs/design/domain/agent/tools-ways.md, 3–5).
 use super::*;
 use jig_domain_core::reads::{Answer, Read as TaskRead, Why};
 use jig_protocol_engine_clients::ToApplication;
@@ -15,6 +15,10 @@ const DOT_TEMPER: &[u8] = b".temper";
 const OVERLONG_LINE: usize = 161;
 const READ_WAYS: &[u8] = b"read_ways";
 const READ_COPY: &[u8] = br#"{"what":"copy"}"#;
+const TAKE_WAY: &[u8] = br#"{"what":"take","name":"second-opinion"}"#;
+const TAKE_CHARTER: &[u8] = br#"{"what":"take","name":"implementer"}"#;
+const BUILD_WORDS: &[u8] = b"Write the change.\n";
+const REVIEW_WORDS: &[u8] = b"Review the change.\n";
 const FIRST_CALL: u32 = 1;
 const NEXT_TURN: u8 = COPY_START + 1;
 
@@ -124,6 +128,71 @@ fn tree_reads(world: &World) -> Vec<Commit> {
             }
         })
         .collect()
+}
+
+fn saved_chat_for_take() -> (World, engine::Assignment, Commit) {
+    let mut defaults = temper_engine_domain_world::starting::stock_defaults();
+    for charter in &mut defaults.charters {
+        let Some(name) = charter.name.as_deref() else { continue };
+        let words = match name {
+            b"implementer" => BUILD_WORDS,
+            b"reviewer" => REVIEW_WORDS,
+            _ => continue,
+        };
+        charter.policy.instructions = words.into();
+        charter.parts = Box::new([]);
+    }
+    let (mut world, task, run) = chat(unadopted_with(&defaults));
+    let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
+    let head = translate::commit(saved(&mut world, &run, branch, b"Saved work"));
+    let run = say(&mut world, task, NEXT_TURN);
+    (world, run, head)
+}
+
+fn take_heading(run: &engine::Assignment, head: &Commit, stock: &str) -> String {
+    let commit = engine::commit_text(head);
+    let commit = std::str::from_utf8(&commit).expect("commit digits");
+    format!("At {commit}, chat {}'s copy lacks these files of {stock}:\n", run.task)
+}
+
+#[test]
+fn a_chat_takes_every_file_of_a_gallery_way_at_its_saved_head() {
+    let (mut world, run, head) = saved_chat_for_take();
+    world.forge_reads = Some(Vec::new());
+    let mut expected = take_heading(&run, &head, "way second-opinion").into_bytes();
+    let entry = temper_protocol_ways::way_copy(b"second-opinion").expect("built gallery way").entry;
+    for file in entry.files {
+        let path = std::str::from_utf8(file.path).expect("gallery path");
+        expected.extend_from_slice(format!("--- {path}, {} bytes\n", file.text.len()).as_bytes());
+        expected.extend_from_slice(file.text);
+    }
+    expected.extend_from_slice(b"--- .temper/charters/implementer.md, 18 bytes\nWrite the change.\n--- .temper/charters/reviewer.md, 19 bytes\nReview the change.\nend\n");
+    assert_eq!(host_tool(&mut world, &run, FIRST_CALL, READ_WAYS, TAKE_WAY), (expected.into_boxed_slice(), false));
+    assert_eq!(tree_reads(&world), [head]);
+    world.close();
+}
+
+#[test]
+fn a_chat_takes_a_deployment_charter_as_a_file() {
+    let (mut world, run, head) = saved_chat_for_take();
+    let expected = take_heading(&run, &head, "charter implementer")
+        + "--- .temper/charters/implementer.md, 18 bytes\nWrite the change.\nend\n";
+    assert_eq!(
+        host_tool(&mut world, &run, FIRST_CALL, READ_WAYS, TAKE_CHARTER),
+        (expected.into_bytes().into_boxed_slice(), false)
+    );
+    world.close();
+}
+
+#[test]
+fn taking_stock_reuses_a_tree_already_read_by_the_view() {
+    let (mut world, run, head) = saved_chat_for_take();
+    world.forge_reads = Some(Vec::new());
+    drawn(&mut world, &format!("way land t{}", run.task));
+    let view_reads = forge_reads(&world).to_vec();
+    let (_, error) = host_tool(&mut world, &run, FIRST_CALL, READ_WAYS, TAKE_WAY);
+    assert_eq!((tree_reads(&world), forge_reads(&world), error), (vec![head], view_reads.as_slice(), false));
+    world.close();
 }
 
 #[test]

@@ -2,6 +2,7 @@
 use super::{Ask, CopyWays, Domain, Judged};
 use crate::ways::{View, WayView};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::people::Kind;
 use skein_lib::{Decimal, bytes};
 use temper_engine_domain_reporting::way_pages::way_now;
 use temper_engine_domain_translate::project_ways::not_drawn;
@@ -10,7 +11,7 @@ use temper_protocol_ways::judgement::way_path;
 const WORDS: usize = 512;
 const WAY_LINE: usize = 256;
 
-pub(super) fn draw(domain: &Domain, ask: &Ask, name: &[u8], judged: Judged) -> View {
+pub(super) fn draw(domain: &Domain, ask: &Ask, kind: Kind, name: &[u8], judged: Judged) -> View {
     let Judged { ways, facts } = judged;
     if !ways.read {
         return faults(&ways.faults, ways.past);
@@ -36,7 +37,7 @@ pub(super) fn draw(domain: &Domain, ask: &Ask, name: &[u8], judged: Judged) -> V
     let Some(path) = &row.path else {
         return not_drawn(&[b"way ", name, b" lands nothing; it has no path"]);
     };
-    let now = way_now(&domain.forge, ask.project, &facts, ask.reader.kind, name);
+    let now = way_now(&domain.forge, ask.project, &facts, kind, name);
     let current = match now {
         View::Way(now) => &now.path == path,
         View::Path(_)

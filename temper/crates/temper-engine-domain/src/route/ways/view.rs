@@ -69,7 +69,7 @@ pub(crate) fn read_as(
     ) {
         ViewRead::Drawn(view) => deliver(env, decision, reply, view),
         ViewRead::CopyWay { task, name } => {
-            let ask = Ask { reader, project, task, asker: Asker::View { name } };
+            let ask = Ask { project, task, asker: Asker::View { name, reader } };
             copy_ways::start(domain, env, decision, reply, sign_in, ask);
         }
         ViewRead::Proposal { proposer, number } => {

@@ -121,7 +121,7 @@ impl Composition {
     }
 }
 
-fn charter_path(name: &[u8]) -> Box<[u8]> {
+pub(super) fn charter_path(name: &[u8]) -> Box<[u8]> {
     bytes::concat(&[b".temper/charters/", name, b".md"])
 }
 

@@ -49,15 +49,39 @@ pub enum AskHow {
     None,
 }
 
-/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2, 3 and 5).
+/// The owned answer to a `read_ways` call (temper/docs/design/domain/agent/tools-ways.md, 2–5).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum WaysAnswer {
     /// The project's ways document for the reader.
     Ways(Box<WaysDocument>),
     /// The run's task and its copy judged at the saved head.
     Copy { task: u64, judged: Box<CopyWays> },
+    /// The stock files the copy lacks at its saved head.
+    Take(Box<TakenStock>),
     /// Any form refused, printed as it is.
     Refused(Box<[u8]>),
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct TakenStock {
+    pub commit: skein_forge::api::Commit,
+    pub task: u64,
+    pub name: Box<[u8]>,
+    pub kind: StockKind,
+    pub files: Box<[TakenFile]>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum StockKind {
+    Way,
+    Charter,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct TakenFile {
+    pub path: Box<[u8]>,
+    /// The whole file, or the words explaining why it can't be given.
+    pub content: Result<Box<[u8]>, Box<[u8]>>,
 }
 
 /// Root to protocol after the decision commits: render a decided call's

@@ -75,7 +75,7 @@ fn facts() -> ProjectFacts {
     }
 }
 
-fn charter_bases() -> [CharterBase; 2] {
+pub(in crate::way_pages) fn charter_bases() -> [CharterBase; 2] {
     [(b"implementer".as_slice(), BUILD_WORDS), (b"reviewer", REVIEW_WORDS)].map(|(name, instructions)| CharterBase {
         name: name.into(),
         instructions: instructions.into(),

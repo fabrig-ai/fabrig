@@ -8,10 +8,16 @@ use jig_domain_core::{
     engine::application::{Facts, Read},
     reads::{ProjectFacts, Why},
 };
-use jig_domain_core_vocabulary::people::{ApplicationScope, Kind};
+use jig_domain_core_vocabulary::{
+    engine::application::CharterBase,
+    people::{ApplicationScope, Kind},
+};
 use skein_forge::api::{Answer, Commit, Error};
-use skein_lib::{Decimal, Map, ReplyTo, Token, bytes};
-use temper_engine_domain_reporting::way_pages::copy::{self, CopyWays};
+use skein_lib::{Decimal, Map, ReplyTo, Set, Token, bytes};
+use temper_engine_domain_reporting::way_pages::{
+    copy::{self, CopyWays},
+    take,
+};
 use temper_protocol_temper_dir::Reading;
 
 mod view;
@@ -24,13 +30,13 @@ pub(crate) struct Reader {
 
 #[derive(Debug, Hash)]
 pub(crate) enum Asker {
-    View { name: Box<[u8]> },
-    Copy { from: u32 },
+    View { name: Box<[u8]>, reader: Reader },
+    Copy { from: u32, reader: Reader },
+    Take { name: Box<[u8]>, from: u32 },
 }
 
 #[derive(Debug, Hash)]
 pub(crate) struct Ask {
-    pub reader: Reader,
     pub project: u32,
     pub task: u64,
     pub asker: Asker,
@@ -78,7 +84,7 @@ pub(crate) fn start(
     documents_read::start(domain, env, decision, reply, admission);
 }
 
-/// Read the task's copy after task visibility and project scope have been checked.
+/// Read the task's copy after view admission, or for the run that already holds it.
 pub(crate) fn read_visible(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -90,14 +96,19 @@ pub(crate) fn read_visible(
     let task = Decimal::of(ask.task);
     if !live {
         let words = bytes::concat(&[b"chat ", task.as_bytes(), b" is closed; How work runs shows what landed"]);
-        return finish(domain, env, decision, reply, ask, Err(Refusal::Words(words)));
+        return refuse(domain, env, decision, reply, ask, Refusal::Words(words));
     }
     let Some(copy) = domain.forge.copy(ask.task) else {
-        let words = bytes::concat(&[b"task ", task.as_bytes(), b" holds no copy"]);
-        return finish(domain, env, decision, reply, ask, Err(Refusal::Words(words)));
+        let words = match &ask.asker {
+            Asker::View { .. } => bytes::concat(&[b"task ", task.as_bytes(), b" holds no copy"]),
+            Asker::Copy { .. } | Asker::Take { .. } => super::NO_COPY.into(),
+        };
+        return refuse(domain, env, decision, reply, ask, Refusal::Words(words));
     };
-    if let Err(words) = copy::last_good(&domain.forge, ask.project) {
-        return finish(domain, env, decision, reply, ask, Err(Refusal::Words(words)));
+    if let Asker::View { .. } = &ask.asker
+        && let Err(words) = copy::last_good(&domain.forge, ask.project)
+    {
+        return refuse(domain, env, decision, reply, ask, Refusal::Words(words));
     }
     read_head(domain, env, decision, reply, ask, copy.repository, copy.copy_head);
 }
@@ -124,7 +135,8 @@ pub(super) fn read_run(
     if let Some(party) = super::reader(caller)
         && page_reads::project(domain, env, decision, party, project).is_some()
     {
-        let ask = Ask { reader: Reader { party, kind: Kind::Person }, project, task, asker: Asker::Copy { from } };
+        let reader = Reader { party, kind: Kind::Person };
+        let ask = Ask { project, task, asker: Asker::Copy { from, reader } };
         read_head(domain, env, decision, reply, ask, repository, commit);
     } else {
         super::deliver(domain, env, decision, reply, from, WaysAnswer::Refused(super::NO_READER.into()));
@@ -149,7 +161,7 @@ fn read_head(
         Ok(repository) => repository,
         Err(error) => {
             let refusal = failed(ask.task, commit, error);
-            return finish(domain, env, decision, reply, ask, Err(refusal));
+            return refuse(domain, env, decision, reply, ask, refusal);
         }
     };
     begin(domain, env, decision, reply, ask, forge::CopyTree { repository, commit });
@@ -164,13 +176,13 @@ fn begin(
     key: forge::CopyTree,
 ) {
     if let Some(tree) = domain.forge.kept_copy_tree(key) {
-        return judge(domain, env, decision, reply, ask, tree);
+        return read_tree(domain, env, decision, reply, ask, tree);
     }
     let shared = domain.copy_ways_waiting.first(key).is_some();
     let token = reply.into_token();
     let waiting = &mut domain.copy_ways_waiting.0;
     if waiting.len() == waiting.capacity() || waiting.contains_key(&(key, token)) {
-        return finish(domain, env, decision, ReplyTo::new(token), ask, Err(Refusal::Busy));
+        return refuse(domain, env, decision, ReplyTo::new(token), ask, Refusal::Busy);
     }
     let _prior = waiting.insert((key, token), ask).expect("room for another asker");
     if shared {
@@ -237,36 +249,79 @@ fn complete(
         let reply = ReplyTo::new(slot.1);
         if let Some(error) = failure {
             let refusal = failed(ask.task, key.commit, error);
-            finish(domain, env, decision, reply, ask, Err(refusal));
+            refuse(domain, env, decision, reply, ask, refusal);
         } else {
             let tree = domain.forge.kept_copy_tree(key).expect("the completed tree was kept");
-            judge(domain, env, decision, reply, ask, tree);
+            read_tree(domain, env, decision, reply, ask, tree);
         }
     }
 }
 
-fn judge(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, ask: Ask, tree: Reading) {
+fn read_tree(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, ask: Ask, tree: Reading) {
+    match ask.asker {
+        Asker::View { reader, .. } | Asker::Copy { reader, .. } => {
+            judge(domain, env, decision, reply, ask, reader, tree)
+        }
+        Asker::Take { name, from } => {
+            let answer = take_stock(domain, env, &tree, ask.task, name);
+            super::deliver(domain, env, decision, reply, from, answer);
+        }
+    }
+}
+
+fn take_stock(domain: &mut Domain, env: &Env<Limits>, tree: &Reading, task: u64, name: Box<[u8]>) -> WaysAnswer {
+    let stock = match take::stock(&name) {
+        Ok(stock) => stock,
+        Err(words) => return WaysAnswer::Refused(words),
+    };
+    let names = stock.charter_names(tree, &name);
+    let charters = charter_bases(domain, env, names);
+    stock.answer(tree, task, name, &charters)
+}
+
+fn charter_bases(domain: &mut Domain, env: &Env<Limits>, names: Set<Box<[u8]>>) -> Box<[CharterBase]> {
+    if names.is_empty() {
+        return Box::new([]);
+    }
+    let Facts::DeploymentCharterBases(charters) =
+        crate::route::application::facts(domain, env, Read::DeploymentCharterBases { names })
+    else {
+        unreachable!("deployment charter bases answer their read");
+    };
+    charters
+}
+
+fn judge(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    reply: ReplyTo,
+    ask: Ask,
+    reader: Reader,
+    tree: Reading,
+) {
     let prepared = match copy::prepare(&domain.forge, ask.project, tree) {
         Ok(prepared) => prepared,
-        Err(words) => return finish(domain, env, decision, reply, ask, Err(Refusal::Words(words))),
+        Err(words) => return refuse(domain, env, decision, reply, ask, Refusal::Words(words)),
     };
-    let names = prepared.missing_charters();
-    let composed = if names.is_empty() {
-        prepared.compose(&[])
-    } else {
-        let Facts::DeploymentCharterBases(charters) =
-            crate::route::application::facts(domain, env, Read::DeploymentCharterBases { names })
-        else {
-            unreachable!("deployment charter bases answer their read");
-        };
-        prepared.compose(&charters)
+    let charters = charter_bases(domain, env, prepared.missing_charters());
+    let composed = prepared.compose(&charters);
+    let Some(facts) = page_reads::project(domain, env, decision, reader.party, ask.project) else {
+        return refuse(domain, env, decision, reply, ask, Refusal::MissingReader);
     };
-    let Some(facts) = page_reads::project(domain, env, decision, ask.reader.party, ask.project) else {
-        return finish(domain, env, decision, reply, ask, Err(Refusal::MissingReader));
-    };
-    let inputs = inputs(domain, ask.project, &facts, ask.reader.kind, &[], None, None);
+    let inputs = inputs(domain, ask.project, &facts, reader.kind, &[], None, None);
     let ways = copy::draw(&domain.forge, &env.limits.forge, composed, &inputs, &facts);
-    finish(domain, env, decision, reply, ask, Ok(Judged { ways, facts }));
+    match &ask.asker {
+        Asker::View { name, .. } => {
+            let view = view::draw(domain, &ask, reader.kind, name, Judged { ways, facts });
+            super::view::deliver(env, decision, reply, view);
+        }
+        Asker::Copy { from, .. } => {
+            let answer = WaysAnswer::Copy { task: ask.task, judged: Box::new(ways) };
+            super::deliver(domain, env, decision, reply, *from, answer);
+        }
+        Asker::Take { .. } => unreachable!("take reads the tree without judging it"),
+    }
 }
 
 struct Judged {
@@ -295,33 +350,31 @@ fn failed(task: u64, commit: Commit, error: Error) -> Refusal {
     ]))
 }
 
-fn finish(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    reply: ReplyTo,
-    ask: Ask,
-    result: Result<Judged, Refusal>,
-) {
-    match &ask.asker {
-        Asker::View { name } => {
-            use temper_engine_domain_translate::project_ways::not_drawn;
-            let view = match result {
-                Ok(judged) => view::draw(domain, &ask, name, judged),
-                Err(Refusal::Words(words)) => not_drawn(&[&words]),
-                Err(Refusal::Busy) => return refuse_view(env, decision, reply, Why::Busy),
-                Err(Refusal::MissingReader) => return refuse_view(env, decision, reply, Why::Unknown),
+fn refuse(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, ask: Ask, refusal: Refusal) {
+    match ask.asker {
+        Asker::View { .. } => match refusal {
+            Refusal::Words(words) => {
+                let view = temper_engine_domain_translate::project_ways::not_drawn(&[&words]);
+                super::view::deliver(env, decision, reply, view);
+            }
+            Refusal::Busy => refuse_view(env, decision, reply, Why::Busy),
+            Refusal::MissingReader => refuse_view(env, decision, reply, Why::Unknown),
+        },
+        Asker::Copy { from, .. } => {
+            let words = match refusal {
+                Refusal::Words(words) => words,
+                Refusal::Busy => b"busy".as_slice().into(),
+                Refusal::MissingReader => super::NO_READER.into(),
             };
-            super::view::deliver(env, decision, reply, view);
+            super::deliver(domain, env, decision, reply, from, WaysAnswer::Refused(words));
         }
-        Asker::Copy { from } => {
-            let answer = match result {
-                Ok(judged) => WaysAnswer::Copy { task: ask.task, judged: Box::new(judged.ways) },
-                Err(Refusal::Words(words)) => WaysAnswer::Refused(words),
-                Err(Refusal::Busy) => WaysAnswer::Refused(b"busy".as_slice().into()),
-                Err(Refusal::MissingReader) => WaysAnswer::Refused(super::NO_READER.into()),
+        Asker::Take { from, .. } => {
+            let words = match refusal {
+                Refusal::Words(words) => words,
+                Refusal::Busy => b"Forge read failed: busy".as_slice().into(),
+                Refusal::MissingReader => unreachable!("take reads for no person"),
             };
-            super::deliver(domain, env, decision, reply, *from, answer);
+            super::deliver(domain, env, decision, reply, from, WaysAnswer::Refused(words));
         }
     }
 }

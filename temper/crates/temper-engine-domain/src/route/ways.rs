@@ -114,12 +114,13 @@ pub(super) fn read_call(
             }
         }
         WaysRead::Copy => return copy_ways::read_run(domain, env, decision, to, caller, from),
-        WaysRead::Take { .. } => {
-            if domain.forge.copy(caller.context.task).is_none() {
-                WaysAnswer::Refused(NO_COPY.into())
-            } else {
-                WaysAnswer::Refused(b"read_ways: not built yet".as_slice().into())
-            }
+        WaysRead::Take { name } => {
+            let ask = copy_ways::Ask {
+                project: caller.delegation.project,
+                task: caller.context.task,
+                asker: copy_ways::Asker::Take { name, from },
+            };
+            return copy_ways::read_visible(domain, env, decision, to, ask, true);
         }
     };
     deliver(domain, env, decision, to, from, answer);
@@ -138,7 +139,8 @@ fn deliver(
     use skein_lib::ReplyTo;
     let right = to.into_token();
     let limits = &env.limits;
-    let flight = domain.host_calls.render_mut(&right).expect("admitted ways read");
+    // An in-flight tree read can outlast the host call waiting for it.
+    let Some(flight) = domain.host_calls.render_mut(&right) else { return };
     flight.render = super::host_route::FlightRender::RunRead;
     // The core counts the tool name beside the rendered answer.
     let name_bytes = u32::try_from(b"read_ways".len()).expect("fixed tool name fits u32");

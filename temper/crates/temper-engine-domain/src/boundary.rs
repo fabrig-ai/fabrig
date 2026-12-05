@@ -13,9 +13,9 @@ pub use temper_engine_domain_boundary::{
     ForgeRepository, ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link,
     LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic,
     ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat,
-    StartWork, StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysAnswer,
-    WaysBatchAnswer, WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays,
-    WorkWaysState, WorkerInput, WorkerRequest, YourReview,
+    StartWork, StockKind, StoreInput, StoreRequest, TRIALS_SUBJECT, TakenFile, TakenStock, TaskDetails, TrialRow,
+    TryAnswer, Unsettled, WaysAnswer, WaysBatchAnswer, WaysBatchRead, WorkApproval, WorkClassesDiagnostic,
+    WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput, WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,

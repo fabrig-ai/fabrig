@@ -1,12 +1,13 @@
-//! `read_ways` text and pages (temper/docs/design/domain/agent/tools-ways.md, 3 and 5).
+//! `read_ways` text and pages (temper/docs/design/domain/agent/tools-ways.md, 3–5).
 use super::{CopyWays, WaysAnswer, page, ways_answer};
 use temper_engine_domain::ways::{Actor, Card, Opens, Path, Step, Stop, WayRow};
+use temper_engine_domain::{StockKind, TakenFile, TakenStock};
 use temper_engine_domain_forge::{CopyExitKind, CopyExitView};
 
-const CHAT: u64 = 27;
+const COPY_CHAT: u64 = 27;
 const HEAD: skein_forge::api::Commit = [0x53; 32];
 const JUDGED: &[u8] = b"Judged at 5353535353535353535353535353535353535353, chat 27's copy.\n\n";
-const ROOM: u32 = 4096; // Holds each fixture's whole answer and footer.
+const COPY_ROOM: u32 = 4096; // Holds each copy fixture's whole answer and footer.
 
 fn judged_copy() -> CopyWays {
     CopyWays {
@@ -38,7 +39,7 @@ fn exit(name: &[u8], kind: CopyExitKind) -> CopyExitView {
 }
 
 fn assert_copy(copy: CopyWays, parts: &[u8]) {
-    let answer = ways_answer(&WaysAnswer::Copy { task: CHAT, judged: Box::new(copy) }, 0, ROOM);
+    let answer = ways_answer(&WaysAnswer::Copy { task: COPY_CHAT, judged: Box::new(copy) }, 0, COPY_ROOM);
     let expected = skein_lib::bytes::concat(&[JUDGED, parts]);
     assert_eq!((answer.text(), answer.error()), (expected.as_ref(), false));
 }
@@ -151,15 +152,22 @@ fn a_ways_page_refuses_offsets_at_or_after_end() {
 }
 
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the test checks UTF-8 and parses emitted offsets independently")]
 fn ways_offsets_reassemble_the_original_utf8_text() {
     const TEXT: &str = "first\none:… continues on the same line\nlast\n";
-    const ROOM: usize = 15; // Forces both a line cut and a mid-line cut.
-    let mut rebuilt = skein_lib::Writer::new(TEXT.len());
+    const ROOM: u32 = 15; // Forces both a line cut and a mid-line cut.
+    reassemble(TEXT.as_bytes(), None, ROOM);
+}
+
+#[expect(clippy::disallowed_methods, reason = "the tests parse emitted UTF-8 and offsets independently")]
+fn reassemble(expected: &[u8], stock: Option<&WaysAnswer>, room: u32) {
+    let mut rebuilt = skein_lib::Writer::new(expected.len());
     let mut from = 0;
     let mut reached_end = false;
-    for _ in 0..TEXT.len() {
-        let answer = page(TEXT.as_bytes(), from, ROOM);
+    for _ in 0..expected.len() {
+        let answer = match stock {
+            Some(stock) => ways_answer(stock, from, room),
+            None => page(expected, from, skein_lib::usize_of(room)),
+        };
         assert!(!answer.error());
         let text = core::str::from_utf8(answer.text()).expect("whole characters");
         if let Some(part) = text.strip_suffix("end\n") {
@@ -174,5 +182,72 @@ fn ways_offsets_reassemble_the_original_utf8_text() {
         from = next;
     }
     assert!(reached_end);
-    assert_eq!(rebuilt.finish().as_ref(), TEXT.as_bytes());
+    assert_eq!(rebuilt.written(), expected.len());
+    assert_eq!(rebuilt.finish().as_ref(), expected);
+}
+
+const COMMIT: [u8; 32] = [0; 32];
+const CHAT: u64 = 52;
+const ROOM: u32 = 512; // Fits each of the short printed answers and its footer.
+const PATH: &[u8] = b".temper/charters/coder.md";
+const NAME: &[u8] = b"coder";
+
+fn take(kind: StockKind, name: &[u8], files: Box<[TakenFile]>) -> WaysAnswer {
+    WaysAnswer::Take(Box::new(TakenStock { commit: COMMIT, task: CHAT, kind, name: name.into(), files }))
+}
+
+#[test]
+fn take_prints_whole_files_and_only_adds_missing_newlines() {
+    let files = Box::new([
+        TakenFile { path: b".temper/ways/ship.toml".as_slice().into(), content: Ok(b"abc".as_slice().into()) },
+        TakenFile { path: PATH.into(), content: Ok(b"xyz\n".as_slice().into()) },
+    ]);
+    let stock = take(StockKind::Way, b"ship", files);
+    let answer = ways_answer(&stock, 0, ROOM);
+    assert_eq!(
+        (answer.text(), answer.error()),
+        (b"At 0000000000000000000000000000000000000000, chat 52's copy lacks these files of way ship:\n--- .temper/ways/ship.toml, 3 bytes\nabc\n--- .temper/charters/coder.md, 4 bytes\nxyz\nend\n".as_slice(), false),
+    );
+}
+
+#[test]
+fn take_prints_why_a_named_charter_cannot_be_given() {
+    let files = Box::new([TakenFile {
+        path: PATH.into(),
+        content: Err(b"charter coder's words can't be written as a file".as_slice().into()),
+    }]);
+    let stock = take(StockKind::Charter, NAME, files);
+    let answer = ways_answer(&stock, 0, ROOM);
+    assert_eq!(
+        (answer.text(), answer.error()),
+        (b"At 0000000000000000000000000000000000000000, chat 52's copy lacks these files of charter coder:\n--- .temper/charters/coder.md: charter coder's words can't be written as a file\nend\n".as_slice(), false),
+    );
+}
+
+#[test]
+fn take_says_when_the_copy_holds_every_file() {
+    let stock = take(StockKind::Way, b"ship", Box::new([]));
+    let answer = ways_answer(&stock, 0, ROOM);
+    assert_eq!(
+        (answer.text(), answer.error()),
+        (
+            b"At 0000000000000000000000000000000000000000, chat 52's copy holds every file of way ship.\nend\n"
+                .as_slice(),
+            false
+        ),
+    );
+}
+
+#[test]
+fn take_pages_rebuild_a_long_file_byte_for_byte() {
+    const PAGE_ROOM: u32 = 108; // Fits the opening line and a footer, but the file needs several pages.
+    const LONG_LINE: usize = 1024; // Followed by five bytes in the long line and eleven in the short lines.
+    let file = skein_lib::bytes::concat(&[b"first\n", &[b'x'; LONG_LINE], " …\n".as_bytes(), b"last\n"]);
+    let expected = skein_lib::bytes::concat(&[
+        b"At 0000000000000000000000000000000000000000, chat 52's copy lacks these files of charter coder:\n",
+        b"--- .temper/charters/coder.md, 1040 bytes\n",
+        &file,
+    ]);
+    let stock = take(StockKind::Charter, NAME, Box::new([TakenFile { path: PATH.into(), content: Ok(file) }]));
+    reassemble(&expected, Some(&stock), PAGE_ROOM);
 }

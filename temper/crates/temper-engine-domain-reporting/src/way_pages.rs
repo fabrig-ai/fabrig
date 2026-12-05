@@ -10,6 +10,7 @@ mod address;
 pub mod batch;
 mod composition;
 pub mod copy;
+pub mod take;
 pub use address::{Address, parse};
 #[derive(Hash, Debug)]
 pub struct Flight {

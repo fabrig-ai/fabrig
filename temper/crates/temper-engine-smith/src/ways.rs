@@ -1,9 +1,9 @@
-//! Decode, print and page `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 3, 5 and 6).
+//! Decode, print and page `read_ways` (temper/docs/design/domain/agent/tools-ways.md, 3–6).
 use crate::{Problem, json::Value, see};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, bytes};
+use skein_lib::{Decimal, List, Overflow, Writer, bytes};
 use smith_domain_run::HostAnswer;
-use temper_engine_domain::{Tool, WaysAnswer, WaysRead};
+use temper_engine_domain::{StockKind, TakenStock, Tool, WaysAnswer, WaysRead};
 use temper_engine_domain_ways::CopyWays;
 use temper_protocol_ways::judgement::way_path;
 
@@ -37,9 +37,60 @@ pub fn ways_answer(answer: &WaysAnswer, from: u32, room: u32) -> HostAnswer {
     let text = match answer {
         WaysAnswer::Ways(document) => see::ways_text(document),
         WaysAnswer::Copy { task, judged } => copy_text(*task, judged),
+        WaysAnswer::Take(stock) => take_text(stock),
         WaysAnswer::Refused(words) => return refused(words, room),
     };
     page(&text, from, room)
+}
+
+fn take_text(stock: &TakenStock) -> Box<[u8]> {
+    let commit = temper_engine_domain::commit_text(&stock.commit);
+    let mut length = Writer::measure(usize::MAX);
+    write_take(&mut length, &commit, stock).expect("bounded stock answer length");
+    let mut text = Writer::new(length.written());
+    write_take(&mut text, &commit, stock).expect("measured stock answer length");
+    text.finish()
+}
+
+fn write_take(text: &mut Writer, commit: &[u8], stock: &TakenStock) -> Result<(), Overflow> {
+    let kind = match stock.kind {
+        StockKind::Way => b"way ".as_slice(),
+        StockKind::Charter => b"charter ",
+    };
+    text.put(b"At ")?;
+    text.put(commit)?;
+    text.put(b", chat ")?;
+    text.put(Decimal::of(stock.task).as_bytes())?;
+    if stock.files.is_empty() {
+        text.put(b"'s copy holds every file of ")?;
+        text.put(kind)?;
+        text.put(&stock.name)?;
+        return text.put(b".\n");
+    }
+    text.put(b"'s copy lacks these files of ")?;
+    text.put(kind)?;
+    text.put(&stock.name)?;
+    text.put(b":\n")?;
+    for file in &stock.files {
+        text.put(b"--- ")?;
+        text.put(&file.path)?;
+        match &file.content {
+            Ok(content) => {
+                text.put(b", ")?;
+                let size = u64::try_from(content.len()).expect("bounded stock file length");
+                text.put(Decimal::of(size).as_bytes())?;
+                text.put(b" bytes\n")?;
+                text.put(content)?;
+                text.put(separator(content))?;
+            }
+            Err(words) => {
+                text.put(b": ")?;
+                text.put(words)?;
+                text.put(b"\n")?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn copy_text(task: u64, copy: &CopyWays) -> Box<[u8]> {
