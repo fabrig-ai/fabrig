@@ -5,7 +5,7 @@
   (skein's `ui/screen.md`, section 3), from the browser's chat terminal
   (`../web/look.md`, *A chat's terminal*) and the palette its
   stylesheet, `temper.css`, holds there, but for the dark theme's
-  accent and alarm, the TUI's own (section 1).
+  accent and alarm and the code colours, the TUI's own (section 1).
 
 ## 1. The terminal's own colours.
 
@@ -26,6 +26,9 @@
   | accent | `#b1b9f9` | `#b8664e` | the title, the focus and the picked row, "✦", what needs the person, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
   | alarm | `#f28b82` | `#b8664e` | "Offline", "Signed out", "Out of date", "Refused", a refusal, a failed run |
+  | code | `#80cbc4` | `#24706b` | inline code in the agents' Markdown |
+  | keyword | `#d8a0df` | `#9c4a8c` | a code block's keywords |
+  | string | `#e3c27a` | `#80600f` | a code block's strings |
 
   `theme::palette` gives the colours by these names, in the table's
   order, so that a colour two names share, the light theme's accent
@@ -48,6 +51,16 @@
   band, `theme::band` of it (section 2, *The band*). The light theme,
   which drew no complaint, keeps `#b8664e` for both, as the browser
   does: two names, one colour.
+- **The code colours,** the user's request of 2026-12-04, as Claude
+  Code and Codex colour the Markdown the agents write: inline code in a
+  soft teal, a colour of its own, since the dark accent is already
+  Claude Code's code periwinkle; a code block's keywords in a soft
+  violet and its strings in a soft gold, hues apart from the accent,
+  good and alarm, so that code reads as neither the focus, "Live" nor
+  what is wrong. A comment takes the dim colour, a diff's lines good and
+  alarm. Each of the three reads at least 4.5:1, as the dark accent
+  does, against its theme's `bg` and its band, in both themes, the
+  light ones darker for it.
 
 ## 2. Palette bands, regions and tokens
 
@@ -122,16 +135,42 @@
   | `tui-command` | bold | active name plain; its description dim | a command: its name, and its words as its description |
   | `tui-note` | dim | | a note |
   | `tui-spaced` | none | a blank row between two children | the launchpad's sections, with a blank row before the first, under the header (`pages/README.md`, 3); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
-  | `tui-bullets` | none | the mark `•`, no paint | the group around an agent's text's Markdown blocks |
+  | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
   | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
   | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |
   | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
-- **Inline Markdown,** in both themes: the screen takes `tui-strong`
-  and `tui-emphasis` from the theme, not from tokens on the text node:
-  the same node can hold a bold label, plain words and an italic word.
-  The runs keep the colours under them in the conversation and the
-  document pane alike (skein's `ui/screen.md`, 3 and 5.3). A terminal
-  that ignores italic shows the word plain, with no added marks.
+  | `tui-code` | code | | inline code (skein's `ui/highlight.md`, 3) |
+  | `tui-code-block` | none | the mark `▎`, faint, with no gap | a fenced block of code: the bar before each of its lines |
+  | `tui-keyword` | keyword | | a code block's keywords (skein's `ui/highlight.md`, 2) |
+  | `tui-string` | string | | a code block's strings |
+  | `tui-comment` | dim, italic | | a code block's comments |
+  | `tui-added` | good | | a diff's added lines |
+  | `tui-removed` | alarm | | a diff's removed lines |
+  | `tui-link` | accent, underlined | its description faint | a link's label; its address after it, faint |
+  | `tui-quote` | italic | the mark `▎`, faint, with a gap of one | a quote's words, and the bar before each of its rows |
+- **Inline Markdown,** in both themes, the Markdown the agents write as
+  Claude Code and Codex paint it (the user's request of 2026-12-04,
+  agreed with its mock on 2026-12-05): the screen takes `tui-strong`
+  and `tui-emphasis` for strong and emphasis runs, and `tui-code`,
+  `tui-code-block`, `tui-keyword`, `tui-string`, `tui-comment`,
+  `tui-added`, `tui-removed`, `tui-link` and `tui-quote` for the rest
+  (skein's `ui/highlight.md`, 3), from the theme, not from tokens on
+  the text node: the same node can hold a bold label, plain words, an
+  italic word and code. Inline code shows no backticks, in the code
+  colour; a fenced block stands behind a faint bar, its lines touching
+  it, its keywords, strings and comments coloured where skein's lexer
+  knows its language and the terminal's own ink where it doesn't; a
+  diff's added lines are green and its removed lines red; a link's
+  label is in the accent and underlined, its address faint after it; a
+  quote's bar is faint and its words italic; a list's bullet is faint
+  (`tui-bullets`). The runs keep the colours under them in the
+  conversation and the document pane alike (skein's `ui/screen.md`, 3
+  and 5.3). A terminal that ignores italic or underline shows the words
+  plain, with no added marks.
+  - *A bar, not a band:* a block stands behind its bar whether or not
+    the theme has a band (*The band*), since the band is the person's
+    words' and a list's active item's, and a block on it would read as
+    the person's.
 - **Its headings,** the user's request of 2026-12-02: the theme's
   heading paint (skein's `ui/screen.md`, 3) is bold, with no colour, in
   both themes and at every level, and the screen lays a heading as its
