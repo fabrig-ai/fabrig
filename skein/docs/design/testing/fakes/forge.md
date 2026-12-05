@@ -144,6 +144,8 @@ Chances are per mille, in `Config`, and drawn from the domain's seed.
   repository's `cue` for that context; a context without one inherits
   `cue`, then the chance. So a world fails one check of a head and
   passes the others, as a person's gate beside a starter check does.
+- **Checks normally run in parallel.** A repository can opt into a
+  [check sequence](forge-ci-sequences.md).
 - **`Cue::PullFile { path, no_pull, step, log }`** judges a head by its
   pull request: it passes when the head's tree holds `path` with `{pull}`
   replaced by the pull request's number, by presence, never content, and
