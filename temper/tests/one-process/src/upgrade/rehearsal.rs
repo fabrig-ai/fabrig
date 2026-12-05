@@ -318,6 +318,7 @@ fn golden_check_with(directory: &Path, configuration: temper_playground::documen
                     "test-ids-tier",
                     "test-ids-verification",
                     "landed-drafts",
+                    "away-dial",
                 ]
             );
             assert_eq!(code, 0, "{lines}");
