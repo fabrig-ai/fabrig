@@ -77,6 +77,7 @@
   ]},
   "tour_reply_pace":{"reply_ms":{"min":800,"max":1600}},
   "status":"- 7 landed today, Offline mode is three fifths done, and one question waits for you.",
+  "status_comments_complete":"- Comments on boards is complete: all four goals landed on main.",
   "otherwise":"I'm the playground's scripted model. I can play ‘Snap shapes to a grid while dragging’ or ‘Add comments to boards’. Set up temper to connect your own model.",
   "work": [
     {"name":"svg","title":"Export a board as SVG","words":"Export board coordinates, independent of the viewport.","report":"SVG export uses board coordinates.","change":{

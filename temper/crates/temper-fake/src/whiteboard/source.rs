@@ -17,6 +17,7 @@ pub(super) struct Source {
     pub chats: Box<[Chat]>,
     pub triager: Triager,
     pub status: Text,
+    pub status_comments_complete: Text,
     pub otherwise: Text,
     pub tour_pace: u32,
 }
@@ -267,6 +268,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let ci = root.required(d, b"ci")?;
     let tour_pace = root.required(d, b"tour_reply_pace")?;
     let status = root.text(d, b"status", 4096)?;
+    let status_comments_complete = root.text(d, b"status_comments_complete", 4096)?;
     let otherwise = root.text(d, b"otherwise", 4096)?;
     let rows = root.records(d, b"work", 1, 32)?;
     let mut pieces = List::with_capacity(rows.len());
@@ -311,6 +313,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
         chats: scripts.into_boxed(),
         triager,
         status,
+        status_comments_complete,
         otherwise,
         tour_pace,
     })

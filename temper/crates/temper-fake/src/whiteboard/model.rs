@@ -14,7 +14,7 @@ const TASK: Take = Take::system(b"task", b"[This task: ", b",");
 const PROJECT: Take = Take::system(b"project", b", in project ", b"]");
 const REQUESTER: Take = Take::system(b"requester", b"[Requested by task ", b"]");
 const HEAD: Take = Take::system(b"head", b"\nHead: ", b"\n");
-const HELD: Take = Take::conversation(b"question", b"\nHolds question ", b" from task ");
+const CREDIT: Take = Take::conversation(b"question", b", question ", b" answerer person ");
 const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
 const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
 const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
@@ -63,7 +63,9 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     // byte. The brief's named head is still read before returning any verdict.
     keep(&mut cued, ordinary_review())?;
     keep(&mut cued, triager(source))?;
-    keep(&mut cued, status(&source.status))?;
+    // A completed milestone is listed before the open findings in the ordinary brief.
+    keep(&mut cued, status(b"\n- Comments on boards: complete at ", &source.status_comments_complete))?;
+    keep(&mut cued, status(b"\nOpen findings: ", &source.status))?;
     let mut measure = Encoder::measure(&super::LIMITS);
     write_scripts(source, cued.as_slice(), asked.as_slice(), &mut measure);
     let mut out = Encoder::write(super::measured(measure)?, &super::LIMITS);
@@ -132,6 +134,7 @@ fn task_cue(title: &[u8]) -> Text {
 }
 
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
+    const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
     let cue = read::joined(&[b"## Task\n\n", &chat.request, b"\n[Report: at most "]);
     let mut script = Script::new(&cue, chat.toured);
     let Some(offer) = &chat.offer else {
@@ -150,12 +153,13 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
             if let Shape::Goal(goal) = &source.piece(name).shape
                 && let Route::Ask(question) = &goal.route
             {
-                // Read the chat's current holds; do not infer a question number from the goal's task number.
+                // The person is the first answerer even while the chat judges.
+                // Read the asker's credit, not the chat's task-held waits.
                 script.add(
                     &question.words,
-                    Turn::call(b"read_task", obj(Box::new([(b"task", s(b"{{#task}}"))]))).taking(&[TASK]),
+                    Turn::call(b"read_task", obj(Box::new([(b"task", s(b"{{#asker}}"))]))).taking(&[ASKER]),
                 );
-                script.add(b"\nHolds question ", decide(question, true));
+                script.add(b" answerer person ", decide(question, true));
                 script.add(b"for your person.", Turn::spoken(b"Your choice is waiting on Needs you.", wait()));
             }
         }
@@ -303,7 +307,7 @@ fn decide(question: &Question, holding: bool) -> Turn {
         fields.push((b"answers", s(b"{{#question}}"))).expect("one held question");
     }
     let turn = Turn::call(b"decided", Json::Object(fields.into_boxed()));
-    if holding { turn.taking(&[HELD]) } else { turn }
+    if holding { turn.taking(&[CREDIT]) } else { turn }
 }
 
 fn ask(question: &Question) -> Turn {
@@ -377,8 +381,8 @@ fn triager(source: &Source) -> Script {
     script
 }
 
-fn status(words: &[u8]) -> Script {
-    let mut script = Script::new(b"## Task\n\nSince the last brief: ", false);
+fn status(cue: &[u8], words: &[u8]) -> Script {
+    let mut script = Script::new(cue, false);
     script.counted(report(words));
     script
 }
@@ -411,14 +415,14 @@ fn fixes(scripts: &mut List<Script>, title: &[u8], patch: &Patch, toured: bool) 
         keep(scripts, repair)?;
     }
     if let Some(fix) = &patch.ci_fix {
-        keep(scripts, ci_repair(b"## Task\n\nRepair CI at ", title, fix, toured))?;
-        keep(scripts, ci_repair(b"## Task\n\nRepair landing gate ", title, fix, toured))?;
+        keep(scripts, ci_repair(title, fix, toured))?;
     }
     Ok(())
 }
 
-fn ci_repair(cue: &[u8], title: &[u8], fix: &Fix, toured: bool) -> Script {
-    let mut repair = Script::new(cue, toured);
+fn ci_repair(title: &[u8], fix: &Fix, toured: bool) -> Script {
+    // The marker fails on the goal's change before the closer lands the goal.
+    let mut repair = Script::new(b"## Task\n\nRepair CI at ", toured);
     repair.add(b"file written", change(title, &fix.words));
     repair.add(b"file created", change(title, &fix.words));
     repair.add(b"removed", writes(&fix.files));

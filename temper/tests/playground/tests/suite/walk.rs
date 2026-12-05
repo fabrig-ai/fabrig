@@ -125,17 +125,28 @@ fn whiteboard_walks_from_the_welcome_to_arrival() {
     whiteboard::arrive(&mut page, true);
     let arrival = whiteboard::assert_arrival(page.world());
     whiteboard::read_home(&mut page);
-    let bytes = whiteboard::check_log(&page);
+    let bytes = whiteboard::finish_arrival_recording(&mut page);
     if temper_test_env::rewrite() {
         let path = skein_scratch::paths::tree().join("crates/temper-playground/stories/whiteboard/arrival.log");
         std::fs::write(path, bytes).expect("write Whiteboard's complete arrival log");
     }
+    // The recording stops at arrival, before any tour or manual navigation.
+    whiteboard::tours::dismiss_arrival(&mut page);
     whiteboard::read_arrival(&mut page, &arrival);
+    whiteboard::tours::reopen_arrival(&mut page);
+    whiteboard::tours::pair(&mut page);
+    whiteboard::tours::milestone(&mut page);
+    whiteboard::tours::read_complete(&mut page);
     whiteboard::choose(&mut page, &arrival);
     drop(page);
-    assert_eq!(
-        whiteboard::seed(&mut whiteboard::worker()),
-        seed,
-        "a fresh worker has the same unedited seed and no work"
-    );
+
+    let mut page = whiteboard::worker();
+    assert_eq!(whiteboard::seed(&mut page), seed, "a fresh worker has the same unedited seed and no work");
+    whiteboard::arrive(&mut page, true);
+    whiteboard::assert_arrival(page.world());
+    whiteboard::read_home(&mut page);
+    whiteboard::finish_arrival_recording(&mut page);
+    whiteboard::tours::milestone(&mut page);
+    whiteboard::tours::pair(&mut page);
+    whiteboard::tours::read_complete(&mut page);
 }

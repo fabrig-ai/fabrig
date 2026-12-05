@@ -349,17 +349,23 @@ fn check_question(doc: &llm::Document, toured: bool) {
         one(&step(doc, &goal, &[receipt], toured), b"wait");
     }
     let chat = chat_brief(request);
-    let read = one(
-        &reply(doc, &chat, vec![user(&format!("Question from task 97 (passed from task 109):\n{words}"))], toured),
-        b"read_task",
-    );
-    assert_eq!(read["task"], 88);
-    let release = one(
-        &step(doc, &chat, &["Task 88\nHolds question 273 from task 97 since 2026-12-05; not deferred"], toured),
-        b"decided",
-    );
+    let received = format!("Question from task 97 (passed from task 109):\n{words}");
+    let read = one(&step(doc, &chat, &[&received], toured), b"read_task");
+    assert_eq!(read["task"], 97, "read the named asker, not the conversation or the milestone");
+    let credit = "Task 97, spec revision 0\nState: active\nDependencies:\nAnswer target 97, question 273 answerer person 42, activity 5\nWords from 0:";
+    let release = one(&step(doc, &chat, &[credit], toured), b"decided");
     assert_eq!(release["answers"], 273);
     assert_eq!(release["kind"], "implementation");
+    if toured {
+        // A live chat gets the question in its wait receipt, not as a new request.
+        let messages = || vec![user(&chat), previous_calls(0, 1), receipts_at(0, &[&received])];
+        let read = one(&reply(doc, "", messages(), true), b"read_task");
+        assert_eq!(read["task"], 97);
+        let mut pending = messages();
+        pending.push(previous_calls(1, 1));
+        pending.push(receipts_at(1, &[credit]));
+        assert_eq!(one(&reply(doc, "", pending, true), b"decided")["answers"], 273);
+    }
     let suggested = step(
         doc,
         &chat,
@@ -464,12 +470,23 @@ fn whiteboard_stock_openings_select_their_own_way() {
     }
     let ask = chat_brief("Why does a big board load slowly?");
     assert!(text(&reply(&doc, &ask, vec![], false)).contains("compacted snapshot"));
-    let status = task_brief(
-        "You write the few lines at the top of a project's home page",
-        "Since the last brief: 1 hours; 7 pieces of work landed into main.\nLandings, newest first:",
-    );
-    let arrival = one(&reply(&doc, &status, vec![], false), b"finish");
-    assert_eq!(arrival["text"], core::str::from_utf8(&source.status).expect("story text"));
+    let status = "Since the last brief: 0 hours; 7 pieces of work landed into main.\nLandings, newest first:\n";
+    for (facts, expected) in [
+        ("Open findings: none\n", source.status.as_ref()),
+        (
+            "Milestones:\n- Comments on boards: ended at 1970-01-01T00:02Z; 3 of 4 goals done, 1 failed\nOpen findings: none\n",
+            source.status.as_ref(),
+        ),
+        (
+            "Milestones:\n- Comments on boards: complete at 1970-01-01T00:02Z; 4 of 4 goals done\nOpen findings: none\n",
+            source.status_comments_complete.as_ref(),
+        ),
+    ] {
+        let words = format!("{status}{facts}");
+        let brief = task_brief("You write the few lines at the top of a project's home page", &words);
+        let report = one(&reply(&doc, &brief, vec![], false), b"finish");
+        assert_eq!(report["text"], core::str::from_utf8(expected).expect("story text"), "{facts}");
+    }
     let otherwise = task_brief(boilerplate, "Explain the SQLite write queue");
     let off = reply(&doc, &otherwise, vec![user("What should I ask?")], true);
     assert!(

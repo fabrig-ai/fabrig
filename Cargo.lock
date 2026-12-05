@@ -8670,6 +8670,7 @@ dependencies = [
 name = "temper-playground-world"
 version = "0.0.0"
 dependencies = [
+ "jig-client",
  "jig-domain-core",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
@@ -8688,6 +8689,7 @@ dependencies = [
  "skein-ui-web",
  "temper-client-domain",
  "temper-client-shell-web",
+ "temper-client-view-words",
  "temper-client-walk-world",
  "temper-engine-domain",
  "temper-engine-domain-forge",

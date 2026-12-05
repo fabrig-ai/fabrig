@@ -21,6 +21,9 @@ use temper_playground::{
     story,
 };
 
+#[path = "whiteboard_tours.rs"]
+pub(super) mod tours;
+
 type World<H> = skein_sim_world::World<Process<H>, Machine>;
 const PROJECT: u32 = 1; // First project in this fresh deployment.
 const OWNER: u64 = 1;
@@ -184,8 +187,16 @@ fn see(page: &mut Page<()>, text: &[u8]) {
 }
 
 pub(super) fn read_home(page: &mut Page<()>) {
-    go(page, Address::Home { project: PROJECT });
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, BOUND)
+        .expect("the welcome action opens the guide");
     see(page, BRIEF);
+    // The native page draws the host's route without following browser history.
+    assert!(
+        page.tree().nodes().iter().any(|row| row.role == Role::Link
+            && row.name.as_deref() == Some(b"Home")
+            && row.states.as_slice().contains(&skein_ui::State::Current)),
+        "the welcome action selects project Home before a manual navigation"
+    );
     assert_eq!(TreeFace::new(page.tree()).find(&Find::text(b"To begin")), Found::Absent);
     see(page, REPOSITORY);
 }
@@ -227,6 +238,7 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
 }
 
 pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
+    go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
     let choice =
         page.wait(&Find::exactly_named(Role::Button, LAST), Some(&Act::Press), BOUND).expect("Keep the last move");
     page.act(choice, Act::Press).expect("answer the question");
@@ -243,8 +255,8 @@ pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
     });
 }
 
-pub(super) fn check_log(page: &Page<()>) -> Box<[u8]> {
-    let bytes = page.log();
+pub(super) fn finish_arrival_recording(page: &mut Page<()>) -> Box<[u8]> {
+    let bytes = page.finish_recording();
     let read = log::read(&bytes).expect("the page's session log");
     assert_eq!(read.seed, SEED);
     assert_eq!(read.start, Wall::EPOCH);
