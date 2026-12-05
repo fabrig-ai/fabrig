@@ -46,8 +46,14 @@ fn reds(owed: u32) -> w::Attention {
 
 fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::goals::line(task, wall(NOW));
-    let record =
-        w::GoalPart { attention, report: None, milestone: None, own_branch: false, closing: w::GoalClosing::None };
+    let record = w::GoalPart {
+        attention,
+        report: None,
+        milestone: None,
+        own_branch: false,
+        closing: w::GoalClosing::None,
+        reds_owed: 0,
+    };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("goal part"))]);
     line
 }
@@ -366,6 +372,9 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
     const NEWER_START: u64 = 29;
     const EARLIER_WAIT: u64 = 30;
     const LATER_WAIT: u64 = 31;
+    const INDEPENDENT_REDS: u64 = 32;
+    const ENDED_REDS: u64 = 33;
+    const OWED: u32 = 1; // One uncleared finding on each named piece.
     let mut facts = facts(
         &[
             goal(FIRST_HELD, true),
@@ -375,6 +384,8 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
             goal(NEWER_FAILURE, true),
             goal(OLDER_START, true),
             goal(NEWER_START, true),
+            goal(INDEPENDENT_REDS, true),
+            goal(ENDED_REDS, false),
         ],
         &[queued(LATER_WAIT, 1, Belongs::Nothing), queued(EARLIER_WAIT, 2, Belongs::Nothing)],
         &[],
@@ -392,6 +403,9 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
         (REPAIRING_MILESTONE, repairing()),
         (REDS, reds(1)),
     ]);
+    for task in [FIRST_HELD, INDEPENDENT_REDS, ENDED_REDS] {
+        facts.reds_owed.push((task, OWED)).unwrap();
+    }
     facts.needs = list(&[
         Need { tasks: list(&[LATER_WAIT]), question: false, at: wall(SECOND) },
         Need { tasks: list(&[EARLIER_WAIT]), question: true, at: wall(FIRST) },
@@ -407,6 +421,7 @@ fn in_flight_orders_by_attention_then_oldest_fact_then_newest_task() {
             Item::Goal(OLDER_FAILURE),
             Item::Goal(NEWER_FAILURE),
             Item::Milestone(REPAIRING_MILESTONE),
+            Item::Goal(INDEPENDENT_REDS),
             Item::Milestone(REDS),
             Item::Goal(NEWER_START),
             Item::Goal(OLDER_START),

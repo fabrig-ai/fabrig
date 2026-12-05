@@ -4,7 +4,7 @@ pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sent
 use crate::common::home::{landed_sentence, top_line};
 mod latest;
 mod progress;
-mod tiles;
+pub(super) mod tiles;
 
 use crate::{
     bindings::Bindings,

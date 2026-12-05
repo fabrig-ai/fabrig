@@ -114,6 +114,7 @@ fn a_goals_part_alone_names_its_milestone() {
         own_branch: false,
         attention: None,
         closing: w::GoalClosing::None,
+        reds_owed: 0,
     };
     let mut writer =
         skein_lib::Writer::new(usize::try_from(part_value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());

@@ -318,11 +318,11 @@ pub(super) fn failed(line: &TaskLine) -> Option<(Wall, u64)> {
     }
 }
 
-pub(super) fn goal(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Option<w::Attention> {
+pub(super) fn goal(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts, reds_owed: u32) -> Option<w::Attention> {
     let joined = join(forge, row, facts, Some(Retained::Goal));
     let failed =
         if let Some((at, _)) = failed(row) { Some(w::AttentionFailed { at: Some(at.as_nanos()) }) } else { None };
-    joined.attention(forge, failed, forge.goal_reds_owed(row.project, row.chip.number))
+    joined.attention(forge, failed, reds_owed)
 }
 
 #[expect(clippy::manual_map, reason = "step code matches the optional oldest failure without closures")]

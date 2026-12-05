@@ -35,9 +35,16 @@ pub struct Need {
 /// Reader waits sort first, then row facts, then ordinary activity. Within a kind, the oldest known time sorts first.
 #[must_use]
 pub fn order(attention: Option<&Attention>) -> (u8, bool, Wall) {
+    order_with_reds(attention, 0)
+}
+
+const REDS_RANK: u8 = 4;
+
+pub(super) fn order_with_reds(attention: Option<&Attention>, reds_owed: u32) -> (u8, bool, Wall) {
     let (rank, at) = match attention {
         Some(Attention::Part(part)) => part_order(part),
         Some(Attention::Waits(waits)) => (0, Some(waits.since)),
+        None if reds_owed > 0 => (REDS_RANK, None),
         None => (5, None),
     };
     (rank, at.is_none(), at.unwrap_or(Wall::EPOCH))
@@ -58,7 +65,7 @@ fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
         | w::Attention::CloseRepairing(_)
         | w::Attention::HeldRepairing(_)
         | w::Attention::ForgeHeldRepairing(_) => (3, None),
-        w::Attention::Reds(_) => (4, None),
+        w::Attention::Reds(_) => (REDS_RANK, None),
     }
 }
 

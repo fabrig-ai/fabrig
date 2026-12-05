@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x0d, 0x64, 0x21, 0x14, 0x47, 0x7d, 0x88, 0xd4, 0x8a, 0x09, 0x9f, 0xbf, 0x42, 0x2c, 0x35, 0x94, 0x50, 0x28, 0x9c,
-    0x24, 0x91, 0x92, 0x55, 0x62, 0x16, 0xa1, 0x4d, 0xc2, 0x33, 0x76, 0x29, 0xb2,
+    0x3c, 0xdb, 0xa4, 0xc7, 0x49, 0x42, 0x28, 0xcf, 0x5c, 0x9f, 0x98, 0xe0, 0xe8, 0x40, 0x9d, 0xcd, 0x81, 0xd0, 0x6c,
+    0x50, 0x9d, 0xed, 0xc4, 0x12, 0xbc, 0xd1, 0x9d, 0xdf, 0xd2, 0x21, 0x9f, 0x0c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4630,6 +4630,7 @@ pub mod paths {
     pub const GOAL_PART_OWN_BRANCH: Path = Path::new("GoalPart.own_branch");
     pub const GOAL_PART_ATTENTION: Path = Path::new("GoalPart.attention");
     pub const GOAL_PART_CLOSING: Path = Path::new("GoalPart.closing");
+    pub const GOAL_PART_REDS_OWED: Path = Path::new("GoalPart.reds_owed");
     pub const GOAL_PART_VERSION: Path = Path::new("GoalPart (version)");
     pub const GOAL_PART_TAIL: Path = Path::new("GoalPart (tail)");
     pub const CHAT_PART_DOCUMENT: Path = Path::new("ChatPart.document");
@@ -37303,6 +37304,7 @@ pub struct GoalPart {
     pub own_branch: bool,
     pub attention: Option<Attention>,
     pub closing: GoalClosing,
+    pub reds_owed: u32,
 }
 
 // Record: GoalPart.
@@ -37316,11 +37318,12 @@ impl GoalPart {
         skein_codec::bounds::Node::Named("Attention"),
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Named("GoalClosing"),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 48;
+    pub const ENCODED_AT_ZERO: u64 = 52;
 }
 
 impl Record for GoalPart {
@@ -37351,6 +37354,7 @@ impl Record for GoalPart {
         field::write(field::Boolean, &self.own_branch, limits, out, paths::GOAL_PART_OWN_BRANCH)?;
         field::write(field::Optional { item: field::Nested }, &self.attention, limits, out, paths::GOAL_PART_ATTENTION)?;
         field::write(field::Nested, &self.closing, limits, out, paths::GOAL_PART_CLOSING)?;
+        field::write(field::U32, &self.reds_owed, limits, out, paths::GOAL_PART_REDS_OWED)?;
         Ok(())
     }
 
@@ -37362,6 +37366,7 @@ impl Record for GoalPart {
             own_branch: field::read(field::Boolean, limits, reader, paths::GOAL_PART_OWN_BRANCH)?,
             attention: field::read(field::Optional { item: field::Nested }, limits, reader, paths::GOAL_PART_ATTENTION)?,
             closing: field::read(field::Nested, limits, reader, paths::GOAL_PART_CLOSING)?,
+            reds_owed: field::read(field::U32, limits, reader, paths::GOAL_PART_REDS_OWED)?,
         })
     }
 }

@@ -45,12 +45,13 @@ pub fn goal(
     own_branch: bool,
     attention: Option<w::Attention>,
     closing: w::GoalClosing,
+    reds_owed: u32,
 ) -> Option<Box<[u8]>> {
     let report = match report {
         Some((headline, at)) => Some(w::GoalReport { headline: headline.clone(), at: at.as_nanos() }),
         None => None,
     };
-    let record = w::GoalPart { report, milestone, own_branch, attention, closing };
+    let record = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed };
     record.encode(&w::CEILINGS).ok()
 }
 

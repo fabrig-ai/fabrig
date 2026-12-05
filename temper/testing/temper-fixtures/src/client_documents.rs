@@ -157,9 +157,21 @@ pub fn goal_part_with_closing(
     attention: Option<temper_client_protocol_wire::v1::Attention>,
     closing: temper_client_protocol_wire::v1::GoalClosing,
 ) -> c::RowPart {
+    goal_part_with_work(report, milestone, own_branch, attention, closing, 0)
+}
+
+/// A goal row with independent reds and the other Work facts supplied by its part.
+pub fn goal_part_with_work(
+    report: Option<(&[u8], Wall)>,
+    milestone: Option<u64>,
+    own_branch: bool,
+    attention: Option<temper_client_protocol_wire::v1::Attention>,
+    closing: temper_client_protocol_wire::v1::GoalClosing,
+    reds_owed: u32,
+) -> c::RowPart {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let report = report.map(|(headline, at)| w::GoalReport { headline: headline.into(), at: at.as_nanos() });
-    let part = w::GoalPart { report, milestone, own_branch, attention, closing };
+    let part = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed };
     let mut writer = skein_lib::Writer::new(
         part.measure(&temper_client_protocol_wire::v1::CEILINGS)
             .expect("within ceilings")

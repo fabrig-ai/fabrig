@@ -12,8 +12,9 @@ use temper_client_domain::{
         Act,
         home::{
             Status,
-            dashboard::{Landed, LandingActivity, LandingQueue, Running, Tiles, WorkState, WorkTile},
+            dashboard::{Landed, LandingActivity, LandingQueue, Running, Tiles, WorkTile},
         },
+        work::WorkState,
     },
 };
 use temper_client_protocol_wire::v1::LandingStep;
@@ -97,13 +98,18 @@ fn work(
             tile.number(u64::from(counts.count));
             tile.work_signal = counts.signal;
             for row in &counts.rows {
-                let (name, hint, style) = work_look(row.state, budgets);
+                let (name, hint) = work_words(row.state, budgets);
                 tile.add(
                     w.say(
                         Word::HomeTileNamedCount,
                         &[Hole::Name(w.say(name, &[])), Hole::Number(u64::from(row.count))],
                     ),
-                    LineLook::Work { title: hint, style, faded: row.count == 0, wide_only: row.wide_only },
+                    LineLook::Work {
+                        title: hint,
+                        style: work_look(row.state),
+                        faded: row.count == 0,
+                        wide_only: row.wide_only,
+                    },
                 );
             }
             if counts.wide_other > 0 {
@@ -115,6 +121,20 @@ fn work(
                     LineLook::NarrowOnly,
                 );
             }
+            if let Some(reds) = counts.reds {
+                tile.add(
+                    w.say(
+                        Word::HomeTileNamedCount,
+                        &[Hole::Name(w.say(Word::HomeWorkRedOnMain, &[])), Hole::Number(u64::from(reds.count))],
+                    ),
+                    LineLook::Work {
+                        title: Word::HomeWorkRedOnMainTitle,
+                        style: look::HOME_TILE_WORK_REPAIRING,
+                        faded: reds.count == 0,
+                        wide_only: reds.wide_only,
+                    },
+                );
+            }
             None
         }
         Ok(None) => None,
@@ -123,20 +143,29 @@ fn work(
     tile.draw(b, w, bindings, refused);
 }
 
-fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style) {
+pub(in crate::pages) fn work_words(state: WorkState, budgets: Budgets) -> (Word, Word) {
     match state {
         WorkState::NeedsYou if budgets == Budgets::Off => {
-            (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds, look::HOME_TILE_WORK_SIGNAL)
+            (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitleWithoutFunds)
         }
-        WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
-        WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
-        WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
-        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_REPAIRING),
-        WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle, look::HOME_TILE_WORK_REPAIRING),
-        WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle, look::HOME_TILE_WORK_LANDING),
-        WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle, look::HOME_TILE_WORK_MOVING),
-        WorkState::Waiting => (Word::HomeWorkWaiting, Word::HomeWorkWaitingTitle, look::HOME_TILE_WORK_MUTED),
-        WorkState::Paused => (Word::HomeWorkPaused, Word::HomeWorkPausedTitle, look::HOME_TILE_WORK_MUTED),
+        WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle),
+        WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle),
+        WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle),
+        WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle),
+        WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle),
+        WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle),
+        WorkState::Waiting => (Word::HomeWorkWaiting, Word::HomeWorkWaitingTitle),
+        WorkState::Paused => (Word::HomeWorkPaused, Word::HomeWorkPausedTitle),
+    }
+}
+
+const fn work_look(state: WorkState) -> skein_ui::Style {
+    match state {
+        WorkState::NeedsYou | WorkState::Stuck | WorkState::Failed => look::HOME_TILE_WORK_SIGNAL,
+        WorkState::Repairing => look::HOME_TILE_WORK_REPAIRING,
+        WorkState::Landing => look::HOME_TILE_WORK_LANDING,
+        WorkState::Moving => look::HOME_TILE_WORK_MOVING,
+        WorkState::Waiting | WorkState::Paused => look::HOME_TILE_WORK_MUTED,
     }
 }
 

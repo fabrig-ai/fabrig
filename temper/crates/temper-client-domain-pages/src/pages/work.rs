@@ -1,5 +1,8 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
+mod state;
+pub use state::{WorkState, state};
+
 use crate::pages::{Budget, Root, attention};
 
 /// Stream, then one batch, whatever the project's size (client/pages/work.md, 1, Its budget).
@@ -21,6 +24,7 @@ pub struct Facts {
     pub chats: List<u64>,
     pub landed_default: List<Landing>,
     pub part_attention: List<(u64, w::Attention)>,
+    pub reds_owed: List<(u64, u32)>,
     pub needs: List<attention::Need>,
 }
 
@@ -113,6 +117,8 @@ pub struct Card {
     pub changes: List<Row>,
     pub goals: List<GoalLine>,
     pub attention: Option<attention::Attention>,
+    /// Uncleared findings blamed on the piece, even when another fact wins attention.
+    pub reds_owed: u32,
 }
 
 /// A live goal placed on a milestone, with only its changes on their way.
@@ -189,6 +195,7 @@ impl Default for Facts {
             chats: List::uncapped(),
             landed_default: List::uncapped(),
             part_attention: List::uncapped(),
+            reds_owed: List::uncapped(),
             needs: List::uncapped(),
         }
     }
@@ -249,6 +256,7 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
                 changes: belonging(&changes, Belongs::Goal(goal.task)),
                 goals: List::with_capacity(0),
                 attention: None,
+                reds_owed: reds_owed(facts, goal.task),
             };
             insert_in_flight(facts, &mut work.in_flight, card);
         }
@@ -264,7 +272,13 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
             work.filters.chats = work.filters.chats.saturating_add(1);
         }
         if has_queued(&changes, Belongs::Chat(task)) {
-            let card = Card { item: Item::Chat(task), changes: held, goals: List::with_capacity(0), attention: None };
+            let card = Card {
+                item: Item::Chat(task),
+                changes: held,
+                goals: List::with_capacity(0),
+                attention: None,
+                reds_owed: 0,
+            };
             insert_in_flight(facts, &mut work.in_flight, card);
         }
     }
@@ -334,8 +348,13 @@ fn milestone_cards(facts: &Facts, changes: &List<Change>, in_flight: &mut List<C
         for (_, line) in &lines {
             goals.push(line.clone()).expect("one line per live goal");
         }
-        let card =
-            Card { item: Item::Milestone(milestone.task), changes: List::with_capacity(0), goals, attention: None };
+        let card = Card {
+            item: Item::Milestone(milestone.task),
+            changes: List::with_capacity(0),
+            goals,
+            attention: None,
+            reds_owed: reds_owed(facts, milestone.task),
+        };
         insert_in_flight(facts, in_flight, card);
     }
 }
@@ -416,12 +435,22 @@ fn newer(left: Wall, left_task: u64, right: Wall, right_task: u64) -> bool {
     left > right || (left == right && left_task < right_task)
 }
 
+fn reds_owed(facts: &Facts, task: u64) -> u32 {
+    for (number, count) in &facts.reds_owed {
+        if *number == task {
+            return *count;
+        }
+    }
+    0
+}
+
 fn change_card(facts: &Facts, cards: &mut List<Card>, task: u64) {
     let card = Card {
         item: Item::Change(task),
         changes: List::with_capacity(0),
         goals: List::with_capacity(0),
         attention: None,
+        reds_owed: 0,
     };
     insert_in_flight(facts, cards, card);
 }
@@ -444,7 +473,7 @@ fn flight_order(card: &Card) -> ((u8, bool, Wall), Reverse<u64>) {
         Item::Milestone(task) | Item::Goal(task) | Item::Change(task) | Item::Chat(task) => task,
     };
     // The deployment numbers tasks in the order it makes them.
-    (attention::order(card.attention.as_ref()), Reverse(task))
+    (attention::order_with_reds(card.attention.as_ref(), card.reds_owed), Reverse(task))
 }
 
 fn ordered_changes(changes: &List<Change>) -> List<Change> {
@@ -602,6 +631,9 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
         gather_goal(&mut facts, milestones, goals, line, false, line.ended_at);
     }
     for milestone in milestones.drawn() {
+        if let Some(totals) = &milestone.totals {
+            gather_reds(&mut facts, milestone.task, totals.reds);
+        }
         if let Some(part) = &milestone.attention {
             facts.part_attention.push((milestone.task, part.clone())).expect("one part per milestone");
         }
@@ -723,7 +755,14 @@ fn gather_goal(
     if let Some(part) = goals.attention(task) {
         facts.part_attention.push((task, part.clone())).expect("one part per goal");
     }
+    gather_reds(facts, task, goals.reds_owed(task));
     facts.goals.push(next).expect("one fact per goal");
+}
+
+fn gather_reds(facts: &mut Facts, task: u64, owed: u32) {
+    if owed > 0 {
+        facts.reds_owed.push((task, owed)).expect("one count per goal or milestone");
+    }
 }
 
 fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMilestone> {

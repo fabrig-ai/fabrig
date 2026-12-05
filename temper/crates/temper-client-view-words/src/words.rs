@@ -9257,7 +9257,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWorkRedOnMain => (&[b"red after landing"], &[]),
         Word::HomeWorkRedOnMainTitle => (&[b"after it landed, tests on main went red and were blamed on it; it owes their repair."], &[]),
         Word::HomeWorkRepairing => (&[b"repairing"], &[]),
-        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem before landing without waiting for someone outside the work."], &[]),
+        Word::HomeWorkRepairingTitle => (&[b"temper is handling a problem without waiting for someone outside the work."], &[]),
         Word::HomeWorkLanding => (&[b"landing"], &[]),
         Word::HomeWorkLandingTitle => (&[b"all its work is built, and it is going into main."], &[]),
         Word::HomeWorkMoving => (&[b"moving"], &[]),

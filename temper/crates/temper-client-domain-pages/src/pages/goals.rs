@@ -244,6 +244,7 @@ struct Row {
     report: Option<report::Report>,
     attention: Option<temper_client_protocol_wire::v1::Attention>,
     closing: temper_client_protocol_wire::v1::GoalClosing,
+    reds_owed: u32,
 }
 
 #[derive(Debug)]
@@ -461,6 +462,7 @@ impl Goals {
                 };
 
                 let milestone = part.milestone;
+                let reds_owed = part.reds_owed();
                 let report = match part.report {
                     Some(report) => Some(report::Report {
                         headline: report.headline,
@@ -474,7 +476,7 @@ impl Goals {
                 };
                 rows.insert(
                     line.chip.task,
-                    Row { milestone, report, attention: part.attention, closing: part.closing },
+                    Row { milestone, report, attention: part.attention, closing: part.closing, reds_owed },
                 )
                 .expect("live and ended goal rows fit");
             }
@@ -569,11 +571,11 @@ impl Goals {
     pub(super) fn attention(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::Attention> {
         self.rows.get(&task)?.attention.as_ref()
     }
-    pub(super) fn landing(&self, task: u64) -> bool {
-        if let Some(row) = self.rows.get(&task) {
-            return row.closing == temper_client_protocol_wire::v1::GoalClosing::Landing;
-        }
-        false
+    pub(super) fn closing(&self, task: u64) -> Option<&temper_client_protocol_wire::v1::GoalClosing> {
+        Some(&self.rows.get(&task)?.closing)
+    }
+    pub(super) fn reds_owed(&self, task: u64) -> u32 {
+        if let Some(row) = self.rows.get(&task) { row.reds_owed } else { 0 }
     }
     /// None means no part has decoded; Some(None) is a decoded absence.
     #[must_use]

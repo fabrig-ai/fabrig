@@ -129,6 +129,7 @@ fn a_goal_part_passes_through_its_optional_attention() {
             own_branch: false,
             attention: attention.clone(),
             closing: w::GoalClosing::None,
+            reds_owed: 0,
         };
         let bytes = part.encode(&w::CEILINGS).expect("goal part");
         let decoded = parts::goal(&row(Some(row_part(bytes)))).expect("decoded goal part");

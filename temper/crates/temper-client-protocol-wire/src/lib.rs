@@ -847,13 +847,31 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
     let mut reader = Reader::new(bytes);
     let defaults: &[u8] = match v1::GoalPart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => return Some(part),
-        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0, 0, 0],
-        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0, 0],
-        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0],
+        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0; 7],
+        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 6],
+        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0; 5],
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::GOAL_PART_REDS_OWED.problem(skein_codec::Reason::Short) =>
+        {
+            &0_u32.to_be_bytes()
+        }
         Ok(_) | Err(_) => return None,
     };
     let bytes = with_part_defaults(bytes, defaults)?;
     v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
+}
+
+impl v1::GoalPart {
+    /// A part without an independent count can still report reds as its attention.
+    #[must_use]
+    pub const fn reds_owed(&self) -> u32 {
+        if self.reds_owed == 0
+            && let Some(v1::Attention::Reds(reds)) = &self.attention
+        {
+            return reds.owed;
+        }
+        self.reds_owed
+    }
 }
 
 /// Decode a complete milestone row part (temper/docs/design/client/forge/parts.md, 3).

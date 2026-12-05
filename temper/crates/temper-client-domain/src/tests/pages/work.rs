@@ -68,7 +68,7 @@ fn card(item: Item, changes: &[u64]) -> Card {
     for task in changes {
         rows.push(work::Row { task: *task, signed: None }).unwrap();
     }
-    Card { item, changes: rows, goals: List::uncapped(), attention: None }
+    Card { item, changes: rows, goals: List::uncapped(), attention: None, reds_owed: 0 }
 }
 
 struct Expected {

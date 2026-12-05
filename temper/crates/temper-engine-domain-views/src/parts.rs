@@ -265,12 +265,14 @@ fn make(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &Task
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
             let own_branch = forge.holds_goal_branch(task);
+            let reds_owed = forge.goal_reds_owed(row.project, task);
             encoded(encode::goal(
                 kept.report.as_ref(),
                 milestone,
                 own_branch,
-                attention::goal(forge, row, facts),
+                attention::goal(forge, row, facts, reds_owed),
                 forge.goal_closing(task),
+                reds_owed,
             ))
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
