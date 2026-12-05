@@ -14,3 +14,5 @@
   lists no commands: it is the commands a word after "/" begins
   (`README.md`, 2, *The list*). The goal's designer's choice,
   2026-12-05.
+- **Not yet:** 3, *A piece's row*: Brief lists the person's goals
+  alone, so only a goal's row stands there [in flight: change 34904].
