@@ -14,7 +14,7 @@ terminal, and offers the change to land.
 
 - **How work runs opens a chat** (3): "Describe a way" and "Change" open
   `NewChat` with words in its composer, as "Change" opens Ask temper's
-  today; Ask temper keeps no act on the page (the user, 2026-12-05).
+  today; Ask temper keeps no act among the ways (the user, 2026-12-05).
 - **The chat writes the way** (4): its charter gains a paragraph on
   `.temper/`, and a read tool, `read_ways`, says how work runs now,
   judges the copy's `.temper/` as 5 does, and gives the stock's files a
@@ -87,6 +87,11 @@ terminal, and offers the change to land.
   home repository, as `NewChat` reads it; Change also where the page's
   edits are, `may_change` and a known `written_default`, as today. Ask
   temper's template in `me` no longer decides either.
+- **"+ A rule" stays Ask temper's:** Rules by path's link
+  (`../client/pages/settings-workflow.md`, 1) still opens Ask temper,
+  since a rule changes by a settings proposal, and a chat's charter
+  holds the read and message families alone
+  (`../domain/agent/declarations.md`, 1), so it proposes no setting.
 - **After it lands** the `ways` watch moves and How work runs lists the
   way as any other: nothing new on the page.
 - **The terminal:** the TUI has no How work runs page
