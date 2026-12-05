@@ -953,4 +953,24 @@ pub struct CopyReplayed {
 pub struct CopyWork {
     pub saved: Box<[CopySaved]>,
     pub replayed: Box<[CopyReplayed]>,
+    pub unhanded: Box<[Unhanded]>,
+    pub unhanded_more: u32,
+}
+
+/// An entry still in the chat's hand directory (temper/docs/design/domain/copies/files.md, 4.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Unhanded {
+    pub name: Box<[u8]>,
+    pub why: Unhand,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Unhand {
+    NotRegular,
+    Name,
+    TooLarge,
+    PastTurn,
+    Unreadable,
+    Refused { words: Box<[u8]> },
+    Unanswered,
 }

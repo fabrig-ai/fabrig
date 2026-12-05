@@ -20,6 +20,9 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
         }
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
         Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
+        Ask::WaitingPiece { .. } | Ask::Received { .. } | Ask::Hand { .. } => {
+            Answer::Unadmitted { words: b"chat files aren't served yet".as_slice().into() }
+        }
         Ask::Landed { head } => {
             if serves_attempt(run, attempt) && landed_for_run(domain, run, &head) {
                 Answer::Landed

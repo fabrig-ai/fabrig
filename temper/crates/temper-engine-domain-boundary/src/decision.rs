@@ -888,7 +888,10 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
             crate::wire::Answer::Kept
             | crate::wire::Answer::Landed
             | crate::wire::Answer::Unlanded
-            | crate::wire::Answer::Reds { .. } => false,
+            | crate::wire::Answer::Reds { .. }
+            | crate::wire::Answer::Piece { .. }
+            | crate::wire::Answer::Handed { .. }
+            | crate::wire::Answer::NotWaiting => false,
         },
         // The core admits these with the same document bounds as Delivery::Read.
         // Their held-output payload is priced by core reads::answer_bound.

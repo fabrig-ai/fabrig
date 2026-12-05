@@ -4,6 +4,46 @@
 use alloc::boxed::Box;
 
 #[must_use]
+pub fn waiting_file_to_record(value: &temper_engine_domain_forge::workspace::WaitingFile) -> temper_protocol_worker_wire::v1::WaitingFile {
+    let temper_engine_domain_forge::workspace::WaitingFile { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003 } = value;
+    temper_protocol_worker_wire::v1::WaitingFile {
+        number: *field_000000,
+        name: field_000001.clone(),
+        size: *field_000002,
+        sha256: *field_000003
+    }
+}
+
+#[must_use]
+pub fn hand_bounds_to_record(value: &temper_engine_domain_forge::workspace::HandBounds) -> temper_protocol_worker_wire::v1::HandBounds {
+    let temper_engine_domain_forge::workspace::HandBounds { file_bytes: field_000000, files: field_000001, bytes: field_000002 } = value;
+    temper_protocol_worker_wire::v1::HandBounds {
+        file_bytes: *field_000000,
+        files: *field_000001,
+        bytes: *field_000002
+    }
+}
+
+pub fn files_item_to_record(value: &temper_engine_domain_forge::workspace::FilesItem) -> Result<temper_protocol_worker_wire::v1::FilesItem, temper_protocol_worker_wire::v1::Problem> {
+    let temper_engine_domain_forge::workspace::FilesItem { received: field_000000, to_hand: field_000001, waiting: field_000002, hand: field_000003 } = value;
+    Ok(temper_protocol_worker_wire::v1::FilesItem {
+        received: field_000000.clone(),
+        to_hand: field_000001.clone(),
+        waiting: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::FILES_ITEM_WAITING.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = waiting_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        hand: hand_bounds_to_record(field_000003)
+    })
+}
+
+#[must_use]
 pub fn landed_to_domain(record: temper_protocol_worker_wire::v1::Landed) -> temper_engine_domain_forge::Pushed {
     let temper_protocol_worker_wire::v1::Landed { tag: field_000000, commit: field_000001, checked: field_000002 } = record;
     temper_engine_domain_forge::Pushed {
@@ -54,6 +94,33 @@ pub fn push_failure_to_domain(record: temper_protocol_worker_wire::v1::PushFailu
         },
         reason: push_reason_to_domain(field_000001),
         diagnostic: diagnostic_to_domain(field_000002)
+    }
+}
+
+#[must_use]
+pub fn unhand_to_domain(record: temper_protocol_worker_wire::v1::Unhand) -> temper_engine_domain_forge::Unhand {
+    match record {
+        temper_protocol_worker_wire::v1::Unhand::NotRegular => temper_engine_domain_forge::Unhand::NotRegular,
+        temper_protocol_worker_wire::v1::Unhand::Name => temper_engine_domain_forge::Unhand::Name,
+        temper_protocol_worker_wire::v1::Unhand::TooLarge => temper_engine_domain_forge::Unhand::TooLarge,
+        temper_protocol_worker_wire::v1::Unhand::PastTurn => temper_engine_domain_forge::Unhand::PastTurn,
+        temper_protocol_worker_wire::v1::Unhand::Unreadable => temper_engine_domain_forge::Unhand::Unreadable,
+        temper_protocol_worker_wire::v1::Unhand::Refused(held) => {
+            let temper_protocol_worker_wire::v1::Unadmitted { words: field_000000 } = held;
+            temper_engine_domain_forge::Unhand::Refused {
+                words: field_000000
+            }
+        },
+        temper_protocol_worker_wire::v1::Unhand::Unanswered => temper_engine_domain_forge::Unhand::Unanswered,
+    }
+}
+
+#[must_use]
+pub fn unhanded_to_domain(record: temper_protocol_worker_wire::v1::Unhanded) -> temper_engine_domain_forge::Unhanded {
+    let temper_protocol_worker_wire::v1::Unhanded { name: field_000000, why: field_000001 } = record;
+    temper_engine_domain_forge::Unhanded {
+        name: field_000000,
+        why: unhand_to_domain(field_000001)
     }
 }
 

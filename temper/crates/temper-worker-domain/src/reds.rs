@@ -253,7 +253,10 @@ pub(crate) fn decoded(
                     | wire::Answer::Admitted
                     | wire::Answer::PublicationAdmitted
                     | wire::Answer::Offered { .. }
-                    | wire::Answer::Unadmitted { .. },
+                    | wire::Answer::Unadmitted { .. }
+                    | wire::Answer::Piece { .. }
+                    | wire::Answer::Handed { .. }
+                    | wire::Answer::NotWaiting,
                 )
                 | None => false,
             };

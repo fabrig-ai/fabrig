@@ -216,7 +216,14 @@ fn refused(domain: &mut Domain, run: Token, attempt: Token, refusal: host::JobRe
         run,
         attempt,
         answer,
-        work: wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) },
+        work: wire::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
+            documents: None,
+            landed: Box::new([]),
+            saved: None,
+            replayed: Box::new([]),
+        },
         preparation: None,
         publication: None,
     });

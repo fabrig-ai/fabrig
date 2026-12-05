@@ -57,6 +57,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         }
         Event::Link(host::LinkDown::Assign { assignment }) => {
             let items = wire::Workspace {
+                files: None,
                 documents: None,
                 hook_timeout_max_seconds: 3600,
                 rerun: None,
@@ -241,7 +242,14 @@ fn refuse(run: Token, attempt: Token, refusal: host::Refusal, out: &mut Queue<Re
         spent: 0,
         ending: host::Ending::Refused(refusal),
     };
-    let work = wire::Work { documents: None, landed: Box::new([]), saved: None, replayed: Box::new([]) };
+    let work = wire::Work {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
+        documents: None,
+        landed: Box::new([]),
+        saved: None,
+        replayed: Box::new([]),
+    };
     out.push(Request::Answer { run, attempt, answer, work, preparation: None });
 }
 

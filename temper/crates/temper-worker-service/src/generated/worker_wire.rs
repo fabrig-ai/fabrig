@@ -190,6 +190,47 @@ pub fn documents_item_to_domain(record: temper_protocol_worker_wire::v1::Documen
 }
 
 #[must_use]
+pub fn waiting_file_to_domain(record: temper_protocol_worker_wire::v1::WaitingFile) -> temper_worker_domain::wire::WaitingFile {
+    let temper_protocol_worker_wire::v1::WaitingFile { number: field_000000, name: field_000001, size: field_000002, sha256: field_000003 } = record;
+    temper_worker_domain::wire::WaitingFile {
+        number: field_000000,
+        name: field_000001,
+        size: field_000002,
+        sha256: field_000003
+    }
+}
+
+#[must_use]
+pub fn hand_bounds_to_domain(record: temper_protocol_worker_wire::v1::HandBounds) -> temper_worker_domain::wire::HandBounds {
+    let temper_protocol_worker_wire::v1::HandBounds { file_bytes: field_000000, files: field_000001, bytes: field_000002 } = record;
+    temper_worker_domain::wire::HandBounds {
+        file_bytes: field_000000,
+        files: field_000001,
+        bytes: field_000002
+    }
+}
+
+#[must_use]
+pub fn files_item_to_domain(record: temper_protocol_worker_wire::v1::FilesItem) -> temper_worker_domain::wire::FilesItem {
+    let temper_protocol_worker_wire::v1::FilesItem { received: field_000000, to_hand: field_000001, waiting: field_000002, hand: field_000003 } = record;
+    temper_worker_domain::wire::FilesItem {
+        received: field_000000,
+        to_hand: field_000001,
+        waiting: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = waiting_file_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        hand: hand_bounds_to_domain(field_000003)
+    }
+}
+
+#[must_use]
 pub fn landed_to_record(value: &temper_worker_domain::wire::Landed) -> temper_protocol_worker_wire::v1::Landed {
     let temper_worker_domain::wire::Landed { tag: field_000000, commit: field_000001, checked: field_000002 } = value;
     temper_protocol_worker_wire::v1::Landed {
@@ -241,6 +282,30 @@ pub fn saved_repository_to_record(value: &temper_worker_domain::wire::SavedRepos
         tag: *field_000000,
         from_saved: *field_000001,
         landing: crate::translate::landing_to_record(field_000002)
+    }
+}
+
+#[must_use]
+pub fn unhand_to_record(value: &temper_worker_domain::wire::Unhand) -> temper_protocol_worker_wire::v1::Unhand {
+    match value {
+        temper_worker_domain::wire::Unhand::NotRegular => temper_protocol_worker_wire::v1::Unhand::NotRegular,
+        temper_worker_domain::wire::Unhand::Name => temper_protocol_worker_wire::v1::Unhand::Name,
+        temper_worker_domain::wire::Unhand::TooLarge => temper_protocol_worker_wire::v1::Unhand::TooLarge,
+        temper_worker_domain::wire::Unhand::PastTurn => temper_protocol_worker_wire::v1::Unhand::PastTurn,
+        temper_worker_domain::wire::Unhand::Unreadable => temper_protocol_worker_wire::v1::Unhand::Unreadable,
+        temper_worker_domain::wire::Unhand::Refused { words: field_000000 } => temper_protocol_worker_wire::v1::Unhand::Refused(temper_protocol_worker_wire::v1::Unadmitted {
+            words: field_000000.clone()
+        }),
+        temper_worker_domain::wire::Unhand::Unanswered => temper_protocol_worker_wire::v1::Unhand::Unanswered,
+    }
+}
+
+#[must_use]
+pub fn unhanded_to_record(value: &temper_worker_domain::wire::Unhanded) -> temper_protocol_worker_wire::v1::Unhanded {
+    let temper_worker_domain::wire::Unhanded { name: field_000000, why: field_000001 } = value;
+    temper_protocol_worker_wire::v1::Unhanded {
+        name: field_000000.clone(),
+        why: unhand_to_record(field_000001)
     }
 }
 
@@ -554,6 +619,29 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
             base: *field_000002,
             commit: *field_000003
         }),
+        temper_worker_domain::wire::Ask::WaitingPiece { number: field_000000, offset: field_000001 } => temper_protocol_worker_wire::v1::Ask::WaitingPiece(temper_protocol_worker_wire::v1::WaitingPiece {
+            number: *field_000000,
+            offset: *field_000001
+        }),
+        temper_worker_domain::wire::Ask::Received { numbers: field_000000 } => temper_protocol_worker_wire::v1::Ask::Received(temper_protocol_worker_wire::v1::Received {
+            numbers: {
+                let source = field_000000;
+                let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::RECEIVED_NUMBERS.problem(skein_codec::Reason::Bound)) };
+                let mut translated = skein_lib::List::with_capacity(count);
+                for item in source.as_ref() {
+                    let converted = *item;
+                    assert!(translated.push(converted).is_ok(), "one output per source item");
+                }
+                translated
+            }
+        }),
+        temper_worker_domain::wire::Ask::Hand { name: field_000000, size: field_000001, sha256: field_000002, offset: field_000003, bytes: field_000004 } => temper_protocol_worker_wire::v1::Ask::Hand(temper_protocol_worker_wire::v1::HandPiece {
+            name: field_000000.clone(),
+            size: *field_000001,
+            sha256: *field_000002,
+            offset: *field_000003,
+            bytes: field_000004.clone()
+        }),
     })
 }
 
@@ -607,6 +695,19 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
             }
         },
         temper_protocol_worker_wire::v1::Answer::PublicationAdmitted => temper_worker_domain::wire::Answer::PublicationAdmitted,
+        temper_protocol_worker_wire::v1::Answer::Piece(held) => {
+            let temper_protocol_worker_wire::v1::Piece { bytes: field_000000 } = held;
+            temper_worker_domain::wire::Answer::Piece {
+                bytes: field_000000
+            }
+        },
+        temper_protocol_worker_wire::v1::Answer::Handed(held) => {
+            let temper_protocol_worker_wire::v1::Handed { number: field_000000 } = held;
+            temper_worker_domain::wire::Answer::Handed {
+                number: field_000000
+            }
+        },
+        temper_protocol_worker_wire::v1::Answer::NotWaiting => temper_worker_domain::wire::Answer::NotWaiting,
     })
 }
 

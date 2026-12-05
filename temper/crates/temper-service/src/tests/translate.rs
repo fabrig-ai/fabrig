@@ -222,7 +222,7 @@ fn the_heads_a_run_landed_reach_the_roots_pushed_heads() {
 fn saved(landing: wire::Landing, from_saved: bool) -> wire::Saved {
     let mut repositories = List::with_capacity(1);
     repositories.push(wire::SavedRepository { tag: 7, from_saved, landing }).unwrap();
-    wire::Saved { repositories, documents: None }
+    wire::Saved { repositories, documents: None, unhanded: List::with_capacity(0), unhanded_more: 0 }
 }
 fn conflicted() -> wire::Landing {
     wire::Landing::Conflicted(wire::Files { files: List::with_capacity(0) })
@@ -348,6 +348,7 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
     let items = wire::Items {
+        files: None,
         offer_answers: false,
         check_offer_way: false,
         read_goals: false,
@@ -552,6 +553,8 @@ fn documents_save_reaches_the_engine_without_replacing_saved_repository_tags() {
         (Landing::Moved, CopyLanding::Moved),
     ] {
         let work = worker::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
             documents: Some(Box::new(outcome)),
             landed: Box::new([]),
             replayed: Box::new([]),

@@ -53,6 +53,10 @@ pub(crate) fn items_to_domain(items: v1::Items) -> worker::Workspace {
             Some(item) => Some(worker_wire::documents_item_to_domain(item)),
             None => None,
         },
+        files: match items.files {
+            Some(item) => Some(worker_wire::files_item_to_domain(item)),
+            None => None,
+        },
     }
 }
 
@@ -120,6 +124,7 @@ pub fn workspace(items: Option<&v1::Items>) -> Assigned {
             rerun: None,
             repositories: Box::new([]),
             documents: None,
+            files: None,
         },
     }
 }
@@ -168,23 +173,28 @@ pub fn work(work: &worker::Work) -> (v1::Left, Option<v1::Saved>) {
         replayed.push(v1::Replayed { tag: row.tag, conflicts: v1::Files { files } }).expect("one row per replay");
     }
     let left = v1::Left { landed, replayed };
-    let saved = if work.saved.is_none() && work.documents.is_none() {
-        None
-    } else {
-        let rows = match &work.saved {
-            Some(rows) => rows.as_ref(),
-            None => &[],
+    let saved =
+        if work.saved.is_none() && work.documents.is_none() && work.unhanded.is_empty() && work.unhanded_more == 0 {
+            None
+        } else {
+            let rows = match &work.saved {
+                Some(rows) => rows.as_ref(),
+                None => &[],
+            };
+            let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
+            for row in rows {
+                repositories.push(worker_wire::saved_repository_to_record(row)).expect("one saved row per repository");
+            }
+            let documents = match work.documents.as_deref() {
+                Some(outcome) => Some(landing_to_record(outcome)),
+                None => None,
+            };
+            let mut unhanded = List::with_capacity(v1::CEILINGS.saved_unhanded);
+            for row in &work.unhanded {
+                unhanded.push(worker_wire::unhanded_to_record(row)).expect("bounded unhanded files");
+            }
+            Some(v1::Saved { repositories, documents, unhanded, unhanded_more: work.unhanded_more })
         };
-        let mut repositories = List::with_capacity(u32::try_from(rows.len()).expect("bounded repositories"));
-        for row in rows {
-            repositories.push(worker_wire::saved_repository_to_record(row)).expect("one saved row per repository");
-        }
-        let documents = match work.documents.as_deref() {
-            Some(outcome) => Some(landing_to_record(outcome)),
-            None => None,
-        };
-        Some(v1::Saved { repositories, documents })
-    };
     (left, saved)
 }
 
@@ -312,6 +322,8 @@ mod tests {
         let first = worker::Replayed { tag: 17, conflicts: conflicts.into_boxed() };
         let second = worker::Replayed { tag: 28, conflicts: first.conflicts.clone() };
         let work = worker::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
             documents: None,
             landed: Box::new([worker::Landed { tag: 39, commit: [3; 32], checked: true }]),
             replayed: Box::new([first, second]),
@@ -411,6 +423,7 @@ mod tests {
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
         v1::Items {
+            files: None,
             offer_answers: false,
             check_offer_way: false,
             read_goals: false,

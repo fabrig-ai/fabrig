@@ -182,7 +182,10 @@ fn request(
         | wire::Ask::Documents(_)
         | wire::Ask::Reds
         | wire::Ask::Results(_)
-        | wire::Ask::Landed { .. } => Mode::Push,
+        | wire::Ask::Landed { .. }
+        | wire::Ask::WaitingPiece { .. }
+        | wire::Ask::Received { .. }
+        | wire::Ask::Hand { .. } => Mode::Push,
     };
     let pending =
         Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, mode, settlement };
@@ -294,7 +297,10 @@ pub(crate) fn decoded(
                 | wire::Answer::Offered { .. }
                 | wire::Answer::Landed
                 | wire::Answer::Unlanded
-                | wire::Answer::Reds { .. },
+                | wire::Answer::Reds { .. }
+                | wire::Answer::Piece { .. }
+                | wire::Answer::Handed { .. }
+                | wire::Answer::NotWaiting,
             )
             | None => {
                 retry(pending, env);
@@ -326,7 +332,10 @@ pub(crate) fn decoded(
             | wire::Answer::Landed
             | wire::Answer::Unlanded
             | wire::Answer::Reds { .. }
-            | wire::Answer::Offered { .. },
+            | wire::Answer::Offered { .. }
+            | wire::Answer::Piece { .. }
+            | wire::Answer::Handed { .. }
+            | wire::Answer::NotWaiting,
         ) => Err(b"the engine answered a different ask".as_slice().into()),
         None => Err(b"the engine's answer did not decode".as_slice().into()),
     };

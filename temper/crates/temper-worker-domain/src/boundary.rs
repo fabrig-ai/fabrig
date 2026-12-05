@@ -76,7 +76,6 @@ pub enum ReportedFact {
 
 /// protocol -> domain
 #[derive(PartialEq, Eq, Debug)]
-#[expect(clippy::large_enum_variant, reason = "an assignment crosses whole, as jig's reference root takes it")]
 pub enum Event {
     /// Terminal for `EncodeFinish`.
     FinishEncoded {

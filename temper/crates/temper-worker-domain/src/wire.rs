@@ -68,6 +68,20 @@ pub enum Ask {
         head: [u8; 32],
     },
     Documents(DocumentsEnd),
+    WaitingPiece {
+        number: u64,
+        offset: u32,
+    },
+    Received {
+        numbers: Box<[u64]>,
+    },
+    Hand {
+        name: Box<[u8]>,
+        size: u32,
+        sha256: [u8; 32],
+        offset: u32,
+        bytes: Box<[u8]>,
+    },
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -105,6 +119,9 @@ pub enum Answer {
     Unadmitted { words: Box<[u8]> },
     Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[Red]> },
+    Piece { bytes: Box<[u8]> },
+    Handed { number: u64 },
+    NotWaiting,
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -197,15 +214,39 @@ pub struct DocumentsItem {
     pub destination: Option<Box<[u8]>>,
 }
 
-/// The repositories a run works in (`domain/worker/hosted-runs.md`, 1.1). The checkout
-/// that holds them is keyed by jig's workstream, the holding task's number;
-/// with no repositories or documents there are no workspace items.
+/// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FilesItem {
+    pub received: Box<[u8]>,
+    pub to_hand: Box<[u8]>,
+    pub waiting: Box<[WaitingFile]>,
+    pub hand: HandBounds,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaitingFile {
+    pub number: u64,
+    pub name: Box<[u8]>,
+    pub size: u32,
+    pub sha256: [u8; 32],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HandBounds {
+    pub file_bytes: u32,
+    pub files: u32,
+    pub bytes: u32,
+}
+
+/// The items a run works with (`domain/worker/hosted-runs.md`, 1.1). The checkout
+/// that holds them is keyed by jig's workstream, the holding task's number.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Workspace {
     pub rerun: Option<u32>,
     pub hook_timeout_max_seconds: u32,
     pub repositories: Box<[Repository]>,
     pub documents: Option<DocumentsItem>,
+    pub files: Option<FilesItem>,
 }
 
 /// A repository of a workspace. Names are compared byte for byte.
@@ -375,6 +416,26 @@ pub struct Work {
     /// The writable documents directory's terminal save outcome, independent of repository saves.
     pub documents: Option<Box<Landing>>,
     pub replayed: Box<[Replayed]>,
+    pub unhanded: Box<[Unhanded]>,
+    pub unhanded_more: u32,
+}
+
+/// An entry still in the chat's hand directory (temper/docs/design/domain/copies/files.md, 4.1).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct Unhanded {
+    pub name: Box<[u8]>,
+    pub why: Unhand,
+}
+
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum Unhand {
+    NotRegular,
+    Name,
+    TooLarge,
+    PastTurn,
+    Unreadable,
+    Refused { words: Box<[u8]> },
+    Unanswered,
 }
 
 /// A replay that conflicted and kept the old copy.

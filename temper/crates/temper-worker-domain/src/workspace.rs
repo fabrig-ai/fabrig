@@ -297,7 +297,17 @@ fn work_parts(
         }
         None => None,
     };
-    (wire::Work { documents, landed: landed.into_boxed(), saved, replayed }, preparation)
+    (
+        wire::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
+            documents,
+            landed: landed.into_boxed(),
+            saved,
+            replayed,
+        },
+        preparation,
+    )
 }
 
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,

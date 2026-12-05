@@ -75,6 +75,7 @@ pub fn run_workspace(
         return Some(WorkspacePlan::required(RunWorkspace {
             size,
             workspace: ForgeWorkspace {
+                files: None,
                 documents: None,
                 rerun: rerun_bound(forge, context.project),
                 hook_timeout_max_seconds: hook_timeout_max_seconds(forge, context.project),
@@ -331,6 +332,7 @@ pub fn run_workspace(
     let run = RunWorkspace {
         size: u32::try_from(workspace_bytes).ok()?,
         workspace: ForgeWorkspace {
+            files: None,
             documents: match documents {
                 Some(item) => Some(Box::new(item)),
                 None => None,
@@ -413,6 +415,7 @@ fn publication_workspace(
     Some(WorkspacePlan::required(RunWorkspace {
         size,
         workspace: ForgeWorkspace {
+            files: None,
             documents: None,
             rerun: None,
             hook_timeout_max_seconds: 0,

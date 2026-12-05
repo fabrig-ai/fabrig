@@ -594,6 +594,7 @@ impl World {
             },
         };
         let items = wire::Workspace {
+            files: None,
             documents: None,
             hook_timeout_max_seconds: 3600,
             rerun: None,

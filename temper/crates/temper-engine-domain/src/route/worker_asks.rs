@@ -85,9 +85,12 @@ pub(super) fn take_up(
             context,
             super::publication::Proposed { tag, branch: &branch, base, commit },
         ),
-        ask @ (Ask::Reds | Ask::Landed { .. } | Ask::CheckOfferWay { .. }) => {
-            wire::answer(domain, context, attempt, ask)
-        }
+        ask @ (Ask::Reds
+        | Ask::Landed { .. }
+        | Ask::CheckOfferWay { .. }
+        | Ask::WaitingPiece { .. }
+        | Ask::Received { .. }
+        | Ask::Hand { .. }) => wire::answer(domain, context, attempt, ask),
     };
     let delivery = Delivery::Host(Box::new(HostDelivery::Asked { asking, answer }));
     let _sent = crate::domain::now(domain, crate::boundary::delivery_output(delivery));

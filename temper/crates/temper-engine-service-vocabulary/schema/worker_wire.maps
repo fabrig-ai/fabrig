@@ -19,6 +19,9 @@ record Prefixes by hand
 enum Access by hand
 record Repository by hand
 record DocumentsItem by hand
+record WaitingFile = f::workspace::WaitingFile
+record HandBounds = f::workspace::HandBounds
+record FilesItem = f::workspace::FilesItem { waiting slice }
 record Items by hand
 record Landed = temper_engine_domain_forge::Pushed to domain
 record Files by hand
@@ -29,6 +32,9 @@ record Diagnostic = f::CopyDiagnostic to domain
 record PushFailure = f::CopyPushFailure to domain
 enum Landing by hand
 record SavedRepository by hand
+record Unadmitted
+enum Unhand = f::Unhand to domain
+record Unhanded = f::Unhanded to domain
 record Saved by hand
 enum Missing = e::Missing to domain
 record Missed by hand
@@ -65,9 +71,13 @@ enum DocumentsLanding = f::CopyLanding to domain { explained tuple }
 enum DocumentsSavePhase = f::DocumentsSavePhase to domain
 record DocumentsEnd by hand
 record CheckOfferWay by hand
+record WaitingPiece by hand
+record Received by hand
+record HandPiece by hand
 enum Ask by hand
 record Red = e::RunRed { head via own::head }
 record Reds by hand
-record Unadmitted by hand
 record Offered by hand
+record Piece by hand
+record Handed by hand
 enum Answer by hand

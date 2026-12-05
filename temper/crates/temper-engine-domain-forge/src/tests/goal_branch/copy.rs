@@ -344,7 +344,12 @@ fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
             Event::CopyAnswered {
                 task: HOLDER,
                 attempt: ATTEMPT,
-                work: Box::new(CopyWork { saved: Box::new([saved]), replayed: Box::new([]) }),
+                work: Box::new(CopyWork {
+                    unhanded: Box::new([]),
+                    unhanded_more: 0,
+                    saved: Box::new([saved]),
+                    replayed: Box::new([]),
+                }),
             },
         );
         outputs(&mut d, Event::Finished { task: HOLDER, attempt: ATTEMPT, lost: false });
@@ -663,6 +668,8 @@ fn only_the_homes_replay_conflict_finishes_a_replay_without_moving() {
                 task: HOLDER,
                 attempt: ATTEMPT,
                 work: Box::new(CopyWork {
+                    unhanded: Box::new([]),
+                    unhanded_more: 0,
                     saved: Box::new([]),
                     replayed: Box::new([CopyReplayed { tag: reported, conflicts: Box::new([conflict.into()]) }]),
                 }),
@@ -711,6 +718,8 @@ fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
     claim_copy(&mut d, ATTEMPT, due);
     let tag = tag(REPO.forge, REPO.repository);
     let work = CopyWork {
+        unhanded: Box::new([]),
+        unhanded_more: 0,
         saved: Box::new([
             CopySaved { tag: tag + 1, outcome: CopyLanding::Unchanged },
             CopySaved { tag, outcome: CopyLanding::Moved },
@@ -829,6 +838,8 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
                         task: HOLDER,
                         attempt,
                         work: Box::new(CopyWork {
+                            unhanded: Box::new([]),
+                            unhanded_more: 0,
                             saved: Box::new([CopySaved { tag, outcome: CopyLanding::Landed { commit } }]),
                             replayed: Box::new([]),
                         }),

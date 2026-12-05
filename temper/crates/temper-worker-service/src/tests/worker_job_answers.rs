@@ -534,7 +534,14 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
                 failure: hub::Preparation::Transient,
                 detail: detail.into(),
             });
-            let work = root::wire::Work { documents: None, replayed: Box::new([]), landed: Box::new([]), saved: None };
+            let work = root::wire::Work {
+                unhanded: Box::new([]),
+                unhanded_more: 0,
+                documents: None,
+                replayed: Box::new([]),
+                landed: Box::new([]),
+                saved: None,
+            };
             if job {
                 worker.route(root::Request::JobAnswer {
                     run: JOB,

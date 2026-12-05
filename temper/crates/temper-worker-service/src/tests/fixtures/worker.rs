@@ -2,6 +2,7 @@ use temper_worker_domain::wire;
 
 pub fn one_repository() -> wire::Workspace {
     wire::Workspace {
+        files: None,
         documents: None,
         rerun: None,
         hook_timeout_max_seconds: 3600,
@@ -160,6 +161,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
         Box::from([jig_protocol_worker_wire::Part {
             token: Token::new(1),
             bytes: payload::items(&v1::Items {
+                files: None,
                 offer_answers: false,
                 check_offer_way: false,
                 read_goals: false,

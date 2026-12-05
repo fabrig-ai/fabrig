@@ -273,6 +273,8 @@ fn an_answer_goes_up_with_its_left_and_saved_parts() {
         answer,
         preparation: None,
         work: wire::Work {
+            unhanded: Box::new([]),
+            unhanded_more: 0,
             documents: None,
             replayed: Box::new([]),
             landed: Box::new([wire::Landed { tag: 3, commit: [7; 32], checked: true }]),

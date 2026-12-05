@@ -274,6 +274,7 @@ mod confined {
                 fixtures::one_repository()
             } else {
                 wire::Workspace {
+                    files: None,
                     repositories: Box::new([]),
                     documents: None,
                     hook_timeout_max_seconds: 3600,
