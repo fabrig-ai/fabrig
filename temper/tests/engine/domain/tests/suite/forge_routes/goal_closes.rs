@@ -18,6 +18,8 @@ use temper_protocol_worker_wire::v1::Record as WorkerRecord;
 
 #[path = "close_attention.rs"]
 mod attention;
+#[path = "close_output.rs"]
+mod close_output;
 #[path = "close_wait.rs"]
 mod close_wait;
 #[path = "ends_goals.rs"]
@@ -89,6 +91,20 @@ fn closer_world_with_merge(
     merge: bool,
     budgets_on: bool,
 ) -> World {
+    let mut world = configured_closer_world(landing, attempts, defaults, worker_settings, merge);
+    if budgets_on {
+        world = world.with_budgets_on();
+    }
+    prepare_closer_world(world, landing)
+}
+
+fn configured_closer_world(
+    landing: &[u8],
+    attempts: u8,
+    defaults: &jig_domain_core::settings::Defaults,
+    worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
+    merge: bool,
+) -> World {
     let model = stock::box_model();
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     // One repair reaches the held landing without a long repair tree.
@@ -117,7 +133,7 @@ fn closer_world_with_merge(
         approvals: Box::new([]),
     }]);
     // Bootstrap the store and root once with the complete closer fixture.
-    let mut world = World::configured_stock_limits_with(
+    World::configured_stock_limits_with(
         defaults,
         &model,
         &limits,
@@ -130,10 +146,10 @@ fn closer_world_with_merge(
             landing_deployment: Some(landing_deployment),
             ..StoryLimits::default()
         },
-    );
-    if budgets_on {
-        world = world.with_budgets_on();
-    }
+    )
+}
+
+fn prepare_closer_world(mut world: World, landing: &[u8]) -> World {
     world.declare_settings_kinds();
     world.adopt_landing(landing);
     if landing != b"main" {

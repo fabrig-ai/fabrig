@@ -3,11 +3,11 @@ use super::*;
 use jig_client::{Down, UnlinkedRequest, Up, Watchable};
 use skein_ui_web::page::Event as Native;
 
-const PATH: &[u8] = b"/projects/7/tasks?kind=alpha&state=running&order=recent";
-const NEXT: &[u8] = b"/projects/7/tasks/20?kind=alpha&state=running&order=recent";
-const SELECTED: &[u8] = b"/projects/7/tasks/19?kind=alpha&state=running&order=recent";
-const STATE_ONLY: &[u8] = b"/projects/7/tasks?state=running&order=recent";
-const KIND_ORDER: &[u8] = b"/projects/7/tasks?state=running&order=kind";
+const PATH: &[u8] = b"/playground-widget/tasks?kind=alpha&state=running&order=recent";
+const NEXT: &[u8] = b"/playground-widget/tasks/20?kind=alpha&state=running&order=recent";
+const SELECTED: &[u8] = b"/playground-widget/tasks/19?kind=alpha&state=running&order=recent";
+const STATE_ONLY: &[u8] = b"/playground-widget/tasks?state=running&order=recent";
+const KIND_ORDER: &[u8] = b"/playground-widget/tasks?state=running&order=kind";
 const ROW: &[u8] = b"Task 19, untitled";
 
 fn deliver(host: &mut Host, watch: Token, value: c::Delivery) {
@@ -131,7 +131,7 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
     assert!(page.html().contains("temper-tasks-detail"));
     assert!(!page.html().contains("<dialog"));
     assert!(!page.html().contains("temper-tasks-row"));
-    assert_eq!(print(host.root.pages().address()).as_ref(), SELECTED);
+    assert_eq!(host.path(host.root.pages().address()).unwrap().as_ref(), SELECTED);
 
     let duty = host.report(Report::Place { path: NEXT.into() });
     assert_eq!(duty.viewport, Some(Viewport::Restore));
@@ -140,14 +140,14 @@ fn tasks_native_row_opens_a_page_without_reopening_the_census() {
     let duty = host.report(Report::Place { path: PATH.into() });
     assert_eq!(duty.viewport, Some(Viewport::Restore));
     page.apply(&build(&mut host), &mut ops);
-    assert_eq!(print(host.root.pages().address()).as_ref(), PATH);
+    assert_eq!(host.path(host.root.pages().address()).unwrap().as_ref(), PATH);
     let row_id = node(&host, Role::Link, ROW);
     for (name, path) in [(b"alpha 1".as_slice(), STATE_ONLY), (b"kind", KIND_ORDER)] {
         let control = node(&host, Role::Button, name);
         let duty = click(&mut host, &mut page, control);
         assert_eq!(duty.show, Some((path.into(), false)));
         assert_eq!(duty.viewport, Some(Viewport::Keep));
-        assert_eq!(print(host.root.pages().address()).as_ref(), path);
+        assert_eq!(host.path(host.root.pages().address()).unwrap().as_ref(), path);
         page.apply(&build(&mut host), &mut ops);
         assert_eq!(node(&host, Role::Link, ROW), row_id);
     }

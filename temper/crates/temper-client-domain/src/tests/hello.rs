@@ -85,9 +85,27 @@ fn opened() -> Event {
     ] {
         served.push(w::Served { owner, first: version, last: version }).unwrap();
     }
+    let project = w::MeProject {
+        left_out: 0,
+        project: f::PROJECT,
+        name: jig_client_test_records::wire_text(b"Project-1"),
+        role: w::HeldRole::Owner,
+        pool: None,
+        templates: Box::default(),
+        creating: None,
+        models: List::with_capacity(0),
+        defaults: List::with_capacity(0),
+        public: None,
+        members: 0,
+    };
+    let encoded = project.encode(&w::CEILINGS).expect("encode project");
+    let length = u32::try_from(encoded.len()).expect("bounded project record");
+    let projects = skein_lib::bytes::concat(&[&length.to_be_bytes(), &encoded]);
+    let mut me = jig_client_test_records::frame_record();
+    me.projects = projects;
     let hello = jig_client_test_records::opened_with_layouts(
         w::Hello { stream: [7; 16], served, heartbeat: Duration::from_secs(30) },
-        jig_client_test_records::frame_record(),
+        me,
         &[jig_client_test_records::family_layout(
             temper_client_protocol_wire::FORGE,
             temper_client_protocol_wire::CLIENT_LAYOUT,

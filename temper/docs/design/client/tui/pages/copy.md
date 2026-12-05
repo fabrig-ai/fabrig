@@ -82,7 +82,7 @@ Illustrative, at 80 columns:
 
 ```
 A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land
-what you and the agent made · Hand it over · Start a milestone
+· Hand it over · Start a milestone
 
 ❯ Retry a short io_uring write once
 ```
@@ -114,7 +114,7 @@ Illustrative, at 100 columns:
 ❯
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 An offer · Enter accepts it
-❯ 1. Land what you and the agent made · Retry a short io_uring write once        opens its change
+❯ 1. Land · Retry a short io_uring write once                                    opens its change
      Land this? It lands after CI, once up to date.
   2. Tell it something else
 ```

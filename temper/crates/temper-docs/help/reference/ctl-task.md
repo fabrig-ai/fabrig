@@ -30,11 +30,12 @@ Only the first page of live tasks has a digest to wait on.
 ## task show
 
 ```
-task show TASK [--tree] [--activity COUNT] [--run] [--since DIGEST] [--until CONDITION] [--timeout DURATION]
+task show TASK [--tree] [--activity COUNT] [--run] [--output] [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   TASK (task): a number; required. The task's number
   --tree: a switch. Add its live tree of delegates
   --activity COUNT: a count from 1 to 32; optional. Add its latest COUNT lines of activity
   --run: a switch. Add its live run
+  --output: a switch. Add its processes and the first page of their kept output
   --since DIGEST: a digest, as a read prints it; optional. Wait until it differs from the read that printed DIGEST
   --until CONDITION: a condition; optional. Wait until it holds: ended, waiting-on-me, held, replied, offered, phase:PHASE, or changed. PHASE is a live phase in any case: waiting, idle, due, preparing, claimed, running, backing-off (or BackingOff), active, closing or held
   --timeout DURATION: a duration: seconds, or a number with s, m or h, at most 3600 seconds; optional. How long a wait lasts; 300 seconds when absent, at most 3600
@@ -386,4 +387,19 @@ Prints: `landing: task C`, the change opened or updated from the offer; a refusa
 --json: the record offer_landing.
 Key: --key KEY, required.
 Give either --budget or --as-allowed. A replay under the same key answers the first.
+```
+
+## task output
+
+```
+task output TASK [--process A.P] [--after CURSOR] [--from OFFSET]
+  TASK (task): a number; required. The task's number
+  --process A.P: an attempt and a process, A.P; optional. Start with this attempt and process
+  --after CURSOR: a cursor, as a read prints it; optional. The output cursor a page printed, to read on
+  --from OFFSET: a number; optional. The byte offset printed by the previous page
+Read a task's processes and a page of their kept output
+Prints: Process labels, endings and durations, then kept stdout and stderr in order; a call to read on, or `no more`
+--json: the record task-output.
+Key: none.
+Follow the printed call until no more. Kept output is dropped with the task's turns.
 ```

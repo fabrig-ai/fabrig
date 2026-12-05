@@ -44,7 +44,7 @@ fn project_people_setup(mode: temper_engine_domain_forge::Mode, _login: &[u8]) -
     let mut config = member_config();
     let other = core::SeedProject {
         number: 2,
-        name: "Other project".into(),
+        name: "Other-project".into(),
         policy: config.core.seed_projects[0].policy.clone(),
     };
     config.core.seed_projects = config.core.seed_projects.into_vec().into_iter().chain([other]).collect();
@@ -1051,7 +1051,7 @@ fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
         19,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Other-project".into(), policy: 1, maker: None },
         ),
     );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: other }) = *world.reply(19) else {
@@ -1140,7 +1140,7 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
         19,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Other-project".into(), policy: 1, maker: None },
         ),
     );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: other }) = *world.reply(19) else {

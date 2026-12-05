@@ -4652,7 +4652,7 @@ fn second_project(config: &mut engine::Config, limits: &mut engine::Limits) {
     limits.people.projects = 3;
     limits.people.initial_owners = 2;
     let first = &config.core.seed_projects[0];
-    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    let second = jig_domain_core::SeedProject { number: 2, name: "project-2".into(), policy: first.policy.clone() };
     let mut projects = std::mem::take(&mut config.core.seed_projects).into_vec();
     projects.push(second);
     config.core.seed_projects = projects.into_boxed_slice();

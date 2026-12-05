@@ -100,7 +100,10 @@ fn accounts_row_opens_before_the_answer_and_points_once_without_leaving() {
         d::Tab::Point { to: b"https://issuer/visit".as_slice().into() },
     ];
     assert_eq!(front.tabs, expected);
-    assert_eq!(d::address::print(root.person().pages().address()).as_ref(), b"/accounts");
+    assert_eq!(
+        d::address::print(root.person().pages().address(), None).expect("fixed page path").as_ref(),
+        b"/accounts"
+    );
     assert_eq!(front.shows.len(), 0);
     assert_eq!(front.leaves.len(), 0);
     view(&root);

@@ -17,7 +17,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
         }
     }
     for node in links {
-        if let Some(address) = temper_client_view::href(view, node) {
+        if let Some(address) = temper_client_view::href(view, node, root.pages().me(root.client())) {
             assert!(!address.is_empty(), "{}: empty href for {node:?}", sample.name);
         } else if let Some(temper_client_domain::Action::Forge(temper_client_domain::forge::Act::Install {
             forge,
@@ -247,7 +247,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "tell-page",
         heading: "Something off?",
         parts: &[
-            Part::Destination { name: "‹ Back", href: "/projects/1/ask" },
+            Part::Destination { name: "‹ Back", href: "/shop/ask" },
             Part::Named { role: Role::TextArea, name: "What you saw" },
             Part::Named { role: Role::Paragraph, name: "About shop · the page you were on, Team" },
             Part::Named {
@@ -675,8 +675,8 @@ static HOLDS: [Holds; samples::N] = [
             Part::Destination { name: "Needs 2", href: "/needs" },
             Part::Current { name: "Needs you 2" },
             Part::Current { name: "Needs 2" },
-            Part::Destination { name: "Work", href: "/projects/1/work" },
-            Part::Destination { name: "How work runs", href: "/projects/1/settings" },
+            Part::Destination { name: "Work", href: "/vsr/work" },
+            Part::Destination { name: "How work runs", href: "/vsr/settings" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs 2", "Work", "Ask temper"] },
         ],
     },
@@ -1152,7 +1152,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Catalogue { picked: "Draft first, with the protocol core asking you", own: true },
             Part::RailStop { name: "you (if protocol core)", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/projects/1/ask" },
+            Part::Destination { name: "+ A rule", href: "/vsr/ask" },
             Part::Absent { role: Role::ColumnHeader, name: "Review" },
             HOW_RULES_TABLE,
             HOW_RULES_NOTE,
@@ -1193,7 +1193,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::RailStop { name: "review", actor: temper_client_protocol_wire::v1::Actor::Agent },
             Part::RailStop { name: "one of you", actor: temper_client_protocol_wire::v1::Actor::Person },
             Part::Named { role: Role::Heading { level: 2 }, name: "Rules by path" },
-            Part::Destination { name: "+ A rule", href: "/projects/1/ask" },
+            Part::Destination { name: "+ A rule", href: "/shop/ask" },
             HOW_TEAM_TABLE,
             HOW_RULES_NOTE,
             Part::StyleCount { style: temper_client_view::look::HOW_WHO_PERSON, count: 4 },
@@ -5565,7 +5565,7 @@ fn states(project_home: bool) {
         }
         for (node, expected) in destinations {
             assert_eq!(
-                temper_client_view::href(&mut view, node).as_deref(),
+                temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
                 Some(expected.as_bytes()),
                 "{}: destination",
                 sample.name

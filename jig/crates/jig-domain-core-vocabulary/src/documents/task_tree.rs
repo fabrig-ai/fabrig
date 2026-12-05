@@ -286,7 +286,8 @@ pub fn path(limits: &Limits, bytes: &[Box<[u8]>]) -> Result<List<Box<[u8]>>, Mis
 
 pub fn result_value(limits: &Limits, value: &tasks::TaskResult) -> Result<ResultValue, Missing> {
     Ok(match value {
-        tasks::TaskResult::Job { .. } => return Err(Missing::Unknown),
+        // A job's bytes belong to its procedure, not to the document.
+        tasks::TaskResult::Job { .. } => ResultValue::Report(Text { bytes: Box::new([]), cut: false }),
         tasks::TaskResult::Approved { state, words } => {
             if state.len() > skein_lib::length::usize_of(limits.documents.text_bytes) {
                 return Err(Missing::TooLarge);

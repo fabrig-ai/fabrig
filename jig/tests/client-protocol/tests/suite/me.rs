@@ -80,7 +80,7 @@ fn a_new_member_moves_me_for_both_project_members() {
 
 #[test]
 fn renaming_a_project_keeps_its_members_mark() {
-    const NAME: &[u8] = b"Renamed project";
+    const NAME: &[u8] = b"renamed-project";
     let mut story = Story::live(fixtures::SEED);
     story.watch(ME, Watchable::Jig(contract::Subject::Me));
     assert!(story.run_until(|s| s.changed(ME) > 0, WAIT));

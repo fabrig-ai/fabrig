@@ -401,9 +401,10 @@ pub fn config(seed: u64) -> root::Config {
                 project: 1,
                 identity: people::IdentityKey { provider: 0, subject: 7_u64.to_be_bytes().into() },
             }]),
+            reserved: &[],
             seed_projects: Box::new([core::SeedProject {
                 number: 1,
-                name: Box::from("Project 1"),
+                name: Box::from("project-1"),
                 policy: core::ConfiguredPolicy {
                     name: None,
                     policy,

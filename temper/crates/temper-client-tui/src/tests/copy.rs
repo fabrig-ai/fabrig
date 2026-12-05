@@ -22,7 +22,7 @@ use temper_client_protocol_wire::{
 
 mod changes;
 
-const LAND: &[u8] = b"Land what you and the agent made";
+const LAND: &[u8] = b"Land";
 const WRITE: &[u8] = b"Retry a short io_uring write once";
 const READ: &[u8] = b"Retry a short io_uring read once";
 const PROMPT: &[u8] = b"Land this? It lands after CI, once up to date.";
@@ -199,7 +199,7 @@ fn offers_draw_in_one_numbered_list() {
         &printed,
         &[
             ONE,
-            "❯ 1. Land what you and the agent made · Retry a short io_uring write once",
+            "❯ 1. Land · Retry a short io_uring write once",
             "opens its change\n     Land this? It lands after CI, once up to date.\n",
             "  2. Tell it something else",
         ],
@@ -232,10 +232,7 @@ fn offers_draw_in_one_numbered_list() {
         copy.offers = List::from_boxed(Box::new([offer(3, READ, Some(way), None)]));
         h.deliver(&copy);
         let printed = shown(&h.frame(100));
-        in_order(
-            &printed,
-            &[TWO, &format!("❯ 1. {title}"), "2. Land what you and the agent made", "3. Tell it something else"],
-        );
+        in_order(&printed, &[TWO, &format!("❯ 1. {title}"), "2. Land", "3. Tell it something else"]);
         let first = printed.lines().find(|line| line.contains("❯ 1.")).unwrap();
         if let Some(side) = side {
             assert!(first.ends_with(side), "{first}");
@@ -488,7 +485,7 @@ fn a_reoffered_choice_brings_back_a_list_set_aside() {
     assert!(!shown.contains("Not accepted:"));
 }
 
-const LAND_HEADLINE: &str = "Land what you and the agent made";
+const LAND_HEADLINE: &str = "Land";
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"cowsql", Some(b"main")));
 
 fn held(exits: &[&str], change: bool) -> c::CopyRead {
@@ -537,15 +534,14 @@ fn drawn(copy: c::CopyFixture) -> crate::View {
 
 #[test]
 fn a_copy_introduces_its_repository_base_and_exits_before_the_request() {
-    const ONE: &str =
-        "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land what you and the agent made";
+    const ONE: &str = "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land";
     for (read, home, expected) in [
         (held(&[LAND_HEADLINE], false), HOME, Some(ONE)),
         (
             held(&[LAND_HEADLINE, "Hand it over", "Start a milestone"], false),
             HOME,
             Some(
-                "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land what you and the agent made · Hand it over · Start a milestone",
+                "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land · Hand it over · Start a milestone",
             ),
         ),
         (held(&[], false), HOME, Some("A chat with its own copy of cowsql, from main at 3f9c2a1.")),
@@ -575,7 +571,15 @@ fn a_copy_introduces_its_repository_base_and_exits_before_the_request() {
                 &mut frame,
             );
             let drawn = frame.text();
-            assert!(skein_lib::bytes::find(&drawn, b"A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land\nwhat you and the agent made\n\n").is_some(), "{}", String::from_utf8_lossy(&drawn));
+            assert!(
+                skein_lib::bytes::find(
+                    &drawn,
+                    b"A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land\n\n"
+                )
+                .is_some(),
+                "{}",
+                String::from_utf8_lossy(&drawn)
+            );
         }
     }
 }

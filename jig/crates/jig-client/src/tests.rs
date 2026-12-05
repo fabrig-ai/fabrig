@@ -3,6 +3,7 @@ mod accounts;
 mod facts;
 mod fixtures;
 mod layouts;
+mod output;
 mod reads;
 mod rest;
 mod shapes;

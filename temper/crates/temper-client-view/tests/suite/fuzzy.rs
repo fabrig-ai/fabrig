@@ -1,8 +1,8 @@
 //! Seeded chunk and run cuts in the job output text (temper/docs/design/client/pages/task-output.md, 8).
 #![expect(clippy::disallowed_types, reason = "the test collects complete byte streams and decodes them with std")]
 use jig_client::contract as c;
+use jig_client::output::{Line, lines};
 use skein_lib::{List, Rng};
-use temper_client_view_parts::output::{Line, lines};
 
 const SEEDS: u64 = 32;
 const CUTS_PER_STREAM: u32 = 4;

@@ -785,7 +785,7 @@ pub fn a_native_adoption_refusal_names_the_alert_without_a_wait() {
 /// The switcher's button for a project `me` leaves unnamed, "Project N"
 /// (client/view-navigation.md, 1).
 fn an_unnamed_project(name: Option<&[u8]>) -> bool {
-    let Some(number) = name.and_then(|name| name.strip_prefix(b"Project ".as_slice())) else { return false };
+    let Some(number) = name.and_then(|name| name.strip_prefix(b"project-".as_slice())) else { return false };
     !number.is_empty() && number.iter().all(u8::is_ascii_digit)
 }
 #[derive(Debug, PartialEq, Eq)]
@@ -838,7 +838,7 @@ fn select_project(client: &mut NativeClient, selection: &mut ProjectSelection) -
             *selection = ProjectSelection::Offering;
         }
         ProjectStep::Make { field } => {
-            assert!(client.act(field, skein_ui::Act::Input { value: b"Project 1".as_slice().into() }));
+            assert!(client.act(field, skein_ui::Act::Input { value: b"project-1".as_slice().into() }));
             assert!(client.act(field, skein_ui::Act::Submit));
             *selection = ProjectSelection::Making;
         }
@@ -853,7 +853,7 @@ pub fn a_new_project_waits_for_its_applied_home() {
     let mut builder = view.builder();
     builder.open(skein_ui::Role::Page);
     builder.open(skein_ui::Role::Button);
-    builder.name(b"Project 1");
+    builder.name(b"project-1");
     builder.bind(skein_ui::Binding { owner: skein_ui::Owner { number: 1 }, token: Token::new(1) });
     builder.close();
     builder.close();

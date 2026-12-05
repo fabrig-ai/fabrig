@@ -2782,7 +2782,7 @@ fn walk_notes() {
             }
         }
         if opened {
-            tui.step(Told::NotOpened { address: Some(b"http://127.0.0.1:8367/projects/1".as_slice().into()) });
+            tui.step(Told::NotOpened { address: Some(b"http://127.0.0.1:8367/fabrig".as_slice().into()) });
         }
         if clear {
             tui.step(Told::Cleared);
@@ -2809,7 +2809,7 @@ fn walk_notes() {
             "{name}"
         );
         assert_eq!(
-            notes.lines.iter().any(|line| line.as_ref() == b"Open http://127.0.0.1:8367/projects/1 in your browser."),
+            notes.lines.iter().any(|line| line.as_ref() == b"Open http://127.0.0.1:8367/fabrig in your browser."),
             opened && !clear,
             "{name}"
         );

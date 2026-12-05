@@ -47,7 +47,7 @@ fn the_task_header_names_the_playground_project_by_its_record() {
     let (mut root, _, watch, _, _) = fixtures::root_at_with_playground(
         temper_client_domain::Address::Task { task: TASK },
         &fixtures::domain_limits(),
-        b"Project 1",
+        b"Project-1",
         Some((fixtures::PROJECT, true)),
     );
     let mut task = f::document();
@@ -77,7 +77,7 @@ fn the_task_header_names_the_playground_project_by_its_record() {
             }
         }
         let heading = heading.expect("task header");
-        assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Project 1").is_some());
+        assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Project-1").is_some());
         assert!(skein_lib::bytes::find(&fixtures::node_text(tree, heading), b"Playground").is_none());
     }
 }
@@ -124,6 +124,32 @@ fn a_jobs_page_titles_its_heading_and_bar() {
             assert!(named(subtree(tree, styled(tree, look::TASK_HEADING)), Role::Heading { level: 1 }, title));
             assert!(named(subtree(tree, styled(tree, look::PAGEBAR)), Role::Paragraph, title));
         }
+    }
+}
+
+#[test]
+fn a_done_jobs_page_shows_completion_without_an_empty_report() {
+    let (mut root, watch) = unread_task();
+    let mut document = f::document();
+    document.priority = None;
+    document.chip.task = TASK;
+    job_chip(&mut document.chip, CLOSE_JOB);
+    f::phase(&mut document, c::ChipPhase::Ended);
+    let ending = c::ChipEnding::Done(c::ResultValue::Report(document_text(b"")));
+    document.chip.details.details.ending = Some(ending.clone());
+    document.result = Some(c::TaskResult::Ending(Box::new(ending)));
+    end_task_read(
+        &mut root,
+        watch,
+        jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))),
+    );
+    for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        let tree = view.tree();
+        let header = subtree(tree, styled(tree, look::TASK_HEADING));
+        assert!(named(header, Role::Heading { level: 1 }, CLOSE_TITLE));
+        assert!(named(header, Role::Status, b"Completed"));
+        assert!(fixtures::find(tree, Role::Region, b"Result").is_none());
+        assert!(fixtures::find(tree, Role::Region, b"Report").is_none());
     }
 }
 

@@ -28,12 +28,12 @@ fn a_template_chat_cannot_make_work_with_kept_tools() {
         (
             work::world as fn() -> World,
             change(None),
-            b"change: task 1 would be work, which starts in a way; Project 1 offers change, goal, milestone".as_slice(),
+            b"change: task 1 would be work, which starts in a way; project-1 offers change, goal, milestone".as_slice(),
         ),
         (
             work::installed,
             Tool::Goal { work: RoleWork::default(), recipe: None, words: WORDS.into(), advisor: false, agree: true },
-            b"goal: task 1 would be work, which starts in a way; Project 1 offers talk, give, grind, deliver, gather",
+            b"goal: task 1 would be work, which starts in a way; project-1 offers talk, give, grind, deliver, gather",
         ),
     ] {
         let mut world = setup();

@@ -12,6 +12,15 @@ use skein_ui::phrases::Hole;
 pub(super) struct Window {
     pub first: usize,
     pub after: usize,
+    pub top: bool,
+    pub closed: bool,
+    pub lower: bool,
+}
+
+impl Window {
+    pub(super) const fn new(first: usize, after: usize) -> Self {
+        Self { first, after, top: true, closed: true, lower: true }
+    }
 }
 
 impl Launchpad {
@@ -26,7 +35,7 @@ impl Launchpad {
 
     pub(crate) fn seat(&mut self, held: usize, rows: usize, words: &Words) {
         let len = self.entries.as_slice().len();
-        let mut window = Window { first: 0, after: len };
+        let mut window = Window::new(0, len);
         let mut picked = None;
         if let Some((row, _)) = self.picked {
             for (index, entry) in self.entries.iter().enumerate() {
@@ -41,15 +50,14 @@ impl Launchpad {
         }
         if rows != 0 && len != 0 {
             let room = rows.saturating_sub(self.fixed_rows(words));
-            window.first = match picked {
+            let first = match picked {
                 Some(pick) => held.min(pick),
                 None => 0,
             };
-            window.after = self.fit(window.first, room, words);
+            window = self.fit(first, room, words);
             if let Some(pick) = picked {
                 while window.after <= pick {
-                    window.first = window.first.saturating_add(1);
-                    window.after = self.fit(window.first, room, words);
+                    window = self.fit(window.first.saturating_add(1), room, words);
                 }
             }
         }
@@ -70,31 +78,69 @@ impl Launchpad {
             None => 0,
         };
         let notes = self.notes.rows(width, words);
-        before.saturating_add(after).saturating_add(alert).saturating_add(notes).saturating_add(usize::from(notes != 0))
+        self.summary
+            .rows(width)
+            .saturating_add(before)
+            .saturating_add(after)
+            .saturating_add(alert)
+            .saturating_add(notes)
+            .saturating_add(usize::from(notes != 0))
     }
 
-    fn fit(&self, first: usize, rows: usize, words: &Words) -> usize {
-        let len = self.entries.as_slice().len();
-        let upper = if first != 0 {
+    fn top_rows(&self, first: usize, words: &Words) -> usize {
+        if first != 0 {
             wrapped(&above(first, words), self.inner())
         } else if self.tab == Some(Tab::Chats) {
-            // Chats always has a lower key line. Keep room for the first upper hint so entering a scroll moves one row.
-            wrapped(&above(1, words), self.inner())
+            wrapped(&words.say(Word::OpenHead, &[]), self.inner())
         } else {
             0
-        };
+        }
+    }
+
+    fn closed_heading_rows(&self, words: &Words) -> usize {
+        1_usize.saturating_add(wrapped(&words.say(Word::ClosedHead, &[]), self.inner()))
+    }
+
+    fn lower_rows(&self, after: usize, words: &Words) -> usize {
+        let lower = self.below(after, words);
+        if lower.is_empty() { 0 } else { wrapped(&lower, self.inner()) }
+    }
+
+    fn fit(&self, first: usize, rows: usize, words: &Words) -> Window {
+        let len = self.entries.as_slice().len();
+        let upper = self.top_rows(first, words);
         let most = len.min(first.saturating_add(rows.max(1)));
-        let closed_head = 1_usize.saturating_add(wrapped(&words.say(Word::ClosedHead, &[]), self.inner()));
+        let closed_head = self.closed_heading_rows(words);
         for after in (first.saturating_add(1)..=most).rev() {
-            let lower = self.below(after, words);
-            let lower = if lower.is_empty() { 0 } else { wrapped(&lower, self.inner()) };
+            let lower = self.lower_rows(after, words);
             let head = if self.closed_head(first, after) { closed_head } else { 0 };
             let used = after.saturating_sub(first).saturating_add(upper).saturating_add(lower).saturating_add(head);
             if used <= rows {
-                return after;
+                return Window::new(first, after);
             }
         }
-        first.saturating_add(1)
+        let mut window = Window::new(first, first.saturating_add(1));
+        if self.tab == Some(Tab::Chats) {
+            self.chat_edges(&mut window, rows.saturating_sub(1), words);
+        }
+        window
+    }
+
+    // A one-row window takes the row before its headings and hints.
+    fn chat_edges(&self, window: &mut Window, mut spare: usize, words: &Words) {
+        let top = self.top_rows(window.first, words);
+        window.top = top <= spare;
+        if window.top {
+            spare = spare.saturating_sub(top);
+        }
+        if self.closed_head(window.first, window.after) {
+            let closed = self.closed_heading_rows(words);
+            window.closed = closed <= spare;
+            if window.closed {
+                spare = spare.saturating_sub(closed);
+            }
+        }
+        window.lower = self.lower_rows(window.after, words) <= spare;
     }
 
     pub(super) fn closed_head(&self, first: usize, after: usize) -> bool {

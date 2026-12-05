@@ -287,7 +287,7 @@ impl Pages {
 pub(super) fn wanted(root: &dyn Root) -> List<u32> {
     let pages = root.pages();
     let mut wanted = List::with_capacity(WITH_LAUNCHPAD);
-    if !pages.watching || (pages.launchpad && super::launchpad::start_address(&pages.address)) {
+    if !pages.watching || pages.root_pending() || (pages.launchpad && super::launchpad::start_address(&pages.address)) {
         return wanted;
     }
     match pages.address {

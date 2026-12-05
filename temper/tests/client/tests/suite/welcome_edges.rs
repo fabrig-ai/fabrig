@@ -51,7 +51,11 @@ fn unknown_and_unrelated_fields_drop_from_welcome() {
     ] {
         let place = address::parse(path.as_bytes());
         assert_eq!(place, Place::Address(welcome(step)), "{path}");
-        assert_eq!(address::print(&welcome(step)).as_ref(), printed.as_bytes(), "{path}");
+        assert_eq!(
+            address::print(&welcome(step), None).expect("fixed page path").as_ref(),
+            printed.as_bytes(),
+            "{path}"
+        );
     }
 }
 

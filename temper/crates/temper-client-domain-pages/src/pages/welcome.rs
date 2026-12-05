@@ -10,6 +10,8 @@ use crate::forge::{
 use crate::pages::Root;
 use alloc::boxed::Box;
 use jig_client::{Latest, State};
+use jig_domain_contract::ops::party;
+use temper_client_protocol_wire::RESERVED_NAMES;
 #[derive(Debug)]
 pub struct Welcome {
     pub decided: bool,
@@ -219,24 +221,44 @@ pub struct First {
     pub org: Box<[u8]>,
     pub name: Box<[u8]>,
 }
-/// The offered name (temper/docs/design/client/pages/README.md).
+/// The offered name (temper/docs/design/client/pages/welcome.md, 1).
+#[expect(clippy::disallowed_methods, reason = "the byte cut must be checked as text before jig judges its shape")]
 #[must_use]
 pub fn offered(first: Option<&First>, copies: Option<&forge::making::Copies>) -> Box<[u8]> {
+    let copy;
     let name = match first {
-        Some(first) => first.name.clone(),
+        Some(first) => first.name.as_ref(),
         None => {
             let Some(copies) = copies else { return OFFERED_NAME.into() };
             let Some(address) = copies.addresses.first() else { return OFFERED_NAME.into() };
             let Some((_, name)) = forge::making::target(address) else { return OFFERED_NAME.into() };
-            name
+            copy = name;
+            copy.as_ref()
         }
     };
-    if name.is_empty() || name.len() > usize::try_from(NAME_BYTES).expect("name bound fits") {
-        return OFFERED_NAME.into();
+    let trimmed = trim_name_ends(name);
+    let cut = trimmed.get(..party::NAME_BYTES).unwrap_or(trimmed);
+    let name = trim_name_ends(cut);
+    if let Ok(text) = core::str::from_utf8(name)
+        && party::name_rule(text, RESERVED_NAMES).is_none()
+    {
+        return name.into();
     }
-    let mut name = name;
-    if let Some(byte) = name.first_mut() {
-        byte.make_ascii_uppercase();
+    OFFERED_NAME.into()
+}
+
+fn trim_name_ends(mut name: &[u8]) -> &[u8] {
+    for byte in name {
+        if byte.is_ascii_alphanumeric() {
+            break;
+        }
+        name = name.split_first().expect("the iterated byte remains").1;
+    }
+    for byte in name.iter().rev() {
+        if byte.is_ascii_alphanumeric() {
+            break;
+        }
+        name = name.split_last().expect("the iterated byte remains").1;
     }
     name
 }
@@ -288,9 +310,7 @@ pub enum AdoptionEnded {
     Unknown,
 }
 /// The first project's name until the person writes another (3.5).
-pub const OFFERED_NAME: &[u8] = b"My project";
-/// jig's project name bound (jig-domain-people's `NAME_BYTES`).
-pub(crate) const NAME_BYTES: u32 = 64;
+pub const OFFERED_NAME: &[u8] = b"my-project";
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ended {
     Refused(jig_client::contract::Refusal),

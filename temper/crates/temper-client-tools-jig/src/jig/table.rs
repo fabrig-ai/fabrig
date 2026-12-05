@@ -104,6 +104,7 @@ pub enum Kind {
         empty: bool,
     },
     Turn,
+    Process,
     Cursor,
     Group,
     Order,
@@ -150,6 +151,7 @@ pub fn bound(argument: &Argument, limits: &Limits) -> Bound {
         | Kind::Condition
         | Kind::Project { .. }
         | Kind::Turn
+        | Kind::Process
         | Kind::Cursor
         | Kind::Group
         | Kind::Order
@@ -205,6 +207,7 @@ pub fn required(argument: &Argument) -> bool {
 
 /// The published vocabulary of argument placeholders.
 pub const PLACEHOLDERS: &[&[u8]] = &[
+    b"A.P",
     b"HOLD",
     b"FINDING",
     b"ESCALATION",

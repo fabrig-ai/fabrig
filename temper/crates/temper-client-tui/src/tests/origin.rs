@@ -112,10 +112,13 @@ fn origin_phrases_fit_the_longest_name_and_page() {
     let origin = Origin::Https { name: long_name(), port: 65535 };
     let printed = origin.print();
     let tab = crate::approval_address(&origin, Some(super::approval::code()));
-    let path = temper_client_domain::address::print(&temper_client_domain::Address::Team {
-        project: u32::MAX,
-        role: Some(u64::MAX),
-    });
+    let mut me = super::fixtures::me(&[b"abcdefghijklmnopqrstuvwxyz123456"]);
+    me.projects.get_mut(0).unwrap().project = u32::MAX;
+    let path = temper_client_domain::address::print(
+        &temper_client_domain::Address::Team { project: u32::MAX, role: Some(u64::MAX) },
+        Some(&me),
+    )
+    .expect("the listed name fits the project path");
     let page = crate::origin::page(&origin, &path);
     let words = super::fixtures::words();
     assert_eq!(

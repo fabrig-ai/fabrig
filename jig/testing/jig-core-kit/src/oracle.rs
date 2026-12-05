@@ -50,6 +50,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             kinds: core.kinds.clone(),
             defaults: core.defaults.clone(),
             connectors: core.connectors.clone(),
+            reserved: &[],
             seed_projects: core
                 .seed_projects
                 .iter()

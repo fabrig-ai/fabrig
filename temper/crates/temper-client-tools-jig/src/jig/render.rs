@@ -6,6 +6,7 @@ pub mod holds;
 pub mod lists;
 mod notes;
 pub mod outcome;
+pub(crate) mod output;
 pub mod pending;
 pub(crate) mod roles;
 mod runs;
@@ -675,7 +676,7 @@ fn check_selected(call: &crate::jig::call::Call, local: u32, value: &ReadValue) 
         | (1, _, ReadValue::Inbox(_))
         | (crate::jig::rows::PROPOSAL_AT, 1, ReadValue::Proposal(_))
         | (crate::jig::rows::PROJECT_SHOW_AT | crate::jig::rows::PROJECT_FUND_AT, 1, ReadValue::Project(_))
-        | (3, 1, ReadValue::Task(_))
+        | (3 | crate::jig::rows::TASK_OUTPUT_AT, 1, ReadValue::Task(_))
         | (3, 2, ReadValue::Activity(_))
         | (4 | 5, 1, ReadValue::Activity(_))
         | (6, 1, ReadValue::Turn(_))
@@ -691,7 +692,7 @@ fn check_selected(call: &crate::jig::call::Call, local: u32, value: &ReadValue) 
         {
             Ok(())
         }
-        (3, 1, ReadValue::Ended(value)) if ended_task(value).is_some() => Ok(()),
+        (3 | crate::jig::rows::TASK_OUTPUT_AT, 1, ReadValue::Ended(value)) if ended_task(value).is_some() => Ok(()),
         (crate::jig::rows::PROPOSAL_AT, 1, ReadValue::Ended(value))
             if ended_proposal(value).is_some() && proposal_matches_call(value, call) =>
         {
@@ -796,6 +797,7 @@ fn plain_task(reading: &crate::jig::runner::reads::Reading) -> bool {
 
 fn single_task(reading: &crate::jig::runner::reads::Reading) -> bool {
     reading.called.call.tool == crate::jig::rows::TASK_AT
+        && reading.output.is_none()
         && reading.person.is_none()
         && reading.pages.len() == 1
         && reading.documents.is_empty()

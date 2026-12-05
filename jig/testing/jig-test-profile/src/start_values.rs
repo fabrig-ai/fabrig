@@ -140,9 +140,10 @@ pub fn core_config(seed: u64, projects: u32) -> jig_domain_core::Config {
                 }]),
             },
         },
+        reserved: &[],
         seed_projects: Box::new([jig_domain_core::SeedProject {
             number: 1,
-            name: "Project 1".into(),
+            name: "project-1".into(),
             policy: jig_domain_core::ConfiguredPolicy {
                 name: None,
                 policy,

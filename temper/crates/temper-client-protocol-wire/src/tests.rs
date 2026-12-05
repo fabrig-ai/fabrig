@@ -17,6 +17,34 @@ use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 
 #[test]
+fn temper_reserves_its_address_segments_in_order() {
+    assert_eq!(
+        crate::RESERVED_NAMES,
+        [
+            "needs",
+            "home",
+            "chats",
+            "tasks",
+            "accounts",
+            "forges",
+            "deployment",
+            "welcome",
+            "terminal",
+            "told",
+            "remembered",
+            "oauth",
+            "public",
+            "jig",
+            "bundle",
+            "robots.txt",
+            "sw.js",
+            "manifest.webmanifest",
+            "sign-in",
+        ]
+    );
+}
+
+#[test]
 fn goal_provenance_reads_the_first_line_of_each_kind() {
     type Case<'a> = (&'a [u8], Option<&'a [u8]>, Option<u64>);
     let rows: &[Case<'_>] = &[

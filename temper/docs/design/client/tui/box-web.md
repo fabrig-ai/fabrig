@@ -77,9 +77,10 @@ and `/web`'s note, with no opener):
     printed link*);
   - *spent, or none printed yet:* the duty `open` carries the web's
     Home, as `/open` opens it with no row selected: `http://HOST:PORT`
-    and `address::print`'s `/projects/P`, P the screen's project, the
-    launchpad's or the chat's or talk's; on the welcome, with no project,
-    the web's root, `/`. A browser has signed in by the link, so the
+    and `address::print`'s `/P`, P the name `me` holds for the screen's
+    project, the launchpad's or the chat's or talk's
+    (`../web/addresses.md`, 1); on the welcome, with no project, or a
+    project `me` doesn't list, the web's root, `/`. A browser has signed in by the link, so the
     page opens signed in.
 - **The opener's end,** `Opened { opened }` (`host.md`, 1): a link or
   a Home opened draws nothing more, as `/open` draws nothing for a page

@@ -320,9 +320,9 @@ mod tests {
         else {
             unreachable!("missing {name} link: {}", text(view.tree().nodes()))
         };
-        let destination = domain::address::print(&domain::Address::Task { task });
+        let destination = domain::address::print(&domain::Address::Task { task }, None).expect("fixed page path");
         assert_eq!(
-            temper_client_view::href(view, node).as_deref(),
+            temper_client_view::href(view, node, None).as_deref(),
             Some(destination.as_ref()),
             "{name} opens its task page"
         );
@@ -594,9 +594,9 @@ mod tests {
         else {
             unreachable!("missing row link {name}: {}", text(view.tree().nodes()))
         };
-        let destination = domain::address::print(&domain::Address::Task { task });
+        let destination = domain::address::print(&domain::Address::Task { task }, None).expect("fixed page path");
         assert_eq!(
-            temper_client_view::href(view, node).as_deref(),
+            temper_client_view::href(view, node, None).as_deref(),
             Some(destination.as_ref()),
             "ended row opens its own task"
         );
@@ -678,7 +678,7 @@ mod tests {
             unreachable!("maximum address has a forge link")
         };
         assert_eq!(
-            temper_client_view::href(&mut view, node).as_deref(),
+            temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
             Some(address.as_slice()),
             "whole maximum address"
         );

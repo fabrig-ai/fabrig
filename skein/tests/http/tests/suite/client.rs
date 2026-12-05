@@ -13,24 +13,10 @@ use skein_lib::stream::Fault;
 
 const LIMITS: Limits = Limits { request: 1024, head: 2048, headers: 32, read: 64, send: 32 };
 
-/// `count` calls and the server's responses to them, from `seed`.
-fn scenario(seed: u64, count: usize) -> (Vec<Exchange>, Vec<u8>) {
-    let mut rng = Rng::new(seed);
-    let mut exchanges = Vec::new();
-    let mut server = Vec::new();
-    for index in 0..count {
-        let (call, upload) = generate::call(&mut rng);
-        let body = generate::body(&mut rng);
-        server.extend(generate::response(&mut rng, call.method, &body, index + 1 == count));
-        exchanges.push(Exchange { call, upload });
-    }
-    (exchanges, server)
-}
-
 #[test]
 fn exchanges_cut_and_delivered_at_random_decode_whole() {
     for seed in 0..40 {
-        let (exchanges, server) = scenario(seed, 3);
+        let (exchanges, server) = client_world::scenario(&mut Rng::new(seed), 3);
         let mut rng = Rng::new(seed);
         let settings = Settings::calm(&mut rng, LIMITS);
         let run = client_world::check(&exchanges, &server, &settings, seed);
@@ -43,7 +29,7 @@ fn exchanges_cut_and_delivered_at_random_decode_whole() {
 fn neighbours_that_end_early_fail_or_close_at_any_moment_leave_a_consistent_run() {
     let mut mutations = generate::MutationBatch::default();
     for seed in 0..60 {
-        let (exchanges, server) = scenario(seed, 2);
+        let (exchanges, server) = client_world::scenario(&mut Rng::new(seed), 2);
         let mut rng = Rng::new(seed);
         let server = if rng.chance(400) { generate::mutate(&mut rng, &server) } else { server.into() };
         let limits = client_world::limits(&mut rng);
@@ -57,7 +43,7 @@ fn neighbours_that_end_early_fail_or_close_at_any_moment_leave_a_consistent_run(
 fn a_connection_carries_one_exchange_after_another() {
     let mut reused = 0;
     for seed in 0..20 {
-        let (exchanges, server) = scenario(1000 + seed, 4);
+        let (exchanges, server) = client_world::scenario(&mut Rng::new(1000 + seed), 4);
         let mut rng = Rng::new(seed);
         let settings = Settings::calm(&mut rng, LIMITS);
         let run = client_world::check(&exchanges, &server, &settings, seed);
@@ -133,7 +119,7 @@ fn a_server_that_answers_only_once_it_has_the_whole_request_is_answered() {
 
 #[test]
 fn the_stream_ending_after_any_byte_fails_or_ends_the_exchange_as_the_reference_reads_it() {
-    let (exchanges, server) = scenario(77, 2);
+    let (exchanges, server) = client_world::scenario(&mut Rng::new(77), 2);
     for cut in 0..=server.len() {
         let mut rng = Rng::new(cut as u64);
         let settings = Settings { cut: Some(cut), ..Settings::calm(&mut rng, LIMITS) };
@@ -143,7 +129,7 @@ fn the_stream_ending_after_any_byte_fails_or_ends_the_exchange_as_the_reference_
 
 #[test]
 fn the_stream_failing_at_any_moment_fails_the_exchange_in_progress() {
-    let (exchanges, server) = scenario(5, 2);
+    let (exchanges, server) = client_world::scenario(&mut Rng::new(5), 2);
     let mut failed = 0;
     for at in 0..300 {
         let mut rng = Rng::new(at);
@@ -161,7 +147,7 @@ fn the_stream_failing_at_any_moment_fails_the_exchange_in_progress() {
 fn the_side_above_closes_in_every_state() {
     let mut seen = BTreeSet::new();
     for at in 0..400 {
-        let (exchanges, server) = scenario(at % 7, 2);
+        let (exchanges, server) = client_world::scenario(&mut Rng::new(at % 7), 2);
         let mut rng = Rng::new(at);
         let settings = Settings { close: Some(at % 120), ..Settings::calm(&mut rng, LIMITS) };
         let run = client_world::check(&exchanges, &server, &settings, at);
@@ -179,7 +165,7 @@ fn the_side_above_closes_in_every_state() {
 fn a_seed_replays_to_the_same_run() {
     let mut mutations = generate::MutationBatch::default();
     for seed in 0..20 {
-        let (exchanges, server) = scenario(seed, 2);
+        let (exchanges, server) = client_world::scenario(&mut Rng::new(seed), 2);
         let mut rng = Rng::new(seed);
         let server = generate::mutate(&mut rng, &server);
         let limits = client_world::limits(&mut rng);

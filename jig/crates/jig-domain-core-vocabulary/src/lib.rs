@@ -155,6 +155,8 @@ pub struct Config {
     pub kinds: Box<[settings::Kind]>,
     /// Deployment and run settings retained by the core.
     pub settings: Settings,
+    /// Project names the application reserves (domain/model.md, 6.1).
+    pub reserved: &'static [&'static str],
     /// Projects used only by the first start (protocol/configuration-engine.md, 1).
     pub seed_projects: Box<[SeedProject]>,
     /// Numbered connectors the application routes for task lifecycle handoffs.

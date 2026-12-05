@@ -1,6 +1,7 @@
 //! temper's addresses and the pages' filters (client/pages/README.md), and their paths (client/web/addresses.md, 1).
 use alloc::boxed::Box;
-use jig_client::contract::WaitKind;
+use jig_client::contract::{Me, WaitKind};
+use jig_domain_contract::ops::party::{NAME_BYTES, name_rule};
 use skein_lib::{Decimal, Writer, bytes::concat};
 
 mod tasks;
@@ -42,6 +43,93 @@ pub enum Address {
     Told,
     Limits,
 }
+impl Address {
+    /// A page scoped to a project, not a deployment page that merely filters by project.
+    #[must_use]
+    pub const fn project(&self) -> Option<u32> {
+        match self {
+            Self::Home { project }
+            | Self::Work { project, .. }
+            | Self::Tasks { project, .. }
+            | Self::Goals { project, .. }
+            | Self::Waits { project, .. }
+            | Self::Team { project, .. }
+            | Self::Talk { project, .. }
+            | Self::Changes { project }
+            | Self::Settings { project }
+            | Self::Repositories { project }
+            | Self::Models { project }
+            | Self::Builders { project }
+            | Self::Role { project, .. }
+            | Self::Rule { project, .. }
+            | Self::Ask { project }
+            | Self::Tell { project }
+            | Self::Adopt { project } => Some(*project),
+            Self::Inbox { .. }
+            | Self::Chats { .. }
+            | Self::NewChat
+            | Self::Accounts
+            | Self::Forges
+            | Self::ConnectForge { .. }
+            | Self::ConnectModel { .. }
+            | Self::Welcome { .. }
+            | Self::Chat { .. }
+            | Self::Task { .. }
+            | Self::AllHome
+            | Self::Members
+            | Self::Remembered
+            | Self::Told
+            | Self::Limits => None,
+        }
+    }
+}
+
+/// The parsed tail of a named project path, before its project number is known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectPage {
+    Home,
+    Work,
+    Tasks { task: Option<u64>, view: TasksView, raw: bool },
+    Goals { filter: GoalsFilter },
+    Waits { filter: WaitsFilter },
+    Team { role: Option<u64> },
+    Talk { task: u64 },
+    Changes,
+    Settings,
+    Repositories,
+    Models,
+    Builders,
+    Role { charter: u32 },
+    Rule { kind: u32, number: u32 },
+    Ask,
+    Tell,
+    Adopt,
+}
+impl ProjectPage {
+    #[must_use]
+    pub fn at(self, project: u32) -> Address {
+        match self {
+            Self::Home => Address::Home { project },
+            Self::Work => Address::Work { project, filter: WorkFilter::All },
+            Self::Tasks { task, view, raw } => Address::Tasks { project, task, view, raw },
+            Self::Goals { filter } => Address::Goals { project, filter },
+            Self::Waits { filter } => Address::Waits { project, filter },
+            Self::Team { role } => Address::Team { project, role },
+            Self::Talk { task } => Address::Talk { project, task },
+            Self::Changes => Address::Changes { project },
+            Self::Settings => Address::Settings { project },
+            Self::Repositories => Address::Repositories { project },
+            Self::Models => Address::Models { project },
+            Self::Builders => Address::Builders { project },
+            Self::Role { charter } => Address::Role { project, charter },
+            Self::Rule { kind, number } => Address::Rule { project, kind, number },
+            Self::Ask => Address::Ask { project },
+            Self::Tell => Address::Tell { project },
+            Self::Adopt => Address::Adopt { project },
+        }
+    }
+}
+
 /// The welcome's query names its step (client/web/addresses.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -131,6 +219,10 @@ pub enum Place {
     /// The root whose query sets no inbox filter field; Home by the person's projects (client/web/addresses.md, 1).
     Root,
     Address(Address),
+    Named {
+        name: Box<[u8]>,
+        page: ProjectPage,
+    },
     /// The approval page (client/pages/README.md, The approval page): a code, or none to type one.
     Approve {
         code: Option<jig_client::ApprovalCode>,
@@ -145,134 +237,116 @@ pub enum Place {
     Public(Public),
 }
 
-/// The page's path (client/web/addresses.md, 1): `/needs`, `/chats`, `/chats/new`, `/chats/<task>`, `/tasks/<task>`,
-/// `/projects/<project>/team`, `/projects/<project>/work`, `/projects/<project>/tasks`, `/deployment/members`, `/deployment/limits`, `/projects/<project>/goals`, `/projects/<project>`, `/projects/<project>/settings`, `/projects/<project>/settings/repositories`, `/projects/<project>/settings/models`, `/projects/<project>/settings/builders`, `/projects/<project>/settings/roles/<charter>`, `/projects/<project>/settings/rules/<kind>/<number>`, `/projects/<project>/ask`, `/projects/<project>/adopt`, `/accounts`. The pages add their set filter fields as a query.
+/// The page's path (client/web/addresses.md, 1). A project page has no path without its name in `me`.
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "one closed address match prints each path and its query")]
-pub fn print(address: &Address) -> Box<[u8]> {
-    let (name, number, tail) = match address {
-        Address::Inbox { filter } => return print_filter(*filter),
-        Address::AllHome => (b"home".as_slice(), None, b"".as_slice()),
-        Address::Welcome { step } => {
-            return match step {
-                Step::Welcome => b"/welcome".as_slice().into(),
-                Step::WelcomeAsked => b"/welcome?at=welcome".as_slice().into(),
-                Step::Forge { forge } => print_choice(b"/welcome?at=forge", *forge, b"&forge="),
-                Step::Model { way } => print_way(b"/welcome?at=model", *way, b"&"),
-                Step::Ready => b"/welcome?at=ready".as_slice().into(),
-            };
-        }
-        Address::ConnectForge { forge } => return print_choice(b"/forges/connect", *forge, b"?forge="),
-        Address::Forges => (b"forges".as_slice(), None, b"".as_slice()),
-        Address::ConnectModel { way } => return print_way(b"/accounts/connect", *way, b"?"),
-        Address::Accounts => (b"accounts".as_slice(), None, b"".as_slice()),
-        Address::Told => (b"told".as_slice(), None, b"".as_slice()),
-        Address::Remembered => (b"remembered".as_slice(), None, b"".as_slice()),
-        Address::Members => (b"deployment/members".as_slice(), None, b"".as_slice()),
-        Address::Limits => (b"deployment/limits".as_slice(), None, b"".as_slice()),
-        Address::Chats { filter } => {
-            return match filter {
-                ChatsFilter::All => b"/chats".as_slice().into(),
-                ChatsFilter::Live => b"/chats?state=live".as_slice().into(),
-                ChatsFilter::Closed => b"/chats?state=closed".as_slice().into(),
-            };
-        }
-        Address::NewChat => (b"chats/new".as_slice(), None, b"".as_slice()),
-        Address::Talk { project, task } => {
-            return concat(&[
-                b"/projects/",
-                Decimal::of(u64::from(*project)).as_bytes(),
-                b"/talk/",
-                Decimal::of(*task).as_bytes(),
-            ]);
-        }
-        Address::Chat { task } => (b"chats".as_slice(), Some(*task), b"".as_slice()),
-        Address::Task { task } => (b"tasks".as_slice(), Some(*task), b"".as_slice()),
-        Address::Home { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"".as_slice()),
-        Address::Work { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"work".as_slice()),
-        Address::Tasks { project, task, view, raw } => return tasks::print(*project, *task, view, *raw),
-        Address::Goals { project, .. } => (b"projects".as_slice(), Some(u64::from(*project)), b"goals".as_slice()),
-        Address::Team { project, role: Some(role) } => {
-            return concat(&[
-                b"/projects/",
-                Decimal::of(u64::from(*project)).as_bytes(),
-                b"/team?role=",
-                Decimal::of(*role).as_bytes(),
-            ]);
-        }
-        Address::Team { project, role: None } => {
-            (b"projects".as_slice(), Some(u64::from(*project)), b"team".as_slice())
-        }
-        Address::Waits { project, filter } => return print_waits(*project, *filter),
-        Address::Changes { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"changes".as_slice()),
-        Address::Settings { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"settings".as_slice()),
-        Address::Models { project } => {
-            (b"projects".as_slice(), Some(u64::from(*project)), b"settings/models".as_slice())
-        }
-        Address::Builders { project } => {
-            (b"projects".as_slice(), Some(u64::from(*project)), b"settings/builders".as_slice())
-        }
-        Address::Role { project, charter } => {
-            return concat(&[
-                b"/projects/",
-                Decimal::of(u64::from(*project)).as_bytes(),
-                b"/settings/roles/",
-                Decimal::of(u64::from(*charter)).as_bytes(),
-            ]);
-        }
-        Address::Rule { project, kind, number } => {
-            return concat(&[
-                b"/projects/",
-                Decimal::of(u64::from(*project)).as_bytes(),
-                b"/settings/rules/",
-                Decimal::of(u64::from(*kind)).as_bytes(),
-                b"/",
-                Decimal::of(u64::from(*number)).as_bytes(),
-            ]);
-        }
-        Address::Repositories { project } => {
-            (b"projects".as_slice(), Some(u64::from(*project)), b"settings/repositories".as_slice())
-        }
-        Address::Ask { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"ask".as_slice()),
-        Address::Tell { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"tell".as_slice()),
-        Address::Adopt { project } => (b"projects".as_slice(), Some(u64::from(*project)), b"adopt".as_slice()),
+pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
+    let name = match address.project() {
+        Some(project) => project_name(me?, project)?,
+        None => b"",
     };
-    let digits = Decimal::of(number.unwrap_or(0));
-    let number = if number.is_some() { digits.as_bytes() } else { b"" };
-    let parts = [name, number, tail];
-    let mut size = 0_usize;
-    for part in parts {
-        if !part.is_empty() {
-            size = size.checked_add(part.len()).expect("path fits usize");
-            size = size.checked_add(1).expect("path fits usize");
+    Some(match address {
+        Address::Inbox { filter } => print_filter(*filter),
+        Address::AllHome => b"/home".as_slice().into(),
+        Address::Welcome { step } => match step {
+            Step::Welcome => b"/welcome".as_slice().into(),
+            Step::WelcomeAsked => b"/welcome?at=welcome".as_slice().into(),
+            Step::Forge { forge } => print_choice(b"/welcome?at=forge", *forge, b"&forge="),
+            Step::Model { way } => print_way(b"/welcome?at=model", *way, b"&"),
+            Step::Ready => b"/welcome?at=ready".as_slice().into(),
+        },
+        Address::ConnectForge { forge } => print_choice(b"/forges/connect", *forge, b"?forge="),
+        Address::Forges => b"/forges".as_slice().into(),
+        Address::ConnectModel { way } => print_way(b"/accounts/connect", *way, b"?"),
+        Address::Accounts => b"/accounts".as_slice().into(),
+        Address::Told => b"/told".as_slice().into(),
+        Address::Remembered => b"/remembered".as_slice().into(),
+        Address::Members => b"/deployment/members".as_slice().into(),
+        Address::Limits => b"/deployment/limits".as_slice().into(),
+        Address::Chats { filter } => match filter {
+            ChatsFilter::All => b"/chats".as_slice().into(),
+            ChatsFilter::Live => b"/chats?state=live".as_slice().into(),
+            ChatsFilter::Closed => b"/chats?state=closed".as_slice().into(),
+        },
+        Address::NewChat => b"/chats/new".as_slice().into(),
+        Address::Chat { task } => concat(&[b"/chats/", Decimal::of(*task).as_bytes()]),
+        Address::Task { task } => concat(&[b"/tasks/", Decimal::of(*task).as_bytes()]),
+        Address::Talk { task, .. } => concat(&[b"/", name, b"/talk/", Decimal::of(*task).as_bytes()]),
+        Address::Home { .. } => concat(&[b"/", name]),
+        Address::Work { .. } => concat(&[b"/", name, b"/work"]),
+        Address::Tasks { task, view, raw, .. } => tasks::print(name, *task, view, *raw),
+        Address::Goals { filter, .. } => {
+            let query = match filter {
+                GoalsFilter::All => b"".as_slice(),
+                GoalsFilter::Needs => b"?state=needs".as_slice(),
+                GoalsFilter::Live => b"?state=live".as_slice(),
+                GoalsFilter::Ended => b"?state=ended".as_slice(),
+            };
+            concat(&[b"/", name, b"/goals", query])
+        }
+        Address::Team { role: Some(role), .. } => concat(&[b"/", name, b"/team?role=", Decimal::of(*role).as_bytes()]),
+        Address::Team { role: None, .. } => concat(&[b"/", name, b"/team"]),
+        Address::Waits { filter, .. } => print_waits(name, *filter),
+        Address::Changes { .. } => concat(&[b"/", name, b"/changes"]),
+        Address::Settings { .. } => concat(&[b"/", name, b"/settings"]),
+        Address::Models { .. } => concat(&[b"/", name, b"/settings/models"]),
+        Address::Builders { .. } => concat(&[b"/", name, b"/settings/builders"]),
+        Address::Role { charter, .. } => {
+            concat(&[b"/", name, b"/settings/roles/", Decimal::of(u64::from(*charter)).as_bytes()])
+        }
+        Address::Rule { kind, number, .. } => concat(&[
+            b"/",
+            name,
+            b"/settings/rules/",
+            Decimal::of(u64::from(*kind)).as_bytes(),
+            b"/",
+            Decimal::of(u64::from(*number)).as_bytes(),
+        ]),
+        Address::Repositories { .. } => concat(&[b"/", name, b"/settings/repositories"]),
+        Address::Ask { .. } => concat(&[b"/", name, b"/ask"]),
+        Address::Tell { .. } => concat(&[b"/", name, b"/tell"]),
+        Address::Adopt { .. } => concat(&[b"/", name, b"/adopt"]),
+    })
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the path codec validates a bounded untrusted name before applying jig’s rule"
+)]
+fn name_in_shape(name: &[u8]) -> bool {
+    if name.len() > NAME_BYTES {
+        return false;
+    }
+    match core::str::from_utf8(name) {
+        Ok(name) => name_rule(name, &[]).is_none(),
+        Err(_) => false,
+    }
+}
+
+/// The whole project name to print for this number, if `me` lists it.
+#[must_use]
+pub fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
+    for row in &me.projects {
+        if row.project == project && !row.name.cut && name_in_shape(row.name.bytes()) {
+            return Some(row.name.bytes());
         }
     }
-    let query = if let Address::Goals { filter, .. } = address {
-        match filter {
-            GoalsFilter::All => b"".as_slice(),
-            GoalsFilter::Needs => b"?state=needs".as_slice(),
-            GoalsFilter::Live => b"?state=live".as_slice(),
-            GoalsFilter::Ended => b"?state=ended".as_slice(),
-        }
-    } else {
-        b"".as_slice()
-    };
-    size = size.checked_add(query.len()).expect("query fits usize");
-    let mut path = Writer::new(size);
-    for part in parts {
-        if !part.is_empty() {
-            path.put(b"/").expect("separator fits");
-            path.put(part).expect("part fits");
+    None
+}
+
+/// Look up a parsed name as jig compares names (jig/docs/design/domain/model.md, 6.1).
+#[must_use]
+pub fn project_named(me: &Me, name: &[u8]) -> Option<u32> {
+    for row in &me.projects {
+        if !row.name.cut && row.name.bytes().eq_ignore_ascii_case(name) {
+            return Some(row.project);
         }
     }
-    path.put(query).expect("query fits");
-    path.finish()
+    None
 }
 
 /// The page a path names, reading the page's query and ignoring other queries and one trailing slash.
 /// Unreadable query fields are dropped; any other path is `Place::Missing`.
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "one codec reads each page alongside its project paths")]
 pub fn parse(path: &[u8]) -> Place {
     if path == b"/public" || path.starts_with(b"/public/") || path.starts_with(b"/public?") {
         return Place::Public(parse_public(path).unwrap_or(Public::Projects));
@@ -328,98 +402,56 @@ pub fn parse(path: &[u8]) -> Place {
             };
             Address::Task { task }
         }
-        (b"projects", _, b"") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Home { project }
-        }
-        (b"projects", _, b"work") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Work { project, filter: WorkFilter::All }
-        }
-        (b"projects", _, b"tasks") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            tasks::parse(project, number_field(fields, b"task="), fields)
-        }
-        (b"projects", _, tail) if tail.starts_with(b"tasks/") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            let Some(task) = decimal(tail.strip_prefix(b"tasks/").expect("tasks prefix")) else {
-                return Place::Missing;
+        (
+            b"needs" | b"terminal" | b"forges" | b"accounts" | b"home" | b"deployment" | b"told" | b"remembered"
+            | b"welcome" | b"chats" | b"tasks" | b"oauth",
+            _,
+            _,
+        ) => return Place::Missing,
+        _ => {
+            return if name_in_shape(name)
+                && let Some(page) = parse_project(rest, fields)
+            {
+                Place::Named { name: name.into(), page }
+            } else {
+                Place::Missing
             };
-            tasks::parse(project, Some(task), fields)
         }
-        (b"projects", _, b"goals") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Goals { project, filter: parse_goals(fields) }
-        }
-        (b"projects", _, tail) if tail.starts_with(b"talk/") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            let Some(task) = decimal(tail.strip_prefix(b"talk/").expect("talk prefix")) else {
-                return Place::Missing;
-            };
-            Address::Talk { project, task }
-        }
-        (b"projects", _, b"team") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Team { project, role: number_field(fields, b"role=") }
-        }
-        (b"projects", _, b"waits") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Waits { project, filter: parse_waits(fields) }
-        }
-        (b"projects", _, b"changes") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Changes { project }
-        }
-        (b"projects", _, b"settings") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Settings { project }
-        }
-        (b"projects", _, b"settings/models") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Models { project }
-        }
-        (b"projects", _, b"settings/builders") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Builders { project }
-        }
-        (b"projects", _, tail) if tail.starts_with(b"settings/roles/") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            let Some(charter) = natural(tail.strip_prefix(b"settings/roles/").expect("role prefix")) else {
-                return Place::Missing;
-            };
-            Address::Role { project, charter }
-        }
-        (b"projects", _, tail) if tail.starts_with(b"settings/rules/") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            let (kind, number) = segment(tail.strip_prefix(b"settings/rules/").expect("rule prefix"));
-            let Some(kind) = project_decimal(kind) else { return Place::Missing };
-            if kind != 1 && kind != 2 {
-                return Place::Missing;
-            }
-            let Some(number) = natural(number) else { return Place::Missing };
-            Address::Rule { project, kind, number }
-        }
-        (b"projects", _, b"settings/repositories") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Repositories { project }
-        }
-        (b"projects", _, b"ask") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Ask { project }
-        }
-        (b"projects", _, b"tell") => {
-            let Some(project) = project_decimal(number) else { return Place::Missing };
-            Address::Tell { project }
-        }
-        (b"projects", _, b"adopt") => {
-            let Some(project) = project_decimal(number) else {
-                return Place::Missing;
-            };
-            Address::Adopt { project }
-        }
-        _ => return Place::Missing,
     };
     Place::Address(address)
+}
+
+fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
+    Some(match tail {
+        b"" => ProjectPage::Home,
+        b"work" => ProjectPage::Work,
+        b"tasks" => tasks::parse(number_field(fields, b"task="), fields),
+        tail if tail.starts_with(b"tasks/") => tasks::parse(Some(decimal(tail.strip_prefix(b"tasks/")?)?), fields),
+        b"goals" => ProjectPage::Goals { filter: parse_goals(fields) },
+        tail if tail.starts_with(b"talk/") => ProjectPage::Talk { task: decimal(tail.strip_prefix(b"talk/")?)? },
+        b"team" => ProjectPage::Team { role: number_field(fields, b"role=") },
+        b"waits" => ProjectPage::Waits { filter: parse_waits(fields) },
+        b"changes" => ProjectPage::Changes,
+        b"settings" => ProjectPage::Settings,
+        b"settings/models" => ProjectPage::Models,
+        b"settings/builders" => ProjectPage::Builders,
+        tail if tail.starts_with(b"settings/roles/") => {
+            ProjectPage::Role { charter: natural(tail.strip_prefix(b"settings/roles/")?)? }
+        }
+        tail if tail.starts_with(b"settings/rules/") => {
+            let (kind, number) = segment(tail.strip_prefix(b"settings/rules/")?);
+            let kind = natural(kind)?;
+            if kind != 1 && kind != 2 {
+                return None;
+            }
+            ProjectPage::Rule { kind, number: natural(number)? }
+        }
+        b"settings/repositories" => ProjectPage::Repositories,
+        b"ask" => ProjectPage::Ask,
+        b"tell" => ProjectPage::Tell,
+        b"adopt" => ProjectPage::Adopt,
+        _ => return None,
+    })
 }
 
 fn parse_chats(query: &[u8]) -> ChatsFilter {
@@ -458,7 +490,7 @@ const WAIT_KINDS: [(WaitKind, &[u8]); 12] = [
     (WaitKind::SignOff, b"sign-off"),
 ];
 
-fn print_waits(project: u32, filter: WaitsFilter) -> Box<[u8]> {
+fn print_waits(name: &[u8], filter: WaitsFilter) -> Box<[u8]> {
     let mut kind = b"".as_slice();
     for (value, name) in WAIT_KINDS {
         if filter.kind == Some(value) {
@@ -468,8 +500,8 @@ fn print_waits(project: u32, filter: WaitsFilter) -> Box<[u8]> {
     }
     let due = Decimal::of(u64::from(filter.due.unwrap_or(0)));
     concat(&[
-        b"/projects/",
-        Decimal::of(u64::from(project)).as_bytes(),
+        b"/",
+        name,
         b"/waits",
         if kind.is_empty() { b"" } else { b"?kind=" },
         kind,

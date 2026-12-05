@@ -178,7 +178,7 @@ fn another_public_projects_task_is_unknown_under_this_projects_identifier() {
     limits.engine.people.initial_owners = 2;
     limits.public_watermark = 4;
     let first = config.core.seed_projects.into_vec().pop().expect("seed project");
-    let second = core::SeedProject { number: 2, name: "Another public project".into(), policy: first.policy.clone() };
+    let second = core::SeedProject { number: 2, name: "Another-public-project".into(), policy: first.policy.clone() };
     config.core.seed_projects = Box::new([first, second]);
     let mut owner = config.core.owners[0].clone();
     owner.project = 2;

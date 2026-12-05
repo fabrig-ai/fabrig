@@ -1,6 +1,7 @@
 mod census;
 mod lists;
 mod notes;
+mod output;
 mod reads;
 mod turn;
 mod workers;

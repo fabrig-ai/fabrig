@@ -1,4 +1,4 @@
-//! Following a live job's output in Chromium (temper/docs/design/client/pages/task-output.md, 4 and 8).
+//! Following a job's output across its end in Chromium (temper/docs/design/client/pages/task-output.md, 4, 6 and 8).
 use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Found, Next, Step as PersonStep, Target};
 use skein_fake_person_browser::{BrowserFace, Harness, Lent, Play, Script, Step};
@@ -21,7 +21,13 @@ fn a_jobs_page_follows_its_hook_to_its_end() {
     steps.extend(open_job());
     steps.extend(tier.release_output_hook());
     steps.extend(follow_output());
-    let mut reader = Reader(Script::new(steps.into_boxed_slice()));
+    let mut ended = Vec::from(tier.wait_for_output_goal());
+    ended.extend(ended_output());
+    let mut reader = Reader {
+        live: Script::new(steps.into_boxed_slice()),
+        ended: Script::new(ended.into_boxed_slice()),
+        checked_end: false,
+    };
     let mut browser = harness(tier.held_setup());
     stories.assert_done(
         browser.run_lending(&mut [&mut owner, &mut reader], &mut [Lent { name: b"output forge", peer: &mut forge }]),
@@ -50,10 +56,17 @@ fn a_jobs_page_follows_its_hook_to_its_end() {
 }
 
 // Read the whole end line: the clock gives its duration, not a fixture constant.
-struct Reader(Script);
+struct Reader {
+    live: Script,
+    ended: Script,
+    checked_end: bool,
+}
 impl Play for Reader {
     fn next(&mut self, face: &mut BrowserFace<'_>, now: Time) -> Next<Box<[u8]>> {
-        match self.0.next(face, now) {
+        if self.checked_end {
+            return self.ended.next(face, now);
+        }
+        match self.live.next(face, now) {
             Next::Done => {}
             next => return next,
         }
@@ -68,21 +81,24 @@ impl Play for Reader {
                     seconds.is_some_and(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())),
                     "{STORY}: end line {words:?}"
                 );
-                Next::Done
+                self.checked_end = true;
+                self.ended.next(face, now)
             }
         }
     }
 
     fn next_wake(&self, face: &BrowserFace<'_>, now: Time, runnable: bool) -> Option<Time> {
-        self.0.next_wake(face, now, runnable)
+        let script = if self.checked_end { &self.ended } else { &self.live };
+        script.next_wake(face, now, runnable)
     }
 
     fn at(&self) -> u32 {
-        self.0.at()
+        self.live.at() + self.ended.at()
     }
 
     fn check_deadline(&mut self, face: &mut BrowserFace<'_>, now: Time) {
-        self.0.check_deadline(face, now);
+        let script = if self.checked_end { &mut self.ended } else { &mut self.live };
+        script.check_deadline(face, now);
     }
 }
 
@@ -128,11 +144,53 @@ fn follow_output() -> Vec<Step> {
         keep_box(log_text(END), b"end"),
         see(process(b"exit 0")),
         // After the trace, inspect the DOM's pipe marks, without interrupting the live reading steps.
-        pipe_marks(),
+        pipe_marks(b"stderr marks"),
     ]
 }
 
-fn pipe_marks() -> Step {
+fn ended_output() -> Vec<Step> {
+    const CLOSER: &[u8] = b"Close your requester: nothing more will come.";
+    const CHANGE: &[u8] = b"Settle goal 1's status.";
+    const CLOSE: &[u8] = b"Close: settle the branch before it lands";
+    const EXIT_ROW: &[u8] = "hook `.temper/hooks/close` · exit 0".as_bytes();
+    let closer = Find::exactly_named(Role::Link, CLOSER);
+    let job = format!("/tasks/{}", output_job::JOB);
+    let mut steps = vec![
+        Step::Person(PersonStep::Go { address: page_address(b"/tasks/1") }),
+        see(closer.clone()),
+        Step::Person(PersonStep::Press { find: closer }),
+        see(Find::exactly_named(Role::Heading { level: 1 }, CLOSER)),
+        see(its_task(3, Find::text(CHANGE))),
+        Step::Person(PersonStep::Press { find: its_task(3, task_link(3)) }),
+        see(Find::exactly_named(Role::Heading { level: 1 }, CHANGE)),
+        see(its_task(4, Find::text(CLOSE))),
+        Step::Person(PersonStep::Press { find: its_task(4, task_link(4)) }),
+        see(Find::exactly_named(Role::Heading { level: 1 }, CLOSE)),
+        see(process(EXIT_ROW)),
+        see(line(output_job::LAST_LINE)),
+        see(log_text(END)),
+        Step::Address(job.as_bytes().into()),
+        Step::Person(PersonStep::Reload),
+        see(Find::exactly_named(Role::Region, b"Output")),
+        see(process(EXIT_ROW)),
+    ];
+    steps.extend((1..=output_job::LAST_LINE).map(|number| see(line(number))));
+    steps.extend([see(log_text(END)), pipe_marks(b"reopened stderr marks")]);
+    steps
+}
+
+fn task_link(task: u64) -> Find {
+    Find::exactly_named(Role::Link, format!("Task {task}").as_bytes())
+}
+
+fn its_task(task: u64, find: Find) -> Find {
+    find.within(Box::new([
+        Target::ExactRole { role: Role::Region, name: b"Its tasks".as_slice().into() },
+        Target::ExactRole { role: Role::TreeItem, name: format!("Task {task}").into_bytes().into() },
+    ]))
+}
+
+fn pipe_marks(name: &[u8]) -> Step {
     use std::fmt::Write as _;
     // These are full lines from just one pipe each. Every third line has a
     // marked run, and no stdout line does. Text-only DOM nodes do not affect
@@ -151,7 +209,7 @@ fn pipe_marks() -> Step {
     Step::Keep {
         selector: selector.into_bytes().into(),
         attribute: Some(b"aria-label".as_slice().into()),
-        name: b"stderr marks".as_slice().into(),
+        name: name.into(),
     }
 }
 

@@ -64,7 +64,7 @@ fn a_chats_row_links_to_its_chat_by_number() {
     assert_eq!(role_count(&tree, Role::Link), 1);
     let mut view = fixtures::page_view(&listed_root());
     let id = fixtures::find(view.tree(), Role::Link, b"T9").unwrap();
-    assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/9".as_slice()));
+    assert_eq!(crate::href(&mut view, id, None).as_deref(), Some(b"/chats/9".as_slice()));
     let binding = bound.expect("bound link");
     assert_eq!(
         bindings.decode(binding.token, skein_ui::Act::Press),
@@ -419,7 +419,10 @@ fn the_chats_page_opens_with_its_head_band_and_section() {
         let link = fixtures::find(view.tree(), Role::Link, b"+ New chat").expect("new chat link");
         assert!(index_of(nodes, link) < end);
         assert_eq!(nodes[end].styles.as_slice(), [look::EMPTY]);
-        assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/chats/new".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+            Some(b"/chats/new".as_slice())
+        );
     }
 }
 
@@ -479,7 +482,10 @@ fn the_repository_context_links_into_its_project() {
             );
             let link = fixtures::find(view.tree(), Role::Link, b"Adopt a repository").unwrap();
             assert!(index_of(nodes, link) < end);
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/projects/1/adopt".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/Shop/adopt".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, link, skein_ui::Act::Press),
                 Some(d::Action::Pages(d::pages::Act::Go { address: d::Address::Adopt { project: fixtures::PROJECT } }))
@@ -915,7 +921,7 @@ fn a_row_says_which_goal_it_started() {
     let page = DraftsPage::new(true, false, true);
     for mut view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
         let goal = fixtures::find(view.tree(), Role::Link, b"Keep working").unwrap();
-        assert_eq!(crate::href(&mut view, goal).as_deref(), Some(b"/tasks/42".as_slice()));
+        assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(b"/tasks/42".as_slice()));
         assert_eq!(
             crate::act(&mut view, goal, skein_ui::Act::Press),
             Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Go {
@@ -1053,7 +1059,7 @@ fn chats_rows_cut_the_chat_and_linked_goal_titles_in_both_shells() {
             if title != cut {
                 assert!(skein_lib::bytes::find(&fixtures::text(tree), title).is_none());
             }
-            assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/tasks/42".as_slice()));
+            assert_eq!(crate::href(&mut view, id, None).as_deref(), Some(b"/tasks/42".as_slice()));
         }
     }
 }

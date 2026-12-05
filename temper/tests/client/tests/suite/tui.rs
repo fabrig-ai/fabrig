@@ -16,7 +16,7 @@ const TUI: ClientId = ClientId(1_000);
 const ELSEWHERE: ClientId = ClientId(1_001);
 const SECOND_TUI: ClientId = ClientId(1_002);
 const SIGN_OUT: Token = Token::new(1);
-const CONNECTED: &str = " · Project 1";
+const CONNECTED: &str = " · project-1";
 const SIGN_IN: &str = "Sign in this terminal to 127.0.0.1:8367";
 // Walking's one seeded project is party 1's project in `me`.
 const PROJECTS: &str = "/ for commands";
@@ -142,7 +142,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     // Sign-in time precedes the launchpad's own wait for its reads.
     tui.run(&mut world, fixtures::WITHIN.saturating_add(LAUNCHPAD_WAIT));
     let text = tui.text();
-    for words in [CONNECTED, "Ask temper", PROJECTS, "● Live"] {
+    for words in [" · Project-1", "Ask temper", PROJECTS, "● Live"] {
         assert!(text.contains(words), "missing {words:?}: {text}");
     }
 
@@ -156,7 +156,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
     let text = tui.text();
-    assert!(text.contains("❯ What do you want to do in Project 1?  / for commands"), "Esc clears the box: {text}");
+    assert!(text.contains("❯ What do you want to do in Project-1?  / for commands"), "Esc clears the box: {text}");
     assert!(!text.contains("/quit"), "Esc closes the commands: {text}");
     assert!(text.contains(PROJECTS), "{text}");
 
@@ -169,7 +169,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     let task = front.engine.task(assignment.task).expect("Ask temper task");
     assert_eq!(task.spec.words.as_ref(), QUESTION.as_bytes());
     let heading =
-        format!("Project 1 / Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
+        format!("Project-1 / Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
     let text = tui.text();
     assert!(text.contains(&heading), "{text}");
     assert!(text.contains(&format!("❯ {QUESTION}")), "{text}");
@@ -187,7 +187,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     let text = tui.text();
     assert_said_before_answer(&mut tui, QUESTION, ANSWER);
     assert!(!text.contains("✦ Working"), "the run has ended: {text}");
-    assert!(tui.status().starts_with("● Live · Project 1 · "), "{text}");
+    assert!(tui.status().starts_with("● Live · Project-1 · "), "{text}");
     assert!(text.contains("● Live"), "{text}");
     assert!(!world.front().release_reply(), "no reply remains held after commit");
 
@@ -445,7 +445,7 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
         tui.run(&mut world, STEP);
         let text = tui.text();
         assert!(
-            text.contains("❯ What do you want to do in Project 1?  / for commands"),
+            text.contains("❯ What do you want to do in Project-1?  / for commands"),
             "new returns to the launchpad: {text}"
         );
     }

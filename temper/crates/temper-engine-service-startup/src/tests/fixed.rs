@@ -15,6 +15,12 @@ fn engine(value: &Value, directories: &config::Directories) -> Result<config::En
     startup::engine(&document, 0, directories)
 }
 #[test]
+fn the_parsed_engine_reserves_tempers_address_segments() {
+    let engine = stock::engine(&stock::generated());
+    assert_eq!(engine.reserved, temper_client_protocol_wire::RESERVED_NAMES);
+}
+
+#[test]
 fn an_engine_without_document_limits_uses_the_stock_budget() {
     let mut document: Value = serde_json::from_slice(&stock::generated()).unwrap();
     document["workers"] = json!([]);

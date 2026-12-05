@@ -43,12 +43,12 @@ fn needs_begins_a_walk_without_the_brief() {
 
 #[test]
 fn own_open_opens_the_project_and_ends_the_walk() {
-    check_own_view(&Event::Own { command: Own::Open }, false, false, Some(b"http://127.0.0.1:8367/projects/3"));
+    check_own_view(&Event::Own { command: Own::Open }, false, false, Some(b"http://127.0.0.1:8367/Project"));
 }
 
 #[test]
 fn opening_a_page_keeps_the_walk() {
-    let page = b"http://127.0.0.1:8367/projects/3".as_slice();
+    let page = b"http://127.0.0.1:8367/Project".as_slice();
     check_own_view(&Event::Open { address: page.into() }, false, true, Some(page));
 }
 
@@ -61,7 +61,7 @@ fn end_walk_clears_the_walk() {
 fn open_uses_the_selected_chat_or_linked_goal() {
     for (projects, chat, selected, linked, address) in [
         (false, false, false, false, None),
-        (true, false, false, false, Some(b"http://127.0.0.1:8367/projects/3".as_slice())),
+        (true, false, false, false, Some(b"http://127.0.0.1:8367/Project".as_slice())),
         (true, true, false, false, Some(b"http://127.0.0.1:8367/chats/9".as_slice())),
         (true, false, true, false, Some(b"http://127.0.0.1:8367/chats/9".as_slice())),
         (true, true, false, true, Some(b"http://127.0.0.1:8367/tasks/25".as_slice())),
@@ -150,7 +150,7 @@ fn a_walk_choice_answers_in_its_words() {
 
 #[test]
 fn a_walk_open_opens_without_answering() {
-    let page = b"http://127.0.0.1:8367/projects/3".as_slice();
+    let page = b"http://127.0.0.1:8367/Project".as_slice();
     check_walk_step(&WalkStep::Open { address: page.into() }, None, Some(page));
 }
 
@@ -322,7 +322,7 @@ fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
 
 #[test]
 fn a_goal_row_opens_its_page() {
-    let mut host = goal_host();
+    let mut host = milestone_host();
     let row = Row::Goal { task: NEWEST };
     let address = b"http://127.0.0.1:8367/tasks/9".as_slice();
     host.report(Report::Key(Key::Down));
@@ -559,7 +559,7 @@ fn left_leaves_a_chat_while_its_reply_choices_stand() {
 
 fn left_leaves_with_prompt(host: &mut Host, esc: Event) {
     host.frame();
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     assert_eq!(host.event_of(&Key::Escape), Some(esc));
     assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
     host.report(Report::Key(Key::Left));
@@ -711,7 +711,7 @@ fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
 
 #[test]
 fn moving_tabs_from_the_list_picks_the_first_row_of_the_new_tab() {
-    let mut host = goal_host();
+    let mut host = milestone_host();
     host.report(Report::Key(Key::Up));
     assert_eq!(host.view.picked(), Some((Row::Goal { task: NEWEST }, true)));
     assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Chats }));

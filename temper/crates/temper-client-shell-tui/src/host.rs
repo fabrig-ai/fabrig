@@ -1143,11 +1143,11 @@ impl Host {
                     duties.open = Some(link.expose().into());
                     self.opens.push(Opening::Link);
                 } else {
-                    let path = match self.root.pages().project() {
-                        Some(project) => root::address::print(&Address::Home { project }),
-                        None => Box::from(b"/".as_slice()),
-                    };
-                    let address = skein_lib::bytes::concat(&[&self.state().address().print(), &path]);
+                    let path = self.root.pages().project().and_then(|project| {
+                        root::address::print(&Address::Home { project }, self.root.pages().me(self.root.client()))
+                    });
+                    let address =
+                        skein_lib::bytes::concat(&[&self.state().address().print(), path.as_deref().unwrap_or(b"/")]);
                     self.open(address, duties);
                 }
             }

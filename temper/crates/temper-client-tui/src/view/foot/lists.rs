@@ -676,7 +676,9 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
-            let path = address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } });
+            let path =
+                address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } }, None)
+                    .expect("an inbox path needs no project name");
             (words.say(Word::OpenOnWeb, &[]), crate::origin::page(tui.address(), &path))
         }
     };

@@ -17,6 +17,7 @@ fn fixed() -> Fixed {
             may: Box::new([jig_domain_people::ActKind::Adopt]),
         }])),
         projects: Some(Box::new([])),
+        reserved: &[],
         clients: Some(FixedClients { heartbeat: Duration::from_millis(10_000), link: true, approval: true }),
     }
 }
@@ -102,5 +103,22 @@ fn fixed_values_join_reference_checks() {
             path: Path::root().member(b"acts").child(crate::Segment::Index(0)).member(b"connector"),
             what: What::Refers,
         }]
+    );
+}
+
+#[test]
+fn fixed_seed_names_are_checked_against_the_reservations() {
+    let mut fixed = fixed();
+    let mut engine = fixtures::engine(fixtures::ENGINE_SMALL).expect("valid seed");
+    engine.projects[0].name = "Home".into();
+    fixed.projects = Some(engine.projects);
+    fixed.reserved = &["home"];
+    let problems = parse(&absent(), &fixed).expect_err("reserved fixed seed name");
+    assert_eq!(
+        problems.problems.as_slice(),
+        &[Problem {
+            path: Path::root().member(b"projects").child(crate::Segment::Index(0)).member(b"name"),
+            what: What::Form
+        }],
     );
 }

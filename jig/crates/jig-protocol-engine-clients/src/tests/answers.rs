@@ -447,6 +447,8 @@ fn project_refusals_keep_their_facts() {
         (p::NameRule::Control, w::NameRule::Control),
         (p::NameRule::Space, w::NameRule::Space),
         (p::NameRule::Digits, w::NameRule::Digits),
+        (p::NameRule::Character, w::NameRule::Character),
+        (p::NameRule::Reserved, w::NameRule::Reserved),
     ] {
         cases.push((
             p::Refusal::NotWellFormed { at: 0, why: p::Malformed::Name(rule) },

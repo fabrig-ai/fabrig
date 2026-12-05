@@ -13,7 +13,7 @@ use std::{
     path::Path,
 };
 
-const GOAL: &str = "Close the output fixture's goal";
+const GOAL_WORDS: &str = "Close the output fixture's goal";
 const PROJECT: &str = "Hook output";
 const OWNER: &str = "work";
 const REPOSITORY: &str = "output";
@@ -26,6 +26,8 @@ const ADMIN: &str = "output-forge-admin";
 const NO_LIVE_DELEGATES: &str = "832c124041f0d04e";
 
 // A fresh project has no other tasks: the goal, its closer, its close-step change, then its job.
+const GOAL: &str = "1";
+const CHANGE: &str = "3";
 pub const JOB: &str = "4";
 pub const LAST_LINE: u8 = 20;
 
@@ -37,7 +39,7 @@ impl Tier {
         let root = tier.scratch.path();
         scripted::write(
             root,
-            &json!({"cued":[{"cue":format!("## Task\n\n{GOAL}"),"turns":[
+            &json!({"cued":[{"cue":format!("## Task\n\n{GOAL_WORDS}"),"turns":[
                 {"lines":[{"call":"wait","arguments":{}}],"finish":"tool_calls","tokens":2}
             ]}]}),
         );
@@ -98,12 +100,27 @@ impl Tier {
             "demo",
             "--key",
             "output-goal",
-            GOAL,
+            GOAL_WORDS,
         ]));
         // Wait for the close change to have a job before opening the job's URL.
-        steps.extend(self.ctl(&["task", "list", "--project", PROJECT, "--parent", "3", "--since", NO_LIVE_DELEGATES]));
+        steps.extend(self.ctl(&[
+            "task",
+            "list",
+            "--project",
+            PROJECT,
+            "--parent",
+            CHANGE,
+            "--since",
+            NO_LIVE_DELEGATES,
+        ]));
         steps.extend(self.ctl(&["task", "show", JOB, "--until", "phase:running"]));
         self.ctl_face(steps)
+    }
+
+    /// Wait for the closer to report after the hook settles no files.
+    #[must_use]
+    pub fn wait_for_output_goal(&self) -> [Step; 2] {
+        self.ctl(&["task", "show", GOAL, "--until", "ended"])
     }
 
     /// Start the hook's four-second trace once the page shows its live process.

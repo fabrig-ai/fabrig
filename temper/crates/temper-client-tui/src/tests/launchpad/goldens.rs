@@ -1,6 +1,6 @@
 //! The four launchpad tabs, laid with the measured body rows of the window.
 use super::{
-    BRIEF_AT, CHAT, LEDE, MINUTE, NOW, PARTY, PROJECT, editing_name, f, goal, home_team, line, on, project_needs, team,
+    BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, editing_name, f, home_team, line, on, piece, project_needs, team,
 };
 use crate::{
     Row, Scheme, Tab, Told, Tui,
@@ -23,17 +23,33 @@ const NARROW: Size = Size { columns: 40, rows: 12 };
 const BILLING_CHAT: u64 = 21;
 
 fn root(scrolled: bool) -> Domain {
+    // In flight's newest-started order, independent of last activity.
+    const MILESTONE: u64 = 13;
+    const GOAL: u64 = 12;
+    const CHANGE: u64 = 11;
+    const LAND: u64 = 10;
+    const DIRECT: u32 = 3;
     let mut working = line(CHAT + 1, b"csv-export questions", BRIEF_AT, false);
     working.waits_on = c::WaitsOn::Nothing;
     working.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
-    let mut active_goal = goal(7, BRIEF_AT, PARTY, false);
-    active_goal.waits_on = c::WaitsOn::Nothing;
-    active_goal.chip.details.phase = working.chip.details.phase.clone();
-    active_goal.delegates_total = 3;
-    active_goal.delegates_done = 2;
-    let mut paused = goal(8, BRIEF_AT - MINUTE, PARTY, false);
-    paused.delegates_total = 0;
-    paused.chip.title = c::DocumentText::complete(c::Text::new(b"Porter's budget".as_slice().into(), 64).unwrap());
+    let mut milestone = piece(
+        MILESTONE,
+        b"milestone",
+        b"A lived-in playground with two guided walkthroughs for newcomers",
+        BRIEF_AT - 3 * MINUTE,
+    );
+    milestone.waits_on = c::WaitsOn::Delegates;
+    milestone.chip.details.details.live_delegates = DIRECT;
+    milestone.delegates_total = DIRECT;
+    let mut goal = piece(GOAL, b"goal", b"Fuzz HTTP parsers", BRIEF_AT);
+    goal.waits_on = c::WaitsOn::Nothing;
+    goal.chip.details.phase = working.chip.details.phase.clone();
+    goal.delegates_total = 4;
+    goal.delegates_done = 2;
+    let mut change = piece(CHANGE, b"change", b"Named project URLs", BRIEF_AT - MINUTE);
+    change.waits_on = c::WaitsOn::Nothing;
+    change.chip.details.phase = c::ChipPhase::Closing(c::ClosingStage::Effects);
+    let land = piece(LAND, b"land", b"Group the keys", BRIEF_AT - 2 * MINUTE);
     let mut chats = List::with_capacity(32);
     chats.push(line(CHAT, b"Away mode", 492 * MINUTE, false)).unwrap();
     chats.push(working).unwrap();
@@ -67,14 +83,17 @@ fn root(scrolled: bool) -> Domain {
             chats.push(line(task, title, at, true)).unwrap();
         }
     }
+    let [first, second, _, fourth] = FOUR_POINTS;
+    // Two lines at 80 columns, leaving room there for all four pieces.
+    let point = b"Project URLs now use names, and you can choose how work runs without losing the conversation you already opened.";
     home_team(
         Some(true),
         chats.as_slice(),
-        &[active_goal, paused],
+        &[milestone, goal, change, land],
         &project_needs(true, false),
         None,
         Address::Home { project: PROJECT },
-        LEDE.as_bytes(),
+        &[first, second, point, fourth],
         false,
         Some(team::Fixture { roles: Some(&[b"Prover", b"Triager", b"Writer"]), areas: true, you: true }),
     )
@@ -372,6 +391,9 @@ fn the_bare_word_launchpad_is_its_golden() {
 
 #[test]
 fn a_note_that_wraps_takes_two_rows_from_the_window() {
+    // 24 rows less the four-row header, two tab rows, four footer rows,
+    // Open, the lower hint and a blank followed by the two-row note.
+    const VISIBLE_CHATS: usize = 9;
     let root = root(false);
     let mut tui = on(Tab::Chats);
     tui.step(Told::Size { columns: FULL.columns });
@@ -401,6 +423,6 @@ fn a_note_that_wraps_takes_two_rows_from_the_window() {
             tui.step(Told::Body { rows: focus.rows });
         }
     }
-    assert_eq!(f::count(view.tree(), Role::Item), 10);
-    f::find(view.tree(), Role::Paragraph, "  ↓ 2 more  ·  c shows closed".as_bytes());
+    assert_eq!(f::count(view.tree(), Role::Item), VISIBLE_CHATS);
+    f::find(view.tree(), Role::Paragraph, "  ↓ 3 more  ·  c shows closed".as_bytes());
 }

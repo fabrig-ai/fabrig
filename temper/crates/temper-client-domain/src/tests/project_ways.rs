@@ -46,10 +46,10 @@ fn fixture() -> Fixture {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me = f::start(&mut root, List::with_capacity(0));
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
-    let session = up(
-        &mut root,
-        Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(f::chats::me()))) },
-    );
+    let mut frame = f::chats::me();
+    frame.projects = List::from_boxed(Box::new([frame.projects.get(0).unwrap().clone(), f::project(OTHER, b"other")]));
+    let session =
+        up(&mut root, Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(frame))) });
     let want_facts = crate::forge::dismissed::watch(&f::limits().forge).unwrap();
     let dismissed = opened(&session, &want_facts).expect("signed-in party's dismissal watch");
     let out = go(&mut root, Address::Ask { project: f::PROJECT });

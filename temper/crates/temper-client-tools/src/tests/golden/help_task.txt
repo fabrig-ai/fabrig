@@ -1,6 +1,6 @@
 task list --project PROJECT [--label chat|goal] [--tracked] [--mine] [--ended] [--order activity|priority] [--after CURSOR] [--parent TASK] [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   Read a project's tasks, a line each
-task show TASK [--tree] [--activity COUNT] [--run] [--since DIGEST] [--until CONDITION] [--timeout DURATION]
+task show TASK [--tree] [--activity COUNT] [--run] [--output] [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   Read a task: its state, what it waits on, and the acts you may take
 task activity TASK [--before CURSOR] [--limit COUNT]
   Read a task's activity from its end
@@ -42,3 +42,5 @@ task runs TASK [--after CURSOR]
   Read a task's attempts and what their runs were told from
 task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)
   Accept an offer of your chat
+task output TASK [--process A.P] [--after CURSOR] [--from OFFSET]
+  Read a task's processes and a page of their kept output

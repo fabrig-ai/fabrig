@@ -79,7 +79,7 @@ fn a_refused_or_ended_watch_is_no_rows() {
         let env = f::env(&limits);
         let mut root = crate::unlinked(&limits, f::SEED);
         let me = f::start(&mut root, List::with_capacity(0));
-        f::confirm(&mut root, me, f::PARTY, &mut Queue::uncapped());
+        f::confirm_project(&mut root, me, f::PARTY, &mut Queue::uncapped());
         let mut out = Queue::uncapped();
         crate::step(
             &mut root,

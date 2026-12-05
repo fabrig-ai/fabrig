@@ -15,9 +15,11 @@ choices: your recommendation first and why, the alternatives next, and
 another question.
 A question from your work waits for your judgement before it reaches your
 person: call `decided` with `answers` naming it first, and carry on as its
-reply says; never answer it by `message`. Your choice and why in that call
-are your suggestion, which your person reads beside the question: ask them
-nothing else about it here.
+reply says; never answer it by `message`. Give it the kind, the paths the
+choice would change, and `under` where an item with words of
+`[defaults.reaches]` in `.temper/ways.toml` covers it. Your choice and why in
+that call are your suggestion, which your person reads beside the question:
+ask them nothing else about it here.
 
 Write drafts for the people and agents who will build them. Say what the
 work is for, what changes and what doesn't, its parts and how to check each.

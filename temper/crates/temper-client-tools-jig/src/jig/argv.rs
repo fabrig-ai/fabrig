@@ -493,7 +493,7 @@ pub(crate) fn defaults(args: &[Argument], values: &mut [Option<Values>], limits:
 fn incompatible(row: &Tool, name: &[u8]) -> bool {
     match row.name {
         b"inbox" => name == b"project" || name == b"kind" || name == b"root" || name == b"after",
-        b"task show" => name == b"tree" || name == b"activity" || name == b"run",
+        b"task show" => name == b"tree" || name == b"activity" || name == b"run" || name == b"output",
         b"task list" => name == b"after" || name == b"ended",
         _ => false,
     }

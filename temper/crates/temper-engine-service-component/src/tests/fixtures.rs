@@ -44,7 +44,7 @@ fn fixture_jig(limits: &jig_protocol_config::Limits) -> jig_protocol_config::Eng
     assert_eq!(policy.number, 1);
     jig.projects = Box::new([jig_protocol_config::Project {
         number: 1,
-        name: "Project 1".into(),
+        name: "project-1".into(),
         policy: policy.policy.clone(),
         roles: policy.roles.clone(),
         templates: policy.templates.clone(),
@@ -1455,7 +1455,7 @@ pub fn owned_setup(forge: u16) -> settings::Setup {
 
 #[expect(clippy::disallowed_macros, reason = "test fixture supplies unique numbered project names")]
 fn project_name(number: u32) -> Box<str> {
-    alloc::format!("Project {number}").into_boxed_str()
+    alloc::format!("project-{number}").into_boxed_str()
 }
 
 /// Seed low application rows with Keep and carried rows through the store's allocator.

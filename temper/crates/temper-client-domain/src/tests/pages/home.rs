@@ -922,7 +922,10 @@ fn leaving_home_releases_the_independent_chat_search() {
         Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All },
         Address::Home { project: OTHER_PROJECT },
     ] {
-        let mut f = fixture_with_me(asking_me());
+        let mut me = asking_me();
+        me.projects =
+            List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), f::project(OTHER_PROJECT, b"other")]));
+        let mut f = fixture_with_me(me);
         let cursor = c::Cursor::new(b"next".as_slice().into(), NAME_BYTES).unwrap();
         let out = chat_page(&mut f, List::with_capacity(EMPTY), false, Some(cursor.clone()));
         let read = continuation(&out, &cursor).expect("scoped continuation");

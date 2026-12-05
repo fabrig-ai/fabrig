@@ -189,7 +189,7 @@ fn talk_opens_by_prefix_and_its_list_lowers_on_escape_or_typing() {
         typed(&mut host, words);
         give(&mut host, Event::Send);
         assert_eq!(host.root.pages().address(), &Address::Talk { project: 3, task: ROLE });
-        assert_eq!(host.words(), []);
+        assert_eq!(host.words(), b"");
     }
     let mut host = roles_host();
     typed(&mut host, b"/talk zed");
@@ -293,7 +293,7 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 fn a_talk_keeps_tell_open_and_quit_but_exit_leaves() {
     let mut host = talk_host(true, true);
     give(&mut host, Event::Own { command: Own::Open });
-    assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/projects/3/team?role=7")));
+    assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
     typed(&mut host, b"/tell The export button is grey");
     give(&mut host, Event::Send);
     let tell = host.root.pages().tell().unwrap();
@@ -315,7 +315,7 @@ fn a_roles_choices_send_talk_words_and_accept_confirms_the_proposal_in_place() {
     typed(&mut host, b"1");
     let duties = give(&mut host, Event::Send);
     assert!(sent_ask(&duties).iter().any(|(_, ask)| matches!(ask, w::Ask::Talk(talk) if talk.project == 3 && talk.task == ROLE && talk.words.as_ref() == b"Yes, add it")));
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     let mut host = talk_fixture(true, true, false, true);
     assert!(text(&mut host).contains("1. Accept it"));
     let object = jig_client::contract::ObjectKey::Proposal(jig_client::contract::ProposalKey {
@@ -384,5 +384,5 @@ fn telling_on_a_roles_talk_files_in_its_area() {
     admit(&mut host, duties);
     let (_, file) = super::tell::send(&mut host, b"/tell The port is stuck").expect("one filing");
     assert_eq!(file.area.as_deref(), Some(b"ports".as_slice()));
-    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /projects/3/talk/7 (Porter)");
+    assert_eq!(file.body.as_ref(), b"The port is stuck\n\nPage: /Project/talk/7 (Porter)");
 }

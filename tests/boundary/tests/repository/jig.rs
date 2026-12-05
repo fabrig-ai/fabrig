@@ -176,8 +176,8 @@ mod graph {
     }
 
     #[test]
-    fn scripted_engine_links_only_the_client_codecs_and_foundation() {
-        graph::scripted_engine_links_only_the_client_codecs_and_foundation(inventory());
+    fn scripted_engine_links_only_client_codecs_foundation_and_the_shared_name_rule() {
+        graph::scripted_engine_links_only_client_codecs_foundation_and_the_shared_name_rule(inventory());
     }
 
     #[test]

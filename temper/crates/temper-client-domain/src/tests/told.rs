@@ -95,6 +95,6 @@ fn devices_are_own_scope_watched_only_while_the_page_is_open() {
             false
         }
     }));
-    assert_eq!(&*crate::address::print(&crate::Address::Told), b"/told");
+    assert_eq!(&*crate::address::print(&crate::Address::Told, None).expect("fixed page path"), b"/told");
     assert_eq!(crate::address::parse(b"/told"), crate::Place::Address(crate::Address::Told));
 }

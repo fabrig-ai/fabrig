@@ -637,7 +637,10 @@ fn the_reset_opens_the_welcome_at_forge() {
             }
         }
         assert_eq!(addresses.as_slice(), [crate::Address::Welcome { step: crate::Step::Forge { forge: None } }]);
-        assert_eq!(crate::address::print(addresses.get(0).unwrap()).as_ref(), b"/welcome?at=forge");
+        assert_eq!(
+            crate::address::print(addresses.get(0).unwrap(), None).expect("fixed page path").as_ref(),
+            b"/welcome?at=forge"
+        );
     }
 }
 #[test]

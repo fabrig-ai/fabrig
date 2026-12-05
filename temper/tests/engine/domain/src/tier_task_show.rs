@@ -121,7 +121,8 @@ fn show_format(world: &mut World, task: u64, json_output: bool, change: bool) ->
     print(world, &[if change { b"change" } else { b"task" }, b"show", task.to_string().as_bytes()], json_output)
 }
 
-fn print(world: &mut World, argv: &[&[u8]], json_output: bool) -> temper_client_tools::jig::Printed {
+/// Print a read-only ctl invocation against the world as its selected party.
+pub fn print(world: &mut World, argv: &[&[u8]], json_output: bool) -> temper_client_tools::jig::Printed {
     call(world, argv, json_output, |_, _, _| panic!("a read-only call cannot send an act"))
 }
 
@@ -146,7 +147,7 @@ pub fn call(
     ] {
         root::step(&mut root, &env, root::Event::Client { event }, &mut out);
     }
-    let c::ReadValue::Me(me) = answer(world, reads::Read::Frame) else { panic!("me") };
+    let c::ReadResult::Value(c::ReadValue::Me(me)) = answer(world, reads::Read::Frame) else { panic!("me") };
     root::step(
         &mut root,
         &env,
@@ -234,17 +235,20 @@ fn source_read(what: &c::Read) -> reads::Read {
     }
 }
 
-fn answer(world: &mut World, read: reads::Read) -> c::ReadValue {
+fn answer(world: &mut World, read: reads::Read) -> c::ReadResult {
     let answer = world.party_read(read);
+    if answer == reads::Answer::None(reads::Why::Unknown) {
+        return c::ReadResult::None(c::ReadNone::Unknown);
+    }
     if let reads::Answer::TaskText(page) = answer {
-        return c::ReadValue::TaskText(Box::new(c::TaskText {
+        return c::ReadResult::Value(c::ReadValue::TaskText(Box::new(c::TaskText {
             task: page.task,
             field: c::TaskTextField::Specification,
             from: page.from,
             total: page.total,
             next: page.next,
             text: c::Text::new(page.bytes, world.env.limits.documents.text_bytes).expect("bounded chunk"),
-        }));
+        })));
     }
     let models: Box<[_]> = world
         .root
@@ -288,7 +292,7 @@ fn answer(world: &mut World, read: reads::Read) -> c::ReadValue {
             .expect("document fits"),
     );
     wire.write(&jig_client_protocol_wire::CEILINGS, &mut bytes).expect("measured document");
-    client_value(world, &bytes.finish())
+    c::ReadResult::Value(client_value(world, &bytes.finish()))
 }
 
 fn client_value(world: &World, bytes: &[u8]) -> c::ReadValue {
@@ -298,8 +302,8 @@ fn client_value(world: &World, bytes: &[u8]) -> c::ReadValue {
     jig_client_protocol_link::translate::reads::value(bytes, &limits).expect("client translation")
 }
 
-// The engine client component owns conversion of the waits page and its cursor.
-fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
+// Let the engine client component convert queries and their pages and cursors.
+fn query_answer(world: &mut World, read: &c::Read) -> c::ReadResult {
     use jig_protocol_engine_clients as engine;
     use skein_lib::{Reader, Secret, Token};
 
@@ -327,7 +331,7 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         &mut out,
     );
     let Some(engine::Request::Secrets(engine::SecretsRequest::Get { owner })) = out.pop() else {
-        panic!("waits credential lookup")
+        panic!("query credential lookup")
     };
     assert_eq!(owner, engine::SecretOwner::SignIn(sign_in));
     component.down(
@@ -342,14 +346,20 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         &mut out,
     );
     assert!(component.up(&env, &mut out));
-    let Some(engine::Request::Party(request)) = out.pop() else { panic!("engine project waits read") };
+    let Some(engine::Request::Party(request)) = out.pop() else { panic!("engine query read") };
     let jig_domain_core::engine::party::In::Read { reader: reads::Reader::Party { reply, sign_in: reader }, read } =
         *request
     else {
         panic!("party read")
     };
     assert_eq!(reader, sign_in);
-    assert!(matches!(read, reads::Read::Waits { .. }));
+    assert!(matches!(
+        read,
+        reads::Read::Waits { .. }
+            | reads::Read::Tasks { .. }
+            | reads::Read::Processes { .. }
+            | reads::Read::Output { .. }
+    ));
     let answer = world.party_read(read);
     component.down(&env, engine::Event::Read { reply, answer }, &mut out);
     assert!(component.up(&env, &mut out));
@@ -358,14 +368,16 @@ fn waits_answer(world: &mut World, read: &c::Read) -> c::ReadValue {
         reply: engine::Reply::Record(bytes),
     })) = out.pop()
     else {
-        panic!("engine waits reply: {out:?}")
+        panic!("engine query reply: {out:?}")
     };
     assert_eq!(answered, exchange);
-    let w::ReadAnswer::Value(answer) = w::ReadAnswer::decode(limits, &mut Reader::new(&bytes)).expect("wire answer")
-    else {
-        panic!("waits read returned no value")
-    };
-    client_value(world, &answer.record)
+    match w::ReadAnswer::decode(limits, &mut Reader::new(&bytes)).expect("wire answer") {
+        w::ReadAnswer::Value(answer) => c::ReadResult::Value(client_value(world, &answer.record)),
+        w::ReadAnswer::None(answer) => {
+            c::ReadResult::None(jig_client_protocol_link::translate::reads::none(&answer.value))
+        }
+        w::ReadAnswer::NotServed(answer) => panic!("query not served: {answer:?}"),
+    }
 }
 
 fn response(world: &mut World, request: root::Request) -> Option<client::Event> {
@@ -380,13 +392,13 @@ fn response(world: &mut World, request: root::Request) -> Option<client::Event> 
             request:
                 client::UnlinkedRequest::Down { down: client::Down::Read { read, what: client::Readable::Jig(what) } },
         } => {
-            let value = match &what {
-                c::Read::Waits { .. } => waits_answer(world, &what),
+            let result = match &what {
+                c::Read::Waits { .. } | c::Read::Tasks { .. } | c::Read::Processes { .. } | c::Read::Output { .. } => {
+                    query_answer(world, &what)
+                }
                 _ => answer(world, source_read(&what)),
             };
-            client::Event::Up {
-                up: client::Up::ReadDone { read, result: client::Readout::Jig(c::ReadResult::Value(value)) },
-            }
+            client::Event::Up { up: client::Up::ReadDone { read, result: client::Readout::Jig(result) } }
         }
 
         root::Request::Unlinked {

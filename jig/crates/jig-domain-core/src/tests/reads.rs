@@ -12,6 +12,7 @@ pub(in crate::tests) mod task_query;
 
 mod admission;
 mod closed;
+mod job_endings;
 
 mod proposal_facts;
 

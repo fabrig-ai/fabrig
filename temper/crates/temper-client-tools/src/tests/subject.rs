@@ -221,11 +221,11 @@ fn since_and_until_parse_together() {
 fn typed_wait_calls_follow_the_same_subject_condition_and_duration_checks() {
     let base = fixtures::call(&["task", "show", "41", "--until", "ended"]);
     for (slot, value, error) in [
-        (5, Value::Condition(Condition::Phase(Phase::Done)), Usage::TerminalPhase { phase: Phase::Done }),
+        (6, Value::Condition(Condition::Phase(Phase::Done)), Usage::TerminalPhase { phase: Phase::Done }),
         (
-            6,
+            7,
             Value::Duration(Duration::from_secs(MOST_SECONDS.checked_add(1).unwrap())),
-            Usage::Rows { tool: 3, form: 0, argument: 6 },
+            Usage::Rows { tool: 3, form: 0, argument: 7 },
         ),
         (1, Value::Switch, Usage::WaitPart { tool: 3, argument: 1 }),
     ] {

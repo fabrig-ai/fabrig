@@ -1,7 +1,7 @@
 //! temper's pages own their handles and navigation (client/root.md, 1.1).
 //! Home and Work keep their drawing when resumed without changes (temper/docs/design/client/pages/work.md, 1, Shown again).
 use crate::ChatsFilter;
-use crate::{Address, Limits, owner::Owner};
+use crate::{Address, Limits, address::ProjectPage, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{
     Client, Handle, Latest, Link, Readable, Told, Watchable,
@@ -74,6 +74,10 @@ pub mod waits;
 pub mod welcome;
 pub mod work;
 
+fn project_name_bytes() -> u32 {
+    u32::try_from(jig_domain_contract::ops::party::NAME_BYTES).expect("jig's project name bound fits u32")
+}
+
 /// A page's cold-open ceiling (temper/docs/design/client/pages/work.md, 1, Its budget).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget {
@@ -107,7 +111,7 @@ pub struct Pages {
     dial_writes: how::DialWrites,
     limits_focus: u64,
     address: Address,
-    root_pending: bool,
+    landing: Option<Landing>,
     project: Option<u32>,
     watching: bool,
     accounts_watching: bool,
@@ -389,10 +393,17 @@ pub enum Act {
     },
 }
 #[derive(Debug)]
+enum Landing {
+    Home,
+    Named { name: Box<[u8]>, page: ProjectPage },
+}
+
+#[derive(Debug)]
 pub enum Event {
     Push(told::Report),
     Started,
     Root,
+    Named { name: Box<[u8]>, page: ProjectPage },
     Left,
     AccountKey { value: skein_lib::Secret },
     SignInAddress { value: skein_lib::Secret },
@@ -454,7 +465,7 @@ impl Pages {
             dial_writes: how::DialWrites::new(),
             limits_focus: 0,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
-            root_pending: false,
+            landing: None,
             project: None,
             watching: false,
             accounts_watching: false,
@@ -790,7 +801,7 @@ impl Pages {
     }
     #[must_use]
     pub const fn root_pending(&self) -> bool {
-        self.root_pending
+        self.landing.is_some()
     }
     #[must_use]
     pub const fn address(&self) -> &Address {
@@ -891,6 +902,7 @@ fn step_with_approvals(
         Event::Push(_)
         | Event::Started
         | Event::Root
+        | Event::Named { .. }
         | Event::Left
         | Event::AccountKey { .. }
         | Event::SignInAddress { .. }
@@ -905,24 +917,14 @@ fn step_with_approvals(
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
-        Event::Root => {
-            launchpad::Kept::discard(pages, out);
-            if pages.launchpad {
-                launchpad::Kept::depart(pages, &Address::Inbox { filter: crate::address::Filter::ALL }, out);
-            }
-            went(pages, env, client, Address::AllHome, false, out);
-            pages.root_pending = true;
-        }
+        Event::Root => wait_to_land(pages, env, client, Landing::Home, out),
+        Event::Named { name, page } => wait_to_land(pages, env, client, Landing::Named { name, page }, out),
         Event::Went { address } | Event::Returned { address } => {
-            team::hand::leave(pages, out);
-            if (returning || pages.address != address)
-                && let Some(chat) = &pages.chat
-            {
-                chat.leave_talk(client, &mut pages.serial, out);
-            }
-            went(pages, env, client, address, returning, out);
-            if let Some(project) = address_project(&pages.address) {
-                choose_project(pages, client, project);
+            if let Some(home) = unlisted_home(client, &address) {
+                open(pages, env, client, home.clone(), returning, out);
+                out.push(Request::Replace { address: home });
+            } else {
+                open(pages, env, client, address, returning, out);
             }
         }
         Event::SignInKept { source, address, refused } => {
@@ -1003,7 +1005,7 @@ fn step_with_approvals(
             work::expand::leave(pages, out);
             leave_work_reads(pages, out);
             launchpad::Kept::discard(pages, out);
-            pages.root_pending = false;
+            pages.landing = None;
             if let Some(mut reads) = pages.milestones.take() {
                 reads.leave(out);
             }
@@ -1029,7 +1031,7 @@ fn step_with_approvals(
             if let Some(changes) = pages.changes.take() {
                 changes.leave(out);
             }
-            if let Some(home) = pages.home.take() {
+            if let Some(mut home) = pages.home.take() {
                 home.leave(out);
             }
             leave_across(pages, out);
@@ -1070,7 +1072,9 @@ fn step_with_approvals(
         Event::Act { act: Act::ChatName(act) } => chat_name::act(pages, act, out),
         Event::Act { act: Act::Finding(act) } => findings::act(pages, env, approvals, act, out),
         Event::Act { act: Act::TellWords { words } } => pages.tell_words = words,
-        Event::Act { act: Act::Tell { project, words, about } } => tell::act(pages, env, project, &words, about, out),
+        Event::Act { act: Act::Tell { project, words, about } } => {
+            tell::act(pages, env, client, project, &words, about, out);
+        }
         Event::Act { act: Act::LimitSettings(act) } => limit_settings::act(pages, client, &env.limits, act, out),
         Event::Act { act: Act::Needs(act) } => needs::act(pages, env, client, approvals, act, out),
         Event::Act { act: Act::Choice(act) } => choice::act(pages, client, act, out),
@@ -1409,7 +1413,7 @@ fn step_with_approvals(
         Event::Act { act: Act::DefaultName { words } } => {
             let state = &mut pages.default_project;
             if state.making.is_none()
-                && let Ok(words) = jig_client::contract::Text::new(words, welcome::NAME_BYTES)
+                && let Ok(words) = jig_client::contract::Text::new(words, project_name_bytes())
             {
                 state.written = Some(words.into_bytes());
                 state.unnamed = false;
@@ -1495,6 +1499,10 @@ fn step_with_approvals(
         Event::Told { told: Told::Changed { handle } } if handle == me_handle() => {
             redraw = me_needs_redraw(pages, client);
             me_changed(pages, client, out);
+            if let Some(home) = unlisted_home(client, &pages.address) {
+                open(pages, env, client, home.clone(), false, out);
+                out.push(Request::Replace { address: home });
+            }
             pages.team.me_changed(&pages.address, client);
             if let Some(chat) = &mut pages.chat {
                 chat.me_changed(client, out);
@@ -1521,11 +1529,18 @@ fn step_with_approvals(
             }
         }
     }
-    if pages.root_pending
-        && let Some(me) = accounts::current_me(client)
+    if let Some(me) = accounts::current_me(client)
+        && let Some(landing) = pages.landing.take()
     {
-        pages.root_pending = false;
-        out.push(Request::Replace { address: rail::root_home(Some(me)) });
+        let address = match landing {
+            Landing::Home => rail::root_home(Some(me)),
+            Landing::Named { name, page } => {
+                let address = resolve_name(me, &name, page);
+                open(pages, env, client, address.clone(), false, out);
+                address
+            }
+        };
+        out.push(Request::Replace { address });
     }
     if pages.watching && !pages.accounts_watching && link == Link::Live {
         pages.accounts_watching = true;
@@ -1538,7 +1553,7 @@ fn step_with_approvals(
         page.read_environment(&pages.address, link, &mut pages.next, out);
         page.refresh_login(client, &mut pages.serial, out);
     }
-    default_chosen(pages, client);
+    default_chosen(pages, client, out);
     switcher_chosen(pages, client, out);
     returned(pages, client, out);
     if let Address::ConnectModel { .. } = pages.address
@@ -1668,6 +1683,16 @@ fn step_with_approvals(
             | Address::Adopt { .. } => true,
         };
     pages.needs.configure(showing, &env.limits, out);
+    // AllHome is also the address held while a named path waits for the hello.
+    // Open its reads only if it is the resolved destination.
+    if pages.address == Address::AllHome
+        && pages.landing.is_none()
+        && pages.all_home.is_some()
+        && pages.inbox.is_none()
+        && accounts::current_me(client).is_some()
+    {
+        pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
+    }
     configure_across(pages, env, client, out);
     prepare_rail_chats(pages, client);
     if let Some((project, _)) = &pages.ask_with
@@ -1893,6 +1918,12 @@ fn receive_project_needs(
     reason = "routes project deletion and launchpad replies beside their page watches without changing their order"
 )]
 fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+    if let Some(home) = &mut pages.home
+        && let Some(brief) = &mut home.brief
+        && brief.told(&told, client, env, &mut pages.next, out)
+    {
+        return true;
+    }
     if let Some(roots) = &mut pages.work_roots
         && roots.told(client, &told, out)
     {
@@ -1904,7 +1935,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if limit_settings::told(pages, &told, env.now, &env.limits) {
         return true;
     }
-    if delete_project::told(pages, &told, out) {
+    if delete_project::told(pages, &told) {
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
@@ -2132,7 +2163,7 @@ fn started(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(mut page) = pages.waits.take() {
         page.reset(out);
     }
-    pages.root_pending = false;
+    pages.landing = None;
     if let Some(page) = pages.how.take() {
         page.leave(out);
     }
@@ -2191,6 +2222,14 @@ fn live_lists<'a>(
 }
 
 fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Request>) {
+    if let Some(home) = &mut pages.home
+        && let Some(brief) = &mut home.brief
+    {
+        brief.fire(now, link, &mut pages.next, out);
+    }
+    if let Some(kept) = &mut pages.kept_launchpad {
+        kept.fire_brief(now, link, &mut pages.next, out);
+    }
     for list in
         live_lists(pages.goals.as_mut(), pages.chats.as_mut(), pages.milestones.as_mut(), pages.work_roots.as_mut())
             .into_iter()
@@ -2275,6 +2314,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
         },
         match &pages.work_roots {
             Some(roots) => roots.list.next_deadline(),
+            None => None,
+        },
+        match pages.launchpad_brief() {
+            Some(brief) => brief.next_deadline(),
             None => None,
         },
     ]
@@ -2414,6 +2457,50 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
+/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
+#[must_use]
+pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
+    match crate::address::project_named(me, name) {
+        Some(project) => page.at(project),
+        None => rail::root_home(Some(me)),
+    }
+}
+
+fn unlisted_home(client: &Client, address: &Address) -> Option<Address> {
+    let project = address.project()?;
+    let me = accounts::current_me(client)?;
+    if contains(me, Some(project)) { None } else { Some(rail::root_home(Some(me))) }
+}
+
+fn wait_to_land(pages: &mut Pages, env: &Env<Limits>, client: &Client, landing: Landing, out: &mut Queue<Request>) {
+    launchpad::Kept::discard(pages, out);
+    if pages.launchpad {
+        launchpad::Kept::depart(pages, &Address::Inbox { filter: crate::address::Filter::ALL }, out);
+    }
+    open(pages, env, client, Address::AllHome, false, out);
+    pages.landing = Some(landing);
+}
+
+fn open(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    address: Address,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    team::hand::leave(pages, out);
+    if (returning || pages.address != address)
+        && let Some(chat) = &pages.chat
+    {
+        chat.leave_talk(client, &mut pages.serial, out);
+    }
+    went(pages, env, client, address, returning, out);
+    if let Some(project) = address_project(&pages.address) {
+        choose_project(pages, client, project);
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one navigation transition releases page reads and opens its destination")]
 fn went(
     pages: &mut Pages,
@@ -2423,7 +2510,7 @@ fn went(
     returned: bool,
     out: &mut Queue<Request>,
 ) {
-    pages.root_pending = false;
+    pages.landing = None;
     // Opting in changes the next Home entry, not the Home being left.
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
@@ -2694,7 +2781,7 @@ fn went(
         if !keep_changes && let Some(changes) = pages.changes.take() {
             changes.leave(out);
         }
-        if let Some(home) = pages.home.take() {
+        if let Some(mut home) = pages.home.take() {
             home.leave(out);
         }
         leave_across(pages, out);
@@ -2773,7 +2860,6 @@ fn went(
         }
         if address == Address::AllHome {
             pages.all_home = Some(all_home::AllHome::new(true, None, env.limits.forge));
-            pages.inbox = Some(inbox::Inbox::new(crate::address::Filter::ALL, pages.next, &env.limits, out));
         }
         if let Address::Inbox { filter } = address {
             pages.needs_decided = Some(all_home::AllHome::new(false, filter.project, env.limits.forge));
@@ -3368,40 +3454,7 @@ fn work_project(address: &Address) -> Option<u32> {
 }
 
 fn address_project(address: &Address) -> Option<u32> {
-    match address {
-        Address::Home { project }
-        | Address::Talk { project, .. }
-        | Address::Work { project, .. }
-        | Address::Goals { project, .. }
-        | Address::Waits { project, .. }
-        | Address::Tasks { project, .. }
-        | Address::Changes { project }
-        | Address::Team { project, .. }
-        | Address::Settings { project }
-        | Address::Models { project }
-        | Address::Builders { project }
-        | Address::Role { project, .. }
-        | Address::Rule { project, .. }
-        | Address::Repositories { project }
-        | Address::Ask { project }
-        | Address::Tell { project } => Some(*project),
-        Address::AllHome
-        | Address::Inbox { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Accounts
-        | Address::Forges
-        | Address::ConnectForge { .. }
-        | Address::ConnectModel { .. }
-        | Address::Welcome { .. }
-        | Address::Chat { .. }
-        | Address::Task { .. }
-        | Address::Adopt { .. } => None,
-    }
+    if let Address::Adopt { .. } = address { None } else { address.project() }
 }
 
 fn choose_project(pages: &mut Pages, client: &Client, project: u32) {
@@ -3519,7 +3572,6 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         }
     }
     project_changed(pages, client);
-    default_chosen(pages, client);
 }
 
 pub fn project_changed(pages: &mut Pages, client: &Client) {
@@ -3722,14 +3774,17 @@ fn leave_conversations(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn make_default(pages: &mut Pages, out: &mut Queue<Request>) {
-    if pages.address != (Address::Welcome { step: crate::Step::Ready }) || pages.default_project.making.is_some() {
+    if pages.address != (Address::Welcome { step: crate::Step::Ready })
+        || pages.default_project.making.is_some()
+        || pages.default_project.project.is_some()
+    {
         return;
     }
     if !pages.welcome_ready {
         return;
     }
     let offered = welcome::offered(pages.welcome_first(), pages.welcome_copies());
-    let Ok(asked) = jig_client::contract::Text::new(pages.default_project.asked(&offered).into(), welcome::NAME_BYTES)
+    let Ok(asked) = jig_client::contract::Text::new(pages.default_project.asked(&offered).into(), project_name_bytes())
     else {
         return;
     };
@@ -3814,8 +3869,7 @@ fn default_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &To
         | jig_client::Outcome::Lost => pages.default_project.ended = Some(welcome::Ended::Unknown),
     }
     if let Some(project) = pages.default_project.project {
-        default_chosen(pages, client);
-        out.push(Request::Show { address: Address::Home { project } });
+        default_chosen(pages, client, out);
         adopt(pages, env, project, out);
         if let Some(copies) = pages.welcome_copies.clone() {
             copy_all(pages, env, client, project, &copies, out);
@@ -3823,11 +3877,12 @@ fn default_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: &To
     }
     true
 }
-fn default_chosen(pages: &mut Pages, client: &Client) {
+fn default_chosen(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
     if let Some(project) = pages.default_project.project {
         choose_project(pages, client, project);
         if pages.project == Some(project) {
             pages.default_project.project = None;
+            out.push(Request::Show { address: Address::Home { project } });
         }
     }
 }
@@ -4079,10 +4134,10 @@ pub fn forge_ended(root: &mut dyn Routing, env: &Env<Limits>, number: u16) {
 
 fn leave_across(pages: &mut Pages, out: &mut Queue<Request>) {
     pages.projects.leave(out);
-    if let Some(reads) = pages.all_home.take() {
+    if let Some(mut reads) = pages.all_home.take() {
         reads.leave(out);
     }
-    if let Some(reads) = pages.needs_decided.take() {
+    if let Some(mut reads) = pages.needs_decided.take() {
         reads.leave(out);
     }
 }

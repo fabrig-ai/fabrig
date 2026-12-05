@@ -54,6 +54,7 @@ fn two_projects() -> c::Me {
     let owner = me.projects.get(0).expect("first project").clone();
     let mut other = owner.clone();
     other.project = OTHER;
+    other.name = fixtures::project(OTHER, b"other").name;
     me.projects = List::with_capacity(PROJECT_ROWS);
     me.projects.push(owner).expect("first");
     me.projects.push(other).expect("second");
@@ -74,24 +75,26 @@ fn project_reads(out: &mut Queue<Request>, wanted: u32) -> List<Handle> {
 }
 
 #[test]
-fn unlisted_home_and_settings_keep_one_project_read_until_the_address_leaves() {
-    for address in [Address::Home { project: UNKNOWN }, Address::Settings { project: UNKNOWN }] {
+fn home_and_settings_keep_one_read_while_listed_and_leave_when_unlisted() {
+    for address in [Address::Home { project: OTHER }, Address::Settings { project: OTHER }] {
         for before_me in [false, true] {
             let mut f = fixture();
             if !before_me {
                 deliver(&mut f, two_projects());
             }
             event(&mut f, Event::Went { address: address.clone() });
-            let mut reads = project_reads(&mut f.out, UNKNOWN);
+            let mut reads = project_reads(&mut f.out, OTHER);
             if before_me {
                 assert!(reads.is_empty(), "the rail waits for the hello's me");
                 deliver(&mut f, two_projects());
-                reads = project_reads(&mut f.out, UNKNOWN);
+                reads = project_reads(&mut f.out, OTHER);
             }
             assert_eq!(reads.len(), 1);
             let handle = *reads.get(0).expect("one project read");
             deliver(&mut f, two_projects());
-            assert!(project_reads(&mut f.out, UNKNOWN).is_empty(), "no second read while pending");
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "no second read while pending");
+            deliver(&mut f, fixtures::chats::me());
+            assert_eq!(f.pages.address(), &Address::Home { project: fixtures::PROJECT });
             event(
                 &mut f,
                 Event::Told {
@@ -99,11 +102,12 @@ fn unlisted_home_and_settings_keep_one_project_read_until_the_address_leaves() {
                 },
             );
             event(&mut f, Event::Went { address: address.clone() });
+            deliver(&mut f, fixtures::chats::me());
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "no read for an unlisted project");
             deliver(&mut f, two_projects());
-            assert!(project_reads(&mut f.out, UNKNOWN).is_empty(), "me must not refresh an unlisted project");
-            event(&mut f, Event::Went { address: Address::AllHome });
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "restoring membership does not reopen the page");
             event(&mut f, Event::Went { address: address.clone() });
-            assert_eq!(project_reads(&mut f.out, UNKNOWN).len(), 1, "a new visit reads again");
+            assert_eq!(project_reads(&mut f.out, OTHER).len(), 1, "a new visit reads again");
         }
     }
 }
@@ -140,20 +144,32 @@ fn listed_home_and_settings_share_the_teams_read_and_membership_refresh() {
 }
 
 #[test]
-fn project_addresses_wait_until_me_lists_their_project() {
-    for address in [
-        Address::Home { project: OTHER },
-        Address::Settings { project: OTHER },
-        Address::Repositories { project: OTHER },
-        Address::Ask { project: OTHER },
-    ] {
-        let mut f = fixture();
-        event(&mut f, Event::Went { address });
-        assert_eq!(f.pages.project(), None);
-        deliver(&mut f, fixtures::chats::me());
-        assert_eq!(f.pages.project(), Some(fixtures::PROJECT));
-        deliver(&mut f, two_projects());
-        assert_eq!(f.pages.project(), Some(OTHER));
+fn named_project_addresses_wait_for_the_first_me() {
+    use crate::address::ProjectPage;
+    for listed in [true, false] {
+        for page in [ProjectPage::Home, ProjectPage::Settings, ProjectPage::Repositories, ProjectPage::Ask] {
+            let expected = if listed { page.clone().at(OTHER) } else { Address::Home { project: fixtures::PROJECT } };
+            let mut f = fixture();
+            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page });
+            assert!(f.pages.root_pending());
+            assert_eq!(f.pages.project(), None);
+            assert!(project_reads(&mut f.out, OTHER).is_empty());
+            deliver(&mut f, if listed { two_projects() } else { fixtures::chats::me() });
+            assert!(!f.pages.root_pending());
+            assert_eq!(f.pages.address(), &expected);
+            assert_eq!(f.pages.project(), expected.project());
+            let mut replace = false;
+            for request in &f.out {
+                if let Request::Replace { address } = request {
+                    replace |= address == &expected;
+                }
+            }
+            assert!(replace, "replace the path with the resolved address");
+            if !listed {
+                deliver(&mut f, two_projects());
+                assert_eq!(f.pages.address(), &expected, "a missing path does not reopen on a later me");
+            }
+        }
     }
 }
 

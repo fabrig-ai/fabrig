@@ -35,6 +35,16 @@ fn exceptions_only_shrink() {
 }
 
 #[test]
+fn a_fuzz_target_exception_requires_its_finding() {
+    let exceptions = [Exception { what: "demo fuzz", until: "never: a fuzz target" }];
+    assert_eq!(judged("demo", &["demo fuzz".to_owned()], &exceptions), None);
+    assert_eq!(
+        judged("demo", &[], &exceptions).as_deref(),
+        Some("demo: demo fuzz (until never: a fuzz target): remove it: the check's exceptions only shrink")
+    );
+}
+
+#[test]
 fn layout_requires_the_named_package_path_and_no_library_or_other_binary() {
     for (package, path, extra, expected) in [
         ("demo", "/workspace/skein/bin/demo/main.rs", None, vec![]),

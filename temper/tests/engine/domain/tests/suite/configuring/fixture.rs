@@ -114,7 +114,7 @@ pub(super) fn repository_projects() -> World {
     let mut config = config();
     let other = core::SeedProject {
         number: 2,
-        name: "Other project".into(),
+        name: "Other-project".into(),
         policy: config.core.seed_projects[0].policy.clone(),
     };
     let mut projects = config.core.seed_projects.into_vec();

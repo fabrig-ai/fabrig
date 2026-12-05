@@ -173,3 +173,31 @@ starting. A summary row, holding no run wait, says starting: the task's
 document says why. A run waiting for an account has replied, as far as a
 caller waiting for a reply goes, since nothing moves it but an act; one
 waiting for a credential or a host has not.
+
+## 7. `output`
+
+- **`output`:** a process's output records as lines of text, for every
+  client that shows them (`../contract/output.md`, 4). Adopted by 5's
+  rule: an application's page drew them first, and a command line reads
+  them too. It takes one process's records in stream order, from one
+  page or from several read on from each other, and answers its lines,
+  each with its offset, where it starts in the process's output.
+- **One stream per pipe:** a chunk's runs say which pipe each of its
+  bytes came from. Each pipe's bytes are decoded as one UTF-8 stream
+  across chunks and across the other pipe's runs, so a character split
+  by them comes whole where its last byte falls. A sequence that is
+  invalid, or cut by a gap or by the records' first or last edge, comes
+  as U+FFFD; where both pipes hold a cut one at an edge, they come in
+  the order of their last bytes.
+- **Control characters:** every character of Unicode's category Cc but
+  line feed and tab comes escaped as `\u{H}`, its code in lower-case
+  hexadecimal with no padding, as Rust's `escape_unicode` writes it: an
+  escape `\u{1b}`, a carriage return `\u{d}`.
+- **Lines:** a line feed ends a line, whichever pipe it came from, and
+  the line says which; a line holds its runs in the order read, each
+  its pipe and its text, without the line feed. A gap is a line of its
+  own, its bytes; the end a last line, the process's `OutputEnd`; the
+  records' last line, where no line feed ends it, is a line too. A line
+  begun before the records' first is given from their first offset.
+- **No words:** a gap's and an end's are the application's, as are how
+  it marks a pipe and what it does past its own bound.

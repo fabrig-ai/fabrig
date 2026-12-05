@@ -11,7 +11,9 @@ use jig_client::{Down, UnlinkedRequest, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
 
 fn frame(role: Option<c::HeldRole>) -> c::WatchEvent {
-    let c::WatchEvent::Delivered(c::Delivery::Me(mut me)) = fixtures::frame(fixtures::PARTY) else { unreachable!() };
+    let c::WatchEvent::Delivered(c::Delivery::Me(mut me)) = fixtures::project_frame(fixtures::PARTY) else {
+        unreachable!()
+    };
     me.deployment_role = role;
     c::WatchEvent::Delivered(c::Delivery::Me(me))
 }

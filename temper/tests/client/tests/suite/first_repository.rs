@@ -354,7 +354,7 @@ fn ready_copies_reach_the_engines_making_rows_in_order() {
     assert_eq!(
         sent,
         vec![jig_client::contract::Ask::MakeProject {
-            name: jig_client::contract::Text::new(b"Widget".as_slice().into(), 64).unwrap(),
+            name: jig_client::contract::Text::new(b"widget".as_slice().into(), 32).unwrap(),
             policy: 1
         }]
     );

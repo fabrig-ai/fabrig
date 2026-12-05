@@ -182,6 +182,8 @@ impl Words {
                     NameRule::Control => JigPhrase::NameControl,
                     NameRule::Space => JigPhrase::NameSpace,
                     NameRule::Digits => JigPhrase::NameDigits,
+                    NameRule::Character => JigPhrase::NameCharacter,
+                    NameRule::Reserved => JigPhrase::NameReserved,
                 };
                 self.text(b, phrase, &[]);
             }

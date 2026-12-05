@@ -99,6 +99,7 @@ pub(crate) fn went(root: &mut Domain, place: &Place) {
             again: None,
         }),
         Place::Address(_)
+        | Place::Named { .. }
         | Place::Authorize { .. }
         | Place::AuthorizeMalformed
         | Place::Root

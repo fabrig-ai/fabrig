@@ -757,7 +757,7 @@ fn party_entries(project: u32, chat: u64) -> [jig_domain_people::PartyIntent; 4]
         ),
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(project),
-            jig_domain_contract::ops::Op::Rename { name: "Another name".into() },
+            jig_domain_contract::ops::Op::Rename { name: "Another-name".into() },
         ),
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(project),
@@ -964,7 +964,7 @@ fn a_deletion_holds_its_place_until_it_ends() {
 
     let make = jig_domain_people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Deployment,
-        jig_domain_contract::ops::Op::MakeProject { name: "Project 1".into(), policy: 1, maker: None },
+        jig_domain_contract::ops::Op::MakeProject { name: "project-1".into(), policy: 1, maker: None },
     );
     assert_eq!(
         party_answer(&mut world, REFUSED, make.clone()),
@@ -989,7 +989,7 @@ fn a_deleted_projects_name_is_free_and_its_number_never_comes_back() {
         130,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Project 1".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "project-1".into(), policy: 1, maker: None },
         ),
     );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: made }) = answer else {
@@ -1004,7 +1004,7 @@ fn a_deleted_projects_name_is_free_and_its_number_never_comes_back() {
         131,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Later project".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Later-project".into(), policy: 1, maker: None },
         ),
     );
     let people::Reply::Outcome(people::Outcome::ProjectMade { project: later }) = answer else {

@@ -241,9 +241,10 @@
   `shapes::remove_project` (jig's `client/domain/client/helpers.md`;
   `jig/docs/design/client/domain/contract/requests.md`, 2), one keyed request. Answered
   removed, the sheet goes, the project leaves `me`, and with it the
-  navigation and every list (`../view-navigation.md`, 1), and the client goes to
-  `AllHome`, All projects (`home.md`, 1), where, with no project left,
-  the column "No project yet" draws (`welcome.md`, 1). Refused, the sheet
+  navigation and every list (`../view-navigation.md`, 1), and its page,
+  no longer one `me` lists, opens Home by the root's rule (`home.md`, 1),
+  where, with no project left, the column "No project yet" draws
+  (`welcome.md`, 1). Refused, the sheet
   stays, saying why above its acts in jig's words: a project with live
   tasks, "This project has live tasks; end them first: T12, T15", each
   number the task's, and ", and 2 more" past jig's 32; a refusal of the

@@ -60,7 +60,7 @@ pub(super) fn valid(
             let Value::Text(text) = value else { return Err(Usage::Kind { tool: 0, form: 0, argument }) };
             finding(text).is_some()
         }
-        Kind::Turn => {
+        Kind::Turn | Kind::Process => {
             let Value::Turn(_) = value else {
                 return Err(Usage::Kind { tool: 0, form: 0, argument });
             };
@@ -164,7 +164,7 @@ pub fn decode(table: &[&Tool], kind: Kind, bounds: Bound, word: &[u8]) -> Option
             finding(word)?;
             Value::Text(Box::from(word))
         }
-        Kind::Turn => Value::Turn(turn(word)?),
+        Kind::Turn | Kind::Process => Value::Turn(turn(word)?),
         Kind::Cursor => Value::Cursor(hex(word)?),
         Kind::Group if word == b"offers" => Value::Group(InboxKind::Offers),
         Kind::Group => Value::Group(InboxKind::Jig(match word {

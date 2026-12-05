@@ -411,7 +411,10 @@ mod tests {
             assert_eq!(links.len(), usize::from(parent.is_some()), "{requester:?}");
             if let Some(parent) = parent {
                 let node = find(&view, skein_ui::Role::Link, parent.as_bytes());
-                assert_eq!(temper_client_view::href(&mut view, node).as_deref(), Some(b"/tasks/12".as_slice()));
+                assert_eq!(
+                    temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+                    Some(b"/tasks/12".as_slice())
+                );
             }
         }
     }

@@ -393,7 +393,10 @@ fn stop_presses_open_move_and_close_cards() {
             named(view.tree(), role, words);
         }
         let open = named(view.tree(), Role::Link, "Open the reviewer ›".as_bytes()).id;
-        assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/projects/1/settings/roles/4".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, open, f.root.pages().me(f.root.client())).as_deref(),
+            Some(b"/Shop/settings/roles/4".as_slice())
+        );
         let review = named(view.tree(), Role::Button, b"review, an agent");
         assert!(review.states.as_slice().contains(&State::Expanded));
         let id = review.id;
@@ -405,20 +408,20 @@ fn stop_presses_open_move_and_close_cards() {
             (
                 b"produce, an agent".as_slice(),
                 Some(b"Produce".as_slice()),
-                Some(("Open the producer ›", b"/projects/1/settings/roles/3".as_slice())),
+                Some(("Open the producer ›", b"/Shop/settings/roles/3".as_slice())),
             ),
             (b"produce, an agent", None, None),
             (
                 b"review, an agent",
                 Some(b"Review".as_slice()),
-                Some(("Open the reviewer ›", b"/projects/1/settings/roles/4".as_slice())),
+                Some(("Open the reviewer ›", b"/Shop/settings/roles/4".as_slice())),
             ),
         ] {
             press(&mut f.root, browser, Role::Button, label);
             let mut view = if browser { f::browser_page_view(&f.root) } else { f::page_view(&f.root) };
             if let Some((label, href)) = link {
                 let id = named(view.tree(), Role::Link, label.as_bytes()).id;
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(href));
+                assert_eq!(crate::href(&mut view, id, f.root.pages().me(f.root.client())).as_deref(), Some(href));
             }
             assert_eq!(
                 view.tree()
@@ -467,7 +470,10 @@ fn stop_presses_open_move_and_close_cards() {
             assert_eq!(links.len(), usize::from(link.is_some()));
             if let Some(link) = link {
                 let id = named(view.tree(), Role::Link, link.as_bytes()).id;
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/projects/1/settings/rules/1/1".as_slice()));
+                assert_eq!(
+                    crate::href(&mut view, id, f.root.pages().me(f.root.client())).as_deref(),
+                    Some(b"/Shop/settings/rules/1/1".as_slice())
+                );
             }
         }
         press(&mut f.root, browser, Role::Button, b"merge, code");
@@ -787,10 +793,10 @@ fn settings_is_current_in_the_rail_and_phone_tabs() {
 }
 
 #[test]
-fn unlisted_project_says_what_home_says_in_both_shells() {
+fn an_unlisted_ask_opens_home_in_both_shells() {
     let (root, _, _) = f::root_at(Address::Ask { project: UNKNOWN }, &f::domain_limits());
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-        assert!(String::from_utf8_lossy(&f::main_text(view.tree())).contains("Project 99 is not one of yours."));
+        assert_eq!(root.pages().address(), &Address::AllHome);
         let node = named(view.tree(), Role::Link, b"Work").id;
         assert_eq!(
             crate::act(&mut view, node, Act::Press),
@@ -950,7 +956,10 @@ fn asking_chat_picker_applies_to_its_next_run() {
         assert_eq!(byline.description.as_deref(), Some(b"chosen".as_slice()));
         assert!(byline.styles.as_slice().contains(&look::MODEL));
         let settings = named(view.tree(), Role::Link, b"How work runs").id;
-        assert_eq!(crate::href(&mut view, settings).as_deref(), Some(b"/projects/1/settings".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, settings, root.pages().me(root.client())).as_deref(),
+            Some(b"/Shop/settings".as_slice())
+        );
         let id = named(view.tree(), Role::Button, b"second").id;
         let action = crate::act(&mut view, id, Act::Press).expect("picker action");
         assert_eq!(action, d::Action::Pages(pages::Act::Choice(Choice::Model { index: 1, account: None })));
@@ -981,7 +990,10 @@ fn composer_and_path_emit_the_requested_acts() {
         for (node, address) in
             [(back, Address::Home { project: f::PROJECT }), (links[0], Address::Home { project: f::PROJECT })]
         {
-            assert_eq!(crate::href(&mut view, node).as_deref(), Some(d::address::print(&address).as_ref()));
+            assert_eq!(
+                crate::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+                Some(d::address::print(&address, root.pages().me(root.client())).expect("listed page path").as_ref())
+            );
             assert_eq!(crate::act(&mut view, node, Act::Press), Some(d::Action::Pages(pages::Act::Go { address })));
         }
     }

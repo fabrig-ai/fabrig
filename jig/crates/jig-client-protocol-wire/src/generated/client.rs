@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xc6, 0x5d, 0x8d, 0x56, 0x23, 0xd3, 0x3e, 0x85, 0x18, 0xa7, 0xe7, 0x96, 0x45, 0xf4, 0x87, 0x63, 0xcd, 0x36, 0xef,
-    0xb6, 0x5b, 0x11, 0x14, 0xe6, 0x98, 0x2f, 0xc3, 0x1e, 0x56, 0x55, 0x42, 0xd8,
+    0x14, 0xec, 0xd7, 0xc3, 0x7f, 0xd3, 0x6e, 0xb2, 0xa8, 0x4e, 0xc1, 0x60, 0x47, 0x41, 0xad, 0xb0, 0x35, 0x11, 0x53,
+    0xa2, 0xa0, 0xbf, 0x8f, 0xae, 0x34, 0x2f, 0x6f, 0x46, 0x57, 0x7b, 0x19, 0x43,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -31059,6 +31059,8 @@ pub enum NameRule {
     Control,
     Space,
     Digits,
+    Character,
+    Reserved,
 }
 
 // Record: NameRule.
@@ -31069,7 +31071,9 @@ impl NameRule {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -31104,6 +31108,8 @@ impl Record for NameRule {
             Self::Control => field::put(out, &[2], paths::NAME_RULE_TAG),
             Self::Space => field::put(out, &[3], paths::NAME_RULE_TAG),
             Self::Digits => field::put(out, &[4], paths::NAME_RULE_TAG),
+            Self::Character => field::put(out, &[5], paths::NAME_RULE_TAG),
+            Self::Reserved => field::put(out, &[6], paths::NAME_RULE_TAG),
         }
     }
 
@@ -31115,7 +31121,9 @@ impl Record for NameRule {
             2 => Ok(Self::Control),
             3 => Ok(Self::Space),
             4 => Ok(Self::Digits),
-            5..=u8::MAX => Err(Problem { path: paths::NAME_RULE_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::Character),
+            6 => Ok(Self::Reserved),
+            7..=u8::MAX => Err(Problem { path: paths::NAME_RULE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

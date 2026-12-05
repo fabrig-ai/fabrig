@@ -158,6 +158,7 @@ pub fn argument_type(kind: Kind, out: &mut Writer) -> Result<(), Overflow> {
         Kind::Project { .. } => b"a project's name or number",
         Kind::Finding => b"P/N: a project name or number, then a finding number",
         Kind::Turn => b"an attempt and a turn, A.T",
+        Kind::Process => b"an attempt and a process, A.P",
         Kind::Cursor => b"a cursor, as a read prints it",
         Kind::Group => b"one of questions, proposals, escalations, person-tasks, results, replies or offers",
         Kind::Order => b"one of activity or priority",

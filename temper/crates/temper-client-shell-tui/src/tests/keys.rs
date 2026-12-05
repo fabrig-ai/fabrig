@@ -97,7 +97,7 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
     assert_eq!(host.view.tab(), Some(Tab::Team));
     assert_eq!(host.words(), b"fix the flaky1234nqc?");
 
-    let mut host = goal_host();
+    let mut host = milestone_host();
     let goal = Row::Goal { task: NEWEST };
     close::pick_row(&mut host, goal);
     for (key, tab, row) in [
@@ -293,7 +293,7 @@ fn o_and_slash_open_share_the_picked_rows_web_address() {
     row_web(&mut needs, need, b"http://127.0.0.1:8367/needs?project=3", true);
     let mut team = talk::roles_host();
     give(&mut team, Event::Tab { tab: Tab::Team });
-    row_web(&mut team, Row::Role { project: 3, task: 7 }, b"http://127.0.0.1:8367/projects/3/team?role=7", true);
+    row_web(&mut team, Row::Role { project: 3, task: 7 }, b"http://127.0.0.1:8367/Project/team?role=7", true);
 }
 
 #[test]

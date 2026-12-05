@@ -648,7 +648,7 @@ impl Walk {
             200 => self.calls.push(super::requests::ask(
                 visitor,
                 &c::Ask::MakeProject {
-                    name: c::Text::new(b"Other public project".as_slice().into(), 64)
+                    name: c::Text::new(b"Other-public-project".as_slice().into(), 64)
                         .map_err(|why| format!("name: {why:?}"))?,
                     policy: 1,
                 },
@@ -706,7 +706,7 @@ impl Walk {
                     .iter()
                     .find(|row| row.project != project)
                     .ok_or_else(|| String::from("other project"))?;
-                match (&(other_row.name.as_ref()), &(b"Other public project")) {
+                match (&(other_row.name.as_ref()), &(b"Other-public-project")) {
                     (left, right) if left != right => {
                         let finding = String::from("the public record carries the project's name");
                         return Err(format!("{finding}\n left: {left:?}\nright: {right:?}"));
