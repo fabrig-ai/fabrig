@@ -145,6 +145,50 @@ fn one_step_links_an_approval_without_delegation_to_owners() {
 }
 
 #[test]
+fn linking_an_approval_replaces_the_pending_role_only_wait() {
+    use jig_domain_contract::{
+        ops::{AtBound, Thing, WaitObject},
+        procedures::{Reported, ReportedBound},
+    };
+    use skein_lib::List;
+    use temper_client_protocol_wire::waits::{CHANGE_QUEUED, THING_OWNER_SIGN_OFF, THING_ROLE, THING_TASK};
+
+    let (mut domain, env) = fixture(people::Kind::Person);
+    let sign_off = Thing { what: THING_OWNER_SIGN_OFF, number: u64::from(PROJECT), owner: None };
+    // One forge step asks for approval and reports a shortfall before the ask has a task number.
+    let mut out = Queue::uncapped();
+    out.push(forge::Request::OwnerApproval { task: TASK, head: HEAD, what: CI.into(), until: env.wall });
+    out.push(forge::Request::Waits {
+        task: TASK,
+        waits: List::from_boxed(Box::new([Reported {
+            kind: WaitKind::SignOff,
+            object: WaitObject::Procedure {
+                step: CHANGE_QUEUED,
+                things: List::from_boxed(Box::new([sign_off, Thing { what: THING_ROLE, number: 0, owner: None }])),
+            },
+            since: env.wall,
+            bound: ReportedBound::Figure(AtBound::Overdue),
+        }])),
+    });
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    super::super::outputs(&mut domain, &env, &mut decision, &mut out);
+    crate::route::route_into(&mut domain, &env, &mut decision);
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, true);
+
+    let ask = domain.forge.change(TASK).unwrap().owner_ask.expect("the ask was linked");
+    let waits = jig_domain_core::test_access::core(&domain.engine).waits(TASK);
+    let wait = waits.own.get(0).expect("the sign-off wait");
+    assert_eq!(wait.kind, WaitKind::SignOff);
+    assert_eq!(
+        wait.object,
+        WaitObject::Procedure {
+            step: CHANGE_QUEUED,
+            things: List::from_boxed(Box::new([sign_off, Thing { what: THING_TASK, number: ask.task, owner: None }])),
+        }
+    );
+}
+
+#[test]
 fn a_live_approval_is_relinked_instead_of_making_another() {
     let (mut domain, mut env) = fixture(people::Kind::Person);
     wait(&mut domain, &env, 1);

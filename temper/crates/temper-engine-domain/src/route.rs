@@ -976,7 +976,7 @@ fn forge_event(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, 
         let revision = row.revisions.spec;
         domain.forge.refresh_task_hold(*task, hold);
         domain.forge.refresh_spec_revision(*task, revision, &mut out);
-        forge_route::owner_ask::recover(domain, env, decision, *task);
+        forge_route::owner_ask::recover(domain, env, *task, &mut out);
     }
     if let forge::Event::PersonOf { .. } = &event {
         let party = domain.sole_owner;
