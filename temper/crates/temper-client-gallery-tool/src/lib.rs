@@ -200,6 +200,7 @@ fn page_with(
             pictures: &[],
             components: &[],
             elements: temper_client_view::look::ELEMENTS,
+            wrapped_disclosure_names: &[],
             draw,
         },
         &bounds.tree,

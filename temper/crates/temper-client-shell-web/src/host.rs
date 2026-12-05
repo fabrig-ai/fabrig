@@ -661,6 +661,7 @@ pub fn page(bounds: &skein_ui::Limits, primary: Primary) -> Page<'static> {
             draw: view::paths::draw_any,
             components: &[],
             elements: view::look::ELEMENTS,
+            wrapped_disclosure_names: &[],
         },
         bounds,
         b"temper",

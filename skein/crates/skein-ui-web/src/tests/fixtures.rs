@@ -111,6 +111,7 @@ pub fn collecting() -> (Rc<Inbox<u8>>, Rc<RefCell<Vec<u8>>>) {
 }
 
 pub const OWNER: skein_ui::Owner = skein_ui::Owner { number: 1 };
+pub const MARK: skein_ui::Style = skein_ui::Style { owner: OWNER, token: 0 };
 pub const NAMES: &[skein_ui::look::Names<'_>] =
     &[skein_ui::look::Names { owner: OWNER, prefix: b"test", styles: &[b"test-mark"], regions: &[b"test-region"] }];
 pub const LIMITS: skein_ui::Limits = skein_ui::Limits {
@@ -141,11 +142,16 @@ pub fn look() -> crate::Look<'static> {
     crate::Look {
         components: &[],
         elements: &[],
+        wrapped_disclosure_names: &[],
         names: NAMES,
         pictures: &[(OWNER, &[b"picture.png"])],
         draw: no_drawing,
     }
 }
+pub fn wrapped_disclosure_look() -> crate::Look<'static> {
+    crate::Look { wrapped_disclosure_names: &[MARK], ..look() }
+}
+
 fn no_drawing(_: skein_ui::DrawingKind, _: &[u8], _: u16, _: u16, _: &mut skein_ui::scene::Scene) -> bool {
     false
 }

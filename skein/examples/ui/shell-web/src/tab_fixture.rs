@@ -22,7 +22,14 @@ enum Report {
 pub(super) fn start(mount: web_sys::Element, primary: Primary) {
     let limits = skein_ui_example_view::limits::limits();
     let page = Rc::new(RefCell::new(Page::new(
-        Look { names: &[], pictures: &[], components: &[], elements: &[], draw: skein_ui_example_view::draw::draw },
+        Look {
+            names: &[],
+            pictures: &[],
+            components: &[],
+            elements: &[],
+            wrapped_disclosure_names: &[],
+            draw: skein_ui_example_view::draw::draw,
+        },
         &limits,
         b"tab",
         primary,

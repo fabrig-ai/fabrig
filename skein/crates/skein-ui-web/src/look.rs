@@ -11,4 +11,6 @@ pub struct Look<'a> {
     /// Native hosts delegated to constructors in the same order on the web.
     pub components: &'a [(Owner, skein_ui::Role, skein_ui::Style)],
     pub elements: &'a [(Owner, skein_ui::Role, skein_ui::Style, &'static str)],
+    /// Disclosure styles that wrap the name and put the hint on the summary.
+    pub wrapped_disclosure_names: &'a [skein_ui::Style],
 }

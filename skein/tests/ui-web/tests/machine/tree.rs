@@ -17,7 +17,14 @@ fn check(case: Case, expected_ops: &[&[&str]], golden: &str) {
     let limits = tree::limits();
     let mut tree = Tree::new(case);
     let mut page = Page::new(
-        Look { names: &[], components: &[], pictures: &[], elements: &[], draw: skein_ui_example_view::draw::draw },
+        Look {
+            names: &[],
+            components: &[],
+            pictures: &[],
+            elements: &[],
+            wrapped_disclosure_names: &[],
+            draw: skein_ui_example_view::draw::draw,
+        },
         &limits,
         b"notes",
         Primary::Control,
