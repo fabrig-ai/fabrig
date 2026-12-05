@@ -483,7 +483,7 @@ sequences.
   libFuzzer binary is one line in the package's `fuzz/targets/`, its seeds
   and dictionary beside it. A failure names the check on its message's
   first line and what replays it on the lines after, so that one fault
-  makes one signature (`tools/fuzz/design.md`, 6). The HTTP machines' are
+  makes one signature (`tools/tiers/campaign.md`, 5). The HTTP machines' are
   ../design/net/http/testing.md, 8; the OAuth issuer's,
   ../design/oauth/issuer.md, 9.
 - **Off the gate:** the gate's clippy compiles every target, so none rots,
