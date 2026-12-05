@@ -30,6 +30,7 @@ pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
 pub(crate) const BOX: Token = Token::new(3);
+const ROW_NAME: Token = Token::new(0);
 #[derive(Debug)]
 pub(crate) struct Binds {
     events: List<Event>,
@@ -236,8 +237,18 @@ impl View {
     /// The box's node for a key that returns from the list to edit it.
     #[must_use]
     pub fn box_node(&self) -> Option<NodeId> {
+        self.bound_node(BOX)
+    }
+
+    /// The launchpad's chat name field, when it takes the row's place.
+    #[must_use]
+    pub fn row_name_node(&self) -> Option<NodeId> {
+        self.bound_node(ROW_NAME)
+    }
+
+    fn bound_node(&self, token: Token) -> Option<NodeId> {
         for node in self.tree().nodes() {
-            if self.tree().bound(node.id) == Some(Binding { owner: look::OWNER, token: BOX }) {
+            if node.binding == Some(Binding { owner: look::OWNER, token }) {
                 return Some(node.id);
             }
         }
@@ -722,11 +733,15 @@ fn launchpad_keys(view: &mut View, signed: &Signed, project: Option<u32>) -> Opt
         if view.rows.get(index) != Some(&row) {
             continue;
         }
-        view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close)));
+        view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close || part.renaming())));
         let address = page_address(&part.address, &row_page(row, project));
         view.row_event = Some(row_event(row, &address));
         view.focus = Some(address);
-        return view.list_focused().then_some(part.row_keys(row));
+        return if part.renaming() {
+            Some(Word::RowRenameKeys)
+        } else {
+            view.list_focused().then_some(part.row_keys(row))
+        };
     }
     None
 }
@@ -875,7 +890,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
     }
     match bound.act {
         Act::Input { value } => {
-            if bound.binding.token == look::LINK || bound.binding.token == BOX {
+            if bound.binding.token == look::LINK || bound.binding.token == BOX || bound.binding.token == ROW_NAME {
                 Some(Event::Typed { value })
             } else {
                 None
@@ -884,7 +899,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
         Act::Submit => {
             if bound.binding.token == look::LINK {
                 Some(Event::SignIn)
-            } else if bound.binding.token == BOX {
+            } else if bound.binding.token == BOX || bound.binding.token == ROW_NAME {
                 Some(Event::Send)
             } else {
                 None

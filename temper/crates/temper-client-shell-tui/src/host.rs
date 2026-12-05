@@ -338,7 +338,7 @@ impl Host {
             return duties;
         }
         let project = self.root.pages().project();
-        let renaming = self.root.pages().chat_name().is_some();
+        let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
@@ -488,7 +488,8 @@ impl Host {
             self.end_local();
         }
 
-        self.rename_outcome(renaming);
+        self.keep_row_rename();
+        self.rename_outcome(renaming_box);
         if self.words().is_empty() {
             self.state.as_mut().expect("started TUI").pastes_mut().retain(b"");
         }
@@ -1636,19 +1637,33 @@ impl Host {
         let Some((project, chip)) = tui::rename_target(&self.root, self.state()) else { return };
         let task = chip.task;
         let words = shared::name_to_edit(chip);
-        // Consume the command, not the underlying composer draft. The name
-        // only borrows its box; leaving still keeps the draft by its BoxKey.
+        // Consume the command, not the underlying composer draft.
         self.pressed(tui::Own::Rename.name());
         self.act(Act::ChatName(chat_name::Act::Open { project, task, words }));
-        if let Some((row, _)) = self.state().picked() {
-            self.tell(Told::Picked { row: Some(row), in_list: false });
+        if self.root.pages().chat().is_some() {
+            self.tell(Told::ReplacedBox);
+        } else {
+            self.tell(Told::Picked { row: Some(tui::Row::Chat { task }), in_list: true });
+            // The row field uses the same focus request counter as the box.
+            self.tell(Told::FocusBox);
         }
         self.rename_noticed = false;
-        self.tell(Told::ReplacedBox);
         self.focus.active = None;
     }
 
-    fn rename_outcome(&mut self, was_renaming: bool) {
+    fn keep_row_rename(&mut self) {
+        let pages = self.root.pages();
+        if pages.chat_name().is_some() && pages.chat().is_none() {
+            // A closed chat may still have a row, but it no longer has a name field.
+            self.build_view();
+            if self.view.row_name_node().is_none() {
+                self.act(Act::ChatName(chat_name::Act::Cancel));
+                self.clear_pick();
+            }
+        }
+    }
+
+    fn rename_outcome(&mut self, was_renaming_box: bool) {
         if let Some(name) = self.root.pages().chat_name() {
             if !self.rename_noticed
                 && let Some(outcome) = name.refusal()
@@ -1657,12 +1672,8 @@ impl Host {
                 self.rename_noticed = true;
                 self.notice(notice);
             }
-        } else if was_renaming && !self.closed {
+        } else if was_renaming_box && !self.closed {
             self.tell(Told::ReplacedBox);
-            // Only a pick on the shown launchpad belongs to this editor.
-            if let Some((row, _)) = self.state().picked() {
-                self.tell(Told::Picked { row: Some(row), in_list: true });
-            }
         }
     }
 
@@ -2404,6 +2415,13 @@ fn list_command(
     deleted: &mut Box<[u8]>,
     bounds: &skein_ui::Limits,
 ) -> Command {
+    if matches!(
+        key,
+        Key::Up | Key::Down | Key::Control(b'p' | b'n') | Key::Tab | Key::BackTab | Key::PageUp | Key::PageDown
+    ) && view.row_name_node().is_some()
+    {
+        return Command::Nothing;
+    }
     if view.list_focused() {
         if *key == Key::Char('/') {
             let Some(node) = view.box_node() else { return Command::Nothing };

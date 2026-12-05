@@ -20,6 +20,8 @@ const PARTY: u64 = 73;
 const CHAT: u64 = 9;
 const ENDED_CHAT: u64 = 10;
 const OLDER_CHAT: u64 = 11;
+const EDITED_NAME: &[u8] = b"Ledger tables";
+const BOX_DRAFT: &[u8] = b"fix the flaky";
 // Two hours after the landing, at 09:42; a brief is written at 07:42.
 const MINUTE: u64 = 60_000_000_000;
 const NOW: Wall = Wall::from_nanos(582 * MINUTE);
@@ -1032,6 +1034,57 @@ fn rows_keep_their_time_at_the_end() {
         assert_eq!(line.contains('…'), cut, "{columns} {line}");
         assert!(line.ends_with("today 07:42"));
         assert_eq!(line.chars().count(), usize::from(columns - 4));
+    }
+}
+
+fn editing_name(root: &mut Domain, tui: &mut Tui, task: u64, draft: &[u8]) {
+    use d::pages::{Act, chat_name};
+    f::event(root, Event::Act { action: d::Action::Pages(Act::ChatWords { words: draft.into() }) });
+    f::event(
+        root,
+        Event::Act {
+            action: d::Action::Pages(Act::ChatName(chat_name::Act::Open {
+                project: PROJECT,
+                task,
+                words: EDITED_NAME.into(),
+            })),
+        },
+    );
+    tui.step(Told::Picked { row: Some(Row::Chat { task }), in_list: true });
+    tui.step(Told::FocusBox);
+}
+
+fn row_name_view() -> crate::View {
+    let mut root = home(None, &[line(CHAT, b"Rename the billing tables", BRIEF_AT, false)]);
+    let mut tui = on(Tab::Chats);
+    editing_name(&mut root, &mut tui, CHAT, BOX_DRAFT);
+    build(&root, &tui)
+}
+
+#[test]
+fn the_row_name_takes_focus_and_leaves_the_box_dim() {
+    let view = row_name_view();
+    let field = view.tree().find(view.row_name_node().unwrap()).unwrap();
+    assert_eq!(field.role, Role::TextField);
+    assert_eq!(field.styles.as_slice(), &[look::FIELD]);
+    assert_eq!(field.value.as_ref().unwrap().text.as_ref(), EDITED_NAME);
+    assert!(field.focus.is_some());
+
+    let composer = view.tree().find(view.box_node().unwrap()).unwrap();
+    assert_eq!(composer.value.as_ref().unwrap().text.as_ref(), BOX_DRAFT);
+    assert_eq!(composer.focus, None);
+    assert!(composer.styles.as_slice().contains(&look::HINT));
+}
+
+#[test]
+fn the_row_name_field_reuses_the_boxs_events() {
+    let view = row_name_view();
+    let field = view.row_name_node().unwrap();
+    for (act, event) in [
+        (skein_ui::Act::Input { value: EDITED_NAME.into() }, crate::Event::Typed { value: EDITED_NAME.into() }),
+        (skein_ui::Act::Submit, crate::Event::Send),
+    ] {
+        assert_eq!(view::event(&view, field, act), Some(event));
     }
 }
 

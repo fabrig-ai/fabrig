@@ -146,6 +146,7 @@ pub enum Word {
     OpenCommand,
     RenameCommand,
     RenamePlaceholder,
+    RowRenameKeys,
     WebCommand,
     WebOpen,
     WebFresh,
@@ -320,7 +321,7 @@ pub enum Word {
     SendOverOne,
     SendOver,
 }
-pub(crate) const ALL: [Word; 309] = [
+pub(crate) const ALL: [Word; 310] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -459,6 +460,7 @@ pub(crate) const ALL: [Word; 309] = [
     Word::OpenCommand,
     Word::RenameCommand,
     Word::RenamePlaceholder,
+    Word::RowRenameKeys,
     Word::WebCommand,
     Word::WebOpen,
     Word::WebFresh,
@@ -837,6 +839,7 @@ impl Word {
             Self::OpenCommand => 101,
             Self::RenameCommand => 352,
             Self::RenamePlaceholder => 353,
+            Self::RowRenameKeys => 440,
             Self::WebCommand => 210,
             Self::WebOpen => 211,
             Self::WebFresh => 212,
@@ -1157,6 +1160,7 @@ impl Word {
             Self::OpenCommand => (&[b"Open this on the web"], &[]),
             Self::RenameCommand => (&[b"Rename this chat"], &[]),
             Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
+            Self::RowRenameKeys => (&[b"New name \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[]),
             Self::BoxStart => (&[b"What do you want to do in ", b"?  / for commands"], &[Slot::Title]),
             Self::NewChat => (&[b"New chat"], &[]),
             Self::ToWalk => (&[b"/needs"], &[]),

@@ -1,5 +1,7 @@
 //! The four launchpad tabs, laid with the measured body rows of the window.
-use super::{BRIEF_AT, CHAT, LEDE, MINUTE, NOW, PARTY, PROJECT, f, goal, home_team, line, on, project_needs, team};
+use super::{
+    BRIEF_AT, CHAT, LEDE, MINUTE, NOW, PARTY, PROJECT, editing_name, f, goal, home_team, line, on, project_needs, team,
+};
 use crate::{
     Row, Scheme, Tab, Told, Tui,
     view::{
@@ -17,6 +19,8 @@ use temper_client_view_parts::shared::NeedMark;
 const FULL: Size = Size { columns: 80, rows: 24 };
 const WIDE: Size = Size { columns: 110, rows: 32 };
 const NARROW: Size = Size { columns: 40, rows: 12 };
+// "Rename the billing tables" is the second of the chats numbered from 20.
+const BILLING_CHAT: u64 = 21;
 
 fn root(scrolled: bool) -> Domain {
     let mut working = line(CHAT + 1, b"csv-export questions", BRIEF_AT, false);
@@ -136,7 +140,7 @@ fn laid(root: &Domain, tui: &mut Tui, scheme: Scheme, size: Size, empty: bool) -
 #[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
 #[expect(clippy::too_many_lines, reason = "one reviewed table holds the tab, size, scheme and print together")]
 fn the_launchpads_are_their_goldens() {
-    let normal = root(false);
+    let mut normal = root(false);
     let scrolled = root(true);
     let (none, _) = f::live(Some(f::me(&[])));
     for (name, tab, scheme, size, expected) in [
@@ -301,6 +305,25 @@ fn the_launchpads_are_their_goldens() {
             want: expected,
         }]);
     }
+    row_name_golden(&mut normal);
+}
+
+#[expect(clippy::disallowed_macros, reason = "the golden embeds its reviewed print")]
+fn row_name_golden(root: &mut Domain) {
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Size { columns: FULL.columns });
+    editing_name(root, &mut tui, BILLING_CHAT, b"");
+    let scheme = Scheme::Dark;
+    let view = laid(root, &mut tui, scheme, FULL, false);
+    super::super::goldens::check(&[super::super::goldens::Golden {
+        name: "launchpad-rename-80x24-dark",
+        tree: view.tree(),
+        scheme,
+        size: FULL,
+        background: Some(crate::theme::palette(scheme)[0].1),
+        focus: Focus::default(),
+        want: include_bytes!("../golden/launchpad-rename-80x24-dark.txt"),
+    }]);
 }
 
 #[test]
