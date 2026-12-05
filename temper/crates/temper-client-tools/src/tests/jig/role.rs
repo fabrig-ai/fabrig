@@ -611,6 +611,7 @@ fn role_list_reads_label_three_and_each_now_headline() {
                     phase: None,
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: c::QueryOrder::Number
                 },
                 live: Some(f::cursor()),

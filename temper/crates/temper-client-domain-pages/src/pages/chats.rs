@@ -531,6 +531,7 @@ fn query(me: &Me, project: u32) -> Option<TaskQuery> {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: c::QueryOrder::Activity,
     })
 }

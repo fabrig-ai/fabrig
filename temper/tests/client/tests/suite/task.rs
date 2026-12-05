@@ -566,6 +566,7 @@ fn goals_query_carries_report_headlines_through_the_joined_engine() {
                         tracked: Some(true),
                         phase: None,
                         executor: None,
+                        work_roots: false,
                         order: c::QueryOrder::Priority,
                         parts,
                     },

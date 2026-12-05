@@ -187,6 +187,11 @@ pub fn lines(rows: &BTreeMap<root::Key, root::Record>, party: u64, query: &core:
                 && query.phase.is_none_or(|key| key == class)
                 && query.executor.is_none_or(|key| key == kind)
                 && query.tracked.is_none_or(|key| key == row.tracked.is_some())
+                && (!query.work_roots
+                    || (row.work != 0
+                        && row.work == row.number
+                        && (row.kept_recipes.is_some()
+                            || rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Work(row.work)))))))
                 && (query.project.is_some() || query.requester == Some(tasks::Party::Person(party)));
             matches.then_some(row.as_ref())
         })

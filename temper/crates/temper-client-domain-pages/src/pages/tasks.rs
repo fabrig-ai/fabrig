@@ -486,6 +486,7 @@ fn query(project: u32) -> c::TaskQuery {
     c::TaskQuery {
         project: Some(project),
         phase: None,
+        work_roots: false,
         order: c::QueryOrder::Number,
         requester: None,
         root: None,

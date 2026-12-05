@@ -64,6 +64,7 @@ fn ended_tasks_use_only_the_ended_group() {
                 phase: Some(c::PhaseClass::Ended),
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: c::QueryOrder::Number
             },
             live: None,
@@ -246,6 +247,7 @@ fn parent_tasks_keep_the_other_query_keys_and_continuation() {
             phase: Some(c::PhaseClass::Ended),
             executor: None,
             tracked: Some(true),
+            work_roots: false,
             order: c::QueryOrder::Priority,
         }
     );

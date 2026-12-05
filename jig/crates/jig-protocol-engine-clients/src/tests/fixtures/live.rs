@@ -56,6 +56,7 @@ pub fn tasks_document() -> d::Lines {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: d::QueryOrder::Changed,
         },
         lines: List::from_boxed(Box::new([d::TaskLine {

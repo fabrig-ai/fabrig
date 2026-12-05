@@ -23,7 +23,8 @@ pub(super) fn line(
     if !documents::task_query::may_touch(query, owner) {
         return Ok(None);
     }
-    if query.requester.is_some() && query.requester != Some(owner.requester)
+    if !documents::task_query::matches_work(query, core, owner.number, owner.work, owner.kept_recipes.is_some())
+        || query.requester.is_some() && query.requester != Some(owner.requester)
         || query.tracked.is_some() && query.tracked != Some(owner.tracked.is_some())
         || query.root.is_some() && query.root != Some(row.ancestors.last().copied().unwrap_or(owner.number))
     {
@@ -48,6 +49,9 @@ fn summary_line(
     row: &Row,
 ) -> Result<Option<PageRow>, Missing> {
     let Some(summary) = &row.summary else { return Ok(None) };
+    if !documents::task_query::matches_work(query, core, summary.number, summary.work, summary.kept_recipes.is_some()) {
+        return Ok(None);
+    }
     let line = documents::task_line_from_summary(core, limits, party, summary)?;
     if query.project.is_some() && query.project != Some(summary.project)
         || query.label.is_some() && query.label != Some(summary.label)

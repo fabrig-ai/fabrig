@@ -265,6 +265,7 @@ fn goals_read_its_query_and_release_it() {
         project: Some(fixtures::PROJECT),
         label: Some(LABEL),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
         requester: None,
         root: None,

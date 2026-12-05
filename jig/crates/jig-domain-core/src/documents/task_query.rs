@@ -64,8 +64,13 @@ pub fn may_touch(query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
     }
     true
 }
-fn matches(query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
-    if !may_touch(query, row) {
+// Match the names a task line can carry, without constructing the line.
+pub(crate) fn matches_work(query: &TaskQuery, core: &Core, number: u64, work: u64, kept: bool) -> bool {
+    !query.work_roots || (work != 0 && work == number && (kept || core.work(work).is_some()))
+}
+
+fn matches(core: &Core, query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
+    if !may_touch(query, row) || !matches_work(query, core, row.number, row.work, row.kept_recipes.is_some()) {
         return false;
     }
     if let Some(requester) = query.requester
@@ -128,7 +133,7 @@ pub fn lines(core: &Core, limits: &Limits, party: u64, query: &TaskQuery, window
         let row = core.tasks.task(candidate.number).expect("live task view");
         if core.open_project(row.project)
             && (query.project.is_some() || row.requester == tasks::Party::Person(party))
-            && matches(query, row)
+            && matches(core, query, row)
         {
             order.insert(sort_key(row, query.order), phase(row)).expect("bounded live order");
         }

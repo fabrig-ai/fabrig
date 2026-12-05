@@ -20,6 +20,7 @@ fn task_query(order: d::QueryOrder, phase: Option<d::PhaseClass>, parent: Option
             phase,
             executor: None,
             tracked,
+            work_roots: false,
             order,
         },
         live: None,

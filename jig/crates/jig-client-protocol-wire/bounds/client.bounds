@@ -768,7 +768,7 @@ ProvisionalTurnName: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decode
 QueryOrder: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Question: ceilings encoded=50397228 decoded=50397184; at_most(3) encoded=56 decoded=12
 QuestionAnswerer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-Read: ceilings encoded=2229435 decoded=2229792; at_most(3) encoded=96 decoded=66
+Read: ceilings encoded=2229435 decoded=2229792; at_most(3) encoded=97 decoded=66
 ReadActivity: ceilings encoded=1069 decoded=1056; at_most(3) encoded=16 decoded=3
 ReadActivityBeside: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 ReadAnswer: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=41 decoded=36
@@ -795,7 +795,7 @@ ReadSetting: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
 ReadSpend: ceilings encoded=1065 decoded=1056; at_most(3) encoded=12 decoded=3
 ReadTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ReadTaskText: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-ReadTasks: ceilings encoded=2211 decoded=2160; at_most(3) encoded=95 decoded=42
+ReadTasks: ceilings encoded=2212 decoded=2160; at_most(3) encoded=96 decoded=42
 ReadTooLinked: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ReadTurn: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 ReadValue: ceilings encoded=1291572117 decoded=1291673004; at_most(3) encoded=3082 decoded=6358
@@ -988,13 +988,13 @@ StreamBound: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 StreamEvent: ceilings encoded=17105901 decoded=17105984; at_most(3) encoded=187 decoded=147
 StreamText: ceilings encoded=17105900 decoded=17105984; at_most(3) encoded=186 decoded=96
 StreamsFull: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
-Subject: ceilings encoded=261 decoded=256; at_most(3) encoded=84 decoded=36
+Subject: ceilings encoded=261 decoded=256; at_most(3) encoded=85 decoded=36
 SubjectChips: ceilings encoded=260 decoded=256; at_most(3) encoded=28 decoded=24
 SubjectInbox: ceilings encoded=53 decoded=48; at_most(3) encoded=43 decoded=36
 SubjectRun: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 SubjectSummary: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 SubjectTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-SubjectTasks: ceilings encoded=93 decoded=48; at_most(3) encoded=83 decoded=36
+SubjectTasks: ceilings encoded=94 decoded=48; at_most(3) encoded=84 decoded=36
 SubjectTerminal: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 SubjectTree: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 Subscription: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
@@ -1063,7 +1063,7 @@ TaskLinkLive: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 d
 TaskLinkRetained: ceilings encoded=16777229 decoded=16777216; at_most(3) encoded=16 decoded=3
 TaskLinkStored: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 TaskPage: ceilings encoded=33556572 decoded=33556544; at_most(3) encoded=40 decoded=12
-TaskQuery: ceilings encoded=89 decoded=48; at_most(3) encoded=79 decoded=36
+TaskQuery: ceilings encoded=90 decoded=48; at_most(3) encoded=80 decoded=36
 TaskRef: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 TaskRefMember: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 TaskRefTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0

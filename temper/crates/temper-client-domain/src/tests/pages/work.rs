@@ -1222,6 +1222,7 @@ fn query(task: u64) -> c::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: c::QueryOrder::Number,
         parts: list(&[temper_client_domain_forge::parts::asks(wire::CHANGE_PART)]),
     }

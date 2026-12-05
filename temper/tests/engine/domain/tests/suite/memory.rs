@@ -393,6 +393,7 @@ fn watch_room_query(label: u32) -> jig_domain_core::documents::Watched {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: QueryOrder::Number,
         },
     }
