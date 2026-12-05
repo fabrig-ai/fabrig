@@ -49,6 +49,3 @@
   -  participating objects and external merges remain `README.status.md`, 7.
   -  upstream contributions remain `README.status.md`, 8.
   -  the rule-change gate stories remain `change/gates.status.md`, 3.
-- **Not yet:** the whole document, *The first owns the queue*: a ready change
-  into the branch can take the turn and land while the first waits for CI at
-  its cleanly updated head, so the first updates a second time. [in flight: change 34104]
