@@ -133,6 +133,14 @@ A versioned record. Every turn starts with its version.
   - **an opaque block:** the provider's bytes, tagged with its dialect's
     number (protocol/agent.md, section 4).
 
+The working completion and history keep Responses replay with empty
+summary lists. Display replay belongs only to that completion's pending
+whole turn. Keep it from spare workspace and drop it rather than reducing
+room for ordinary history, outcomes, copying, or handoff. When the whole
+turn is published, it may substitute its alternate replay where the same
+record and carrier still fit. Earlier answer and result parts, compaction,
+and later requests never carry the display attachment.
+
 A call's typed form is not kept. The agent decodes the input again when it
 resumes, as it did when the call was made.
 
