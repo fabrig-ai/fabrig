@@ -7,7 +7,7 @@ use temper_client_domain::{self as d, Address, Event, Place, Request, address};
 use temper_fixtures::first_run as run;
 
 fn tasks_address(task: Option<u64>) -> Address {
-    Address::Tasks { project: f::PROJECT, task, view: address::TasksView::all() }
+    Address::Tasks { project: f::PROJECT, task, view: address::TasksView::all(), raw: false }
 }
 const CLOSE: &[u8] = b"Close: settle the branch before it lands";
 const UNTITLED: &[u8] = b"Task 19, untitled";
@@ -442,7 +442,7 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     w.go(stuck.clone());
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED]);
     let row_address = shown_address(&w.press(&mut view, Role::Link, UNTITLED));
-    assert_eq!(row_address, Address::Tasks { project: f::PROJECT, task: Some(19), view: picks.clone() });
+    assert_eq!(row_address, Address::Tasks { project: f::PROJECT, task: Some(19), view: picks.clone(), raw: false });
     w.go(row_address);
     w.go(tasks_address(None));
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED, FIRST, OTHER, IDLE, CLOSE]);
@@ -540,7 +540,7 @@ fn tasks_draws_a_single_keyed_census_in_each_order() {
 fn tasks_a_cut_or_unavailable_census_is_not_a_no_match() {
     let mut w = World::new();
     let view = address::TasksView { kinds: Box::new([b"gone".as_slice().into()]), ..address::TasksView::all() };
-    let (list, counts) = handles(&w.go(Address::Tasks { project: f::PROJECT, task: None, view }));
+    let (list, counts) = handles(&w.go(Address::Tasks { project: f::PROJECT, task: None, view, raw: false }));
     let mut view = f::view_of(f::browser_words());
     w.deliver(counts, census_summary(1));
     let out = w.deliver(

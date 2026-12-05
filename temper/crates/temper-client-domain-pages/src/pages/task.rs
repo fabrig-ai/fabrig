@@ -533,6 +533,7 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -690,6 +691,7 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }

@@ -89,7 +89,7 @@ fn tasks_census_matches_the_project_summary_across_all_phases() {
         &mut front,
         &mut root,
         Temper::start(
-            Address::Tasks { project: PROJECT, task: None, view: client::address::TasksView::all() },
+            Address::Tasks { project: PROJECT, task: None, view: client::address::TasksView::all(), raw: false },
             Vec::new(),
             0,
         ),
