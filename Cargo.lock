@@ -2367,6 +2367,7 @@ dependencies = [
  "jig-client-domain",
  "skein-codegen",
  "skein-lib",
+ "skein-llm",
  "smith-domain-session",
  "smith-protocol-translate",
  "smith-shapes",
