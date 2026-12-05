@@ -532,7 +532,13 @@ them as it does any Forgejo.
 
   The fake forge holds sixteen repositories, including its sources; it
   refuses a document past that bound and answers `Full` to a repository
-  creation that finds the store full.
+  creation that finds the store full. There is room for 64 files per
+  tree, 64 issues and pulls together per repository, 64 branches per
+  repository (and a separate table of 64 full refs), and 256 commits
+  per forge. Files keep their 32 KiB limit. The fake's Git route and
+  its clients have a 3 MiB body cap so that a maximal tree fits in
+  either direction (skein's `testing/fakes/forge.md`, 3). The JSON
+  seed document's bound and the caps on unrelated lists do not grow.
 
   The box's derivation gives `cued` none, `tls` and each `ci` null.
 
