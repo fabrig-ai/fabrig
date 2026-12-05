@@ -351,15 +351,19 @@ fn decided(
         None => jig_client::contract::Budgets::Off,
     };
     for row in facts.decided.iter().take(7) {
-        let mut name = None;
-        for project in &facts.projects {
-            if project.project == row.project {
-                name = Some(project.name.as_ref());
-                break;
+        if w.shell == Shell::Browser {
+            super::decided::linked_row(b, w, bindings, &row.line, times, Filter::ALL);
+        } else {
+            let mut name = None;
+            for project in &facts.projects {
+                if project.project == row.project {
+                    name = Some(project.name.as_ref());
+                    break;
+                }
             }
+            super::decided::decision(b, w, bindings, &row.line, times, name, busy, budgets);
         }
-        super::decided::decision(b, w, bindings, &row.line, times, name, busy, budgets);
-        let expires = skein_lib::Wall::from_nanos(row.line.at.as_nanos().saturating_add(86_400_000_000_000));
+        let expires = row.line.expires_at();
         if expires > times.now {
             times.next = [times.next, Some(expires)].into_iter().flatten().min();
         }

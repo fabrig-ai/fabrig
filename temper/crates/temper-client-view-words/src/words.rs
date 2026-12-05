@@ -1700,6 +1700,20 @@ pub enum Word {
     TimeAt,
     TimeTodayClock,
 
+    DecisionRowLanded,
+    DecisionRowOverturned,
+    DecisionKind,
+    DecisionTook,
+    DecisionStarted,
+    DecisionWhen,
+    DecisionAllowed,
+    DecisionToday,
+    DecisionOverturnNote,
+    DecisionOverturned,
+    DecisionUnavailable,
+    DecisionReading,
+    AllowedValueDecide,
+    AllowedValueHandsOff,
     DecidedLimits,
     ToastOverturnAlready,
     ToastOverturnEnded,
@@ -2702,7 +2716,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-const PHRASES: u32 = 3275;
+// A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
+const PHRASES: u32 = 3289;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2742,10 +2757,10 @@ const PHRASES: u32 = 3275;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6108;
+const SEGMENTS: u32 = 6130;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75725;
-const ALL: [Word; 2511] = [
+const ENGLISH_BYTES: u32 = 75922;
+const ALL: [Word; 2525] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4367,6 +4382,20 @@ const ALL: [Word; 2511] = [
     Word::TimeAgo,
     Word::TimeAt,
     Word::TimeTodayClock,
+    Word::DecisionRowLanded,
+    Word::DecisionRowOverturned,
+    Word::DecisionKind,
+    Word::DecisionTook,
+    Word::DecisionStarted,
+    Word::DecisionWhen,
+    Word::DecisionAllowed,
+    Word::DecisionToday,
+    Word::DecisionOverturnNote,
+    Word::DecisionOverturned,
+    Word::DecisionUnavailable,
+    Word::DecisionReading,
+    Word::AllowedValueDecide,
+    Word::AllowedValueHandsOff,
     Word::DecidedLimits,
     Word::ToastOverturnAlready,
     Word::ToastOverturnEnded,
@@ -6939,6 +6968,20 @@ impl Word {
             Self::TimeAt => 1207,
             Self::TimeTodayClock => 1264,
 
+            Self::DecisionRowLanded => 3658,
+            Self::DecisionRowOverturned => 3659,
+            Self::DecisionKind => 3660,
+            Self::DecisionTook => 3661,
+            Self::DecisionStarted => 3662,
+            Self::DecisionWhen => 3663,
+            Self::DecisionAllowed => 3664,
+            Self::DecisionToday => 3665,
+            Self::DecisionOverturnNote => 3666,
+            Self::DecisionOverturned => 3667,
+            Self::DecisionUnavailable => 3668,
+            Self::DecisionReading => 3669,
+            Self::AllowedValueDecide => 3674,
+            Self::AllowedValueHandsOff => 3675,
             Self::DecidedLimits => 3640,
             Self::ToastOverturnAlready => 3657,
             Self::ToastOverturnEnded => 3656,
@@ -10345,6 +10388,20 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TimeAgo => (&[b"", b" ago"], &[Name]),
         Word::TimeAt => (&[b"at ", b""], &[Name]),
         Word::TimeTodayClock => (&[b"today ", b""], &[Name]),
+        Word::DecisionRowLanded => (&[b"\xe2\x9c\x93 landed"], &[]),
+        Word::DecisionRowOverturned => (&[b"overturned"], &[]),
+        Word::DecisionKind => (&[b"decided for you \xc2\xb7 ", b""], &[Name]),
+        Word::DecisionTook => (&[b"Took"], &[]),
+        Word::DecisionStarted => (&[b"Started"], &[]),
+        Word::DecisionWhen => (&[b"When"], &[]),
+        Word::DecisionAllowed => (&[b"Allowed"], &[]),
+        Word::DecisionToday => (&[b"today at ", b""], &[Name]),
+        Word::DecisionOverturnNote => (&[b"asks it again under Needs you and tells the asker"], &[]),
+        Word::DecisionOverturned => (&[b"Overturned"], &[]),
+        Word::DecisionUnavailable => (&[b"Decision not available."], &[]),
+        Word::DecisionReading => (&[b"Reading decision\xe2\x80\xa6"], &[]),
+        Word::AllowedValueDecide => (&[b"", b"."], &[Name]),
+        Word::AllowedValueHandsOff => (&[b"", b". Your dial is hands-off."], &[Name]),
         Word::DecidedLimits => (&[b"Limits"], &[]),
         Word::ToastOverturnAlready => (&[b"That was overturned already."], &[]),
         Word::ToastOverturnEnded => (&[b"It has ended; a new goal can undo it."], &[]),

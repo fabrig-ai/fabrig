@@ -17,6 +17,7 @@ use jig_client::contract as c;
 use skein_lib::{Env, List, Queue, Time, Wall};
 
 use skein_ui::{Act, Role, Shortcut};
+use temper_client_protocol_wire::v1 as w;
 
 use temper_client_domain::{
     self as d, Address, Event,
@@ -140,7 +141,10 @@ fn deliver_decided(
     kind: temper_protocol_reaches::Kind,
     words: Option<&[u8]>,
 ) {
-    use temper_client_protocol_wire::{self as wire, v1 as w};
+    deliver_decision_rows(root, watch, &[decision_record(kind, words)]);
+}
+
+fn decision_record(kind: temper_protocol_reaches::Kind, words: Option<&[u8]>) -> w::Decision {
     let reach = temper_protocol_reaches::Reach {
         kind,
         class: temper_protocol_reaches::Class::Decide,
@@ -151,7 +155,7 @@ fn deliver_decided(
         dial: temper_protocol_reaches::Dial::AsSet,
         words: words.and_then(skein_lib::Name::from_checked),
     };
-    let row = w::Decision {
+    w::Decision {
         goal: None,
         goal_title: None,
         number: 1,
@@ -164,10 +168,14 @@ fn deliver_decided(
         reach: temper_protocol_reaches::reach_record(&reach),
         facts: None,
         answered: None,
-    };
+    }
+}
+
+fn deliver_decision_rows(root: &mut d::Domain, watch: skein_lib::Token, rows: &[w::Decision]) {
+    use temper_client_protocol_wire as wire;
     let document = w::Decisions {
         project: f::PROJECT,
-        rows: List::from_boxed(Box::new([row])),
+        rows: List::from_boxed(rows.into()),
         asked: List::with_capacity(0),
         cut: false,
     };
@@ -746,7 +754,7 @@ fn opened_card_and_later_order() {
     assert!(has(&view, b"later"));
     assert!(has(&view, "Decided for you · 1".as_bytes()));
     assert!(!has(&view, b"for 24 hours, then in each task's history"));
-    assert!(f::find(view.tree(), Role::Button, b"Limits").is_some());
+    assert!(f::find(view.tree(), Role::Link, b"Limits").is_some());
     let nodes = main(&view);
     let answered = nodes.iter().position(|node| node.styles.as_slice().contains(&look::ANSWERED_SECTION)).unwrap();
     let decided = nodes
@@ -869,8 +877,9 @@ fn done_with_and_without_lines_and_home_project() {
         assert_eq!(main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)), answered);
         assert_eq!(has(&view, "Decided for you · 1".as_bytes()), decided_rows);
         if decided_rows {
-            assert!(has(&view, "Shop · Task 99 · 00:00".as_bytes()));
-            assert!(f::find(view.tree(), Role::Button, b"Limits").is_none());
+            assert!(f::find(view.tree(), Role::Link, b"Which tests?").is_some());
+            let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
+            assert_eq!(crate::href(&mut view, limits, None).as_deref(), Some(b"/deployment/limits".as_slice()));
             let nodes = main(&view);
             let region = nodes
                 .iter()
@@ -892,19 +901,134 @@ fn done_with_and_without_lines_and_home_project() {
 }
 
 #[test]
-fn decided_rows_draw_their_recorded_rule() {
+fn a_decision_detail_and_terminal_draw_the_recorded_rule() {
+    use d::address::{Filter, InboxDetail};
     use temper_protocol_reaches::Kind;
     for (kind, words, expected) in [
-        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "Allowed: routine repairs after landing."),
-        (Kind::Findings, None, "Allowed: starting work on findings."),
-        (Kind::Tests, Some(b"snapshots only".as_slice()), "Allowed: test-only changes under “snapshots only”."),
+        (Kind::Findings, Some(b"routine repairs after landing".as_slice()), "routine repairs after landing."),
+        (Kind::Findings, None, "starting work on findings."),
+        (Kind::Tests, Some(b"snapshots only".as_slice()), "test-only changes under “snapshots only”."),
     ] {
-        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, d::address::Filter::ALL, None);
+        let filter = Filter::ALL;
+        let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, filter, None);
         deliver_decided(&mut root, watch, kind, words);
-        for view in [f::browser_page_view(&root), f::page_view(&root)] {
-            assert!(has(&view, expected.as_bytes()), "{expected}");
-        }
+        let terminal = f::page_view(&root);
+        assert!(has(&terminal, &skein_lib::bytes::concat(&[b"Allowed: ", expected.as_bytes()])));
+        let address =
+            Address::InboxDetail { filter, detail: InboxDetail::Decided { project: Some(f::PROJECT), number: 1 } };
+        f::root_event(&mut root, Event::Went { place: d::Place::Address(address) });
+        let detail = f::browser_page_view(&root);
+        let allowed =
+            super::inbox::subtree(detail.tree(), super::inbox::styled(detail.tree(), look::DECISION_FACT_WIDE));
+        assert_eq!(
+            f::nodes_text(allowed).as_ref(),
+            skein_lib::bytes::concat(&[b"Allowed", expected.as_bytes()]).as_ref()
+        );
     }
+}
+
+#[test]
+fn browser_decision_rows_link_the_full_question_with_time_choice_and_status() {
+    use d::address::{Filter, InboxDetail};
+    const QUESTION_TEXT: &[u8] = b"Which tests should be run before we check the rest of the narrow paths?";
+    let filter = Filter { project: Some(f::PROJECT), kind: Some(d::address::Kind::Question), goal: None };
+    let (mut root, _, watch) = fixture_watched(QUESTION, false, 0, false, filter, None);
+    for (done, overturned, expected) in
+        [(false, false, b"".as_slice()), (true, false, "✓ landed".as_bytes()), (true, true, b"overturned".as_slice())]
+    {
+        let mut row = decision_record(temper_protocol_reaches::Kind::Tests, None);
+        row.at = 12 * 60_000_000_000;
+        row.question = QUESTION_TEXT.into();
+        row.facts = Some(w::DecidedTask {
+            title: b"A named asker".as_slice().into(),
+            milestone: None,
+            ended: if done { Some(w::DecidedEnd { at: row.at, done: true }) } else { None },
+        });
+        row.overturned = overturned;
+        deliver_decision_rows(&mut root, watch, &[row]);
+        let mut view = f::browser_page_view(&root);
+        let tree = view.tree();
+        let nodes = super::inbox::subtree(tree, super::inbox::styled(tree, look::DECISION_ROW));
+        assert_eq!(nodes[0].role, Role::Link);
+        assert_eq!(nodes[0].name.as_deref(), Some(QUESTION_TEXT));
+        assert_eq!(
+            f::nodes_text(nodes).as_ref(),
+            skein_lib::bytes::concat(&[b"00:12", QUESTION_TEXT, b"The focused suite", expected]).as_ref()
+        );
+        assert!(nodes.iter().all(|node| node.role != Role::Button));
+        assert_eq!(
+            nodes.iter().any(|node| node.styles.as_slice().contains(&look::DECISION_LANDED)),
+            done && !overturned
+        );
+        let link = nodes[0].id;
+        let detail = InboxDetail::Decided { project: None, number: 1 };
+        assert_eq!(
+            crate::act(&mut view, link, Act::Press),
+            Some(d::Action::Pages(pages::Act::Go { address: Address::InboxDetail { filter, detail } }))
+        );
+        assert_eq!(
+            crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+            Some(b"/needs/decided/1?project=1&kind=question".as_slice())
+        );
+    }
+}
+
+#[test]
+fn decision_detail_opens_without_a_card_overlay_and_owns_overturn() {
+    use d::address::{Filter, InboxDetail};
+    let filter = Filter::ALL;
+    let (mut root, _, watch) = fixture_watched(QUESTION, false, 1, false, filter, None);
+    let mut row = decision_record(temper_protocol_reaches::Kind::Tests, None);
+    row.facts = Some(w::DecidedTask {
+        title: b"A named asker".as_slice().into(),
+        milestone: Some(w::ChangeFrom { task: 3, title: b"Milestone title".as_slice().into() }),
+        ended: None,
+    });
+    row.goal = Some(47);
+    row.goal_title = Some(b"Repair tests".as_slice().into());
+    deliver_decision_rows(&mut root, watch, &[row.clone()]);
+    let detail = InboxDetail::Decided { project: Some(f::PROJECT), number: row.number };
+    f::root_event(&mut root, Event::Went { place: d::Place::Address(Address::InboxDetail { filter, detail }) });
+    let mut view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Heading { level: 1 }, &row.question).is_some());
+    for words in [
+        "decided for you · Task 99",
+        "Took",
+        "The focused suite",
+        "Started",
+        "Asked by",
+        "Shop · Milestone title › A named asker",
+        "When",
+        "today at 00:00",
+        "Allowed",
+        "test-only changes.",
+        "asks it again under Needs you and tells the asker",
+    ] {
+        assert!(has(&view, words.as_bytes()), "{words}");
+    }
+    let list = f::find(view.tree(), Role::Link, "Needs you · all projects".as_bytes()).unwrap();
+    assert_eq!(crate::href(&mut view, list, None).as_deref(), Some(b"/needs".as_slice()));
+    let goal = f::find(view.tree(), Role::Link, b"Repair tests").unwrap();
+    assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(b"/tasks/47".as_slice()));
+    assert_eq!(
+        press(&mut view, b"Overturn"),
+        d::Action::Pages(pages::Act::Decided(pages::decided::Act::Overturn {
+            project: f::PROJECT,
+            number: row.number,
+        }))
+    );
+    assert!(main(&view).iter().all(|node| !node.styles.as_slice().contains(&look::NEED_CARD)));
+    row.facts.as_mut().unwrap().ended = Some(w::DecidedEnd { at: 12 * 60_000_000_000, done: true });
+    deliver_decision_rows(&mut root, watch, &[row.clone()]);
+    let ended = f::browser_page_view(&root);
+    assert!(has(&ended, b"Landedtoday at 00:12"));
+    assert!(f::find(ended.tree(), Role::Button, b"Overturn").is_none());
+    row.overturned = true;
+    deliver_decision_rows(&mut root, watch, &[row]);
+    let view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Status, b"Overturned").is_some());
+    assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+    assert!(!has(&view, b"asks it again under Needs you and tells the asker"));
 }
 
 #[test]
@@ -919,10 +1043,11 @@ fn decided_head_and_rows_follow_the_project_filter() {
         (true, 4, Some(f::PROJECT), 2),
         (false, 4, Some(f::SECOND_PROJECT), 2),
     ] {
-        let root = decided_fixture(d::address::Filter { project, ..d::address::Filter::ALL }, count, open);
+        let mut root = decided_fixture(d::address::Filter { project, ..d::address::Filter::ALL }, count, open);
         for (mut view, browser) in [(f::browser_page_view(&root), true), (f::page_view(&root), false)] {
             let nodes = main(&view);
-            assert_eq!(nodes.iter().filter(|n| n.styles.as_slice().contains(&look::DECISION)).count(), showing);
+            let style = if browser { look::DECISION_ROW } else { look::DECISION };
+            assert_eq!(nodes.iter().filter(|n| n.styles.as_slice().contains(&style)).count(), showing);
             let heading = format!("Decided for you · {showing}");
             assert_eq!(f::find(view.tree(), Role::Region, heading.as_bytes()).is_some(), showing > 0);
             if showing == 0 {
@@ -933,14 +1058,17 @@ fn decided_head_and_rows_follow_the_project_filter() {
                 f::find(view.tree(), Role::Heading { level: 2 }, format!("Decided for you · {showing}").as_bytes())
                     .is_some()
             );
-            assert_eq!(has(&view, b"for 24 hours, then in each task's history"), project.is_none());
-            assert_eq!(f::find(view.tree(), Role::Button, b"Limits").is_some(), project.is_some());
+            assert_eq!(has(&view, b"for 24 hours, then in each task's history"), project.is_none() && !browser);
+            assert_eq!(f::find(view.tree(), Role::Link, b"Limits").is_some(), browser);
+            assert_eq!(f::find(view.tree(), Role::Button, b"Limits").is_some(), project.is_some() && !browser);
             assert!(has(&view, b"Which approach?"));
             assert!(has(&view, b"Fixed the harness."));
-            assert!(has(&view, b"Allowed: test-only changes."));
+            assert_eq!(has(&view, b"Allowed: test-only changes."), !browser);
             assert!(!has(&view, b"Tests are its area."));
             let name = if project == Some(f::SECOND_PROJECT) { "Second" } else { "Shop" };
-            if project.is_some() {
+            if browser {
+                assert!(!has(&view, b"Decided task"));
+            } else if project.is_some() {
                 assert!(has(&view, "Decided task · 01:05".as_bytes()));
                 assert!(!has(&view, "Shop ·".as_bytes()));
                 assert!(!has(&view, "Second ·".as_bytes()));
@@ -965,16 +1093,32 @@ fn decided_head_and_rows_follow_the_project_filter() {
             let done_or_list = nodes.iter().position(|n| n.role == Role::Heading { level: 1 }).unwrap();
             assert!(region > done_or_list);
             if let Some(project) = project {
-                let limits = f::find(view.tree(), Role::Button, b"Limits").unwrap();
-                let (node, action) = if browser {
-                    (limits, Act::Press)
+                let expected = d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project }));
+                if browser {
+                    let limits = f::find(view.tree(), Role::Link, b"Limits").unwrap();
+                    let me = root.pages().me(root.client());
+                    assert_eq!(
+                        crate::href(&mut view, limits, me),
+                        d::address::print(&Address::Settings { project }, me)
+                    );
+                    let action = crate::act(&mut view, limits, Act::Press).unwrap();
+                    assert_eq!(action, expected);
+                    let before = root.pages().limits_focus();
+                    let mut out = Queue::uncapped();
+                    event(&mut root, Event::Act { action }, &mut out);
+                    assert_eq!(root.pages().limits_focus(), before + 1);
+                    assert!(out.iter().any(|request| *request
+                        == d::Request::Show { address: Address::Settings { project }, replace: false }));
                 } else {
-                    f::terminal_command(view.tree(), &view.limits().tree, limits, b"Limits", heading.as_bytes())
-                };
-                assert_eq!(
-                    crate::act(&mut view, node, action),
-                    Some(d::Action::Pages(pages::Act::Decided(pages::decided::Act::Limits { project })))
-                );
+                    let limits = f::find(view.tree(), Role::Button, b"Limits").unwrap();
+                    let (node, act) =
+                        f::terminal_command(view.tree(), &view.limits().tree, limits, b"Limits", heading.as_bytes());
+                    assert_eq!(crate::act(&mut view, node, act), Some(expected));
+                }
+            }
+            if browser {
+                assert!(f::find(view.tree(), Role::Button, b"Overturn").is_none());
+                continue;
             }
             let over = f::find(view.tree(), Role::Button, b"Overturn").unwrap();
             assert_eq!(

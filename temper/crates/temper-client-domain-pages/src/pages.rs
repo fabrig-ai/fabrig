@@ -2235,6 +2235,7 @@ fn fire_live_lists(pages: &mut Pages, now: Time, link: Link, out: &mut Queue<Req
 }
 
 pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    decided::fire(pages, client, env.wall, out);
     fire_live_lists(pages, env.now, client.link().state, out);
     if let Some(at) = pages.limit_settings.next_deadline()
         && at <= env.now

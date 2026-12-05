@@ -13,7 +13,7 @@ use skein_lib::Decimal;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{Filter, Kind},
+    address::{Filter, InboxDetail, Kind},
     pages::{Act, findings, inbox::Card, needs},
 };
 fn text(b: &mut Builder, role: Role, value: &[u8]) {
@@ -47,6 +47,12 @@ pub fn main(
     sign_in: &crate::forge_sign_in::Forges,
 ) {
     if words.shell == crate::words::Shell::Browser {
+        if let Address::InboxDetail { filter, detail: InboxDetail::Decided { project, number } } =
+            *root.pages().address()
+        {
+            super::decided::detail(b, root, words, bindings, times, filter, project, number);
+            return;
+        }
         super::needs::main(b, root, words, bindings, rows, times, sign_in);
         return;
     }

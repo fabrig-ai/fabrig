@@ -113,6 +113,28 @@ fn action(tree: &Tree, bindings: &Bindings, name: &str) -> d::Action {
 }
 
 #[test]
+fn all_home_links_to_a_project_decision_without_filtering_needs() {
+    use d::address::{Filter, InboxDetail};
+    let mut root = f::needs::decided_fixture(Filter::ALL, 1, false);
+    f::root_event(&mut root, d::Event::Went { place: d::Place::Address(d::Address::AllHome) });
+    let mut view = f::browser_page_view(&root);
+    let link = f::find(view.tree(), Role::Link, b"Which approach?").unwrap();
+    assert_eq!(
+        crate::act(&mut view, link, skein_ui::Act::Press),
+        Some(d::Action::Pages(d::pages::Act::Go {
+            address: d::Address::InboxDetail {
+                filter: Filter::ALL,
+                detail: InboxDetail::Decided { project: Some(f::PROJECT), number: 1 },
+            },
+        }))
+    );
+    assert_eq!(
+        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+        Some(b"/needs/decided/1?in=1".as_slice())
+    );
+}
+
+#[test]
 fn all_home_card_backlog_shows_an_answered_line() {
     use d::pages::{
         Act,

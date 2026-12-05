@@ -37,33 +37,27 @@ fn the_switchers_phone_links_hide_only_on_wide_pages() {
 }
 
 #[test]
-fn decision_landed_draws_its_tick() {
-    assert!(CSS.contains(
-        "#app > :is(.temper-home, .temper-needs) .temper-decision-landed::before { content: '✓'; margin-right: 5px; color: var(--gf-good); }"
-    ));
-}
-
-#[test]
-fn needs_decisions_show_the_question_above_one_sans_metadata_run() {
-    let list = "#app > .temper-needs .temper-decided-head + .temper-decided";
-    assert_eq!(property_values(list, "border-top"), ["0"]);
-    let holder = "#app > .temper-needs .temper-decision > div";
-    assert_eq!(property_values(holder, "flex-direction"), ["row"]);
-    assert_eq!(property_values(holder, "flex-wrap"), ["wrap"]);
-    assert_eq!(property_values(holder, "font"), ["400 13px/1.5 var(--gf-sans)"]);
-    assert_eq!(property_values(holder, "color"), ["var(--gf-muted)"]);
-    let question = "#app > .temper-needs .temper-decision > div > :nth-child(2)";
-    assert_eq!(property_values(question, "order"), ["-1"]);
-    assert_eq!(property_values(question, "flex-basis"), ["100%"]);
-    assert_eq!(property_values(question, "font-size"), ["14.5px"]);
-    assert_eq!(property_values(question, "color"), ["var(--gf-ink)"]);
-    let title = "#app > .temper-needs .temper-decision > div > :first-child";
-    assert_eq!(property_values(title, "font"), ["inherit"]);
-    let dot = "#app > .temper-needs .temper-decision > div > :nth-child(n+3)::before";
-    assert_eq!(property_values(dot, "content"), ["\" · \""]);
-    assert_eq!(property_values(dot, "white-space"), ["pre"]);
-    let overturn = "#app > .temper-needs .temper-decision > .temper-home-small";
-    assert_eq!(property_values(overturn, "min-height"), ["28px"]);
+fn decisions_and_answered_share_three_tracks_that_reduce_on_phones() {
+    let row = "#app .temper-decision-row";
+    assert_eq!(property_values(row, "display"), ["grid"]);
+    assert_eq!(property_values(row, "grid-template-columns"), ["72px minmax(0, 1fr) 72px", "72px minmax(0, 1fr)"]);
+    assert_eq!(property_values(row, "padding-block"), ["8px", "12px"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(property_values("#app a.temper-decision-row:hover", "background"), ["var(--gf-hover)"]);
+    assert_eq!(property_values("#app .temper-decision-question", "max-width"), ["70%", "100%"]);
+    assert_eq!(property_values("#app .temper-decision-question", "flex"), ["0 0 auto"]);
+    assert_eq!(property_values("#app .temper-decision-took", "flex"), ["0 1 auto"]);
+    assert_eq!(
+        property_values("#app .temper-decision-question, #app .temper-decision-took", "text-overflow"),
+        ["ellipsis"]
+    );
+    assert_eq!(property_values("#app .temper-decision-status.temper-decision-landed", "color"), ["var(--gf-good)"]);
+    let phone = media_blocks("@media (max-width: 760px)").into_iter().find(|css| css.contains(row)).unwrap();
+    assert_eq!(property_values_in(phone, row, "grid-template-columns"), ["72px minmax(0, 1fr)"]);
+    assert_eq!(
+        property_values_in(phone, "#app .temper-decision-took, #app .temper-decision-status", "display"),
+        ["none"]
+    );
 }
 
 #[test]

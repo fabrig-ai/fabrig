@@ -65,9 +65,19 @@ fn reach_words(reach: &Reach) -> Option<&[u8]> {
 /// What allowed a decided reach, if its reason is visible.
 #[must_use]
 pub fn allowed(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
+    allowed_words(w, reach, budgets, Word::AllowedDecide, Word::AllowedHandsOff)
+}
+
+/// The same reason as a fact value, without its label.
+#[must_use]
+pub fn allowed_value(w: &Words, reach: &Reach, budgets: Budgets) -> Option<Box<[u8]>> {
+    allowed_words(w, reach, budgets, Word::AllowedValueDecide, Word::AllowedValueHandsOff)
+}
+
+fn allowed_words(w: &Words, reach: &Reach, budgets: Budgets, decide: Word, moved: Word) -> Option<Box<[u8]>> {
     let word = match reach.class {
-        Class::Ask if reach.moved() => Word::AllowedHandsOff,
-        Class::Decide | Class::Ask => Word::AllowedDecide,
+        Class::Ask if reach.moved() => moved,
+        Class::Decide | Class::Ask => decide,
         Class::MustAsk | Class::Wait => return None,
     };
     let words = reach_words(reach);

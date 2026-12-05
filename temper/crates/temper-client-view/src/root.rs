@@ -554,6 +554,9 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         Action::Pages(temper_client_domain::pages::Act::Go { address }) => {
             temper_client_domain::address::print(&address, me)
         }
+        Action::Pages(temper_client_domain::pages::Act::Decided(
+            temper_client_domain::pages::decided::Act::Limits { project },
+        )) => temper_client_domain::address::print(&temper_client_domain::Address::Settings { project }, me),
         Action::Forge(temper_client_domain::forge::Act::Go {
             address: temper_client_domain::forge::Address::Adopt { project },
         }) => temper_client_domain::address::print(&temper_client_domain::Address::Adopt { project }, me),

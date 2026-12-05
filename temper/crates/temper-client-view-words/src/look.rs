@@ -1812,14 +1812,14 @@ pub const NAMES: Names<'static> = Names {
         b"temper-new-chat-foot",
         b"temper-how-optional",
         b"temper-how-kicker",
-        b"temper-reserved-1002",
-        b"temper-reserved-1003",
-        b"temper-reserved-1004",
-        b"temper-reserved-1005",
-        b"temper-reserved-1006",
-        b"temper-reserved-1007",
-        b"temper-reserved-1008",
-        b"temper-reserved-1009",
+        b"temper-decision-row",
+        b"temper-decision-time",
+        b"temper-decision-words",
+        b"temper-decision-question",
+        b"temper-decision-status",
+        b"temper-decision-detail-kind",
+        b"temper-decision-fact-wide",
+        b"temper-decision-act",
         b"temper-reserved-1010",
         b"temper-reserved-1011",
         b"temper-reserved-1012",
@@ -2131,6 +2131,14 @@ pub const CHAT_GOAL: Style = Style { owner: owner(), token: 436 };
 /// Decision rows (temper/docs/design/client/pages/home-decisions.md, 1).
 pub const DECIDED: Style = Style { owner: owner(), token: 441 };
 pub const DECISION: Style = Style { owner: owner(), token: 442 };
+pub const DECISION_ROW: Style = Style { owner: owner(), token: 1002 };
+pub const DECISION_TIME: Style = Style { owner: owner(), token: 1003 };
+pub const DECISION_WORDS: Style = Style { owner: owner(), token: 1004 };
+pub const DECISION_QUESTION: Style = Style { owner: owner(), token: 1005 };
+pub const DECISION_STATUS: Style = Style { owner: owner(), token: 1006 };
+pub const DECISION_DETAIL_KIND: Style = Style { owner: owner(), token: 1007 };
+pub const DECISION_FACT_WIDE: Style = Style { owner: owner(), token: 1008 };
+pub const DECISION_ACT: Style = Style { owner: owner(), token: 1009 };
 pub const DECISION_TOOK: Style = Style { owner: owner(), token: 443 };
 pub const DECISION_LATE: Style = Style { owner: owner(), token: 445 };
 pub const DECISION_OVERTURNED: Style = Style { owner: owner(), token: 446 };
