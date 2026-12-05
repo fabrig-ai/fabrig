@@ -4115,6 +4115,18 @@ pub enum Request {
         request: Token,
         why: jig_domain_core_vocabulary::people::Again,
     },
+    /// A successful application accepted this exact offer. The token names its kept outcome.
+    OfferAccepted {
+        holder: u64,
+        offer: u32,
+        token: Token,
+    },
+    /// A successful CI repair supplied a new head for the change to check.
+    CiRepairHead {
+        task: u64,
+        from: skein_forge::api::Commit,
+        head: skein_forge::api::Commit,
+    },
     FollowAnswer {
         request: Token,
         refusal: Option<Box<[u8]>>,

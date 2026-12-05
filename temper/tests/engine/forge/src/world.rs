@@ -2415,6 +2415,8 @@ impl World {
                 | top::Request::MakingCopied { .. }
                 | top::Request::MakingAct { .. }
                 | top::Request::ApplicationDone { .. }
+                | top::Request::OfferAccepted { .. }
+                | top::Request::CiRepairHead { .. }
                 | top::Request::MarkedForges
                 | top::Request::CopyJudgementErased { .. }
                 | top::Request::PartMarked { .. }

@@ -463,7 +463,12 @@ fn finish(
     if checkpoint_ref(domain, holder, offer).is_some() {
         domain.forge.finish_milestone_start(holder, offer, task, &mut out);
     }
-    domain.forge.milestone_answered(&crate::translate::environment_forge(env), request, Ok(answer), &mut out);
+    domain.forge.milestone_answered(
+        &crate::translate::environment_forge(env),
+        request,
+        Ok(((holder, offer), answer)),
+        &mut out,
+    );
     forge_route::outputs(domain, env, decision, &mut out);
 }
 

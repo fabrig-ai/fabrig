@@ -1,10 +1,16 @@
 //! Kept tours for the running playground (temper/docs/design/client/forge/family.md, 7.1).
+mod progress;
+
 use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit, forge};
 use crate::ForgeReadAnswer;
 use crate::route::page_reads;
 use alloc::boxed::Box;
 use core::reads::{Answer, Read, Reader, Why};
 use forge::playground_story::{TourFocus, TourProgress, TourReached, TourStart, TourWhen};
+pub(super) use progress::observe;
+use progress::{NeedRead, reach};
+pub(in crate::route) use progress::{accepted, need_answered, needs_due, repaired};
+use skein_forge::api::Commit;
 use skein_lib::{List, Map, Queue, ReplyTo, Token};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -26,7 +32,25 @@ struct Armed {
     tour: u32,
     person: u64,
     chat: Option<u64>,
+    offer: Option<u32>,
+    work: Option<Accepted>,
+    red: Option<Red>,
+    needs_at: Option<u64>,
     reached: Option<TourReached>,
+}
+
+#[derive(Debug, Hash)]
+struct Accepted {
+    task: u64,
+    goals: Box<[u64]>,
+}
+
+#[derive(Debug, Hash)]
+struct Red {
+    goal: u64,
+    task: u64,
+    failed_head: Commit,
+    repaired_head: Option<Commit>,
 }
 
 #[derive(Debug, Hash)]
@@ -35,6 +59,7 @@ pub(crate) struct Tours {
     armed: List<Armed>,
     chats: Map<Token, u32>,
     reads: Map<Token, ReadFlight>,
+    need: Option<NeedRead>,
     revision: u32,
 }
 
@@ -45,6 +70,7 @@ impl Tours {
             armed: List::uncapped(),
             chats: Map::uncapped(),
             reads: Map::with_capacity(reads),
+            need: None,
             revision: 0,
         }
     }
@@ -54,7 +80,7 @@ impl Tours {
     }
 
     pub(crate) fn idle(&self) -> bool {
-        self.chats.is_empty() && self.reads.is_empty()
+        self.chats.is_empty() && self.reads.is_empty() && self.need.is_none()
     }
 }
 
@@ -110,7 +136,11 @@ pub(in crate::route) fn arm(domain: &mut Domain, project: u32, person: u64, name
             return TourStart::Refused;
         }
     }
-    domain.tours.armed.push(Armed { tour, person, chat: None, reached: None }).expect("one arm per tour");
+    domain
+        .tours
+        .armed
+        .push(Armed { tour, person, chat: None, offer: None, work: None, red: None, needs_at: None, reached: None })
+        .expect("one arm per tour");
     publish(domain);
     TourStart::Started
 }
@@ -154,26 +184,6 @@ pub(in crate::route) fn chat_done(domain: &mut Domain, request: Token, token: To
     if row.chat.is_none() {
         row.chat = Some(*task);
         reach(domain, armed, TourWhen::Request, None);
-    }
-}
-
-/// One step at a time in story order. Later transitions use the bound chat and the story's way.
-fn reach(domain: &mut Domain, armed: u32, when: TourWhen, focus: Option<TourFocus>) {
-    let row = domain.tours.armed.get_mut(armed).expect("bound tour");
-    let Some(config) = domain.forge.playground_config() else { return };
-    let tour = config.story.tours.get(usize::try_from(row.tour).expect("tour ordinal")).expect("armed tour exists");
-    let previous = match &row.reached {
-        Some(reached) => reached.step,
-        None => 0,
-    };
-    let Some(next) = tour.steps.get(usize::from(previous)) else { return };
-    if next.when == when {
-        row.reached = Some(TourReached {
-            step: previous.checked_add(1).expect("bounded tour steps"),
-            revision: domain.tours.revision.checked_add(1).expect("playground revision space"),
-            focus,
-        });
-        publish(domain);
     }
 }
 

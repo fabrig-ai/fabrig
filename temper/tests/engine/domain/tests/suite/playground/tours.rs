@@ -1,4 +1,5 @@
-//! The running playground's keyed tour and its ordinary chat receipt (client/forge/family.md, 7.1).
+//! The running playground's keyed tours and their ordinary receipts (client/forge/family.md, 7.1).
+mod progress;
 use super::*;
 use forge::playground_story::TourStart;
 use jig_domain_contract::ops::{Act, Actor, Op};

@@ -2333,6 +2333,12 @@ fn outputs_judging(
                     super::publication::wake(domain, row.task);
                 }
             }
+            forge::Request::OfferAccepted { holder, offer, token } => {
+                super::playground::tours::accepted(domain, holder, offer, token);
+            }
+            forge::Request::CiRepairHead { task, from, head } => {
+                super::playground::tours::repaired(domain, task, from, head);
+            }
             forge::Request::ApplicationAgain { request, why } => {
                 super::playground::done(domain, env, decision, request, false);
                 super::playground::tours::chat_refused(domain, request);

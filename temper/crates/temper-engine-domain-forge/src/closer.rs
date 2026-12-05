@@ -153,6 +153,27 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
+    /// A red at the current head of a goal's Land change, not at a child
+    /// change or a change that settles or catches up the goal branch.
+    #[must_use]
+    pub fn failed_goal_landing(&self, repository: Repository, goals: &[u64]) -> Option<(u64, u64, Commit)> {
+        for (_, closer) in &self.closing.rows {
+            if closer.done || !goals.contains(&closer.goal) {
+                continue;
+            }
+            for &task in &closer.landing_changes {
+                if let Some(row) = self.change(task)
+                    && row.repository == repository
+                    && let Some(ci) = self.change_ci(task)
+                    && ci.status == Status::Failed
+                {
+                    return Some((closer.goal, task, ci.head));
+                }
+            }
+        }
+        None
+    }
+
     /// The kept head is a candidate for an unchanged close only if it is the repair's creation commit.
     #[must_use]
     pub fn unchanged_repair_head(&self, project: u32, goal: u64, branch: &Name) -> Option<Commit> {

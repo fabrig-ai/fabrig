@@ -190,7 +190,9 @@ pub(crate) fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &Decisio
     }
     !domain.stopping
         && !domain.settling.active()
-        && (prelude::advance(domain, env) || decision.write_free() && arrival::advance(domain, env))
+        && (prelude::advance(domain, env)
+            || decision.write_free() && arrival::advance(domain, env)
+            || tours::observe(domain, env, decision))
 }
 
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, request: Token, success: bool) {

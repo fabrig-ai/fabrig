@@ -744,6 +744,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::BriefTaken { .. }
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
+        | Request::OfferAccepted { .. }
+        | Request::CiRepairHead { .. }
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
@@ -873,6 +875,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::BriefTaken { .. }
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
+        | Request::OfferAccepted { .. }
+        | Request::CiRepairHead { .. }
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }
@@ -995,6 +999,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::BriefTaken { .. }
         | Request::ApplicationPart { .. }
         | Request::ApplicationDone { .. }
+        | Request::OfferAccepted { .. }
+        | Request::CiRepairHead { .. }
         | Request::ApplicationAgain { .. }
         | Request::FollowAnswer { .. }
         | Request::FullTableFact { .. }

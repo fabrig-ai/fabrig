@@ -292,7 +292,7 @@ impl Domain {
             Err(reason) => ApplicationOutcome::LandRefused { task: offer.holder, offer: offer.offer.number, reason },
         };
         let pending = self.application.pending.remove(&request).expect("reserved repair answer");
-        finish(self, env, request, pending, outcome, out);
+        finish_offer(self, env, request, pending, outcome, Some((offer.holder, offer.offer.number)), out);
     }
 
     /// Commit the preliminary update before starting the dependent work.
@@ -451,12 +451,12 @@ impl Domain {
         &mut self,
         env: &Env<Limits>,
         request: Token,
-        outcome: Result<ApplicationOutcome, people::Again>,
+        outcome: Result<((u64, u32), ApplicationOutcome), people::Again>,
         out: &mut Queue<Request>,
     ) {
         let pending = self.application.pending.remove(&request).expect("reserved accept");
         match outcome {
-            Ok(answer) => finish(self, env, request, pending, answer, out),
+            Ok((offer, answer)) => finish_offer(self, env, request, pending, answer, Some(offer), out),
             Err(why) => again(request, why, out),
         }
     }
@@ -653,6 +653,7 @@ pub(crate) fn answered(
     let Some(mut pending) = d.application.pending.remove(&request) else { return };
     if let Some(opening) = pending.opening.take() {
         if let people::Outcome::Created { first, .. } = outcome {
+            let mut selected = None;
             let answer = match opening {
                 Opening::Change => ApplicationOutcome::Opened { task: first },
                 Opening::Ways { repository, files } => ApplicationOutcome::WaysWriting(Box::new(crate::WaysWriting {
@@ -664,12 +665,14 @@ pub(crate) fn answered(
                     problem: None,
                 })),
                 Opening::Offer(offer) => {
+                    selected = Some((offer.holder, offer.offer.number));
                     if d.change(first).is_some() {
                         crate::domain::link_offer(d, &offer, first, out);
                     }
                     ApplicationOutcome::OfferLanding { task: first }
                 }
                 Opening::Delegate(start) => {
+                    selected = Some((start.holder, start.offer));
                     crate::domain::copy_branch::started(d, start.holder, start.offer, first, out);
                     ApplicationOutcome::OfferStarted { task: first, after: start.after, goals: Box::default() }
                 }
@@ -680,7 +683,7 @@ pub(crate) fn answered(
                     ApplicationOutcome::Work(crate::WorkOutcome::Started { task, way, source, ignored })
                 }
             };
-            finish(d, env, request, pending, answer, out);
+            finish_offer(d, env, request, pending, answer, selected, out);
         } else if let Some(people::Refused { at: None, why: people::Why::Refusal(why) }) = outcome.refusal() {
             let answer = if let (Opening::Work(_), people::Refusal::Dependency { dependency, how }) = (&opening, why) {
                 // Jig's dependency refusal words (jig/docs/design/client/domain/contract/answers.md, 1).
@@ -715,6 +718,27 @@ pub(crate) fn answered(
         unreachable!("the core's adoption part ends with an adoption outcome");
     };
     finish(d, env, request, pending, outcome, out);
+}
+
+fn finish_offer(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    request: Token,
+    pending: Pending,
+    outcome: ApplicationOutcome,
+    selected: Option<(u64, u32)>,
+    out: &mut Queue<Request>,
+) {
+    let token = pending.token;
+    let accepted = if let ApplicationOutcome::OfferStarted { .. } | ApplicationOutcome::OfferLanding { .. } = &outcome {
+        selected
+    } else {
+        None
+    };
+    finish(d, env, request, pending, outcome, out);
+    if let Some((holder, offer)) = accepted {
+        out.push(Request::OfferAccepted { holder, offer, token });
+    }
 }
 
 pub(crate) fn finish(
