@@ -62,8 +62,9 @@ its Chats tab open, the box holding the focus:
   open tab's name, count and rule are `tui-tab-open`, the others'
   `tui-tab`, but Needs you's count, `tui-tab-count` and, while a need
   of the project is overdue by the view's clock (5), `tui-tab-overdue`,
-  open or not. A name is never cut: a window narrower than the names
-  wraps the row as skein wraps it.
+  open or not; in the light theme the two read the same, as its
+  palette has them (`../theme.md`, 1). A name is never cut: a window
+  narrower than the names wraps the row as skein wraps it.
 - **The open tab:** Chats, when a project's launchpad is first drawn,
   at the start and on `/project` (`projects.md`, 1); after that,
   the one the person opened, kept for the run (7, *Coming back*). Tab
@@ -765,7 +766,3 @@ letter starts the walk. On a chat a chat's question is its own.
   by replacing its page, and stops reading again as chats close once it
   has paged, so Chats lists its first page alone. Default: older ones
   on the web's Chats page, until Home's chats keep more than a page.
-- **Needs you's overdue count in the light theme** (1, *The tab row*):
-  the light theme's alarm is its accent (`../theme.md`, 1), so the
-  count reads the same there, overdue or not. Default: as the palette
-  has it, the token its own should the palette change.

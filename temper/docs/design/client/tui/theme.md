@@ -73,7 +73,9 @@
   the launchpad's is a token of its own (section 2, *Its tokens*), so
   that each changes alone, though most take a colour another token
   takes. In the light theme the alarm is the accent (above), so Needs
-  you's count reads the same there whether or not a need is overdue.
+  you's count reads the same there whether or not a need is overdue:
+  the palette stays as it is, and the overdue count keeps a token of its
+  own for the day it changes (the user, 2026-12-05).
 
 ## 2. Palette bands, regions and tokens
 
