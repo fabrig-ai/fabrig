@@ -15,11 +15,6 @@
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
   change 3431].
 - **Not yet:** *Its tokens*: no `tui-why`; a need's " · asked AGO" is not drawn [in flight: change 784].
-- **Not yet:** *Its regions*: the launchpad draws no blank row under
-  the header, its tab row right under the header's second line; *Its
-  tokens*: no `tui-headline` or `tui-points` [in flight: change 34900].
-- **Not yet:** 1, *The ways' colours*, and *Its tokens*: no
-  `tui-way-1` to `tui-way-6` [in flight: change 34904].
 - **Not yet:** *Its tokens*: `tui-faint` and `tui-hint` are not drawn
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
