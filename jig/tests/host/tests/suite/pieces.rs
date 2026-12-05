@@ -44,6 +44,7 @@ fn pieces(world: &World) -> Vec<(Token, Token, Piece)> {
             | LinkUp::Model { .. }
             | LinkUp::JobAnswer { .. }
             | LinkUp::Ask { .. }
+            | LinkUp::Background { .. }
             | LinkUp::Answer { .. } => None,
         })
         .collect()

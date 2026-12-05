@@ -21,7 +21,7 @@
 //! any           RunEnded              same       none (drop provisional writing)
 //! ```
 use crate::watch::{self, State, Watcher};
-use crate::{Call, Domain, Limits, Request, TurnName, WritingCall};
+use crate::{Background, Call, Domain, Limits, Request, TurnName, WritingCall};
 use alloc::boxed::Box;
 use skein_lib::bytes::copy_of;
 use skein_lib::{Env, Id, List, Queue, Token, Wall};
@@ -35,9 +35,20 @@ pub struct RetainedRun {
     to: u32,
     text: Box<[u8]>,
     call: Option<CallSlot>,
+    background_host: Option<Token>,
+    background: Queue<BackgroundCommand>,
     revision: u64,
     committed: bool,
     cut: bool,
+}
+
+const BACKGROUND_COMMANDS: u32 = 16;
+const BACKGROUND_DESCRIPTION: usize = 256;
+
+#[derive(Hash, Debug)]
+struct BackgroundCommand {
+    number: u64,
+    details: Background,
 }
 
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
@@ -60,6 +71,12 @@ fn writing_call(slot: Option<&CallSlot>) -> Option<&WritingCall> {
 }
 
 impl RetainedRun {
+    /// The reporting host, while the view names at least one of its commands.
+    #[must_use]
+    pub fn background_host(&self) -> Option<Token> {
+        self.background_host
+    }
+
     /// Pure attempt, optional writing position and committed mark.
     #[must_use]
     pub fn metadata(&self) -> (u64, Option<TurnName>, bool) {
@@ -187,6 +204,8 @@ fn empty(attempt: u64) -> RetainedRun {
         to: 0,
         text: Box::new([]),
         call: None,
+        background_host: None,
+        background: Queue::with_capacity(BACKGROUND_COMMANDS),
         revision: 0,
         committed: false,
         cut: false,
@@ -204,35 +223,14 @@ pub(crate) fn called(
     if !fits(&call, env.limits.text_bytes) {
         return;
     }
-    for (_, id) in &domain.names {
-        let watch = domain.watchers.get(*id).expect("named watch");
-        if let Some(follow) = watch.follow
-            && follow.run == token
-            && let Some(ended) = watch.ended_turn
-            && attempt <= ended.attempt
-        {
-            return;
-        }
-    }
-    if !domain.runs.contains_key(&token) {
-        if domain.runs.len() >= env.limits.runs {
-            return;
-        }
-        domain.runs.insert(token, empty(attempt)).expect("retained live run admission checked");
-    }
-    let run = domain.runs.get_mut(&token).expect("admitted current call");
-    if attempt < run.attempt {
-        return;
-    }
-    if attempt != run.attempt {
-        *run = empty(attempt);
-    }
+    let Some(run) = retain_attempt(domain, env.limits.runs, token, attempt) else { return };
     let call = CallSlot::Made(timed(call, made(run.call.as_ref()), env.wall));
     if run.call.as_ref() == Some(&call) {
         return;
     }
     run.call = Some(call);
     run.revision = run.revision.checked_add(1).expect("provisional revision space");
+    let run = domain.runs.get(&token).expect("retained call");
     for (_, id) in &domain.names {
         let watch = domain.watchers.get_mut(*id).expect("named watch");
         if let Some(follow) = watch.follow
@@ -241,6 +239,112 @@ pub(crate) fn called(
             offer(watch, run, out);
         }
     }
+}
+
+/// Admit a report that gives no turn; the engine fences it against the live attempt.
+fn retain_attempt(domain: &mut Domain, runs: u32, token: Token, attempt: u64) -> Option<&mut RetainedRun> {
+    for (_, id) in &domain.names {
+        let watch = domain.watchers.get(*id).expect("named watch");
+        if let Some(follow) = watch.follow
+            && follow.run == token
+            && let Some(ended) = watch.ended_turn
+            && attempt <= ended.attempt
+        {
+            return None;
+        }
+    }
+    if !domain.runs.contains_key(&token) {
+        if domain.runs.len() >= runs {
+            return None;
+        }
+        domain.runs.insert(token, empty(attempt)).expect("retained live run admission checked");
+    }
+    let run = domain.runs.get_mut(&token).expect("admitted live run");
+    if attempt < run.attempt {
+        return None;
+    }
+    if attempt != run.attempt {
+        *run = empty(attempt);
+    }
+    Some(run)
+}
+
+pub(crate) fn background_begun(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    source: (Token, u64, Token),
+    number: u64,
+    description: Option<Box<[u8]>>,
+) {
+    let (token, attempt, host) = source;
+    if let Some(words) = &description
+        && (words.len() > BACKGROUND_DESCRIPTION || !skein_lib::bytes::is_utf8(words))
+    {
+        return;
+    }
+    let Some(run) = retain_attempt(domain, env.limits.runs, token, attempt) else { return };
+    if run.background_host != Some(host) {
+        run.background.clear();
+    }
+    for command in &run.background {
+        if command.number == number {
+            return;
+        }
+    }
+    let details = Background { description, began: env.wall };
+    if run.background.try_push(BackgroundCommand { number, details }).is_ok() {
+        run.background_host = Some(host);
+    }
+}
+
+pub(crate) fn background_ended(domain: &mut Domain, token: Token, attempt: u64, host: Token, number: u64) {
+    let Some(run) = domain.runs.get_mut(&token) else { return };
+    if run.attempt != attempt || run.background_host != Some(host) {
+        return;
+    }
+    for _ in 0..run.background.len() {
+        let command = run.background.pop().expect("retained command count");
+        if command.number != number {
+            run.background.push(command);
+        }
+    }
+    if run.background.is_empty() {
+        run.background_host = None;
+    }
+}
+
+pub(crate) fn background_lost(domain: &mut Domain, token: Token, attempt: u64) {
+    if let Some(run) = domain.runs.get_mut(&token)
+        && run.attempt == attempt
+    {
+        run.background_host = None;
+        run.background.clear();
+    }
+}
+
+/// The document changes when an attempt adds or removes a command, or changes reporting host.
+/// No provisional text revision moves for these reports.
+#[must_use]
+pub fn background_mark(domain: &Domain, token: Token, attempt: u64) -> Option<(Token, u32)> {
+    let run = domain.runs.get(&token)?;
+    if run.attempt != attempt {
+        return None;
+    }
+    Some((run.background_host?, run.background.len()))
+}
+
+/// Copy the named attempt's background commands in start order, without host numbers.
+#[must_use]
+pub fn background(domain: &Domain, token: Token, attempt: u64) -> List<Background> {
+    let mut list = List::with_capacity(BACKGROUND_COMMANDS);
+    if let Some(run) = domain.runs.get(&token)
+        && run.attempt == attempt
+    {
+        for command in &run.background {
+            list.push(command.details.clone()).expect("bounded background commands");
+        }
+    }
+    list
 }
 
 pub(crate) fn call_ended(domain: &mut Domain, token: Token, attempt: u64, identity: &crate::CallIdentity) {
@@ -456,7 +560,11 @@ fn prepare(domain: &mut Domain, limits: &Limits, token: Token, turn: TurnName) -
     };
     if new_turn {
         run.cut = false;
-        run.attempt = turn.attempt;
+        if run.attempt != turn.attempt {
+            run.background.clear();
+            run.background_host = None;
+            run.attempt = turn.attempt;
+        }
         run.turn = Some(turn);
         run.committed = false;
         run.from = 0;

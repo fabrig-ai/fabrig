@@ -13,7 +13,7 @@ mod model;
 mod run;
 
 pub use job::{JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal};
-pub use link::{AgentActivity, LinkDown, LinkUp, LiveKind, ModelAnswer, Piece, Relayed};
+pub use link::{AgentActivity, BackgroundChange, LinkDown, LinkUp, LiveKind, ModelAnswer, Piece, Relayed};
 pub use model::{ModelEvidence, ModelFailure, ModelFailureKind};
 pub use run::{
     AgentFailure, AnsweredCall, Assignment, Bound, DeliveryOutcome, Ending, Exceeded, Failure, Invalid, LiveAsk,

@@ -950,6 +950,7 @@ fn world_in_layout(
                                     task,
                                     attempt: Some(1),
                                     committed_turn: 0,
+                                    background: List::with_capacity(0),
                                     writing: None,
                                     call: None,
                                 })))

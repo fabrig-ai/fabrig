@@ -185,6 +185,7 @@ pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
             | Hosting::ConnectorDecided { .. },
         )
         | CoreEvent::RunCall { .. }
+        | CoreEvent::RunBackground { .. }
         | CoreEvent::RunInput { .. }
         | CoreEvent::RunText { .. }
         | CoreEvent::Tasks(_)

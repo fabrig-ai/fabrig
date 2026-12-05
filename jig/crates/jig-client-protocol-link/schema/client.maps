@@ -643,6 +643,7 @@ enum LiveCall = c::LiveCall { decoded tuple, raw tuple }
 record ProvisionalTurnName = c::ProvisionalTurnName both ways
 record WritingCall by hand
 record RunText by hand
+record Background = c::Background { began via s::wall }
 record RunState = c::RunState
 record SettingsReview by hand
 record ProposalActionSettings by hand

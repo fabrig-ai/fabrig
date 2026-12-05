@@ -2129,6 +2129,7 @@ impl World {
                     | host::LinkUp::Logins { .. }
                     | host::LinkUp::SignedOut { .. }
                     | host::LinkUp::Activity { .. }
+                    | host::LinkUp::Background { .. }
                     | host::LinkUp::Unauthorized { .. }
                     | host::LinkUp::Usage { .. }
                     | host::LinkUp::Limited { .. }

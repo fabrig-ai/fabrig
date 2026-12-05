@@ -55,7 +55,14 @@ pub fn provisional_with_text(words: &[u8]) -> Thread {
         call: None,
     };
     thread.run(
-        &c::RunState { task: TASK, attempt: Some(ATTEMPT), committed_turn: COMMITTED, writing: None, call: None },
+        &c::RunState {
+            task: TASK,
+            attempt: Some(ATTEMPT),
+            committed_turn: COMMITTED,
+            background: List::with_capacity(0),
+            writing: None,
+            call: None,
+        },
         Some(&text),
     );
     thread

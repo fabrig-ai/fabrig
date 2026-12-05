@@ -862,6 +862,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }
                 | LinkUp::Unauthorized { .. }
                 | LinkUp::Usage { .. }
@@ -949,6 +950,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }
                 | LinkUp::Unauthorized { .. }
                 | LinkUp::Usage { .. }

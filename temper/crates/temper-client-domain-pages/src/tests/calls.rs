@@ -68,6 +68,7 @@ fn the_current_call_is_the_runs_supplied_snapshot() {
                         task: fixtures::chat::TASK,
                         attempt: Some(fixtures::chat::ATTEMPT),
                         committed_turn: 0,
+                        background: skein_lib::List::with_capacity(0),
                         writing: None,
                         call: current.clone(),
                     }))),

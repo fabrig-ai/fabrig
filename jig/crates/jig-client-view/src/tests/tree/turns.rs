@@ -442,7 +442,14 @@ fn an_open_current_call_clips_only_the_drawn_input() {
         input: Text::new(input, INPUT_BYTES).unwrap(),
         cut: false,
     };
-    let state = RunState { task: 8, attempt: Some(2), committed_turn: 0, writing: None, call: Some(raw.clone()) };
+    let state = RunState {
+        task: 8,
+        attempt: Some(2),
+        committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
+        writing: None,
+        call: Some(raw.clone()),
+    };
     deliver(&mut d, run, Delivery::RunState(Box::new(state.clone())));
     drive(&mut d, Event::Act { action: Act::FoldCurrentCall { identity: raw.identity, open: true } });
     let tree = build(&d, 3, words()).0;
@@ -465,7 +472,14 @@ fn whole_run_call_only_is_visible_once_without_a_turn_and_uses_normal_document_a
         input: text(b"call-only-input"),
         cut: true,
     };
-    let mut state = RunState { task: 8, attempt: Some(2), committed_turn: 0, writing: None, call: Some(raw.clone()) };
+    let mut state = RunState {
+        task: 8,
+        attempt: Some(2),
+        committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
+        writing: None,
+        call: Some(raw.clone()),
+    };
     let _out = deliver(&mut d, run, Delivery::RunState(Box::new(state.clone())));
     for down in &d.down {
         if let jig_client::Down::Continue { .. } = down {
@@ -544,6 +558,7 @@ fn maximum_independent_current_call_fits_page_with_all_existing_provisional_rows
             task: 8,
             attempt: Some(2),
             committed_turn: 0,
+            background: skein_lib::List::with_capacity(0),
             writing,
             call: Some(call.clone()),
         })),

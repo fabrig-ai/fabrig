@@ -120,6 +120,7 @@ impl Measured {
                     | LinkUp::Logins { .. }
                     | LinkUp::SignedOut { .. }
                     | LinkUp::Piece { .. }
+                    | LinkUp::Background { .. }
                     | LinkUp::Activity { .. }
                     | LinkUp::Unauthorized { .. }
                     | LinkUp::Usage { .. }
@@ -628,6 +629,7 @@ fn maximum_input_pieces_keep_their_payloads_and_order() {
             }
             LinkUp::Activity { .. } => activity += 1,
             other @ (LinkUp::ListRead { .. }
+            | LinkUp::Background { .. }
             // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
             | LinkUp::Guides { .. }
             | LinkUp::Paused { .. }

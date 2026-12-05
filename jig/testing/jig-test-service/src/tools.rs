@@ -61,6 +61,7 @@ impl Tools {
             | LinkUp::UsageRead { .. }
             | LinkUp::ListRead { .. }
             | LinkUp::Piece { .. }
+            | LinkUp::Background { .. }
             | LinkUp::Logins { .. }
             | LinkUp::SignedOut { .. }
             | LinkUp::Activity { .. }

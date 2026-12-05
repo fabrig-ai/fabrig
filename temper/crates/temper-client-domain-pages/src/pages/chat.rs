@@ -801,6 +801,7 @@ impl Chat {
                     task: run.task,
                     attempt: run.attempt,
                     committed_turn: run.committed_turn,
+                    background: run.background.clone(),
                     writing: None,
                     call: None,
                 }));
@@ -811,6 +812,7 @@ impl Chat {
                     task: self.task,
                     attempt: Some(text.attempt),
                     committed_turn: 0,
+                    background: List::with_capacity(0),
                     writing: None,
                     call: None,
                 };

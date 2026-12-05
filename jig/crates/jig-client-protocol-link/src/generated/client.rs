@@ -4623,8 +4623,23 @@ pub fn provisional_turn_name_to_domain(record: jig_client_protocol_wire::v44::Pr
     }
 }
 
+#[must_use]
+pub fn background_to_domain(record: jig_client_protocol_wire::v44::Background) -> jig_client_domain::contract::Background {
+    let jig_client_protocol_wire::v44::Background { description: field_000000, began: field_000001 } = record;
+    jig_client_domain::contract::Background {
+        description: match field_000000 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        began: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
 pub fn run_state_to_domain(record: jig_client_protocol_wire::v44::RunState, context: &crate::Limits) -> Result<jig_client_domain::contract::RunState, jig_client_protocol_wire::v44::Problem> {
-    let jig_client_protocol_wire::v44::RunState { task: field_000000, attempt: field_000001, committed_turn: field_000002, writing: field_000003, call: field_000004 } = record;
+    let jig_client_protocol_wire::v44::RunState { task: field_000000, attempt: field_000001, committed_turn: field_000002, writing: field_000003, call: field_000004, background: field_000005 } = record;
     Ok(jig_client_domain::contract::RunState {
         task: field_000000,
         attempt: match field_000001 {
@@ -4648,6 +4663,16 @@ pub fn run_state_to_domain(record: jig_client_protocol_wire::v44::RunState, cont
                 Some(converted)
             }
             None => None,
+        },
+        background: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = background_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }

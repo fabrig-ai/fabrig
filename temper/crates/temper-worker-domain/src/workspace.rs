@@ -1272,6 +1272,7 @@ fn cut_saved(hub: &host::Hub, items: Token) -> bool {
             | host::LinkUp::ListRead { .. }
             | host::LinkUp::JobAnswer { .. }
             | host::LinkUp::Piece { .. }
+            | host::LinkUp::Background { .. }
             | host::LinkUp::Logins { .. }
             | host::LinkUp::SignedOut { .. }
             | host::LinkUp::Activity { .. }

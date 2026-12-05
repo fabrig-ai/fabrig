@@ -114,7 +114,9 @@ record PhaseValue { value: Phase }
 record InputCall { id: text 256 tool: text 64 }
 enum LiveKind { text, reasoning, input: InputCall }
 record Piece { turn: u32 retry: u32 kind: LiveKind offset: u64 bytes: bytes 4096 }
-enum FactValue { phase: PhaseValue, long: Long, long_done, count: Count, piece: Piece }
+record BackgroundBegun { number: u64 description: option text 256 = none }
+record BackgroundEnded { number: u64 }
+enum FactValue { phase: PhaseValue, long: Long, long_done, count: Count, piece: Piece, background_begun: BackgroundBegun, background_ended: BackgroundEnded }
 record Fact { task: u64 attempt: u64 value: FactValue }
 record Unauthorized { task: u64 attempt: u64 account: u32 generation: u64 }
 record Limited { task: u64 attempt: u64 account: u32 reset: option duration }

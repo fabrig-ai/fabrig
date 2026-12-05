@@ -12,6 +12,8 @@ AskAnswer: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decode
 AskBytes: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 Asked: ceilings encoded=1048605 decoded=1048576; at_most(3) encoded=32 decoded=3
 Assignment: ceilings encoded=2485813961 decoded=2485898240; at_most(3) encoded=310 decoded=546
+BackgroundBegun: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
+BackgroundEnded: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Bound: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Bounds: ceilings encoded=1085 decoded=1024; at_most(3) encoded=109 decoded=48
 Call: ceilings encoded=1048743 decoded=1048704; at_most(3) encoded=48 decoded=9

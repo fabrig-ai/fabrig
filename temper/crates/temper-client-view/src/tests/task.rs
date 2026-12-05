@@ -604,6 +604,7 @@ fn agent_work_root(page: c::ActivityPage, writing: Option<&[u8]>) -> (Domain, sk
                         task: TASK,
                         attempt: Some(f::RUN_ATTEMPT),
                         committed_turn: 2,
+                        background: List::with_capacity(0),
                         writing: match writing {
                             Some(words) => Some(c::RunText {
                                 attempt: f::RUN_ATTEMPT,

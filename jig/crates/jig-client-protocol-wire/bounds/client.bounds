@@ -158,6 +158,7 @@ AuthorizeAnswer: ceilings encoded=16389 decoded=16384; at_most(3) encoded=8 deco
 AuthorizeGo: ceilings encoded=16388 decoded=16384; at_most(3) encoded=7 decoded=3
 AuthorizeRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AuthorizeWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Background: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 Batch: ceilings encoded=1073746244 decoded=1073747456; at_most(3) encoded=220 decoded=273
 BatchReply: ceilings encoded=16777235 decoded=16777228; at_most(3) encoded=10 decoded=3
 Beyond: ceilings encoded=16777233 decoded=16777216; at_most(3) encoded=40 decoded=24
@@ -913,7 +914,7 @@ RunStage: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 RunStageBackingOff: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RunStageClaimed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RunStageRunning: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-RunState: ceilings encoded=17302561 decoded=17302592; at_most(3) encoded=248 decoded=105
+RunState: ceilings encoded=17306869 decoded=17307072; at_most(3) encoded=300 decoded=186
 RunText: ceilings encoded=17105892 decoded=17105984; at_most(3) encoded=178 decoded=96
 RunWhy: ceilings encoded=29 decoded=0; at_most(3) encoded=29 decoded=0
 RunWhyMessage: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0

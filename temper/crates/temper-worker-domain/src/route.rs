@@ -365,6 +365,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                             jobs::answered(domain, run, attempt, answer, env.limits.host.detail_bytes, out);
                         }
                         up @ (host::LinkUp::Piece { .. }
+                        | host::LinkUp::Background { .. }
                         | host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }
                         // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.

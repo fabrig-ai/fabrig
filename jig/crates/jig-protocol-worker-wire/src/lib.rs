@@ -112,7 +112,7 @@ pub use v22::{
     SourceFailure, Sources,
 };
 
-pub use v22::{InputCall, LiveAsk, LiveKind, Piece};
+pub use v22::{BackgroundBegun, BackgroundEnded, InputCall, LiveAsk, LiveKind, Piece};
 
 // Jobs use the worker channel's own records (jig/docs/design/protocol/channel/records.md, 4).
 pub use v22::{

@@ -669,6 +669,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }),
             ) => self.receive_report(record),
             Request::Up(LinkUp::Call { run, attempt, call, tool, writes, input, deadline, .. }) => {

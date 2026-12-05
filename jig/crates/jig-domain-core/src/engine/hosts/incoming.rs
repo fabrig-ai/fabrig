@@ -20,6 +20,9 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
         host::LinkUp::Paused { state } => fleet::Event::Paused { channel, state },
         host::LinkUp::Draining => fleet::Event::Draining { channel },
         host::LinkUp::Piece { run, attempt, piece } => return live_piece(domain, run, attempt, piece),
+        host::LinkUp::Background { run, attempt, change } => {
+            return Some(CoreEvent::RunBackground { channel, run, attempt, change });
+        }
         host::LinkUp::ListRead { read, outcome } => fleet::Event::ListRead { channel, read, outcome },
         host::LinkUp::Logins { logins } => fleet::Event::Logins { channel, logins },
         host::LinkUp::SignedOut { name, result } => fleet::Event::SignedOut { channel, name, result },

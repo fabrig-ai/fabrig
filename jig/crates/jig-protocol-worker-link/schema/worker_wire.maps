@@ -64,6 +64,8 @@ record PhaseValue by hand
 record InputCall
 enum LiveKind = d::LiveKind { input { id = call } }
 record Piece = d::Piece
+record BackgroundBegun by hand
+record BackgroundEnded by hand
 enum FactValue by hand
 record Fact by hand
 record Unauthorized by hand

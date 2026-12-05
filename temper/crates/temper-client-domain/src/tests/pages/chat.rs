@@ -492,6 +492,7 @@ fn run_state(writing: Option<c::RunText>) -> c::Delivery {
         task: f::TASK,
         attempt: Some(f::ATTEMPT),
         committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
         writing,
         call: None,
     }))

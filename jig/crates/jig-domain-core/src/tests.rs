@@ -1147,12 +1147,26 @@ fn documents_run_has_only_the_live_proofs_committed_progress() {
     );
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
-        Ok(Document::Run(Run { task: 1, attempt: Some(7), committed_turn: 3, writing: None, call: None }))
+        Ok(Document::Run(Run {
+            task: 1,
+            attempt: Some(7),
+            committed_turn: 3,
+            background: List::with_capacity(0),
+            writing: None,
+            call: None
+        }))
     );
     core.runs.take_proof(1);
     assert_eq!(
         make(&core, &limits, 1, &Subject::Run { task: 1 }, &window(), Wall::EPOCH),
-        Ok(Document::Run(Run { task: 1, attempt: None, committed_turn: 0, writing: None, call: None }))
+        Ok(Document::Run(Run {
+            task: 1,
+            attempt: None,
+            committed_turn: 0,
+            background: List::with_capacity(0),
+            writing: None,
+            call: None
+        }))
     );
 }
 

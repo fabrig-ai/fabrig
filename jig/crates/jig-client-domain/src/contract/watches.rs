@@ -114,6 +114,14 @@ pub struct RunState {
     pub committed_turn: u32,
     pub writing: Option<RunText>,
     pub call: Option<CurrentCall>,
+    /// Current snapshot, in start order; the host's command numbers stay on the engine.
+    pub background: List<Background>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Background {
+    pub description: Option<Box<[u8]>>,
+    pub began: Wall,
 }
 
 /// A provisional retry's actual attempt and activation turn, independent of a committed turn name.

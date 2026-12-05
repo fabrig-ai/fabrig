@@ -465,7 +465,9 @@ fn a_count_fact_carries_kind_time_and_count() {
         other @ (crate::FactValue::Phase(_)
         | crate::FactValue::Long(_)
         | crate::FactValue::LongDone
-        | crate::FactValue::Piece(_)) => {
+        | crate::FactValue::Piece(_)
+        | crate::FactValue::BackgroundBegun(_)
+        | crate::FactValue::BackgroundEnded(_)) => {
             panic!("unexpected activity {other:?}")
         }
     }
@@ -484,7 +486,9 @@ fn a_long_operation_fact_keeps_its_span() {
         other @ (crate::FactValue::Phase(_)
         | crate::FactValue::Count(_)
         | crate::FactValue::LongDone
-        | crate::FactValue::Piece(_)) => {
+        | crate::FactValue::Piece(_)
+        | crate::FactValue::BackgroundBegun(_)
+        | crate::FactValue::BackgroundEnded(_)) => {
             panic!("unexpected activity {other:?}")
         }
     }

@@ -3,7 +3,9 @@
 use crate::generated::worker_wire as mapped;
 use alloc::boxed::Box;
 use jig_domain_host as host;
-use jig_domain_link::{Form, Hello, JobKind, Login, LoginMethod, Scheme, SourceName, valid_program_endpoints};
+use jig_domain_link::{
+    BackgroundChange, Form, Hello, JobKind, Login, LoginMethod, Scheme, SourceName, valid_program_endpoints,
+};
 use jig_protocol_worker_wire::{self as wire, Record};
 use skein_codec::convert::{token_to_domain, token_to_record, wall_to_domain};
 use skein_lib::{Duration, List, Reader, Token};
@@ -288,6 +290,20 @@ fn fact(record: wire::Fact) -> host::LinkUp {
                 run: token_to_domain(fields.task),
                 attempt: token_to_domain(fields.attempt),
                 piece: mapped::piece_to_domain(piece),
+            };
+        }
+        wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description }) => {
+            return host::LinkUp::Background {
+                run: token_to_domain(fields.task),
+                attempt: token_to_domain(fields.attempt),
+                change: BackgroundChange::Begun { number, description },
+            };
+        }
+        wire::FactValue::BackgroundEnded(wire::BackgroundEnded { number }) => {
+            return host::LinkUp::Background {
+                run: token_to_domain(fields.task),
+                attempt: token_to_domain(fields.attempt),
+                change: BackgroundChange::Ended { number },
             };
         }
         wire::FactValue::Phase(value) => host::AgentActivity::Phase(mapped::phase_to_domain(value.value)),

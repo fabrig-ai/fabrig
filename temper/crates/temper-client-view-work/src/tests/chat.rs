@@ -395,7 +395,17 @@ fn a_committed_redraw_keeps_the_nodes_of_the_words_being_read() {
     let mut next = 0;
     let mut thread = provisional_with_text(WORDS);
     let mut live = tree(&thread);
-    thread.run(&c::RunState { task: TASK, attempt: None, committed_turn: TURN, writing: None, call: None }, None);
+    thread.run(
+        &c::RunState {
+            task: TASK,
+            attempt: None,
+            committed_turn: TURN,
+            background: List::with_capacity(0),
+            writing: None,
+            call: None,
+        },
+        None,
+    );
     assert_eq!(tree(&thread).nodes(), live.nodes(), "a run's end alone redraws nothing");
     skein_ui::diff(&skein_ui::Tree::new(limits.nodes), &mut live, &limits, &mut next, &mut patches);
     while patches.pop().is_some() {}

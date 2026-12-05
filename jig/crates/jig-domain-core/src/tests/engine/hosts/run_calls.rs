@@ -53,6 +53,7 @@ fn watched() -> (Engine, Env<Limits>, Token) {
     let Some(run) = document(&out) else { panic!("initial run document: {out:?}") };
     assert_eq!(run.attempt, Some(attempt.raw()));
     assert!(run.call.is_none());
+    assert!(run.background.is_empty(), "a host that tells none leaves the run empty");
     assert!(taken(&mut engine, &env).is_empty());
     (engine, env, attempt)
 }
@@ -284,4 +285,71 @@ fn a_host_call_keeps_only_the_input_prefix_within_the_allowance() {
     let made = document(&out).unwrap().call.as_ref().unwrap();
     assert_eq!(made.identity, call_identity(attempt, b"10"));
     assert_eq!((made.tool.as_ref(), made.input.as_ref(), made.cut), (TOOL, br#"{"tas"#.as_slice(), true));
+}
+
+fn background(
+    engine: &mut Engine,
+    env: &Env<Limits>,
+    at: Channel,
+    attempt: Token,
+    change: link::BackgroundChange,
+) -> Queue<Request> {
+    host(engine, env, at, host::In::Up(link::LinkUp::Background { run: RUN, attempt, change }))
+}
+
+#[test]
+fn a_background_begin_and_end_change_the_run_document_without_storing_anything() {
+    let (mut engine, mut env, attempt) = watched();
+    let number = 19;
+    let description = Some(Box::from(b"Run the exit tests".as_slice()));
+    env.wall = Wall::from_nanos(49);
+    let begun = background(
+        &mut engine,
+        &env,
+        FIRST,
+        attempt,
+        link::BackgroundChange::Begun { number, description: description.clone() },
+    );
+    let run = document(&begun).expect("start changes the watched run");
+    assert_eq!(run.background.as_slice(), &[jig_domain_views::Background { description, began: env.wall }]);
+    assert_volatile(&begun);
+    assert!(taken(&mut engine, &env).is_empty());
+
+    let foreign = background(&mut engine, &env, SECOND, attempt, link::BackgroundChange::Ended { number });
+    assert!(document(&foreign).is_none());
+    assert_eq!(snapshot(&engine, &env).background, run.background);
+
+    let ended = background(&mut engine, &env, FIRST, attempt, link::BackgroundChange::Ended { number });
+    assert!(document(&ended).expect("end changes the watched run").background.is_empty());
+    assert_volatile(&ended);
+}
+
+fn assert_volatile(out: &Queue<Request>) {
+    for request in out {
+        if let Request::Write(_) = request {
+            panic!("a background report is never written");
+        }
+    }
+}
+
+#[test]
+fn a_lost_host_clears_background_while_the_same_attempt_is_adrift() {
+    let (mut engine, env, attempt) = watched();
+    let begun =
+        background(&mut engine, &env, FIRST, attempt, link::BackgroundChange::Begun { number: 9, description: None });
+    assert_eq!(document(&begun).unwrap().background.len(), 1);
+    assert!(taken(&mut engine, &env).is_empty());
+
+    let mut lost = host(&mut engine, &env, FIRST, host::In::Lost);
+    assert!(snapshot(&engine, &env).background.is_empty(), "loss clears the view before delivery: {lost:?}");
+    // Finish the fixture's pending projection before the decision releases watch marks.
+    for _ in 0..env.limits.routes {
+        if !engine.core.finish_owed() {
+            break;
+        }
+        engine::finish(&mut engine, &env, &mut lost);
+    }
+    let Some(after) = document(&lost) else { panic!("host loss changes the watched run: {lost:?}") };
+    assert_eq!(after.attempt, Some(attempt.raw()), "the attempt is still in its reconnect grace");
+    assert!(after.background.is_empty());
 }

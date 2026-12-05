@@ -799,7 +799,8 @@ enum LiveCall { decoded: LiveCallDecoded, raw: LiveCallRaw }
 record ProvisionalTurnName { attempt: u64 number: u32 retry: u32 }
 record WritingCall { id: text 256 tool: text 64 from: u32 through: u32 input: text 65536 cut: bool }
 record RunText { attempt: u64 began: option u64 turn: ProvisionalTurnName from: u32 through: u32 text: text 65536 cut: bool call: option LiveCall writing: option WritingCall }
-record RunState { task: u64 attempt: option u64 committed_turn: u32 writing: option RunText call: option CurrentCall }
+record Background { description: option text 256 began: u64 }
+record RunState { task: u64 attempt: option u64 committed_turn: u32 writing: option RunText call: option CurrentCall background: list 16 Background = [] }
 record ProposalActionBatch { value: bytes 16777216 }
 record ProposalActionEffect { part: Part authority: AuthorityDocument attempt: u64 completion: u32 position: u32 purpose: u64 }
 record ProposalActionProcedureEffect { part: Part authority: AuthorityDocument step: u64 purpose: u64 }

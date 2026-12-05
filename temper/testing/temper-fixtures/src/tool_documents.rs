@@ -421,6 +421,7 @@ pub fn no_provisional() -> c::Delivery {
         task: TASK,
         attempt: Some(ATTEMPT),
         committed_turn: TURN,
+        background: List::with_capacity(0),
         writing: None,
         call: None,
     }))

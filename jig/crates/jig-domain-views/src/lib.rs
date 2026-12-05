@@ -13,9 +13,12 @@ mod tests;
 mod text;
 mod watch;
 pub use boundary::{
-    Call, CallIdentity, End, Event, Follow, Made, Refusal, Request, TurnName, Window, Writing, WritingCall,
+    Background, Call, CallIdentity, End, Event, Follow, Made, Refusal, Request, TurnName, Window, Writing, WritingCall,
 };
 pub use domain::{Domain, step};
 pub use facts::Fact;
 pub use limits::{Limits, valid};
-pub use text::{RetainedRun, current_call, has_current_call, position, retained_attempt, revision, writing};
+pub use text::{
+    RetainedRun, background, background_mark, current_call, has_current_call, position, retained_attempt, revision,
+    writing,
+};

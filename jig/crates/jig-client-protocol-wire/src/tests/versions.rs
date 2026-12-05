@@ -205,3 +205,39 @@ fn me_carries_named_charters() {
     assert_eq!(w::Me::decode(&limits, &mut reader), Ok(me));
     assert_eq!(reader.remaining(), 0);
 }
+
+#[test]
+fn a_run_state_from_the_previous_layout_defaults_to_no_background_commands() {
+    use crate::{self as w, Record as _};
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    // Remove only the new trailing field; all RunState's existing nested types remain identical.
+    const OLD: &str = "record RunState { task: u64 attempt: option u64 committed_turn: u32 writing: option RunText call: option CurrentCall }";
+    let mut line = None;
+    for candidate in w::CLIENT_SCHEMA.lines() {
+        if candidate.starts_with("record RunState ") {
+            line = Some(candidate);
+            break;
+        }
+    }
+    let previous = w::CLIENT_SCHEMA.replacen(line.unwrap(), OLD, 1);
+    let previous = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let before = previous.root(b"RunState", None).unwrap();
+    let after = current.root(b"RunState", None).unwrap();
+    let plan = Plan::between(Mode::Read, &previous, before, &[], &current, after, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let run = super::fixtures::run_state();
+    let bytes = super::fixtures::encoded(&run);
+    let mut converted = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    // The old layout ends before the trailing four-byte list count.
+    plan.convert(&bytes[..bytes.len().checked_sub(4).unwrap()], &mut converted, &mut work).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    assert_eq!(w::RunState::decode(&super::fixtures::limits(), &mut reader), Ok(run));
+    assert_eq!(reader.remaining(), 0);
+}

@@ -1134,6 +1134,7 @@ fn run_delivery(value: RunText) -> Delivery {
         task: 8,
         attempt: Some(value.attempt),
         committed_turn: 0,
+        background: List::with_capacity(0),
         writing: Some(value),
         call: None,
     }))

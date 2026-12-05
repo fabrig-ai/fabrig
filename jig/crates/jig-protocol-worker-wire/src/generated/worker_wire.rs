@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 22;
 pub const LAYOUT: [u8; 32] = [
-    0xab, 0x6e, 0x06, 0xf0, 0x92, 0xd5, 0xad, 0x36, 0x6c, 0x66, 0x94, 0x84, 0x14, 0x1d, 0xe6, 0x48, 0x0b, 0xfd, 0xfc,
-    0x3e, 0xf7, 0x26, 0x23, 0x96, 0xe6, 0xb1, 0x1b, 0xb0, 0x68, 0x78, 0xca, 0xc9,
+    0xb9, 0xb8, 0x25, 0xd9, 0x6f, 0x04, 0x6e, 0x02, 0x71, 0x30, 0xfd, 0x8b, 0x7c, 0x2d, 0x74, 0xb8, 0x52, 0x2e, 0x32,
+    0xe1, 0x13, 0xd3, 0x50, 0xae, 0x5d, 0x3c, 0x35, 0x9f, 0x6e, 0x90, 0xa8, 0xa6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -46,6 +46,7 @@ pub struct Limits {
     pub input_call_id: u32,
     pub input_call_tool: u32,
     pub piece_bytes: u32,
+    pub background_begun_description_some: u32,
     pub account_refused_code: u32,
     pub account_refused_reason: u32,
     pub message_sender: u32,
@@ -149,6 +150,7 @@ pub const CEILINGS: Limits = Limits {
     input_call_id: 256,
     input_call_tool: 64,
     piece_bytes: 4_096,
+    background_begun_description_some: 256,
     account_refused_code: 128,
     account_refused_reason: 512,
     message_sender: 1_024,
@@ -252,6 +254,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "input_call_id",
     "input_call_tool",
     "piece_bytes",
+    "background_begun_description_some",
     "account_refused_code",
     "account_refused_reason",
     "message_sender",
@@ -359,6 +362,7 @@ impl Limits {
             self.input_call_id,
             self.input_call_tool,
             self.piece_bytes,
+            self.background_begun_description_some,
             self.account_refused_code,
             self.account_refused_reason,
             self.message_sender,
@@ -467,6 +471,7 @@ impl Limits {
             input_call_id: self.input_call_id.min(most),
             input_call_tool: self.input_call_tool.min(most),
             piece_bytes: self.piece_bytes.min(most),
+            background_begun_description_some: self.background_begun_description_some.min(most),
             account_refused_code: self.account_refused_code.min(most),
             account_refused_reason: self.account_refused_reason.min(most),
             message_sender: self.message_sender.min(most),
@@ -583,6 +588,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::INPUT_CALL_ID,
     paths::INPUT_CALL_TOOL,
     paths::PIECE_BYTES,
+    paths::BACKGROUND_BEGUN_DESCRIPTION,
     paths::ACCOUNT_REFUSED_CODE,
     paths::ACCOUNT_REFUSED_REASON,
     paths::MESSAGE_SENDER,
@@ -826,6 +832,11 @@ pub mod paths {
     pub const PIECE_OFFSET: Path = Path::new("Piece.offset");
     pub const PIECE_BYTES: Path = Path::new("Piece.bytes");
     pub const PIECE_TAIL: Path = Path::new("Piece (tail)");
+    pub const BACKGROUND_BEGUN_NUMBER: Path = Path::new("BackgroundBegun.number");
+    pub const BACKGROUND_BEGUN_DESCRIPTION: Path = Path::new("BackgroundBegun.description");
+    pub const BACKGROUND_BEGUN_TAIL: Path = Path::new("BackgroundBegun (tail)");
+    pub const BACKGROUND_ENDED_NUMBER: Path = Path::new("BackgroundEnded.number");
+    pub const BACKGROUND_ENDED_TAIL: Path = Path::new("BackgroundEnded (tail)");
     pub const FACT_VALUE_TAG: Path = Path::new("FactValue (tag)");
     pub const FACT_TASK: Path = Path::new("Fact.task");
     pub const FACT_ATTEMPT: Path = Path::new("Fact.attempt");
@@ -4393,6 +4404,111 @@ impl Record for Piece {
     }
 }
 
+// Type: BackgroundBegun.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BackgroundBegun {
+    pub number: u64,
+    pub description: Option<Box<[u8]>>,
+}
+
+// Record: BackgroundBegun.
+impl BackgroundBegun {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, background_begun_description_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for BackgroundBegun {
+    type Limits = Limits;
+    const TAIL: Path = paths::BACKGROUND_BEGUN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundBegun")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundBegun")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::BACKGROUND_BEGUN_NUMBER)?;
+        field::write(field::Optional { item: field::Text { limit: limits.background_begun_description_some.min(CEILINGS.background_begun_description_some) } }, &self.description, limits, out, paths::BACKGROUND_BEGUN_DESCRIPTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::BACKGROUND_BEGUN_NUMBER)?,
+            description: field::read(field::Optional { item: field::Text { limit: limits.background_begun_description_some.min(CEILINGS.background_begun_description_some) } }, limits, reader, paths::BACKGROUND_BEGUN_DESCRIPTION)?,
+        })
+    }
+}
+
+// Type: BackgroundEnded.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BackgroundEnded {
+    pub number: u64,
+}
+
+// Record: BackgroundEnded.
+impl BackgroundEnded {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for BackgroundEnded {
+    type Limits = Limits;
+    const TAIL: Path = paths::BACKGROUND_ENDED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundEnded")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundEnded")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.number, limits, out, paths::BACKGROUND_ENDED_NUMBER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U64, limits, reader, paths::BACKGROUND_ENDED_NUMBER)?,
+        })
+    }
+}
+
 // Type: FactValue.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FactValue {
@@ -4401,6 +4517,8 @@ pub enum FactValue {
     LongDone,
     Count(Count),
     Piece(Piece),
+    BackgroundBegun(BackgroundBegun),
+    BackgroundEnded(BackgroundEnded),
 }
 
 // Record: FactValue.
@@ -4411,7 +4529,9 @@ impl FactValue {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Count"),
         skein_codec::bounds::Node::Named("Piece"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("BackgroundBegun"),
+        skein_codec::bounds::Node::Named("BackgroundEnded"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -4446,6 +4566,8 @@ impl Record for FactValue {
             Self::LongDone => field::put(out, &[2], paths::FACT_VALUE_TAG),
             Self::Count(value) => { field::put(out, &[3], paths::FACT_VALUE_TAG)?; value.write(limits, out) },
             Self::Piece(value) => { field::put(out, &[4], paths::FACT_VALUE_TAG)?; value.write(limits, out) },
+            Self::BackgroundBegun(value) => { field::put(out, &[5], paths::FACT_VALUE_TAG)?; value.write(limits, out) },
+            Self::BackgroundEnded(value) => { field::put(out, &[6], paths::FACT_VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -4457,7 +4579,9 @@ impl Record for FactValue {
             2 => Ok(Self::LongDone),
             3 => Ok(Self::Count(Count::read(limits, reader)?)),
             4 => Ok(Self::Piece(Piece::read(limits, reader)?)),
-            5..=u8::MAX => Err(Problem { path: paths::FACT_VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::BackgroundBegun(BackgroundBegun::read(limits, reader)?)),
+            6 => Ok(Self::BackgroundEnded(BackgroundEnded::read(limits, reader)?)),
+            7..=u8::MAX => Err(Problem { path: paths::FACT_VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -11162,6 +11286,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AskBytes", nodes: AskBytes::SHAPE },
     skein_codec::bounds::Declaration { name: "Asked", nodes: Asked::SHAPE },
     skein_codec::bounds::Declaration { name: "Assignment", nodes: Assignment::SHAPE },
+    skein_codec::bounds::Declaration { name: "BackgroundBegun", nodes: BackgroundBegun::SHAPE },
+    skein_codec::bounds::Declaration { name: "BackgroundEnded", nodes: BackgroundEnded::SHAPE },
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
     skein_codec::bounds::Declaration { name: "Bounds", nodes: Bounds::SHAPE },
     skein_codec::bounds::Declaration { name: "Call", nodes: Call::SHAPE },
@@ -11343,6 +11469,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.input_call_id,
     CEILINGS.input_call_tool,
     CEILINGS.piece_bytes,
+    CEILINGS.background_begun_description_some,
     CEILINGS.account_refused_code,
     CEILINGS.account_refused_reason,
     CEILINGS.message_sender,

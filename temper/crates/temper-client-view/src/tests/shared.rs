@@ -297,6 +297,7 @@ fn working(rows: &mut List<Row>, w: &Words) {
                                 task: f::chat::TASK,
                                 attempt: Some(f::chat::ATTEMPT),
                                 committed_turn: 0,
+                                background: List::with_capacity(0),
                                 writing: Some(c::RunText {
                                     writing: None,
                                     attempt: f::chat::ATTEMPT,
