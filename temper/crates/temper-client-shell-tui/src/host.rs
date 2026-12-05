@@ -186,6 +186,7 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
+    behind_keys: Option<(u32, bool)>,
     deleted: Box<[u8]>,
     frame: Frame,
     #[cfg(test)]
@@ -262,6 +263,7 @@ impl Host {
             root_writes: Queue::uncapped(),
             boxed: false,
             focus: Focus::default(),
+            behind_keys: None,
             deleted: Box::default(),
             frame: Frame::new(limits.most),
             #[cfg(test)]
@@ -376,6 +378,14 @@ impl Host {
             Report::Key(key) => {
                 if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
+                } else if self.view.keys_shown() {
+                    if key == Key::Control(b'c') {
+                        self.tell(Told::Keys { shown: false });
+                        self.quit(&mut duties);
+                    } else if matches!(key, Key::PageUp | Key::PageDown) {
+                        let result = command(&key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
+                        assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
+                    }
                 } else if let Some(edit) = self.paste_key(&key) {
                     self.apply_edit_key(edit, &mut duties);
                 } else {
@@ -609,6 +619,7 @@ impl Host {
     }
 
     fn build_view(&mut self) {
+        let keys_were_shown = self.view.keys_shown();
         tui::sync_offers(self.state.as_mut().expect("started TUI"), &self.root);
         if tui::build(
             &mut self.view,
@@ -620,6 +631,15 @@ impl Host {
             self.tell(Told::LaunchpadWaitEnded);
         }
         self.patches.clear();
+        let keys_are_shown = self.view.keys_shown();
+        if keys_are_shown && !keys_were_shown {
+            self.behind_keys = Some((self.focus.scroll, self.focus.follow));
+            self.focus.scroll = 0;
+            self.focus.follow = false;
+        } else if !keys_are_shown && let Some((scroll, follow)) = self.behind_keys.take() {
+            self.focus.scroll = scroll;
+            self.focus.follow = follow;
+        }
         #[cfg(test)]
         {
             self.built_for = self.state().body_rows();
@@ -940,6 +960,7 @@ impl Host {
                 self.tell(Told::Picked { row, in_list: row.is_some() });
             }
             tui::Event::Tab { tab } => self.open_tab(tab, self.view.list_focused()),
+            tui::Event::Keys { shown } => self.tell(Told::Keys { shown }),
             tui::Event::ClosedChats { shown } => {
                 self.tell(Told::ClosedChats { shown });
                 if !shown && let Some(row) = self.view.hiding_closed_pick() {
@@ -2246,7 +2267,8 @@ impl Host {
             let mut focus = self.focus;
             self.lay_frame(&mut focus);
             let rows = focus.rows;
-            if rows != self.state().body_rows() {
+            // Paging the keys does not reseat the list hidden behind them.
+            if !self.view.keys_shown() && rows != self.state().body_rows() {
                 self.tell(Told::Body { rows });
                 self.build_view();
                 // Only the frame shown can change the scroll or honour a focus request.
@@ -2255,7 +2277,8 @@ impl Host {
                 assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
             }
             self.focus = focus;
-            if rows != 0
+            if !self.view.keys_shown()
+                && rows != 0
                 && let Some(first) = self.view.window_first()
             {
                 self.tell(Told::Window { first });
@@ -2285,6 +2308,9 @@ impl Host {
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
+        if self.view.keys_shown() {
+            return None;
+        }
         if let Some(edit) = self.paste_key(key) {
             return match edit {
                 paste::EditKey::Input { event, .. } => Some(event),
@@ -2305,6 +2331,12 @@ impl Host {
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if *key == Key::Char('?') {
+            return self.view.keys_key();
+        }
+        if self.view.keys_shown() {
+            return if *key == Key::Escape { tui::escape(&self.view) } else { None };
+        }
         if *key == Key::Control(b'o') {
             return tui::pane_key(&self.view);
         }

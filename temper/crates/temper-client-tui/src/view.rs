@@ -100,6 +100,8 @@ pub struct View {
     show_offers: Option<u64>,
     rows: List<Row>,
     launchpad: Option<LaunchpadKeys>,
+    // The shown state when `?` is a keys-screen act, absent when it types or does nothing.
+    keys: Option<bool>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
     page: Option<Box<[u8]>>,
@@ -128,6 +130,7 @@ impl View {
             show_offers: None,
             rows: List::with_capacity(0),
             launchpad: None,
+            keys: None,
             picked: None,
             row_event: None,
             page: None,
@@ -162,7 +165,19 @@ impl View {
         self.projects_open
     }
 
-    /// The tab drawn in the last tree, if the launchpad is ready.
+    /// Whether the last tree draws the launchpad's keys screen.
+    #[must_use]
+    pub const fn keys_shown(&self) -> bool {
+        if let Some(shown) = self.keys { shown } else { false }
+    }
+
+    /// What `?` makes in the tree last built, if it acts on the keys screen.
+    #[must_use]
+    pub fn keys_key(&self) -> Option<Event> {
+        Some(Event::Keys { shown: !self.keys? })
+    }
+
+    /// The open tab, even behind the keys screen, if the launchpad is ready.
     #[must_use]
     pub fn tab(&self) -> Option<Tab> {
         Some(self.launchpad.as_ref()?.tab)
@@ -613,6 +628,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.rows.clear();
         view.launchpad = None;
         view.picked = None;
+        view.keys = None;
         view.box_words = BoxWords::Other;
         view.list_entry = false;
         view.projects_open = false;
@@ -637,7 +653,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             foot::bottom(&mut b, &state, look::DOWN, words);
             None
         } else {
-            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, None)
+            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, None, false)
         };
         b.close();
         view.render.finish(b, view.shown, out);
@@ -779,6 +795,14 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
         Some(composer) if composer.value.starts_with(b"/") => BoxWords::Slash,
         Some(_) | None => BoxWords::Other,
     };
+    view.keys = match &signed.body {
+        Body::Launchpad(part) if part.keys_shown => Some(true),
+        Body::Launchpad(_) if view.list_focused() || (view.list_entry && view.box_words == BoxWords::Empty) => {
+            Some(false)
+        }
+        Body::Launchpad(_) | Body::Starting(_) | Body::Welcome(_) | Body::Chat(_) | Body::Place(_) => None,
+    };
+    let keys_shown = view.keys_shown();
     view.show_offers = None;
     if view.list_entry
         && view.box_words == BoxWords::Empty
@@ -811,9 +835,11 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
             }
         }
     }
-    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys);
+    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys, keys_shown);
     view.back = back_event(view, signed);
-    if escape_pauses {
+    if keys_shown {
+        view.escape = Some(Event::Keys { shown: false });
+    } else if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
     if view.escape.is_none() {

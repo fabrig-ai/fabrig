@@ -2107,6 +2107,58 @@ fn closed_rows_open_but_cannot_be_renamed_or_closed() {
     }
 }
 
+#[test]
+fn keys_replace_the_tabs_and_put_close_in_the_quiet_line() {
+    let root = home(Some(false), &[line(CHAT, b"Open report", 2, false)]);
+    let mut tui = on(Tab::Chats);
+    pick(&mut tui, Some(Row::Chat { task: CHAT }), true);
+    tui.step(Told::Keys { shown: true });
+    let view = build(&root, &tui);
+    let tree = view.tree();
+    f::find(tree, Role::Heading { level: 1 }, b"Keys");
+    assert!(!draws_tabs(&view));
+    assert_eq!(f::count(tree, Role::Item), 0);
+    let (_, right) = f::bottom_halves(tree);
+    assert_eq!(f::text(tree, right).as_ref(), b"? or Esc closes");
+}
+
+#[test]
+fn leaving_the_launchpad_lowers_the_keys_screen() {
+    let root = home(Some(false), &[]);
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Keys { shown: true });
+    tui.step(Told::Went);
+    let view = build(&root, &tui);
+    assert!(draws_tabs(&view));
+}
+
+fn draws_tabs(view: &crate::View) -> bool {
+    for node in view.tree().nodes() {
+        if node.region == Some(look::TABS) {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn narrow_keys_stack_moving_tabs_chat_then_box() {
+    const NARROW: u16 = 40;
+    let root = home(Some(false), &[]);
+    let mut tui = on(Tab::Chats);
+    tui.step(Told::Size { columns: NARROW });
+    tui.step(Told::Keys { shown: true });
+    let view = build(&root, &tui);
+    let tree = view.tree();
+    let mut prev = f::index(tree, f::find(tree, Role::Heading { level: 1 }, b"Keys").id);
+    for head in [b"Moving".as_slice(), b"Tabs", b"On a chat", b"The box"] {
+        let row = f::find(tree, Role::Paragraph, head);
+        let next = f::index(tree, row.id);
+        assert!(prev < next);
+        prev = next;
+    }
+}
+
 fn painted(tree: &skein_ui::Tree, style: skein_ui::Style) -> usize {
     let mut count = 0_usize;
     for node in tree.nodes() {

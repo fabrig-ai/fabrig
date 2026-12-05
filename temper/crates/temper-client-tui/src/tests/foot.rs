@@ -1710,14 +1710,14 @@ fn the_folded_calls_hint_yields_before_the_pane_key() {
 #[expect(clippy::disallowed_methods, reason = "check the help key rows in order, after the commands")]
 fn help_keys_follow_the_screen() {
     const LEAVE: &str = "← at the start goes back";
-    const LIST: &str = "↑ reaches the list";
+    const KEYS: &str = "? shows the keys";
     const ESC: &str = "Esc closes a list";
     const STOP: &str = "Esc stops the agent or closes a list";
     const PANE: &str = "Ctrl-o cycles the draft pane";
     const CALLS: &str = "Ctrl-t shows or hides every call";
     let words = f::words();
     for (name, navigation, escape, pane, calls) in [
-        ("launchpad", LIST, ESC, None, None),
+        ("launchpad", KEYS, ESC, None, None),
         ("chat", LEAVE, STOP, None, Some(CALLS)),
         ("draft", LEAVE, STOP, Some(PANE), Some(CALLS)),
         ("talk", LEAVE, ESC, None, Some(CALLS)),
@@ -1776,7 +1776,7 @@ fn note_states() {
         "/quit    Close temper",
         "Enter sends",
         "Tab completes a command",
-        "↑ reaches the list",
+        "? shows the keys",
         "PgUp and PgDn read back",
         "Esc closes a list",
         "Ctrl+C closes temper",

@@ -82,6 +82,7 @@ pub struct Tui {
     calls_shown: bool,
     walk: Option<Walk>,
     tabs: Tabs,
+    keys_shown: bool,
     not_opened: Option<Box<[u8]>>,
     theme_choice: ThemeChoice,
     terminal_scheme: Option<Scheme>,
@@ -227,6 +228,9 @@ pub enum Told {
         tab: Tab,
     },
     ClosedChats {
+        shown: bool,
+    },
+    Keys {
         shown: bool,
     },
     Window {
@@ -429,6 +433,7 @@ impl Tui {
             calls_shown: false,
             walk: None,
             tabs: Tabs::new(None),
+            keys_shown: false,
             not_opened: None,
             picked: None,
             kept_pick: None,
@@ -755,6 +760,10 @@ impl Tui {
         self.tabs.closed
     }
     #[must_use]
+    pub(crate) const fn keys_shown(&self) -> bool {
+        self.keys_shown
+    }
+    #[must_use]
     pub(crate) const fn window_first(&self) -> usize {
         self.tabs.first
     }
@@ -1064,6 +1073,7 @@ impl Tui {
                 self.tabs.closed = shown;
                 changed
             }
+            Told::Keys { shown } => core::mem::replace(&mut self.keys_shown, shown) != shown,
             Told::Window { first } => {
                 let changed = self.tabs.first != first;
                 self.tabs.first = first;
@@ -1165,6 +1175,7 @@ impl Tui {
                     || self.picked.is_some()
                     || self.wanted_chat.is_some();
                 let cleared = self.clear_launchpad();
+                let hid_keys = core::mem::replace(&mut self.keys_shown, false);
                 self.log_shown = false;
                 self.link_not_opened = false;
                 self.picked = None;
@@ -1172,7 +1183,7 @@ impl Tui {
                 self.focus = focus;
                 self.command_words = Box::default();
                 self.box_written = written;
-                changed || cleared
+                changed || cleared || hid_keys
             }
             Told::FocusBox => {
                 self.focus = self.focus.saturating_add(1);
@@ -1188,7 +1199,8 @@ impl Tui {
                 if let Some((row, in_list)) = self.picked {
                     self.kept_pick = Some((project, row, in_list));
                 }
-                self.set_pick(None, false)
+                let hid_keys = core::mem::replace(&mut self.keys_shown, false);
+                self.set_pick(None, false) || hid_keys
             }
             Told::LaunchpadShown { project } => {
                 let changed = self.tabs.project != project;

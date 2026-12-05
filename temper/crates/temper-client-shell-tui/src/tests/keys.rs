@@ -128,7 +128,6 @@ fn list_shortcuts_and_unbound_keys_do_not_type() {
             (Key::Char('x'), true),
             (Key::Char('5'), true),
             (Key::Char(' '), true),
-            (Key::Char('?'), true),
             (Key::Left, false),
             (Key::Control(b'g'), false),
             (Key::Control(b'w'), false),
@@ -179,6 +178,95 @@ fn an_unbound_character_notices_for_six_seconds() {
     assert!(!drawn.contains("? for keys"));
     assert!(drawn.contains("Enter opens · r rename · d close · ? keys"), "{drawn}");
     assert_eq!(host.view.picked(), Some((FIRST, true)));
+}
+
+#[test]
+fn closing_keys_restores_the_picked_row_and_window() {
+    const SIZE: Size = Size { columns: 80, rows: 24 };
+    for close in [Key::Char('?'), Key::Escape] {
+        let mut host = left_off_host();
+        host.report(Report::Resize(SIZE));
+        empty(&press(&mut host, Key::Up));
+        host.tell(Told::Window { first: 1 });
+        host.draw();
+        let before = text(&mut host);
+        assert_eq!(host.event_of(&Key::Char('?')), Some(Event::Keys { shown: true }));
+        empty(&press(&mut host, Key::Char('?')));
+        assert!(host.view.keys_shown());
+        assert!(host.frame().cursor().is_none());
+        assert_eq!(host.event_of(&close), Some(Event::Keys { shown: false }));
+        empty(&press(&mut host, close));
+        assert_eq!(host.view.picked(), Some((LAST, true)));
+        assert_eq!(host.view.window_first(), Some(1));
+        assert_eq!(text(&mut host), before);
+    }
+}
+
+#[test]
+fn keys_open_without_taking_the_empty_boxs_focus() {
+    let mut host = left_off_host();
+    empty(&press(&mut host, Key::Char('?')));
+    assert!(host.view.keys_shown());
+    assert!(host.frame().cursor().is_some());
+    empty(&press(&mut host, Key::Escape));
+    assert!(!host.view.keys_shown());
+    assert!(host.frame().cursor().is_some());
+    assert_eq!(host.view.picked(), None);
+}
+
+#[test]
+fn question_mark_types_when_the_keys_cannot_open() {
+    let mut launchpad = left_off_host();
+    typed(&mut launchpad, DRAFT);
+    press(&mut launchpad, Key::End);
+    let mut chat = left_off_host();
+    person_chat(&mut chat);
+    let mut picker = left_off_host();
+    give(&mut picker, Event::Own { command: Own::Theme });
+    for (host, want) in [(&mut launchpad, b"fix the flaky?".as_slice()), (&mut chat, b"?"), (&mut picker, b"?")] {
+        empty(&press(host, Key::Char('?')));
+        assert_eq!(host.words(), want);
+        assert!(!host.view.keys_shown());
+    }
+}
+
+#[test]
+fn the_keys_screen_ignores_list_and_box_keys() {
+    let mut host = left_off_host();
+    typed(&mut host, DRAFT);
+    empty(&press(&mut host, Key::Down));
+    empty(&press(&mut host, Key::Char('?')));
+    let before = text(&mut host);
+    for key in [Key::Char('n'), Key::Enter, Key::Up, Key::Tab, Key::Paste(b"another draft".as_slice().into())] {
+        assert_eq!(host.event_of(&key), None);
+        empty(&press(&mut host, key));
+        assert!(host.view.keys_shown());
+        assert_eq!(host.words(), DRAFT);
+        assert_eq!(text(&mut host), before);
+    }
+}
+
+#[test]
+fn page_keys_scroll_the_keys_screen_not_the_list() {
+    const NARROW: Size = Size { columns: 40, rows: 12 };
+    let mut host = left_off_host();
+    host.report(Report::Resize(NARROW));
+    empty(&press(&mut host, Key::Down));
+    empty(&press(&mut host, Key::Char('?')));
+    let top = text(&mut host);
+    empty(&press(&mut host, Key::PageDown));
+    assert_ne!(text(&mut host), top);
+    assert!(host.focus.scroll > 0);
+    empty(&press(&mut host, Key::PageUp));
+    assert_eq!(text(&mut host), top);
+    assert_eq!(host.view.picked(), Some((FIRST, true)));
+}
+
+#[test]
+fn ctrl_c_closes_from_the_keys_screen() {
+    let mut host = left_off_host();
+    empty(&press(&mut host, Key::Char('?')));
+    assert!(press(&mut host, Key::Control(b'c')).close);
 }
 
 fn row_web(host: &mut Host, row: Row, address: &[u8], slash: bool) {

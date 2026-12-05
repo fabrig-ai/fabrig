@@ -685,6 +685,7 @@ pub(crate) fn draw(
     words: &Words,
     binds: &mut Binds,
     row_keys: Option<Word>,
+    keys_shown: bool,
 ) -> Option<Event> {
     let Some(composer) = &part.composer else {
         bottom(b, &part.state, part.style, words);
@@ -733,7 +734,8 @@ pub(crate) fn draw(
             }
             b.close();
         }
-        quiet(b, part, words, row_keys);
+        let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
+        quiet(b, part, words, key_hint);
         part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
     };
     b.close();

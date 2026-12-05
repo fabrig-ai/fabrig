@@ -271,6 +271,27 @@ fn the_launchpads_are_their_goldens() {
             include_bytes!("../golden/launchpad-40x12-dark.txt").as_slice(),
         ),
         (
+            "launchpad-keys-80x24-dark",
+            Tab::Chats,
+            Scheme::Dark,
+            FULL,
+            include_bytes!("../golden/launchpad-keys-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-keys-80x24-light",
+            Tab::Chats,
+            Scheme::Light,
+            FULL,
+            include_bytes!("../golden/launchpad-keys-80x24-light.txt").as_slice(),
+        ),
+        (
+            "launchpad-keys-40x12-dark",
+            Tab::Chats,
+            Scheme::Dark,
+            NARROW,
+            include_bytes!("../golden/launchpad-keys-40x12-dark.txt").as_slice(),
+        ),
+        (
             "launchpad-none-80x24-dark",
             Tab::Chats,
             Scheme::Dark,
@@ -289,6 +310,9 @@ fn the_launchpads_are_their_goldens() {
         };
         let mut tui = on(tab);
         tui.step(Told::Size { columns: size.columns });
+        if name.starts_with("launchpad-keys") {
+            tui.step(Told::Keys { shown: true });
+        }
         if scroll {
             tui.step(Told::ClosedChats { shown: true });
             tui.step(Told::Picked { row: Some(Row::Chat { task: 46 }), in_list: true });

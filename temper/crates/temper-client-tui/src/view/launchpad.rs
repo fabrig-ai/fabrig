@@ -1,6 +1,7 @@
 //! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
 mod activity;
 mod brief;
+mod keys;
 mod needs;
 mod team;
 pub(super) mod window;
@@ -45,6 +46,7 @@ pub(crate) struct Launchpad {
     pub open_chats: usize,
     pub no_open_chats: bool,
     pub closed_shown: bool,
+    pub keys_shown: bool,
     pub chat_return_seen: bool,
     pub needs_count: Count,
     pub overdue: bool,
@@ -319,6 +321,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         open_chats: 0,
         no_open_chats: false,
         closed_shown: tui.closed_chats_shown(),
+        keys_shown: tui.keys_shown(),
         chat_return_seen: true,
         needs_count: Count::default(),
         overdue: false,
@@ -541,9 +544,13 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
 pub(crate) fn draw(b: &mut Builder, part: &Launchpad, words: &Words, _binds: &mut Binds) {
     b.open(Role::Main);
     super::header::draw(b, part.front, part.plain, &part.version, &part.address, words);
-    if let Some(open) = part.tab {
-        tabs(b, part, open, words);
+    if part.keys_shown {
+        keys::draw(b, part.columns, words);
+    } else {
+        if let Some(open) = part.tab {
+            tabs(b, part, open, words);
+        }
+        sections(b, part, words);
     }
-    sections(b, part, words);
     b.close();
 }
