@@ -31,7 +31,7 @@ fn adopt_is_settings_repositories_with_a_dialog_and_escape_cancel() {
     let mut view = f::page_view(&root);
     let tree = view.tree();
     assert!(f::find(tree, Role::Dialog, b"Add repositories to Shop").is_some());
-    assert!(f::find(tree, Role::Heading { level: 1 }, b"What Shop works on.").is_some());
+    assert!(f::find(tree, Role::Navigation, b"How work runs").is_some());
     assert!(f::find(tree, Role::Link, b"Add repositories").is_some());
     assert!(f::find(tree, Role::TextField, b"Forge number").is_none());
     let cancel = node(tree, Role::Button, b"Cancel");

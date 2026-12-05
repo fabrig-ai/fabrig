@@ -13,7 +13,7 @@ const CALL_QUESTION: &str = "What goals does Hello have?";
 const WORKED: &str = "Worked for 10 s · 00:00";
 const LONG_LAST: &str = "The last line of the answer.";
 // The two QA cases run at 80x24, the size supplied by home_host's start.
-const JUST_OVER: u32 = 3; // Includes the completed turn's time and the blank before it.
+const JUST_OVER: u32 = 4; // Includes the completed turn's time, its blank, and the pinned row.
 const LONG_PARAGRAPHS: u32 = 12;
 const RESULT_LINES: usize = 24; // Each line fits on one row; together they overflow the frame.
 const RUN_END: u64 = Duration::from_secs(10).as_nanos();
@@ -135,7 +135,7 @@ fn a_reply_outgrowing_the_body_shows_its_last_line() {
         finished(&mut host, read, vec![assistant_text(&answer)]);
         let frame = text(&mut host);
         assert_eq!(before_worked(&frame), last, "{frame}");
-        assert!(!frame.contains(LONG_QUESTION), "opening question scrolled away:\n{frame}");
+        assert_eq!(frame.lines().next(), Some("❯ Give Hello a long answer"), "opening question pinned:\n{frame}");
         assert_eq!(host.frame().scroll(), scroll, "{frame}");
     }
 }
@@ -195,11 +195,41 @@ fn reply_line(position: u64, number: u32, answer: &str) -> w::DecodedActivityLin
     records::turn_line(position, RUN_END, number, &turn(vec![assistant_text(answer)]))
 }
 
+pub(super) fn two_turn_chat(request: &str, prompt: &str) -> Host {
+    const FIRST_PARAGRAPHS: u32 = 10;
+    const SECOND_PARAGRAPHS: u32 = 16;
+    let (mut host, duties) = ask_from_launchpad(request);
+    let (_, read, _) = first_page(&mut host, duties, CHAT, request, 3);
+    read_activity(
+        &mut host,
+        read,
+        &[
+            reply_line(1, 1, &paragraphs(FIRST_PARAGRAPHS, "That is all for the first answer.")),
+            w::DecodedActivityLine {
+                source: w::ActivityLine {
+                    task: CHAT,
+                    position: 2,
+                    at: RUN_END,
+                    line: w::Activity::Words(w::ActivityWords {
+                        message: 2,
+                        by: w::Requester::Person(w::RequesterPerson { value: 73 }),
+                        kind: w::MessageKind::Words,
+                        words: prompt.as_bytes().into(),
+                    }),
+                },
+                decoded: None,
+            },
+            reply_line(3, 2, &paragraphs(SECOND_PARAGRAPHS, LONG_LAST)),
+        ],
+    );
+    host
+}
+
 #[test]
 fn paging_back_holds_position_until_paging_to_the_end() {
-    // The folded conversation has 40 overflow rows at 80x24; PgUp moves back 20.
+    // The folded conversation has 40 overflow rows at 80x24, plus one for the pin; PgUp moves back 20.
     const TALL_PARAGRAPHS: u32 = 22;
-    const READING_BACK: u32 = 20;
+    const READING_BACK: u32 = 21;
     const PAGES_TO_END: u32 = 3; // Result expansion and the first added turn add fewer than two pages.
     const APPENDED: &str = "An answer while you read back.";
     const LATEST: &str = "An answer after paging to the end.";

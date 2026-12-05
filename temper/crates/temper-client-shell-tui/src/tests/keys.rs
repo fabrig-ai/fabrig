@@ -215,6 +215,16 @@ fn keys_open_without_taking_the_empty_boxs_focus() {
 }
 
 #[test]
+fn escape_folds_the_copy_pane_from_half() {
+    use root::pages::chat::document::Mode;
+    let (mut host, _, _, _) = super::copy::split_copy_host();
+    host.frame();
+    assert_eq!(host.event_of(&Key::Escape), Some(Event::Act { act: Act::Mode { mode: Mode::Chat } }));
+    drop(press(&mut host, Key::Escape));
+    assert_eq!(host.view.pane_mode(), Some(Mode::Chat));
+}
+
+#[test]
 fn question_mark_types_when_the_keys_cannot_open() {
     let mut launchpad = left_off_host();
     typed(&mut launchpad, DRAFT);

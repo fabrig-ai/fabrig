@@ -76,7 +76,7 @@ pub(in crate::view) fn quiet(root: &Domain, chat: &Chat, mode: Mode, words: &Wor
             let since = branch.as_deref().unwrap_or(&base);
             Some(Quiet {
                 line: words.say(Word::CopySince, &[Hole::Name(plain(since))]),
-                key: Word::PaneFolds,
+                key: Word::PaneEitherFolds,
                 scroll: true,
             })
         }
@@ -120,10 +120,8 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, answer: &w::Copy
         None => {}
     }
     if layout.half {
-        if let Some(turn) = turn {
-            blank(b);
-            last_turn(b, turn, layout, words);
-        }
+        blank(b);
+        last_turn(b, turn, layout, words);
     } else if let Some(base) = changed(base)
         && !base.files.is_empty()
     {
@@ -318,8 +316,12 @@ fn files(
     }
 }
 
-fn last_turn(b: &mut Builder, turn: &w::CopyChangesShown, room: Room, words: &Words) {
+fn last_turn(b: &mut Builder, turn: Option<&w::CopyChangesShown>, room: Room, words: &Words) {
     let title = words.say(if room.active { Word::CopyWorkingTurn } else { Word::CopyTurn }, &[]);
+    let Some(turn) = turn else {
+        paragraph(b, &[span(&title, look::HEAD)]);
+        return;
+    };
     match turn {
         w::CopyChangesShown::Changes(changes) => {
             heading(b, span(&title, look::HEAD), span(b"", look::HINT), Counts::sum(changes), room.columns);

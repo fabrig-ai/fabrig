@@ -113,7 +113,7 @@ fn temper_open_adopts_a_repository_by_commands() {
     typist.type_on(b"Forges", b"");
     typist.wait_for(b"Forge 1 \xc2\xb7 Forgejo \xc2\xb7 Connected as temper", support::WITHIN);
     typist.type_on(b"How work runs", b"");
-    typist.wait_for(b"== How work runs in ", support::WITHIN);
+    typist.wait_for(b"## In project-1", support::WITHIN);
     typist.type_on(b"Repositories", b"");
     typist.type_on(b"Add repositories", b"");
     for (control, words, printed) in [
@@ -134,7 +134,7 @@ fn temper_open_adopts_a_repository_by_commands() {
     typist.type_on(b"Adopt acme/widget", b"");
     typist.wait_for(b"## Repositories \xc2\xb7 1", support::WITHIN);
     typist.type_on(b"How work runs", b"");
-    typist.wait_for(b"== How work runs in ", support::WITHIN);
+    typist.wait_for(b"## In project-1", support::WITHIN);
     typist.type_on(b"Repositories", b"");
     typist.wait_for(b"## Repositories \xc2\xb7 1", support::WITHIN);
     typist.wait_for(b"acme/widget", support::WITHIN);

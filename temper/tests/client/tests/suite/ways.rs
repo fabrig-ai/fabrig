@@ -356,7 +356,8 @@ fn keep_without_edits_returns_home_and_only_completes_the_ways_step() {
     act(&mut world, fresh, Act::Go { address: settings });
     assert_eq!(panel(&world, fresh), &clean, "Keep writes no ways");
     let nodes = world.tree(fresh).nodes();
-    assert!(named(nodes, Role::Heading { level: 1 }, b"A way of its own"));
+    assert!(named(nodes, Role::Navigation, b"How work runs"));
+    assert!(!named(nodes, Role::Heading { level: 1 }, b"Talk first, then pick how it runs"));
     assert!(!named(nodes, Role::Button, b"Keep these"));
     assert!(!named(nodes, Role::Button, b"Later"));
 }

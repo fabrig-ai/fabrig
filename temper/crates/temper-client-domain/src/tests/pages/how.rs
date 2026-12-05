@@ -2,7 +2,7 @@
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request,
-    pages::how::{self, Facts, Head, Line, Parts, Path, Reaches, Read},
+    pages::how::{self, Facts, Line, Parts, Path, Reaches, Read},
 };
 use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token};
@@ -263,12 +263,9 @@ fn parts_and_facts_follow_the_project_rules() {
     assert_eq!(parts.period, facts.period);
     assert_eq!(parts.standing, facts.standing);
 
-    for (read, head, path) in [
-        (Read::Reading, Head::Reading, Path::Reading),
-        (Read::Ended, Head::Reading, Path::Ended),
-        (Read::Shown, Head::Own, Path::Shown),
-    ] {
-        for (asking, roles) in [(false, false), (true, false), (false, true), (true, true)] {
+    for (read, path) in [(Read::Reading, Path::Reading), (Read::Ended, Path::Ended), (Read::Shown, Path::Shown)] {
+        // With no rules, Ask availability cannot change these parts.
+        for roles in [false, true] {
             for (classes, several) in [(false, false), (true, false), (false, true), (true, true)] {
                 assert_eq!(
                     how::parts(&Facts {
@@ -277,7 +274,7 @@ fn parts_and_facts_follow_the_project_rules() {
                         period: None,
                         standing: Box::default(),
                         roles,
-                        asking,
+                        asking: false,
                         read,
                         classes,
                         several
@@ -288,13 +285,11 @@ fn parts_and_facts_follow_the_project_rules() {
                         period: None,
                         standing: Box::default(),
                         roles,
-                        head,
-                        ask: asking,
                         path,
                         reaches: classes,
                         several
                     },
-                    "{read:?}, asking={asking}, roles={roles}, classes={classes}, several={several}"
+                    "{read:?}, roles={roles}, classes={classes}, several={several}"
                 );
             }
         }
@@ -624,9 +619,6 @@ fn rules_follow_the_shown_rows_and_ask_offering() {
             let expected =
                 if reviews.is_empty() { None } else { Some(how::Rules { add: asking, review: review_column }) };
             assert_eq!(parts.rules, expected);
-            if let Some(rules) = parts.rules {
-                assert_eq!(rules.add, parts.ask);
-            }
             assert_eq!(how::parts(&Facts { read: Read::Reading, ..facts.clone() }).rules, None);
             assert_eq!(how::parts(&Facts { read: Read::Ended, ..facts }).rules, None);
         }

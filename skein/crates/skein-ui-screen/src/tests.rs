@@ -37,6 +37,7 @@ const STYLE: StyleLook = StyleLook {
     active_name: None,
     focused_value: None,
     spaced: false,
+    pinned: false,
 };
 const GLYPHS: Glyphs = Glyphs { focus: '>', mask: '●' };
 

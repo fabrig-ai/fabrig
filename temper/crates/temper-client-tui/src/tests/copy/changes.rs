@@ -337,6 +337,20 @@ fn refused(words: &str) -> w::CopyChangesShown {
 }
 
 #[test]
+fn a_turn_without_an_answer_draws_only_its_heading() {
+    for (working, title) in [(false, "The last turn"), (true, "This turn, so far")] {
+        let copy = held();
+        let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), None];
+        let mut chat = opened(c::Input { working, ..c::Input::empty() }, copy, spans);
+        let drawn = shown(&painted(&mut chat, Mode::Split, WIDE));
+        let pane: Vec<_> = drawn.lines().filter_map(|line| line.split_once('│').map(|(_, pane)| pane.trim())).collect();
+        assert!(pane.windows(2).any(|lines| lines == ["", title]), "{drawn}");
+        let title_row = pane.iter().position(|line| *line == title).unwrap();
+        assert!(pane.iter().skip(title_row + 1).all(|line| line.is_empty()), "{drawn}");
+    }
+}
+
+#[test]
 fn a_turn_not_known_yet_has_no_heading() {
     let copy = held();
     let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), Some(refused("task 7's last turn is not known yet"))];
@@ -420,23 +434,26 @@ fn an_empty_span_says_what_nothing_changed_since() {
 
 #[test]
 fn the_quiet_line_words_copy_states_and_counts() {
+    // Room for the model, change and scroll hint, but not the pane keys.
+    const SCROLL_ONLY: Size = Size { columns: 96, ..HALF };
     let mut copy = held();
     in_change(&mut copy, w::CopyState::Landing);
     let single = span(&copy, Box::new([counted(URING, 1, 0)]), b"");
     let mut cut = base(&copy);
     cut.cut = Some(b"z.c".as_slice().into());
-    for (base, mode, expect) in [
-        (None, Mode::Chat, "pane: folded · Ctrl-o opens"),
-        (Some(span(&copy, Box::default(), b"")), Mode::Chat, "pane: folded · Ctrl-o opens"),
-        (Some(single), Mode::Chat, "1 file changed · Ctrl-o shows it"),
-        (Some(base(&copy)), Mode::Chat, "3 files changed · Ctrl-o shows them"),
-        (Some(cut), Mode::Chat, "more than 3 files changed · Ctrl-o shows them"),
-        (Some(base(&copy)), Mode::Split, "pane: half · Ctrl-o widens"),
-        (Some(base(&copy)), Mode::Draft, "since main · PgUp PgDn scroll · Ctrl-o folds"),
+    for (base, mode, size, expect) in [
+        (None, Mode::Chat, WIDE, "pane: folded · Ctrl-o opens"),
+        (Some(span(&copy, Box::default(), b"")), Mode::Chat, WIDE, "pane: folded · Ctrl-o opens"),
+        (Some(single), Mode::Chat, WIDE, "1 file changed · Ctrl-o shows it"),
+        (Some(base(&copy)), Mode::Chat, WIDE, "3 files changed · Ctrl-o shows them"),
+        (Some(cut), Mode::Chat, WIDE, "more than 3 files changed · Ctrl-o shows them"),
+        (Some(base(&copy)), Mode::Split, WIDE, "pane: half · Ctrl-o widens · Esc folds"),
+        (Some(base(&copy)), Mode::Draft, WIDE, "since main · PgUp PgDn scroll · Ctrl-o or Esc folds"),
+        (Some(base(&copy)), Mode::Draft, SCROLL_ONLY, "since main · PgUp PgDn scroll"),
     ] {
         let mut chat = opened(c::Input::empty(), copy.clone(), [base.map(w::CopyChangesShown::Changes), None]);
         select(&mut chat, mode);
-        let view = view(&mut chat, WIDE);
+        let view = view(&mut chat, size);
         let tree = view.tree();
         let right = f::text(tree, f::bottom_halves(tree).1);
         assert_eq!(right.as_ref(), format!("T15 · landing · {expect}").as_bytes());

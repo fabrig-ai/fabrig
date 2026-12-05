@@ -928,6 +928,12 @@ fn toggle_tag<'a>(tree: &'a Tree, bindings: &Bindings, task: u64) -> &'a skein_u
     panic!("missing Work toggle for T{task}");
 }
 
+fn assert_flight_tag_class(tag: &skein_ui::Node, class: &str) {
+    let [base, style] = tag.styles.as_slice() else { panic!("expected a base style and a palette style") };
+    assert_eq!(*base, look::FLIGHT_TAG);
+    assert_eq!(look::NAMES.style(*style), Some(class.as_bytes()), "{class}");
+}
+
 #[test]
 fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
     let (page, _, _) = compact_flight();
@@ -940,7 +946,7 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
         (
             Address::Task { task: M },
             "campaign",
-            look::FLIGHT_WAY_2,
+            "temper-flight-way-2",
             "failed",
             "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
             Some(look::FLIGHT_SIGNAL),
@@ -948,7 +954,7 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
         (
             Address::Task { task: INDEPENDENT },
             "fix",
-            look::FLIGHT_WAY_3,
+            "temper-flight-way-3",
             "repairing",
             "temper is handling a problem without waiting for someone outside the work.",
             None,
@@ -956,20 +962,20 @@ fn compact_lines_keep_placement_and_use_homes_state_and_reds() {
         (
             Address::Task { task: GOAL },
             "mission",
-            look::FLIGHT_WAY_1,
+            "temper-flight-way-1",
             "waiting",
             "on other work it depends on, or for room to run.",
             Some(look::FLIGHT_MUTED),
         ),
-        (Address::Task { task: SIGN }, "sign-off", look::FLIGHT_WAY_4, "moving", "under way.", None),
+        (Address::Task { task: SIGN }, "sign-off", "temper-flight-way-4", "moving", "under way.", None),
     ];
     assert_eq!(rows.len(), table.len());
     assert_eq!(tags.len(), table.len());
     assert_eq!(states.len(), table.len());
     assert!(styled(&tree, look::FLIGHT_DETAIL).is_empty());
-    for (index, (address, tag_word, tag_style, state_word, hint, color)) in table.into_iter().enumerate() {
+    for (index, (address, tag_word, tag_class, state_word, hint, color)) in table.into_iter().enumerate() {
         let tag = tags[index];
-        assert_eq!(tag.styles.as_slice(), [look::FLIGHT_TAG, tag_style]);
+        assert_flight_tag_class(tag, tag_class);
         let name = title_link(&tree, &bindings, address.clone());
         assert!(subtree_contains(&tree, rows[index], name), "keep placement order");
         if let Address::Task { task: M | GOAL | INDEPENDENT } = address {
@@ -1018,15 +1024,15 @@ fn a_way_tag_follows_offer_order_without_requiring_an_offer() {
     }
     page.live(page.roots, rows.as_slice());
     for (order, expected) in [
-        (OFFERS, [look::FLIGHT_WAY_6, look::FLIGHT_WAY_OTHER, look::FLIGHT_WAY_OTHER, look::FLIGHT_WAY_1]),
+        (OFFERS, ["temper-flight-way-6", "temper-flight-way-other", "temper-flight-way-other", "temper-flight-way-1"]),
         (
             &[b"seventh".as_slice(), b"fix", b"sign-off", b"campaign", b"sixth"],
-            [look::FLIGHT_WAY_5, look::FLIGHT_WAY_1, look::FLIGHT_WAY_OTHER, look::FLIGHT_WAY_OTHER],
+            ["temper-flight-way-5", "temper-flight-way-1", "temper-flight-way-other", "temper-flight-way-other"],
         ),
     ] {
         page.offers(order);
         let (tree, _) = page.tree(&f::browser_words());
-        for (name, style) in [b"sixth".as_slice(), b"seventh", b"removed", b"mission"].into_iter().zip(expected) {
+        for (name, class) in [b"sixth".as_slice(), b"seventh", b"removed", b"mission"].into_iter().zip(expected) {
             let tags = styled(&tree, look::FLIGHT_TAG);
             let mut found = None;
             for tag in tags {
@@ -1035,7 +1041,7 @@ fn a_way_tag_follows_offer_order_without_requiring_an_offer() {
                 }
             }
             let tag = found.expect("way tag even after removal from offer");
-            assert_eq!(tag.styles.as_slice(), [look::FLIGHT_TAG, style]);
+            assert_flight_tag_class(tag, class);
         }
         assert!(page.out.is_empty(), "reordering asks no folded detail");
     }
@@ -1247,6 +1253,13 @@ fn bound_tags_open_and_fold_independently_across_equal_deliveries() {
         "▸A direct taskrunning",
     ]) {
         assert_eq!(subtree_text(&tree, row).as_ref(), expected.as_bytes(), "{expected}");
+    }
+    let recipes = styled(&tree, look::FLIGHT_RECIPE);
+    assert_eq!(recipes.len(), details.len(), "one recipe column per direct task");
+    for (row, recipe) in details.iter().zip(recipes.iter()) {
+        assert!(subtree_contains(&tree, row, recipe), "each row contains its recipe column");
+        let style = recipe.styles.as_slice().first().expect("recipe column style");
+        assert_eq!(look::NAMES.style(*style), Some(b"temper-flight-recipe".as_slice()));
     }
     assert!(styled(&tree, look::FLIGHT_MARK)[2].styles.as_slice().contains(&look::FLIGHT_GOOD));
     assert!(!has(&tree, "08:00landed"), "not the delegate's end time");

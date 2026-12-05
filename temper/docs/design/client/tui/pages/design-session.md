@@ -11,7 +11,7 @@ holds Ask temper's document, and on a chat in a copy the copy's changes
 An Ask temper chat's document beside its conversation, in the terminal
 (`../../pages/chat/document.md`, 1): the pane, its marks, a reply's choices
 and the quiet line's pane parts. On a chat in a copy the pane holds the
-copy's changes instead, in these states, by Ctrl-o and below `HALVES`
+copy's changes instead, in these states, by Ctrl-o and Esc and below `HALVES`
 as here, its head, its words and its quiet line's parts being
 `copy.md`, 10's. The design session it was drawn for is
 gone from the terminal (`../../../draft/ways-only.md`, 2.5 and 7): `/draft`
@@ -45,7 +45,17 @@ no "drafter", as the web reads it.
     the next state after the one shown: folded to half, or to all where
     too narrow; half to all; all to folded. With no pane to show, Ctrl-o
     does nothing. It is Ctrl-o, the user's word of 2026-11-27, since
-    Ctrl-p is Up as in Emacs (skein's `ui/screen.md`, 6.2).
+    Ctrl-p is Up as in Emacs (skein's `ui/keys.md`, 2).
+  - *Esc* folds the pane straight to folded, from half or from all, on
+    a chat whose pane shows, a document's or a copy's changes alike (the
+    user's request of 2026-12-05: from half, going back to the whole
+    chat by Ctrl-o passed through the whole-screen draft; as Esc leaves
+    Claude Code's Ctrl-o view): the TUI's event is the root's
+    `Act::Mode` with folded, `Mode::Chat`. It comes after a standing
+    list and a reply's choices, which Esc closes or sets aside first,
+    and before stopping the agent's turn, which a second Esc does
+    (`chat.md`, 1, *Leaving and stopping*); folded, or with no pane to
+    show, Esc does what it did. Ctrl-o keeps its cycle.
   - *The body as the state changes:* entering all, the host sets the
     body's scroll to its first row and stops following its end (skein's
     `ui/screen.md`, 5.2, `Focus::scroll` and `Focus::follow`); leaving
@@ -132,8 +142,10 @@ no "drafter", as the web reads it.
   - *at its left,* as on any chat;
   - *at its right,* after "paused · a message resumes it" where the
     person paused the chat: the pane's state, "pane: folded", "pane:
-    half" or "pane: all", as shown; " · " and what the next Ctrl-o does,
-    "Ctrl-o opens", "Ctrl-o widens" or "Ctrl-o folds", in `tui-hint`;
-    then the count of what needs the person, as before;
-  - *narrow:* the Ctrl-o words go first, with their " · ", then as
-    `README.md`, section 1, *A narrow terminal* says.
+    half" or "pane: all", as shown; " · " and what the keys do, folded
+    "Ctrl-o opens", at half "Ctrl-o widens · Esc folds", at all "Ctrl-o
+    or Esc folds", in `tui-hint`; then the count of what needs the
+    person, as before;
+  - *narrow:* the keys' words go first, Ctrl-o's and Esc's together,
+    with their " · ", then as `README.md`, section 1, *A narrow
+    terminal* says.

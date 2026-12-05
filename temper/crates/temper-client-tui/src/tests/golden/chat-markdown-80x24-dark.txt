@@ -18,7 +18,7 @@
 
 ✶ Working · 23 s · Esc stops it
 
-───────────────────────────── Hello / How do we share a… T2 on 127.0.0.1:8367 ──
+───────────────────────────────────── How do we share a… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -43,12 +43,12 @@ c..................ddddddddd..........eeeeeeeeeffffffffffffffffffffffffffff.....
 ................................................................................
 c.nnnnnnnnnnnnnnnnnnnnnnnnnnnnn.................................................
 ................................................................................
-ffffffffffffffffffffffffffffffooooofffoooooooooooooooooonnnnnnnnnnnnnnnnnnnnnfff
+ffffffffffffffffffffffffffffffffffffffoooooooooooooooooonnnnnnnnnnnnnnnnnnnnnfff
 ccfffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .kkkkkkfffnnnnnfffnnnnnnnnnnnnnnnnnnnnnn............................ccccccccccc.
 --
-a: fore #9A9388 back #2D2C2A
+a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #B1B9F9
 d: fore #80CBC4

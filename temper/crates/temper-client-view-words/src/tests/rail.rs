@@ -74,7 +74,7 @@ fn settings_rail_places_roles_repairs_and_the_custom_landing_in_a_fixed_scene() 
     assert_eq!((scene.width(), scene.height()), (Some(720), Some(186)));
     assert_eq!(
         marks(&scene, look::WAY_RAIL_AXIS),
-        [Mark::Line { from: Point { x: 0, y: 102 }, to: Point { x: 720, y: 102 } }]
+        [Mark::Line { from: Point { x: 0, y: 102 }, to: Point { x: 641, y: 102 } }]
     );
     assert_eq!(marks(&scene, look::WAY_RAIL_PERSON), [Mark::Circle { centre: Point { x: 12, y: 54 }, radius: 8 }]);
     assert_eq!(
@@ -108,42 +108,139 @@ fn has_label(scene: &Scene, text: &[u8], at: Point, anchor: Anchor) -> bool {
     })
 }
 
-fn y_of(scene: &Scene, text: &[u8]) -> u16 {
-    for i in styled(scene, look::WAY_RAIL_WORDS) {
-        if scene.data(i) == text
-            && let Mark::Text { at, anchor: Anchor::End } = scene.marks()[usize::try_from(i).expect("index")]
-        {
-            return at.y;
-        }
+fn margin(scene: &Scene, judgement: u16, mechanics: bool) {
+    assert!(has_label(scene, b"judgement", Point { x: 714, y: judgement }, Anchor::End));
+    assert!(has_label(scene, b"authority", Point { x: 714, y: 105 }, Anchor::End));
+    if mechanics {
+        assert!(has_label(scene, b"mechanics", Point { x: 714, y: 174 }, Anchor::End));
+    } else {
+        assert!(styled(scene, look::WAY_RAIL_WORDS).into_iter().all(|i| scene.data(i) != b"mechanics"));
     }
-    panic!("the axis label is present");
+}
+
+fn short_way() -> BranchPath {
+    path(vec![stop(Actor::Person, PathStep::Ask, b"you ask"), stop(Actor::Bar, PathStep::Branch, b"main")])
+}
+
+// A held goal with build as the producer, a base using the turn with a
+// configured gate, and a tier following the base's landings.
+fn offered_goal() -> BranchPath {
+    use {
+        Actor::{Agent, Bar, Code, Person},
+        PathStep::{Ask, Branch, CatchUp, Merge, Plan, Prepare, ProduceMany, Prove, Repair, Resolve, Turn, Verify},
+    };
+    let mut stops = vec![
+        stop(Person, Ask, b"you talk"),
+        stop(Agent, Plan, b"plan"),
+        stop(Agent, ProduceMany, "build ×n".as_bytes()),
+        stop(Code, Merge, b"merge"),
+        stop(Code, CatchUp, b"catch up"),
+        stop(Bar, Branch, b"goal branch"),
+        stop(Code, Prepare, b"prepare"),
+        stop(Agent, Resolve, b"resolve"),
+        stop(Code, Prove, b"prove"),
+        stop(Agent, Repair, b"repair"),
+        stop(Code, Turn, b"turn"),
+        stop(Code, Verify, b"verify"),
+        stop(Bar, Branch, b"main"),
+    ];
+    stops[3].over = b"into goal".as_slice().into();
+    stops[4].needed = true;
+    stops[7].needed = true;
+    stops[9].needed = true;
+    stops[9].over = b"tests".as_slice().into();
+    path(stops)
+}
+
+#[test]
+fn settings_rail_places_crowded_goal_words_on_alternate_rows_with_a_shared_height() {
+    let short = short_way();
+    let goal = offered_goal();
+    let w = f::browser_words();
+    let limits = crate::Limits::of(&f::domain_limits(), &w).expect("view limits").tree;
+    let mut scene = Scene::new(&limits);
+    paint(&mut scene, &short, &[], &w);
+    assert_eq!((scene.width(), scene.height()), (Some(720), Some(186)));
+    paint(&mut scene, &short, &[&goal], &w);
+    assert_eq!((scene.width(), scene.height()), (Some(720), Some(196)));
+    margin(&scene, 35, true);
+
+    paint(&mut scene, &goal, &[&short], &w);
+    assert_eq!((scene.width(), scene.height()), (Some(720), Some(196)));
+    margin(&scene, 35, true);
+    assert_eq!(
+        marks(&scene, look::WAY_RAIL_AXIS),
+        [Mark::Line { from: Point { x: 0, y: 102 }, to: Point { x: 641, y: 102 } }]
+    );
+    for (text, x, y, anchor) in [
+        (b"you talk".as_slice(), 12, 35, Anchor::Start),
+        (b"plan", 66, 21, Anchor::Middle),
+        ("build ×n".as_bytes(), 120, 35, Anchor::Middle),
+        (b"into goal", 175, 134, Anchor::Middle),
+        (b"catch up", 229, 174, Anchor::Middle),
+        (b"goal branch", 283, 187, Anchor::Middle),
+        (b"prepare", 338, 174, Anchor::Middle),
+        (b"tests", 501, 22, Anchor::Middle),
+        (b"main", 714, 121, Anchor::End),
+    ] {
+        assert!(has_label(&scene, text, Point { x, y }, anchor), "{text:?} at ({x}, {y})");
+    }
+}
+
+#[test]
+fn settings_rail_leaves_signoffs_that_need_more_than_two_rows_in_the_readable_list() {
+    let mut crowded = path(vec![
+        stop(Actor::Person, PathStep::Ask, b"you talk"),
+        stop(Actor::Code, PathStep::Check, b"preflight checks"),
+        stop(Actor::Code, PathStep::Check, b"expanded CI check"),
+        stop(Actor::Person, PathStep::Approve, b"a release-maintainer approves"),
+        stop(Actor::Person, PathStep::Approve, b"a security-maintainer approves"),
+        stop(Actor::Person, PathStep::Approve, b"a repository-maintainer approves"),
+        stop(Actor::Code, PathStep::Merge, b"merge"),
+        stop(Actor::Code, PathStep::Verify, b"post-land checks"),
+        stop(Actor::Bar, PathStep::Branch, b"main"),
+    ]);
+    let short = short_way();
+    let w = f::browser_words();
+    let limits = crate::Limits::of(&f::domain_limits(), &w).expect("view limits").tree;
+    let mut scene = Scene::new(&limits);
+    assert!(rail::data(&crowded, &[&short], &w).is_none());
+    paint(&mut scene, &short, &[&crowded], &w);
+    assert_eq!(scene.height(), Some(186));
+    margin(&scene, 35, true);
+
+    crowded.stops.get_mut(5).expect("third sign-off").words = b"you approve".as_slice().into();
+    paint(&mut scene, &short, &[&crowded], &w);
+    assert_eq!(scene.height(), Some(196), "a fitting way's lower labels reserve room");
+    margin(&scene, 35, false);
 }
 
 #[test]
 fn settings_rail_shares_clear_axis_rows_across_the_drawn_paths() {
-    let short = path(vec![stop(Actor::Person, PathStep::Ask, b"you ask"), stop(Actor::Bar, PathStep::Branch, b"main")]);
+    let short = short_way();
     let judgement = path(vec![
         stop(Actor::Person, PathStep::Ask, b"you ask"),
-        stop(Actor::Agent, PathStep::Review, b"a very long review stop that reaches into the right margin"),
+        stop(Actor::Agent, PathStep::Review, b"review decision"),
         stop(Actor::Bar, PathStep::Branch, b"main"),
     ]);
     let mechanics = path(vec![
         stop(Actor::Person, PathStep::Ask, b"you ask"),
-        stop(Actor::Code, PathStep::Check, b"an equally long check that runs into the margin"),
+        stop(Actor::Code, PathStep::Check, b"repository CI"),
         stop(Actor::Bar, PathStep::Branch, b"main"),
     ]);
     let w = f::browser_words();
     let limits = crate::Limits::of(&f::domain_limits(), &w).expect("view limits").tree;
     let mut scene = Scene::new(&limits);
     paint(&mut scene, &short, &[], &w);
-    assert_eq!([y_of(&scene, b"judgement"), y_of(&scene, b"authority"), y_of(&scene, b"mechanics")], [35, 105, 174]);
+    margin(&scene, 35, true);
+    paint(&mut scene, &short, &[&mechanics], &w);
+    margin(&scene, 35, false);
+    paint(&mut scene, &short, &[&judgement], &w);
+    margin(&scene, 58, true);
     let all = [&short, &judgement, &mechanics];
     for path in all {
         paint(&mut scene, path, &all, &w);
-        assert_eq!(
-            [y_of(&scene, b"judgement"), y_of(&scene, b"authority"), y_of(&scene, b"mechanics")],
-            [58, 105, 154]
-        );
+        margin(&scene, 58, false);
     }
 }
 
@@ -180,6 +277,6 @@ fn settings_rail_projects_fans_and_landings_from_wire_stops_not_labels() {
     assert_eq!(scene.data(band[0]), "BUILD-GOAL ×n · at once".as_bytes());
     assert_eq!(
         marks(&scene, look::WAY_RAIL_BAND),
-        [Mark::Rectangle { corner: Point { x: 97, y: 1 }, size: Point { x: 427, y: 184 }, radius: 8 }]
+        [Mark::Rectangle { corner: Point { x: 97, y: 1 }, size: Point { x: 427, y: 194 }, radius: 8 }]
     );
 }

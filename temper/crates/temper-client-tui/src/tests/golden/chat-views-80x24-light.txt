@@ -18,7 +18,7 @@
 
 
 
-───────────────────────────── Hello / How does a change… T2 on 127.0.0.1:8367 ──
+───────────────────────────────────── How does a change… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                            1 needs you
@@ -43,12 +43,12 @@ c.ddddddddddddddddddddddddddddd.................................................
 ................................................................................
 ................................................................................
 ................................................................................
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeefffffeeeffffffffffffffffffdddddddddddddddddddddeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffffffffdddddddddddddddddddddeee
 cceeeeeeeeeeeeeeeeeeeee.........................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeedddddeeedddddddddddddddddddddd............................ccccccccccc.
 --
-a: fore #7A736A back #EBEAE9
+a: fore #B8664E back #EBEAE9 bold
 b: back #EBEAE9
 c: fore #B8664E
 d: fore #7A736A

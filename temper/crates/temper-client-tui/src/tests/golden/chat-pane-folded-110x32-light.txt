@@ -26,7 +26,7 @@
 
 
 
-──────────────────────────────────────────────────────────────────────────── cowsql / Raft to vsr T2 on box ──
+───────────────────────────────────────────────────────────────────────────────────── Raft to vsr T2 on box ──
 ❯ 1
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
  ● Live · cowsql · Opus 5.5 · xhigh                                               pane: folded · Ctrl-o opens
@@ -59,12 +59,12 @@ c...............................................................................
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffggggggfffgggggggggggddddddddddfff
+ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffgggggggggggddddddddddfff
 cc............................................................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffddddddfffdddddddddddddddd...............................................ddddddddddddddddddddddddddd.
 --
-a: fore #7A736A back #EBEAE9
+a: fore #B8664E back #EBEAE9 bold
 b: back #EBEAE9
 c: fore #B8664E
 d: fore #7A736A

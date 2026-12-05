@@ -2585,19 +2585,19 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-flight-line { padding-block: 9px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
 .temper-flight-tag { grid-column: 1; justify-self: start; padding: 1px 8px; border: 0; border-radius: 5px; font: 500 12px/18px var(--gf-sans); white-space: nowrap; }
 button.temper-flight-tag[aria-expanded=true] { box-shadow: inset 0 0 0 1px currentColor; }
-.temper-flight-way-1 { background: #eff6ff; color: #1e40af; }
-.temper-flight-way-2 { background: #f3f0ff; color: #5b34c9; }
-.temper-flight-way-3 { background: #f1f5f9; color: #334155; }
-.temper-flight-way-4 { background: #f0fdfa; color: #0f766e; }
-.temper-flight-way-5 { background: #fffbeb; color: #92400e; }
-.temper-flight-way-6 { background: #fdf2f8; color: #9d174d; }
+.temper-flight-way-1 { background: #e3e9f3; color: #2c4a86; }
+.temper-flight-way-2 { background: #e9e4f3; color: #583d96; }
+.temper-flight-way-3 { background: #e8e8e4; color: #3f3f46; }
+.temper-flight-way-4 { background: #ddece8; color: #1e665c; }
+.temper-flight-way-5 { background: #f1e7d3; color: #83560f; }
+.temper-flight-way-6 { background: #f1e2e8; color: #8a3456; }
 .temper-flight-way-other { background: transparent; color: var(--gf-ink-2); box-shadow: inset 0 0 0 1px var(--gf-line-2); }
-:root[data-night] .temper-flight-way-1 { background: rgba(96, 165, 250, .16); color: #a9c8ff; }
-:root[data-night] .temper-flight-way-2 { background: rgba(167, 139, 250, .17); color: #cbbdfd; }
-:root[data-night] .temper-flight-way-3 { background: rgba(148, 163, 184, .16); color: #cbd5e1; }
-:root[data-night] .temper-flight-way-4 { background: rgba(45, 212, 191, .14); color: #99f6e4; }
-:root[data-night] .temper-flight-way-5 { background: rgba(251, 191, 36, .14); color: #fcd34d; }
-:root[data-night] .temper-flight-way-6 { background: rgba(244, 114, 182, .14); color: #f9a8d4; }
+:root[data-night] .temper-flight-way-1 { background: rgba(120, 150, 220, .2); color: #bccbec; }
+:root[data-night] .temper-flight-way-2 { background: rgba(160, 135, 230, .2); color: #d1c4f2; }
+:root[data-night] .temper-flight-way-3 { background: rgba(160, 160, 170, .18); color: #d4d4d8; }
+:root[data-night] .temper-flight-way-4 { background: rgba(80, 190, 170, .17); color: #a9e0d6; }
+:root[data-night] .temper-flight-way-5 { background: rgba(220, 170, 80, .18); color: #eed3a0; }
+:root[data-night] .temper-flight-way-6 { background: rgba(220, 120, 160, .17); color: #efbad0; }
 .temper-flight-name { grid-column: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .temper-flight-link,
 .temper-flight-count,
@@ -3427,7 +3427,7 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 
 /* ==== ui: how ==== */
 /* How work runs (temper/docs/design/client/web/look.md). */
-#app > .temper-settings .temper-settings-col.temper-how-wide { width: 100%; min-width: 0; }
+#app > .temper-settings .temper-settings-col.temper-how-wide { width: 100%; min-width: 0; max-width: 1020px; }
 #app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section { gap: 14px; }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head { flex-wrap: wrap; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head > .temper-settings-section-title { font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--gf-ink); }
@@ -4001,8 +4001,10 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 /* Choosing ways (client/web/look-settings.md, 1). */
 .temper-settings-section:has(> .temper-catalogue-layout) { container-type: inline-size; }
 .temper-catalogue-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: start; gap: 16px; }
-.temper-catalogue-tabs { display: grid; min-width: 0; gap: 2px; }
-.temper-catalogue-tab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.temper-catalogue-tabs { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 2px; }
+.temper-catalogue-tab { display: block; position: relative; min-width: 0; padding: 8px 12px; border-radius: 8px; color: var(--gf-ink); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temper-catalogue-tab:has(> .temper-catalogue-pill) { padding-inline-end: 84px; }
+.temper-catalogue-tab > .temper-catalogue-pill { position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%; }
 .temper-catalogue-tab:hover, .temper-catalogue-selected, .temper-catalogue-pane { background: var(--gf-hover); }
 .temper-catalogue-pane { min-width: 0; padding: 18px 24px 14px; border-radius: 8px; }
 .temper-catalogue-pane-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
@@ -4012,6 +4014,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-catalogue-quiet { border: 0; padding: 0; background: none; color: var(--gf-muted); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .temper-catalogue-quiet:hover:not(:disabled) { color: var(--gf-ink); }
 .temper-catalogue-quiet:disabled { opacity: .55; cursor: default; }
+.temper-catalogue-quiet.temper-catalogue-move { font-size: 0; text-decoration: none; }
+.temper-catalogue-move::before { content: "↑" / ""; font-size: 15px; }
 .temper-catalogue-guard + [id^="skein-ui-description-"] { color: var(--gf-muted); font-size: 12px; }
 .temper-catalogue-pill { padding: 1px 6px; border: 1px solid var(--gf-line-2); border-radius: 999px; color: var(--gf-muted); font-size: 11.5px; font-weight: 400; }
 .temper-catalogue-note { margin: 24px 0 0; }
@@ -4060,17 +4064,18 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-way-rail-dot { pointer-events: none; }
 .temper-way-rail-figure [data-rail-hidden] { visibility: hidden; }
 .temper-way-rail-stop { pointer-events: none; }
-.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit { pointer-events: all; cursor: help; }
+.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit,
+.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words { pointer-events: all; cursor: help; }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus]) .temper-way-rail-hit {
   stroke: var(--gf-signal); stroke-width: 1.25;
 }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus], [data-rail-lit]) .temper-way-rail-words {
   fill: var(--gf-ink); font-weight: 600;
 }
-.temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark {
-  transform-box: fill-box; transform-origin: center; transform: scale(1.4);
-  filter: drop-shadow(0 0 2px var(--gf-signal));
+.temper-way-rail-stop .temper-way-rail-mark {
+  transform-box: fill-box; transform-origin: center; transition: transform .25s;
 }
+.temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: scale(1.4); }
 
 .temper-way-rail-key {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0;
@@ -4111,7 +4116,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-road { stroke-width: 3; }
   .temper-way-rail-trail,
   .temper-way-rail-dot { display: none; }
-  .temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: none; filter: none; }
+  .temper-way-rail-stop .temper-way-rail-mark { transition: none; }
+  .temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: none; }
 }
 
 /* To begin's terminal-first entry and How work runs' optional intro. */

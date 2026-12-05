@@ -25,36 +25,58 @@ Settings and accounts' look is split from [the browser's look](look.md).
   under the `--temper-*` tokens reaches these pages: the old rows' and pages'
   rules go, rather than being overridden. A flow's path takes `Ask`'s
   crumbs' values, its "‹" alone at 760 px and under.
-- **Choosing ways** (`../pages/settings-workflow.md`, 1) has a 260 px
-  column of vertical tabs, headlines 15 px at weight 600, and one pane.
+- **Choosing ways** (`../pages/settings-workflow.md`, 1): the How work
+  runs tab's column (`temper-how-wide`) is at most 1020 px; Repositories
+  keeps the shared Settings width and the phone keeps its width. Ways
+  have a 260 px column of vertical tabs and one pane. Headlines are
+  15 px at weight 600, on one line with an ellipsis where they don't fit;
+  the whole headline is on hover and in the tab's accessible name.
   The selected row and pane take `--gf-hover`. Under 884 px of available
-  width the tabs go above the pane. Its corners are 8 px and padding
-  18 px 24 px 14 px. Its line is on 1.55 at 14 px, in two line-heights
-  and at most 560 px; if the small underlined acts do not fit beside it
-  they go beneath. A removed row has a faint pill; its pane's content
-  fades to .35, with Put back remaining usable. The gallery is two
+  width the tabs go above the pane, with the same headline rules. The
+  pane's corners are 8 px and padding 18 px 24 px 14 px. Its line is at
+  14 px on 1.55, in two line-heights and at most 560 px; if the small
+  underlined acts do not fit beside it they go beneath. Change, Remove
+  and Add show their name once. A removed row has a faint pill; its
+  pane's content fades to .35, with Put back remaining usable. The gallery is two
   columns, one on a phone; names mono 13.5 px at weight 500, lines 13 px
   muted. The foot has a hairline and wraps as its available width asks.
-- **The ways rail** uses a 720 by 186 SVG. Stops before the final bar
-  stand evenly from x 12 to 610, judgement at y 54, authority dotted at
-  102, mechanics at 150. Code runs level on the base, and the road curves
+- **The ways rail** is 720 px wide by 186 px high, or 196 px high when
+  any way drawn uses the lower stop-word line. The height is shared across
+  ways so changing the selection doesn't move the page. Stops before the
+  final bar stand evenly from x 12 to 610, judgement at y 54 and mechanics
+  at 150. Code runs level on the base, and the road curves
   up to each judgement; above the line the road is `--gf-signal` at .42,
   below `--gf-faint`. A person's ring has radius 8 in `--gf-signal`;
   a model's star spans 22 px in the same colour, three small ones for
   `ProduceMany`; a needed star is hollow. Code is a rounded 12 px ink
   square. An intermediate branch is a thin upright with its words below;
   the final bar is at 714 with its branch's name above. Stop words are
-  mono 11.5 px over judgement or under mechanics. In the margin at the
-  right, "judgement" in signal, "authority" and "mechanics" muted, each
-  where it clears the stops of **every** way drawn. A gathering's band is
-  ink at .035, rounded 8 px, labelled "RECIPE ×n · at once" at its top.
+  mono 11.5 px, measured at 7 px a byte, with at least 6 px between words
+  sharing a row. A label that would crowd the preceding words on its row
+  takes the other line: y 21 instead of 35 above judgement, or y 187 instead
+  of 174 below mechanics, clearing any over-words there. The next stop on
+  the row compares with the words that stayed there. A way whose stop
+  words still crowd on the other line draws no rail: its figure shows
+  the readable list of its stops instead, each opening its card, with the
+  key below, and its words are never cut or overlapped (Free Ekanayaka,
+  2026-12-05). Such a way draws nothing, so it takes no part in the shared
+  height or the margin words' places.
+
+  The margin words align to the right at x 714, like the final branch's
+  name. "judgement" is signal at y 35, or 58 if it can't clear every way's
+  words there. "authority" is muted at y 105, on the dotted line, which
+  ends 10 px before the word begins. "mechanics" is muted at y 174, or left
+  out if it can't clear the code words on that row in every way drawn; it
+  never moves up to the road. A gathering's band is ink at .035, rounded
+  8 px, labelled "RECIPE ×n · at once" at its top.
   The key is mono 11.5 px below the rail: model, person, code, only when
   needed, with their marks. "Point at a stop to see who does what there."
   at its right. On a phone the rail and key are omitted.
 - **The run** (`../pages/chat/conversation.md`, 3) has a trail behind the
   leading dot. A moving dot is radius 6, ink under the line and signal
   above it, travelling at 0.34 px/ms and easing in and out between stops.
-  In a hold the dot is hidden and the stop lights and grows to 1.4. Hold
+  In a hold the dot is hidden and the lit mark grows to 1.4 with
+  `transition: transform .25s`, without a glow. Hold
   a code stop 900 ms, a person or model 1500 ms, and the end 1800 ms.
   Parted dots vary their pace within ×0.7–1.35 and their holds within
   ×0.45–1.8. No motion draws offscreen or on a hidden pane; reduced

@@ -1,4 +1,4 @@
-== A way of its own == Live
+== temper == Live
 demo:
   [1] temper
   [2] demo · playground/widget (pressed)
@@ -16,8 +16,6 @@ demo:
   [13] Set up temper
   [14] Deployment
   * Pat
-demo · how work runs
-demo runs settings of its own, drawn below.
 How work runs:
   [15] How work runs (current)
   [16] Repositories

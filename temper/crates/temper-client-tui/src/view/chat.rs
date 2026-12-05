@@ -366,7 +366,7 @@ pub(super) fn draw(
     root: &Domain,
     row: &working::Row,
     columns: u16,
-    can_pause: bool,
+    escape: Option<working::Escape>,
     words: &Words,
 ) -> Option<Wall> {
     let columns = if columns == 0 { 80 } else { u32::from(columns) };
@@ -376,7 +376,7 @@ pub(super) fn draw(
     }
     if let Some(pane) = part.all() {
         pane::draw(b, pane, root, columns, active, words);
-        working::draw(b, row, columns, can_pause, true, words);
+        working::draw(b, row, columns, escape, true, words);
         return row.tick();
     }
     b.open(Role::Log);
@@ -410,6 +410,6 @@ pub(super) fn draw(
     };
     // The growing end block is the sign of life until another entry follows it.
     let row = if growing_end && let working::Row::Active { .. } = row { &working::Row::Empty } else { row };
-    working::draw(b, row, columns, can_pause, false, words);
+    working::draw(b, row, columns, escape, false, words);
     row.tick()
 }

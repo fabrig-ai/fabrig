@@ -763,6 +763,17 @@ fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Wor
     None
 }
 
+fn chat_escape(view: &View, foot: &foot::Foot) -> Option<working::Escape> {
+    if !view.conversation || foot.list.is_some() || !foot.reply.is_empty() || foot.renaming {
+        return None;
+    }
+    match view.pane_mode() {
+        Some(Mode::Split | Mode::Draft) => Some(working::Escape::FoldPane),
+        Some(Mode::Chat) | None if foot.pause => Some(working::Escape::Stop),
+        Some(Mode::Chat) | None => None,
+    }
+}
+
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
@@ -814,7 +825,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.binds.events.clear();
     let mut b = view.render.builder();
     b.open(Role::Page);
-    let escape_pauses = view.conversation && signed.foot.escape_pauses();
+    let chat_escape = chat_escape(view, &signed.foot);
     match &signed.body {
         Body::Place(notes) => {
             b.open(Role::Main);
@@ -829,7 +840,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
         Body::Chat(part) => {
             b.open(Role::Main);
             let tick =
-                chat::draw(&mut b, part, root, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+                chat::draw(&mut b, part, root, &signed.foot.working, signed.foot.columns, chat_escape, &view.words);
             b.close();
             if let Some(tick) = tick {
                 view.tick = Some(view.tick.unwrap_or(tick).min(tick));
@@ -840,11 +851,20 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.back = back_event(view, signed);
     if keys_shown {
         view.escape = Some(Event::Keys { shown: false });
-    } else if escape_pauses {
-        view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
-    }
-    if view.escape.is_none() {
-        view.escape = arrow(view, Arrow::Escape);
+    } else if view.escape.is_none() {
+        view.escape = if let Some(reply) = view.reply_aside() {
+            Some(reply)
+        } else {
+            match chat_escape {
+                Some(working::Escape::FoldPane) => {
+                    Some(Event::Act { act: temper_client_domain::pages::Act::Mode { mode: Mode::Chat } })
+                }
+                Some(working::Escape::Stop) => {
+                    Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause })
+                }
+                None => arrow(view, Arrow::Escape),
+            }
+        };
     }
     b.close();
     view.render.finish(b, view.shown, out);
@@ -884,10 +904,7 @@ pub fn back(view: &View, node: NodeId, caret: u32) -> Option<Event> {
 /// What Escape makes in the tree last built.
 #[must_use]
 pub fn escape(view: &View) -> Option<Event> {
-    match &view.escape {
-        Some(event) => Some(event.clone()),
-        None => view.reply_aside(),
-    }
+    view.escape.clone()
 }
 impl View {
     /// Set aside the reply on the tree last built, even behind typed words.

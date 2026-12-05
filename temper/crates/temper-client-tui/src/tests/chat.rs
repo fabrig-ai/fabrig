@@ -102,7 +102,7 @@ fn draw_into(
     foot.columns = columns;
     foot.launchpad = false;
     foot.rule = Some(foot::Rule {
-        project: b"Hello".as_slice().into(),
+        project: None,
         title: chat::cut(&shared::heading(request), view.words()),
         task: Some(TASK),
         place: f::ADDRESS.authority(),
@@ -516,10 +516,9 @@ fn the_request_rule_names_its_place() {
     task.spec.specification.words = c::DocumentText::complete(c::Text::new(request.as_slice().into(), 64).unwrap());
     let root = root(&Input { task: Some(Box::new(task)), ..Input::empty() });
     let mut view = f::view();
-    for (boxed, expected) in [
-        (true, "Hello / What can you tell… T2 on box:40691"),
-        (false, "Hello / What can you tell… T2 on 127.0.0.1:40691"),
-    ] {
+    for (boxed, expected) in
+        [(true, "What can you tell… T2 on box:40691"), (false, "What can you tell… T2 on 127.0.0.1:40691")]
+    {
         let mut tui = Tui::new(&crate::Origin::Http("127.0.0.1:40691".parse().expect("fixture socket")));
         tui.step(Told::Size { columns: 80 });
         if boxed {
@@ -546,23 +545,24 @@ fn the_chats_are_their_goldens() {
     use skein_ui_screen::{Focus, Size};
     let full = Size { columns: 80, rows: 24 };
     let narrow = Size { columns: 40, rows: 12 };
+    let background = Some(crate::theme::palette(Scheme::Dark)[0].1);
     let rows = [
-        ("chat-80x24-dark", full, false, true, include_bytes!("golden/chat-80x24-dark.txt").as_slice()),
+        ("chat-80x24-dark", full, false, background, include_bytes!("golden/chat-80x24-dark.txt").as_slice()),
         (
-            "chat-80x24-dark-no-band",
+            "chat-80x24-dark-neutral-band",
             full,
             false,
-            false,
-            include_bytes!("golden/chat-80x24-dark-no-band.txt").as_slice(),
+            None,
+            include_bytes!("golden/chat-80x24-dark-neutral-band.txt").as_slice(),
         ),
         (
             "chat-question-80x24-dark",
             full,
             true,
-            true,
+            background,
             include_bytes!("golden/chat-question-80x24-dark.txt").as_slice(),
         ),
-        ("chat-40x12-dark", narrow, false, true, include_bytes!("golden/chat-40x12-dark.txt").as_slice()),
+        ("chat-40x12-dark", narrow, false, background, include_bytes!("golden/chat-40x12-dark.txt").as_slice()),
     ];
     let mut views = List::uncapped();
     for (_, size, question, _, _) in &rows {
@@ -604,10 +604,10 @@ fn the_chats_are_their_goldens() {
         views.push(draw(data(entries.into_boxed()), list, size.columns)).unwrap();
     }
     let mut checks = List::uncapped();
-    for ((name, size, _, band, want), view) in rows.iter().zip(&views) {
+    for ((name, size, _, background, want), view) in rows.iter().zip(&views) {
         checks
             .push(goldens::Golden {
-                background: band.then_some(crate::theme::palette(Scheme::Dark)[0].1),
+                background: *background,
                 name,
                 tree: view.tree(),
                 scheme: Scheme::Dark,
@@ -1279,7 +1279,6 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     foot.project = Some(b"cowsql".as_slice().into());
     foot.closed = Some("Opus 5.5 · xhigh".as_bytes().into());
     let rule = foot.rule.as_mut().unwrap();
-    rule.project = b"cowsql".as_slice().into();
     rule.place = b"box".as_slice().into();
     let composer = foot.composer.as_mut().unwrap();
     composer.value = b"1".as_slice().into();
@@ -1504,6 +1503,65 @@ fn pane_goldens() {
     goldens::check(checks.as_slice());
 }
 
+pub(super) fn prompt_pin_views(columns: u16) -> (crate::View, crate::View) {
+    const FIRST_ANSWER: &[u8] = b"The report has three new columns.\n\n\
+        The first is the order number.\n\n\
+        The second is the customer name.\n\n\
+        The third is the date the order shipped.\n\n\
+        An order can have no ship date yet.\n\n\
+        Those orders still appear in the report.\n\n\
+        The report lists them as pending.\n\n\
+        You can sort the new columns.\n\n\
+        The filters remain where they were.\n\n\
+        The date filter now includes today.\n\n\
+        The report still opens on the same tab.\n\n\
+        Look for Export above the results.\n\n\
+        It saves the report as a CSV.\n\n\
+        The file uses the report's headings.\n\n\
+        It can be opened in a spreadsheet.\n\n\
+        That is what landed overnight.";
+    const PROMPT: &[u8] = b"Can you show how those changes affect the report, including what happens when I export a long list of results from the report page?\nPlease use an example.";
+    const SECOND_ANSWER: &[u8] = b"Here is how an export works.\n\n\
+        Open the report and choose this week.\n\n\
+        Suppose there are 150 results.\n\n\
+        The page only shows the first 25.\n\n\
+        Sort by order number.\n\n\
+        Select Export without changing pages.\n\n\
+        The CSV uses the same filter.\n\n\
+        The export keeps the report's sort order.\n\n\
+        It starts with the column names.\n\n\
+        Then it writes one line for each order.\n\n\
+        A pending order has an empty ship date.\n\n\
+        A comma in a customer name is quoted.\n\n\
+        Results beyond the first page still count.\n\n\
+        There are 150 data lines in the file.\n\n\
+        The highest order number is last.\n\n\
+        The final row is still included in the exported file.";
+    let mut root = root(&Input {
+        asking: true,
+        draft: true,
+        body: Some(b"# Report export\n\nKeep all rows in the order shown on the report.\n"),
+        draft_title: Some(b"Report export"),
+        rows: Box::new([
+            turn(&[c::Block::Text(text(FIRST_ANSWER))]),
+            timed_words(2, 0, PROMPT),
+            timed_reply(3, 0, 2, &[c::Block::Text(text(SECOND_ANSWER))]),
+        ]),
+        ..Input::empty()
+    });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns });
+    let mut folded = view();
+    crate::build(&mut folded, &tui, &root, f::NOW, &mut Queue::uncapped());
+    chat_event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: d::pages::chat::document::Mode::Split }) },
+    );
+    let mut half = view();
+    crate::build(&mut half, &tui, &root, f::NOW, &mut Queue::uncapped());
+    (folded, half)
+}
+
 // The current call comes after the two committed checks, and begins at an even period.
 const RUN_BEGAN: Wall = Wall::from_nanos(Duration::from_secs(12).as_nanos());
 const LIVE_TASK: &[u8] = br#"{"address":"task 19177 activity"}"#;
@@ -1629,7 +1687,7 @@ fn active_at_words() -> Domain {
 
 #[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
 fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
-    let (_, rule) = frame_row(frame, "Hello / ");
+    let (_, rule) = frame_row(frame, " T2 on ");
     let (body, _foot) = core::str::from_utf8(frame).unwrap().split_once(rule).unwrap();
     let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
     let (body, blank) = head.rsplit_once('\n').unwrap();
@@ -1884,7 +1942,7 @@ fn the_working_row_moves_with_a_short_conversation() {
         let frame = run_frame(&mut view(), &tui, root, wall_ms(6_400)).text();
         let (last, _) = frame_row(&frame, last);
         let (working, _) = frame_row(&frame, "Working · 6 s · Esc stops it");
-        let (rule, _) = frame_row(&frame, "Hello / ");
+        let (rule, _) = frame_row(&frame, " T2 on ");
         assert_eq!(working, last + 2);
         assert!(rule > working + 1);
         positions.push(working).unwrap();
@@ -2005,28 +2063,101 @@ fn the_working_row_stays_above_the_box_when_the_draft_covers_the_reply() {
     let mut view = view();
     let frame = run_frame(&mut view, &run_tui(), &root, wall_ms(WORKING_AT_MS)).text();
     let (_, blank, row) = foot_rows(&frame);
-    assert_eq!((blank, row, view.tick()), ("", WORKING_ROW, Some(wall_ms(33_900))));
+    assert_eq!((blank, row, view.tick()), ("", FOLDING_ROW, Some(wall_ms(33_900))));
     assert_eq!(skein_lib::bytes::find(&frame, GROWING_REPLY), None);
 }
 
 #[test]
 fn a_narrow_working_row_loses_hint_before_time() {
-    let root = active_at_words();
+    const STOP_FIT: u16 = 31;
+    const FOLD_FIT: u16 = 37;
+    const TIME_FIT: u16 = 16;
+    const TIMED: &str = "✶ Working · 23 s";
+    let plain = active_at_words();
+    let pane = working_with_pane(d::pages::chat::document::Mode::Draft);
     let mut tui = run_tui();
-    // The full line takes 31 columns, the timed line 16, the mark and name 9.
-    for (columns, expected) in
-        [(31, WORKING_ROW), (30, "✶ Working · 23 s"), (16, "✶ Working · 23 s"), (15, "✶ Working")]
-    {
+    for (root, columns, expected) in [
+        (&plain, STOP_FIT, WORKING_ROW),
+        (&plain, STOP_FIT - 1, TIMED),
+        (&plain, TIME_FIT, TIMED),
+        (&plain, TIME_FIT - 1, "✶ Working"),
+        (&pane, FOLD_FIT, FOLDING_ROW),
+        (&pane, FOLD_FIT - 1, TIMED),
+        (&pane, TIME_FIT - 1, "✶ Working"),
+    ] {
         tui.step(Told::Size { columns });
         let size = skein_ui_screen::Size { columns, ..RUN_FRAME };
-        let frame = run_frame_at(&mut view(), &tui, &root, wall_ms(WORKING_AT_MS), size).text();
+        let frame = run_frame_at(&mut view(), &tui, root, wall_ms(WORKING_AT_MS), size).text();
         assert_eq!(frame_row(&frame, "Working").1, expected, "{columns} columns");
+    }
+}
+
+fn working_with_pane(mode: d::pages::chat::document::Mode) -> Domain {
+    let mut root = root(&Input {
+        working: true,
+        task: Some(Box::new(working_task())),
+        draft: true,
+        rows: working_rows(false),
+        ..Input::empty()
+    });
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode }) });
+    root
+}
+
+const FOLDING_ROW: &str = "✶ Working · 23 s · Esc folds the pane";
+
+#[test]
+fn escape_folds_the_half_pane_before_stopping_the_agent() {
+    use d::pages::{Act, chat::document::Mode};
+    let mut root = working_with_pane(Mode::Split);
+    let tui = run_tui();
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    let fold = crate::escape(&view);
+    assert_eq!(fold, Some(crate::Event::Act { act: Act::Mode { mode: Mode::Chat } }));
+    let printed = frame.text();
+    let (_, row) = frame_row(&printed, "Working");
+    let (body, _pane) = row.split_once('│').unwrap();
+    assert_eq!(body.trim_end(), FOLDING_ROW);
+    let Some(crate::Event::Act { act }) = fold else { unreachable!() };
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(act) });
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    assert_eq!(crate::escape(&view), Some(crate::Event::Command { command: d::pages::terminal::Command::Pause }));
+    assert_eq!(frame_row(&frame.text(), "Working").1, WORKING_ROW);
+}
+
+#[test]
+fn escape_folds_a_pane_that_fills_the_body() {
+    use d::pages::{Act, chat::document::Mode};
+    const NARROW: u16 = crate::HALVES - 1;
+    for (mode, columns) in [(Mode::Draft, crate::HALVES), (Mode::Split, NARROW)] {
+        let mut root = reply_root("no choices");
+        chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::Mode { mode }) });
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns });
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert_eq!(crate::escape(&view), Some(crate::Event::Act { act: Act::Mode { mode: Mode::Chat } }));
+    }
+}
+
+#[test]
+fn escape_sets_reply_choices_aside_before_folding_the_pane() {
+    use d::pages::{Act, chat::document::Mode};
+    let mut root = reply_root("choices");
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::Mode { mode: Mode::Split }) });
+    // The choices keep their Esc event even when typing takes their list off screen.
+    for words in [b"".as_slice(), b"2"] {
+        chat_event(&mut root, Event::Act { action: d::Action::Pages(Act::MessageWords { words: words.into() }) });
+        let mut view = f::view();
+        f::build(&mut view, &run_tui(), &root);
+        assert_eq!(crate::escape(&view), Some(crate::Event::ReplyAside { turn: REPLY_TURN }));
     }
 }
 
 #[test]
 fn a_list_takes_escape_without_hiding_the_clock() {
-    let root = active_at_words();
+    let root = working_with_pane(d::pages::chat::document::Mode::Draft);
     let mut tui = run_tui();
     tui.step(Told::ThemeList { open: true });
     let mut view = view();

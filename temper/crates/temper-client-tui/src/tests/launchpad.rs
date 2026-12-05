@@ -1558,6 +1558,7 @@ fn the_picked_chat_row_has_its_mark_and_paint() {
         let row = picked_row.unwrap();
         let band = match (selected, background) {
             (Some(CHAT), Some(background)) => Some(crate::theme::band(background)),
+            (Some(CHAT), None) => Some(crate::theme::neutral_band(Scheme::Dark)),
             (Some(_) | None, Some(_) | None) => None,
         };
         assert_eq!(row[1].glyph, if selected == Some(CHAT) { '❯' } else { ' ' });

@@ -18,14 +18,14 @@ A chat with its own copy of vsr, from main at 7c1e2a0.
 
 
 
-───────────────────────────────────── vsr / What landed… T2 on 127.0.0.1:8367 ──
+─────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · vsr · the default model           3 files changed · Ctrl-o shows them
 --
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..........................
 ................................................................................
-baaaaaaaaaaaaaaaaaaaaaaa........................................................
+bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ................................................................................
 ................................................................................
 ................................................................................
@@ -43,14 +43,16 @@ baaaaaaaaaaaaaaaaaaaaaaa........................................................
 ................................................................................
 ................................................................................
 ................................................................................
-ccccccccccccccccccccccccccccccccccccccdddcccddddddddddddaaaaaaaaaaaaaaaaaaaaaccc
-bbccccccccccccccccccccc.........................................................
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-.eeeeeecccaaacccaaaaaaaaaaaaaaaaa...........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+ddddddddddddddddddddddddddddddddddddddddddddeeeeeeeeeeeeaaaaaaaaaaaaaaaaaaaaaddd
+ffddddddddddddddddddddd.........................................................
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+.ggggggdddaaadddaaaaaaaaaaaaaaaaa...........aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 --
 a: fore #9A9388
-b: fore #B1B9F9
-c: fore #6A655C
-d: bold
-e: fore #8FC28F
+b: fore #B1B9F9 back #3A3A3A bold
+c: back #3A3A3A
+d: fore #6A655C
+e: bold
+f: fore #B1B9F9
+g: fore #8FC28F
 cursor 21 2
