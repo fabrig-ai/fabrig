@@ -384,11 +384,8 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     );
     let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
     duties.asked.extend(report(&mut host, now, Report::Due).asked);
-    let w::Subject::Tasks(mut subject) = home_subject(&duties) else { panic!("chat tasks subject") };
-    subject.query.parts = List::with_capacity(0);
-    let chats = watch(&duties, &w::Subject::Tasks(subject));
-    let tasks = tasks_with_parts(&home_tasks(false), 0);
-    report(&mut host, now, delivery_report(chats, &w::DeliveryValue::Tasks(tasks)));
+    let chats = watch(&duties, &home_subject(&duties));
+    report(&mut host, now, delivery_report(chats, &w::DeliveryValue::Tasks(home_tasks(false))));
     // The recorder's fake supplies the chat rows, not the other launchpad reads.
     let now = now.max(live.saturating_add(START_WAIT));
     report(&mut host, now, Report::Due);
