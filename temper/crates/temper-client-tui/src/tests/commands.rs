@@ -61,6 +61,10 @@ fn template(number: u32) -> c::Template {
         resources: List::with_capacity(0),
     }
 }
+pub(super) fn launchpad_with_speeds() -> Domain {
+    root_with(true, true, false, false, false, true, Speeds::Changeable)
+}
+
 /// The chosen model's speeds, and whether the chat's choice can change.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Speeds {

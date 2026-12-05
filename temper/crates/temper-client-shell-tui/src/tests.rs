@@ -1,6 +1,8 @@
 use jig_client_protocol_wire::Record as _;
 #[path = "tests/back.rs"]
 mod back;
+#[path = "tests/bare_word.rs"]
+mod bare_word;
 #[path = "tests/close.rs"]
 mod close;
 #[path = "tests/copy.rs"]
@@ -2515,37 +2517,37 @@ fn keys_typed_during_the_file_sign_in_stay_in_the_box() {
         let start = start_local(&mut host, front, true, None, None);
         assert!(start.local);
         assert!(text(&mut host).contains(first));
-        empty(&host.report(Report::Key(Key::Char('a'))));
-        assert!(text(&mut host).contains("❯ a"), "first frame, front {front}");
+        empty(&host.report(Report::Key(Key::Char('x'))));
+        assert!(text(&mut host).contains("❯ x"), "first frame, front {front}");
         assert_eq!((host.state().field()).len(), 0);
         let signing = host.report(Report::Local { link: Some(local_link("127.0.0.1:8367", LOCAL_SECRET)) });
         let exchange = local_exchange(&signing);
         assert_eq!(signing.asked.len(), 1, "only the sign-in request");
         empty(&host.report(Report::Key(Key::Enter)));
         assert!(text(&mut host).contains("Still signing in"));
-        assert_eq!(host.words(), b"a");
+        assert_eq!(host.words(), b"x");
         let duties = reply(&mut host, exchange, sign_in_bytes(&signed_in_answer()));
         admit(&mut host, duties);
-        assert_eq!(host.words(), b"a", "the sign-in's link change keeps words");
+        assert_eq!(host.words(), b"x", "the sign-in's link change keeps words");
         empty(&host.report(Report::Key(Key::Enter)));
-        assert_eq!(host.words(), b"a", "Enter before the hello keeps words");
+        assert_eq!(host.words(), b"x", "Enter before the hello keeps words");
         assert!(text(&mut host).contains("Still signing in"));
         let hello = hello_for_me(&host, launchpad_me(false));
         let duties =
             host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
         let duties = admit(&mut host, duties);
         let me = watch(&duties, &w::Subject::Me);
-        assert_eq!(host.words(), b"a", "no project keeps words");
-        assert!(text(&mut host).contains("❯ a"));
+        assert_eq!(host.words(), b"x", "no project keeps words");
+        assert!(text(&mut host).contains("❯ x"));
         let duties = delivery(&mut host, me, &w::DeliveryValue::Me(launchpad_me(true)));
         admit(&mut host, duties);
         assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
-        assert_eq!(host.root.pages().chats().expect("Home composer").words.as_ref(), b"a");
-        assert!(text(&mut host).contains("❯ a"));
+        assert_eq!(host.root.pages().chats().expect("Home composer").words.as_ref(), b"x");
+        assert!(text(&mut host).contains("❯ x"));
         let duties = host.report(Report::Key(Key::Enter));
         let duties = admit(&mut host, duties);
         let (_, work) = copy_start::one_start(&duties);
-        assert_eq!(work.words.as_ref(), b"a");
+        assert_eq!(work.words.as_ref(), b"x");
     }
 }
 

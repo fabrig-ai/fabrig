@@ -114,6 +114,9 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     if let Some(commands) = commands(root, tui, words, value) {
         return Some(Read::Other(commands));
     }
+    if let Some(commands) = bare_commands(root, tui, words, value) {
+        return Some(Read::Other(commands));
+    }
     if tui.place().is_some() || root.pages().chat().is_none() || !value.is_empty() {
         return None;
     }
@@ -465,18 +468,8 @@ fn theme(tui: &Tui, words: &Words) -> Options {
     }
 }
 
-#[expect(clippy::disallowed_methods, reason = "commands reject Unicode whitespace in validated UTF-8 composer words")]
 fn command_prefix(value: &[u8]) -> bool {
-    if !value.starts_with(b"/") {
-        return false;
-    }
-    let Ok(value) = core::str::from_utf8(value) else { return false };
-    for character in value.chars() {
-        if character.is_whitespace() {
-            return false;
-        }
-    }
-    true
+    value.starts_with(b"/") && crate::state::unbroken_word(value)
 }
 
 /// Before sign-in lands, a send presses the first matching row, or `/quit` for a whole `/exit`.
@@ -510,7 +503,47 @@ fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
     if !matched {
         return None;
     }
-    Some(Options {
+    Some(command_list(words, items, Event::Dismiss))
+}
+
+/// temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
+fn bare_commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+    if tui.bare_word_aside() || !crate::state::bare_word(value) {
+        return None;
+    }
+    let project = crate::state::home_project(root)?;
+    if !super::super::page_drawn(root, tui) {
+        return None;
+    }
+    let me = root.pages().me(root.client())?;
+    let mut in_project = false;
+    for seat in &me.projects {
+        if seat.project == project {
+            in_project = true;
+            break;
+        }
+    }
+    if !in_project {
+        return None;
+    }
+    let offered = command_items(root, tui, words);
+    let mut items = List::with_capacity(u32::try_from(offered.len()).expect("commands fit"));
+    for mut item in offered {
+        if let Some(name) = item.name.strip_prefix(b"/")
+            && name.starts_with(value)
+        {
+            item.event = Event::Typed { value: item.name.clone() };
+            items.push(item).expect("at most the offered commands");
+        }
+    }
+    if items.is_empty() {
+        return None;
+    }
+    Some(command_list(words, items.into_boxed(), Event::BareWordAside))
+}
+
+fn command_list(words: &Words, items: Box<[OptionItem]>, escape: Event) -> Options {
+    Options {
         style: look::COMMAND,
         close_work: Box::default(),
         path: None,
@@ -518,8 +551,8 @@ fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
         head: None,
         name: words.say(Word::Commands, &[]),
         items,
-        escape: Event::Dismiss,
-    })
+        escape,
+    }
 }
 // Both the list and /help read this order, including front's /log before /quit.
 pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[OptionItem]> {
