@@ -231,6 +231,12 @@
     newest first, then lower change task; keep the chosen row's commit,
     names and wall together. Share the selection with Home's Landed
     tile and Latest; redraw at the next local hour even without news.
+    `ChangesLanded` appends `work: option WorkLanding = none`, with
+    `WorkLanding { piece: ChangeFrom, inside: option ChangeFrom }`, the
+    log's provenance (`../../domain/after-landing-storage.md`, 1).
+    Older rows can use the existing bounded lineage lookups when these
+    establish actual way-root facts; `goal`, `chat` and `milestone` remain
+    separate facts for other views. This does not move the wire version.
     - Under the section head, its 24 buckets oldest first across the
       column, 36 px tall, 3 px apart; scale to the busiest bucket,
       minimum 2 px, rounded tops of 2 px, in `--gf-line-2`. Under
