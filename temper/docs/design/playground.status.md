@@ -16,6 +16,8 @@ looks for.
  it again. The walk keeps its own checks and writes the log when asked;
  the replays run by hand after recording.
 
+- **Not yet:** 9: the hosted walk's fake forge starts fresh on each
+  Start over `[in flight: change 35728]`.
 - **Not yet:** 9 and 10: a passing run of the pair walk in Chromium, measured and reported after landing as the browser tier runs.
 - **Not yet:**
   - 6: the playground forge's links shown as text.
