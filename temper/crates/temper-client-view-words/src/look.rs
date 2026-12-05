@@ -1981,6 +1981,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-way-6",
         b"temper-flight-way-other",
         b"temper-flight-recipe",
+        b"temper-catalogue-move",
     ],
     regions: &[b"temper-link"],
 };
@@ -2684,6 +2685,7 @@ pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 pub const CATALOGUE_LAYOUT: Style = Style { owner: owner(), token: 1020 };
 pub const CATALOGUE_TABS: Style = Style { owner: owner(), token: 1021 };
 pub const CATALOGUE_TAB: Style = Style { owner: owner(), token: 1022 };
+pub const CATALOGUE_MOVE: Style = Style { owner: owner(), token: 1170 };
 pub const CATALOGUE_SELECTED: Style = Style { owner: owner(), token: 1023 };
 pub const CATALOGUE_PANE: Style = Style { owner: owner(), token: 1024 };
 pub const CATALOGUE_MUTED: Style = Style { owner: owner(), token: 1025 };

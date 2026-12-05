@@ -1,4 +1,4 @@
-== What First works on. == Live
+== temper == Live
 First:
   [1] temper
   [2] First (pressed)
@@ -14,8 +14,6 @@ First:
   [11] New change
   [12] Deployment
   * Pat
-First · how work runs
-The repositories chats and goals in First read and change.
 How work runs:
   [13] How work runs
   [14] Repositories (current)

@@ -113,7 +113,6 @@ fn flow_path(
 }
 
 /// Opens the tab's column; the caller draws its body and closes it (client/pages/README.md, Settings).
-#[expect(clippy::too_many_lines, reason = "one frame draws the closed set of project and deployment tabs")]
 pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, tab: Tab) {
     b.open(Role::Slot);
     b.style(look::SETTINGS_COL);
@@ -122,84 +121,14 @@ pub fn open(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         && root.pages().me(root.client()).is_some()
         && crate::common::project_name(root.pages().me(root.client()), project).is_none()
     {
-        text(b, Role::Heading { level: 1 }, &super::how::head(root, w, project).heading, look::SETTINGS_HEADLINE);
+        let heading = w.say(Word::SettingsHowHeading, &[Hole::Name(project_name(root, w, project))]);
+        text(b, Role::Heading { level: 1 }, &heading, look::SETTINGS_HEADLINE);
         return;
     }
     if tab == Tab::HowWorkRuns {
         b.style(look::HOW_WIDE);
     }
-    let detail = match root.pages().address() {
-        Address::Role { .. } | Address::Rule { .. } => true,
-        Address::AllHome
-        | Address::Inbox { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
-        | Address::Work { .. }
-        | Address::Told
-        | Address::Remembered
-        | Address::Members
-        | Address::Limits
-        | Address::Accounts
-        | Address::Forges
-        | Address::ConnectForge { .. }
-        | Address::ConnectModel { .. }
-        | Address::Welcome { .. }
-        | Address::Chat { .. }
-        | Address::Talk { .. }
-        | Address::Task { .. }
-        | Address::Home { .. }
-        | Address::Goals { .. }
-        | Address::Waits { .. }
-        | Address::Tasks { .. }
-        | Address::Changes { .. }
-        | Address::Team { .. }
-        | Address::Settings { .. }
-        | Address::Repositories { .. }
-        | Address::Models { .. }
-        | Address::Builders { .. }
-        | Address::Ask { .. }
-        | Address::Tell { .. }
-        | Address::Adopt { .. } => false,
-    };
-    if !detail {
-        b.open(Role::Slot);
-        b.style(look::SETTINGS_INTRO);
-        let name = project_name(root, w, project);
-        let how = if tab == Tab::HowWorkRuns { Some(super::how::head(root, w, project)) } else { None };
-        let optional = match &how {
-            Some(intro) => intro.optional,
-            None => false,
-        };
-        kicker(b, w, deployment, optional, &name);
-        let (heading, lede) = match tab {
-            Tab::HowWorkRuns => (Word::SettingsHowHeading, Word::HowChange),
-            Tab::Repositories => (Word::SettingsRepositoriesHeading, Word::SettingsRepositoriesLede),
-            Tab::Forges => (Word::SettingsForgesHeading, Word::SettingsForgesLede),
-            Tab::Accounts => (Word::SettingsAccountsHeading, Word::SettingsAccountsLede),
-            Tab::Models => (Word::ModelsHeading, Word::ModelsLede),
-            Tab::Builders => (Word::SettingsBuildersHeading, Word::SettingsBuildersLede),
-            Tab::Members => (Word::MembersHeading, Word::MembersLede),
-            Tab::Limits => (Word::LimitsHeading, Word::LimitsLede),
-        };
-        let title = match tab {
-            Tab::HowWorkRuns => how.as_ref().expect("How work runs has an intro").heading.clone(),
-            Tab::Repositories => w.say(heading, &[Hole::Name(name.clone())]),
-            Tab::Forges | Tab::Accounts | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => {
-                w.say(heading, &[])
-            }
-        };
-        text(b, Role::Heading { level: 1 }, &title, look::SETTINGS_HEADLINE);
-        let lede = match tab {
-            Tab::Repositories => w.say(lede, &[Hole::Name(name)]),
-            Tab::HowWorkRuns => how.expect("How work runs has an intro").lede,
-            Tab::Forges | Tab::Accounts | Tab::Models | Tab::Builders | Tab::Members | Tab::Limits => w.say(lede, &[]),
-        };
-        text(b, Role::Paragraph, &lede, look::SETTINGS_LEDE);
-        if tab == Tab::HowWorkRuns {
-            super::how::ask(b, root, w, bindings, project);
-        }
-        b.close();
-    }
+    intro(b, root, w, project, tab);
     b.open(Role::Navigation);
     b.name(&w.say(if deployment { Word::DeploymentTitle } else { Word::SettingsHowTab }, &[]));
     b.style(look::SETTINGS_TABS);
@@ -239,21 +168,70 @@ fn deployment(tab: Tab) -> bool {
     }
 }
 
-fn kicker(b: &mut Builder, w: &Words, deployment: bool, optional: bool, name: &[u8]) {
-    if optional {
+fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
+    match root.pages().address() {
+        Address::Role { .. } | Address::Rule { .. } => return,
+        Address::AllHome
+        | Address::Inbox { .. }
+        | Address::Chats { .. }
+        | Address::NewChat
+        | Address::Work { .. }
+        | Address::Told
+        | Address::Remembered
+        | Address::Members
+        | Address::Limits
+        | Address::Accounts
+        | Address::Forges
+        | Address::ConnectForge { .. }
+        | Address::ConnectModel { .. }
+        | Address::Welcome { .. }
+        | Address::Chat { .. }
+        | Address::Talk { .. }
+        | Address::Task { .. }
+        | Address::Home { .. }
+        | Address::Goals { .. }
+        | Address::Waits { .. }
+        | Address::Tasks { .. }
+        | Address::Changes { .. }
+        | Address::Team { .. }
+        | Address::Settings { .. }
+        | Address::Repositories { .. }
+        | Address::Models { .. }
+        | Address::Builders { .. }
+        | Address::Ask { .. }
+        | Address::Tell { .. }
+        | Address::Adopt { .. } => {}
+    }
+    let (heading, lede) = match tab {
+        Tab::HowWorkRuns => {
+            if temper_client_domain::pages::home::project_ways_step(root, project) != Some(false) {
+                return;
+            }
+            (Word::BeginSettingsHeading, Word::BeginSettingsLede)
+        }
+        Tab::Repositories => return,
+        Tab::Forges => (Word::SettingsForgesHeading, Word::SettingsForgesLede),
+        Tab::Accounts => (Word::SettingsAccountsHeading, Word::SettingsAccountsLede),
+        Tab::Models => (Word::ModelsHeading, Word::ModelsLede),
+        Tab::Builders => (Word::SettingsBuildersHeading, Word::SettingsBuildersLede),
+        Tab::Members => (Word::MembersHeading, Word::MembersLede),
+        Tab::Limits => (Word::LimitsHeading, Word::LimitsLede),
+    };
+    b.open(Role::Slot);
+    b.style(look::SETTINGS_INTRO);
+    if tab == Tab::HowWorkRuns {
         b.open(Role::Slot);
         b.style(look::HOW_KICKER);
-        text(b, Role::Paragraph, &w.say(Word::BeginSettingsKicker, &[Hole::Name(name.into())]), look::SETTINGS_KICKER);
+        let name = project_name(root, w, project);
+        text(b, Role::Paragraph, &w.say(Word::BeginSettingsKicker, &[Hole::Name(name)]), look::SETTINGS_KICKER);
         text(b, Role::Text, &w.say(Word::HomeOptional, &[]), look::HOW_OPTIONAL);
         b.close();
     } else {
-        let kicker = if deployment {
-            w.say(Word::DeploymentTitle, &[])
-        } else {
-            w.say(Word::SettingsKicker, &[Hole::Name(name.into())])
-        };
-        text(b, Role::Paragraph, &kicker, look::SETTINGS_KICKER);
+        text(b, Role::Paragraph, &w.say(Word::DeploymentTitle, &[]), look::SETTINGS_KICKER);
     }
+    text(b, Role::Heading { level: 1 }, &w.say(heading, &[]), look::SETTINGS_HEADLINE);
+    text(b, Role::Paragraph, &w.say(lede, &[]), look::SETTINGS_LEDE);
+    b.close();
 }
 
 /// Opens the column without a project's kicker or tabs (client/pages/README.md, Settings).

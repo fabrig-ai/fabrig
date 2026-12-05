@@ -37,13 +37,6 @@ pub struct Facts {
     pub several: bool,
 }
 
-/// The heading's way.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Head {
-    Reading,
-    Own,
-}
-
 /// The path section's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Path {
@@ -61,15 +54,11 @@ pub struct Rules {
 }
 
 /// What How work runs draws (client/pages/settings.md, 2, *Its parts*).
-#[expect(clippy::struct_excessive_bools, reason = "each independent part has its own visibility rule")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Parts {
     pub period: Option<Period>,
     pub standing: Box<[Standing]>,
     pub standing_too_large: Option<jig_client::TooLarge>,
-    pub head: Head,
-    /// "Ask temper to change this".
-    pub ask: bool,
     pub path: Path,
     pub rules: Option<Rules>,
     pub roles: bool,
@@ -81,11 +70,11 @@ pub struct Parts {
 
 #[must_use]
 pub fn parts(facts: &Facts) -> Parts {
-    let (head, path) = match facts.read {
-        Read::Reading => (Head::Reading, Path::Reading),
-        Read::Ended => (Head::Reading, Path::Ended),
-        Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
-        Read::Shown => (Head::Own, Path::Shown),
+    let path = match facts.read {
+        Read::Reading => Path::Reading,
+        Read::Ended => Path::Ended,
+        Read::TooLarge(refused) => Path::TooLarge(refused),
+        Read::Shown => Path::Shown,
     };
     let mut rules = None;
     if path == Path::Shown && !facts.rules.is_empty() {
@@ -99,8 +88,6 @@ pub fn parts(facts: &Facts) -> Parts {
         period: facts.period,
         standing: facts.standing.clone(),
         standing_too_large: facts.standing_too_large,
-        head,
-        ask: facts.asking,
         path,
         rules,
         roles: facts.roles,

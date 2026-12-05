@@ -79,10 +79,52 @@ fn column_pages_share_one_width() {
         ("#app > .temper-work-page", &["calc(var(--temper-column) + 96px)"][..]),
         ("#app > .temper-tell-page", &["calc(var(--temper-column) + 96px)"][..]),
         ("#app > .temper-home:has(.temper-home-wide) > *", &[][..]),
-        ("#app > .temper-settings .temper-settings-col.temper-how-wide", &["100%"][..]),
+        ("#app > .temper-settings .temper-settings-col.temper-how-wide", &["1020px", "100%"][..]),
     ] {
         assert_eq!(property_values(selector, "max-width"), caps, "column widths on {selector}");
     }
+}
+
+#[test]
+fn how_work_runs_fits_the_phone_column() {
+    let wide = "#app > .temper-settings .temper-settings-col.temper-how-wide";
+    for (property, value) in [("width", "100%"), ("min-width", "0")] {
+        assert_eq!(property_values(wide, property), [value]);
+    }
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(wide))
+        .expect("How work runs' phone override");
+    assert_eq!(property_values_in(phone, wide, "max-width"), ["100%"]);
+}
+
+#[test]
+fn catalogue_names_ellipsize_beside_and_above_the_pane() {
+    let layout = ".temper-catalogue-layout";
+    let columns = "grid-template-columns";
+    assert_eq!(property_values(layout, columns), ["260px minmax(0, 1fr)", "minmax(0, 1fr)"]);
+    let narrow = media_blocks("@container (width < 884px)")
+        .into_iter()
+        .find(|body| body.contains(layout))
+        .expect("catalogue stacks by available width");
+    assert_eq!(property_values_in(narrow, layout, columns), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values(".temper-catalogue-tabs", columns), ["minmax(0, 1fr)"]);
+    for (property, value) in [
+        ("display", "block"),
+        ("min-width", "0"),
+        ("white-space", "nowrap"),
+        ("overflow", "hidden"),
+        ("text-overflow", "ellipsis"),
+        ("font-size", "15px"),
+        ("font-weight", "600"),
+    ] {
+        assert_eq!(property_values(".temper-catalogue-tab", property), [value], "{property}");
+    }
+    let removed = ".temper-catalogue-tab:has(> .temper-catalogue-pill)";
+    assert_eq!(property_values(removed, "padding-inline-end"), ["84px"]);
+    let pill = ".temper-catalogue-tab > .temper-catalogue-pill";
+    assert_eq!(property_values(pill, "position"), ["absolute"]);
+    assert_eq!(property_values(pill, "inset-inline-end"), ["12px"]);
 }
 
 #[test]
