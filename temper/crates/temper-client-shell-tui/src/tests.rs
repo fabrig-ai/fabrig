@@ -58,7 +58,7 @@ use temper_client_domain::{
         terminal::{self, Command, Font, Theme},
     },
 };
-use temper_client_tui::{BoxEnd, BoxStage, Event, Local, Note, Own, Row, Scheme, Told, WalkStep};
+use temper_client_tui::{BoxEnd, BoxStage, Event, Local, Note, Own, Row, Scheme, Tab, Told, WalkStep};
 
 fn settings() -> Settings {
     let mut limits = limits::tui();
@@ -1643,17 +1643,17 @@ fn the_live_hosts_due_draws_the_launchpad_sections() {
     let (mut host, _, _) = signed_host_at(true, None, false, LIVE);
     let reading = text(&mut host);
     assert!(reading.contains("Reading Project…"), "{reading}");
-    assert!(!reading.lines().any(|line| line.trim() == "Start"), "{reading}");
+    assert_eq!(host.view.tab(), None, "{reading}");
     assert_eq!(host.view.tick(), Some(END));
     host.clocks(Time::ZERO.saturating_add(START_WAIT), END);
     host.report(Report::Due);
     let drawn = text(&mut host);
     assert!(!drawn.contains("Reading Project…"), "{drawn}");
-    assert!(drawn.lines().any(|line| line.trim() == "Start"), "{drawn}");
+    assert_eq!(host.view.tab(), Some(Tab::Chats), "{drawn}");
 }
 
-// Three header rows, three box rows, and the quiet line.
-const LAUNCHPAD_BANDS: u16 = 7;
+// Three header rows, two tab rows, three box rows, and the quiet line.
+const LAUNCHPAD_BANDS: u16 = 9;
 
 #[test]
 fn the_first_launchpad_frame_tells_the_tui_its_body_rows() {
@@ -1779,72 +1779,31 @@ fn typing_open_opens_the_selected_launchpad_chat() {
     }
 }
 
-fn goal_me() -> w::Me {
-    let mut me = launchpad_me(true);
-    let mut reader = Reader::new(&me.projects);
-    let project = skein_codec::piece::split(&mut reader).expect("project piece").expect("project");
-    let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&project)).expect("project");
-    let mut reader = Reader::new(&project.templates);
-    let template = skein_codec::piece::split(&mut reader).expect("template piece").expect("template");
-    let mut template = w::Template::decode(&w::CEILINGS, &mut Reader::new(&template)).expect("template");
-    template.number = jig_client::shapes::GOAL;
-    template.label = 10;
-    let template = template;
-    let mut writer = Writer::new(
-        usize::try_from(template.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-            .expect("template size"),
-    );
-    template.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("template fits");
-    project.templates = [project.templates.as_ref(), pieces(&[writer.finish()]).as_ref()].concat().into();
-    me.projects = pieces(&[project_bytes(&project)]);
-    me
-}
-
-fn goal_tasks() -> w::Tasks {
-    let mut row = records::task_line_record();
-    row.chip = chat_chip(NEWEST, b"Goal");
-    row.project = 3;
-    row.label = 10;
-    row.requester = w::Requester::Person(w::RequesterPerson { value: 7 });
-    let row = row;
-    let mut writer = Writer::new(
-        usize::try_from(row.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).expect("goal size"),
-    );
-    row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("goal fits");
-    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
-}
-
 fn goal_host() -> Host {
-    let (mut host, me_watch, _) = signed_host(true);
-    let duties = delivery(&mut host, me_watch, &w::DeliveryValue::Me(goal_me()));
-    let mut duties = admit(&mut host, duties);
-    let tasks = goal_tasks();
-    for _ in 0..host.env.limits.client.domain.watches {
-        let subjects: Vec<_> = all_openings(&duties)
-            .into_iter()
-            .filter_map(|open| {
-                if open.subject.owner != w::Owner::Jig {
-                    return None;
-                }
-                let subject =
-                    w::Subject::decode(&w::CEILINGS, &mut Reader::new(open.subject.record.as_ref())).expect("subject");
-                matches!(&subject, w::Subject::Tasks(tasks) if tasks.query.label == Some(10)).then_some(subject)
-            })
-            .collect();
-        for subject in subjects {
-            let watched = watch(&duties, &subject);
-            let w::Subject::Tasks(query) = subject else { unreachable!("task subject") };
-            let rows = tasks_with_parts(&tasks, query.query.parts.len());
-            let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(rows));
-            duties.asked.extend(admit(&mut host, arrived).asked);
-        }
-        if host.root.pages().goals().is_some_and(|goals| goals.live(host.root.client()).is_some())
-            && host.root.pages().left_off().is_some_and(|reads| reads.goals(host.root.client()).is_some())
-        {
-            break;
-        }
-    }
+    let (mut host, _, mut duties) = observed_home(&home_tasks(false), false, true);
+    let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, b"Goal"));
+    row.project = 3;
+    row.label = 9;
+    row.requester = w::Requester::Person(w::RequesterPerson { value: 7 });
+    row.ended_at = None;
+    let tasks =
+        w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), more: false };
+    let open = all_openings(&duties)
+        .into_iter()
+        .find(|open| {
+            open.subject.owner == w::Owner::Jig
+                && matches!(
+                    w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
+                    w::Subject::Tasks(tasks) if tasks.query.project == Some(3) && tasks.query.tracked == Some(true)
+                        && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
+                )
+        })
+        .expect("personal tracked goals");
+    let arrived = delivery(&mut host, open.watch, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
+    duties.asked.extend(admit_with(&mut host, arrived, true).asked);
+    deliver_brief(&mut host, &mut duties);
     finish_launchpad_wait(&mut host);
+    host.report(Report::Key(Key::BackTab));
     host
 }
 
@@ -3143,7 +3102,7 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!(host.state().place(), None);
                 assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
-            LaunchWant::Brief => assert!(host.state().brief_shown(), "{words:?}"),
+            LaunchWant::Brief => assert_eq!(host.state().tab(), Tab::Brief, "{words:?}"),
             LaunchWant::Walk => {
                 assert!(host.state().walk().is_some_and(|walk| walk.first().is_none()), "{words:?}");
                 assert_eq!((host.words()).len(), 0);
@@ -3958,6 +3917,7 @@ fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host,
         let again = host.report(Report::Due);
         duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
+    let live = watch(&duties, &subject);
     let w::Subject::Tasks(subject) = subject else { panic!("chat tasks subject") };
     let mut subject = subject;
     let mut query = subject.query;
@@ -3993,7 +3953,7 @@ fn observed_home(tasks: &w::Tasks, brief: bool, answer_projects: bool) -> (Host,
         host.draw();
         host.frame();
     }
-    (host, left_off, duties)
+    (host, live, duties)
 }
 
 fn deliver_brief(host: &mut Host, duties: &mut Duties) {

@@ -121,7 +121,7 @@ fn the_front_views_are_their_goldens() {
         if *playground {
             part.project = Some(b"Demo".as_slice().into());
         } else {
-            part.lines = List::from_boxed(Box::new([
+            part.before = List::from_boxed(Box::new([
                 view::launchpad::Line {
                     role: Role::Paragraph,
                     words: b"csv-export is two of three tasks in; its last task is running.".as_slice().into(),
@@ -281,7 +281,7 @@ fn log_follows_end() {
 #[expect(clippy::disallowed_macros, reason = "the web note golden embeds its generated frame")]
 fn the_web_note_wraps_the_latest_link_at_its_own_column() {
     // One headline and the brief's two paragraphs and byline.
-    const HEADER_LINES: u32 = 4;
+    const HEADER_LINES: u32 = 5;
     let root = launchpad::home_read(None, &[], false, None);
     let mut tui = front();
     tui.step(Told::BoxLine {
@@ -315,7 +315,7 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
         want: include_bytes!("golden/front-web-note-80x24-dark.txt"),
     }]);
     let root = launchpad::home_read(Some(true), &[], false, None);
-    tui.step(Told::Brief);
+    tui.step(Told::Tab { tab: crate::Tab::Brief });
     tui.step(Told::BoxLine {
         line: BoxLine::Link {
             url: skein_lib::Secret::new(b"http://127.0.0.1:9367/sign-in?secret=fresh".as_slice().into()),
@@ -325,8 +325,11 @@ fn the_web_note_wraps_the_latest_link_at_its_own_column() {
     f::find(view.tree(), Role::Paragraph, b"From another machine, tunnel port 9367 to this one first.");
     let part = view::launchpad::read(&root, &tui, &f::words(), f::NOW);
     let web = f::find(view.tree(), Role::Paragraph, b"Open this link in a browser that reaches temper:");
-    assert_eq!(part.lines.len(), HEADER_LINES);
-    for line in part.lines.iter().skip(1) {
+    assert_eq!(part.before.len(), HEADER_LINES);
+    for line in part.before.iter().skip(1) {
+        if line.words.is_empty() {
+            continue;
+        }
         let node = f::find(view.tree(), line.role, &line.words);
         assert!(f::index(view.tree(), node.id) < f::index(view.tree(), web.id), "the brief precedes the web note");
     }

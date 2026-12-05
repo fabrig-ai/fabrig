@@ -12,7 +12,7 @@ fn an_own_composer_opens_and_advances_its_write() {
         assert_eq!(host.state().place(), Some(command));
         assert!(host.state().box_written() > before);
         assert_eq!(host.words(), b"");
-        assert!(!host.state().brief_shown());
+        assert_eq!(host.state().tab(), Tab::Chats);
         assert!(host.state().walk().is_none());
         assert!(duties.open.is_none());
         assert_eq!(duties.asked.len(), 0);
@@ -25,7 +25,7 @@ fn check_own_view(event: &Event, brief: bool, walking: bool, open: Option<&[u8]>
     let mut duties = Duties::default();
     host.event(event.clone(), &mut duties);
     assert_eq!(host.words(), b"", "{event:?}");
-    assert_eq!(host.state().brief_shown(), brief, "{event:?}");
+    assert_eq!(host.state().tab() == Tab::Brief, brief, "{event:?}");
     assert_eq!(host.state().walk().is_some(), walking, "{event:?}");
     assert_eq!(duties.open.as_deref(), open, "{event:?}");
     assert!(duties.asked.is_empty(), "{event:?}");
@@ -170,7 +170,7 @@ fn own_commands_clear_the_composer_and_standing_list() {
         assert!(host.words().is_empty(), "{own:?}: command box cleared");
         assert!(host.root.pages().listing().is_none(), "{own:?}: standing list dismissed");
         assert!(host.state().box_written() > before, "{own:?}: box write advances");
-        assert_eq!(host.state().brief_shown(), brief, "{own:?}");
+        assert_eq!(host.state().tab() == Tab::Brief, brief, "{own:?}");
         assert_eq!(host.state().walk().is_some_and(|walk| walk.first().is_none()), walk, "{own:?}");
     }
 }
@@ -183,7 +183,7 @@ fn arrows_and_emacs_aliases_select_and_draw_launchpad_rows() {
     for (key, row, title) in [
         (Key::Up, first, "Newest"),
         (Key::Control(b'n'), second, "Older"),
-        (Key::BackTab, first, "Newest"),
+        (Key::Up, first, "Newest"),
         (Key::Down, second, "Older"),
         (Key::Control(b'p'), first, "Newest"),
     ] {
@@ -193,7 +193,7 @@ fn arrows_and_emacs_aliases_select_and_draw_launchpad_rows() {
         let frame = host.frame();
         assert_eq!(frame.cursor(), None);
         let text = String::from_utf8(frame.text().into_vec()).expect("frame text");
-        assert!(text.lines().any(|line| line.starts_with(&format!(" ❯ {title}, a chat"))));
+        assert!(text.lines().any(|line| line.starts_with(&format!(" ❯ {title}  "))));
     }
 }
 
@@ -245,10 +245,12 @@ fn backspace_on_a_chat_row_edits_at_the_end() {
 
 // Delete on a chat row is covered by close::delete_asks_then_enter_sends_only_the_picked_close.
 #[test]
-fn delete_on_a_start_row_returns_to_the_box() {
-    let mut host = picked_chat_with_words();
-    host.report(Report::Key(Key::Tab));
-    assert_eq!(host.state().picked(), Some((Row::Start { command: Own::Ask }, true)));
+fn delete_on_a_need_row_returns_to_the_box() {
+    let mut host = waiting_at(false);
+    let object = shared_question(&host);
+    typed(&mut host, b"half");
+    give(&mut host, Event::Tab { tab: Tab::Needs });
+    give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
     check_return_to_box(&mut host, Key::Delete, b"half", Event::Picked { row: None });
 }
 
@@ -284,6 +286,7 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     assert_eq!(host.event_of(&Key::Up), None);
     host.report(Report::Key(Key::Up));
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
+    assert!(!matches!(host.event_of(&Key::Tab), Some(Event::Tab { .. })));
     host.report(Report::Key(Key::Escape));
     assert_eq!(host.state().picked(), None);
 }
@@ -303,6 +306,7 @@ fn a_closed_picked_chat_returns_to_the_box() {
 fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
     let mut host = waiting_at(false);
     let object = shared_question(&host);
+    give(&mut host, Event::Tab { tab: Tab::Needs });
     for key in [Key::Right, Key::Enter] {
         give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
         assert_eq!(host.event_of(&key), Some(Event::WalkFrom { object }));
@@ -310,6 +314,7 @@ fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
         assert_eq!(host.state().picked(), None);
         assert_eq!(host.state().walk().unwrap().first(), Some(object));
         host.frame();
+        assert!(!matches!(host.event_of(&Key::Tab), Some(Event::Tab { .. })));
         host.report(Report::Key(Key::Down));
         assert_eq!(
             host.event_of(&Key::Enter),
@@ -341,37 +346,25 @@ fn a_goal_row_opens_its_page() {
 }
 
 #[test]
-fn an_ask_row_opens_its_place() {
+fn ask_stays_in_the_commands() {
     let mut host = started_launchpad();
-    for key in [Key::Enter, Key::Right] {
-        give(&mut host, Event::Picked { row: Some(Row::Start { command: Own::Ask }) });
-        assert_eq!(host.event_of(&key), Some(Event::Own { command: Own::Ask }));
-        host.report(Report::Key(key));
-        assert_eq!(host.state().place(), Some(Own::Ask));
-        assert_eq!(host.state().picked(), None);
-        assert!(host.frame().cursor().is_some());
-        give(&mut host, Event::Back);
-    }
+    assert_eq!(host.event_of(&Key::Up), None);
+    key_words(&mut host, "/ask");
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
+    host.report(Report::Key(Key::Enter));
+    assert_eq!(host.state().place(), Some(Own::Ask));
+    assert_eq!(host.state().picked(), None);
+    assert!(host.frame().cursor().is_some());
 }
 
 #[test]
-fn start_lists_roles_and_a_role_row_opens_a_talk() {
+fn a_team_role_row_opens_a_talk() {
     let mut host = talk::roles_host();
     host.frame();
+    give(&mut host, Event::Tab { tab: Tab::Team });
     let role = Row::Role { project: 3, task: 7 };
     let first = Event::Picked { row: Some(role) };
     assert_eq!(host.event_of(&Key::Control(b'p')), Some(first.clone()));
-    give(&mut host, first.clone());
-    let talk = Row::Start { command: Own::Talk };
-    assert_eq!(host.event_of(&Key::Tab), Some(Event::Picked { row: Some(talk) }));
-    host.report(Report::Key(Key::Tab));
-    assert_eq!(host.state().picked(), Some((talk, true)));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Talk }));
-    host.report(Report::Key(Key::Enter));
-    assert!(host.state().talk_list());
-    assert_eq!(host.state().picked(), None);
-    assert!(host.frame().cursor().is_some());
-    host.report(Report::Key(Key::Escape));
     give(&mut host, first);
     let address = Address::Talk { project: 3, task: 7 };
     assert_eq!(host.event_of(&Key::Right), Some(Event::Act { act: Act::Go { address: address.clone() } }));
@@ -699,4 +692,41 @@ fn open_on_a_named_chat_uses_its_https_origin() {
     host.frame();
     let duties = host.report(Report::Key(Key::Enter));
     assert_eq!(duties.open.as_deref(), Some(b"https://dev.fabrig.ai/chats/9".as_slice()));
+}
+
+#[test]
+fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
+    let mut host = waiting_at(false);
+    let object = shared_question(&host);
+    typed(&mut host, b"draft in the box");
+    assert_eq!(host.event_of(&Key::BackTab), Some(Event::Tab { tab: Tab::Brief }));
+    host.report(Report::Key(Key::BackTab));
+    assert_eq!(host.view.tab(), Some(Tab::Brief));
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Chats }));
+    host.report(Report::Key(Key::Tab));
+    assert_eq!(host.words(), b"draft in the box");
+    assert!(host.frame().cursor().is_some());
+    let typed_c = Some(Event::Typed { value: b"draft in the boxc".as_slice().into() });
+    assert_eq!(host.event_of(&Key::Char('c')), typed_c);
+    give(&mut host, Event::Tab { tab: Tab::Needs });
+    host.report(Report::Key(Key::Up));
+    assert_eq!(host.view.picked(), Some((Row::Need { object }, true)));
+    assert_eq!(host.event_of(&Key::Char('c')), typed_c);
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Team }));
+    host.report(Report::Key(Key::Tab));
+    assert_eq!(host.view.tab(), Some(Tab::Team));
+    assert_eq!(host.view.picked(), None, "there are no roles");
+    assert!(host.frame().cursor().is_some());
+    assert_eq!(host.words(), b"draft in the box");
+}
+
+#[test]
+fn moving_tabs_from_the_list_picks_the_first_row_of_the_new_tab() {
+    let mut host = goal_host();
+    host.report(Report::Key(Key::Up));
+    assert_eq!(host.view.picked(), Some((Row::Goal { task: NEWEST }, true)));
+    assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Chats }));
+    host.report(Report::Key(Key::Tab));
+    assert_eq!(host.view.picked(), Some((Row::Chat { task: NEWEST }, true)));
+    assert!(host.frame().cursor().is_none());
 }

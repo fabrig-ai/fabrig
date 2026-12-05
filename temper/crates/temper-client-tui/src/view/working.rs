@@ -29,9 +29,14 @@ const FRAMES: [&[u8]; 8] = [
     "✶".as_bytes(),
 ];
 
-fn frame(wall: Wall) -> &'static [u8] {
+pub(super) fn frame(wall: Wall) -> &'static [u8] {
     let period = wall.as_nanos().div_euclid(TWINKLE.as_nanos()).rem_euclid(8);
     FRAMES.get(usize::try_from(period).expect("frame within a cycle")).expect("one glyph per frame")
+}
+
+pub(super) fn twinkle(wall: Wall) -> Option<Wall> {
+    let remaining = TWINKLE.as_nanos().saturating_sub(wall.as_nanos().rem_euclid(TWINKLE.as_nanos()));
+    Some(Wall::from_nanos(wall.as_nanos().checked_add(remaining)?))
 }
 
 #[derive(Debug)]
@@ -49,16 +54,15 @@ pub(crate) enum Row {
 }
 
 impl Row {
+    #[expect(clippy::manual_map, reason = "the step names the next second without a closure")]
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
             Self::Active { since, wall } => {
-                let remaining = TWINKLE.as_nanos().saturating_sub(wall.as_nanos().rem_euclid(TWINKLE.as_nanos()));
-                let twinkle = wall.as_nanos().checked_add(remaining);
-                match (twinkle, next_second(since, wall)) {
-                    (Some(frame), Some(time)) => Some(Wall::from_nanos(frame.min(time))),
-                    (Some(only), None) | (None, Some(only)) => Some(Wall::from_nanos(only)),
-                    (None, None) => None,
-                }
+                let time = match next_second(since, wall) {
+                    Some(at) => Some(Wall::from_nanos(at)),
+                    None => None,
+                };
+                [twinkle(wall), time].into_iter().flatten().min()
             }
             Self::Empty | Self::Waiting(_) => None,
         }

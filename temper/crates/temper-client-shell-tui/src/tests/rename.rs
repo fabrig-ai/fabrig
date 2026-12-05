@@ -111,7 +111,7 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     assert_eq!(host.view.picked(), Some((row, true)));
     assert_eq!(host.words(), b"");
     assert!(host.frame().cursor().is_none());
-    assert!(text(&mut host).contains("Newest, a chat"));
+    assert!(text(&mut host).contains("Newest  "));
 
     let chip = close::task_with_name(NEWEST, b"Newest", false, None, Some(b"/x")).chip;
     let mut line = records::task_line_record_with_chip(chip);
@@ -119,10 +119,10 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     line.last_activity = 2;
     let tasks =
         w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[line.encode(&w::CEILINGS).unwrap()]), more: false };
-    delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
+    delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 2)));
     let frame = text(&mut host);
-    assert!(frame.contains("/x, a chat"), "{frame}");
-    assert!(!frame.contains("Newest, a chat"), "{frame}");
+    assert!(frame.contains("/x  "), "{frame}");
+    assert!(!frame.contains("Newest  "), "{frame}");
     assert_eq!(host.view.picked(), Some((row, true)));
 }
 

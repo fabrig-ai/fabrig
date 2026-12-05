@@ -648,8 +648,8 @@ fn closing_a_named_launchpad_row_shows_the_chats_name() {
 #[test]
 fn a_done_row_close_hides_it_and_picks_the_next_row() {
     for (row, next, removed, notice) in [
-        (FIRST_CHAT, SECOND_CHAT, "Newest, a chat", "Closed T9 · Newest"),
-        (SECOND_CHAT, Row::Start { command: Own::Ask }, "Older, a chat", "Closed T8 · Older"),
+        (FIRST_CHAT, SECOND_CHAT, "Newest  ", "Closed T9 · Newest"),
+        (SECOND_CHAT, FIRST_CHAT, "Older  ", "Closed T8 · Older"),
     ] {
         let mut host = launchpad_close_host(0);
         let exchange = close_from_row(&mut host, row);

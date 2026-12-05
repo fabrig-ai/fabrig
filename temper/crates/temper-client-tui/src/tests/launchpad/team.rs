@@ -149,59 +149,43 @@ fn the_team_rows_follow_the_reads_and_keep_you_last() {
                 "Prover           NOW LINE",
                 "Triager          NOW LINE",
                 "Writer           NOW LINE",
+                "Fourth           NOW LINE",
+                "Fifth            NOW LINE",
                 "You       core   Two questions wait on you.",
             ][..],
         ),
     ] {
         let root = root(Fixture { roles, areas, you });
-        let view = build(&root, &Tui::new(f::ADDRESS));
+        let view = build(&root, &on(Tab::Team));
         let mut rows = List::uncapped();
-        let mut heads = List::uncapped();
         for node in view.tree().nodes() {
-            let words = f::text(view.tree(), node);
-            if node.styles.as_slice() == [look::HEAD] {
-                heads.push(words.clone()).unwrap();
-            }
-            if node.role == Role::Item
-                && (words.starts_with(b"Prover")
-                    || words.starts_with(b"Triager")
-                    || words.starts_with(b"Writer")
-                    || words.starts_with(b"You"))
-            {
-                rows.push(words).unwrap();
+            if node.role == Role::Item {
+                rows.push(f::text(view.tree(), node)).unwrap();
             }
         }
         assert_eq!(usize::try_from(rows.len()).unwrap(), expected.len(), "{label}: {rows:?}");
         for (row, expected) in rows.iter().zip(expected) {
             assert_eq!(row.as_ref(), expected.as_bytes(), "{label}");
         }
-        assert_eq!(heads.as_slice().contains(&b"Team on Hello".as_slice().into()), !expected.is_empty(), "{label}");
-        if !expected.is_empty() {
-            let mut needs = None;
-            let mut team = None;
-            let mut start = None;
-            for (index, head) in heads.iter().enumerate() {
-                if head.as_ref() == b"Needs you" {
-                    needs = Some(index);
-                }
-                if head.as_ref() == b"Team on Hello" {
-                    team = Some(index);
-                }
-                if head.as_ref() == b"Start" {
-                    start = Some(index);
-                }
-            }
-            assert!(needs.unwrap() < team.unwrap() && team.unwrap() < start.unwrap(), "{heads:?}");
+        if label == "empty" {
+            f::find(view.tree(), Role::Paragraph, b"No role works in Hello yet.");
+        }
+        let count = u32::try_from(expected.len()).unwrap();
+        let part = launchpad::read(&root, &on(Tab::Team), &f::words(), NOW);
+        assert_eq!(part.team_count, count, "{label}");
+        if you && count != 0 {
+            assert_eq!(view.rows().len(), count - 1, "You is not selectable");
         }
     }
 }
 #[test]
 fn a_team_row_is_cut_at_a_word() {
     let root = root(Fixture { roles: Some(&[b"Prover", b"Triager"]), areas: true, you: true });
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Team);
     tui.step(Told::Size { columns: 40 });
     let mut part = launchpad::read(&root, &tui, &f::words(), NOW);
-    part.team.get_mut(0).unwrap().line = b"A long sentence that runs beyond the room".as_slice().into();
+    let launchpad::Entry::Team(row) = part.entries.get_mut(0).unwrap() else { panic!("a role") };
+    row.line = b"A long sentence that runs beyond the room".as_slice().into();
     let view = draw(part, 40, 2);
     let mut row = None;
     for node in view.tree().nodes() {

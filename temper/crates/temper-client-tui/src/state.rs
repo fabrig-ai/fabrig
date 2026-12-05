@@ -1,5 +1,5 @@
 //! The TUI's own state beside the client root (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md and temper/docs/design/client/sign-in.md, 1.1).
-use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, limits, theme::ThemeChoice};
+use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, Tab, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
@@ -81,7 +81,7 @@ pub struct Tui {
     log_shown: bool,
     calls_shown: bool,
     walk: Option<Walk>,
-    brief_shown: bool,
+    tabs: Tabs,
     not_opened: Option<Box<[u8]>>,
     theme_choice: ThemeChoice,
     terminal_scheme: Option<Scheme>,
@@ -89,6 +89,20 @@ pub struct Tui {
     talk_list: bool,
     proposals_aside: List<ObjectKey>,
 }
+/// The launchpad's seating, kept with its pick (client/tui/pages/launchpad.md, 7).
+#[derive(Debug)]
+struct Tabs {
+    project: Option<u32>,
+    open: Tab,
+    closed: bool,
+    first: usize,
+}
+impl Tabs {
+    const fn new(project: Option<u32>) -> Self {
+        Self { project, open: Tab::Chats, closed: false, first: 0 }
+    }
+}
+
 /// Which box owns unsent words (temper/docs/design/client/tui/pages/README.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum BoxKey {
@@ -208,7 +222,15 @@ pub enum Told {
         object: ObjectKey,
     },
     EndWalk,
-    Brief,
+    Tab {
+        tab: Tab,
+    },
+    ClosedChats {
+        shown: bool,
+    },
+    Window {
+        first: usize,
+    },
     /// The forges document's printed-link sign-in (client/tui/box.md, `/web`).
     Linked {
         linked: bool,
@@ -405,7 +427,7 @@ impl Tui {
             log_shown: false,
             calls_shown: false,
             walk: None,
-            brief_shown: false,
+            tabs: Tabs::new(None),
             not_opened: None,
             picked: None,
             kept_pick: None,
@@ -724,8 +746,16 @@ impl Tui {
         self.walk.as_ref()
     }
     #[must_use]
-    pub const fn brief_shown(&self) -> bool {
-        self.brief_shown
+    pub const fn tab(&self) -> Tab {
+        self.tabs.open
+    }
+    #[must_use]
+    pub const fn closed_chats_shown(&self) -> bool {
+        self.tabs.closed
+    }
+    #[must_use]
+    pub(crate) const fn window_first(&self) -> usize {
+        self.tabs.first
     }
     #[must_use]
     pub fn not_opened(&self) -> Option<&[u8]> {
@@ -752,12 +782,10 @@ impl Tui {
         self.proposals_aside.as_slice().contains(object)
     }
     fn clear_launchpad(&mut self) -> bool {
-        let changed =
-            self.walk.is_some() || self.brief_shown || self.not_opened.is_some() || self.theme_list || self.talk_list;
+        let changed = self.walk.is_some() || self.not_opened.is_some() || self.theme_list || self.talk_list;
         self.walk = None;
         self.theme_list = false;
         self.talk_list = false;
-        self.brief_shown = false;
         self.not_opened = None;
         changed
     }
@@ -1020,9 +1048,24 @@ impl Tui {
                 Some(_) | None => false,
             },
             Told::EndWalk => self.walk.take().is_some(),
-            Told::Brief => {
-                let changed = !self.brief_shown;
-                self.brief_shown = true;
+            Told::Tab { tab } => {
+                if self.tabs.open == tab {
+                    false
+                } else {
+                    self.tabs.open = tab;
+                    self.tabs.first = 0;
+                    self.set_pick(None, false);
+                    true
+                }
+            }
+            Told::ClosedChats { shown } => {
+                let changed = self.tabs.closed != shown;
+                self.tabs.closed = shown;
+                changed
+            }
+            Told::Window { first } => {
+                let changed = self.tabs.first != first;
+                self.tabs.first = first;
                 changed
             }
             Told::Linked { linked } => {
@@ -1146,10 +1189,17 @@ impl Tui {
                 }
                 self.set_pick(None, false)
             }
-            Told::LaunchpadShown { project } => match self.kept_pick.take() {
-                Some((held, row, in_list)) if project == Some(held) => self.set_pick(Some(row), in_list),
-                Some(_) | None => false,
-            },
+            Told::LaunchpadShown { project } => {
+                let changed = self.tabs.project != project;
+                if changed {
+                    self.tabs = Tabs::new(project);
+                }
+                let picked = match self.kept_pick.take() {
+                    Some((held, row, in_list)) if project == Some(held) => self.set_pick(Some(row), in_list),
+                    Some(_) | None => changed && self.set_pick(None, false),
+                };
+                changed || picked
+            }
             Told::Picked { row, in_list } => self.set_pick(row, in_list),
             Told::WantChat { task } => {
                 let changed = self.wanted_chat != task;

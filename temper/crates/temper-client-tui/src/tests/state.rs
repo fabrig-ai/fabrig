@@ -730,10 +730,14 @@ fn walk_rows() {
             &[walk.clone(), Told::Typed { value: Box::default() }],
             (Some((Some(other), false, false)), false, None, 1),
         ),
-        ("brief", &[Told::Brief], (None, true, None, 1)),
-        ("same brief", &[Told::Brief, Told::Brief], (None, true, None, 1)),
-        ("went clears brief", &[Told::Brief, Told::Went], (None, false, None, 2)),
-        ("send clears brief", &[Told::Brief, Told::Cleared], (None, false, None, 2)),
+        ("brief", &[Told::Tab { tab: crate::Tab::Brief }], (None, true, None, 1)),
+        (
+            "same brief",
+            &[Told::Tab { tab: crate::Tab::Brief }, Told::Tab { tab: crate::Tab::Brief }],
+            (None, true, None, 1),
+        ),
+        ("went keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Went], (None, true, None, 1)),
+        ("send keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Cleared], (None, true, None, 2)),
         ("opener", core::slice::from_ref(&note), (None, false, Some(b"http://example.test/tasks/9"), 1)),
         ("same opener", &[note.clone(), note.clone()], (None, false, Some(b"http://example.test/tasks/9"), 1)),
         ("no opener address", &[Told::NotOpened { address: None }], (None, false, None, 0)),
@@ -742,11 +746,19 @@ fn walk_rows() {
         ("send clears opener", &[note.clone(), Told::Cleared], (None, false, None, 2)),
         (
             "end keeps notes",
-            &[Told::Brief, note.clone(), walk.clone(), Told::EndWalk],
+            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::EndWalk],
             (None, true, Some(b"http://example.test/tasks/9"), 4),
         ),
-        ("went clears all", &[Told::Brief, note.clone(), walk.clone(), Told::Went], (None, false, None, 4)),
-        ("send clears all", &[Told::Brief, note.clone(), walk.clone(), Told::Cleared], (None, false, None, 4)),
+        (
+            "went clears the note and walk",
+            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::Went],
+            (None, true, None, 4),
+        ),
+        (
+            "send clears the note and walk",
+            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::Cleared],
+            (None, true, None, 4),
+        ),
     ];
     let mut failures = skein_lib::List::with_capacity(u32::try_from(rows.len()).unwrap());
     for (name, steps, want) in rows {
@@ -758,7 +770,7 @@ fn walk_rows() {
         if let Some(held) = tui.walk() {
             walk = Some((held.first(), held.shown(&object), held.shown(&other)));
         }
-        if (walk, tui.brief_shown(), tui.not_opened(), tui.revision()) != *want {
+        if (walk, tui.tab() == crate::Tab::Brief, tui.not_opened(), tui.revision()) != *want {
             failures.push(*name).unwrap();
         }
     }

@@ -581,18 +581,30 @@ impl Pages {
         }
     }
 
+    /// The launchpad's open chat, from the same live read as its row.
     #[must_use]
-    pub fn closable_chat<'a>(&self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+    #[expect(clippy::manual_find, reason = "the page reads a line without an iterator closure")]
+    pub fn live_chat<'a>(&'a self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+        let me = self.me(client)?;
+        for row in self.chats()?.live(client)? {
+            if row.chip.task == task
+                && row.ended_at.is_none()
+                && !chats::ended(&row.chip)
+                && super::contains(me, Some(row.project))
+            {
+                return Some(row);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn closable_chat<'a>(&'a self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
         if let Some(RowClose::Sent { .. }) = &self.row_close {
             return None;
         }
-        let row = self.left_off()?.chat(client, task)?;
-        let me = self.me(client)?;
-        if row.ended_at.is_some()
-            || chats::ended(&row.chip)
-            || row.chip.details.details.live_delegates != 0
-            || !super::contains(me, Some(row.project))
-        {
+        let row = self.live_chat(client, task)?;
+        if row.chip.details.details.live_delegates != 0 {
             return None;
         }
         Some(row)

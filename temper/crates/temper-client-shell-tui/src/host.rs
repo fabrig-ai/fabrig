@@ -909,7 +909,18 @@ impl Host {
                     self.notice(tui::Notice::Theme { choice, terminal: self.terminal });
                 }
             }
-            tui::Event::Picked { row } => self.tell(Told::Picked { row, in_list: row.is_some() }),
+            tui::Event::Picked { row } => {
+                self.focus.scroll = 0;
+                self.tell(Told::Picked { row, in_list: row.is_some() });
+            }
+            tui::Event::Tab { tab } => self.open_tab(tab, self.view.list_focused()),
+            tui::Event::ClosedChats { shown } => {
+                self.tell(Told::ClosedChats { shown });
+                if !shown && let Some(row) = self.view.hiding_closed_pick() {
+                    self.tell(Told::Picked { row, in_list: row.is_some() });
+                }
+                self.focus.scroll = 0;
+            }
             tui::Event::TypeCode => {
                 if tui::may_type_instead(self.state(), &self.root) {
                     self.unlisten(duties);
@@ -1028,6 +1039,19 @@ impl Host {
         self.act(Act::Go { address });
     }
 
+    fn open_tab(&mut self, tab: tui::Tab, pick_first: bool) {
+        if self.state().tab() == tab {
+            return;
+        }
+        self.tell(Told::Tab { tab });
+        self.focus.scroll = 0;
+        if pick_first {
+            self.build_view();
+            let row = self.view.first_row();
+            self.tell(Told::Picked { row, in_list: row.is_some() });
+        }
+    }
+
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
         if !matches!(command, tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
@@ -1040,7 +1064,7 @@ impl Host {
             tui::Own::Brief => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
-                self.tell(Told::Brief);
+                self.open_tab(tui::Tab::Brief, false);
             }
             tui::Own::Needs => self.walk(None),
             tui::Own::Talk => {
@@ -1137,6 +1161,7 @@ impl Host {
             self.went(Address::Home { project });
             self.clear_pick();
             if wanted.is_some() {
+                self.open_tab(tui::Tab::Chats, false);
                 self.tell(Told::WantChat { task: wanted });
             }
         } else {
@@ -1641,7 +1666,7 @@ impl Host {
     fn confirming_row(&self) -> Option<tui::Closing> {
         let pages = self.root.pages();
         let jig_client::contract::ObjectKey::Task(task) = pages.confirmation()?.object else { return None };
-        let line = pages.left_off()?.chat(self.root.client(), task)?;
+        let line = pages.live_chat(self.root.client(), task)?;
         let title = shared::chat_row_title(&line.chip);
         Some(tui::Closing {
             task,
@@ -2192,6 +2217,11 @@ impl Host {
                 assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
             }
             self.focus = focus;
+            if rows != 0
+                && let Some(first) = self.view.window_first()
+            {
+                self.tell(Told::Window { first });
+            }
         } else {
             self.frame.clear(self.size, Cell::BLANK);
         }
@@ -2252,6 +2282,7 @@ impl Host {
             Key::Down => tui::Arrow::Down,
             Key::Tab => tui::Arrow::Tab,
             Key::BackTab => tui::Arrow::BackTab,
+            Key::Char('c') => tui::Arrow::ClosedChats,
             Key::Enter | Key::Right => tui::Arrow::Open,
             Key::Char(_)
             | Key::Paste(_)
