@@ -7,7 +7,7 @@
 use alloc::boxed::Box;
 
 use skein_lib::bytes::copy_of;
-use skein_lib::{Env, Id, Map, Set};
+use skein_lib::{Env, Id, Set};
 
 use crate::api::{Answer, Change, Error, Kind, Permission, State, What};
 use crate::ci;
@@ -43,18 +43,8 @@ pub(crate) fn create(
     } else {
         Set::with_capacity(limits.labels)
     };
-    let item = Item {
-        title,
-        body,
-        author: user,
-        state: State::Open,
-        labels,
-        comments: Map::with_capacity(limits.comments),
-        dependencies: Set::with_capacity(limits.dependencies),
-        created: domain::clock(env).max(domain.floor),
-        updated: domain::clock(env).max(domain.floor),
-        pull: None,
-    };
+    let at = domain::clock(env).max(domain.floor);
+    let item = Item::issue(limits, title, body, user, labels, at);
     let number = repository.number(item);
     let item = repository.items.get(&number).expect("the item just opened");
     let observation = Observation::Opened {
