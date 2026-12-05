@@ -164,6 +164,7 @@ pub struct Domain {
     pub(crate) task_forge_admitting: Map<Token, crate::route::documents_read::Admission>,
     pub(crate) publishing: crate::route::publication::Flights,
     pub(crate) task_forge_reading: Map<Token, crate::route::documents_read::Reading>,
+    pub(crate) copy_ways_waiting: crate::route::ways::copy_ways::Waiting,
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
     pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
@@ -917,6 +918,7 @@ impl Domain {
             copy_reads: Map::with_capacity(limits.loads.loads),
             task_forge_admitting: Map::with_capacity(limits.loads.loads),
             task_forge_reading: Map::with_capacity(limits.fleet.calls),
+            copy_ways_waiting: crate::route::ways::copy_ways::Waiting::new(limits.loads.loads),
             publishing: crate::route::publication::Flights::new(limits.forge.applications),
             approval_signers: Map::with_capacity(limits.people.projects),
             ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
@@ -1108,6 +1110,7 @@ impl Domain {
             && self.revision_reads.is_empty()
             && self.task_forge_admitting.is_empty()
             && self.task_forge_reading.is_empty()
+            && self.copy_ways_waiting.is_empty()
             && self.history_reads.is_empty()
             && self.view_reads.is_empty()
             && self.store_answers.is_empty()

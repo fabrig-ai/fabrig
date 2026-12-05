@@ -157,12 +157,12 @@ fn an_offer_projects_the_catalogues_written_default() {
     ] {
         let catalog =
             Catalog::Own { ways: Box::new(read_ways_toml(keys).unwrap()), row: &home, source: Box::default() };
-        let (offered, default) = draw_catalogue(Some(&catalog), None, &inputs(), PREVIEW);
+        let (offered, default) = draw_catalogue(Some(&catalog), None, &inputs(), PREVIEW, None);
         let [first, second] = offered.as_ref() else { panic!("expected two offered ways") };
         assert_eq!((first.name.as_ref(), second.name.as_ref()), (CHANGE, GOAL));
         assert_eq!(default, Some(ways::WrittenDefault { key: want }));
     }
-    let (offered, default) = draw_catalogue(None, None, &inputs(), PREVIEW);
+    let (offered, default) = draw_catalogue(None, None, &inputs(), PREVIEW, None);
     assert!(offered.is_empty());
     assert_eq!(default, None);
 }

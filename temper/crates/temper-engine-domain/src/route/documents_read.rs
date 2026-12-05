@@ -1,5 +1,6 @@
 //! Task visibility and pinned forge reads of documents and copy changes
 //! (temper/docs/design/domain/documents/README.md, 8; temper/docs/design/domain/copies/changes.md, 6).
+use super::ways::copy_ways;
 use super::{Decision, Domain, Env, Limits, Work, emit, forge, people};
 use crate::{CopyChangesQuery, CopySince, Delivery, DocumentsRead, ForgeReadAnswer, TaskDetails};
 use alloc::boxed::Box;
@@ -20,12 +21,14 @@ use temper_engine_domain_views::{
 pub(crate) enum Query {
     Documents(DocumentsRead),
     CopyChanges(CopyChangesQuery),
+    CopyWays(copy_ways::Ask),
 }
 
 #[derive(Debug, Hash)]
 pub(crate) enum Reading {
     Documents(Documents),
     CopyChanges { reply: ReplyTo, repository: Repository, comparison: Box<Comparison> },
+    CopyWays(Box<copy_ways::Flight>),
 }
 
 struct Visible {
@@ -90,6 +93,7 @@ pub(super) fn admitted(
     match admission.query {
         Query::Documents(query) => documents(domain, env, decision, reply, visible, query),
         Query::CopyChanges(query) => copy_changes(domain, env, decision, reply, visible, query),
+        Query::CopyWays(ask) => copy_ways::read_visible(domain, env, decision, reply, ask, live),
     }
 }
 
@@ -195,10 +199,11 @@ fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, read
             }
             Step::Done(changes) => deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Ok(changes))),
         },
+        Reading::CopyWays(flight) => copy_ways::advance(domain, env, decision, *flight),
     }
 }
 
-fn issue(
+pub(super) fn issue(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -225,30 +230,40 @@ pub(super) fn answered(
     reading: Reading,
     answer: Result<Answer, Error>,
 ) {
-    let answer = match answer {
-        Ok(answer) => answer,
-        Err(error) => return failed(domain, env, decision, reading, error),
-    };
     match reading {
-        Reading::Documents(mut documents) => match documents.accept(&domain.forge, answer) {
-            Ok(None) => advance(domain, env, decision, Reading::Documents(documents)),
-            Ok(Some(response)) => deliver_response(decision, env, documents.reply(), response),
-            Err(error) => failed(domain, env, decision, Reading::Documents(documents), error),
-        },
-        Reading::CopyChanges { reply, repository, mut comparison } => match comparison.accept(answer) {
-            Ok(()) => advance(domain, env, decision, Reading::CopyChanges { reply, repository, comparison }),
-            Err(error) => copy_changes_failed(decision, env, reply, error),
-        },
+        Reading::CopyWays(flight) => copy_ways::answered(domain, env, decision, *flight, answer),
+        Reading::Documents(mut documents) => {
+            let response = match answer {
+                Ok(answer) => documents.accept(&domain.forge, answer),
+                Err(error) => Err(error),
+            };
+            match response {
+                Ok(None) => advance(domain, env, decision, Reading::Documents(documents)),
+                Ok(Some(response)) => deliver_response(decision, env, documents.reply(), response),
+                Err(error) => failed(domain, env, decision, Reading::Documents(documents), error),
+            }
+        }
+        Reading::CopyChanges { reply, repository, mut comparison } => {
+            let accepted = match answer {
+                Ok(answer) => comparison.accept(answer),
+                Err(error) => Err(error),
+            };
+            match accepted {
+                Ok(()) => advance(domain, env, decision, Reading::CopyChanges { reply, repository, comparison }),
+                Err(error) => copy_changes_failed(decision, env, reply, error),
+            }
+        }
     }
 }
 
-fn failed(domain: &Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading, error: Error) {
+fn failed(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading, error: Error) {
     match reading {
         Reading::Documents(reading) => {
             let response = reading.failed(&domain.forge, error);
             deliver_response(decision, env, reading.reply(), response);
         }
         Reading::CopyChanges { reply, .. } => copy_changes_failed(decision, env, reply, error),
+        Reading::CopyWays(flight) => copy_ways::read_failed(domain, env, decision, &flight, error),
     }
 }
 

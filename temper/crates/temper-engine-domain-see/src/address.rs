@@ -158,7 +158,7 @@ pub fn address(line: &[u8], project: u32) -> Address {
     }
 }
 
-fn natural(word: &[u8]) -> Option<u64> {
+pub(super) fn natural(word: &[u8]) -> Option<u64> {
     if word.is_empty() {
         return None;
     }
@@ -171,7 +171,7 @@ fn natural(word: &[u8]) -> Option<u64> {
     }
     if number == 0 { None } else { Some(number) }
 }
-fn small(word: &[u8]) -> Option<u32> {
+pub(super) fn small(word: &[u8]) -> Option<u32> {
     u32::try_from(natural(word)?).ok()
 }
 fn setting_number(kind: &[u8], word: &[u8]) -> Address {

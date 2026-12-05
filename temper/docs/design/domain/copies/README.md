@@ -17,7 +17,8 @@ document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
 landing are `offers.md`; following its work is `following.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
-and their diff, read for the pane, are `changes.md`. The forge child keeps
+and their diff, read for the pane, are `changes.md`; the ways its copy
+holds, judged as they would land and drawn as views, are `ways.md`. The forge child keeps
 a copy's records, as it keeps a change's. The chats today's pages start,
 from templates, hold no copy and run as before (`../agent/agents.md`).
 

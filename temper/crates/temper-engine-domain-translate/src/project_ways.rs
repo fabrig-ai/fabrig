@@ -333,7 +333,23 @@ fn offered(
     preview: Preview<'_>,
 ) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
     let catalog = offers::catalog(forge.home(project), forge.temper_revision(project)).ok();
-    draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs, preview)
+    draw_catalogue(catalog.as_ref(), forge.deployment_charters().reviewer.as_ref(), inputs, preview, None)
+}
+
+/// The named row of the reader's offer, without deriving the other ways' paths.
+pub fn offered_way(
+    facts: &ProjectFacts,
+    forge: &forge::Domain,
+    project: u32,
+    kind: jig_domain_core_vocabulary::people::Kind,
+    name: &[u8],
+) -> Result<Option<ways::WayRow>, ways::work::Refusal> {
+    let catalog = offers::catalog(forge.home(project), forge.temper_revision(project))?;
+    let inputs = inputs(facts, forge, project, kind, &[], None, None);
+    let preview = Preview { delivery_hook: delivery_hook(forge, project), facts: Some(facts) };
+    let (rows, _) =
+        draw_catalogue(Some(&catalog), forge.deployment_charters().reviewer.as_ref(), &inputs, preview, Some(name));
+    Ok(rows.into_iter().next())
 }
 
 fn draw_catalogue(
@@ -341,6 +357,7 @@ fn draw_catalogue(
     reviewer: Option<&FloorReviewer>,
     inputs: &ways::Inputs,
     preview: Preview<'_>,
+    wanted: Option<&[u8]>,
 ) -> (Box<[ways::WayRow]>, Option<ways::WrittenDefault>) {
     let Some(catalog) = catalog else { return (Box::default(), None) };
     let Ok(offered) = offers::read_offered(catalog) else { return (Box::default(), None) };
@@ -358,8 +375,14 @@ fn draw_catalogue(
             (ways.as_ref(), forge::project_charters(files.as_slice()))
         }
     };
-    let mut rows = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
+    let count = if wanted.is_some() { 1 } else { u32::try_from(offered.len()).expect("bounded catalogue") };
+    let mut rows = List::with_capacity(count);
     for way in &offered {
+        if let Some(name) = wanted
+            && name != way.name.as_ref()
+        {
+            continue;
+        }
         rows.push(way_row(way, defaults, reviewer, &charters, inputs, preview)).expect("one row per offered way");
     }
     let key = match catalog {

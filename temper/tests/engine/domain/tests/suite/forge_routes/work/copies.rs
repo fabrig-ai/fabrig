@@ -33,6 +33,8 @@ pub(crate) use multiple::seeded_multiple_exits;
 
 #[path = "copies/watch.rs"]
 mod watch;
+#[path = "copies/ways.rs"]
+mod way_views;
 
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
@@ -144,6 +146,11 @@ fn send_reply(world: &mut World, run: &engine::Assignment, words: &[u8], end: ta
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
     let commit = world.run_push_edit(run, branch, b"chat.txt", text, 1);
+    keep_saved(world, run, commit);
+    commit
+}
+
+fn keep_saved(world: &mut World, run: &engine::Assignment, commit: u64) {
     let tag = run.workspace.repositories[0].tag;
     let commit_id = translate::commit(commit);
     let saved = wire::Saved {
@@ -169,7 +176,6 @@ fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]
     assert!(matches!(copy(world, run.task).saved, Some(forge_top::CopySave {
         outcome: forge_top::CopyLanding::Landed { commit }, ..
     }) if commit == commit_id));
-    commit
 }
 
 fn deliver_saved(world: &mut World, run: &engine::Assignment, commit: u64) -> wire::Landing {

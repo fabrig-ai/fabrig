@@ -261,7 +261,7 @@ fn offered(deployment: &DeploymentCharters, name: &[u8]) -> bool {
 
 fn missing(tree: &Reading, directory: &[u8], path: &[u8]) -> bool {
     // A present but ill-shaped entry has its own fault, and a cut listing proves no absence.
-    if tree.entries.contains_key(path) {
+    if tree.has_entry(path) {
         return false;
     }
     match tree.entries.get(directory) {

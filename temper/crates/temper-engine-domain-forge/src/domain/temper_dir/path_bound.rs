@@ -13,21 +13,43 @@ use temper_protocol_temper_dir::{
 
 use crate::DotTemperRevision;
 
-pub(crate) fn judge(
+/// Judge a whole tree at an adopted repository as the landing check does.
+#[must_use]
+pub fn judge_tree(
     d: &Domain,
     provider: api::Repository,
     reading: &Reading,
     limits: &Limits,
     laid_on: Option<&Reading>,
 ) -> Verdict {
+    judge_tree_report(d, provider, reading, limits, laid_on, false).0
+}
+
+fn judge_tree_report(
+    d: &Domain,
+    provider: api::Repository,
+    reading: &Reading,
+    limits: &Limits,
+    laid_on: Option<&Reading>,
+    track_omitted: bool,
+) -> (Verdict, Set<Box<[u8]>>) {
     let faults = read_way_faults(d, provider, reading);
     let home = super::home(d, provider);
     let deployment = d.deployment_charters();
-    if let Some(file) = reading.ci_file() {
-        let ci_faults = ci_checks(file, provider, limits).err().unwrap_or_default();
-        reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults, laid_on)
+    let ci_faults = tree_ci_faults(reading, provider, limits);
+    if track_omitted {
+        reading.judge_with_omissions(home, deployment, faults.as_slice(), ci_faults, laid_on)
     } else {
-        reading.judge_with_way_faults(home, deployment, faults.as_slice(), laid_on)
+        let verdict = reading.judge_with_ci_faults(home, deployment, faults.as_slice(), ci_faults, laid_on);
+        (verdict, Set::with_capacity(0))
+    }
+}
+
+fn tree_ci_faults(reading: &Reading, provider: api::Repository, limits: &Limits) -> Box<[Fault]> {
+    if let Some(file) = reading.ci_file() {
+        ci_checks(file, provider, limits).err().unwrap_or_default()
+    } else {
+        reading.ci_format_faults()
     }
 }
 
@@ -55,6 +77,19 @@ impl Domain {
         let files = revision_files(revision);
         let faults = retained_way_faults(self, revision, files.as_slice(), deployment);
         judge_files(files.as_slice(), deployment, faults.as_slice())
+    }
+
+    /// Judge a copy's whole tree laid on its home's last good revision, tracking omitted faults.
+    #[must_use]
+    pub fn judge_temper_copy(
+        &self,
+        last: &DotTemperRevision,
+        reading: &Reading,
+        limits: &Limits,
+    ) -> (Verdict, Set<Box<[u8]>>) {
+        let files = revision_files(last);
+        let below = Reading::from_files(files.as_slice());
+        judge_tree_report(self, last.home, reading, limits, Some(&below), true)
     }
 
     /// Judge a batch against the last good tree, noting way faults past the report cap.
