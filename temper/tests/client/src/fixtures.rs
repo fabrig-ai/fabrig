@@ -2252,7 +2252,9 @@ pub(crate) fn work_recipe_limits(limits: &mut engine::Limits) {
 pub fn configure_copy_chat(config: &mut engine::Config, limits: &mut engine::Limits) {
     // The pair of copy refs and the repository's ordinary work ref.
     limits.tasks.holdings = limits.tasks.holdings.max(3);
-    add_gathering_shape(config);
+    if !config.core.defaults.templates.iter().any(|template| template.number == 8) {
+        add_gathering_shape(config);
+    }
     config.core.defaults.charters[0].name = Some(b"chat".as_slice().into());
 }
 
