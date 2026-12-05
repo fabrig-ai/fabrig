@@ -100,6 +100,7 @@ pub(super) fn root_with(rows: &[tasks::TaskRecord], extra: &[Record]) -> (Domain
 
 fn document(task: u64) -> forge::ChangesView {
     let landed = forge::ChangesLanded {
+        work: None,
         goal: None,
         chat: None,
         milestone: None,
@@ -244,17 +245,36 @@ fn cold_landed_rows_load_each_ended_ancestor_once_then_mark_the_project() {
     fill(&mut root, &env, &mut view);
 
     for row in facts(&view) {
-        assert_eq!((&row.goal, &row.chat, &row.milestone), (&None, &None, &None));
+        assert_eq!((&row.goal, &row.chat, &row.milestone, &row.work), (&None, &None, &None, &None));
     }
     fill(&mut root, &env, &mut view);
-    for row in lineage().into_iter().rev() {
+    let [mut milestone, mut piece, mut change] = lineage();
+    for row in [&mut milestone, &mut piece] {
+        row.work = row.number;
+        row.kept_recipes = Some(Box::new(tasks::WorkRecipes {
+            name: b"A retained way".as_slice().into(),
+            shown: Box::new([]),
+            source: Box::new([]),
+            revision: 1,
+        }));
+    }
+    change.work = piece.number;
+    for row in [change, piece, milestone] {
         let (load, task) = waiter(&mut root, &env);
         assert_eq!(task, row.number);
         answer(&mut root, &env, load, Some(row), false);
+        view = document(3);
         fill(&mut root, &env, &mut view);
     }
     fill(&mut root, &env, &mut view);
     named(&view);
+    let work = Some(forge::WorkLanding {
+        piece: forge::ChangeFrom { task: 2, title: b"Ship the store".as_slice().into() },
+        inside: Some(forge::ChangeFrom { task: 1, title: b"Store shape".as_slice().into() }),
+    });
+    for row in facts(&view) {
+        assert_eq!(row.work, work);
+    }
     assert!(root.archive_reads.is_empty());
 }
 

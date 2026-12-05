@@ -2611,6 +2611,7 @@ fn progress_goals() -> [c::TaskLine; 2] {
 fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
     let mut changes = f::home::empty_changes();
     changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
+        work: None,
         task: LANDED_PROGRESS_CHANGE,
         title: b"Fix fit".as_slice().into(),
         at: STATUS_NOW - STATUS_MINUTE,
@@ -2975,6 +2976,7 @@ fn latest_home() -> d::Domain {
     const ONE_START: u32 = 1;
     let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
     let save = w::ChangesLanded {
+        work: None,
         task: SAVE_FOLLOWUP,
         title: b"Persist settings".as_slice().into(),
         at: AT_1819,
@@ -4472,6 +4474,7 @@ fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
             changes
                 .landed_default
                 .push(w::ChangesLanded {
+                    work: None,
                     task,
                     title: b"Track the day".as_slice().into(),
                     at,

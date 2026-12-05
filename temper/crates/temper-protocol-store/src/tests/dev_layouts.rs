@@ -136,6 +136,7 @@ pub(super) fn landing_log() -> (d::Stored, d::Stored) {
             branch: b"main".as_slice().into(),
             at: Wall::from_nanos(123),
             changes: Box::new([d::LoggedChange {
+                work: None,
                 fixes: Box::new([7, 12]),
                 signed: Box::new([d::SignOff { person: 7, head: [8; 32], at: Wall::from_nanos(122) }]),
                 task: 51,

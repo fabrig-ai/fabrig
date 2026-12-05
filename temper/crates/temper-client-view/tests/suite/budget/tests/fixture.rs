@@ -353,6 +353,7 @@ impl Project {
             ];
             landed
                 .push(f::ChangesLanded {
+                    work: None,
                     task: 7000 + u64::from(n),
                     title: format!("Landed change {n}").into_bytes().into(),
                     at: RECENT,

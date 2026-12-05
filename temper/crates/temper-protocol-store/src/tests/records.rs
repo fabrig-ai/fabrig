@@ -3447,6 +3447,7 @@ fn landing_log(landings: u32, members: u32, branch_bytes: u32) -> forge::Stored 
                 at: Wall::from_nanos(123),
                 changes: vec![
                     forge::LoggedChange {
+                        work: None,
                         fixes: Box::new([]),
                         goal: None,
                         milestone: None,
@@ -3496,6 +3497,10 @@ fn recent_main_round_trips_at_its_store_bounds() {
     for task in 0..count {
         changes
             .push(forge::RecentLanding {
+                work: Some(forge::WorkLanding {
+                    piece: forge::ChangeFrom { task: 1, title: Box::new([b'p'; forge::LOGGED_TITLE_BYTES]) },
+                    inside: Some(forge::ChangeFrom { task: 2, title: Box::new([b'i'; forge::LOGGED_TITLE_BYTES]) }),
+                }),
                 at: Wall::from_nanos(u64::from(task)),
                 commit: [8; 32],
                 task: u64::from(task),
@@ -3515,7 +3520,7 @@ fn recent_main_round_trips_at_its_store_bounds() {
     let bytes = records::encode(&row);
     let row_price = usize::try_from(count).unwrap()
         * (size_of::<forge::RecentLanding>()
-            + forge::LOGGED_TITLE_BYTES
+            + 3 * forge::LOGGED_TITLE_BYTES
             + forge::SIGN_OFFS * size_of::<forge::SignOff>());
     assert_eq!(forge::stored_bytes(&row), Some(u64::try_from(row_price).unwrap() + u64::from(limits.name_bytes)));
     assert_eq!(records::decode(&bytes, &bounds), Ok(row));
@@ -3530,7 +3535,7 @@ fn recent_main_round_trips_at_its_store_bounds() {
 fn landing_logs_round_trip_and_refuse_each_configured_bound() {
     assert_eq!(v25::CEILINGS.logged_red_tests, forge::LOGGED_TESTS);
     let limits = fixtures::LIMITS;
-    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_166);
+    assert_eq!(records::encode(&landing_log(16, 2, 64)).len(), 11_198);
     let bounds = crate::bounds(&limits, limits.client.op_bytes).unwrap();
     for extra in [0, 1] {
         for row in [

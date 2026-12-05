@@ -249,6 +249,7 @@ pub(super) fn ready(logged: bool) -> Domain {
                         at: env().wall,
                         changes: Box::new([
                             LoggedChange {
+                                work: None,
                                 fixes: Box::new([]),
                                 goal: None,
                                 milestone: None,
@@ -261,6 +262,7 @@ pub(super) fn ready(logged: bool) -> Domain {
                                 signed: Box::new([]),
                             },
                             LoggedChange {
+                                work: None,
                                 fixes: Box::new([]),
                                 goal: None,
                                 milestone: None,

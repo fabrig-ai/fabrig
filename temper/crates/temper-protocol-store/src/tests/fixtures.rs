@@ -955,6 +955,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
     };
     top::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,

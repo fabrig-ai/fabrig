@@ -5169,6 +5169,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         ] {
             landed
                 .push(v::ChangesLanded {
+                    work: None,
                     goal: changes_origin(task).0,
                     chat: changes_origin(task).1,
                     milestone: None,
@@ -5184,6 +5185,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
     } else if name == "changes-landed-only" {
         landed
             .push(v::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: changes_origin(107).1,
                 milestone: None,

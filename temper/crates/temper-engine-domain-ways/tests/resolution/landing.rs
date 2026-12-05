@@ -102,6 +102,7 @@ fn change_context(config: &jig_domain_core::Config) -> jig_domain_tasks::RunCont
         recipes: None,
         work_root: None,
         work_charters: None,
+        work_lineage: Box::new([]),
         contract: Contract::Report { words: RESULT_BYTES },
         requester: tasks::Party::Person(1),
         authority,

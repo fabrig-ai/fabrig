@@ -3787,8 +3787,23 @@ pub fn changes_signed_to_record(value: &temper_engine_domain_forge::ChangesSigne
     }
 }
 
+#[must_use]
+pub fn work_landing_to_record(value: &temper_engine_domain_forge::WorkLanding) -> temper_client_protocol_wire::v1::WorkLanding {
+    let temper_engine_domain_forge::WorkLanding { piece: field_000000, inside: field_000001 } = value;
+    temper_client_protocol_wire::v1::WorkLanding {
+        piece: change_from_to_record(field_000000),
+        inside: match field_000001 {
+            Some(item) => {
+                let converted = change_from_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLanded) -> Result<temper_client_protocol_wire::v1::ChangesLanded, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesLanded { signed: field_000000, task: field_000001, title: field_000002, at: field_000003, commit: field_000004, default_branch: field_000005, goal: field_000006, chat: field_000007, milestone: field_000008 } = value;
+    let temper_engine_domain_forge::ChangesLanded { signed: field_000000, task: field_000001, title: field_000002, at: field_000003, commit: field_000004, default_branch: field_000005, goal: field_000006, chat: field_000007, milestone: field_000008, work: field_000009 } = value;
     Ok(temper_client_protocol_wire::v1::ChangesLanded {
         signed: {
             let source = field_000000;
@@ -3822,6 +3837,13 @@ pub fn changes_landed_to_record(value: &temper_engine_domain_forge::ChangesLande
         milestone: match field_000008 {
             Some(item) => {
                 let converted = change_from_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        work: match field_000009 {
+            Some(item) => {
+                let converted = work_landing_to_record(item);
                 Some(converted)
             }
             None => None,

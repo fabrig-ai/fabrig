@@ -652,6 +652,7 @@ impl Fixture {
             }]),
             more: 0,
             landed: list(&[w::ChangesLanded {
+                work: None,
                 goal: Some(origin(1)),
                 chat: None,
                 milestone: None,
@@ -1116,6 +1117,7 @@ fn a_goal_uses_the_newer_landing_whole_and_ties_use_the_lower_task() {
         (20, NOW + 1, b"Future title", 0x44, true),
     ] {
         rows.push(w::ChangesLanded {
+            work: None,
             task,
             at: time,
             commit: [first_byte; 32],

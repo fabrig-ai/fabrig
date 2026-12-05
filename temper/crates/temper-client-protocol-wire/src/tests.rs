@@ -1216,6 +1216,7 @@ fn changes_landed_default_has_an_independent_wire_bound() {
     let mut rows = List::with_capacity(count + 1);
     for task in 0..count {
         rows.push(v1::ChangesLanded {
+            work: None,
             signed: List::with_capacity(0),
             task: u64::from(task),
             title: b"Landed into main".as_slice().into(),
@@ -1332,6 +1333,7 @@ fn earlier_changes_layout_keeps_legacy_signoffs_and_defaults_the_history() {
     let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
     let mut panel = empty_changes_panel();
     panel.landed_default = List::from_boxed(Box::new([v1::ChangesLanded {
+        work: None,
         task: TASK,
         title: b"Landed into main".as_slice().into(),
         at: 10,
@@ -1346,6 +1348,32 @@ fn earlier_changes_layout_keeps_legacy_signoffs_and_defaults_the_history() {
     panel.landed_signoffs = Some(v1::ChangesSignOffHistory { rows: List::with_capacity(0), more: 0 });
     let converted = through_earlier_changes_layout(&panel, &old_source);
     panel.landed_signoffs = None;
+    assert_eq!(converted, panel);
+}
+
+#[test]
+fn an_earlier_changes_layout_defaults_the_landed_work() {
+    let before = crate::CLIENT_SCHEMA.replacen(" work: option WorkLanding = none", "", 1);
+    let mut panel = empty_changes_panel();
+    let mut row = v1::ChangesLanded {
+        work: Some(v1::WorkLanding {
+            piece: v1::ChangeFrom { task: 3, title: b"A piece".as_slice().into() },
+            inside: Some(v1::ChangeFrom { task: 2, title: b"Containing piece".as_slice().into() }),
+        }),
+        task: 4,
+        title: b"Pull title".as_slice().into(),
+        at: 10,
+        commit: [3; 32],
+        default_branch: true,
+        signed: List::with_capacity(0),
+        goal: None,
+        chat: None,
+        milestone: None,
+    };
+    panel.landed_default = List::from_boxed(Box::new([row.clone()]));
+    let converted = through_earlier_changes_layout(&panel, before.as_bytes());
+    row.work = None;
+    panel.landed_default = List::from_boxed(Box::new([row]));
     assert_eq!(converted, panel);
 }
 

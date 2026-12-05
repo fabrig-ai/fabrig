@@ -1401,6 +1401,7 @@ pub struct GoalBranchLanding {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    pub work: Option<crate::WorkLanding>,
     /// A release into the train awaits its first change decision.
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
@@ -1556,6 +1557,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
     pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
@@ -1666,6 +1668,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -1748,6 +1751,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                work,
                 opened_source,
                 handed_documents,
                 source,
@@ -1838,6 +1842,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            work,
             opened_source,
             handed_documents,
             source,
@@ -1923,6 +1928,7 @@ impl ChangeRow {
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -4566,6 +4572,7 @@ pub struct RecentMain {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RecentLanding {
+    pub work: Option<crate::WorkLanding>,
     pub at: skein_lib::Wall,
     pub commit: skein_forge::api::Commit,
     pub task: u64,
@@ -4606,6 +4613,7 @@ pub enum LoggedVerdict {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
+    pub work: Option<crate::WorkLanding>,
     /// Sorted distinct finding numbers named by the pull request's body, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,

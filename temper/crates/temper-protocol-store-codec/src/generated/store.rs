@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xef, 0xcd, 0x4d, 0x90, 0x3c, 0x2f, 0xaf, 0x61, 0xc8, 0xab, 0xbb, 0x3d, 0x13, 0x5d, 0x77, 0x03, 0xea, 0x00, 0x7f,
-    0x5b, 0xe0, 0xbb, 0xfc, 0xe1, 0x74, 0x29, 0xd6, 0xf4, 0x54, 0xab, 0xe2, 0xea,
+    0xfe, 0x27, 0x60, 0xbf, 0xca, 0xf0, 0x14, 0x76, 0x90, 0x5f, 0x07, 0xbf, 0x10, 0xb5, 0x64, 0x55, 0xc0, 0x9c, 0x8e,
+    0x59, 0x7a, 0x6d, 0xb7, 0x71, 0xa6, 0x2f, 0x84, 0xe2, 0x2f, 0x4b, 0x85, 0xb6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -327,6 +327,7 @@ pub struct Limits {
     pub follow_check_workflow: u32,
     pub follow_check_artifact: u32,
     pub follow_way_some: u32,
+    pub change_from_title: u32,
     pub logged_change_fixes: u32,
     pub logged_change_goal_title_some: u32,
     pub logged_change_draft_some: u32,
@@ -824,6 +825,7 @@ pub const CEILINGS: Limits = Limits {
     follow_check_workflow: 256,
     follow_check_artifact: 256,
     follow_way_some: 32,
+    change_from_title: 256,
     logged_change_fixes: 8,
     logged_change_goal_title_some: 256,
     logged_change_draft_some: 256,
@@ -1321,6 +1323,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "follow_check_workflow",
     "follow_check_artifact",
     "follow_way_some",
+    "change_from_title",
     "logged_change_fixes",
     "logged_change_goal_title_some",
     "logged_change_draft_some",
@@ -1822,6 +1825,7 @@ impl Limits {
             self.follow_check_workflow,
             self.follow_check_artifact,
             self.follow_way_some,
+            self.change_from_title,
             self.logged_change_fixes,
             self.logged_change_goal_title_some,
             self.logged_change_draft_some,
@@ -2324,6 +2328,7 @@ impl Limits {
             follow_check_workflow: self.follow_check_workflow.min(most),
             follow_check_artifact: self.follow_check_artifact.min(most),
             follow_way_some: self.follow_way_some.min(most),
+            change_from_title: self.change_from_title.min(most),
             logged_change_fixes: self.logged_change_fixes.min(most),
             logged_change_goal_title_some: self.logged_change_goal_title_some.min(most),
             logged_change_draft_some: self.logged_change_draft_some.min(most),
@@ -2834,6 +2839,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FOLLOW_CHECK_WORKFLOW,
     paths::FOLLOW_CHECK_ARTIFACT,
     paths::FOLLOW_WAY,
+    paths::CHANGE_FROM_TITLE,
     paths::LOGGED_CHANGE_FIXES,
     paths::LOGGED_CHANGE_GOAL_TITLE,
     paths::LOGGED_CHANGE_DRAFT,
@@ -4727,6 +4733,12 @@ pub mod paths {
     pub const DISMISSED_PARTY: Path = Path::new("Dismissed.party");
     pub const DISMISSED_WHAT: Path = Path::new("Dismissed.what");
     pub const DISMISSED_TAIL: Path = Path::new("Dismissed (tail)");
+    pub const CHANGE_FROM_TASK: Path = Path::new("ChangeFrom.task");
+    pub const CHANGE_FROM_TITLE: Path = Path::new("ChangeFrom.title");
+    pub const CHANGE_FROM_TAIL: Path = Path::new("ChangeFrom (tail)");
+    pub const WORK_LANDING_PIECE: Path = Path::new("WorkLanding.piece");
+    pub const WORK_LANDING_INSIDE: Path = Path::new("WorkLanding.inside");
+    pub const WORK_LANDING_TAIL: Path = Path::new("WorkLanding (tail)");
     pub const LOGGED_CHANGE_FIXES: Path = Path::new("LoggedChange.fixes");
     pub const LOGGED_CHANGE_PERSON: Path = Path::new("LoggedChange.person");
     pub const LOGGED_CHANGE_GOAL_TITLE: Path = Path::new("LoggedChange.goal_title");
@@ -4737,6 +4749,7 @@ pub mod paths {
     pub const LOGGED_CHANGE_TITLE: Path = Path::new("LoggedChange.title");
     pub const LOGGED_CHANGE_GOAL: Path = Path::new("LoggedChange.goal");
     pub const LOGGED_CHANGE_MILESTONE: Path = Path::new("LoggedChange.milestone");
+    pub const LOGGED_CHANGE_WORK: Path = Path::new("LoggedChange.work");
     pub const LOGGED_CHANGE_TAIL: Path = Path::new("LoggedChange (tail)");
     pub const LOGGED_CLEARED_RUN: Path = Path::new("LoggedCleared.run");
     pub const LOGGED_CLEARED_TAIL: Path = Path::new("LoggedCleared (tail)");
@@ -4782,6 +4795,7 @@ pub mod paths {
     pub const RECENT_LANDING_TASK: Path = Path::new("RecentLanding.task");
     pub const RECENT_LANDING_TITLE: Path = Path::new("RecentLanding.title");
     pub const RECENT_LANDING_SIGNED: Path = Path::new("RecentLanding.signed");
+    pub const RECENT_LANDING_WORK: Path = Path::new("RecentLanding.work");
     pub const RECENT_LANDING_TAIL: Path = Path::new("RecentLanding (tail)");
     pub const RECENT_MAIN_BRANCH: Path = Path::new("RecentMain.branch");
     pub const RECENT_MAIN_CHANGES: Path = Path::new("RecentMain.changes");
@@ -5226,6 +5240,7 @@ pub mod paths {
     pub const CHANGE_COLD_CATCH_UP: Path = Path::new("ChangeCold.catch_up");
     pub const CHANGE_COLD_CLOSE: Path = Path::new("ChangeCold.close");
     pub const CHANGE_COLD_HANDED_DOCUMENTS: Path = Path::new("ChangeCold.handed_documents");
+    pub const CHANGE_COLD_WORK: Path = Path::new("ChangeCold.work");
     pub const CHANGE_COLD_TAIL: Path = Path::new("ChangeCold (tail)");
     pub const REGATE_RECEIPT: Path = Path::new("Regate.receipt");
     pub const REGATE_RUN: Path = Path::new("Regate.run");
@@ -35953,6 +35968,115 @@ impl Record for Dismissed {
     }
 }
 
+// Type: ChangeFrom.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ChangeFrom {
+    pub task: u64,
+    pub title: Box<[u8]>,
+}
+
+// Record: ChangeFrom.
+impl ChangeFrom {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_from_title) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for ChangeFrom {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHANGE_FROM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeFrom")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ChangeFrom")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::CHANGE_FROM_TASK)?;
+        field::write(field::Bytes { limit: limits.change_from_title.min(CEILINGS.change_from_title) }, &self.title, limits, out, paths::CHANGE_FROM_TITLE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::CHANGE_FROM_TASK)?,
+            title: field::read(field::Bytes { limit: limits.change_from_title.min(CEILINGS.change_from_title) }, limits, reader, paths::CHANGE_FROM_TITLE)?,
+        })
+    }
+}
+
+// Type: WorkLanding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WorkLanding {
+    pub piece: ChangeFrom,
+    pub inside: Option<ChangeFrom>,
+}
+
+// Record: WorkLanding.
+impl WorkLanding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Named("ChangeFrom"),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for WorkLanding {
+    type Limits = Limits;
+    const TAIL: Path = paths::WORK_LANDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLanding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WorkLanding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.piece, limits, out, paths::WORK_LANDING_PIECE)?;
+        field::write(field::Optional { item: field::Nested }, &self.inside, limits, out, paths::WORK_LANDING_INSIDE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            piece: field::read(field::Nested, limits, reader, paths::WORK_LANDING_PIECE)?,
+            inside: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_LANDING_INSIDE)?,
+        })
+    }
+}
+
 // Type: LoggedChange.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LoggedChange {
@@ -35966,6 +36090,7 @@ pub struct LoggedChange {
     pub title: Box<[u8]>,
     pub goal: Option<u64>,
     pub milestone: Option<u64>,
+    pub work: Option<WorkLanding>,
 }
 
 // Record: LoggedChange.
@@ -35989,11 +36114,13 @@ impl LoggedChange {
         skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 16 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 10, 12, 13, 15, 17] },
+        skein_codec::bounds::Node::Named("WorkLanding"),
+        skein_codec::bounds::Node::Option { item: 18 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 10, 12, 13, 15, 17, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 66;
+    pub const ENCODED_AT_ZERO: u64 = 92;
 }
 
 impl Record for LoggedChange {
@@ -36028,6 +36155,7 @@ impl Record for LoggedChange {
         field::write(field::Bytes { limit: limits.logged_change_title.min(CEILINGS.logged_change_title) }, &self.title, limits, out, paths::LOGGED_CHANGE_TITLE)?;
         field::write(field::Optional { item: field::U64 }, &self.goal, limits, out, paths::LOGGED_CHANGE_GOAL)?;
         field::write(field::Optional { item: field::U64 }, &self.milestone, limits, out, paths::LOGGED_CHANGE_MILESTONE)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LOGGED_CHANGE_WORK)?;
         Ok(())
     }
 
@@ -36043,6 +36171,7 @@ impl Record for LoggedChange {
             title: field::read(field::Bytes { limit: limits.logged_change_title.min(CEILINGS.logged_change_title) }, limits, reader, paths::LOGGED_CHANGE_TITLE)?,
             goal: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LOGGED_CHANGE_GOAL)?,
             milestone: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LOGGED_CHANGE_MILESTONE)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_CHANGE_WORK)?,
         })
     }
 }
@@ -36386,7 +36515,7 @@ impl Record for LoggedLanding {
         field::write(field::Fixed::<32>, &self.commit, limits, out, paths::LOGGED_LANDING_COMMIT)?;
         field::write(field::Bytes { limit: limits.logged_landing_branch.min(CEILINGS.logged_landing_branch) }, &self.branch, limits, out, paths::LOGGED_LANDING_BRANCH)?;
         field::write(field::U64, &self.at, limits, out, paths::LOGGED_LANDING_AT)?;
-        field::write(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 26, item: field::Nested }, &self.changes, limits, out, paths::LOGGED_LANDING_CHANGES)?;
+        field::write(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 27, item: field::Nested }, &self.changes, limits, out, paths::LOGGED_LANDING_CHANGES)?;
         field::write(field::Sequence { limit: limits.logged_landing_tiers.min(CEILINGS.logged_landing_tiers), minimum: 5, item: field::Nested }, &self.tiers, limits, out, paths::LOGGED_LANDING_TIERS)?;
         field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::LOGGED_LANDING_CHECKS)?;
         Ok(())
@@ -36397,7 +36526,7 @@ impl Record for LoggedLanding {
             commit: field::read(field::Fixed::<32>, limits, reader, paths::LOGGED_LANDING_COMMIT)?,
             branch: field::read(field::Bytes { limit: limits.logged_landing_branch.min(CEILINGS.logged_landing_branch) }, limits, reader, paths::LOGGED_LANDING_BRANCH)?,
             at: field::read(field::U64, limits, reader, paths::LOGGED_LANDING_AT)?,
-            changes: field::read(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 26, item: field::Nested }, limits, reader, paths::LOGGED_LANDING_CHANGES)?,
+            changes: field::read(field::Sequence { limit: limits.logged_landing_changes.min(CEILINGS.logged_landing_changes), minimum: 27, item: field::Nested }, limits, reader, paths::LOGGED_LANDING_CHANGES)?,
             tiers: field::read(field::Sequence { limit: limits.logged_landing_tiers.min(CEILINGS.logged_landing_tiers), minimum: 5, item: field::Nested }, limits, reader, paths::LOGGED_LANDING_TIERS)?,
             checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LOGGED_LANDING_CHECKS)?,
         })
@@ -36669,6 +36798,7 @@ pub struct RecentLanding {
     pub task: u64,
     pub title: Box<[u8]>,
     pub signed: List<SignOff>,
+    pub work: Option<WorkLanding>,
 }
 
 // Record: RecentLanding.
@@ -36680,11 +36810,13 @@ impl RecentLanding {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, recent_landing_title) },
         skein_codec::bounds::Node::Named("SignOff"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recent_landing_signed), item: 4, size: size_of::<SignOff>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5] },
+        skein_codec::bounds::Node::Named("WorkLanding"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 56;
+    pub const ENCODED_AT_ZERO: u64 = 82;
 }
 
 impl Record for RecentLanding {
@@ -36714,6 +36846,7 @@ impl Record for RecentLanding {
         field::write(field::U64, &self.task, limits, out, paths::RECENT_LANDING_TASK)?;
         field::write(field::Bytes { limit: limits.recent_landing_title.min(CEILINGS.recent_landing_title) }, &self.title, limits, out, paths::RECENT_LANDING_TITLE)?;
         field::write(field::Sequence { limit: limits.recent_landing_signed.min(CEILINGS.recent_landing_signed), minimum: 48, item: field::Nested }, &self.signed, limits, out, paths::RECENT_LANDING_SIGNED)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::RECENT_LANDING_WORK)?;
         Ok(())
     }
 
@@ -36724,6 +36857,7 @@ impl Record for RecentLanding {
             task: field::read(field::U64, limits, reader, paths::RECENT_LANDING_TASK)?,
             title: field::read(field::Bytes { limit: limits.recent_landing_title.min(CEILINGS.recent_landing_title) }, limits, reader, paths::RECENT_LANDING_TITLE)?,
             signed: field::read(field::Sequence { limit: limits.recent_landing_signed.min(CEILINGS.recent_landing_signed), minimum: 48, item: field::Nested }, limits, reader, paths::RECENT_LANDING_SIGNED)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RECENT_LANDING_WORK)?,
         })
     }
 }
@@ -36771,14 +36905,14 @@ impl Record for RecentMain {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Bytes { limit: limits.recent_main_branch.min(CEILINGS.recent_main_branch) }, &self.branch, limits, out, paths::RECENT_MAIN_BRANCH)?;
-        field::write(field::Sequence { limit: limits.recent_main_changes.min(CEILINGS.recent_main_changes), minimum: 56, item: field::Nested }, &self.changes, limits, out, paths::RECENT_MAIN_CHANGES)?;
+        field::write(field::Sequence { limit: limits.recent_main_changes.min(CEILINGS.recent_main_changes), minimum: 57, item: field::Nested }, &self.changes, limits, out, paths::RECENT_MAIN_CHANGES)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             branch: field::read(field::Bytes { limit: limits.recent_main_branch.min(CEILINGS.recent_main_branch) }, limits, reader, paths::RECENT_MAIN_BRANCH)?,
-            changes: field::read(field::Sequence { limit: limits.recent_main_changes.min(CEILINGS.recent_main_changes), minimum: 56, item: field::Nested }, limits, reader, paths::RECENT_MAIN_CHANGES)?,
+            changes: field::read(field::Sequence { limit: limits.recent_main_changes.min(CEILINGS.recent_main_changes), minimum: 57, item: field::Nested }, limits, reader, paths::RECENT_MAIN_CHANGES)?,
         })
     }
 }
@@ -43846,6 +43980,7 @@ pub struct ChangeCold {
     pub catch_up: Option<[u8; 32]>,
     pub close: Option<Box<[u8]>>,
     pub handed_documents: Option<HandedDocuments>,
+    pub work: Option<WorkLanding>,
 }
 
 // Record: ChangeCold.
@@ -43891,11 +44026,13 @@ impl ChangeCold {
         skein_codec::bounds::Node::Option { item: 36 },
         skein_codec::bounds::Node::Named("HandedDocuments"),
         skein_codec::bounds::Node::Option { item: 38 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39] },
+        skein_codec::bounds::Node::Named("WorkLanding"),
+        skein_codec::bounds::Node::Option { item: 40 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 28, 29, 31, 33, 35, 37, 39, 41] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 360;
+    pub const ENCODED_AT_ZERO: u64 = 386;
 }
 
 impl Record for ChangeCold {
@@ -43945,6 +44082,7 @@ impl Record for ChangeCold {
         field::write(field::Optional { item: field::Fixed::<32> }, &self.catch_up, limits, out, paths::CHANGE_COLD_CATCH_UP)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, &self.close, limits, out, paths::CHANGE_COLD_CLOSE)?;
         field::write(field::Optional { item: field::Nested }, &self.handed_documents, limits, out, paths::CHANGE_COLD_HANDED_DOCUMENTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::CHANGE_COLD_WORK)?;
         Ok(())
     }
 
@@ -43975,6 +44113,7 @@ impl Record for ChangeCold {
             catch_up: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::CHANGE_COLD_CATCH_UP)?,
             close: field::read(field::Optional { item: field::Bytes { limit: limits.change_cold_close_some.min(CEILINGS.change_cold_close_some) } }, limits, reader, paths::CHANGE_COLD_CLOSE)?,
             handed_documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_HANDED_DOCUMENTS)?,
+            work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_COLD_WORK)?,
         })
     }
 }
@@ -51837,6 +51976,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeEnding", nodes: ChangeEnding::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeFailure", nodes: ChangeFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeFollows", nodes: ChangeFollows::SHAPE },
+    skein_codec::bounds::Declaration { name: "ChangeFrom", nodes: ChangeFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeHead", nodes: ChangeHead::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeHistory", nodes: ChangeHistory::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeHold", nodes: ChangeHold::SHAPE },
@@ -52488,6 +52628,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Welcome", nodes: Welcome::SHAPE },
     skein_codec::bounds::Declaration { name: "What", nodes: What::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkAnswer", nodes: WorkAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "WorkLanding", nodes: WorkLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkMoved", nodes: WorkMoved::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkOutcome", nodes: WorkOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkRefused", nodes: WorkRefused::SHAPE },
@@ -52824,6 +52965,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.follow_check_workflow,
     CEILINGS.follow_check_artifact,
     CEILINGS.follow_way_some,
+    CEILINGS.change_from_title,
     CEILINGS.logged_change_fixes,
     CEILINGS.logged_change_goal_title_some,
     CEILINGS.logged_change_draft_some,

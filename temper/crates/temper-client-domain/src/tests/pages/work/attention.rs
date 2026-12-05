@@ -482,6 +482,7 @@ fn attending_changes_of_listed_goals_and_chats_add_no_card() {
     let (mut fixture, mut panel) = settled();
     let goal_change = panel.landed.get(0).unwrap().clone();
     let chat_change = w::ChangesLanded {
+        work: None,
         task: CHAT_CHANGE,
         goal: None,
         chat: Some(w::ChangeFrom { task: CHAT, title: b"Chat".as_slice().into() }),

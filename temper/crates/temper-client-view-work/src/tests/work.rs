@@ -349,6 +349,7 @@ impl Fixture {
         }
         let landed = if full {
             list(&[w::ChangesLanded {
+                work: None,
                 goal: Some(origin(GOAL, goal_title)),
                 chat: None,
                 milestone: None,
@@ -513,6 +514,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
     let mut page = Fixture::new();
     page.populate(false);
     let branch = w::ChangesLanded {
+        work: None,
         goal: Some(origin(GOAL, b"The whole goal")),
         chat: None,
         milestone: None,
@@ -524,6 +526,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
         default_branch: false,
     };
     let landing = w::ChangesLanded {
+        work: None,
         goal: Some(origin(GOAL, b"The whole goal")),
         chat: None,
         milestone: None,
@@ -591,6 +594,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
     {
         defaults
             .push(w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: if task == 30 { Some(origin(CHAT, b"chat")) } else { None },
                 milestone: None,
@@ -1341,6 +1345,7 @@ fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change()
         totals.ended = Some(completed);
         totals.last_landing = Some(w::MilestoneLanding { at: RECENT, goal: 3, change: last_change });
         let landing = w::ChangesLanded {
+            work: None,
             goal: Some(origin(3, b"C4 running")),
             chat: None,
             milestone: Some(origin(M, b"Store shape")),
@@ -1855,6 +1860,7 @@ fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
 
 fn day_landing(task: u64, at: u64) -> w::ChangesLanded {
     w::ChangesLanded {
+        work: None,
         task,
         at,
         title: day_title(task),

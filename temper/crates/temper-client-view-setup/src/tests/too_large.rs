@@ -377,6 +377,7 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
     healed(&s, "billing paths");
     let mut changes = kit::home::empty_changes();
     changes.landed_default = List::from_boxed(Box::new([w::ChangesLanded {
+        work: None,
         signed: List::from_boxed(Box::new([w::ChangesSigned { name: None, party: SAM, head: [3; 32], at: 0 }])),
         task: 3,
         at: 0,

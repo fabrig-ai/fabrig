@@ -49,10 +49,11 @@ CallPayload: ceilings encoded=1073746015 decoded=1073758384; at_most(3) encoded=
 CallRead: ceilings encoded=1073746014 decoded=1073758384; at_most(3) encoded=153 decoded=233
 Change: ceilings encoded=159590 decoded=167488; at_most(3) encoded=1070 decoded=669
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
-ChangeCold: ceilings encoded=3301988 decoded=3329016; at_most(3) encoded=1131 decoded=1902
+ChangeCold: ceilings encoded=3302526 decoded=3329528; at_most(3) encoded=1163 decoded=1908
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96
+ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 ChangeHead: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 ChangeHistory: ceilings encoded=86 decoded=0; at_most(3) encoded=86 decoded=0
 ChangeHold: ceilings encoded=43 decoded=0; at_most(3) encoded=43 decoded=0
@@ -379,7 +380,7 @@ LandingHanded: ceilings encoded=32963 decoded=32960; at_most(3) encoded=168 deco
 LandingLastPrepare: ceilings encoded=209 decoded=128; at_most(3) encoded=87 decoded=6
 LandingLeave: ceilings encoded=75 decoded=0; at_most(3) encoded=75 decoded=0
 LandingLeftChange: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-LandingLog: ceilings encoded=561372435 decoded=569997312; at_most(3) encoded=3466 decoded=5574
+LandingLog: ceilings encoded=570462483 decoded=579459072; at_most(3) encoded=3850 decoded=6222
 LandingMember: ceilings encoded=39719 decoded=39808; at_most(3) encoded=407 decoded=192
 LandingOperation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingOwnHold: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
@@ -426,9 +427,9 @@ LiveResource: ceilings encoded=4107 decoded=4096; at_most(3) encoded=15 decoded=
 LiveWhat: ceilings encoded=4101 decoded=4096; at_most(3) encoded=9 decoded=3
 LlmChoice: ceilings encoded=2609 decoded=3616; at_most(3) encoded=53 decoded=84
 Located: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-LoggedChange: ceilings encoded=1250 decoded=1184; at_most(3) encoded=231 decoded=165
+LoggedChange: ceilings encoded=1788 decoded=1696; at_most(3) encoded=263 decoded=171
 LoggedCleared: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-LoggedLanding: ceilings encoded=2191453 decoded=2224896; at_most(3) encoded=945 decoded=1446
+LoggedLanding: ceilings encoded=2225885 decoded=2260736; at_most(3) encoded=1041 decoded=1608
 LoggedMany: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 LoggedRed: ceilings encoded=65815 decoded=66560; at_most(3) encoded=44 decoded=57
 LoggedTier: ceilings encoded=65852 decoded=66592; at_most(3) encoded=52 decoded=60
@@ -548,8 +549,8 @@ ReceiptRow: ceilings encoded=5267018 decoded=5298848; at_most(3) encoded=287 dec
 ReceiptRun: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
 ReceiptTest: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 ReceiptTests: ceilings encoded=4199566 decoded=4219008; at_most(3) encoded=44 decoded=87
-RecentLanding: ceilings encoded=696 decoded=640; at_most(3) encoded=203 decoded=147
-RecentMain: ceilings encoded=360456 decoded=380928; at_most(3) encoded=620 decoded=732
+RecentLanding: ceilings encoded=1234 decoded=1152; at_most(3) encoded=235 decoded=153
+RecentMain: ceilings encoded=635912 decoded=667648; at_most(3) encoded=716 decoded=894
 RecipeChanged: ceilings encoded=57 decoded=32; at_most(3) encoded=28 decoded=3
 RecordedMerge: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Recorder: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -704,6 +705,7 @@ WaysWriting: ceilings encoded=2188 decoded=2048; at_most(3) encoded=146 decoded=
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 What: ceilings encoded=65541 decoded=65536; at_most(3) encoded=9 decoded=3
 WorkAnswer: ceilings encoded=14145 decoded=14160; at_most(3) encoded=48 decoded=63
+WorkLanding: ceilings encoded=537 decoded=512; at_most(3) encoded=31 decoded=6
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkOutcome: ceilings encoded=14145 decoded=14160; at_most(3) encoded=48 decoded=63
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3

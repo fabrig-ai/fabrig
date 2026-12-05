@@ -23,7 +23,7 @@ pub(super) fn make(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> 
 
 /// The work root need not be the root of its requester tree.
 const fn is_piece(row: &TaskLine) -> bool {
-    row.chip.number == row.work && row.recipes.is_some() && !row.flags.conversation
+    crate::task_lineage::is_piece(row.chip.number, row.work, row.recipes.is_some(), row.flags.conversation)
 }
 
 #[cfg(test)]

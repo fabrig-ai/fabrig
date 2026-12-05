@@ -319,6 +319,7 @@ pub fn start(
         }
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
+                work: forge::WorkLanding::from_context(context),
                 settling: false,
                 behind_wait: None,
                 room: None,

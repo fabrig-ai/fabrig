@@ -546,6 +546,7 @@ fn logged(task: u64, commit: u8, at: u64, branch: &[u8]) -> LoggedLanding {
         branch: Box::from(branch),
         at: Wall::from_nanos(at),
         changes: Box::new([LoggedChange {
+            work: None,
             fixes: Box::new([]),
             goal: None,
             milestone: None,
@@ -807,6 +808,7 @@ fn changes_owned_bytes_charges_every_field() {
     let view = ChangesView {
         catching_up: None,
         landed_default: Box::new([ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -842,6 +844,7 @@ fn changes_owned_bytes_charges_every_field() {
             }]),
         }]),
         landed: Box::new([ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -933,6 +936,7 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
         got.landed.as_ref(),
         &[
             ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -944,6 +948,7 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
                 default_branch: false
             },
             ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -961,6 +966,7 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
         got.landed_default.as_ref(),
         &[
             ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -972,6 +978,7 @@ fn changes_history_keeps_default_landings_apart_with_their_commit_and_branch_kin
                 default_branch: true
             },
             ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -1086,6 +1093,7 @@ fn recent_main_combines_captures_and_eligible_legacy_rows_across_repositories() 
         recent_main: Some(RecentMain {
             branch: b"main".as_slice().into(),
             changes: Box::new([RecentLanding {
+                work: None,
                 at: Wall::from_nanos(14),
                 commit: [3; 32],
                 task: 3,

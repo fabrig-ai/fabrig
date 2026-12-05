@@ -1139,6 +1139,7 @@ fn restore_recent_changes(story: &mut Story, independent: u8) {
     story.env.wall = Wall::from_nanos(story.env.now.as_nanos());
     let at = story.env.wall.as_nanos() - 60_000_000_000;
     changes.extend((1..=independent).map(|n| forge::RecentLanding {
+        work: None,
         task: 10_000 + u64::from(n),
         at: Wall::from_nanos(at + u64::from(n)),
         commit: [n; 32],

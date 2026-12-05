@@ -1129,6 +1129,7 @@ impl CommittedChat {
                 home: true,
             }]));
             let landed = skein_lib::List::from_boxed(Box::new([w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: Some(chat),
                 milestone: None,

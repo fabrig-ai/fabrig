@@ -69,6 +69,7 @@ pub(crate) fn landed(
     }
     let change = d.changes.get(&task).expect("landed change");
     let logged = LoggedChange {
+        work: change.work.clone(),
         task,
         fixes: fixes(&change.body),
         pull: change.pull,
@@ -178,6 +179,7 @@ fn capture_main(row: &mut LandingLog, branch: &[u8], now: Wall, commit: Commit, 
         }
     }
     let mut observed = Some(RecentLanding {
+        work: logged.work.clone(),
         task: logged.task,
         title: logged.title.clone(),
         at: now,

@@ -368,6 +368,7 @@ fn landed_rows_keep_provenance_and_signer_names_at_their_bounds() {
     let mut signed = List::with_capacity(1);
     signed.push(sign).expect("one sign-off");
     let row = v1::ChangesLanded {
+        work: None,
         task: 6,
         title: bytes(256),
         at: 11,

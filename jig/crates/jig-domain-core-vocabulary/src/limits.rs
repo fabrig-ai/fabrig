@@ -232,9 +232,14 @@ pub fn task_carrier(limits: &Limits) -> Option<u64> {
 }
 
 fn context_carrier(limits: &Limits) -> Option<u64> {
+    use jig_domain_contract::ops::{WORK_ROOT_TITLE_BYTES, WorkRootContext};
     let task = &limits.tasks;
     task_carrier(limits)?
         .checked_add(sizeof(size_of::<tasks::RunContext>())?)?
+        .checked_add(bytes(
+            task.depth.checked_add(1)?,
+            sizeof(size_of::<WorkRootContext>())?.checked_add(u64::from(WORK_ROOT_TITLE_BYTES))?,
+        )?)?
         .checked_add(bytes(tasks::SAVED_EFFORTS, sizeof(size_of::<tasks::SavedEffort>())?)?)?
         .checked_add(bytes(task.dependencies, sizeof(size_of::<tasks::Added>())?.checked_add(8)?)?)?
         .checked_add(bytes(task.inbox_messages, sizeof(size_of::<tasks::Word>())?)?)?

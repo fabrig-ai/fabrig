@@ -366,6 +366,7 @@ fn changes(work: Work) -> w::ChangesPanel {
     let mut rows = List::with_capacity(u32::try_from(landed.len()).expect("few landings"));
     for (index, (task, title)) in landed.iter().enumerate() {
         rows.push(w::ChangesLanded {
+            work: None,
             goal: change_origin(work, *task).0,
             chat: change_origin(work, *task).1,
             milestone: None,

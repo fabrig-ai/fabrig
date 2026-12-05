@@ -17,6 +17,7 @@ pub fn branch_name(branch: &[u8]) -> top::Name {
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 pub fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,

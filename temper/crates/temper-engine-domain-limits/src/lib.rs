@@ -425,6 +425,7 @@ pub fn row_bound(limits: &Limits) -> Option<u64> {
                 u64::from(tasks.spec_bytes)
                     .checked_mul(2)?
                     .checked_add(u64::try_from(size_of::<forge::ChangeRow>()).ok()?)?
+                    .checked_add(skein_lib::len_u64(2 * forge::LOGGED_TITLE_BYTES))?
                     .checked_add(u64::from(forge::EFFECT_ACCOUNT_BYTES))?
                     .checked_add(u64::from(tasks::HOLD_ACCOUNT_BYTES))?,
             )

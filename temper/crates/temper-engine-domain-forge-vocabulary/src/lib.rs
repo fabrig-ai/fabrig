@@ -164,7 +164,8 @@ pub use views::{
     ChangesSignOffHistory, ChangesSigned, ChangesView, DependencyView, Document, FollowLagEntry, FollowView,
     FollowsView, GateProof, LandingGate, LandingLine, LandingMember, LandingRound, LandingSearch, LandingSearchTests,
     LandingStep, LandingTrain, LandingView, LandingWait, LandingWaitFor, LandingsView, PrefixJudgement, RefusedTrain,
-    RefusedTrainCause, SearchPass, SearchSelection, TrainLanding, changes_subject, follows_subject, landings_subject,
+    RefusedTrainCause, SearchPass, SearchSelection, TrainLanding, WorkLanding, changes_subject, follows_subject,
+    landings_subject,
 };
 
 /// The prepare job (temper/docs/design/domain/worker/jobs.md).
@@ -1102,6 +1103,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(bytes(&row.body))?
             .checked_add(bytes(&row.report))?
+            .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
                 Some(follows) => skein_lib::len_u64(follows.commits.len()).checked_mul(32)?,
                 None => 0,
@@ -1236,6 +1238,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             })?
             .checked_add(bytes(&row.body))?
             .checked_add(bytes(&row.report))?
+            .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(llm_bytes(row.producing_llm.as_ref())?)?
             .checked_add(llm_bytes(row.review_llm.as_ref())?)?
             .checked_add(match &row.close {

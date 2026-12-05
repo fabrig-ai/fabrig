@@ -673,6 +673,7 @@ fn earlier_landing_members_and_change_rows_default_goal_facts() {
             at: skein_lib::Wall::from_nanos(123),
             tiers: Box::new([]),
             changes: Box::new([d::LoggedChange {
+                work: None,
                 fixes: Box::new([]),
                 task: cold.task,
                 pull: Some(2),
@@ -990,6 +991,7 @@ fn an_earlier_landing_log_defaults_member_goals_tier_entries_and_recent_main() {
         recent_main: Some(d::RecentMain {
             branch: b"main".as_slice().into(),
             changes: Box::new([d::RecentLanding {
+                work: None,
                 at: skein_lib::Wall::from_nanos(124),
                 commit: [7; 32],
                 task: 51,
@@ -1004,6 +1006,7 @@ fn an_earlier_landing_log_defaults_member_goals_tier_entries_and_recent_main() {
             branch: b"main".as_slice().into(),
             at: skein_lib::Wall::from_nanos(123),
             changes: Box::new([d::LoggedChange {
+                work: None,
                 fixes: Box::new([]),
                 signed: Box::new([]),
                 task: 51,
@@ -1040,6 +1043,67 @@ fn an_earlier_landing_log_defaults_member_goals_tier_entries_and_recent_main() {
 }
 
 #[test]
+fn work_landing_defaults_on_old_store_layouts() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary as d;
+    let source = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let field = " work: option WorkLanding = none";
+    assert_eq!(source.matches(field).count(), 3);
+    let previous = source.replace(field, "");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    let work = Some(d::WorkLanding {
+        piece: d::ChangeFrom { task: 30, title: b"A piece".as_slice().into() },
+        inside: Some(d::ChangeFrom { task: 20, title: b"An enclosing piece".as_slice().into() }),
+    });
+    let (mut cold, _) =
+        super::fixtures::change_row(temper_engine_domain_forge_change::State::Opening { requested: false }).split();
+    let old_cold = d::Stored::ChangeCold(Box::new(cold.clone()));
+    cold.work.clone_from(&work);
+    let mut stored = super::records::logged_landing(None);
+    let d::Stored::LandingLog(log) = &mut stored else { panic!("landing log") };
+    log.recent_main = Some(d::RecentMain {
+        branch: b"main".as_slice().into(),
+        changes: Box::new([d::RecentLanding {
+            work: None,
+            at: skein_lib::Wall::from_nanos(124),
+            commit: [7; 32],
+            task: 51,
+            title: b"Main pull".as_slice().into(),
+            signed: Box::new([]),
+        }]),
+    });
+    let old_log = stored.clone();
+    let d::Stored::LandingLog(log) = &mut stored else { panic!("landing log") };
+    log.landings[0].changes[0].work.clone_from(&work);
+    log.recent_main.as_mut().unwrap().changes[0].work = work;
+    for (tag, stored, expected) in [
+        (b"change_cold".as_slice(), d::Stored::ChangeCold(Box::new(cold)), old_cold),
+        (b"landing_log".as_slice(), stored, old_log),
+    ] {
+        let old_root = old.root(b"Row", Some(tag)).unwrap();
+        let new_root = new.root(b"Row", Some(tag)).unwrap();
+        let downgrade = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+        let upgrade = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("work defaults to none");
+        let encoded = crate::records::encode(&stored);
+        assert_eq!(crate::records::decode(&encoded, &bounds), Ok(stored));
+        let room = u32::try_from(encoded.len()).unwrap();
+        let mut earlier = skein_lib::Buffer::with_capacity(room);
+        let mut restored = skein_lib::Buffer::with_capacity(room);
+        let mut workspace = Workspace::new();
+        assert!(workspace.fit(&downgrade));
+        downgrade.convert(&encoded, &mut earlier, &mut workspace).unwrap();
+        assert!(workspace.fit(&upgrade));
+        upgrade.convert(earlier.as_slice(), &mut restored, &mut workspace).unwrap();
+        assert_eq!(crate::records::decode(restored.as_slice(), &bounds), Ok(expected));
+    }
+}
+
+#[test]
 fn an_earlier_landing_member_defaults_fixes() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -1063,6 +1127,7 @@ fn an_earlier_landing_member_defaults_fixes() {
             at: skein_lib::Wall::from_nanos(123),
             tiers: Box::new([]),
             changes: Box::new([d::LoggedChange {
+                work: None,
                 fixes: Box::new([7, 12]),
                 signed: Box::new([]),
                 task: 51,
@@ -1745,6 +1810,7 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
             b"change_cold".as_slice(),
             d::Stored::ChangeCold(Box::new(cold.clone())),
             d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                work: None,
                 handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),
                 ..cold
             })),

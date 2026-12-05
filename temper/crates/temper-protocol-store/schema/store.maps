@@ -534,6 +534,8 @@ record KeepAsking
 record WaysKept
 enum PersonFact = d::PersonFact
 record Dismissed by hand
+record ChangeFrom = d::ChangeFrom
+record WorkLanding = d::WorkLanding
 record LoggedChange = d::LoggedChange { fixes slice, signed slice }
 record LoggedCleared
 record LoggedMany

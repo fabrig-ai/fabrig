@@ -2125,6 +2125,7 @@ const LINK_START: u32 = 810;
 
 fn latest_landing(task: u64, title: &[u8], at: u64, goal: Option<w::ChangeFrom>) -> w::ChangesLanded {
     w::ChangesLanded {
+        work: None,
         task,
         title: title.into(),
         at,
@@ -2192,6 +2193,7 @@ fn latest_interleaves_starts_with_newest_landings_per_goal() {
             latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None),
         ],
         &[w::ChangesLanded {
+            work: None,
             default_branch: false,
             ..latest_landing(BRANCH_CHANGE, b"Only on its goal branch", LATEST_NOW, None)
         }],
@@ -2883,6 +2885,7 @@ fn progress_opening_with_limits(limits: crate::Limits) -> (Fixture, Queue<Reques
 
 fn progress_changes(queued: usize) -> w::ChangesPanel {
     let landed = w::ChangesLanded {
+        work: None,
         task: PROGRESS_LANDED,
         title: b"Fix fit".as_slice().into(),
         at: PROGRESS_WALL.as_nanos(),
