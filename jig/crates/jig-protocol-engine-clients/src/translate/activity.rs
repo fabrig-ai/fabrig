@@ -35,11 +35,21 @@ pub(crate) fn activity_to_record(value: &t::Line) -> Result<w::Activity, w::Prob
                 },
             })
         }
-        t::Line::RunEnded { attempt, end: value, spent } => w::Activity::RunEnded(w::ActivityRunEnded {
-            attempt: *attempt,
-            end: run_end_to_record(value),
-            spent: *spent,
-        }),
+        t::Line::RunEnded { attempt, end, spent, bound, cut } => {
+            if cut.len() > skein_lib::length::usize_of(w::CEILINGS.activity_run_ended_cut) {
+                return Err(w::paths::ACTIVITY_RUN_ENDED_CUT.problem(skein_codec::Reason::Bound));
+            }
+            w::Activity::RunEnded(w::ActivityRunEnded {
+                attempt: *attempt,
+                end: run_end_to_record(end),
+                spent: *spent,
+                bound: match bound {
+                    Some(bound) => Some(mapped::run_bound_to_record(bound)),
+                    None => None,
+                },
+                cut: skein_lib::List::from_boxed(cut.clone()),
+            })
+        }
         t::Line::Turn { reply, attempt, turn, read } => {
             w::Activity::Turn(w::ActivityTurn { reply: *reply, attempt: *attempt, turn: *turn, read: *read })
         }

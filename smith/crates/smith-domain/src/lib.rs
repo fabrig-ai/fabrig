@@ -31,6 +31,7 @@
 
 extern crate alloc;
 
+mod background;
 mod boundary;
 mod config;
 mod domain;
@@ -55,7 +56,9 @@ mod usage;
 mod waking;
 pub use usage::{UsageState, UsageWindow};
 
-pub use boundary::{Answered, AnsweredCall, Below, Event, Grant, GrantName, Lower, Operation, Request, Start, Window};
+pub use boundary::{
+    Answered, AnsweredCall, Below, Event, Grant, GrantName, Lower, Operation, ProgramBackground, Request, Start, Window,
+};
 pub use config::{Config, EndpointLimits, Program};
 pub use domain::{Domain, fire, resume, step};
 pub use domain::{Flight as InspectionFlight, IssuedCompletion as InspectionCompletion};

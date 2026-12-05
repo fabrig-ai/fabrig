@@ -555,6 +555,8 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
                     work,
                     preparation: None,
                     answer: hub::RunAnswer {
+                        bound: None,
+                        cut: Box::new([]),
                         read: None,
                         refused: Box::new([]),
                         turns: 0,

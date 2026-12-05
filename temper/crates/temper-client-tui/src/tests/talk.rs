@@ -121,6 +121,17 @@ fn a_talk_keeps_only_its_own_run_times() {
 }
 
 #[test]
+fn a_talk_parked_without_reply_shows_its_end() {
+    let root = chat::talk_root("parked without a reply");
+    let view = build(&root, &Tui::new(f::ADDRESS));
+    let shown = text(&view);
+    let ending = "⏸ Stopped without replying. Send anything to carry on.";
+    assert!(shown.contains(ending), "{shown}");
+    assert!(!shown.contains("Worked for"), "{shown}");
+    assert_eq!(f::find(view.tree(), Role::Paragraph, ending.as_bytes()).styles.as_slice(), &[crate::look::HINT]);
+}
+
+#[test]
 fn talk_budget_figures_leave_no_separator_when_hidden() {
     // Wide enough for the period wording and triager without elision.
     const COLUMNS: u16 = 120;

@@ -197,6 +197,19 @@ fn a_settings_file_charter_names_documents() {
 fn settings_show_charter_renders_its_documents() {
     let (setting, value) = values().remove(0);
     let mut cases = vec![(setting, value, "settings_value_0", "")];
+    let (_, c::SettingValue::Charter(mut chat)) = values().remove(0) else { panic!("charter") };
+    chat.number = 17;
+    chat.name = Some(b"chat".as_slice().into());
+    chat.turns = 0;
+    chat.time = Duration::ZERO;
+    chat.waiting = Duration::ZERO;
+    chat.reserve_time = Duration::from_secs(300);
+    cases.push((
+        c::Setting::Charter(c::SettingNumber { number: 17 }),
+        c::SettingValue::Charter(chat),
+        "settings_chat_run",
+        "turns: none\ntime: none\n",
+    ));
     let (setting, c::SettingValue::Charter(mut charter)) = values().remove(0) else { panic!("charter") };
     charter.parts = parts();
     charter.resume = false;
@@ -220,6 +233,7 @@ fn settings_show_charter_renders_its_documents() {
     for (setting, value, name, suffix) in cases {
         for json in [false, true] {
             let mut argv = match setting {
+                c::Setting::Charter(c::SettingNumber { number: 17 }) => vec!["settings", "show", "charter", "17"],
                 c::Setting::Charter(_) => vec!["settings", "show", "charter", "3"],
                 c::Setting::Template(_) => vec!["settings", "show", "template", "4"],
                 c::Setting::Policy(_)

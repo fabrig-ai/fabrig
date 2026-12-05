@@ -9,6 +9,12 @@ pub(crate) fn reported(domain: &mut Hub, owner: Token, activity: AgentActivity) 
     }
 }
 
+pub(crate) fn background(domain: &mut Hub, owner: Token, change: jig_domain_link::BackgroundChange) {
+    if let Some(hosting) = live(domain, owner) {
+        domain.facts.activity(LinkUp::Background { run: hosting.run, attempt: hosting.attempt, change });
+    }
+}
+
 pub(crate) fn live(domain: &Hub, owner: Token) -> Option<crate::Hosting> {
     let hosting = domain.hosting(owner)?;
     match hosting.phase {

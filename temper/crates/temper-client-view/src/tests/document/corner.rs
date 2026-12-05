@@ -30,7 +30,14 @@ fn at(root: &d::Domain, shell: Shell, wall: Wall) -> crate::View {
     view
 }
 fn state() -> c::RunState {
-    c::RunState { task: f::chat::TASK, attempt: Some(f::chat::ATTEMPT), committed_turn: 0, writing: None, call: None }
+    c::RunState {
+        task: f::chat::TASK,
+        attempt: Some(f::chat::ATTEMPT),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    }
 }
 fn run_text(tool: &[u8]) -> c::RunText {
     c::RunText {

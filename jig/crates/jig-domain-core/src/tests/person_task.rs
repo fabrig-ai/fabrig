@@ -654,6 +654,7 @@ fn run_progress_uses_the_current_chip_observation_and_ends_with_the_run() {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: jig_domain_tasks::RunStop::empty(),
         },
     );
     assert!(!core.run_past_starting(task), "old host observation cannot outlive the run");

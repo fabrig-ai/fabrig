@@ -5,6 +5,9 @@ use jig_client::contract::{ObjectKey, TurnName};
 use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
 use temper_client_domain::{Address, Domain};
 
+/// The thinking preference kept in the TUI's small store (temper/docs/design/client/tui/pages/config.md, 2).
+pub const THINKING_KEY: &[u8] = b"thinking";
+
 const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
 
 pub(crate) fn home_project(root: &Domain) -> Option<u32> {
@@ -103,6 +106,7 @@ pub struct Tui {
     tabs: Tabs,
     keys_shown: bool,
     not_opened: Option<Box<[u8]>>,
+    thinking_shown: bool,
     theme_choice: ThemeChoice,
     terminal_scheme: Option<Scheme>,
     theme_list: bool,
@@ -110,7 +114,7 @@ pub struct Tui {
     waiting_pick: Option<crate::WaitingPick>,
     proposals_aside: List<ObjectKey>,
 }
-/// The launchpad's seating, kept with its pick (client/tui/pages/launchpad.md, 7).
+/// The launchpad's seating, kept with its pick (temper/docs/design/client/tui/pages/launchpad.md, 7).
 #[derive(Debug)]
 struct Tabs {
     project: Option<u32>,
@@ -369,6 +373,9 @@ pub enum Told {
     Stay,
     Log,
     Calls,
+    Thinking {
+        shown: bool,
+    },
     Theme {
         choice: ThemeChoice,
         terminal: Option<Scheme>,
@@ -460,6 +467,7 @@ impl Tui {
             wanted_chat: None,
             place: None,
             boxed: false,
+            thinking_shown: false,
             theme_choice: ThemeChoice::Auto,
             terminal_scheme: None,
             theme_list: false,
@@ -792,6 +800,11 @@ impl Tui {
     #[must_use]
     pub fn not_opened(&self) -> Option<&[u8]> {
         self.not_opened.as_deref()
+    }
+    /// The person’s preference for showing agent thinking in conversations.
+    #[must_use]
+    pub const fn thinking_shown(&self) -> bool {
+        self.thinking_shown
     }
     #[must_use]
     pub const fn theme_choice(&self) -> ThemeChoice {
@@ -1334,6 +1347,11 @@ impl Tui {
             Told::Kept { written } => {
                 let changed = self.unkept == written;
                 self.unkept = !written;
+                changed
+            }
+            Told::Thinking { shown } => {
+                let changed = self.thinking_shown != shown;
+                self.thinking_shown = shown;
                 changed
             }
             Told::Theme { choice, terminal } => {

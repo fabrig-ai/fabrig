@@ -734,6 +734,43 @@ pub(crate) fn run_call_ended(
     run_call_change(core, env, run, attempt, views::Event::CallEnded { run, attempt: key.attempt, identity })
 }
 
+pub(crate) fn run_background(
+    core: &mut Core,
+    env: &Env<Limits>,
+    host: Token,
+    run: Token,
+    attempt: Token,
+    change: jig_domain_link::BackgroundChange,
+) -> Queue<Output> {
+    let attempt = attempt.raw();
+    let mut out = Queue::uncapped();
+    if !live_attempt(core, run, attempt) {
+        return out;
+    }
+    let event = match change {
+        jig_domain_link::BackgroundChange::Begun { number, description } => {
+            views::Event::BackgroundBegun { run, attempt, host, number, description }
+        }
+        jig_domain_link::BackgroundChange::Ended { number } => {
+            views::Event::BackgroundEnded { run, attempt, host, number }
+        }
+    };
+    append_stream(super::marks::end_invalid(core, env), &mut out);
+    let before = views::background_mark(&core.views, run, attempt);
+    append_stream(route_view(core, env, event), &mut out);
+    if before != views::background_mark(&core.views, run, attempt) {
+        changed_run(core, env, run, &mut out);
+    }
+    out
+}
+
+fn live_attempt(core: &Core, run: Token, attempt: u64) -> bool {
+    match core.runs.proof(run.raw()) {
+        Some(proof) => proof.attempt == attempt && proof.terminal.is_none(),
+        None => false,
+    }
+}
+
 fn run_call_change(
     core: &mut Core,
     env: &Env<Limits>,
@@ -741,12 +778,8 @@ fn run_call_change(
     attempt: Token,
     event: views::Event,
 ) -> Queue<Output> {
-    let live = match core.runs.proof(run.raw()) {
-        Some(proof) => proof.attempt == attempt.raw() && proof.terminal.is_none(),
-        None => false,
-    };
     let mut out = Queue::uncapped();
-    if live {
+    if live_attempt(core, run, attempt.raw()) {
         append_stream(super::marks::end_invalid(core, env), &mut out);
         let before = (views::retained_attempt(&core.views, run), views::revision(&core.views, run));
         append_stream(route_view(core, env, event), &mut out);

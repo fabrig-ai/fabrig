@@ -537,6 +537,7 @@ fn a_worker_s_secret_is_read_and_checked_at_its_path() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixture pins the cancellation records and their end together")]
 fn the_worker_demands_each_cancellation_record_and_end() {
     use smith_domain_run as run;
     let mut worker = fixtures::started_worker().worker;
@@ -594,6 +595,7 @@ fn the_worker_demands_each_cancellation_record_and_end() {
             fixtures::NOW,
             run::Answer::Failed { failure: run::RunFailure::Cancelled, spent: run::Spend::ZERO, turns: 1 },
             None,
+            Box::default(),
             AGENT_OWNER,
             &mut peer.events,
             &mut peer.out,

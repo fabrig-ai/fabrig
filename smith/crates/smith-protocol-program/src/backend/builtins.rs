@@ -7,7 +7,7 @@ use crate::mcp::{self, json};
 use alloc::boxed::Box;
 use core::ops::Range;
 use skein_json::{Document, Kind};
-use skein_lib::{Env, List, Queue, Token};
+use skein_lib::{Env, List, Queue, Time, Token};
 use smith_domain::{llm, tools::Grants};
 use smith_protocol_llm::{self as protocol, ToDomain};
 
@@ -123,7 +123,11 @@ impl Backend {
                     None => continue,
                 };
                 call.answered = true;
-                let result = ToDomain::BuiltinResult { owner, id: call.id.clone(), text, error };
+                let background = call.background.take();
+                if background.is_some() {
+                    self.background_owner = Some(owner);
+                }
+                let result = ToDomain::BuiltinResult { owner, id: call.id.clone(), text, error, background };
                 match self.native_writes.remove(&call.id) {
                     Some(place) => {
                         self.begin_snapshot(owner, place, super::native::After::Result(result));
@@ -135,12 +139,18 @@ impl Backend {
         }
     }
 
-    pub(super) fn builtin_results(&mut self, document: &Document, up: &mut Queue<ToDomain>) -> Result<(), Rejection> {
+    pub(super) fn builtin_results(
+        &mut self,
+        now: Time,
+        document: &Document,
+        up: &mut Queue<ToDomain>,
+    ) -> Result<(), Rejection> {
         let message = json::field(document, 0, b"message").ok_or(Rejection::Malformed)?;
         let content = json::field(document, message, b"content").ok_or(Rejection::Malformed)?;
         if document.token(content).ok_or(Rejection::Malformed)?.kind != Kind::ArrayStart {
             return Ok(());
         }
+        let mut task_id = super::background::result_id(document);
         let mut index = content.checked_add(1).ok_or(Rejection::Malformed)?;
         for _ in 0..document.len() {
             if document.token(index).ok_or(Rejection::Malformed)?.kind == Kind::ArrayEnd {
@@ -162,8 +172,13 @@ impl Backend {
                             None => false,
                         };
                         self.reply_bytes(skein_lib::len_u64(text.len()))?;
-                        self.ledger.get_mut(slot).ok_or(Rejection::Malformed)?.answer =
-                            Some(if error { mcp::Answer::Error(text) } else { mcp::Answer::Text(text) });
+                        let call = self.ledger.get_mut(slot).ok_or(Rejection::Malformed)?;
+                        if let Some(input) = call.background_input.take()
+                            && !error
+                        {
+                            call.background = Some(input.started(now, task_id.take()));
+                        }
+                        call.answer = Some(if error { mcp::Answer::Error(text) } else { mcp::Answer::Text(text) });
                     }
                 }
             }

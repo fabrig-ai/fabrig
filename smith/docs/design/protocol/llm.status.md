@@ -1,5 +1,5 @@
 # llm: status
 
-2026-12-04. Where smith's code lags or departs from [llm.md](llm.md).
+2026-12-05. Where smith's code lags or departs from [llm.md](llm.md).
 
 No gap.

@@ -549,7 +549,7 @@ impl Process {
             identity: start.identity,
             window: smith::Window { turns: window.turns, bytes: largest * u64::from(window.turns) },
             messages: messages(start.messages),
-            charter: activation_charter(charter, self.park_cell_job),
+            charter: activation_charter(charter, &settings.limits.run.budget, self.park_cell_job),
             workspace,
             transcript,
             answered: answered(start.answered),
@@ -758,7 +758,9 @@ impl Process {
             unmount(agent.disk(), around.disk, &self.mounts);
             let read = agent.turn_metadata().iter().filter_map(|(_, read, _)| *read).next_back();
             let (turns, spent, result) = result(agent.answer(), agent.now());
-            self.up.push_back(agent::Up::Answer { answer: agent::Answer { read, turns, spent, result } });
+            self.up.push_back(agent::Up::Answer {
+                answer: agent::Answer { cut_short: Box::default(), parked_budget: None, read, turns, spent, result },
+            });
             self.answered = Some((turns, spent));
         }
     }
@@ -772,7 +774,7 @@ fn result(answer: &run::Answer, now: Time) -> (u32, u64, agent::RunResult) {
             let outcome = agent::Declared::new(outcome, u64::MAX).expect("a bounded result");
             (turns, spent.units, agent::RunResult::Accepted { outcome })
         }
-        run::Answer::Parked { spent, turns } => (turns, spent.units, agent::RunResult::Parked),
+        run::Answer::Parked { spent, turns, .. } => (turns, spent.units, agent::RunResult::Parked),
         run::Answer::Failed { failure: run::RunFailure::Cancelled, spent, turns } => {
             (turns, spent.units, agent::RunResult::Failed { failure: agent::RunFailure::Cancelled })
         }
@@ -1038,7 +1040,9 @@ fn measure(charter: &run::Charter, workspace: Option<&run::Workspace>, limits: &
     );
 }
 
-fn activation_charter(mut charter: run::Charter, park_cell_job: bool) -> run::Charter {
+fn activation_charter(mut charter: run::Charter, ceilings: &run::Budget, park_cell_job: bool) -> run::Charter {
+    // The lower world's referee reads the answer deadline from the supplied charter.
+    charter.budget = charter.budget.with_ceiling_defaults(ceilings);
     if park_cell_job {
         // One ordinary turn to yield the shell, then a granted wait in wind-down.
         // Only the cell's first activation uses this charter; resume makes a new Process.
@@ -1058,15 +1062,16 @@ fn activation_settings(seed: u64, charter: &run::Charter, resumed: bool, receivi
     settings.limits.run = *receiving;
     settings.job = Job::Reporting;
     settings.resume = resumed;
-    settings.budget = charter.budget;
-    settings.limits.run.budget = charter.budget;
+    // A charter with no turn or time bound inherits the receiving agent's ceiling.
+    settings.budget = charter.budget.with_ceiling_defaults(&receiving.budget);
+    settings.limits.run.budget = settings.budget;
     settings.limits.run.host_tools = crate::world::host_tool_count();
     settings.limits.run.brief_sections = 16;
     settings.limits.run.host_reply_bytes = 8192;
     settings.limits.session.spend = charter.budget.spend;
-    settings.limits.session.budget.turns = charter.budget.turns;
-    settings.limits.session.budget.time = charter.budget.time;
+    settings.limits.session.budget.turns = settings.budget.turns;
+    settings.limits.session.budget.time = settings.budget.time;
     // A parked activation and its resumed run retain both sides of each completion.
-    settings.limits.session.history_messages = charter.budget.turns.saturating_mul(4).saturating_add(1);
+    settings.limits.session.history_messages = settings.budget.turns.saturating_mul(4).saturating_add(1);
     settings
 }

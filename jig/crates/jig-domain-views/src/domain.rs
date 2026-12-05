@@ -119,6 +119,13 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         }
         Event::Called { run, attempt, call } => crate::text::called(domain, env, run, attempt, call, out),
         Event::CallEnded { run, attempt, identity } => crate::text::call_ended(domain, run, attempt, &identity),
+        Event::BackgroundBegun { run, attempt, host, number, description } => {
+            crate::text::background_begun(domain, env, (run, attempt, host), number, description);
+        }
+        Event::BackgroundEnded { run, attempt, host, number } => {
+            crate::text::background_ended(domain, run, attempt, host, number);
+        }
+        Event::BackgroundLost { run, attempt } => crate::text::background_lost(domain, run, attempt),
         Event::TurnCommitted { run, attempt, turn } => crate::text::committed(domain, run, attempt, turn),
         Event::RunEnded { run } => crate::text::ended(domain, run),
         Event::Gone { subject, why } => watch::gone(domain, subject, why, out),

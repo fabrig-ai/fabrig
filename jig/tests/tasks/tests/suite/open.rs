@@ -263,7 +263,7 @@ fn control(w: &mut World, operation: Operation) -> Reply {
 }
 
 fn run_ended(w: &World, attempt: u64, end: EndKind) {
-    let line = Line::RunEnded { attempt, end, spent: 0 };
+    let line = Line::RunEnded { attempt, end, spent: 0, bound: None, cut: Box::new([]) };
     assert!(w.records.values().any(|row| matches!(row, Stored::Activity(row) if row.task == 1 && row.line == line)));
 }
 

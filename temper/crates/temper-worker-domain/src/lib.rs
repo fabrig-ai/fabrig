@@ -71,7 +71,7 @@ pub mod wire;
 mod workspace;
 
 pub use admission::{admits, is_new_work, passes};
-pub use boundary::{Encodable, Encoded, Event, Git, PreMergeJob, ProcessOutput, Request};
+pub use boundary::{AgentFact, Encodable, Encoded, Event, Git, PreMergeJob, ProcessOutput, ReportedFact, Request};
 pub use domain::{Domain, fire, resume, step};
 pub use facts::Fact;
 pub use limits::{Limits, SEPARATOR, Unfit, WATERMARK, unfit, valid};

@@ -134,6 +134,7 @@ fn end(h: &mut Harness, end: End) {
         end,
         saved: None,
         cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
 }
 
@@ -804,6 +805,7 @@ fn repair_attempt(h: &mut Harness, attempt: u64) {
         end: End::Finished { result: TaskResult::NoChange { words: Box::new([]) }, cancel_delegates: false },
         saved: None,
         cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     assert!(
         out.iter().any(|r| match r {
@@ -886,6 +888,7 @@ fn finish_follow_up(h: &mut Harness) -> Vec<Request> {
         end: End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
         saved: None,
         cause: crate::Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     h.send(Event::EffectsSettled { task: FOLLOW_UP });
     h.send(Event::Settled { task: FOLLOW_UP });

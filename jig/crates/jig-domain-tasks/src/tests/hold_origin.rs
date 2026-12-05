@@ -64,6 +64,7 @@ fn hold_origin_survives_restart_terminal_and_release_in_exact_hold_rows() {
         end: End::Parked,
         saved: None,
         cause: Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     let row = h.domain.task(1).unwrap();
     assert_eq!(origin(&row.phase), Some(&resource(b"changed")));
@@ -181,6 +182,7 @@ fn wait_holds_raise_escalation_and_restore_before_release() {
                     saved: None,
                     cause: Cause::Unpriced,
                     reads_project: false,
+                    stopped: crate::RunStop::empty(),
                 });
             }
             h.env.wall = DEADLINE;
@@ -218,6 +220,7 @@ fn an_amendment_that_moves_and_releases_a_deadline_makes_the_idle_task_due() {
         saved: None,
         cause: Cause::Unpriced,
         reads_project: false,
+        stopped: crate::RunStop::empty(),
     });
     h.env.wall = DEADLINE;
     h.send(Event::HoldFrom {

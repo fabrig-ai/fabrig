@@ -920,7 +920,7 @@ fn a_mid_run_delivery_without_a_change_contract_needs_passing_checks() {
         let deadline = harness.env.now.saturating_add(call_time).min(EXPIRY);
         let given = LIMITS.check_timeout.min(deadline.saturating_since(harness.env.now));
         let check = if custom { b".temper/hooks/deliver".as_slice() } else { b".smith/hooks/deliver".as_slice() };
-        let requests = harness.step(Event::Delegated { conversation, call, name, ask, deadline, jobs: None });
+        let requests = harness.step(Event::Delegated { conversation, call, name, ask, deadline, held: None });
         let [Request::Check { owner, program, bound, cap, .. }, Request::Checking { .. }] = requests.as_ref() else {
             panic!("discovered check runs: {requests:?}");
         };
@@ -989,7 +989,7 @@ fn coding_after_delivery_and_park() -> (Harness, Token) {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call: Token::new(51),
                 name: crate::CallName { activation: 1, completion: 4, position: 0 },
@@ -1003,7 +1003,7 @@ fn coding_after_delivery_and_park() -> (Harness, Token) {
     assert_eq!(harness.fire().as_ref(), &[returned(51, Returned::Withheld), Request::Close { peer: PEER }]);
     assert_eq!(
         answered(harness.step(ended(conversation, End::Closed, Spend::ZERO))),
-        (1, Answer::Parked { spent: Spend::ZERO, turns: 0 })
+        (1, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 })
     );
     harness.domain.reclaim();
 

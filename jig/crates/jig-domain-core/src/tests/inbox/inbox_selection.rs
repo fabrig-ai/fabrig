@@ -407,6 +407,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
             },
             saved: None,
             cause: tasks::Cause::Priced { cumulative: 0 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         },
         tasks::Event::EffectsSettled { task },
         tasks::Event::Settled { task },

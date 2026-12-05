@@ -193,7 +193,7 @@ pub(crate) fn activation(
     bindings: &[Option<crate::CharterBinding>],
     out: &mut Queue<Request>,
 ) {
-    let crate::run::Ended { number, attempt, end, saved, park, quiet_news_due } = ended;
+    let crate::run::Ended { number, attempt, end, stopped, saved, park, quiet_news_due } = ended;
     if !domain.ready() {
         return refused(to, Some(number), Refusal::NotReady, out);
     }
@@ -329,7 +329,7 @@ pub(crate) fn activation(
         domain,
         environment,
         to,
-        crate::run::Ended { number, attempt, end: end.clone(), saved, park, quiet_news_due },
+        crate::run::Ended { number, attempt, end: end.clone(), stopped, saved, park, quiet_news_due },
         out,
     );
     match (&end, result_admitted) {

@@ -263,7 +263,11 @@ record HeardMessage { word: Word }
 record NotifiedMessage { recipient: Party word: Word }
 enum Fresh { moved, closed, cut, limit, session }
 record BeganLine { attempt: u64 why: Why resumed: bool fresh: option Fresh = none }
-record EndedLine { attempt: u64 end: EndKind spent: u64 }
+record RunBoundTurns { value: u32 }
+record RunBoundTime { value: duration }
+record RunBoundSpend { value: u64 }
+enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
+record EndedLine { attempt: u64 end: EndKind spent: u64 bound: option RunBound = none cut: list 16 text 256 = [] }
 record TurnLine { reply: u64 attempt: u64 turn: u32 read: option u64 }
 record DecidedProposal { number: u64 made: bool }
 record DecidedLine { revision: u64 proposal: option DecidedProposal }

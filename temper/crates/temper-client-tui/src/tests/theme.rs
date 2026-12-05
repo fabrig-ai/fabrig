@@ -142,6 +142,7 @@ fn the_themes_are_valid_and_name_every_look() {
                 ),
                 (0, "tui-title", Paint { bold: true, ..fore(accent) }, Align::Start, false, None, None, false, true),
                 (1, "tui-hint", fore(dim), Align::Start, false, None, None, false, true),
+                (look::WARN.token, "tui-warn", fore(amber), Align::Start, false, None, None, false, true),
                 (2, "tui-live", fore(good), Align::Start, false, None, None, false, true),
                 (3, "tui-waiting", fore(dim), Align::Start, false, None, None, false, true),
                 (4, "tui-down", fore(alarm), Align::Start, false, None, None, false, true),

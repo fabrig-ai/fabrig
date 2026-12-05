@@ -1202,8 +1202,8 @@ fn change_answer() -> run::Answer {
 #[test]
 fn smith_terminals_preserve_charge_and_the_root_result_contract() {
     assert_eq!(
-        result(run::Answer::Parked { spent: spend(5), turns: 1 }, None),
-        Ok(crate::Terminal { cumulative: 5, turns: 1, end: tasks::End::Parked })
+        result(run::Answer::Parked { budget: None, spent: spend(5), turns: 1 }, None),
+        Ok(crate::Terminal { cumulative: 5, turns: 1, end: tasks::End::Parked, bound: None, cut: Box::new([]) })
     );
     assert_eq!(
         result(
@@ -1224,6 +1224,8 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
                 result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(result(change_answer(), None), Err(Problem::Missing(b"resource")));
@@ -1242,6 +1244,8 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
                 },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
 }
@@ -1811,7 +1815,13 @@ fn account_notices_are_not_turns_and_terminal_failure_classes_stay_distinct() {
     ] {
         assert_eq!(
             result(run::Answer::Failed { failure, spent: spend(13), turns: 2 }, None),
-            Ok(crate::Terminal { cumulative: 13, turns: 2, end: tasks::End::Failed(class) })
+            Ok(crate::Terminal {
+                cumulative: 13,
+                turns: 2,
+                end: tasks::End::Failed(class),
+                bound: None,
+                cut: Box::new([])
+            })
         );
     }
 }
@@ -3183,6 +3193,8 @@ fn a_numbered_verdict_preserves_its_fields_and_cannot_claim_a_resource() {
                 },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(
@@ -3211,6 +3223,8 @@ fn a_no_change_verdict_preserves_its_explanation_and_cannot_claim_a_resource() {
                 result: tasks::TaskResult::NoChange { words: b"No widget UI exists".as_slice().into() },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(

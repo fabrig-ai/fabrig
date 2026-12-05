@@ -852,6 +852,13 @@ fn step_one(core: &mut Core, env: &Env<Limits>, event: CoreEvent, work: &mut Que
             view::routes::stream_delivered(core, env, watcher)
         }
         CoreEvent::RunCall { run, attempt, call } => view::routes::run_call(core, env, run, attempt, call),
+        CoreEvent::RunBackground { channel, run, attempt, change } => {
+            if core.fleet.owns_attempt(channel, run, attempt) {
+                view::routes::run_background(core, env, channel, run, attempt, change)
+            } else {
+                Queue::uncapped()
+            }
+        }
         CoreEvent::RunInput { run, attempt, turn, retry, offset, id, tool, input } => {
             let written =
                 view::routes::Written { run, turn: views::TurnName { attempt: attempt.raw(), turn, retry }, offset };

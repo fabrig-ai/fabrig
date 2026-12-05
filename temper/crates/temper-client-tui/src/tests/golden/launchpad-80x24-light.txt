@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+ Chats 12   Needs you 4+   Team 4   Brief   Config                 Tab switches
  ────────
  Open
    Away mode                                        waiting on you  today 08:12
@@ -27,7 +27,7 @@
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.ffffffff...eeeeeeeeeggg...eeeeee...eeeee..........................eeeeeeeeeeee.
+.ffffffff...eeeeeeeeeggg...eeeeee...eeeee...eeeeee.................eeeeeeeeeeee.
 .ffffffff.......................................................................
 .cccc...........................................................................
 ....................................................ggggggggggggggggeeeeeeeeeee.

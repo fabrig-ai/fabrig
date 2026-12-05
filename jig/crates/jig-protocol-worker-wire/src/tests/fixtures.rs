@@ -184,7 +184,17 @@ fn work() -> crate::Work {
 }
 
 fn answer(ending: crate::Ending) -> crate::Answer {
-    crate::Answer { task: 3, attempt: 4, turns: 7, spent: 100, read: Some(MESSAGE_FIRST), refused: refusals(), ending }
+    crate::Answer {
+        task: 3,
+        attempt: 4,
+        turns: 7,
+        spent: 100,
+        read: Some(MESSAGE_FIRST),
+        refused: refusals(),
+        ending,
+        bound: None,
+        cut: List::with_capacity(0),
+    }
 }
 
 pub fn answer_ended() -> crate::Answer {

@@ -144,6 +144,7 @@ pub(crate) struct Process {
     #[expect(clippy::type_complexity, reason = "the captured head, last and dropped count remain one snapshot")]
     cancelled_output: Option<(Box<[u8]>, Box<[u8]>, u64)>,
     response: Response,
+    job_end_told: bool,
 }
 
 impl Process {
@@ -161,6 +162,7 @@ impl Process {
             output: Capture::new(head, tail),
             cancelled_output: None,
             response: Response::Final,
+            job_end_told: false,
         }
     }
 

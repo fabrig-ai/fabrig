@@ -40,7 +40,14 @@ fn show(rows: &[w::DecodedActivityLine], committed_turn: u32, writing: Option<w:
     let activity = w::ActivityPage { cut: false, after: None, ..activity_rows(rows) };
     frame.script_chat_read(
         activity,
-        w::RunState { task: TASK, attempt: Some(ATTEMPT), committed_turn, writing, call: None },
+        w::RunState {
+            task: TASK,
+            attempt: Some(ATTEMPT),
+            committed_turn,
+            background: List::with_capacity(0),
+            writing,
+            call: None,
+        },
         REQUEST.as_bytes(),
     );
     frame.sign_in_then_deliver_me();

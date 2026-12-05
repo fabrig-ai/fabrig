@@ -15,7 +15,16 @@ fn message(world: &mut World, name: u64) {
 }
 
 fn answer(world: &mut World, turns: u32) {
-    world.up(Up::Answer { answer: Answer { read: world.seen.read, turns, spent: 0, result: RunResult::Parked } });
+    world.up(Up::Answer {
+        answer: Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: world.seen.read,
+            turns,
+            spent: 0,
+            result: RunResult::Parked,
+        },
+    });
 }
 
 #[test]

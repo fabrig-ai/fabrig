@@ -627,6 +627,8 @@ fn run_answer(attempt: Token, ending: link::Ending, spent: u64, end: Option<task
         run: RUN,
         attempt,
         answer: host::Answer::Run(Box::new(link::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,
@@ -638,6 +640,7 @@ fn run_answer(attempt: Token, ending: link::Ending, spent: u64, end: Option<task
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: tasks::RunStop::empty(),
     }
 }
 
@@ -651,6 +654,7 @@ fn job_answer(attempt: Token, ending: link::JobEnding) -> host::In {
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: tasks::RunStop::empty(),
     }))
 }
 
@@ -1626,6 +1630,34 @@ fn a_stray_answers_part_waits_for_adoption_even_after_link_loss() {
         assert_eq!(test_access::core(&engine).fleet.transcript_bytes(), baseline);
         assert!(parts(&place(&mut engine, &env)).is_empty());
     }
+}
+
+#[test]
+fn a_hosts_bound_and_cut_reach_the_committed_run_end() {
+    const BOUND: Duration = Duration::from_secs(3_600);
+    const CUT: &[u8] = b"Run the brief's exit tests";
+    let (mut engine, env, attempt) = assigned();
+    let mut ended = run_answer(attempt, link::Ending::Parked { work: work() }, 0, None);
+    ended.stopped = tasks::RunStop::new(Some(tasks::RunBound::Time(BOUND)), Box::new([Box::from(CUT)]))
+        .expect("bounded terminal metadata");
+    let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended)));
+    let expected = tasks::Line::RunEnded {
+        attempt: attempt.raw(),
+        end: tasks::EndKind::Parked,
+        spent: 0,
+        bound: Some(tasks::RunBound::Time(BOUND)),
+        cut: Box::new([Box::from(CUT)]),
+    };
+    let mut found = false;
+    for request in &out {
+        if let Request::Write(crate::Write::Save(Record::Tasks(tasks::Stored::Activity(row)))) = request
+            && row.task == RUN.raw()
+            && row.line == expected
+        {
+            found = true;
+        }
+    }
+    assert!(found, "committed activity retains the host's stop metadata");
 }
 
 #[test]

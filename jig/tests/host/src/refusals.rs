@@ -34,6 +34,7 @@ impl Referee {
                 | FromAgent::Withdrawn { .. }
                 | FromAgent::Piece { .. }
                 | FromAgent::Activity { .. }
+                | FromAgent::Background { .. }
                 | FromAgent::Unauthorized { .. }
                 | FromAgent::Usage { .. }
                 | FromAgent::Limited { .. }

@@ -67,6 +67,16 @@ fn stock_config() -> (engine::Config, engine::Limits, jig_protocol_config::Engin
     (config, limits, parsed)
 }
 
+#[test]
+fn stock_run_policies_fit_the_engines_assignment_bound() {
+    let (config, limits, _) = stock_config();
+    for refusal in engine::refused(config, &limits) {
+        if let engine::Refused::Run { charter, bytes } = refusal {
+            panic!("stock run policy at index {charter} was refused: {bytes:?}");
+        }
+    }
+}
+
 fn first_assignment(charter: u32, template: u32) -> engine::Assignment {
     let (config, limits, parsed) = stock_config();
     let budget = config.core.defaults.policies.get(&1).expect("stock policy").policy.period_spend;

@@ -40,6 +40,7 @@ fn end(h: &mut Harness, attempt: u64, at: u64, end: End) -> Vec<Request> {
         end,
         saved: None,
         cause: Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     })
 }
 fn row(h: &Harness, attempt: u64) -> &AttemptRow {
@@ -95,6 +96,47 @@ fn a_failure_within_its_tries_updates_the_hosted_run() {
             reason: None,
         })
     );
+}
+
+#[test]
+fn a_failed_run_keeps_cut_commands_in_start_order() {
+    use crate::{Class, Line, RunStop};
+    const TASK: u64 = 1;
+    const ATTEMPT: u64 = 1;
+    const FIRST: &[u8] = b"first command";
+    const LAST: &[u8] = b"last command";
+    let mut h = Harness::new();
+    h.make([task(TASK, &[])].into());
+    claim(&mut h, ATTEMPT, 10);
+    start(&mut h, ATTEMPT, 11);
+    let cut: crate::CutDescriptions = Box::new([Box::from(FIRST), Box::new([]), Box::from(LAST)]);
+    let out = h.send(Event::Activation {
+        reads_project: false,
+        reply_to: to(),
+        task: TASK,
+        attempt: ATTEMPT,
+        end: End::Failed(Class::Run),
+        saved: None,
+        cause: Cause::Unpriced,
+        stopped: RunStop::new(None, cut.clone()).expect("whole command descriptions"),
+    });
+    let expected = Line::RunEnded {
+        attempt: ATTEMPT,
+        end: EndKind::Failed { class: Class::Run, invalid_result: None, unreadable: None },
+        spent: 0,
+        bound: None,
+        cut,
+    };
+    let mut found = false;
+    for request in &out {
+        if let Request::Save { record: Stored::Activity(row) } = request
+            && row.task == TASK
+            && row.line == expected
+        {
+            found = true;
+        }
+    }
+    assert!(found, "the failure's activity retains both named and unnamed commands in order");
 }
 
 #[test]

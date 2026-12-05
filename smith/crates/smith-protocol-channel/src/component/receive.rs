@@ -328,6 +328,7 @@ impl Component {
             Time::ZERO,
             run::Answer::Failed { failure: run::RunFailure::Transcript(reason), spent: run::Spend::ZERO, turns: 0 },
             None,
+            Box::default(),
             &self.bodies,
             &self.charter,
         )?;

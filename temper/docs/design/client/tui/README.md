@@ -11,8 +11,11 @@
 - `pages/refused.md`: the screen for a build the engine refuses.
 - `pages/launchpad.md`: the launchpad, its tabs and their list, and walking what needs you.
 - `pages/keys.md`: the launchpad's keys: the box and the list as the focus's two places, the list's single keys, renaming a chat on its row and the keys screen.
+- `pages/config.md`: the launchpad's Config tab, the person's terminal preferences.
 - `pages/projects.md`: another project, `/project` and its list.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/run-end.md`: the line a conversation draws where a run ended without its words to the person.
+- `pages/thinking.md`: a turn's thinking, in the conversation and the working row.
 - `pages/waiting.md`: what a chat waits on: the row above its box, the list Ctrl-g and `/waiting` open, and their facts.
 - `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.

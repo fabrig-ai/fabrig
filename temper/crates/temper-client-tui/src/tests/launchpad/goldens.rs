@@ -1,9 +1,9 @@
-//! The four launchpad tabs, laid with the measured body rows of the window.
+//! The launchpad tabs, laid with the measured body rows of the window.
 use super::{
     BRIEF_AT, CHAT, FOUR_POINTS, MINUTE, NOW, PROJECT, editing_name, f, home_team, line, on, piece, project_needs, team,
 };
 use crate::{
-    Row, Scheme, Tab, Told, Tui,
+    Preference, Row, Scheme, Tab, Told, Tui,
     view::{
         self, foot,
         launchpad::{self, Entry, NeedRow},
@@ -349,6 +349,65 @@ fn the_launchpads_are_their_goldens() {
         }]);
     }
     row_name_golden(&mut normal);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden table embeds its reviewed prints")]
+fn config_draws_the_preference_rows() {
+    const SHORT: Size = Size { columns: 64, rows: 24 };
+    let root = root(false);
+    for (name, scheme, size, shown, expected) in [
+        (
+            "launchpad-config-80x24-dark",
+            Scheme::Dark,
+            FULL,
+            false,
+            include_bytes!("../golden/launchpad-config-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-80x24-light",
+            Scheme::Light,
+            FULL,
+            false,
+            include_bytes!("../golden/launchpad-config-80x24-light.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-110x32-dark",
+            Scheme::Dark,
+            WIDE,
+            false,
+            include_bytes!("../golden/launchpad-config-110x32-dark.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-110x32-light",
+            Scheme::Light,
+            WIDE,
+            false,
+            include_bytes!("../golden/launchpad-config-110x32-light.txt").as_slice(),
+        ),
+        (
+            "launchpad-config-shown-64x24-dark",
+            Scheme::Dark,
+            SHORT,
+            true,
+            include_bytes!("../golden/launchpad-config-shown-64x24-dark.txt").as_slice(),
+        ),
+    ] {
+        let mut tui = on(Tab::Config);
+        tui.step(Told::Size { columns: size.columns });
+        tui.step(Told::Thinking { shown });
+        tui.step(Told::Picked { row: Some(Row::Preference { preference: Preference::Thinking }), in_list: true });
+        let view = laid(&root, &mut tui, scheme, size, false);
+        super::super::goldens::check(&[super::super::goldens::Golden {
+            name,
+            tree: view.tree(),
+            scheme,
+            size,
+            background: Some(crate::theme::palette(scheme)[0].1),
+            focus: Focus::default(),
+            want: expected,
+        }]);
+    }
 }
 
 #[expect(clippy::disallowed_macros, reason = "the golden embeds its reviewed print")]

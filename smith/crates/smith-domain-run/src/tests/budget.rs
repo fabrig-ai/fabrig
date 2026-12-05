@@ -1,6 +1,56 @@
 use super::*;
 
 #[test]
+fn absent_bounds_use_the_agent_ceiling_for_reserves_and_still_require_spend() {
+    let selected = charter();
+    let ceiling = LIMITS.budget;
+    let budget = Budget { turns: 0, time: Duration::ZERO, ..selected.budget };
+    assert_eq!(budget.check(&ceiling), Ok(()));
+    assert_eq!(crate::admit(&budget, selected.reserve, &selected.llm, &ceiling, None), Ok(()));
+    for (reserve, part) in [
+        (crate::charter::Reserve { turns: ceiling.turns, ..selected.reserve }, crate::Part::Turns),
+        (crate::charter::Reserve { time: ceiling.time, ..selected.reserve }, crate::Part::Time),
+    ] {
+        assert_eq!(
+            crate::admit(&budget, reserve, &selected.llm, &ceiling, None),
+            Err(crate::BudgetRefusal::Reserve(part))
+        );
+    }
+    let empty = Budget { spend: 0, ..budget };
+    assert_eq!(empty.check(&ceiling), Err(crate::BudgetRefusal::Empty(crate::Part::Spend)));
+}
+
+#[test]
+fn a_run_with_no_charter_bounds_continues_past_sixty_four_turns_and_an_hour() {
+    let ceiling = Budget { turns: 80, time: Duration::from_secs(4000), ..LIMITS.budget };
+    let mut harness = Harness::new(Limits { budget: ceiling, ..LIMITS });
+    let selected = Charter { budget: Budget { turns: 0, time: Duration::ZERO, ..BUDGET }, ..charter() };
+    let requests = harness.start_workspace(1, selected, None);
+    let [Request::Admitted { .. }, Request::Open { conversation, opening }] = &*requests else {
+        panic!("expected a main opening, got {requests:?}");
+    };
+    assert_eq!(opening.budget, Budget { spend: BUDGET.spend, ..ceiling });
+    assert!(skein_lib::bytes::find(&opening.system, b"At open, you have 80 turns and 4000 seconds").is_some());
+    let main = *conversation;
+    assert!(harness.step(Event::Started { conversation: main, peer: PEER }).is_empty());
+    for _ in 0_u32..65 {
+        harness.after(Duration::from_secs(56));
+        assert!(!harness.domain.is_due(harness.env.now));
+        assert_eq!(
+            crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(1)),
+            crate::CompletionPermit::Allowed
+        );
+        assert!(harness.step(Event::Used { conversation: main, spend: spend(1) }).is_empty());
+    }
+    assert_eq!(
+        crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(1)),
+        crate::CompletionPermit::Allowed
+    );
+    harness.env.now = Time::ZERO.saturating_add(ceiling.time);
+    assert_eq!(harness.fire().as_ref(), &[Request::Close { peer: PEER }]);
+}
+
+#[test]
 fn a_snapshot_rounds_used_time_up_to_a_whole_millisecond() {
     for (nanos, millis) in [(0, 0), (1, 1), (1_000_000, 1), (2_000_000_500, 2_001)] {
         let mut harness = Harness::new(LIMITS);
@@ -27,7 +77,7 @@ fn reaching_the_scalar_cap_settles_wait_and_fails_only_after_yield() {
         crate::CompletionPermit::Denied(Exhausted::Spend)
     );
     let wait = Event::Delegated {
-        jobs: None,
+        held: None,
         conversation: main,
         call: Token::new(91),
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -265,7 +315,7 @@ fn ordinary_time_exhaustion_parks_a_wait_and_withholds_its_seen_call() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation: main,
                 call: Token::new(91),
                 name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -278,7 +328,7 @@ fn ordinary_time_exhaustion_parks_a_wait_and_withholds_its_seen_call() {
     harness.env.now = Time::ZERO.saturating_add(Duration::from_secs(540));
     assert_eq!(harness.fire().as_ref(), &[returned(91, Returned::Withheld), Request::Close { peer: PEER }]);
     let (_, answer) = answered(harness.step(ended(main, End::Closed, Spend::ZERO)));
-    assert_eq!(answer, Answer::Parked { spent: Spend::ZERO, turns: 0 });
+    assert_eq!(answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 });
 }
 
 #[test]

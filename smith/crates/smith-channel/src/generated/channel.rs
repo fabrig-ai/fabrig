@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 14;
 pub const LAYOUT: [u8; 32] = [
-    0xdc, 0xb7, 0xba, 0xe9, 0xa8, 0x36, 0x48, 0xd0, 0x52, 0xcc, 0x00, 0x5e, 0x9b, 0xe2, 0x34, 0xc8, 0xd2, 0x14, 0x1c,
-    0x43, 0xb7, 0x38, 0xc8, 0xa6, 0x45, 0x43, 0xd6, 0xcf, 0x4c, 0x9e, 0xde, 0x4b,
+    0x65, 0x5a, 0x10, 0x37, 0x01, 0xc0, 0x1c, 0x10, 0xb7, 0xe4, 0xbc, 0xfb, 0x11, 0x8c, 0x7c, 0xbb, 0x0a, 0x62, 0x99,
+    0xa7, 0x14, 0xab, 0xe6, 0xc8, 0x5c, 0x9b, 0x59, 0x97, 0x06, 0xc6, 0x8e, 0x57,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -58,6 +58,7 @@ pub struct Limits {
     pub turn_body: u32,
     pub part_body: u32,
     pub kept_part_body: u32,
+    pub background_description_some: u32,
     pub usage_window_label: u32,
     pub account_refused_code: u32,
     pub account_refused_reason: u32,
@@ -70,6 +71,8 @@ pub struct Limits {
     pub program_fault_name: u32,
     pub program_fault_detail: u32,
     pub accepted_result: u32,
+    pub answer_cut_short: u32,
+    pub answer_cut_short_item: u32,
     pub live_call_id: u32,
     pub live_call_tool: u32,
     pub live_bytes: u32,
@@ -117,6 +120,7 @@ pub const CEILINGS: Limits = Limits {
     turn_body: 33_554_432,
     part_body: 33_554_432,
     kept_part_body: 33_554_432,
+    background_description_some: 256,
     usage_window_label: 32,
     account_refused_code: 128,
     account_refused_reason: 512,
@@ -129,6 +133,8 @@ pub const CEILINGS: Limits = Limits {
     program_fault_name: 32,
     program_fault_detail: 512,
     accepted_result: 67_108_864,
+    answer_cut_short: 16,
+    answer_cut_short_item: 256,
     live_call_id: 256,
     live_call_tool: 64,
     live_bytes: 4_096,
@@ -176,6 +182,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "turn_body",
     "part_body",
     "kept_part_body",
+    "background_description_some",
     "usage_window_label",
     "account_refused_code",
     "account_refused_reason",
@@ -188,6 +195,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "program_fault_name",
     "program_fault_detail",
     "accepted_result",
+    "answer_cut_short",
+    "answer_cut_short_item",
     "live_call_id",
     "live_call_tool",
     "live_bytes",
@@ -238,6 +247,7 @@ impl Limits {
             self.turn_body,
             self.part_body,
             self.kept_part_body,
+            self.background_description_some,
             self.usage_window_label,
             self.account_refused_code,
             self.account_refused_reason,
@@ -250,6 +260,8 @@ impl Limits {
             self.program_fault_name,
             self.program_fault_detail,
             self.accepted_result,
+            self.answer_cut_short,
+            self.answer_cut_short_item,
             self.live_call_id,
             self.live_call_tool,
             self.live_bytes,
@@ -301,6 +313,7 @@ impl Limits {
             turn_body: self.turn_body.min(most),
             part_body: self.part_body.min(most),
             kept_part_body: self.kept_part_body.min(most),
+            background_description_some: self.background_description_some.min(most),
             usage_window_label: self.usage_window_label.min(most),
             account_refused_code: self.account_refused_code.min(most),
             account_refused_reason: self.account_refused_reason.min(most),
@@ -313,6 +326,8 @@ impl Limits {
             program_fault_name: self.program_fault_name.min(most),
             program_fault_detail: self.program_fault_detail.min(most),
             accepted_result: self.accepted_result.min(most),
+            answer_cut_short: self.answer_cut_short.min(most),
+            answer_cut_short_item: self.answer_cut_short_item.min(most),
             live_call_id: self.live_call_id.min(most),
             live_call_tool: self.live_call_tool.min(most),
             live_bytes: self.live_bytes.min(most),
@@ -373,6 +388,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TURN_BODY,
     paths::PART_BODY,
     paths::KEPT_PART_BODY,
+    paths::BACKGROUND_DESCRIPTION,
     paths::USAGE_WINDOW_LABEL,
     paths::ACCOUNT_REFUSED_CODE,
     paths::ACCOUNT_REFUSED_REASON,
@@ -385,6 +401,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROGRAM_FAULT_NAME,
     paths::PROGRAM_FAULT_DETAIL,
     paths::ACCEPTED_RESULT,
+    paths::ANSWER_CUT_SHORT,
+    paths::ANSWER_CUT_SHORT,
     paths::LIVE_CALL_ID,
     paths::LIVE_CALL_TOOL,
     paths::LIVE_BYTES,
@@ -582,6 +600,11 @@ pub mod paths {
     pub const LONG_SPAN: Path = Path::new("Long.span");
     pub const LONG_TAIL: Path = Path::new("Long (tail)");
     pub const LONG_DONE_TAIL: Path = Path::new("LongDone (tail)");
+    pub const BACKGROUND_NUMBER: Path = Path::new("Background.number");
+    pub const BACKGROUND_DESCRIPTION: Path = Path::new("Background.description");
+    pub const BACKGROUND_TAIL: Path = Path::new("Background (tail)");
+    pub const BACKGROUND_ENDED_NUMBER: Path = Path::new("BackgroundEnded.number");
+    pub const BACKGROUND_ENDED_TAIL: Path = Path::new("BackgroundEnded (tail)");
     pub const UNAUTHORIZED_ACCOUNT: Path = Path::new("Unauthorized.account");
     pub const UNAUTHORIZED_GENERATION: Path = Path::new("Unauthorized.generation");
     pub const UNAUTHORIZED_TAIL: Path = Path::new("Unauthorized (tail)");
@@ -714,6 +737,8 @@ pub mod paths {
     pub const ANSWER_SPENT: Path = Path::new("Answer.spent");
     pub const ANSWER_LAST_READ: Path = Path::new("Answer.last_read");
     pub const ANSWER_RESULT: Path = Path::new("Answer.result");
+    pub const ANSWER_CUT_SHORT: Path = Path::new("Answer.cut_short");
+    pub const ANSWER_PARKED_BUDGET: Path = Path::new("Answer.parked_budget");
     pub const ANSWER_TAIL: Path = Path::new("Answer (tail)");
     pub const LIVE_KIND_TAG: Path = Path::new("LiveKind (tag)");
     pub const LIVE_CALL_ID: Path = Path::new("LiveCall.id");
@@ -4430,6 +4455,111 @@ impl Record for LongDone {
     }
 }
 
+// Type: Background.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Background {
+    pub number: u32,
+    pub description: Option<Box<[u8]>>,
+}
+
+// Record: Background.
+impl Background {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, background_description_some) },
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for Background {
+    type Limits = Limits;
+    const TAIL: Path = paths::BACKGROUND_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Background")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Background")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.number, limits, out, paths::BACKGROUND_NUMBER)?;
+        field::write(field::Optional { item: field::Text { limit: limits.background_description_some.min(CEILINGS.background_description_some) } }, &self.description, limits, out, paths::BACKGROUND_DESCRIPTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U32, limits, reader, paths::BACKGROUND_NUMBER)?,
+            description: field::read(field::Optional { item: field::Text { limit: limits.background_description_some.min(CEILINGS.background_description_some) } }, limits, reader, paths::BACKGROUND_DESCRIPTION)?,
+        })
+    }
+}
+
+// Type: BackgroundEnded.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BackgroundEnded {
+    pub number: u32,
+}
+
+// Record: BackgroundEnded.
+impl BackgroundEnded {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for BackgroundEnded {
+    type Limits = Limits;
+    const TAIL: Path = paths::BACKGROUND_ENDED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundEnded")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BackgroundEnded")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.number, limits, out, paths::BACKGROUND_ENDED_NUMBER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            number: field::read(field::U32, limits, reader, paths::BACKGROUND_ENDED_NUMBER)?,
+        })
+    }
+}
+
 // Type: Unauthorized.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Unauthorized {
@@ -7985,6 +8115,8 @@ pub struct Answer {
     pub spent: u64,
     pub last_read: Option<u64>,
     pub result: RunResult,
+    pub cut_short: List<Box<[u8]>>,
+    pub parked_budget: Option<BudgetFailureValue>,
 }
 
 // Record: Answer.
@@ -7995,11 +8127,15 @@ impl Answer {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("RunResult"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, answer_cut_short_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, answer_cut_short), item: 5, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Named("BudgetFailureValue"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 78;
+    pub const ENCODED_AT_ZERO: u64 = 103;
 }
 
 impl Record for Answer {
@@ -8028,6 +8164,8 @@ impl Record for Answer {
         field::write(field::U64, &self.spent, limits, out, paths::ANSWER_SPENT)?;
         field::write(field::Optional { item: field::U64 }, &self.last_read, limits, out, paths::ANSWER_LAST_READ)?;
         field::write(field::Nested, &self.result, limits, out, paths::ANSWER_RESULT)?;
+        field::write(field::Sequence { limit: limits.answer_cut_short.min(CEILINGS.answer_cut_short), minimum: 4, item: field::Text { limit: limits.answer_cut_short_item.min(CEILINGS.answer_cut_short_item) } }, &self.cut_short, limits, out, paths::ANSWER_CUT_SHORT)?;
+        field::write(field::Optional { item: field::Nested }, &self.parked_budget, limits, out, paths::ANSWER_PARKED_BUDGET)?;
         Ok(())
     }
 
@@ -8037,6 +8175,8 @@ impl Record for Answer {
             spent: field::read(field::U64, limits, reader, paths::ANSWER_SPENT)?,
             last_read: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ANSWER_LAST_READ)?,
             result: field::read(field::Nested, limits, reader, paths::ANSWER_RESULT)?,
+            cut_short: field::read(field::Sequence { limit: limits.answer_cut_short.min(CEILINGS.answer_cut_short), minimum: 4, item: field::Text { limit: limits.answer_cut_short_item.min(CEILINGS.answer_cut_short_item) } }, limits, reader, paths::ANSWER_CUT_SHORT)?,
+            parked_budget: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ANSWER_PARKED_BUDGET)?,
         })
     }
 }
@@ -8348,6 +8488,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
     skein_codec::bounds::Declaration { name: "AnsweredCall", nodes: AnsweredCall::SHAPE },
     skein_codec::bounds::Declaration { name: "Ask", nodes: Ask::SHAPE },
+    skein_codec::bounds::Declaration { name: "Background", nodes: Background::SHAPE },
+    skein_codec::bounds::Declaration { name: "BackgroundEnded", nodes: BackgroundEnded::SHAPE },
     skein_codec::bounds::Declaration { name: "BudgetCeiling", nodes: BudgetCeiling::SHAPE },
     skein_codec::bounds::Declaration { name: "BudgetCeilingValue", nodes: BudgetCeilingValue::SHAPE },
     skein_codec::bounds::Declaration { name: "BudgetChecks", nodes: BudgetChecks::SHAPE },
@@ -8513,6 +8655,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.turn_body,
     CEILINGS.part_body,
     CEILINGS.kept_part_body,
+    CEILINGS.background_description_some,
     CEILINGS.usage_window_label,
     CEILINGS.account_refused_code,
     CEILINGS.account_refused_reason,
@@ -8525,6 +8668,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.program_fault_name,
     CEILINGS.program_fault_detail,
     CEILINGS.accepted_result,
+    CEILINGS.answer_cut_short,
+    CEILINGS.answer_cut_short_item,
     CEILINGS.live_call_id,
     CEILINGS.live_call_tool,
     CEILINGS.live_bytes,

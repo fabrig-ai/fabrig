@@ -126,17 +126,19 @@ fn owner(task: u64, position: u64, line: c::Activity) -> c::DecodedActivityLine 
 fn result(summary: &[u8]) -> c::Message {
     message(c::Speaker::Person, &[c::Block::Result { call: 3, summary: text(summary), failed: false }])
 }
+fn run_ended(attempt: u64) -> c::Activity {
+    c::Activity::RunEnded { attempt, end: c::RunEnd::Parked, spent: 0, bound: None, cut: List::with_capacity(0) }
+}
 /// Nine retained rows for settled T1; four for T4. No invented Words/News rows.
 pub fn activity(dark: bool, landed: bool, turn_text: u32) -> c::ActivityPage {
     let task = if dark { 4 } else { 1 };
     let attempt = if dark { 4 } else { 1 };
     let mut rows = List::with_capacity(9);
     if dark {
-        rows.push(owner(task, 4, c::Activity::RunEnded { attempt, end: c::RunEnd::Parked, spent: 0 })).expect("parked");
+        rows.push(owner(task, 4, run_ended(attempt))).expect("parked");
     } else {
         if landed {
-            rows.push(owner(task, 9, c::Activity::RunEnded { attempt: 3, end: c::RunEnd::Parked, spent: 0 }))
-                .expect("parked");
+            rows.push(owner(task, 9, run_ended(3))).expect("parked");
             rows.push(turn(8, 3, 1, &[
                 result(b"Begin the work your brief describes.\n\n2: Result from task 2:\n1a2b3c4abcdef0123456789abcdef0123456789abcd"),
                 message(c::Speaker::Assistant, &[c::Block::Text(text(LANDED)), call(3, b"wait", b"{}", None)]),
@@ -162,7 +164,7 @@ pub fn activity(dark: bool, landed: bool, turn_text: u32) -> c::ActivityPage {
             ))
             .expect("heard");
         }
-        rows.push(owner(task, 5, c::Activity::RunEnded { attempt, end: c::RunEnd::Parked, spent: 0 })).expect("parked");
+        rows.push(owner(task, 5, run_ended(attempt))).expect("parked");
         rows.push(turn(4, attempt, 2, &[message(c::Speaker::Assistant, &[call(3, b"wait", b"{}", None)])], turn_text))
             .expect("waiting turn");
     }

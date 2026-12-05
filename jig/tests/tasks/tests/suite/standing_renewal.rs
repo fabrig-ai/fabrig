@@ -100,6 +100,7 @@ fn standing_live_at_a_period_start_renews_in_the_decision_ending_its_run() {
             end,
             saved: None,
             cause: Cause::Priced { cumulative: 30 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         });
         assert!(
             world.staged_requests().iter().any(|request| matches!(request,

@@ -33,6 +33,7 @@ fn a_file_changed_behind_the_sessions_back_refuses_the_store() {
         | ToDomain::Read { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
+        | ToDomain::JobEnded { .. }
         | ToDomain::Aborted { .. }) => panic!("expected load: {other:?}"),
     };
     world.change_behind_session(b"a", b"new");
@@ -205,6 +206,7 @@ fn referee_writes_only_within_a_writable_root_and_answers_each_call_once() {
         | ToDomain::Read { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
+        | ToDomain::JobEnded { .. }
         | ToDomain::Aborted { .. }) => panic!("expected a load: {other:?}"),
     };
     let stored = writable.request(FromDomain::Op {
@@ -443,6 +445,7 @@ fn selected_paths_form_a_tree_over_the_shared_fake_machine_and_settle_once() {
             | ToDomain::Read { .. }
             | ToDomain::HooksProbed { .. }
             | ToDomain::Checked { .. }
+            | ToDomain::JobEnded { .. }
             | ToDomain::Aborted { .. }) => panic!("selected listing: {other:?}"),
         };
         assert_eq!(entries[0].name.as_ref(), b"src");
@@ -481,6 +484,7 @@ fn removal_checks_versions_and_confines_one_file_or_empty_directory() {
         | ToDomain::Read { .. }
         | ToDomain::HooksProbed { .. }
         | ToDomain::Checked { .. }
+        | ToDomain::JobEnded { .. }
         | ToDomain::Aborted { .. }) => panic!("read before removal: {terminal:?}"),
     };
     let assert_preserved = |world: &mut World, source: &[u8]| {

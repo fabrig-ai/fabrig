@@ -46,6 +46,8 @@ pub enum Line {
         attempt: u64,
         end: EndKind,
         spent: u64,
+        bound: Option<crate::RunBound>,
+        cut: crate::CutDescriptions,
     },
     Turn {
         reply: u64,
@@ -179,9 +181,11 @@ pub fn line_bytes_limit(limits: &crate::Limits) -> Option<u64> {
         .checked_mul(u64::try_from(size_of::<crate::ResultField>()).ok()?)?
         .checked_add(u64::from(limits.message_bytes.max(limits.result_bytes)))?;
     let notice = len_u64(crate::ANSWER_NOTICE_BYTES);
+    let cut = u64::from(crate::RunStop::COMMANDS)
+        .checked_mul(len_u64(size_of::<Box<[u8]>>()).checked_add(u64::from(crate::RunStop::DESCRIPTION_BYTES))?)?;
     u64::try_from(size_of::<ActivityLine>())
         .ok()?
-        .checked_add(caller.max(notice).max(u64::from(STOOD_WORDS)).max(u64::from(NOW_LINE)))
+        .checked_add(caller.max(notice).max(cut).max(u64::from(STOOD_WORDS)).max(u64::from(NOW_LINE)))
 }
 
 /// Whole-decision line ceiling: admission, decisions and lifecycle cascades,

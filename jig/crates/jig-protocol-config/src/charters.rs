@@ -346,7 +346,7 @@ fn hosts(object: &mut read::Object, document: &Document, path: &Path, problems: 
 }
 fn validate(charter: &Charter, path: &Path, problems: &mut Problems) {
     let policy = &charter.policy;
-    if policy.turns <= policy.reserve_turns || policy.time <= policy.reserve_time {
+    if !policy.bounds_hold_reserve() {
         problems.push(path.clone(), What::Reserve { charter: charter.number });
     }
     let enough = match jig_domain_core_vocabulary::reserve_floor(policy) {

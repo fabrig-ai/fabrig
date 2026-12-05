@@ -104,6 +104,10 @@ pub enum Request {
     Long { client: Token, operation: crate::Operation, span: Duration },
     /// One prior long operation ended.
     LongDone { client: Token },
+    /// Main started a command that keeps running alongside its turns.
+    Background { client: Token, number: u32, description: Option<Box<[u8]>> },
+    /// A background command ended before the run answered.
+    BackgroundEnded { client: Token, number: u32 },
     /// Known-account credential rejection notice.
     Unauthorized { client: Token, account: u32, generation: u64 },
     /// One program allowance observation for the run's account.

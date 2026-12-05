@@ -458,6 +458,7 @@ fn a_park_at_stall_passes_up_instead_of_reminding() {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Unpriced,
+            stopped: tasks::RunStop::empty(),
         });
         assert!(world.staged_requests().iter().any(stalled));
         commit(&mut world);

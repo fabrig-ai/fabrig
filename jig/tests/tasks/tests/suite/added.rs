@@ -169,6 +169,7 @@ fn a_live_run_finishes_done_as_parked_keeps_saved_state_and_names_its_dependenci
             end: End::Finished { result: report(), cancel_delegates: false },
             saved: Some(saved),
             cause: Cause::Priced { cumulative: 0 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         }),
         Reply::Acknowledged(tasks::Accepted::New)
     );

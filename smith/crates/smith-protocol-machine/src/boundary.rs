@@ -31,6 +31,8 @@ pub enum FromDomain {
 pub enum ToDomain {
     /// The tools operation's single terminal.
     Done { owner: Token, done: tools::Done },
+    /// A held job's process exited; its output can still be collected.
+    JobEnded { owner: Token },
     /// A bounded guide read's single terminal.
     Read { owner: Token, read: run::Read },
     /// A hooks directory probe's terminal, after its descriptors close.

@@ -34,7 +34,7 @@ fn a_run_tells_what_it_did_as_content_free_facts() {
     harness.after(Duration::from_secs(3));
     drop(harness.step(Event::Used { conversation: child, spend: spend(100) }));
     harness.after(Duration::from_secs(2));
-    drop(harness.step(Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"done") }));
+    drop(harness.step(Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"done") }));
     drop(harness.step(ended(child, End::Closed, spend(100))));
     drop(harness.step(finish(main, 8, verdict(b"approve", Box::new([])))));
     drop(harness.step(ended(main, End::Closed, Spend::ZERO)));

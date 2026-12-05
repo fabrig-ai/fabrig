@@ -261,6 +261,15 @@ pub fn model_failure_to_record(value: &jig_domain_host::ModelFailure) -> jig_pro
 }
 
 #[must_use]
+pub fn run_bound_to_record(value: &jig_domain_link::RunBound) -> jig_protocol_worker_wire::v22::RunBound {
+    match value {
+        jig_domain_link::RunBound::Turns(held) => jig_protocol_worker_wire::v22::RunBound::Turns(jig_protocol_worker_wire::v22::RunBoundTurns { value: *held }),
+        jig_domain_link::RunBound::Time(held) => jig_protocol_worker_wire::v22::RunBound::Time(jig_protocol_worker_wire::v22::RunBoundTime { value: *held }),
+        jig_domain_link::RunBound::Spend(held) => jig_protocol_worker_wire::v22::RunBound::Spend(jig_protocol_worker_wire::v22::RunBoundSpend { value: *held }),
+    }
+}
+
+#[must_use]
 pub fn operation_to_record(value: &jig_domain_link::Operation) -> jig_protocol_worker_wire::v22::Operation {
     match value {
         jig_domain_link::Operation::Checks => jig_protocol_worker_wire::v22::Operation::Checks,

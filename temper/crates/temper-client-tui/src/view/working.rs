@@ -1,5 +1,5 @@
 //! The working row (temper/docs/design/client/tui/pages/chat.md, 1, The working row).
-use super::{foot::width, text};
+use super::{foot::width, one_line, text, thinking};
 use crate::{
     limits::TWINKLE,
     look,
@@ -8,9 +8,15 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
-    thread::{Thread, Words as Sent, window::Edge},
+    thread::{
+        Thread, Words as Sent,
+        window::{Edge, End as EdgeEnd},
+    },
 };
-use skein_lib::{Duration, Wall, bytes::concat};
+use skein_lib::{
+    Duration, Wall,
+    bytes::{concat, copy_of},
+};
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::Chat};
 use temper_client_view_parts::shared;
@@ -49,7 +55,7 @@ pub(super) struct FirstSeen {
 #[derive(Debug)]
 pub(crate) enum Row {
     Empty,
-    Active { since: Wall, wall: Wall },
+    Active { since: Wall, wall: Wall, label: Option<Box<[u8]>> },
     Waiting(Box<[u8]>),
 }
 
@@ -63,7 +69,7 @@ impl Row {
 
     pub(super) fn tick(&self) -> Option<Wall> {
         match *self {
-            Self::Active { since, wall } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
+            Self::Active { since, wall, .. } => [twinkle(wall), next_second(since, wall)].into_iter().flatten().min(),
             Self::Empty | Self::Waiting(_) => None,
         }
     }
@@ -131,7 +137,50 @@ fn delegate_wait(chat: &Chat, root: &Domain) -> bool {
     (task.waits_on == c::WaitsOn::Delegates || task.waits_on == c::WaitsOn::News) && chat.waiting_delegates(client) > 0
 }
 
-pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, wall: Wall) -> Row {
+/// Read only after this run began, and never across the opening of a talk.
+fn heading(chat: &Chat, from: Option<u64>) -> Option<&str> {
+    if !chat.thread.lines.edges.reaches(EdgeEnd::Before) {
+        return None;
+    }
+    let mut attempt = chat.thread.attempt;
+    for row in &chat.thread.lines.rows {
+        if let Some(from) = from
+            && row.source.position <= from
+        {
+            break;
+        }
+        if let c::Activity::RunBegan { .. } | c::Activity::RunEnded { .. } = row.source.line {
+            break;
+        }
+        if let Some(name) = row.committed_turn() {
+            if let Some(attempt) = attempt
+                && name.attempt != attempt
+            {
+                break;
+            }
+            attempt = Some(name.attempt);
+        }
+        if let Some((_, turn)) = row.decoded_turn()
+            && let Some(summary) = thinking::summary(turn)
+            && let Some(label) = thinking::label(summary)
+        {
+            return Some(label);
+        }
+    }
+    None
+}
+
+fn command_label(count: usize, oldest: &c::Background, words: &Words) -> Box<[u8]> {
+    if count > 1 {
+        return words.say(Word::WaitingOnCommands, &[Hole::Number(u64::try_from(count).expect("bounded commands"))]);
+    }
+    match oldest.description.as_deref() {
+        Some(description) => words.say(Word::WaitingOnCommand, &[Hole::Name(one_line(description))]),
+        None => words.say(Word::WaitingOnUnnamedCommand, &[]),
+    }
+}
+
+pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, show_thinking: bool, words: &Words, wall: Wall) -> Row {
     let Some(chat) = root.pages().chat() else {
         *seen = None;
         return Row::Empty;
@@ -145,15 +194,6 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
     } else {
         (None, None)
     };
-    let (said, ended) = activity(chat, from);
-    let latest = if let Some((message, _)) = said { Some(message) } else { None };
-    let start = if unrecorded(&chat.thread, latest) {
-        None
-    } else if let Some((_, at)) = said {
-        Some(at)
-    } else {
-        request_time(root, chat)
-    };
     if shared::active(root, words.view()) {
         let first = match seen {
             Some(seen) if seen.task == chat.task && seen.opened == opened => seen.at,
@@ -162,7 +202,32 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, words: &Words, w
                 wall
             }
         };
-        Row::Active { since: if ended { first } else { start.unwrap_or(first) }, wall }
+        let commands = chat.background_commands();
+        if let Some(oldest) = commands.first() {
+            return Row::Active {
+                since: oldest.began,
+                wall,
+                label: Some(command_label(commands.len(), oldest, words)),
+            };
+        }
+        let (said, ended) = activity(chat, from);
+        let latest = if let Some((message, _)) = said { Some(message) } else { None };
+        let start = if unrecorded(&chat.thread, latest) {
+            None
+        } else if let Some((_, at)) = said {
+            Some(at)
+        } else {
+            request_time(root, chat)
+        };
+        Row::Active {
+            since: if ended { first } else { start.unwrap_or(first) },
+            wall,
+            label: if show_thinking && let Some(label) = heading(chat, from) {
+                Some(copy_of(label.as_bytes()))
+            } else {
+                None
+            },
+        }
     } else {
         *seen = None;
         if !delegate_wait(chat, root)
@@ -222,6 +287,14 @@ pub(super) enum Escape {
     Stop,
 }
 
+#[expect(clippy::disallowed_methods, reason = "the animated row clips validated UTF-8 at a word boundary")]
+fn cut_label(label: &[u8], room: u32) -> Box<[u8]> {
+    let label = core::str::from_utf8(label).expect("the working label is UTF-8");
+    let ellipsis = thinking::ELLIPSIS.as_bytes();
+    let prefix = thinking::word_prefix(label, room.saturating_sub(width(ellipsis)));
+    concat(&[prefix.as_bytes(), ellipsis])
+}
+
 pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Escape>, fixed: bool, words: &Words) {
     if fixed {
         b.open(Role::Region);
@@ -231,15 +304,25 @@ pub(super) fn draw(b: &mut Builder, row: &Row, columns: u32, escape: Option<Esca
     match row {
         Row::Empty => {}
         Row::Waiting(wait) => marked(b, STAR, wait, b"", columns),
-        Row::Active { since, wall } => {
+        Row::Active { since, wall, label } => {
             let mark = frame(*wall);
             let room = columns.saturating_sub(2);
-            let working = words.view().say(Shared::RunningWork, &[]);
+            let working;
+            let words_label = if let Some(label) = label {
+                label.as_ref()
+            } else {
+                working = words.view().say(Shared::RunningWork, &[]);
+                &working
+            };
             let separator = words.say(Word::Separator, &[]);
-            let timed = concat(&[&working, &separator, &time(seconds(*since, *wall), words)]);
+            let timed = concat(&[words_label, &separator, &time(seconds(*since, *wall), words)]);
             let timed_width = width(&timed);
             if timed_width > room {
-                marked(b, mark, &working, b"", columns);
+                if label.is_some() && width(words_label) > room && room >= width(thinking::ELLIPSIS.as_bytes()) {
+                    marked(b, mark, &cut_label(words_label, room), b"", columns);
+                } else {
+                    marked(b, mark, words_label, b"", columns);
+                }
             } else {
                 let hint = match escape {
                     Some(Escape::FoldPane) => concat(&[&separator, &words.say(Word::EscFoldsPane, &[])]),

@@ -635,6 +635,7 @@ fn activating_a_claimant_still_tells_its_taken_hold() {
             },
             saved: None,
             cause: tasks::Cause::Priced { cumulative: 0 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         }),
         &mut out,
     );

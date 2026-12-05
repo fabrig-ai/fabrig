@@ -250,6 +250,15 @@ fn a_program_child_that_answers_sends_close_once() {
     assert_eq!(prompt.endpoint, crate::llm::Endpoint(1));
     assert_eq!(prompt.asker, crate::llm::Asker::Child);
     assert!(h.next().is_empty(), "no close before the child's completion terminal");
+    let background = crate::ProgramBackground {
+        task_id: Some(bytes(b"child-task")),
+        description: Some(bytes(b"Child command")),
+        fallback: Box::default(),
+        until: h.env.now.saturating_add(Duration::from_secs(30)),
+        ended: false,
+    };
+    crate::background::program_started(&mut h.domain, child, background);
+    assert!(h.domain.notices.is_empty(), "child work is not main's");
     assert!(h.says(child, b"It is in main.rs.").is_empty());
     assert_eq!(h.next().as_ref(), &[Request::Lower(crate::Lower::Close { owner: child })]);
     let (owner, prompt) = completing(h.next());
@@ -465,4 +474,104 @@ fn a_finite_program_conversation_parks_after_its_text_only_reserve() {
     let [Request::Answer { answer: run::Answer::Parked { turns: 2, .. }, .. }] = emitted.as_ref() else {
         panic!("parked: {emitted:?}");
     };
+}
+
+#[test]
+fn a_program_wait_is_released_at_the_background_result_deadline() {
+    for id in [None, Some(bytes(b"silent"))] {
+        let mut h = program();
+        let mut charter = charter();
+        charter.waiting = Duration::ZERO;
+        charter.grants.wait = true;
+        let (_, owner, _) = h.admit(7, charter);
+        assert!(
+            h.answer(
+                owner,
+                Box::new([Said::ToolCall {
+                    id: bytes(b"bash"),
+                    name: bytes(b"Bash"),
+                    input: bytes(b"{}"),
+                    call: Decoded::Builtin { effect: tools::Effect::Write },
+                    replay: None,
+                }])
+            )
+            .is_empty()
+        );
+        let (owner, _) = completing(h.next());
+        let until = h.env.now.saturating_add(Duration::from_millis(100));
+        let started = h.step(Event::Below(crate::Below::BuiltinResult {
+            owner,
+            id: bytes(b"bash"),
+            text: bytes(b"running"),
+            error: false,
+            background: Some(crate::ProgramBackground {
+                task_id: id,
+                description: None,
+                fallback: bytes(b"make test"),
+                until,
+                ended: false,
+            }),
+        }));
+        assert_eq!(started.as_ref(), &[Request::Background { host_run: Token::new(7), number: 1, description: None }]);
+        let wait = |id| {
+            Box::new([Said::ToolCall {
+                id: bytes(id),
+                name: bytes(b"wait"),
+                input: bytes(b"{}"),
+                call: Decoded::Served { ask: Ask::Wait },
+                replay: None,
+            }])
+        };
+        h.env.now = Time::from_nanos(until.as_nanos() - 1);
+        assert_eq!(h.domain.next_deadline(), Some(until));
+        assert!(h.answer(owner, wait(b"held")).is_empty());
+        let (owner, prompt) = completing(h.next());
+        let [Block::ToolResult { id, result: Returned::Text { text, error: true, .. } }] = last(&prompt) else {
+            panic!("recoverable refusal: {:?}", last(&prompt));
+        };
+        assert_eq!(id.as_ref(), b"held");
+        assert!(skein_lib::bytes::find(text, b"stop background command: make test.").is_some());
+        h.env.now = until;
+        assert_eq!(h.fire().as_ref(), &[Request::BackgroundEnded { host_run: Token::new(7), number: 1 }]);
+        let requested = h.answer(owner, wait(b"park"));
+        assert_eq!(requested.as_ref(), &[Request::Waiting { host_run: Token::new(7), read: None }]);
+        let answered = h.next();
+        let [Request::Answer { answer: run::Answer::Parked { budget: None, .. }, cut_short, .. }] = answered.as_ref()
+        else {
+            panic!("park after expiry: {answered:?}");
+        };
+        assert!(cut_short.is_empty());
+    }
+}
+
+#[test]
+fn a_program_answer_lists_the_first_sixteen_unended_descriptions() {
+    let mut h = program();
+    let (run, owner, _) = h.admit(7, charter());
+    let until = h.env.now.saturating_add(Duration::from_secs(30));
+    for number in 1..=19 {
+        let name = skein_lib::Decimal::of(u64::from(number));
+        let description = if number == 2 { None } else { Some(bytes(name.as_bytes())) };
+        let background = crate::ProgramBackground {
+            task_id: Some(bytes(name.as_bytes())),
+            description: description.clone(),
+            fallback: bytes(b"the command is not for the host"),
+            until,
+            ended: false,
+        };
+        crate::background::program_started(&mut h.domain, owner, background);
+        assert_eq!(h.domain.notices.pop(), Some(Request::Background { host_run: Token::new(7), number, description }));
+    }
+    let ended = h.step(Event::Below(crate::Below::ProgramBackgroundEnded { owner, task_id: bytes(b"1") }));
+    assert_eq!(ended.as_ref(), &[Request::BackgroundEnded { host_run: Token::new(7), number: 1 }]);
+    assert!(h.step(Event::Cancel { run }).is_empty());
+    assert_eq!(h.next().as_ref(), &[Request::Lower(crate::Lower::Cancel { owner })]);
+    let answer = h.step(Event::Below(crate::Below::Cancelled { owner }));
+    let [Request::Answer { cut_short, .. }] = answer.as_ref() else { panic!("final answer: {answer:?}") };
+    let mut expected = List::with_capacity(16);
+    expected.push(Box::default()).expect("undescribed command");
+    for number in 3_u64..=17 {
+        expected.push(bytes(skein_lib::Decimal::of(number).as_bytes())).expect("description");
+    }
+    assert_eq!(cut_short.as_ref(), expected.as_slice());
 }

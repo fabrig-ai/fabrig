@@ -3,7 +3,9 @@
 use crate::generated::worker_wire as mapped;
 use alloc::boxed::Box;
 use jig_domain_host as host;
-use jig_domain_link::{Form, Hello, JobKind, Login, LoginMethod, Scheme, SourceName, valid_program_endpoints};
+use jig_domain_link::{
+    BackgroundChange, Form, Hello, JobKind, Login, LoginMethod, Scheme, SourceName, valid_program_endpoints,
+};
 use jig_protocol_worker_wire::{self as wire, Record};
 use skein_codec::convert::{token_to_domain, token_to_record, wall_to_domain};
 use skein_lib::{Duration, List, Reader, Token};
@@ -290,6 +292,20 @@ fn fact(record: wire::Fact) -> host::LinkUp {
                 piece: mapped::piece_to_domain(piece),
             };
         }
+        wire::FactValue::BackgroundBegun(wire::BackgroundBegun { number, description }) => {
+            return host::LinkUp::Background {
+                run: token_to_domain(fields.task),
+                attempt: token_to_domain(fields.attempt),
+                change: BackgroundChange::Begun { number, description },
+            };
+        }
+        wire::FactValue::BackgroundEnded(wire::BackgroundEnded { number }) => {
+            return host::LinkUp::Background {
+                run: token_to_domain(fields.task),
+                attempt: token_to_domain(fields.attempt),
+                change: BackgroundChange::Ended { number },
+            };
+        }
         wire::FactValue::Phase(value) => host::AgentActivity::Phase(mapped::phase_to_domain(value.value)),
         wire::FactValue::Long(value) => {
             host::AgentActivity::Long { operation: mapped::operation_to_domain(value.operation), span: value.span }
@@ -334,6 +350,7 @@ impl Parts {
         self.values.into_boxed()
     }
 }
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub(crate) fn answer(record: wire::Answer, parts: &mut Parts) -> host::LinkUp {
     let fields = record;
     let ending = ending(fields.ending, parts);
@@ -346,6 +363,11 @@ pub(crate) fn answer(record: wire::Answer, parts: &mut Parts) -> host::LinkUp {
             turns: fields.turns,
             spent: fields.spent,
             ending,
+            bound: match fields.bound {
+                Some(bound) => Some(mapped::run_bound_to_domain(bound)),
+                None => None,
+            },
+            cut: fields.cut.into_boxed(),
         },
     }
 }

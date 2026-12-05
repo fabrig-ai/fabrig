@@ -835,10 +835,10 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// The chat's default matches the implementer; inherited fields are
-// also assembled from the current charter at setting reads (stock.md, 3).
+// The chat inherits the implementer's capabilities at setting reads, not
+// its run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(17, WORK_TURNS, WORK_TIME, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
+    let mut value = charter(17, 0, Duration::ZERO, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);
     value
 }

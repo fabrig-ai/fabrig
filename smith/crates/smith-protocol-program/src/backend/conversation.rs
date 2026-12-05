@@ -93,6 +93,12 @@ impl Backend {
             }
             return;
         }
+        if kind == Some(b"system")
+            && json::text_in(&document, json::field(&document, 0, b"subtype")) == Some(b"task_notification")
+        {
+            self.background_ended(&document, up);
+            return;
+        }
         if self.stopping.waiting() {
             if kind == Some(b"result") {
                 // Note rendering reuses the parser's workspace term.
@@ -216,7 +222,7 @@ impl Backend {
                 self.turns.assistant(document, self.settings.translation.client.input)?;
             }
             Some(b"result") => return self.result_record(env, document, up, below),
-            Some(b"user") => self.builtin_results(document, up)?,
+            Some(b"user") => self.builtin_results(env.now, document, up)?,
             Some(b"system") => return self.system_record(env.now, document),
             Some(b"rate_limit_event") => {
                 let info = json::field(document, 0, b"rate_limit_info");
@@ -587,6 +593,8 @@ fn register_blocks(ledger: &mut List<calls::Call>, blocks: &[llm::Said], message
                             input: input.clone(),
                             rpc: None,
                             answer: None,
+                            background_input: None,
+                            background: None,
                             answered: false,
                             prompted: false,
                             eligible: true,

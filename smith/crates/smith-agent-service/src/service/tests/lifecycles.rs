@@ -7,14 +7,14 @@ fn each_settled_answer_gives_its_last_line() {
     let refusal = run::Refusal::Invalid(run::Invalid::Workspace);
     let now = Time::from_nanos(2_000_000);
     let rows = [
-        (run::Answer::Parked { spent: run::Spend::ZERO, turns: 0 }, None, None),
+        (run::Answer::Parked { budget: None, spent: run::Spend::ZERO, turns: 0 }, None, None),
         (
             run::Answer::Failed { failure: failed.clone(), spent: run::Spend::ZERO, turns: 0 },
             None,
             Some(smith_protocol_events::failure_record(failed, now)),
         ),
         (run::Answer::Refused(refusal.clone()), None, Some(smith_protocol_events::refusal_record(&refusal))),
-        (run::Answer::Parked { spent: run::Spend::ZERO, turns: 0 }, Some(Failure::Send), None),
+        (run::Answer::Parked { budget: None, spent: run::Spend::ZERO, turns: 0 }, Some(Failure::Send), None),
     ];
     for (answer, unsent, expected) in rows {
         let mut service = without_channel();

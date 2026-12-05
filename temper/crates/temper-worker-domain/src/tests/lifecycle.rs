@@ -268,6 +268,8 @@ fn notices_keep_the_source_and_reset_and_do_not_replace_the_terminal() {
             | agent::Up::Prepared { .. }
             | agent::Up::Long { .. }
             | agent::Up::LongDone
+            | agent::Up::Background { .. }
+            | agent::Up::BackgroundEnded { .. }
             | agent::Up::Waiting { .. }
             | agent::Up::Signalled { .. }
             | agent::Up::Usage { .. }
@@ -296,6 +298,8 @@ fn notices_keep_the_source_and_reset_and_do_not_replace_the_terminal() {
             | agent::Up::Prepared { .. }
             | agent::Up::Long { .. }
             | agent::Up::LongDone
+            | agent::Up::Background { .. }
+            | agent::Up::BackgroundEnded { .. }
             | agent::Up::Waiting { .. }
             | agent::Up::Signalled { .. }
             | agent::Up::Usage { .. }
@@ -320,6 +324,8 @@ fn a_terminal_authentication_failure_does_not_synthesize_an_account_notice() {
     h.started();
     let rows = h.say(agent::Up::Answer {
         answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,
@@ -365,6 +371,7 @@ fn no_notices(rows: &[Request]) {
             | host::LinkUp::Call { .. }
             | host::LinkUp::Model { .. }
             | host::LinkUp::Piece { .. }
+            | host::LinkUp::Background { .. }
             | host::LinkUp::Activity { .. }
             | host::LinkUp::JobAnswer { .. }
             | host::LinkUp::Ask { .. }
@@ -449,6 +456,8 @@ fn model_failure_detail_survives_answer_and_empty_reap() {
         h.hold = delayed;
         h.say(agent::Up::Answer {
             answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns: 0,
                 spent: 0,
@@ -493,6 +502,8 @@ fn untooled_failure_detail_survives_answer_and_empty_reap() {
         h.hold = delayed;
         h.say(agent::Up::Answer {
             answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns: 0,
                 spent: 0,
@@ -617,7 +628,14 @@ fn refused_answer() -> agent::Up {
 
 fn start_refused(refusal: agent::Refusal) -> agent::Up {
     agent::Up::Answer {
-        answer: agent::Answer { read: None, turns: 0, spent: 0, result: agent::RunResult::Refused { refusal } },
+        answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: agent::RunResult::Refused { refusal },
+        },
     }
 }
 

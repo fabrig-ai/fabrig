@@ -1,6 +1,6 @@
 //! What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 1 to 3).
 pub(crate) mod list;
-use super::{foot::width, launchpad, text, working};
+use super::{foot::width, launchpad, one_line, text, working};
 use crate::{
     look,
     words::{Word, Words},
@@ -200,17 +200,6 @@ impl Row {
         b.close();
         b.close();
     }
-}
-
-// A title or a result is one display line, never wrapped by an embedded break.
-fn one_line(bytes: &[u8]) -> Box<[u8]> {
-    let mut line = copy_of(bytes);
-    for byte in &mut line {
-        if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
-            *byte = b' ';
-        }
-    }
-    line
 }
 
 #[expect(clippy::disallowed_methods, reason = "twenty title characters are counted as Unicode scalars")]

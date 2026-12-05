@@ -381,6 +381,7 @@ fn an_agents_run_refusal_follows_its_retained_conversation() {
             task: TASK,
             attempt: Some(f::task::RUN_ATTEMPT),
             committed_turn: 1,
+            background: List::with_capacity(0),
             writing: Some(run_text(HELD, 0)),
             call: None,
         })),

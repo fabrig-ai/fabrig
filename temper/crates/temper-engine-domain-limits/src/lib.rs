@@ -253,11 +253,12 @@ pub const fn default_watermark(journal: &JournalLimits) -> u32 {
     journal.commits.saturating_add(journal.deliveries)
 }
 
+#[cfg(test)]
+mod run_policy_tests;
+
 #[must_use]
 pub fn run_policy_bytes(policy: &RunPolicy) -> Option<u64> {
-    if policy.turns == 0
-        || policy.time == skein_lib::Duration::ZERO
-        || policy.call_timeout == skein_lib::Duration::ZERO
+    if policy.call_timeout == skein_lib::Duration::ZERO
         || policy.model.name.is_empty()
         || policy.model.window == 0
         || policy.model.output == 0

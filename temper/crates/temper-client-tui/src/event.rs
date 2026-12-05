@@ -34,6 +34,7 @@ pub enum Event {
     Walk { object: jig_client::contract::ObjectKey, step: WalkStep },
     EndWalk,
     Calls,
+    ChangePreference { preference: Preference },
     Theme { choice: Option<crate::theme::ThemeChoice> },
 }
 
@@ -44,6 +45,14 @@ pub enum Tab {
     Needs,
     Team,
     Brief,
+    Config,
+}
+
+/// The TUI's own preferences (temper/docs/design/client/tui/pages/config.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Preference {
+    Thinking,
+    Theme,
 }
 
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
@@ -53,6 +62,7 @@ pub enum Row {
     Goal { task: u64 },
     Need { object: jig_client::contract::ObjectKey },
     Role { project: u32, task: u64 },
+    Preference { preference: Preference },
 }
 
 /// A seat in a conversation's waiting list; the task survives a move to Ended.

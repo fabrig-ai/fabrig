@@ -1086,6 +1086,7 @@ dependencies = [
  "jig-engine-clients-kit",
  "jig-protocol-engine-clients",
  "jig-protocol-engine-clients-http",
+ "jig-protocol-store-records",
  "jig-protocol-transcript",
  "jig-tasks-kit",
  "jig-test-connector",
@@ -4661,6 +4662,7 @@ dependencies = [
  "smith-local-process-world",
  "smith-local-shell",
  "smith-real-world",
+ "smith-transcript",
  "toml",
 ]
 
@@ -7817,6 +7819,7 @@ dependencies = [
  "skein-world",
  "smith-channel",
  "smith-charter",
+ "smith-domain-run",
  "smith-protocol-channel",
  "smith-protocol-translate",
  "temper-client-domain-forge",

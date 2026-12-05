@@ -38,6 +38,8 @@ enum Body {
     Waiting,
     Long,
     LongDone,
+    Background,
+    BackgroundEnded,
     Unauthorized,
     Limited,
     Usage,
@@ -109,6 +111,13 @@ pub const V14: &[KindRule] = &[
     KindRule { kind: kind::PART, direction: Direction::FromResponder, required: true, body: Body::Part },
     KindRule { kind: kind::PART_KEPT, direction: Direction::FromInitiator, required: true, body: Body::PartKept },
     KindRule { kind: kind::GUIDES, direction: Direction::FromResponder, required: true, body: Body::Guides },
+    KindRule { kind: kind::BACKGROUND, direction: Direction::FromResponder, required: true, body: Body::Background },
+    KindRule {
+        kind: kind::BACKGROUND_ENDED,
+        direction: Direction::FromResponder,
+        required: true,
+        body: Body::BackgroundEnded,
+    },
 ];
 
 /// Build the version-fourteen channel schema from receiving codec limits.
@@ -132,6 +141,8 @@ pub fn schema(limits: &v14::Limits) -> Result<Schema, Overflow> {
             Body::Waiting => v14::Waiting::encoded_bound(limits),
             Body::Long => v14::Long::encoded_bound(limits),
             Body::LongDone => v14::LongDone::encoded_bound(limits),
+            Body::Background => v14::Background::encoded_bound(limits),
+            Body::BackgroundEnded => v14::BackgroundEnded::encoded_bound(limits),
             Body::Unauthorized => v14::Unauthorized::encoded_bound(limits),
             Body::Limited => v14::Limited::encoded_bound(limits),
             Body::Usage => v14::Usage::encoded_bound(limits),

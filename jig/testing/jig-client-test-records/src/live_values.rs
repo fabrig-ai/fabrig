@@ -56,6 +56,7 @@ pub fn run_writing_record() -> w::RunState {
         task: 7,
         attempt: Some(31),
         committed_turn: 2,
+        background: List::with_capacity(0),
         writing: Some(writing_record()),
         call: Some(live_call_record()),
     }

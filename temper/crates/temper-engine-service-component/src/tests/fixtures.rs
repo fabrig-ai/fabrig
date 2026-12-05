@@ -1062,7 +1062,15 @@ pub fn answer(ending: jig_domain_host::Ending) -> jig_domain_host::LinkUp {
     jig_domain_host::LinkUp::Answer {
         run: Token::new(7),
         attempt: Token::new(2),
-        answer: jig_domain_host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending },
+        answer: jig_domain_host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
+            read: None,
+            refused: Box::new([]),
+            turns: 0,
+            spent: 0,
+            ending,
+        },
     }
 }
 
@@ -1076,6 +1084,15 @@ pub fn workers() -> crate::workers::Workers {
 pub fn settle_root(
     service: &mut crate::Service,
     delivered: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
+) -> Option<temper_engine_domain::Assignment> {
+    settle_root_with_party(service, delivered, &mut skein_lib::Queue::uncapped())
+}
+
+#[expect(clippy::too_many_lines, reason = "the fixture routes all root outputs exhaustively")]
+pub fn settle_root_with_party(
+    service: &mut crate::Service,
+    delivered: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
+    party: &mut skein_lib::Queue<temper_engine_domain::Delivery>,
 ) -> Option<temper_engine_domain::Assignment> {
     use temper_engine_domain as root;
     let engine = service.engine.as_mut().expect("engine");
@@ -1122,6 +1139,7 @@ pub fn settle_root(
                         jig_domain_people::Reply::Outcome(jig_domain_people::Outcome::SettingsChanged { revision: 2 })
                     );
                 }
+                root::Request::Party(root::PartyRequest::Deliver(delivery)) => party.push(delivery),
                 root::Request::Party(_) | root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
                 request @ root::Request::Worker(_) => crate::route::request(engine, request),
                 request @ (root::Request::Store(_)

@@ -289,11 +289,13 @@ impl Component {
     }
 
     /// Send the domain's final answer and finish the write stream after it.
+    #[expect(clippy::too_many_arguments, reason = "the final answer carries its read fence and cut-short commands")]
     pub fn send_answer(
         &mut self,
         now: Time,
         answer: run::Answer,
         read: Option<Token>,
+        cut_short: Box<[Box<[u8]>]>,
         token: Token,
         to_service: &mut Queue<Heard>,
         below: &mut Queue<Lower>,
@@ -307,7 +309,7 @@ impl Component {
         if !permitted {
             return Err(Error::Order);
         }
-        let record = answer_record(now, answer, read, &self.bodies, &self.charter)?;
+        let record = answer_record(now, answer, read, cut_short, &self.bodies, &self.charter)?;
         let frame = match smith_channel::frame(smith_channel::Body::Answer(record)) {
             Ok(value) => value,
             Err(problem) => return Err(Error::Frame(problem)),
@@ -316,6 +318,57 @@ impl Component {
         self.follow(below);
         self.machine.down(Request::Send { token, frame }, &mut self.events, below);
         self.machine.down(Request::Finish, &mut self.events, below);
+        self.drain(to_service, below);
+        self.fire(to_service, below);
+        Ok(())
+    }
+
+    /// Tell the host that main's command runs beside its turns.
+    pub fn send_background(
+        &mut self,
+        number: u32,
+        description: Option<Box<[u8]>>,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
+        let record = smith_channel::Background { number, description };
+        if let Err(problem) = record.measure(&self.bodies) {
+            return Err(Error::ChannelBody(problem));
+        }
+        self.send_background_notice(smith_channel::Body::Background(record), token, to_service, below)
+    }
+
+    /// Tell the host that a background command ended.
+    pub fn send_background_ended(
+        &mut self,
+        number: u32,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
+        let record = smith_channel::BackgroundEnded { number };
+        if let Err(problem) = record.measure(&self.bodies) {
+            return Err(Error::ChannelBody(problem));
+        }
+        self.send_background_notice(smith_channel::Body::BackgroundEnded(record), token, to_service, below)
+    }
+
+    fn send_background_notice(
+        &mut self,
+        body: smith_channel::Body,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
+        if !self.state.admitted() {
+            return Err(Error::Order);
+        }
+        let frame = match smith_channel::frame(body) {
+            Ok(frame) => frame,
+            Err(problem) => return Err(Error::Frame(problem)),
+        };
+        self.machine.down(Request::Send { token, frame }, &mut self.events, below);
         self.drain(to_service, below);
         self.fire(to_service, below);
         Ok(())
@@ -945,6 +998,8 @@ fn invalid_answer(limits: &smith_channel::Limits, invalid: smith_channel::Invali
         spent: 0,
         last_read: None,
         result: smith_channel::RunResult::Refused(refused),
+        cut_short: skein_lib::List::with_capacity(0),
+        parked_budget: None,
     };
     record.measure(limits).ok()?;
     let frame = smith_channel::frame(smith_channel::Body::Answer(record)).ok()?;

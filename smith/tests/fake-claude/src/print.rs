@@ -541,6 +541,8 @@ impl Print {
                             | Step::Call { .. }
                             | Step::CallChecked { .. }
                             | Step::Builtin { .. }
+                            | Step::BackgroundBash { .. }
+                            | Step::TaskNotification { .. }
                             | Step::Act { .. }
                             | Step::Bash { .. }
                             | Step::Together(_)
@@ -630,8 +632,15 @@ impl Print {
                     return effects;
                 }
                 Step::Builtin { tool, input, result } => {
-                    effects.extend(self.tool(tool, input, ToolAction::Scripted(result), thinking));
+                    effects.extend(self.tool(tool, input, ToolAction::Scripted { result, task_id: None }, thinking));
                     return effects;
+                }
+                Step::BackgroundBash { input, result, task_id } => {
+                    effects.extend(self.tool("Bash".into(), input, ToolAction::Scripted { result, task_id }, thinking));
+                    return effects;
+                }
+                Step::TaskNotification { task_id, status } => {
+                    effects.push(self.emit(json!({"type":"system", "subtype":"task_notification", "task_id":task_id, "status":status})));
                 }
                 Step::Act { tool, input } => {
                     effects.extend(self.tool(tool, input, ToolAction::Act, thinking));
@@ -837,7 +846,7 @@ impl Print {
                         effects.push(Effect::Seen(Seen::Called { tool: pending.tool.clone(), error: failed }));
                         text
                     }
-                    ToolAction::Scripted(_) | ToolAction::Act | ToolAction::Bash => {
+                    ToolAction::Scripted { .. } | ToolAction::Act | ToolAction::Bash => {
                         let reply =
                             if failed { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::Null) };
                         let decision = decision(&reply, &pending.input);
@@ -847,7 +856,7 @@ impl Print {
                         }));
                         match decision {
                             Decision::Allow { .. } => match &pending.action {
-                                ToolAction::Scripted(result) => result.clone(),
+                                ToolAction::Scripted { result, .. } => result.clone(),
                                 ToolAction::Act => {
                                     let path = pending.input["file_path"].as_str().unwrap_or("").to_owned();
                                     let started = crate::act::Act::start(
@@ -889,7 +898,11 @@ impl Print {
                         }
                     }
                 };
-                effects.extend(self.tool_result(pending.id, text, failed));
+                let task_id = match pending.action {
+                    ToolAction::Scripted { task_id, .. } if !failed => task_id,
+                    ToolAction::Scripted { .. } | ToolAction::Server | ToolAction::Act | ToolAction::Bash => None,
+                };
+                effects.extend(self.tool_result_with_task(pending.id, text, failed, task_id));
                 effects
             }
         }
@@ -921,7 +934,21 @@ impl Print {
     }
 
     fn tool_result(&mut self, id: String, text: String, failed: bool) -> Vec<Effect> {
-        let mut effects = vec![self.emit(json!({"type":"user", "message":{"role":"user", "content":[{"type":"tool_result", "tool_use_id":id, "content":text, "is_error":failed}]}}))];
+        self.tool_result_with_task(id, text, failed, None)
+    }
+
+    fn tool_result_with_task(
+        &mut self,
+        id: String,
+        text: String,
+        failed: bool,
+        task_id: Option<String>,
+    ) -> Vec<Effect> {
+        let mut record = json!({"type":"user", "message":{"role":"user", "content":[{"type":"tool_result", "tool_use_id":id, "content":text, "is_error":failed}]}});
+        if let Some(task_id) = task_id {
+            record["tool_use_result"] = json!({"backgroundTaskId":task_id});
+        }
+        let mut effects = vec![self.emit(record)];
         if !self.concurrent.is_empty() {
             return effects;
         }
@@ -949,7 +976,12 @@ impl Print {
                     contains = Some(expected);
                     self.tool(tool, input, ToolAction::Server, None)
                 }
-                Step::Builtin { tool, input, result } => self.tool(tool, input, ToolAction::Scripted(result), None),
+                Step::Builtin { tool, input, result } => {
+                    self.tool(tool, input, ToolAction::Scripted { result, task_id: None }, None)
+                }
+                Step::BackgroundBash { input, result, task_id } => {
+                    self.tool("Bash".into(), input, ToolAction::Scripted { result, task_id }, None)
+                }
                 Step::Act { tool, input } => {
                     if !["Read", "Write", "Edit"].contains(&tool.as_str()) {
                         return error("Act requires Read, Write or Edit", 1);
@@ -1165,7 +1197,7 @@ struct ToolCall {
 #[derive(Debug)]
 enum ToolAction {
     Server,
-    Scripted(String),
+    Scripted { result: String, task_id: Option<String> },
     Act,
     Bash,
 }
@@ -1174,7 +1206,7 @@ impl ToolAction {
     fn builtin(&self) -> bool {
         match self {
             Self::Server => false,
-            Self::Scripted(_) | Self::Act | Self::Bash => true,
+            Self::Scripted { .. } | Self::Act | Self::Bash => true,
         }
     }
 }

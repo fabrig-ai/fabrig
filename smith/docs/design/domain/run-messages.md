@@ -60,13 +60,20 @@
   when that fence covers every message its host sent (host.md, section
   4). Time spent waiting counts against wall time (`budget.md`).
 - **Before going idle.** An ordinary main `wait` or conversational reply,
-  with nothing queued, may listen or park only when its session has no
-  numbered job left to collect (`session.md`, 5). A shell job's end is
-  local: it cannot wake a message wait, and closing the session loses the
-  chance to poll it. Consult the session at the transition, after earlier
-  calls in the response. With a job held, answer `wait` with recoverable
-  error feedback: name a job, say to collect it with `job` or stop it with
-  `stop: true`, and say how many remain if more than one. The run stays
+  with nothing queued, may listen or park only when it holds no work
+  still running: no numbered job left to collect in its session
+  (`session.md`, 5), and on a program backend no background command
+  still running (`../protocol/programs-claude-code.md`, 1.12). A shell
+  job's end is local: it cannot wake a message wait, and closing the
+  session loses the chance to poll it; a program's command ends with the
+  program, which parking ends. Consult the session, and the backend, at
+  the transition, after earlier calls in the response. With work held,
+  answer `wait` with recoverable error feedback that says parking now
+  would end the run and stop it; names one, a job by its number, a
+  background command by its words; says how to wait on it, a job with
+  `job`, a background command with a foreground shell call that returns
+  once it has ended; says how to stop it, a job with `stop: true`; and
+  says how many remain if more than one. The run stays
   working: no Waiting, withheld answer or cancellation. For a text reply,
   tell the real turn once and continue with the same instruction instead
   of a tool result. Neither refusal spends an unsuccessful-end nudge.

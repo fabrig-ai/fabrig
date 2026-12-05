@@ -121,6 +121,7 @@ fn a_first_forges_delivery_with_the_playground_draws_it_without_reconnecting() {
     assert!(chats.lines().last().unwrap().contains("playground"), "the live quiet line: {chats}");
     assert!(!chats.contains("This is the playground"), "the banner belongs to Brief: {chats}");
     host.report(Report::Key(Key::BackTab));
+    host.report(Report::Key(Key::BackTab));
     let frame = text(&mut host);
     let words = frame.lines().map(str::trim).collect::<Vec<_>>().join(" ");
     assert!(words.contains("This is the playground: a scripted model and in-memory forge."), "{frame}");

@@ -74,6 +74,8 @@ fn a_parent_that_drains_late_loses_no_fact() {
 
 fn cancelled_answer() -> crate::Answer {
     crate::Answer {
+        cut_short: Box::default(),
+        parked_budget: None,
         read: None,
         turns: 0,
         spent: 0,

@@ -68,8 +68,9 @@ mod workspace;
 
 pub use boundary::{
     Answer, Ask, AskRefusal, Cap, CompletionEvidence, CompletionFailure, CompletionPhase, End, Event, Exit, Fault,
-    FinalTurn, HeldJobs, Hook, HookProblem, Hooks, Invalid, Limit, Message, MessageRefusal, Opening, Place, Policy,
-    Ran, Read, Refusal, Report, Request, Returned, RunFailure, Stop, TranscriptRefusal, Window,
+    FinalTurn, HeldJobs, HeldWork, Hook, HookProblem, Hooks, Invalid, Limit, Message, MessageRefusal, Opening,
+    ParkedBudget, Place, Policy, Ran, Read, Refusal, Report, Request, Returned, RunFailure, Stop, TranscriptRefusal,
+    Window,
 };
 pub use budget::{
     Budget, BudgetRefusal, Ceiling, CompletionPermit, Exhausted, Granted, Overflow, Part, Prices, Rate, ReceivingLimit,

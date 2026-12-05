@@ -59,8 +59,8 @@ const OPENER: Token = Token::new(u64::MAX);
 pub struct Settings {
     pub engine: jig_client_shell_native::Engine,
     pub directory: Box<[u8]>,
-    /// The last origin's theme, only for a directory made by this start.
-    pub theme: Option<jig_client::Record>,
+    /// The last origin's preferences, only for a directory made by this start.
+    pub preferences: Vec<jig_client::Record>,
     pub address: Origin,
     pub scheme: Option<Scheme>,
     pub plain: bool,
@@ -111,7 +111,7 @@ enum OriginStart {
 /// A changed origin prepared with the same checks as at startup.
 pub struct PreparedOrigin {
     pub directory: Box<[u8]>,
-    pub theme: Option<jig_client::Record>,
+    pub preferences: Vec<jig_client::Record>,
     pub note: Option<Note>,
     pub project: Option<u32>,
 }
@@ -157,8 +157,8 @@ pub struct Run {
     local: LocalFile,
     note: Option<Note>,
     project: Option<u32>,
-    theme: Option<jig_client::Record>,
-    theme_writing: bool,
+    preferences: Vec<jig_client::Record>,
+    preferences_writing: bool,
     notes: Option<FileSave>,
     address: Origin,
     handshake: Option<skein_tls::client::Error>,
@@ -270,8 +270,8 @@ impl Run {
             local: LocalFile::new(root, user),
             note: settings.note,
             project: settings.project,
-            theme: settings.theme,
-            theme_writing: false,
+            preferences: settings.preferences,
+            preferences_writing: false,
             notes,
             address: settings.address,
             handshake: None,
@@ -351,7 +351,7 @@ impl Run {
                     notes.directory.clone_from(&prepared.directory);
                 }
                 self.shell.use_directory(prepared.directory);
-                self.theme = prepared.theme;
+                self.preferences = prepared.preferences;
                 self.note = prepared.note;
                 self.project = prepared.project;
                 self.load_origin(handed);
@@ -638,18 +638,19 @@ impl Run {
         }
     }
 
-    fn carry_theme(&mut self, kept: &mut Vec<jig_client::Record>) {
-        if let Some(theme) = self
-            .theme
-            .take()
-            .filter(|_| !kept.iter().any(|record| record.key.as_ref() == temper_client_tui::theme::THEME_KEY))
-        {
+    fn carry_preferences(&mut self, kept: &mut Vec<jig_client::Record>) {
+        let mut records =
+            skein_lib::List::with_capacity(u32::try_from(self.preferences.len()).expect("bounded preferences"));
+        for preference in self.preferences.drain(..) {
+            if !kept.iter().any(|record| record.key == preference.key) {
+                records.push(preference.clone()).expect("preferences counted");
+                kept.push(preference);
+            }
+        }
+        if !records.is_empty() {
             // Queue this write before the host can ask for any writes of its own.
-            let mut records = skein_lib::List::with_capacity(1);
-            records.push(theme.clone()).expect("one theme record");
             self.shell.down(jig_client::Request::Save { records });
-            self.theme_writing = true;
-            kept.push(theme);
+            self.preferences_writing = true;
         }
     }
 
@@ -712,7 +713,7 @@ impl Run {
         let OriginStart::Loading(handed) = std::mem::replace(&mut self.origin_start, OriginStart::Ready) else {
             unreachable!("loaded the handed origin's files");
         };
-        self.carry_theme(&mut kept);
+        self.carry_preferences(&mut kept);
         let files =
             host::OriginFiles { address: handed.address, kept, credential, note: self.note, project: self.project };
         self.address.clone_from(&files.address);
@@ -751,7 +752,7 @@ impl Run {
                 return true;
             }
             if let Some((credential, mut kept)) = self.loaded.take() {
-                self.carry_theme(&mut kept);
+                self.carry_preferences(&mut kept);
                 self.started(credential, kept);
                 return true;
             }
@@ -803,8 +804,10 @@ impl Run {
                 reported = true;
             }
             while let Some(event) = self.shell.events().pop() {
-                if self.theme_writing && matches!(&event, jig_client::Event::Stored | jig_client::Event::NotStored) {
-                    self.theme_writing = false;
+                if self.preferences_writing
+                    && matches!(&event, jig_client::Event::Stored | jig_client::Event::NotStored)
+                {
+                    self.preferences_writing = false;
                     continue;
                 }
                 self.report(host::Report::Heard(event));

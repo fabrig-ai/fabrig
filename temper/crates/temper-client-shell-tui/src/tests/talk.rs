@@ -82,6 +82,16 @@ pub(super) fn talk_host(open: bool, cost: bool) -> Host {
 fn talk_fixture(open: bool, cost: bool, choices: bool, proposed: bool) -> Host {
     talk_setup(open, cost, choices, proposed).0
 }
+fn parked_run(attempt: u64, spent: u64) -> w::Activity {
+    w::Activity::RunEnded(w::ActivityRunEnded {
+        attempt,
+        end: w::RunEnd::Parked,
+        spent,
+        bound: None,
+        cut: List::with_capacity(0),
+    })
+}
+
 #[expect(clippy::fn_params_excessive_bools, reason = "fixture flags independently supply talk facts")]
 fn talk_setup(open: bool, cost: bool, choices: bool, proposed: bool) -> (Host, Duties) {
     talk_setup_with(launchpad_me(true), open, cost, choices, proposed)
@@ -138,10 +148,7 @@ fn talk_setup_with(me: w::Me, open: bool, cost: bool, choices: bool, proposed: b
     let arrived = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
     duties.asked.extend(admit_watches(&mut host, arrived).asked);
     let mut rows = if cost {
-        vec![
-            activity(1, w::Activity::TalkOpened(w::TalkOpened { party })),
-            activity(2, w::Activity::RunEnded(w::ActivityRunEnded { attempt: 44, end: w::RunEnd::Parked, spent: 42 })),
-        ]
+        vec![activity(1, w::Activity::TalkOpened(w::TalkOpened { party })), activity(2, parked_run(44, 42))]
     } else {
         Vec::new()
     };

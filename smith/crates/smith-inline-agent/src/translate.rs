@@ -103,18 +103,35 @@ pub(crate) fn host_reply(value: host::Reply) -> Option<run::HostReply> {
     }
 }
 
-pub(crate) fn answer(value: run::Answer, read: Option<Token>, now: skein_lib::Time) -> host::Answer {
+pub(crate) fn answer(
+    value: run::Answer,
+    read: Option<Token>,
+    cut_short: Box<[Box<[u8]>]>,
+    now: skein_lib::Time,
+) -> host::Answer {
     match value {
-        run::Answer::Parked { spent, turns } => {
-            host::Answer { read, turns, spent: spent.units, result: host::RunResult::Parked }
-        }
-        run::Answer::Refused(value) => {
-            host::Answer { read, turns: 0, spent: 0, result: host::RunResult::Refused { refusal: value } }
-        }
+        run::Answer::Parked { budget, spent, turns } => host::Answer {
+            read,
+            turns,
+            spent: spent.units,
+            result: host::RunResult::Parked,
+            cut_short,
+            parked_budget: budget,
+        },
+        run::Answer::Refused(value) => host::Answer {
+            read,
+            turns: 0,
+            spent: 0,
+            result: host::RunResult::Refused { refusal: value },
+            cut_short,
+            parked_budget: None,
+        },
         run::Answer::Accepted { outcome, spent, turns } => host::Answer {
             read,
             turns,
             spent: spent.units,
+            cut_short,
+            parked_budget: None,
             result: host::RunResult::Accepted {
                 outcome: host::Declared::new(outcome, u64::MAX).expect("checked root outcome"),
             },
@@ -123,6 +140,8 @@ pub(crate) fn answer(value: run::Answer, read: Option<Token>, now: skein_lib::Ti
             read,
             turns,
             spent: spent.units,
+            cut_short,
+            parked_budget: None,
             result: host::RunResult::Failed { failure: failure(value, now) },
         },
     }

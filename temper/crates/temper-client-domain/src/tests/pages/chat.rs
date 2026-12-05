@@ -332,7 +332,16 @@ fn completed_activity(before: Option<c::Cursor>, words: &[u8]) -> c::ActivityPag
     let turn = page.rows.swap_remove(0).unwrap();
     page.rows = skein_lib::List::with_capacity(2);
     page.rows
-        .push(owner_activity(3, c::Activity::RunEnded { attempt: f::ATTEMPT, end: c::RunEnd::Parked, spent: 0 }))
+        .push(owner_activity(
+            3,
+            c::Activity::RunEnded {
+                attempt: f::ATTEMPT,
+                end: c::RunEnd::Parked,
+                spent: 0,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            },
+        ))
         .unwrap();
     page.rows.push(turn).unwrap();
     page.before = before;
@@ -492,6 +501,7 @@ fn run_state(writing: Option<c::RunText>) -> c::Delivery {
         task: f::TASK,
         attempt: Some(f::ATTEMPT),
         committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
         writing,
         call: None,
     }))
@@ -854,8 +864,17 @@ fn a_chat_sees_reply_numbers_instead_of_activity_positions() {
     ))
     .unwrap();
     rows.push(owner_turn(3, 1)).unwrap();
-    rows.push(owner_activity(4, c::Activity::RunEnded { attempt: f::ATTEMPT, end: c::RunEnd::Parked, spent: 0 }))
-        .unwrap();
+    rows.push(owner_activity(
+        4,
+        c::Activity::RunEnded {
+            attempt: f::ATTEMPT,
+            end: c::RunEnd::Parked,
+            spent: 0,
+            bound: None,
+            cut: skein_lib::List::with_capacity(0),
+        },
+    ))
+    .unwrap();
     let mut out = chat_activity(&mut pages, &client, 4, rows);
     assert_eq!(pages.chat().unwrap().thread.loaded, 4);
     assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(1)]);

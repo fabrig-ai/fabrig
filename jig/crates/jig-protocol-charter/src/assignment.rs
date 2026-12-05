@@ -55,6 +55,7 @@ pub fn assignment(run: core::RunCharter, brief: Box<[Section]>, tools: Box<[Tool
         words,
         contract: contract(run.contract)?,
         budget: Budget {
+            // Smith resolves zero bounds against the receiving agent’s ceilings.
             turns: policy.turns,
             spend: run.budget,
             time: policy.time,

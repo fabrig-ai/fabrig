@@ -100,6 +100,20 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
   endpoint names no account (../accounts-sources.md, 1; smith's
   `protocol/programs.md`, section 3); the charter's waiting time, and
   whether a run resumes its transcript or starts fresh.
+- **A run's turns and time are each a bound or none** (temper's request
+  of 2026-12-05: a chat's run, as Claude Code and Codex run, until the
+  agent finishes or its person stops it). None, stored, sent and
+  configured as 0, where 0 was refused before, sets no bound of the
+  charter's own on that part: the settings' check holds a part above
+  its reserve only where it is a bound; the fleet asks no host's bound
+  for it, so any agent fits it; the run's charter carries 0 to smith,
+  whose run takes the most its agent admits (smith's
+  `smith/docs/design/domain/budget.md`, *Turns or time of none*), so
+  the reserve and wind-down apply at that ceiling alone. An overlay
+  naming 0 sets none, and a number a bound (`../engine/overlays.md`,
+  1), so a deployment still bounds a charter whose default is none. A
+  reader that shows a charter's run says "none" for it. Spend has no
+  none: a run's spend stays bounded by its task's.
 - **What a run carries of its models:** its main model and, of the
   models its sub-agents may use, those its charter's named part holds
   (`../engine/settings-catalogue.md`, 1), by name, in its choice's

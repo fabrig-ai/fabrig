@@ -64,7 +64,9 @@ pub struct RunPolicy {
     pub instructions: Box<[u8]>,
     pub waiting: skein_lib::Duration,
     pub resume: bool,
+    /// Zero leaves the bound to the agent.
     pub turns: u32,
+    /// Zero leaves the bound to the agent.
     pub time: skein_lib::Duration,
     /// The turns and time of each run kept for finishing once the rest of
     /// its budget is spent.
@@ -87,6 +89,13 @@ impl RunPolicy {
     /// Every family: the identity under a task's authority, and what a decoder whose
     /// record carries no mask fills in.
     pub const EVERY_FAMILY: Tools = Tools(u64::MAX);
+
+    /// Each bound set by the charter must leave room above its finishing reserve.
+    #[must_use]
+    pub fn bounds_hold_reserve(&self) -> bool {
+        (self.turns == 0 || self.turns > self.reserve_turns)
+            && (self.time == skein_lib::Duration::ZERO || self.time > self.reserve_time)
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -102,7 +111,9 @@ pub struct Overlay {
     pub hosts: Option<HostKinds>,
     pub waiting: Option<skein_lib::Duration>,
     pub resume: Option<bool>,
+    /// `None` follows the default; `Some(0)` leaves the bound to the agent.
     pub turns: Option<u32>,
+    /// `None` follows the default; an explicit zero leaves the bound to the agent.
     pub time: Option<skein_lib::Duration>,
     pub reserve_turns: Option<u32>,
     pub reserve_time: Option<skein_lib::Duration>,

@@ -1307,13 +1307,13 @@ fn step_with_facts(
         Event::Refusals { task, attempt, refused, offered } => {
             crate::admission::answer_refusals(domain, env, task, attempt, &refused, offered, out);
         }
-        Event::Activation { reply_to, task, attempt, end, saved, cause, reads_project } => match cause {
+        Event::Activation { reply_to, task, attempt, end, stopped, saved, cause, reads_project } => match cause {
             crate::Cause::Priced { cumulative } => {
                 crate::admission::activation(
                     domain,
                     env,
                     reply_to,
-                    crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
+                    crate::run::Ended { number: task, attempt, end, stopped, saved, park: false, quiet_news_due },
                     cumulative,
                     reads_project,
                     bindings,
@@ -1325,6 +1325,7 @@ fn step_with_facts(
                     number: task,
                     attempt,
                     end: crate::End::Parked,
+                    stopped,
                     saved,
                     park: true,
                     quiet_news_due: false,
@@ -1347,7 +1348,15 @@ fn step_with_facts(
                             domain,
                             env,
                             reply_to,
-                            crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
+                            crate::run::Ended {
+                                number: task,
+                                attempt,
+                                end,
+                                stopped,
+                                saved,
+                                park: false,
+                                quiet_news_due,
+                            },
                             out,
                         );
                     } else {
@@ -1367,7 +1376,7 @@ fn step_with_facts(
                         domain,
                         env,
                         reply_to,
-                        crate::run::Ended { number: task, attempt, end, saved, park: false, quiet_news_due },
+                        crate::run::Ended { number: task, attempt, end, stopped, saved, park: false, quiet_news_due },
                         out,
                     );
                 }

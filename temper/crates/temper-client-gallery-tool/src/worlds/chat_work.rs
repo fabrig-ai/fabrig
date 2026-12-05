@@ -149,6 +149,7 @@ pub(super) fn run(name: &str) -> c::Delivery {
         task: 1,
         attempt: Some(1),
         committed_turn: 0,
+        background: List::with_capacity(0),
         writing,
         call: (name == "chat-work-running").then(|| c::CurrentCall {
             identity: c::CallIdentity { owner: Token::new(1), sequence: 5, retry: 0, id: text("template") },

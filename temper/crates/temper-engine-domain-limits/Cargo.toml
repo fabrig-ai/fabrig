@@ -7,9 +7,6 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-[lib]
-test = false
-
 [dependencies]
 temper-engine-domain-store.workspace = true
 temper-engine-domain-forge.workspace = true

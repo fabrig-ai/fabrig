@@ -1153,7 +1153,7 @@ pub fn largest_line(
                     unread: 0,
                     elapsed: Duration::ZERO,
                 },
-                &smith_domain::run::Answer::Parked { spent: smith_domain::run::Spend::ZERO, turns: 0 },
+                &smith_domain::run::Answer::Parked { budget: None, spent: smith_domain::run::Spend::ZERO, turns: 0 },
                 Capture::None,
             );
             let shape = smith_events::Limits { content: 0, ..metadata };

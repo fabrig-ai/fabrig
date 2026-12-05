@@ -155,10 +155,17 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   its host families charter 2's, 514, read and message; smith's
   `deliver` and `save`, `modify`, and `shell` where charter 2 has it.
   Its own are its instructions (`../../domain/copies/README.md`, 4), a
-  waiting time of none, so that each reply parks at once, a run that
+  waiting time of none, so that each reply parks at once, a run of no
+  turn or time bound, none in each (the user's request of 2026-12-05:
+  "I think it's better to put no limit by default, at least for chats,
+  as Claude and Codex"; `jig/docs/design/domain/hosts/charters.md`, 3),
+  so that it runs until the agent finishes or its person stops it, its
+  spend bounded by the chat's budget, with a reserve of 1 turn and
+  300 s that applies only at its host's own ceiling, a run that
   resumes, and jig's default wake policy, which wakes it on its person's
   words. A deployment that sets one of charter 2's members on charter 17
-  sets it there, as on any charter.
+  sets it there, as on any charter, and a deployment may bound its run
+  with turns or time of its own.
 - **Charter 17's name:** `chat`, the name the stock `[chat]` runs by
   (`../way-file.md`, 8), and template 1's executor (`stock-settings.md`,
   1); charter 1, `delegating-chat`, is retired (`stock-settings.md`, 1,

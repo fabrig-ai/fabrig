@@ -234,6 +234,7 @@ fn stock_release(
             let stock = stock.charters.iter().find(|c| c.number == number).expect("stock charter");
             old.policy.instructions != stock.policy.instructions
                 || old.policy.tools != stock.policy.tools.0
+                || (number == CHAT && (old.policy.turns != stock.policy.turns || old.policy.time != stock.policy.time))
                 || old.parts.iter().map(|p| &p.instructions).ne(stock.parts.iter().map(|p| &p.instructions))
         })
         .collect();
@@ -294,6 +295,11 @@ fn stock_release(
             assert_eq!(stock.policy.tools.0, jig_domain_core::ToolFamilies::JIG.ask.0);
             charter.policy.tools = stock.policy.tools.0;
         }
+        if number == CHAT {
+            // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.
+            charter.policy.turns = 0;
+            charter.policy.time = skein_lib::Duration::ZERO;
+        }
         expected.revision = newest;
         assert!(
             read_default(&target.serving(&default).expect("stock release row")) == expected,
@@ -324,6 +330,10 @@ fn stock_release(
         }
         if number == STATUS {
             old.policy.tools = stock.policy.tools;
+        }
+        if number == CHAT {
+            old.policy.turns = 0;
+            old.policy.time = skein_lib::Duration::ZERO;
         }
         for &index in parts {
             old.parts[index].instructions.clone_from(&stock.parts[index].instructions);

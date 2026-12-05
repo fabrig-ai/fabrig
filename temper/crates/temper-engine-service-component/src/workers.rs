@@ -258,6 +258,8 @@ impl Workers {
                         run: Token::new(task),
                         attempt: Token::new(attempt),
                         answer: host::RunAnswer {
+                            bound: None,
+                            cut: Box::new([]),
                             read: None,
                             refused: Box::default(),
                             turns: 0,
@@ -525,6 +527,7 @@ pub fn parts(up: &host::LinkUp, parts: &[Part], limits: &wire::Limits) -> Option
         | host::LinkUp::Logins { .. }
         | host::LinkUp::SignedOut { .. }
         | host::LinkUp::Piece { .. }
+        | host::LinkUp::Background { .. }
         | host::LinkUp::Activity { .. }
         | host::LinkUp::Unauthorized { .. }
         | host::LinkUp::Usage { .. }

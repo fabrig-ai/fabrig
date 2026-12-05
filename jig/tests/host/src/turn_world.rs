@@ -494,6 +494,7 @@ impl World {
     pub fn finish(&mut self, turns: u32, parked: bool) {
         let finish = if parked { Finish::Parked } else { Finish::Ended { outcome: Box::from(&b"done"[..]) } };
         self.send(Event::Agent(FromAgent::Finished {
+            stopped: jig_domain_link::RunStop::empty(),
             read: self.last_read,
             owner: self.owner.expect("assigned"),
             turns,
@@ -503,6 +504,7 @@ impl World {
     }
     pub fn fail(&mut self, turns: u32, failure: host::RunFailure) {
         self.send(Event::Agent(FromAgent::Finished {
+            stopped: jig_domain_link::RunStop::empty(),
             read: self.last_read,
             owner: self.owner.expect("assigned"),
             turns,
@@ -669,6 +671,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }),
             ) => self.receive_report(record),
             Request::Up(LinkUp::Call { run, attempt, call, tool, writes, input, deadline, .. }) => {

@@ -254,6 +254,23 @@ pub(crate) fn touch_people_event(core: &mut Core, event: &people::Event) {
     }
 }
 
+/// Clear best-effort reports before the fleet puts this host's attempts adrift.
+pub(crate) fn background_lost(core: &mut Core, env: &Env<Limits>, channel: Token) {
+    let mut lost = List::with_capacity(core.views.runs());
+    for (&run, retained) in core.views.retained_run_states() {
+        let (attempt, _, _) = retained.metadata();
+        if retained.background_host() == Some(channel) {
+            lost.push((run, attempt)).expect("one loss per retained run");
+        }
+    }
+    for &(run, attempt) in &lost {
+        let mut quiet = Queue::uncapped();
+        crate::routing::step::step_views(core, env, views::Event::BackgroundLost { run, attempt }, &mut quiet);
+        assert!(quiet.is_empty(), "background clearance emits no stream request");
+        core.watches.mark_run(run.raw());
+    }
+}
+
 #[derive(Debug)]
 pub(crate) enum Reconciliation {
     Ended { run: Token },

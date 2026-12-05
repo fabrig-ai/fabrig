@@ -793,7 +793,7 @@ fn charter_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) ->
     if policy.alternatives.len() > skein_lib::length::usize_of(limits.settings.alternatives.min(tasks::MODELS)) {
         return Some(Failure { setting, fault: Fault::Count, detail: None });
     }
-    if policy.turns <= policy.reserve_turns || policy.time <= policy.reserve_time {
+    if !policy.bounds_hold_reserve() {
         return Some(Failure { setting, fault: Fault::Budget, detail: None });
     }
     if match crate::runs::state::reserve_floor(policy) {

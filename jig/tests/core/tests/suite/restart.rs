@@ -571,6 +571,8 @@ fn a_contact_cancellation_after_restart_resumes_without_spending_a_try() {
         Token::new(task),
         Token::new(attempt),
         host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 1,

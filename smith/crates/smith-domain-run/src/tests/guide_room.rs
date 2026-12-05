@@ -151,7 +151,7 @@ fn child_with_inherited_guide(extra: usize) -> Box<[Request]> {
     let conversation = *conversation;
     drop(harness.step(Event::Started { conversation, peer: Token::new(100) }));
     harness.step(Event::Delegated {
-        jobs: None,
+        held: None,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
         conversation,
         call: Token::new(7),

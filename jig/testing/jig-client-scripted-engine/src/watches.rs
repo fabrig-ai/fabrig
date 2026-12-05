@@ -326,6 +326,7 @@ impl<A: crate::Application> Engine<A> {
                     task: *task,
                     attempt: Some(value.attempt),
                     committed_turn: 0,
+                    background: skein_lib::List::with_capacity(0),
                     writing: Some(value),
                     call: None,
                 }))
@@ -489,6 +490,7 @@ impl<A: crate::Application> Engine<A> {
                 task,
                 attempt: Some(run.attempt),
                 committed_turn: 0,
+                background: skein_lib::List::with_capacity(0),
                 writing: Some(run.clone()),
                 call: None,
             })),
