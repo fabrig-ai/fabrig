@@ -105,6 +105,7 @@ fn adopt_pair_workflows(
                 hooked: following,
                 checks: raw::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: if following { Box::new([b"ci".as_slice().into()]) } else { Box::new([]) },
                     latency_min: Duration::ZERO,

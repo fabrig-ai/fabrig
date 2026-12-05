@@ -351,6 +351,7 @@ pub(super) fn put_checks(out: &mut Sink, v: &api::Checks) {
 pub(super) fn get_checks(input: &mut Reader<'_>, limits: &Limits) -> Result<api::Checks, Refusal> {
     Ok(api::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: get_cues(input, limits)?,
         contexts: get_contexts(input, limits)?,
         latency_min: duration(input)?,

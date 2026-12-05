@@ -80,6 +80,7 @@ impl ForgeStand {
                         labels: Box::new([]),
                         checks: raw::Checks {
                             sequence: None,
+                            head_pace: Box::new([]),
                             cues: Box::new([]),
                             contexts: contexts.iter().map(|context| Box::from(*context)).collect(),
                             latency_min: skein_lib::Duration::ZERO,

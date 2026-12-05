@@ -457,6 +457,7 @@ pub(crate) fn forge_with_files(
             labels: Box::new([]),
             checks: skein_fake_forge_domain::api::Checks {
                 sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts,
                 latency_min: Duration::ZERO,

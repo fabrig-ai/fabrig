@@ -170,6 +170,7 @@ pub fn domain() -> (domain::Domain, domain::Config) {
                 labels: Box::new([]),
                 checks: a::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([Box::from(b"ci".as_slice())]),
                     latency_min: Duration::from_secs(3600),

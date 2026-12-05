@@ -395,6 +395,7 @@ fn a_failed_jobs_steps_and_failed_steps_log_are_served_over_http() {
 fn a_pull_request_runs_wire_event_and_trigger_event_name_the_pull_request() {
     let checks = a::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: Box::new([]),
         contexts: Box::new([boxed(b"build")]),
         latency_min: skein_lib::Duration::ZERO,
@@ -437,6 +438,7 @@ fn a_pull_request_runs_wire_event_and_trigger_event_name_the_pull_request() {
 fn a_passing_jobs_log_and_empty_step_answer_ranges_not_missing() {
     let checks = a::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: Box::new([]),
         contexts: Box::new([boxed(b"build")]),
         latency_min: skein_lib::Duration::ZERO,
@@ -722,6 +724,7 @@ fn a_declared_heads_actions_routes_read_waiting_running_and_success() {
     use skein_lib::Duration;
     let checks = a::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         contexts: Box::new([boxed(b"build")]),
         cues: Box::new([]),
         latency_min: Duration::from_secs(5),
@@ -774,6 +777,7 @@ fn a_dispatched_blocked_run_uses_forgejos_blocked_state() {
     use skein_lib::Duration;
     let checks = a::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         contexts: Box::new([]),
         cues: Box::new([]),
         latency_min: Duration::ZERO,

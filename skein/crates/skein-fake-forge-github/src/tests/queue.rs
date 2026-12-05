@@ -15,6 +15,7 @@ fn protected(queue: bool, approvals: u32, contexts: Box<[Box<[u8]>]>) -> f::Harn
 fn checks(contexts: Box<[Box<[u8]>]>, fail: bool) -> a::Checks {
     a::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: Box::new([]),
         contexts,
         latency_min: skein_lib::Duration::from_secs(45),

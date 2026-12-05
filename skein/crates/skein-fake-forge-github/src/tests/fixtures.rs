@@ -88,6 +88,7 @@ impl Harness {
             protection,
             a::Checks {
                 sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::from([]),
                 latency_min: Duration::ZERO,

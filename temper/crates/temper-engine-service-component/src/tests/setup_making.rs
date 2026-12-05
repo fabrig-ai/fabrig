@@ -47,6 +47,7 @@ fn host_with_local(keep_local: bool) -> (Forge, crate::Service) {
             labels: Box::new([]),
             checks: git::api::Checks {
                 sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::new([]),
                 latency_min: Duration::ZERO,

@@ -377,6 +377,7 @@ impl World {
 pub(super) fn checks() -> fake::Checks {
     fake::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: Box::default(),
         contexts: Box::new([b"build".as_slice().into()]),
         latency_min: Duration::ZERO,

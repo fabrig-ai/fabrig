@@ -150,6 +150,7 @@ impl Domain {
             get_commit_cancellations(&mut input, &mut domain, limits)?;
         }
         sequences::get(&mut input, &mut domain, limits)?;
+        sequences::get_head_pace(&mut input, &mut domain, limits)?;
         refs::get(&mut input, &mut domain, limits)?;
         require(input.is_empty(), "trailing bytes")?;
         validate::sequences(&domain)?;
@@ -227,6 +228,7 @@ fn put(out: &mut Sink, domain: &Domain) {
     }
     put_commit_cancellations(out, domain);
     sequences::put(out, domain);
+    sequences::put_head_pace(out, domain);
     refs::put(out, domain);
 }
 fn get_commit_cancellations(

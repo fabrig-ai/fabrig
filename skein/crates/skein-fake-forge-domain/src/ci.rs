@@ -29,14 +29,30 @@ use crate::store::{Repository, Status, fits};
 
 /// Validate the sequence at admission without changing the parallel policy.
 pub(crate) fn validate_sequence(checks: &Checks, limits: &crate::Limits) -> Result<(), Error> {
-    let Some(sequence) = &checks.sequence else { return Ok(()) };
+    let Some(sequence) = &checks.sequence else {
+        return if checks.head_pace.is_empty() { Ok(()) } else { Err(Error::Refused) };
+    };
+    if checks.head_pace.len() > usize_of(crate::api::HEAD_PACES) {
+        return Err(Error::TooLarge);
+    }
+    for (index, rule) in checks.head_pace.iter().enumerate() {
+        fits(&rule.path, limits.name_bytes)?;
+        if !valid_range(rule.min, rule.max) {
+            return Err(Error::Refused);
+        }
+        for previous in checks.head_pace.iter().take(index) {
+            if previous.path == rule.path {
+                return Err(Error::Refused);
+            }
+        }
+    }
     crate::store::fit_names(&checks.contexts, limits.contexts, limits)?;
     if sequence.len() != checks.contexts.len() || checks.reruns != 0 || checks.latency_min > checks.latency_max {
         return Err(Error::Refused);
     }
     for (index, range) in sequence.iter().enumerate() {
         let (min, max) = range.unwrap_or((checks.latency_min, checks.latency_max));
-        if min > max || max > Duration::from_secs(60) {
+        if !valid_range(min, max) {
             return Err(Error::Refused);
         }
         let name = checks.contexts.get(index).expect("one range per context");
@@ -47,6 +63,10 @@ pub(crate) fn validate_sequence(checks: &Checks, limits: &crate::Limits) -> Resu
         }
     }
     Ok(())
+}
+
+fn valid_range(min: Duration, max: Duration) -> bool {
+    min <= max && max <= Duration::from_secs(60)
 }
 
 /// CI starts on `commit`, which became a head in the repository `id`, unless
@@ -290,7 +310,18 @@ pub(crate) fn rerun(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
     schedule(domain, env, id, commit, context, false);
 }
 
-fn range(checks: &Checks, context: u32) -> (Duration, Duration) {
+fn range(domain: &Domain, checks: &Checks, commit: u64, context: u32) -> (Duration, Duration) {
+    if !checks.head_pace.is_empty() {
+        let head = domain.object(commit).expect("CI commit");
+        if let Some(parent) = head.parent {
+            let parent = domain.object(parent).expect("CI commit's first parent");
+            for rule in &checks.head_pace {
+                if head.tree.get(&*rule.path) != parent.tree.get(&*rule.path) {
+                    return (rule.min, rule.max);
+                }
+            }
+        }
+    }
     let inherited = (checks.latency_min, checks.latency_max);
     match &checks.sequence {
         Some(sequence) => sequence.get(usize_of(context)).expect("one range per context").unwrap_or(inherited),
@@ -322,7 +353,6 @@ fn run_phase(
 ) {
     let repository = domain.repositories.get(id).expect("CI repository");
     let silent = repository.checks.silent;
-    let (min, max) = range(&repository.checks, context);
     waiting(domain, id, commit, context, None);
     if silence && domain.rng.chance(silent) {
         domain.tally.silent = domain.tally.silent.saturating_add(1);
@@ -332,7 +362,11 @@ fn run_phase(
     }
     let span = match run {
         Some(span) => span,
-        None => faults::draw(domain, min, max),
+        None => {
+            let repository = domain.repositories.get(id).expect("CI repository");
+            let (min, max) = range(domain, &repository.checks, commit, context);
+            faults::draw(domain, min, max)
+        }
     };
     arm(domain, env, id, commit, context, span);
 }

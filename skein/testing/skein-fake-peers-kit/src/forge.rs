@@ -103,6 +103,7 @@ pub fn configured_forge(seed: u64, config: domain::Config, hooked: bool) -> Rc<R
         hooked,
         api::Checks {
             sequence: None,
+            head_pace: Box::new([]),
             cues: Box::new([]),
             contexts: Box::new([]),
             latency_min: Duration::ZERO,

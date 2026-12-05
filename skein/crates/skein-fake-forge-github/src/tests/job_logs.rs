@@ -16,6 +16,7 @@ fn configured(config: crate::Config) -> (f::Harness, u64) {
         None,
         a::Checks {
             sequence: None,
+            head_pace: Box::new([]),
             cues: Box::new([]),
             contexts: Box::from([f::boxed(b"ci")]),
             latency_min: Duration::ZERO,

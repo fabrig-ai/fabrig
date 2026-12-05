@@ -100,6 +100,7 @@ fn a_pull_requests_link_numbers_resolve_to_forge_ids_against_the_fake() {
     use skein_forge_kit::fixtures;
     let checks = raw::Checks {
         sequence: None,
+        head_pace: Box::new([]),
         cues: Box::new([]),
         contexts: Box::new([Box::from(*b"build"), Box::from(*b"fmt")]),
         latency_min: Duration::ZERO,

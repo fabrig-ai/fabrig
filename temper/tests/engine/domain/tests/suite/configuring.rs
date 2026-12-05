@@ -1697,6 +1697,7 @@ fn configuring_repository_text(world: &mut World, contents: &[String; 2]) {
                 hooked: false,
                 checks: raw::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: skein_lib::Duration::ZERO,

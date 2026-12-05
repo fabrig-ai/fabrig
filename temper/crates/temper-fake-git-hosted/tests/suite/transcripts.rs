@@ -664,6 +664,7 @@ fn an_older_read_is_due() -> fixtures::Scenario {
                 workflows: Box::new([]),
                 checks: api::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,

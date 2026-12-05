@@ -281,6 +281,7 @@ impl World {
                 labels: Box::new([]),
                 checks: raw::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([Box::from(&b"build"[..])]),
                     latency_min: Duration::ZERO,

@@ -22,6 +22,7 @@ fn github_fake_ci_contexts_keep_actions_run_job_and_rerun_attempt_ids() {
             None,
             a::Checks {
                 sequence: None,
+                head_pace: Box::new([]),
                 cues: Box::new([]),
                 contexts: Box::from([f::boxed(b"build"), f::boxed(b"lint")]),
                 latency_min: Duration::from_secs(1),

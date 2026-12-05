@@ -1017,6 +1017,9 @@ pub struct Checks {
     /// Sequence ranges are inclusive, within 60 seconds, and exclude automatic reruns.
     #[expect(clippy::type_complexity, reason = "ordered optional ranges, each independently inheritable")]
     pub sequence: Option<Box<[Option<(Duration, Duration)>]>>,
+    /// A sequence uses the first rule whose path differs from the head's first parent.
+    /// Empty unless a sequence is configured.
+    pub head_pace: Box<[HeadPace]>,
     /// Context-specific cues; an absent entry inherits `cue`, then `passes`.
     pub cues: Box<[ContextCue]>,
     pub contexts: Box<[Box<[u8]>]>,
@@ -1032,6 +1035,17 @@ pub struct Checks {
     pub reruns: u32,
     /// When set, the file or message cue decides instead of `passes`.
     pub cue: Option<Cue>,
+}
+
+/// The maximum number of head pace rules in a sequence.
+pub const HEAD_PACES: u32 = 16;
+
+/// The inclusive range for every job of a matching head, within 60 seconds.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HeadPace {
+    pub path: Box<[u8]>,
+    pub min: Duration,
+    pub max: Duration,
 }
 
 /// A configured context's own cue, overriding the repository cue.

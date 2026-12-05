@@ -1,3 +1,5 @@
+mod head_pace;
+
 use super::*;
 use crate::api::{Conclusion, ContextCue, Job, JobWait, Run, RunEvent, RunState, StepStatus};
 use crate::image::Refusal;

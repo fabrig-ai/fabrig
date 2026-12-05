@@ -184,6 +184,7 @@ fn setup() -> Setup {
         labels: names(&[b"kit", b"bug"]),
         checks: Checks {
             sequence: None,
+            head_pace: Box::new([]),
             cues: Box::new([]),
             contexts: names(&[b"ci"]),
             latency_min: Duration::from_secs(5),

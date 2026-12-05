@@ -180,6 +180,7 @@ fn peer_with_readme(life: Duration, ci: bool, readme: &[u8]) -> (Rc<RefCell<Forg
                 hooked: false,
                 checks: api::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::default(),
                     contexts: if ci { Box::new([b"ci".as_slice().into()]) } else { Box::default() },
                     latency_min: Duration::ZERO,

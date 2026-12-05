@@ -751,6 +751,7 @@ fn access_peer(repos: &[(&[u8], bool)]) -> Forge {
                 labels: Box::new([]),
                 checks: git::api::Checks {
                     sequence: None,
+                    head_pace: Box::new([]),
                     cues: Box::new([]),
                     contexts: Box::new([]),
                     latency_min: Duration::ZERO,
