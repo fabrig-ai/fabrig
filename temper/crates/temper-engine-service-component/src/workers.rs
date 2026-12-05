@@ -258,6 +258,8 @@ impl Workers {
                         run: Token::new(task),
                         attempt: Token::new(attempt),
                         answer: host::RunAnswer {
+                            bound: None,
+                            cut: Box::new([]),
                             read: None,
                             refused: Box::default(),
                             turns: 0,

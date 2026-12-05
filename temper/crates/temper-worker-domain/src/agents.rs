@@ -200,8 +200,7 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent:
             return;
         }
         smith::parent::Request::Told { client, body } => {
-            domain.facts_out = domain.facts_out.saturating_add(1);
-            return out.push(Request::Fact { owner: client, body });
+            return fact(domain, out, client, crate::AgentFact::Count(body));
         }
         smith::parent::Request::Waiting { client, read: _ } => {
             host::Event::Agent(host::FromAgent::Yielded { owner: client })
@@ -215,7 +214,12 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent:
                 activity: host::AgentActivity::Long { operation: translate::operation(operation), span },
             })
         }
-        smith::parent::Request::Background { .. } | smith::parent::Request::BackgroundEnded { .. } => return,
+        smith::parent::Request::Background { client, number, description } => {
+            return fact(domain, out, client, crate::AgentFact::Background { number, description });
+        }
+        smith::parent::Request::BackgroundEnded { client, number } => {
+            return fact(domain, out, client, crate::AgentFact::BackgroundEnded { number });
+        }
         smith::parent::Request::LongDone { client } => {
             crate::reds::end(domain, env, client);
             host::Event::Agent(host::FromAgent::Activity { owner: client, activity: host::AgentActivity::LongDone })
@@ -273,6 +277,11 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent:
     route::host_step(domain, env, event);
 }
 
+fn fact(domain: &mut Domain, out: &mut Queue<Request>, owner: Token, fact: crate::AgentFact) {
+    domain.facts_out = domain.facts_out.saturating_add(1);
+    out.push(Request::Fact { owner, fact });
+}
+
 /// Report a fault before the hub can conclude the attempt (domain/worker/hosted-runs.md, 1.3).
 /// Worker encoding faults and smith faults share the attempt's one note.
 fn faulted(domain: &mut Domain, owner: Token, fault: host::AgentFailure, out: &mut Queue<Request>) -> host::FromAgent {
@@ -290,15 +299,16 @@ fn answered(
     domain: &mut Domain,
     env: &Env<Limits>,
     client: Token,
-    answer: smith::Answer,
+    mut answer: smith::Answer,
     detail: &[u8],
     out: &mut Queue<Request>,
 ) {
+    let stopped = translate::stopped(&mut answer);
     let smith::Answer { read, turns, spent, result, .. } = answer;
     let bound = domain.agents.get_mut(&client).expect("a started agent answers");
     bound.detail = translate::failure_detail(&result, detail, env.limits.host.detail_bytes);
     let finish = Finish::of(&result, &bound.models);
-    domain.pending.push(Pending::Result { owner: client, turns, spent, read, finish });
+    domain.pending.push(Pending::Result { owner: client, turns, spent, read, finish, stopped });
     out.push(Request::Encode { owner: client, value: Encodable::Result(result) });
 }
 
@@ -474,8 +484,8 @@ fn result_encoded(
     encoded: Encoded,
     out: &mut Queue<Request>,
 ) {
-    let (owner, turns, spent, read, finish) = match pending {
-        Pending::Result { owner, turns, spent, read, finish } => (owner, turns, spent, read, finish),
+    let (owner, turns, spent, read, finish, stopped) = match pending {
+        Pending::Result { owner, turns, spent, read, finish, stopped } => (owner, turns, spent, read, finish, stopped),
         Pending::Part { .. } | Pending::Turn { .. } | Pending::Call { .. } => unreachable!("a result hand-out"),
     };
     let body = match encoded {
@@ -501,7 +511,7 @@ fn result_encoded(
                     Finish::Failed { failure, model } => host::Finish::Failed { failure, model },
                     Finish::Refused(_) => unreachable!("a refusal waits for cleanup"),
                 };
-                host::FromAgent::Finished { owner, turns, spent, read, finish }
+                host::FromAgent::Finished { owner, turns, spent, read, finish, stopped }
             }
             None => faulted(domain, owner, host::AgentFailure::Rules, out),
         },

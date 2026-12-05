@@ -227,6 +227,7 @@ fn admitted_work_is_taken_at_the_watermark() {
         host::Piece { turn: 1, retry: 0, offset: 0, kind: host::LiveKind::Text, bytes: b"partial".as_slice().into() },
     );
     driver.send_agent(host::FromAgent::Finished {
+        stopped: jig_domain_link::RunStop::empty(),
         owner: driver.owner,
         turns: 0,
         spent: 0,
@@ -401,6 +402,7 @@ fn a_decoded_answer_finishes_its_admitted_run_under_pressure() {
     let mut driver = pressured_chat();
     let returned = driver.returned;
     driver.send_agent(host::FromAgent::Finished {
+        stopped: jig_domain_link::RunStop::empty(),
         owner: driver.owner,
         turns: 0,
         spent: 0,

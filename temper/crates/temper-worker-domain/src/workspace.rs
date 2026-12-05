@@ -1424,6 +1424,8 @@ mod tests {
             }
         }
         let answer = host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,

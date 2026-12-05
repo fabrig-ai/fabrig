@@ -412,6 +412,8 @@ fn deliver_answer(
                 run: Token::new(key.task),
                 attempt: Token::new(key.attempt),
                 answer: host::Answer::Run(Box::new(RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,

@@ -59,6 +59,21 @@ use smith_host_domain as agent;
 use temper_worker_domain_checkout::git;
 use temper_worker_domain_tooling as tooling;
 
+/// A Smith notice admitted by the host domain, before protocol translation.
+#[derive(PartialEq, Eq, Debug)]
+pub enum AgentFact {
+    Count(Box<[u8]>),
+    Background { number: u32, description: Option<Box<[u8]>> },
+    BackgroundEnded { number: u32 },
+}
+
+/// The notice in the hub's terms.
+#[derive(PartialEq, Eq, Debug)]
+pub enum ReportedFact {
+    Activity(host::AgentActivity),
+    Background(jig_domain_link::BackgroundChange),
+}
+
 /// protocol -> domain
 #[derive(PartialEq, Eq, Debug)]
 #[expect(clippy::large_enum_variant, reason = "an assignment crosses whole, as jig's reference root takes it")]
@@ -202,7 +217,7 @@ pub enum Event {
     /// Terminal for `Fact`: the fact as jig's activity, if it decoded.
     Activity {
         owner: Token,
-        activity: Option<host::AgentActivity>,
+        activity: Option<ReportedFact>,
     },
     /// Terminal for `Io`.
     Done {
@@ -382,10 +397,10 @@ pub enum Request {
         owner: Token,
         value: Encodable,
     },
-    /// Decode one of smith's channel facts into jig's activity.
+    /// Translate one of smith's channel facts into jig's activity.
     Fact {
         owner: Token,
-        body: Box<[u8]>,
+        fact: AgentFact,
     },
     /// Ask io for the git or file operation `op`, giving up at `deadline`.
     Io {

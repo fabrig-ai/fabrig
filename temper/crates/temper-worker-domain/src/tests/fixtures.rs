@@ -186,6 +186,8 @@ pub fn refused(why: &[u8]) -> Request {
         run: RUN,
         attempt: ATTEMPT,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,

@@ -597,6 +597,7 @@ fn model_unoffered(model: &[u8]) -> smith::Reply {
     smith::Reply::Model(smith::ModelReply::Refused(words.finish()))
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture routes each encoded agent payload and its matching hand-out")]
 fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encoded) {
     let pending = domain.pending.pop().expect("each hand-out is answered once in order");
     match pending {
@@ -689,7 +690,18 @@ fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encode
                     return;
                 }
             };
-            hub(domain, env, HubEvent::Agent(FromAgent::Finished { owner, turns, spent, read, finish }));
+            hub(
+                domain,
+                env,
+                HubEvent::Agent(FromAgent::Finished {
+                    stopped: jig_domain_link::RunStop::empty(),
+                    owner,
+                    turns,
+                    spent,
+                    read,
+                    finish,
+                }),
+            );
         }
     }
 }

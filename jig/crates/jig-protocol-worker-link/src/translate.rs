@@ -161,20 +161,35 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             frame(0x0102, record.encode(limits).ok()?)
         }
         host::LinkUp::Model { run, attempt, call, model } => model_frame(run, attempt, call, model, limits),
-        host::LinkUp::Answer { run, attempt, answer } => {
-            let record = wire::Answer {
-                task: token_to_record(&run),
-                attempt: token_to_record(&attempt),
-                turns: answer.turns,
-                spent: answer.spent,
-                read: name(answer.read),
-                refused: refused(answer.refused, limits)?,
-                ending: ending(answer.ending, parts)?,
-            };
-            frame(0x0103, record.encode(limits).ok()?)
-        }
+        host::LinkUp::Answer { run, attempt, answer } => answer_frame(run, attempt, answer, parts, limits),
     }
 }
+
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+fn answer_frame(
+    run: Token,
+    attempt: Token,
+    answer: host::RunAnswer,
+    parts: &[Part],
+    limits: &wire::v22::Limits,
+) -> Option<Frame> {
+    let record = wire::Answer {
+        task: token_to_record(&run),
+        attempt: token_to_record(&attempt),
+        turns: answer.turns,
+        spent: answer.spent,
+        read: name(answer.read),
+        refused: refused(answer.refused, limits)?,
+        ending: ending(answer.ending, parts)?,
+        bound: match &answer.bound {
+            Some(bound) => Some(mapped::run_bound_to_record(bound)),
+            None => None,
+        },
+        cut: List::from_boxed(answer.cut),
+    };
+    frame(0x0103, record.encode(limits).ok()?)
+}
+
 fn turn_frame(run: Token, attempt: Token, turn: host::Turn, limits: &wire::v22::Limits) -> Option<Frame> {
     let record = wire::Turn {
         task: token_to_record(&run),

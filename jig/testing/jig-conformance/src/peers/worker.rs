@@ -108,6 +108,8 @@ impl Peers {
                     run: Token::new(task),
                     attempt: Token::new(attempt),
                     answer: host::Answer::Run(Box::new(link::RunAnswer {
+                        bound: None,
+                        cut: Box::new([]),
                         turns: 0,
                         spent,
                         read: read.map(Token::new),

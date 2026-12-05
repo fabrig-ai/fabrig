@@ -16,9 +16,9 @@ pub use job::{JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal};
 pub use link::{AgentActivity, BackgroundChange, LinkDown, LinkUp, LiveKind, ModelAnswer, Piece, Relayed};
 pub use model::{ModelEvidence, ModelFailure, ModelFailureKind};
 pub use run::{
-    AgentFailure, AnsweredCall, Assignment, Bound, DeliveryOutcome, Ending, Exceeded, Failure, Invalid, LiveAsk,
-    MessageRefusal, Mismatch, Preparation, Reason, Refusal, Refused, RunAnswer, RunAssignment, RunFailure,
-    SettledAnswer, StartCause, StartMessage, Turn, Work, Workspace,
+    AgentFailure, AnsweredCall, Assignment, Bound, CutDescriptions, DeliveryOutcome, Ending, Exceeded, Failure,
+    Invalid, LiveAsk, MessageRefusal, Mismatch, Preparation, Reason, Refusal, Refused, RunAnswer, RunAssignment,
+    RunBound, RunFailure, RunStop, SettledAnswer, StartCause, StartMessage, Turn, Work, Workspace, cut_bytes,
 };
 
 /// The engine's pause ask (jig/docs/design/protocol/channel/pause.md, 2).

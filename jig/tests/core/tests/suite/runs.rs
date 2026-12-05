@@ -804,6 +804,8 @@ fn untooled_on(world: &mut World, channel: Token) {
         Token::new(world.task()),
         Token::new(world.attempt()),
         host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 0,
             spent: 0,
             read: None,
@@ -940,6 +942,8 @@ fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
         Token::new(world.task()),
         Token::new(world.attempt()),
         jig_domain_host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn(),

@@ -74,8 +74,15 @@ fn refused(
         Reason::Busy => Refusal::Busy,
         Reason::Version(mismatch) => Refusal::Version(mismatch),
     };
-    let answer =
-        RunAnswer { turns: 0, spent: 0, read: None, refused: entry.refusals.take(), ending: Ending::Refused(refusal) };
+    let answer = RunAnswer {
+        turns: 0,
+        spent: 0,
+        read: None,
+        refused: entry.refusals.take(),
+        ending: Ending::Refused(refusal),
+        bound: None,
+        cut: Box::new([]),
+    };
     out.push(Request::Up(LinkUp::Answer { run: entry.run, attempt: entry.attempt, answer }));
     conclude(domain, id, out);
 }

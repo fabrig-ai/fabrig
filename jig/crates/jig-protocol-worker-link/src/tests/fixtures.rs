@@ -129,6 +129,8 @@ pub fn answer() -> host::LinkUp {
         run: RUN_SEVEN,
         attempt: ATTEMPT_TWO,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: Some(Token::new(5)),
             refused: Box::new([]),
             turns: 1,

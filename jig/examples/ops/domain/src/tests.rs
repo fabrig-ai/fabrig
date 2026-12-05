@@ -993,6 +993,8 @@ fn either_start_refusal_cause_assembles_a_permanent_end() {
                 run: run.run,
                 attempt: run.attempt,
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,

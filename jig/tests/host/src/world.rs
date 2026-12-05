@@ -734,6 +734,7 @@ impl World {
                 FromAgent::Decoded { .. }
                 | FromAgent::Piece { .. }
                 | FromAgent::Activity { .. }
+                | FromAgent::Background { .. }
                 | FromAgent::Unauthorized { .. }
                 | FromAgent::Usage { .. }
                 | FromAgent::Limited { .. }

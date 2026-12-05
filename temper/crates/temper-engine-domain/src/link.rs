@@ -73,7 +73,16 @@ impl Domain {
     /// Read the application's typed parts and default review end at arrival.
     /// A successful run's result codec supplies its end beside these readings.
     #[must_use]
-    pub fn decode_answer(&self, run: Token, attempt: Token, answer: port::Answer, parts: Parts) -> Link {
+    pub fn decode_answer(&self, run: Token, attempt: Token, mut answer: port::Answer, parts: Parts) -> Link {
+        let stopped = match &mut answer {
+            port::Answer::Run(answer) => {
+                match tasks::RunStop::new(answer.bound.take(), ::core::mem::replace(&mut answer.cut, Box::new([]))) {
+                    Some(stopped) => stopped,
+                    None => tasks::RunStop::empty(),
+                }
+            }
+            port::Answer::Job(_) => tasks::RunStop::empty(),
+        };
         let invalid = !parts.within(self.limits.tasks.saved_resources, self.limits.forge.resources_per_task);
         let parts = if invalid { Parts::none() } else { parts };
         let (saved, invalid_saved) = match &parts.saved {
@@ -94,7 +103,7 @@ impl Domain {
                 invalid_saved,
                 invalid,
                 part: None,
-                stopped: tasks::RunStop::empty(),
+                stopped,
             }),
             parts,
         }

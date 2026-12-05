@@ -2,7 +2,7 @@
 use crate::generated::channel;
 use alloc::boxed::Box;
 use jig_domain_host as hub;
-use jig_domain_link::{Form, Grant, Scheme};
+use jig_domain_link::{BackgroundChange, Form, Grant, Scheme};
 use skein_lib::{List, Reader, Token, Writer};
 use smith_channel::Record;
 use smith_host_domain as smith;
@@ -176,6 +176,18 @@ pub fn activity(body: &[u8], limits: &Limits) -> Option<hub::AgentActivity> {
     }
     let kind = channel::fact_kind_to_domain(fact.kind);
     Some(hub::AgentActivity::Count { kind, elapsed: fact.elapsed, count: fact.count })
+}
+
+/// Translate Smith's admitted background command notice into the worker link's terms.
+#[must_use]
+pub fn background_begun(number: u32, description: Option<Box<[u8]>>) -> BackgroundChange {
+    BackgroundChange::Begun { number: u64::from(number), description }
+}
+
+/// Translate the end of one of Smith's background commands.
+#[must_use]
+pub fn background_ended(number: u32) -> BackgroundChange {
+    BackgroundChange::Ended { number: u64::from(number) }
 }
 
 pub fn decode(

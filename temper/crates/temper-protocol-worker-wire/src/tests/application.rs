@@ -609,6 +609,8 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
     }
     let limits = v22::Limits { work_left_some: 45, ..v22::CEILINGS };
     let answer = v22::Answer {
+        bound: None,
+        cut: List::with_capacity(0),
         task: 7,
         attempt: 2,
         turns: 0,

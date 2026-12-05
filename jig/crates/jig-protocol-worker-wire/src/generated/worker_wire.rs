@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 22;
 pub const LAYOUT: [u8; 32] = [
-    0xb9, 0xb8, 0x25, 0xd9, 0x6f, 0x04, 0x6e, 0x02, 0x71, 0x30, 0xfd, 0x8b, 0x7c, 0x2d, 0x74, 0xb8, 0x52, 0x2e, 0x32,
-    0xe1, 0x13, 0xd3, 0x50, 0xae, 0x5d, 0x3c, 0x35, 0x9f, 0x6e, 0x90, 0xa8, 0xa6,
+    0x0f, 0x7f, 0xe5, 0xed, 0x60, 0xde, 0xcd, 0x69, 0x16, 0xe1, 0x81, 0xf3, 0xe1, 0x73, 0x3c, 0x46, 0xf5, 0x6a, 0xb8,
+    0x1b, 0x66, 0x9c, 0xe2, 0x76, 0xa2, 0xe7, 0x92, 0x14, 0x94, 0x57, 0x7b, 0x43,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -43,6 +43,8 @@ pub struct Limits {
     pub model_failure_refusal_some: u32,
     pub failed_detail: u32,
     pub answer_refused: u32,
+    pub answer_cut: u32,
+    pub answer_cut_item: u32,
     pub input_call_id: u32,
     pub input_call_tool: u32,
     pub piece_bytes: u32,
@@ -147,6 +149,8 @@ pub const CEILINGS: Limits = Limits {
     model_failure_refusal_some: 24,
     failed_detail: 4_096,
     answer_refused: 1_024,
+    answer_cut: 16,
+    answer_cut_item: 256,
     input_call_id: 256,
     input_call_tool: 64,
     piece_bytes: 4_096,
@@ -251,6 +255,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "model_failure_refusal_some",
     "failed_detail",
     "answer_refused",
+    "answer_cut",
+    "answer_cut_item",
     "input_call_id",
     "input_call_tool",
     "piece_bytes",
@@ -359,6 +365,8 @@ impl Limits {
             self.model_failure_refusal_some,
             self.failed_detail,
             self.answer_refused,
+            self.answer_cut,
+            self.answer_cut_item,
             self.input_call_id,
             self.input_call_tool,
             self.piece_bytes,
@@ -468,6 +476,8 @@ impl Limits {
             model_failure_refusal_some: self.model_failure_refusal_some.min(most),
             failed_detail: self.failed_detail.min(most),
             answer_refused: self.answer_refused.min(most),
+            answer_cut: self.answer_cut.min(most),
+            answer_cut_item: self.answer_cut_item.min(most),
             input_call_id: self.input_call_id.min(most),
             input_call_tool: self.input_call_tool.min(most),
             piece_bytes: self.piece_bytes.min(most),
@@ -585,6 +595,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MODEL_FAILURE_REFUSAL,
     paths::FAILED_DETAIL,
     paths::ANSWER_REFUSED,
+    paths::ANSWER_CUT,
+    paths::ANSWER_CUT,
     paths::INPUT_CALL_ID,
     paths::INPUT_CALL_TOOL,
     paths::PIECE_BYTES,
@@ -803,6 +815,13 @@ pub mod paths {
     pub const FAILED_MODEL: Path = Path::new("Failed.model");
     pub const FAILED_TAIL: Path = Path::new("Failed (tail)");
     pub const ENDING_TAG: Path = Path::new("Ending (tag)");
+    pub const RUN_BOUND_TURNS_VALUE: Path = Path::new("RunBoundTurns.value");
+    pub const RUN_BOUND_TURNS_TAIL: Path = Path::new("RunBoundTurns (tail)");
+    pub const RUN_BOUND_TIME_VALUE: Path = Path::new("RunBoundTime.value");
+    pub const RUN_BOUND_TIME_TAIL: Path = Path::new("RunBoundTime (tail)");
+    pub const RUN_BOUND_SPEND_VALUE: Path = Path::new("RunBoundSpend.value");
+    pub const RUN_BOUND_SPEND_TAIL: Path = Path::new("RunBoundSpend (tail)");
+    pub const RUN_BOUND_TAG: Path = Path::new("RunBound (tag)");
     pub const ANSWER_TASK: Path = Path::new("Answer.task");
     pub const ANSWER_ATTEMPT: Path = Path::new("Answer.attempt");
     pub const ANSWER_TURNS: Path = Path::new("Answer.turns");
@@ -810,6 +829,8 @@ pub mod paths {
     pub const ANSWER_READ: Path = Path::new("Answer.read");
     pub const ANSWER_REFUSED: Path = Path::new("Answer.refused");
     pub const ANSWER_ENDING: Path = Path::new("Answer.ending");
+    pub const ANSWER_BOUND: Path = Path::new("Answer.bound");
+    pub const ANSWER_CUT: Path = Path::new("Answer.cut");
     pub const ANSWER_TAIL: Path = Path::new("Answer (tail)");
     pub const OPERATION_TAG: Path = Path::new("Operation (tag)");
     pub const LONG_OPERATION: Path = Path::new("Long.operation");
@@ -3835,6 +3856,217 @@ impl Record for Ending {
     }
 }
 
+// Type: RunBoundTurns.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunBoundTurns {
+    pub value: u32,
+}
+
+// Record: RunBoundTurns.
+impl RunBoundTurns {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for RunBoundTurns {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_BOUND_TURNS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundTurns")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundTurns")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.value, limits, out, paths::RUN_BOUND_TURNS_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U32, limits, reader, paths::RUN_BOUND_TURNS_VALUE)?,
+        })
+    }
+}
+
+// Type: RunBoundTime.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunBoundTime {
+    pub value: skein_lib::Duration,
+}
+
+// Record: RunBoundTime.
+impl RunBoundTime {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RunBoundTime {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_BOUND_TIME_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundTime")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundTime")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Span, &self.value, limits, out, paths::RUN_BOUND_TIME_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::Span, limits, reader, paths::RUN_BOUND_TIME_VALUE)?,
+        })
+    }
+}
+
+// Type: RunBoundSpend.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunBoundSpend {
+    pub value: u64,
+}
+
+// Record: RunBoundSpend.
+impl RunBoundSpend {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RunBoundSpend {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_BOUND_SPEND_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundSpend")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBoundSpend")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.value, limits, out, paths::RUN_BOUND_SPEND_VALUE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            value: field::read(field::U64, limits, reader, paths::RUN_BOUND_SPEND_VALUE)?,
+        })
+    }
+}
+
+// Type: RunBound.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum RunBound {
+    Turns(RunBoundTurns),
+    Time(RunBoundTime),
+    Spend(RunBoundSpend),
+}
+
+// Record: RunBound.
+impl RunBound {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("RunBoundTurns"),
+        skein_codec::bounds::Node::Named("RunBoundTime"),
+        skein_codec::bounds::Node::Named("RunBoundSpend"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for RunBound {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_BOUND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBound")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunBound")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Turns(value) => { field::put(out, &[0], paths::RUN_BOUND_TAG)?; value.write(limits, out) },
+            Self::Time(value) => { field::put(out, &[1], paths::RUN_BOUND_TAG)?; value.write(limits, out) },
+            Self::Spend(value) => { field::put(out, &[2], paths::RUN_BOUND_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::RUN_BOUND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Turns(RunBoundTurns::read(limits, reader)?)),
+            1 => Ok(Self::Time(RunBoundTime::read(limits, reader)?)),
+            2 => Ok(Self::Spend(RunBoundSpend::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::RUN_BOUND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: Answer.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Answer {
@@ -3845,6 +4077,8 @@ pub struct Answer {
     pub read: Option<u64>,
     pub refused: List<Refused>,
     pub ending: Ending,
+    pub bound: Option<RunBound>,
+    pub cut: List<Box<[u8]>>,
 }
 
 // Record: Answer.
@@ -3859,11 +4093,15 @@ impl Answer {
         skein_codec::bounds::Node::Named("Refused"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, answer_refused), item: 6, size: size_of::<Refused>() },
         skein_codec::bounds::Node::Named("Ending"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 8] },
+        skein_codec::bounds::Node::Named("RunBound"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, answer_cut_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, answer_cut), item: 11, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 8, 10, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 90;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for Answer {
@@ -3895,6 +4133,8 @@ impl Record for Answer {
         field::write(field::Optional { item: field::U64 }, &self.read, limits, out, paths::ANSWER_READ)?;
         field::write(field::Sequence { limit: limits.answer_refused.min(CEILINGS.answer_refused), minimum: 9, item: field::Nested }, &self.refused, limits, out, paths::ANSWER_REFUSED)?;
         field::write(field::Nested, &self.ending, limits, out, paths::ANSWER_ENDING)?;
+        field::write(field::Optional { item: field::Nested }, &self.bound, limits, out, paths::ANSWER_BOUND)?;
+        field::write(field::Sequence { limit: limits.answer_cut.min(CEILINGS.answer_cut), minimum: 4, item: field::Text { limit: limits.answer_cut_item.min(CEILINGS.answer_cut_item) } }, &self.cut, limits, out, paths::ANSWER_CUT)?;
         Ok(())
     }
 
@@ -3907,6 +4147,8 @@ impl Record for Answer {
             read: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ANSWER_READ)?,
             refused: field::read(field::Sequence { limit: limits.answer_refused.min(CEILINGS.answer_refused), minimum: 9, item: field::Nested }, limits, reader, paths::ANSWER_REFUSED)?,
             ending: field::read(field::Nested, limits, reader, paths::ANSWER_ENDING)?,
+            bound: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ANSWER_BOUND)?,
+            cut: field::read(field::Sequence { limit: limits.answer_cut.min(CEILINGS.answer_cut), minimum: 4, item: field::Text { limit: limits.answer_cut_item.min(CEILINGS.answer_cut_item) } }, limits, reader, paths::ANSWER_CUT)?,
         })
     }
 }
@@ -11050,7 +11292,7 @@ impl FromWorker {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 91;
+    pub const ENCODED_AT_ZERO: u64 = 105;
 }
 
 impl Record for FromWorker {
@@ -11412,6 +11654,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Relayed", nodes: Relayed::SHAPE },
     skein_codec::bounds::Declaration { name: "Resource", nodes: Resource::SHAPE },
     skein_codec::bounds::Declaration { name: "Restarting", nodes: Restarting::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunBound", nodes: RunBound::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunBoundSpend", nodes: RunBoundSpend::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunBoundTime", nodes: RunBoundTime::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunBoundTurns", nodes: RunBoundTurns::SHAPE },
     skein_codec::bounds::Declaration { name: "RunFailure", nodes: RunFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "RunFailureValue", nodes: RunFailureValue::SHAPE },
     skein_codec::bounds::Declaration { name: "Scheme", nodes: Scheme::SHAPE },
@@ -11466,6 +11712,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.model_failure_refusal_some,
     CEILINGS.failed_detail,
     CEILINGS.answer_refused,
+    CEILINGS.answer_cut,
+    CEILINGS.answer_cut_item,
     CEILINGS.input_call_id,
     CEILINGS.input_call_tool,
     CEILINGS.piece_bytes,

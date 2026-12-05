@@ -383,6 +383,8 @@ mod tests {
                 run,
                 attempt,
                 answer: RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 1,

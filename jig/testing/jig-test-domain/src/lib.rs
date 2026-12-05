@@ -860,6 +860,8 @@ fn host_end(
         run: Token::new(task),
         attempt: Token::new(attempt),
         answer: host::Answer::Run(Box::new(jig_domain_link::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 0,
             spent: cumulative,
             read: messages::read(read),

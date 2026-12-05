@@ -57,6 +57,10 @@ enum ModelEvidence = d::ModelEvidence
 record ModelFailure = d::ModelFailure
 record Failed by hand
 enum Ending by hand
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = l::RunBound { turns tuple, time tuple, spend tuple }
 record Answer by hand
 enum Operation = l::Operation
 record Long by hand

@@ -4,7 +4,7 @@ AgentEndpoint: ceilings encoded=155862 decoded=156160; at_most(3) encoded=146 de
 AgentFailure: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AgentFailureValue: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Agents: ceilings encoded=9984904 decoded=10017792; at_most(3) encoded=491 decoded=1053
-Answer: ceilings encoded=83960888 decoded=83968000; at_most(3) encoded=135 decoded=69
+Answer: ceilings encoded=83965062 decoded=83972352; at_most(3) encoded=170 decoded=126
 AnsweredCall: ceilings encoded=1048718 decoded=1048704; at_most(3) encoded=23 decoded=9
 ApplicationValue: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
 Ask: ceilings encoded=1048604 decoded=1048576; at_most(3) encoded=31 decoded=3
@@ -138,6 +138,10 @@ RelayText: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decode
 Relayed: ceilings encoded=1048666 decoded=1048640; at_most(3) encoded=32 decoded=6
 Resource: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3
 Restarting: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBound: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+RunBoundSpend: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTime: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTurns: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RunFailure: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 RunFailureValue: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Scheme: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

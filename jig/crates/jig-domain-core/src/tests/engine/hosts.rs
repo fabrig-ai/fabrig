@@ -627,6 +627,8 @@ fn run_answer(attempt: Token, ending: link::Ending, spent: u64, end: Option<task
         run: RUN,
         attempt,
         answer: host::Answer::Run(Box::new(link::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,

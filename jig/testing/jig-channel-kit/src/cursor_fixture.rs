@@ -18,6 +18,8 @@ pub(crate) fn frames() -> Wire {
     let work = w::Work { left: None, saved: None };
     let ended = w::Ended { outcome: b"answer".as_slice().into(), work };
     let answer = w::Answer {
+        bound: None,
+        cut: List::with_capacity(0),
         task: 7,
         attempt: 2,
         turns: 3,

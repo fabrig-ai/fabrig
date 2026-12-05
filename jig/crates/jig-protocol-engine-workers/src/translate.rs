@@ -350,6 +350,7 @@ impl Parts {
         self.values.into_boxed()
     }
 }
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
 pub(crate) fn answer(record: wire::Answer, parts: &mut Parts) -> host::LinkUp {
     let fields = record;
     let ending = ending(fields.ending, parts);
@@ -362,6 +363,11 @@ pub(crate) fn answer(record: wire::Answer, parts: &mut Parts) -> host::LinkUp {
             turns: fields.turns,
             spent: fields.spent,
             ending,
+            bound: match fields.bound {
+                Some(bound) => Some(mapped::run_bound_to_domain(bound)),
+                None => None,
+            },
+            cut: fields.cut.into_boxed(),
         },
     }
 }

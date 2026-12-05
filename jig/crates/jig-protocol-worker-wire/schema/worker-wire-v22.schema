@@ -97,11 +97,17 @@ record ModelFailure {
 }
 record Failed { failure: Failure detail: bytes 4096 work: Work model: option ModelFailure }
 enum Ending { refused: RefusalValue, ended: Ended, parked: Parked, failed: Failed }
+record RunBoundTurns { value: u32 }
+record RunBoundTime { value: duration }
+record RunBoundSpend { value: u64 }
+enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
 record Answer {
     task: u64 attempt: u64 turns: u32 spent: u64
     read: option u64
     refused: list 1024 Refused
     ending: Ending
+    bound: option RunBound = none
+    cut: list 16 text 256 = []
 }
 enum Operation { checks, completion, command }
 record Long { operation: Operation span: duration }

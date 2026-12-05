@@ -9,7 +9,7 @@ use skein_lib::{Duration, List, Reader, Token};
 use smith_channel::Record;
 use smith_domain_session::{llm, record};
 use smith_protocol_channel::{Endpoint, Endpoints};
-use temper_worker_domain::{Encodable, Encoded, agent, host};
+use temper_worker_domain::{AgentFact, Encodable, Encoded, Event, ReportedFact, agent, host};
 
 /// smith's agent's one endpoint: what its charter's LLM and its turns name.
 #[must_use]
@@ -330,9 +330,23 @@ pub fn encode_with_dialect(value: Encodable, dialect: u32) -> Encoded {
     }
 }
 
+/// Resolve one notice handed out by the worker.
+#[must_use]
+pub fn fact(owner: Token, fact: AgentFact) -> Event {
+    use jig_protocol_worker_agents::route;
+    let activity = match fact {
+        AgentFact::Count(body) => activity(&body).map(ReportedFact::Activity),
+        AgentFact::Background { number, description } => {
+            Some(ReportedFact::Background(route::background_begun(number, description)))
+        }
+        AgentFact::BackgroundEnded { number } => Some(ReportedFact::Background(route::background_ended(number))),
+    };
+    Event::Activity { owner, activity }
+}
+
 /// One of smith's channel facts as jig's activity, if it decodes.
 #[must_use]
-pub fn activity(body: &[u8]) -> Option<host::AgentActivity> {
+fn activity(body: &[u8]) -> Option<host::AgentActivity> {
     let mut reader = Reader::new(body);
     let fact = smith_channel::Fact::decode(&smith_channel::CEILINGS, &mut reader).ok()?;
     if !reader.is_empty() {

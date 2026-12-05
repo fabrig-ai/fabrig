@@ -211,7 +211,7 @@ impl World {
                 Some(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT))
             }
             Request::Encode { owner, value } => Some(Event::Encoded { owner, encoded: protocol::encode(value) }),
-            Request::Fact { owner, body } => Some(Event::Activity { owner, activity: protocol::activity(&body) }),
+            Request::Fact { owner, fact } => Some(protocol::fact(owner, fact)),
             Request::RedsAsk { owner, check, ask: wire::Ask::Reds } => {
                 Some(Event::RedsAsk { owner, check, bytes: b"reds".as_slice().into() })
             }

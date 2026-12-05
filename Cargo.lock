@@ -7813,6 +7813,7 @@ dependencies = [
  "skein-world",
  "smith-channel",
  "smith-charter",
+ "smith-domain-run",
  "smith-protocol-channel",
  "smith-protocol-translate",
  "temper-client-domain-forge",

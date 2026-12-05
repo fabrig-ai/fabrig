@@ -279,6 +279,11 @@ pub enum FromAgent {
         owner: Token,
         activity: crate::AgentActivity,
     },
+    /// A background command started or ended, kept best effort for the engine.
+    Background {
+        owner: Token,
+        change: jig_domain_link::BackgroundChange,
+    },
     /// The provider rejected the account's credential of `generation`.
     Unauthorized {
         owner: Token,
@@ -312,6 +317,7 @@ pub enum FromAgent {
         spent: u64,
         read: Option<Token>,
         finish: Finish,
+        stopped: jig_domain_link::RunStop,
     },
     /// Routing decoded the start's charter (domain/hosts/hub.md, 8).
     Decoded {
@@ -481,6 +487,7 @@ impl FromAgent {
             | FromAgent::Part { .. }
             | FromAgent::Piece { .. }
             | FromAgent::Activity { .. }
+            | FromAgent::Background { .. }
             | FromAgent::Unauthorized { .. }
             | FromAgent::Usage { .. }
             | FromAgent::Limited { .. }

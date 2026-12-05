@@ -52,8 +52,15 @@ fn review_end(reason: &[u8]) -> tasks::End {
 }
 
 fn decode(domain: &Domain, task: u64, attempt: u64, ending: host::Ending, parts: Parts) -> Box<port::Ended> {
-    let answer =
-        port::Answer::Run(Box::new(host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending }));
+    let answer = port::Answer::Run(Box::new(host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending,
+    }));
     let Link::Ended { ended, .. } = domain.decode_answer(Token::new(task), Token::new(attempt), answer, parts) else {
         panic!("decoded answer at the root entrance")
     };
@@ -332,8 +339,15 @@ fn a_forgotten_answer_discards_its_part_without_diagnostics_or_evidence() {
         detail: b"discarded detail".as_slice().into(),
         work: host::Work { left: None, saved: None },
     };
-    let answer =
-        port::Answer::Run(Box::new(host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 0, ending }));
+    let answer = port::Answer::Run(Box::new(host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 0,
+        ending,
+    }));
     let parts = Parts { preparation: Some(crate::Preparation::Refused { tag: forge::tag(1, 1) }), ..Parts::none() };
     let link = domain.decode_answer(Token::new(task), Token::new(2), answer, parts);
     crate::try_step(
@@ -356,6 +370,8 @@ fn left_applies_the_answer_diagnostic_and_preparation_once() {
     let failure = host::Failure::Run(host::RunFailure::Policy);
     let detail = b"review detail".as_slice();
     let answer = port::Answer::Run(Box::new(host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,

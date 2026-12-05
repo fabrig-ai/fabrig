@@ -342,8 +342,8 @@ impl World {
             Request::Encode { owner, value } => {
                 self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
             }
-            Request::Fact { owner, body } => {
-                self.owed.push_back(Event::Activity { owner, activity: protocol::activity(&body) });
+            Request::Fact { owner, fact } => {
+                self.owed.push_back(protocol::fact(owner, fact));
             }
             Request::Io { owner, op, deadline } => self.io(owner, op, deadline),
             Request::CancelIo { owner } => {

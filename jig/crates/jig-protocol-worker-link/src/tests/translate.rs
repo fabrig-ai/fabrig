@@ -563,6 +563,8 @@ fn a_version_refusal_writes_the_worker_version_twice_with_unchanged_bytes() {
         run: Token::new(7),
         attempt: Token::new(2),
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 0,
             spent: 0,
             read: None,
