@@ -44,7 +44,7 @@ ddddddddddddddddddddddd.........................................................
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 gg..............................................................................
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhiiiiiiiiiiiiiiiiiiiiiiiiiiijjjjjjjjjjjjjjjjjjjjjjj
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeehhhhhhhhhhhhhhhhhhhhhhhhhhhiiiiiiiiiiiiiiiiiiiiiii
 cccccccccccccccccccccccccccccc..................................................
 cccccccccccccccccccccccccccccc..................................................
 --
@@ -52,10 +52,9 @@ a: fore #B5AEA3
 b: fore #B8664E bold
 c: bold
 d: fore #7A736A
-e: fore #7A736A back #EBEAE9
+e: fore #B8664E back #EBEAE9 bold
 f: back #EBEAE9
 g: fore #B8664E
-h: fore #B8664E back #EBEAE9 bold
-i: fore #B8664E back #EBEAE9
-j: back #EBEAE9 bold
+h: fore #B8664E back #EBEAE9
+i: back #EBEAE9 bold
 cursor 19 2

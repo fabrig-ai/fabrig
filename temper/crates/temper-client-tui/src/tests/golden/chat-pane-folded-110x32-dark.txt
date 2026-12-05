@@ -64,7 +64,7 @@ cc..............................................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .hhhhhhfffddddddfffdddddddddddddddd...............................................ddddddddddddddddddddddddddd.
 --
-a: fore #9A9388 back #2D2C2A
+a: fore #B1B9F9 back #2D2C2A bold
 b: back #2D2C2A
 c: fore #B1B9F9
 d: fore #9A9388
