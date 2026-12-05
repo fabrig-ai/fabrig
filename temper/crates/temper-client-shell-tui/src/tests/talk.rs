@@ -235,8 +235,8 @@ fn a_talk_restores_unsent_words_when_chosen_again() {
 #[test]
 fn leaving_a_talk_notices_its_minutes_and_known_cost_then_goes_home() {
     for (open, cost, exit, notice) in [
-        (true, true, false, Some("Left Porter after 9 min · 42. It writes its Now.")),
-        (true, false, true, Some("Left Porter after 9 min. It writes its Now.")),
+        (true, true, false, Some("Left Porter after 9 min · 42. It updates its status.")),
+        (true, false, true, Some("Left Porter after 9 min. It updates its status.")),
         (false, false, false, None),
     ] {
         let mut host = talk_host(open, cost);

@@ -44,6 +44,7 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
+                | Entry::Status(_)
                 | Entry::Call(_)
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
@@ -59,6 +60,16 @@ impl Chat {
         if pane.mode == Mode::Draft { Some(pane) } else { None }
     }
 
+    fn split(&self) -> Option<&pane::Pane> {
+        let pane = self.pane.as_ref()?;
+        if pane.mode == Mode::Split { Some(pane) } else { None }
+    }
+
+    fn conversation_columns(&self, columns: u16) -> u32 {
+        let columns = if columns == 0 { 80 } else { u32::from(columns) };
+        if self.split().is_some() { pane::conversation_columns(columns) } else { columns }
+    }
+
     pub(super) fn tick(&self) -> Option<Wall> {
         if self.all().is_some() {
             return None;
@@ -72,6 +83,7 @@ impl Chat {
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
                 | Entry::Worked { .. }
+                | Entry::Status(_)
                 | Entry::DelegateStarted { .. }
                 | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
@@ -101,6 +113,7 @@ pub(crate) enum Entry {
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
+    Status(Box<[u8]>),
     DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
     DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
@@ -129,7 +142,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         if chat.opening_history() {
             return part;
         }
-        part.entries = read::entries(root, tui.calls_shown(), words);
+        part.entries = read::entries(root, tui.calls_shown(), words, part.conversation_columns(tui.columns()));
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -311,8 +324,8 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
 /// Draw an entry and say whether its last block has the growing end mark.
 fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> bool {
     let mut growing_end = false;
-    // A quiet timing row takes no item's mark, but holds its place like an item.
-    b.open(if let Entry::Worked { .. } = item.entry { Role::Slot } else { Role::Item });
+    // A quiet row takes no item's mark, but holds its place like an item.
+    b.open(if let Entry::Worked { .. } | Entry::Status(_) = item.entry { Role::Slot } else { Role::Item });
     b.key(item.key);
     match &item.entry {
         Entry::Said(bytes) => {
@@ -361,6 +374,7 @@ fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> 
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
             text(b, Role::Paragraph, &line, Some(look::HINT));
         }
+        Entry::Status(line) => text(b, Role::Paragraph, line, Some(look::HINT)),
         Entry::DelegateStarted { tag, title } => {
             delegate_line(b, &join(&[b"Started ", tag, b": "]), title, None, words);
         }
@@ -389,6 +403,7 @@ pub(super) fn draw(
     escape: Option<working::Escape>,
     words: &Words,
 ) -> Option<Wall> {
+    let body_columns = part.conversation_columns(columns);
     let columns = if columns == 0 { 80 } else { u32::from(columns) };
     let active = row.active();
     if let Some(pane) = part.all() {
@@ -396,14 +411,7 @@ pub(super) fn draw(
         working::draw(b, row, columns, escape, true, words);
         return row.tick();
     }
-    let split = if let Some(pane) = &part.pane
-        && pane.mode == Mode::Split
-    {
-        Some(pane)
-    } else {
-        None
-    };
-    let body_columns = if split.is_some() { pane::conversation_columns(columns) } else { columns };
+    let split = part.split();
     b.open(Role::Log);
     b.end_request(part.to_end);
     if let Some(intro) = &part.intro {

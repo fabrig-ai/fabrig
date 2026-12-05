@@ -11,6 +11,7 @@ use skein_ui::{Key, phrases::Hole};
 use temper_client_domain::{
     Domain,
     pages::{
+        calls,
         chat::{Chat, Copy, document},
         delegation,
     },
@@ -39,6 +40,7 @@ struct Reading<'a> {
     calls: List<Key>,
     entries: List<TranscriptEntry>,
     whole: bool,
+    columns: u32,
     words: &'a Words,
     started: Option<Wall>,
     began: Option<(u64, Wall)>,
@@ -142,7 +144,7 @@ impl Reading<'_> {
             && let Some(task) = chat.delegation(root.client(), number)
         {
             self.delegate_result(task, true, line.position);
-        } else if let Some(entry) = owner(root, chat, &line.line, self.words) {
+        } else if let Some(entry) = owner(root, chat, &line.line, self.words, self.columns) {
             self.end_run();
             self.push(key(ACTIVITY, line.position, 0), entry);
         }
@@ -207,7 +209,16 @@ fn committed<'a>(
                         if (document && document_write(call)) || card_call(chat, call) {
                             reading.end_run();
                         } else {
-                            reading.run.call(call, at, since.take());
+                            let body = if reading.whole
+                                && call.tool.bytes() == b"note"
+                                && !call.failed
+                                && let Some(talk) = chat.talk()
+                            {
+                                calls::status_note_body(call.input.bytes(), talk.project, talk.task)
+                            } else {
+                                None
+                            };
+                            reading.run.call_with_body(call, at, since.take(), body);
                             reading.calls.push(key).expect("call keys fit memory");
                         }
                     }
@@ -285,7 +296,7 @@ fn closed_by_requester(root: &Domain, chat: &Chat) -> bool {
     };
     by == Some(task.requester)
 }
-fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Option<Entry> {
+fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns: u32) -> Option<Entry> {
     match line {
         c::Activity::Words { by, words, .. } => Some(match by {
             c::Requester::Person(_) | c::Requester::Deployment { .. } => Entry::Said(words.bytes().into()),
@@ -343,10 +354,11 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
             }
             Some(Entry::Agent { words: words.view().say(Word::DecisionMade, &[]), growing: false })
         }
-        c::Activity::NowWritten { line, .. } => Some(Entry::Agent {
-            words: concat(&[&words.view().say(Word::NowWritten, &[]), line.bytes()]),
-            growing: false,
-        }),
+        c::Activity::NowWritten { line, .. } => {
+            let line =
+                concat(&["↻ ".as_bytes(), &words.view().say(Word::NowWritten, &[]), calls::first_line(line.bytes())]);
+            Some(Entry::Status(super::super::launchpad::cut(&line, skein_lib::usize_of(columns), words).0))
+        }
         c::Activity::Stood { .. }
         | c::Activity::TalkOpened { .. }
         | c::Activity::TalkEnded { .. }
@@ -462,7 +474,7 @@ pub(super) fn copy_intro(root: &Domain, chat: &Chat, words: &Words) -> Option<Bo
     Some(concat(parts.as_slice()))
 }
 
-pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[TranscriptEntry]> {
+pub(super) fn entries(root: &Domain, whole: bool, words: &Words, columns: u32) -> Box<[TranscriptEntry]> {
     let chat = root.pages().chat().expect("chat page");
     let rows = root.client().domain_limits().rows;
     let mut reading = Reading {
@@ -470,6 +482,7 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Transcr
         calls: List::uncapped(),
         entries: List::uncapped(),
         whole,
+        columns,
         words,
         started: None,
         began: None,

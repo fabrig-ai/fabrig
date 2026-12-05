@@ -71,7 +71,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         assert_eq!(
             placeholder,
             if conversation {
-                "Reply, or ← to leave. Porter writes its Now when you go."
+                "Reply, or ← to leave. Porter updates its status when you go."
             } else {
                 "Talk to Porter, or ← to go back."
             }
@@ -87,7 +87,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         if case == "period" {
             assert!(shown.contains("Hello's triager · this period"), "{shown}");
         }
-        assert_eq!(shown.contains("Its Now, 06:58:"), now, "{case}: {shown}");
+        assert_eq!(shown.contains("Status, 06:58:"), now, "{case}: {shown}");
         assert!(!shown.contains("Earlier activity") || case == "unknown cost", "{case}: {shown}");
         assert_eq!(shown.contains("Fine. From now on"), conversation, "{case}: {shown}");
         let (left, right) = f::bottom_halves(view.tree());
@@ -364,15 +364,87 @@ fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
     let start = frame(&view, SHORT, &mut focus);
     let mut rows = start.lines();
     assert_eq!(rows.next(), Some("Porter · a standing role · owns vsr-rs · this week 49 of 60"));
-    assert_eq!(rows.next(), Some("Its Now, 06:58: two landings behind; porting the witness catch-up check,…"));
+    assert_eq!(rows.next(), Some("Status, 06:58: two landings behind; porting the witness catch-up check, waiting…"));
     assert_eq!(rows.next(), Some(""));
     assert!(rows.next().unwrap().starts_with("❯ Fine. From now on"));
 
     focus.follow = true;
     let end = frame(&view, SHORT, &mut focus);
     assert!(end.lines().next().unwrap().starts_with("❯ Fine. From now on"), "{end}");
-    assert!(!end.contains("a standing role") && !end.contains("Its Now,"), "{end}");
+    assert!(!end.contains("a standing role") && !end.contains("Status,"), "{end}");
     assert!(end.contains("talking with Porter on 127.0.0.1:8367 ──"), "{end}");
+}
+
+const HEADLINE: &str = "Waiting for CI before handing the fix back to the area owner";
+const LEGACY_WORD: &str = "waiting ";
+const LEGACY_WORDS: usize = 64; // 512 bytes, the old activity line bound.
+
+#[test]
+fn status_updates_are_quiet_rows_and_the_open_note_keeps_its_body() {
+    use f::conversation::{ATTEMPT, Input, call, line, root, task, text, turn, words};
+    const WIDE: Size = Size { columns: 96, rows: 24 };
+    const BODY_TAIL: &str = "handoff-checklist";
+    let detail = format!("{}{BODY_TAIL}", "review notes ".repeat(16));
+    let input = format!(
+        r#"{{"scope":{{"kind":"goal","project":1,"goal":2}},"description":"now","body":"{HEADLINE}\n{detail}"}}"#
+    );
+    let mut write_status = call(1, b"note", input.as_bytes(), false);
+    if let c::Block::Call(call) = &mut write_status {
+        call.outcome = Some(text(b"Wrote note 12 revision 3, 2 lines"));
+    }
+    let mut said = words(c::Requester::Person(73), b"What's the status?");
+    said.source.position = 2;
+    let mut called = turn(&[write_status]);
+    called.source.position = 3;
+    let legacy = LEGACY_WORD.repeat(LEGACY_WORDS);
+    let mut role = task();
+    role.talk = Some(c::Talk { party: 73, opened: Wall::EPOCH, last: Wall::EPOCH });
+    let root = root(&Input {
+        talk: true,
+        task: Some(Box::new(role)),
+        rows: Box::new([
+            line(1, c::Activity::TalkOpened { party: 73 }),
+            said,
+            called,
+            line(4, c::Activity::NowWritten { attempt: ATTEMPT, line: text(HEADLINE.as_bytes()) }),
+            line(5, c::Activity::NowWritten { attempt: ATTEMPT, line: text(legacy.as_bytes()) }),
+        ]),
+        ..Input::empty()
+    });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: WIDE.columns });
+    let short = format!("↻ Updated its status: {HEADLINE}");
+    let long = format!("↻ Updated its status: {}waiting…", LEGACY_WORD.repeat(8));
+    for calls in [false, true] {
+        if calls {
+            tui.step(Told::Calls);
+        }
+        let view = build(&root, &tui);
+        let output = frame(&view, WIDE, &mut Focus::default());
+        let statuses: Vec<_> = output.lines().filter(|row| row.contains("Updated its status")).collect();
+        assert_eq!(statuses, [short.as_str(), long.as_str()], "{output}");
+        for row in [&short, &long] {
+            let node = view
+                .tree()
+                .nodes()
+                .iter()
+                .find(|node| node.role == Role::Paragraph && f::text(view.tree(), node).as_ref() == row.as_bytes());
+            assert_eq!(node.unwrap().styles.as_slice(), &[crate::look::HINT]);
+        }
+        assert_eq!(output.contains(BODY_TAIL), calls, "{output}");
+        assert_eq!(
+            view.tree()
+                .nodes()
+                .iter()
+                .any(|node| { node.role == Role::Text && f::text(view.tree(), node).as_ref() == detail.as_bytes() }),
+            calls,
+            "the complete note body belongs only to its expanded call"
+        );
+        if calls {
+            let before_status = output.split_once(&short).unwrap().0;
+            assert!(before_status.contains("▸ note") && before_status.contains(BODY_TAIL), "{output}");
+        }
+    }
 }
 
 // Short enough to hide earlier replies, but with room to page back inside them.
@@ -493,15 +565,15 @@ fn a_talk_read_back_keeps_its_top_line_across_activity_and_now_reads() {
 
     task.last_activity = WALL;
     let out = deliver_task(&mut root, watch, &task);
-    answer_now(&mut root, out);
+    answer_now(&mut root, out, None);
     let status = back_frame(view, &root, &tui, &mut focus);
     assert_eq!(status.lines().next(), Some(line_at_top));
     assert_eq!(status, prepended, "the status row is above this window");
-    assert!(frame(&build(&root, &tui), FULL, &mut Focus::default()).contains("NOW LINE"));
+    assert!(frame(&build(&root, &tui), FULL, &mut Focus::default()).contains("Status, 00:09: NOW LINE"));
 
     task.last_activity = Wall::from_nanos(WALL.as_nanos().checked_add(1).unwrap());
     let out = deliver_task(&mut root, watch, &task);
-    answer_now(&mut root, out);
+    answer_now(&mut root, out, None);
     assert_eq!(back_frame(view, &root, &tui, &mut focus), status);
 }
 
@@ -523,7 +595,7 @@ fn deliver_task(root: &mut Domain, watch: skein_lib::Token, task: &c::Task) -> Q
     )
 }
 
-fn answer_now(root: &mut Domain, mut out: Queue<d::Request>) {
+fn answer_now(root: &mut Domain, mut out: Queue<d::Request>, status: Option<(&[u8], Option<Wall>)>) {
     use jig_client::{Down, Readable, UnlinkedRequest, Up};
     let (read, scope) = loop {
         if let d::Request::Unlinked {
@@ -541,7 +613,12 @@ fn answer_now(root: &mut Domain, mut out: Queue<d::Request>) {
         }
     };
     let mut page = launchpad::team::now(scope);
-    page.rows.get_mut(0).unwrap().changed = Some(WALL);
+    let note = page.rows.get_mut(0).unwrap();
+    note.changed = Some(WALL);
+    if let Some((body, changed)) = status {
+        note.body = c::DocumentText::complete(f::conversation::text(body));
+        note.changed = changed;
+    }
     chat::chat_event(
         root,
         d::Event::Client {
@@ -557,20 +634,26 @@ fn answer_now(root: &mut Domain, mut out: Queue<d::Request>) {
 
 #[test]
 fn a_refreshed_now_replaces_only_the_heads_second_row() {
-    let (mut root, watches) = f::talk_watching("open", &[], c::Budgets::On);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: FULL.columns });
-    let before = frame(&build(&root, &tui), FULL, &mut Focus::default());
-
-    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
-    task.last_activity = WALL;
-    let out = deliver_task(&mut root, watches.task.unwrap(), &task);
-    answer_now(&mut root, out);
-    let after = frame(&build(&root, &tui), FULL, &mut Focus::default());
-    let before: Vec<_> = before.lines().take(usize::from(FULL.rows)).collect();
-    let after: Vec<_> = after.lines().take(usize::from(FULL.rows)).collect();
-    assert!(before[1].starts_with("Its Now, 06:58:"));
-    assert_eq!(after[1], "Its Now, 00:09: NOW LINE");
-    assert_eq!(after[0], before[0]);
-    assert_eq!(after[2..], before[2..]);
+    let long = format!("Status, 00:09: {}waiting…", LEGACY_WORD.repeat(7));
+    for (headline, at, expected) in [
+        (HEADLINE.to_owned(), None, format!("Status: {HEADLINE}")),
+        (LEGACY_WORD.repeat(LEGACY_WORDS), Some(WALL), long),
+    ] {
+        let (mut root, watches) = f::talk_watching("open", &[], c::Budgets::On);
+        let before = frame(&build(&root, &tui), FULL, &mut Focus::default());
+        let body = format!("{headline}\nNot the headline");
+        let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+        task.last_activity = WALL;
+        let out = deliver_task(&mut root, watches.task.unwrap(), &task);
+        answer_now(&mut root, out, Some((body.as_bytes(), at)));
+        let after = frame(&build(&root, &tui), FULL, &mut Focus::default());
+        let before: Vec<_> = before.lines().take(usize::from(FULL.rows)).collect();
+        let after: Vec<_> = after.lines().take(usize::from(FULL.rows)).collect();
+        assert!(before[1].starts_with("Status, 06:58:"));
+        assert_eq!(after[1], expected);
+        assert_eq!(after[0], before[0]);
+        assert_eq!(after[2..], before[2..]);
+    }
 }

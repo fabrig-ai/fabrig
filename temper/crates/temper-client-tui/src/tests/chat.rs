@@ -1922,7 +1922,7 @@ fn only_the_working_row_shows_work_before_a_reply() {
     let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
     let talk = talk_root("working before a reply");
     let head = "Porter · a standing role · owns vsr-rs · this week 49 of 60\
-                Its Now, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
+                Status, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
     for (root, head, said, at, expected) in [
         (&chat, "", REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
         (

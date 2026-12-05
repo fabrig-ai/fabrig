@@ -476,6 +476,8 @@ pub const SAYS: Style = Style { owner: owner(), token: 33 };
 pub const WORK: Style = Style { owner: owner(), token: 34 };
 /// A run or omission marker.
 pub const MARKER: Style = Style { owner: owner(), token: 35 };
+/// A role's one-line status update in the conversation.
+pub const ROLE_STATUS_UPDATE: Style = Style { owner: owner(), token: 1172 };
 /// The chat proposal and departure list.
 pub const CARDS: Style = Style { owner: owner(), token: 36 };
 /// The chat composer and account area.
@@ -1983,6 +1985,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-flight-recipe",
         b"temper-catalogue-move",
         b"temper-tell-foot",
+        b"temper-role-status-update",
     ],
     regions: &[b"temper-link"],
 };

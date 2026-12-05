@@ -559,6 +559,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Heading { level: 2 }, name: "Standing roles" },
             Part::Named { role: Role::Link, name: "Prover" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Areas" },
+            Part::Named { role: Role::ColumnHeader, name: "Their status" },
             Part::Named { role: Role::Cell, name: "core" },
             Part::Named { role: Role::Cell, name: "tests" },
             Part::Named { role: Role::Cell, name: "Anything else" },
@@ -574,7 +575,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "+ Hand an area to a role" },
             Part::Named { role: Role::Button, name: "Pause" },
             Part::Named { role: Role::Button, name: "Give the area back" },
-            Part::Named { role: Role::Paragraph, name: "Its Now · written at 02:41" },
+            Part::Named { role: Role::Paragraph, name: "Status · updated at 02:41" },
             Part::Named { role: Role::Paragraph, name: "Follows" },
             Part::Named {
                 role: Role::Paragraph,
@@ -602,7 +603,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "4" },
             Part::Named {
                 role: Role::Paragraph,
-                name: "Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now.",
+                name: "Each session starts fresh from its rules, its status and what woke it, and ends by updating its status.",
             },
             Part::Named { role: Role::Item, name: "Next: the fuzz tier's next run, then my weekly report on Monday." },
             Part::Named { role: Role::Paragraph, name: "Its rules · change by proposal" },
@@ -625,6 +626,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Who owns what on shop",
         parts: &[
             Part::Named { role: Role::Heading { level: 2 }, name: "Areas" },
+            Part::Named { role: Role::ColumnHeader, name: "Their status" },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Standing roles" },
             Part::Named { role: Role::Link, name: "Talk to it" },
             Part::Named { role: Role::Paragraph, name: "Owner · core" },
@@ -632,7 +634,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Button, name: "+ Hand an area to a role" },
             Part::Named { role: Role::Button, name: "Pause" },
             Part::Named { role: Role::Button, name: "Give the area back" },
-            Part::Named { role: Role::Paragraph, name: "Its Now · written at 02:41" },
+            Part::Named { role: Role::Paragraph, name: "Status · updated at 02:41" },
             Part::Named { role: Role::Paragraph, name: "Follows" },
             Part::Named {
                 role: Role::Paragraph,
@@ -660,7 +662,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Paragraph, name: "4" },
             Part::Named {
                 role: Role::Paragraph,
-                name: "Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now.",
+                name: "Each session starts fresh from its rules, its status and what woke it, and ends by updating its status.",
             },
             Part::Named { role: Role::Paragraph, name: "Its rules · change by proposal" },
             Part::Named {
