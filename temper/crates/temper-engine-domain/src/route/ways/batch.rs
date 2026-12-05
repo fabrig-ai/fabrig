@@ -61,5 +61,5 @@ fn answer(
     };
     let facts = page_reads::project(domain, env, decision, frame.party, project)?;
     let inputs = inputs(domain, project, &facts, frame.kind, &[], None, None);
-    Some(preview::draw(&domain.forge, composed, &inputs))
+    Some(preview::draw(&domain.forge, composed, &inputs, &facts))
 }

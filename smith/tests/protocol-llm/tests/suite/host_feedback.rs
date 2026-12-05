@@ -20,6 +20,7 @@ const FEEDBACK: &[u8] = b"opaque host answer: first decision";
 
 fn scripts(tool_name: &[u8]) -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@hosttools".as_slice().into(),
         turns: Box::new([
             smith_protocol_llm_world::fixture::calls(

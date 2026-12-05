@@ -405,7 +405,7 @@ pub mod tests {
             ]),
         );
         pipes.bytes.extend_from_slice(
-            b"== How work runs in Project 1. == Live\n- [1] Repositories\n== Where your code lives. == Live\n[2] Settings\n",
+            b"== How work runs in project-1. == Live\n- [1] Repositories\n== Where your code lives. == Live\n[2] Settings\n",
         );
         pipes.iterate(Time::ZERO, Wall::EPOCH);
         let write = pipes.submit.pop().expect("Settings command");
@@ -415,7 +415,7 @@ pub mod tests {
         pipes.iterate(Time::ZERO, Wall::EPOCH);
         assert!(pipes.typed.is_none(), "the previous page cannot supply a control after a command");
 
-        let page = b"== How work runs in Project 1. == Live\n- [9] Repositories\n";
+        let page = b"== How work runs in project-1. == Live\n- [9] Repositories\n";
         let read = pipes.submit.pop().expect("stdout read");
         pipes.complete.push(Complete {
             op: read.op,

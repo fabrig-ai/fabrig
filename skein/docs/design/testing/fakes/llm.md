@@ -82,6 +82,15 @@ answer ownership is checked before effects or payload copies.
   client under test sees the reply arrive by parts, as it does from a
   provider. A reply scripted whole is one piece. The pieces' bytes are
   the reply: concatenated, they are the text the committed answer holds.
+- **A script can set its first-reply pace.** A selected `cued` or
+  `asked` script may give an inclusive minimum and maximum delay, from
+  zero through 60 seconds. Each reply, including a scripted failure,
+  takes a fresh draw from the domain's seeded latency stream before
+  its first piece. An explicit zero takes no time; an absent range,
+  an uncued reply or a fault chosen before script selection uses
+  `Config`'s latency. Later pieces and released holds keep their
+  configured latency; a hold still takes precedence over a delay.
+  The script's range is checked at admission and counted with the script.
 - **A piece the script marks held is not sent until its owner releases
   it.** Pieces before it are sent at their latency; the held piece and
   those after it wait, and the stream stays open, with the dialect's
@@ -275,8 +284,11 @@ is not understood, but a known recap prompt can have its own rule.
   `draft/archive/landed-qa.md`, 6 and 10). A take is a line,
   `Line::Take { name, before, after }`, that adds nothing to the reply:
   it binds `name`, for the lines after it in its turn, to the value the
-  conversation holds between `before` and `after`.
-- **Where it looks:** the query's messages from the last to the first,
+  conversation holds between `before` and `after`. A take may limit
+  its source to the system text. For example, the pattern
+  `[Requested by task {}]` is the prefix `[Requested by task ` and
+  suffix `]`; only the system text can supply its task number in that mode.
+- **Where it looks by default:** the query's messages from the last to the first,
   in each its parts from the last to the first, each text part's text
   and each tool output's output; then the system text. Tool calls and
   opaque blocks are not read. In each, the occurrences of `before` from

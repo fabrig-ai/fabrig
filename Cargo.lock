@@ -18,6 +18,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "arbitrary"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -51,6 +57,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6651c9ed80effdc7db0ff72512157f901af5e3549e341e24b1dd4887d836d838"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -1103,6 +1111,7 @@ dependencies = [
  "jig-client-domain",
  "jig-client-protocol-link",
  "jig-client-protocol-wire",
+ "jig-domain-contract",
  "skein-codec",
  "skein-lib",
  "smith-transcript",
@@ -2250,6 +2259,8 @@ dependencies = [
  "skein-rows",
  "skein-scratch",
  "skein-sim",
+ "smith-protocol-channel-fixtures",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 
@@ -2367,6 +2378,7 @@ dependencies = [
  "jig-client-domain",
  "skein-codegen",
  "skein-lib",
+ "skein-llm",
  "smith-domain-session",
  "smith-protocol-translate",
  "smith-shapes",
@@ -2471,6 +2483,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-domain",
  "jig-test-layouts",
  "jig-test-profile",
@@ -2483,6 +2496,7 @@ dependencies = [
  "skein-lib",
  "skein-sim",
  "skein-world",
+ "smith-protocol-channel-fixtures",
  "tempfile",
 ]
 
@@ -2845,6 +2859,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
+dependencies = [
+ "getrandom 0.4.3",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.103"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2872,6 +2896,16 @@ name = "libc"
 version = "0.2.190"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce5d3ddc6d3fa000eb1536d85e147bfe31aacaba692ed6a876f95cb7c855be78"
+
+[[package]]
+name = "libfuzzer-sys"
+version = "0.4.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9fd2f41a1cba099f79a0b6b6c35656cf7c03351a7bae8ff0f28f25270f929d2"
+dependencies = [
+ "arbitrary",
+ "cc",
+]
 
 [[package]]
 name = "linux-raw-sys"
@@ -4129,6 +4163,7 @@ dependencies = [
 name = "skein-oauth-issuer-world"
 version = "0.0.0"
 dependencies = [
+ "libfuzzer-sys",
  "skein-heap",
  "skein-json",
  "skein-lib",
@@ -4955,6 +4990,7 @@ dependencies = [
  "skein-heap",
  "skein-json",
  "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-domain-session",
@@ -4963,6 +4999,7 @@ dependencies = [
  "smith-events-fixtures",
  "smith-local-protocol",
  "smith-protocol-llm",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5352,6 +5389,7 @@ dependencies = [
  "smith-local-domain-fixtures",
  "smith-local-protocol-codec",
  "smith-local-protocol-fixtures",
+ "smith-protocol-replay",
  "smith-protocol-translate",
  "smith-transcript",
 ]
@@ -5527,6 +5565,8 @@ name = "smith-protocol-channel-fixtures"
 version = "0.0.0"
 dependencies = [
  "skein-channel",
+ "skein-lib",
+ "skein-llm",
  "smith-channel",
  "smith-charter",
  "smith-protocol-channel",
@@ -5677,6 +5717,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "smith-protocol-replay"
+version = "0.0.0"
+dependencies = [
+ "skein-lib",
+ "skein-llm",
+ "smith-transcript",
+]
+
+[[package]]
 name = "smith-protocol-translate"
 version = "0.0.0"
 dependencies = [
@@ -5690,6 +5739,7 @@ dependencies = [
  "smith-domain",
  "smith-domain-session",
  "smith-domain-tools",
+ "smith-protocol-replay",
  "smith-transcript",
 ]
 
@@ -6136,6 +6186,7 @@ dependencies = [
  "temper-box-kit",
  "temper-box-machine",
  "temper-client-bundle",
+ "temper-client-domain",
  "temper-client-protocol-wire",
  "temper-client-shell",
  "temper-client-shell-cli",
@@ -6266,6 +6317,7 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-translate",
+ "temper-engine-service-vocabulary",
  "temper-engine-smith",
  "temper-fixtures",
  "temper-limits-fixtures",
@@ -6465,6 +6517,8 @@ dependencies = [
  "jig-client-protocol-wire",
  "jig-client-shell-native",
  "jig-client-test-records",
+ "jig-domain-core-vocabulary",
+ "jig-protocol-engine-clients",
  "serde_json",
  "skein-forge",
  "skein-http",
@@ -6542,6 +6596,7 @@ dependencies = [
  "temper-client-shell-terminal",
  "temper-client-tui",
  "temper-client-view",
+ "temper-fixtures",
  "temper-shell",
 ]
 
@@ -6569,6 +6624,7 @@ dependencies = [
  "temper-client-view",
  "temper-client-view-kit",
  "temper-client-view-words",
+ "temper-fixtures",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -7562,6 +7618,7 @@ dependencies = [
  "smith-host-domain",
  "smith-host-protocol-fixtures",
  "smith-protocol-channel",
+ "smith-protocol-channel-fixtures",
  "smith-protocol-translate",
  "smith-transcript",
  "temper-client-domain-forge",
@@ -7932,6 +7989,7 @@ dependencies = [
  "smith-domain-run",
  "smith-domain-session",
  "smith-protocol-channel",
+ "smith-protocol-channel-fixtures",
  "smith-protocol-translate",
  "smith-transcript",
  "temper-box-machine",

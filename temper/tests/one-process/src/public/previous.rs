@@ -119,7 +119,7 @@ impl Walk {
                 self.calls.push(requests::ask(
                     visitor,
                     &c::Ask::MakeProject {
-                        name: c::Text::new(b"Project 2".as_slice().into(), 64)
+                        name: c::Text::new(b"project-2".as_slice().into(), 64)
                             .map_err(|why| format!("name: {why:?}"))?,
                         policy: 1,
                     },

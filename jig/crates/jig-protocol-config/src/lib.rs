@@ -74,6 +74,7 @@ pub struct Engine {
     pub providers: Box<[IdentityProvider]>,
     pub rules: jig_domain_core_vocabulary::authority::Rules,
     pub projects: Box<[Project]>,
+    pub reserved: &'static [&'static str],
     /// Policy numbers awaiting defaults, by seed index; empty once the copy is resolved.
     pub seed_policies: Box<[Option<u32>]>,
     pub policies: Box<[Policy]>,
@@ -181,7 +182,15 @@ pub fn engine_over(
     };
     if let Some(at) = fixed::member(&mut object, document, b"projects", fixed.projects.is_some(), &path, &mut problems)
     {
-        projects = projects::projects(document, at, &path.member(b"projects"), &limits, &configured, &mut problems);
+        projects = projects::projects(
+            document,
+            at,
+            &path.member(b"projects"),
+            &limits,
+            &configured,
+            fixed.reserved,
+            &mut problems,
+        );
     }
     let policies = if defaults == Defaults::Document {
         projects::configured_policies(&mut object, document, &limits, &configured, &mut problems)
@@ -221,6 +230,7 @@ pub fn engine_over(
         providers: providers.expect("required member checked"),
         rules: rules.expect("required member checked"),
         projects: projects.values,
+        reserved: fixed.reserved,
         seed_policies: projects.policies,
         policies: policies.expect("optional policies checked"),
         connectors: connectors.expect("required member checked"),

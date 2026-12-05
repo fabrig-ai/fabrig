@@ -28,12 +28,27 @@ pub(super) struct LiveList {
     rows: Option<List<c::TaskLine>>,
     read: LiveRead,
     online: bool,
-    ended: bool,
+    status: LiveStatus,
     reproject: bool,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LiveStatus {
+    Open,
+    Failed,
+    Ended,
+}
+
 impl LiveList {
     pub(super) const fn new(query: Option<c::TaskQuery>) -> Self {
-        Self { query, window: None, rows: None, read: LiveRead::new(), online: false, ended: false, reproject: false }
+        Self {
+            query,
+            window: None,
+            rows: None,
+            read: LiveRead::new(),
+            online: false,
+            status: LiveStatus::Open,
+            reproject: false,
+        }
     }
 
     pub(super) fn changed(&mut self, client: &Client, handle: Handle, out: &mut Queue<Request>) {
@@ -44,8 +59,10 @@ impl LiveList {
         if document.too_large.is_some() {
             self.end(out);
         } else if let Some(Latest::Jig(c::Delivery::Tasks(window))) = document.latest {
-            self.reproject |= self.ended;
-            self.ended = false;
+            if self.status == LiveStatus::Ended {
+                self.reproject = true;
+                self.status = LiveStatus::Open;
+            }
             let seen = Window::of(window);
             if self.window == Some(seen) {
                 return;
@@ -56,13 +73,18 @@ impl LiveList {
             } else {
                 self.read.cancel(out);
                 self.rows = Some(window.rows.clone());
+                self.status = LiveStatus::Open;
                 self.reproject = true;
             }
         }
     }
 
+    pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
+        self.read.cancel(out);
+    }
+
     pub(super) fn end(&mut self, out: &mut Queue<Request>) {
-        self.ended = true;
+        self.status = LiveStatus::Ended;
         self.reproject = true;
         self.window = None;
         self.read.cancel(out);
@@ -93,7 +115,32 @@ impl LiveList {
     }
 
     pub(super) const fn answered(&self) -> bool {
-        self.ended || self.rows.is_some()
+        self.ended() || self.rows.is_some()
+    }
+
+    /// A failed first traversal answers an empty section, but never replaces published rows.
+    pub(super) const fn settled(&self) -> bool {
+        self.answered()
+            || match self.status {
+                LiveStatus::Failed => true,
+                LiveStatus::Open | LiveStatus::Ended => false,
+            }
+    }
+
+    pub(super) const fn held(&self) -> Option<&List<c::TaskLine>> {
+        self.rows.as_ref()
+    }
+
+    pub(super) const fn ended(&self) -> bool {
+        match self.status {
+            LiveStatus::Ended => true,
+            LiveStatus::Open | LiveStatus::Failed => false,
+        }
+    }
+
+    /// The watch or its current complete-list read has answered, even if the read was refused.
+    pub(super) const fn scan_settled(&self) -> bool {
+        self.ended() || (self.window.is_some() && !self.read.pending())
     }
 
     pub(super) fn page(&mut self, told: &Told, env: &Env<Limits>, next: &mut u64, out: &mut Queue<Request>) -> bool {
@@ -102,9 +149,11 @@ impl LiveList {
         match self.read.accept(*handle, page, query, clock, next, out) {
             Some(Progress::Whole(rows)) => {
                 self.rows = Some(ordered(rows, query.order));
+                self.status = LiveStatus::Open;
                 self.reproject = true;
             }
-            Some(Progress::Pending | Progress::Unavailable) => {}
+            Some(Progress::Pending) => {}
+            Some(Progress::Unavailable) => self.status = LiveStatus::Failed,
             None => return false,
         }
         true

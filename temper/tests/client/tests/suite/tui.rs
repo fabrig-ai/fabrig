@@ -16,7 +16,7 @@ const TUI: ClientId = ClientId(1_000);
 const ELSEWHERE: ClientId = ClientId(1_001);
 const SECOND_TUI: ClientId = ClientId(1_002);
 const SIGN_OUT: Token = Token::new(1);
-const CONNECTED: &str = " · Project 1";
+const CONNECTED: &str = " · project-1";
 const SIGN_IN: &str = "Sign in this terminal to 127.0.0.1:8367";
 // Walking's one seeded project is party 1's project in `me`.
 const PROJECTS: &str = "/ for commands";
@@ -142,7 +142,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     // Sign-in time precedes the launchpad's own wait for its reads.
     tui.run(&mut world, fixtures::WITHIN.saturating_add(LAUNCHPAD_WAIT));
     let text = tui.text();
-    for words in [CONNECTED, "Ask temper", PROJECTS, "● Live"] {
+    for words in [" · Project-1", "Ask temper", PROJECTS, "● Live"] {
         assert!(text.contains(words), "missing {words:?}: {text}");
     }
 
@@ -156,7 +156,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
     let text = tui.text();
-    assert!(text.contains("❯ What do you want to do in Project 1?  / for commands"), "Esc clears the box: {text}");
+    assert!(text.contains("❯ What do you want to do in Project-1?  / for commands"), "Esc clears the box: {text}");
     assert!(!text.contains("/quit"), "Esc closes the commands: {text}");
     assert!(text.contains(PROJECTS), "{text}");
 
@@ -169,7 +169,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     let task = front.engine.task(assignment.task).expect("Ask temper task");
     assert_eq!(task.spec.words.as_ref(), QUESTION.as_bytes());
     let heading =
-        format!("Project 1 / Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
+        format!("Project-1 / Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
     let text = tui.text();
     assert!(text.contains(&heading), "{text}");
     assert!(text.contains(&format!("❯ {QUESTION}")), "{text}");
@@ -187,7 +187,7 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     let text = tui.text();
     assert_said_before_answer(&mut tui, QUESTION, ANSWER);
     assert!(!text.contains("✦ Working"), "the run has ended: {text}");
-    assert!(tui.status().starts_with("● Live · Project 1 · "), "{text}");
+    assert!(tui.status().starts_with("● Live · Project-1 · "), "{text}");
     assert!(text.contains("● Live"), "{text}");
     assert!(!world.front().release_reply(), "no reply remains held after commit");
 
@@ -223,17 +223,21 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
     };
     let mut tui = Tui::hello_launchpad(&mut world, TUI);
     tui.run(&mut world, fixtures::WITHIN);
+    assert!(tui.rows().iter().any(|row| row.starts_with("Question chat ")), "Chats opens first: {}", tui.text());
+    tui.press(&mut world, vec![Key::Tab]);
     let rows = tui.rows();
-    let needs =
-        rows.iter().position(|row| row == "Needs you").unwrap_or_else(|| panic!("Needs you heading: {}", tui.text()));
-    let need = rows
+    let tabs = rows
         .iter()
-        .position(|row| row.starts_with("? ") && row.contains(QUESTION))
-        .unwrap_or_else(|| panic!("the question's row: {}", tui.text()));
-    assert!(needs < need, "the question stands under Needs you: {}", tui.text());
-    assert!(tui.text().contains("1 needs you · /needs"), "{}", tui.text());
+        .position(|row| row.contains("Needs you 1   Team") && row.ends_with("Tab switches"))
+        .unwrap_or_else(|| panic!("Needs you has one in the tab row: {}", tui.text()));
+    assert!(
+        rows.iter().skip(tabs + 1).any(|row| row.starts_with("? ") && row.contains(QUESTION)),
+        "the question stands below the tabs: {}",
+        tui.text()
+    );
+    assert!(tui.status().contains("1 needs you · /needs"), "{}", tui.text());
 
-    tui.walk_needs(&mut world);
+    tui.press(&mut world, vec![Key::Up, Key::Enter]);
     let rows = tui.rows();
     let prompt = rows.iter().position(|row| row == QUESTION).expect("the walk's question head");
     assert_eq!(
@@ -272,9 +276,19 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
         })
         .collect();
     assert_eq!(answers, [b"Comma".as_slice()], "the engine records the recommended choice's words: {}", tui.text());
-    let rows = tui.rows();
-    assert!(!rows.iter().any(|row| row == "Needs you" || row.starts_with("? ")), "{}", tui.text());
-    assert!(rows.iter().any(|row| row == "Nothing else needs you."), "{}", tui.text());
+    let text = tui.text();
+    let mut lines = text.lines();
+    let tabs = lines.find(|row| row.ends_with("Tab switches")).unwrap_or_else(|| panic!("tab row: {text}"));
+    let needs = tabs.find("Needs you   Team").unwrap_or_else(|| panic!("Needs you has no count: {text}"));
+    assert_eq!(
+        lines.next().map(str::trim_end),
+        Some(format!("{}─────────", " ".repeat(needs)).as_str()),
+        "Needs you is still open: {text}"
+    );
+    assert!(text.lines().all(|row| !row.trim_start().starts_with("? ") && !row.contains(QUESTION)), "{text}");
+    let status = tui.status();
+    assert!(!status.contains("need you") && !status.contains("needs you"), "no needs count: {text}");
+    assert!(lines.any(|row| row.trim() == "Nothing else needs you."), "{text}");
 }
 
 #[test]
@@ -336,7 +350,13 @@ fn a_person_talks_with_a_standing_role_in_the_tui_and_leaves() {
     world.randomness(0, 0, 0);
     let mut tui = Tui::role_launchpad(&mut world, TUI);
     tui.run(&mut world, LAUNCHPAD_WAIT);
-    assert!(tui.text().contains("/talk"), "{}", tui.text());
+    tui.press(&mut world, vec![Key::Tab, Key::Tab]);
+    let rows = tui.rows();
+    let tabs = rows
+        .iter()
+        .position(|row| row.contains("Team 1   Brief") && row.ends_with("Tab switches"))
+        .unwrap_or_else(|| panic!("Team has one in the tab row: {}", tui.text()));
+    assert!(rows.iter().skip(tabs + 1).any(|row| row.starts_with("Owns the tests")), "{}", tui.text());
     tui.type_words(&mut world, "/talk");
     tui.press(&mut world, vec![Key::Enter]);
     assert!(tui.text().contains("Talk with a role on Hello"), "{}", tui.text());
@@ -425,7 +445,7 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
         tui.run(&mut world, STEP);
         let text = tui.text();
         assert!(
-            text.contains("❯ What do you want to do in Project 1?  / for commands"),
+            text.contains("❯ What do you want to do in Project-1?  / for commands"),
             "new returns to the launchpad: {text}"
         );
     }
@@ -724,10 +744,14 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     assert_eq!(header.next().expect("the header's blank row").trim_end(), "");
     assert_eq!(header.next().unwrap().trim_end(), "  ▄█▀▀   temper");
     assert_eq!(header.next().unwrap().trim_end(), " ▄█▄█▄█  127.0.0.1:8367");
-    let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
-    assert!(words.contains("This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."));
     assert!(tui.status().ends_with("playground"));
-    assert!(!text.contains("Nothing needs you."), "the playground leaves out Home's headline");
+    assert!(!text.contains("This is the playground"), "the banner belongs to Brief, not Chats: {text}");
+
+    tui.press(&mut world, vec![Key::BackTab]);
+    let text = tui.text();
+    let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
+    assert!(words.contains("This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."), "{text}");
+    assert!(!text.contains("Nothing needs you."), "the playground leaves out Home's headline: {text}");
 }
 
 #[test]

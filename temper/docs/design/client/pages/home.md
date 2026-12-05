@@ -18,18 +18,15 @@
   context line instead (`welcome.md`, 2). Where the page draws it is the look's
   (`../web/journeys.md`, 7); its words and its link are these.
 - **Home** (the user's greenfield mock's `home.html`; `../web/journeys.md`,
-  7): `Home { project }`, at `/projects/<project>`, is the page the
+  7): `Home { project }`, at `/<name>`, the project's name
+  (`../web/addresses.md`, 1), is the page the
   welcome's Ready and "+ New project" (`../view-navigation.md`, 1) open, and the brand's link.
-  Going to it opens that project as a project's button does (`../view-navigation.md`, 1); with
-  no such project in `me`, it says "Project N is not one of yours.", N
-  the address's number, and the chats' link. *A deleted project:* with
-  no such project in `me`, the page reads the project, jig's
-  `Read::Project { project }`, once for its address, and draws its
-  heading alone until the read answers; answered gone, a project
-  deleted (jig's `client/domain/contract/reads.md`, section 1), it says
-  "Project N was deleted." in that sentence's place, with the same
-  link; any other answer, the sentence above. How work runs says the
-  same where it says a project is not one of yours (`settings.md`, 1).
+  Going to it opens that project as a project's button does (`../view-navigation.md`, 1).
+  A project's page is shown only for a project `me` lists: one `me`
+  doesn't list, never listed, deleted or the person removed, opens what
+  a path that is no page opens, Home by the root's rule, its address
+  replaced (`../web/addresses.md`, 1), so no page says a project is not
+  the person's or was deleted.
   With no project left, the column "No project yet" draws instead, as
   on every address (`welcome.md`, 1). One column of prose, in
   this order:
@@ -59,9 +56,12 @@
     batch, as on Work;
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
     1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
-    the same lists as Progress and the project's needs watch. A move
-    between Home and Work keeps those lists and the needs watch open. The look, sent beside the
-    batch, is outside the count as kept requests are. A card a delivery
+    Work's live root list, ways and needs, in the same batch. A move
+    between Home and Work keeps their shared watches open. The look, sent beside the
+    batch, is outside the count as kept requests are. To begin may wait for further
+    closed-chat pages to settle whether this person has a chat here
+    (`home-to-begin.md`, 1); neither the frame nor the other first
+    reads wait. A card a delivery
     leaves off its row is read in one more exchange, however many it
     leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
     holds to Work's rule for an open page (`work.md`, 1, *Its budget*,
@@ -223,7 +223,7 @@
     on All projects joins briefs alone and draws no such line: the line
     says "here" of one project.
   - *Its tiles,* Dashboard's area, `temper-home-tiles`: Work, Tasks,
-    Landing queue and Landed today, in that order. Blocked is no longer a
+    Landing queue and Landed, last 24 h, in that order. Blocked is no longer a
     tile: the pieces that need a decision are in Work, the held worker
     tasks in Tasks. Each tile is a link on `--gf-surface`, with a 10 px
     radius, 1 px `--gf-line` border and 13 px 14 px 12 px padding
@@ -240,29 +240,30 @@
     run, label, number and lines in the wide cut's order with the same
     words and timing, no colour. Tasks' foot pairs are joined as
     below. No tile opens another read.
-    - *Work,* to `Work { project, filter: All }`: the same pieces, once
-      per In flight card, as `work::place` counts in Work's "In flight"
-      (`work.md`, 1, *What goes where*). Its number is that N, not the
-      number of nested goals or changes, and waits for the same complete
-      live lists as In flight (`work.md`, 1, *Complete live lists*).
-      A piece takes the first state
-      that holds:
+    - *Work,* to `Work { project, filter: All }`: count the same live
+      way roots, once per In flight row (`work.md`, 1, *What goes where*),
+      waiting for the same complete list. Home and Work use the same
+      classification of the piece's own facts, whatever its way's start.
+      A piece takes the first state that holds, without making reds owed
+      a state:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
-      2. *stuck:* its attention is a core-caused task hold or a forge
-         hold. A placed hold alone isn't stuck.
-      3. *failed:* its attention is a goal ended failed.
-      4. *repairing:* its attention is a change repairing before landing
-          or a goal repairing for its close check (`../forge/parts.md`, 4).
-      5. *red on main:* its attention is reds owed after landing.
-      6. *landing:* a goal's `closing` is `landing`; a change is in a
-         landing train (on a chat card, its changes on their way); or a
-         milestone has live goals and all of them are landing.
-      7. *waiting:* a goal waits on a dependency or for room
-         (`goals::state`); or a milestone has live goals and all of
-         them wait or are paused. A cut in a milestone's lines doesn't
-         decide what all the goals are doing.
-      8. *paused:* held by a placed hold alone and none of the above.
+      2. *stuck:* its attention is a core-caused task hold or a forge hold
+         that the work cannot resolve itself (`../forge/parts.md`, 4).
+         A placed hold alone isn't stuck.
+      3. *failed:* its attention is a task that ended failed.
+      4. *repairing:* its change is repairing or its landing check was
+         refused, its branch closer is repairing, or its hold can be
+         settled from inside the work (`../forge/parts.md`, 4).
+      5. *landing:* its branch closer is landing, its change is queued
+         or in the queue's turn, or its gathered live tasks are all landing.
+      6. *waiting:* it waits on a dependency or for room, or its gathered
+         live tasks all wait or are paused. Cut lines don't decide this.
+      7. *paused:* held by a placed hold alone and none of the above.
+      8. *repairing* also when nothing remains but the reds owed, from
+         whole direct facts and no remaining closer work or queue turn.
+         A missing part or an empty list of delegates does not show that
+         work is done.
       9. *moving:* anything else.
 
       Draw "NAME N" starting 6 px below the number, including on a phone,
@@ -272,29 +273,32 @@
       | Name | Dot | Words | Title |
       |---|---|---|---|
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
-      | stuck | `--gf-signal` | `--gf-signal` | temper stopped it after repeated failures, a spent budget or a failed step. Nothing moves until someone releases or cancels it. |
-      | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
-      | red on main | `--gf-signal` | `--gf-signal` | tests went red on main after it landed, and were blamed on it; a repair is owed. |
-      | repairing | `--gf-signal` ring | `--gf-ink-2` | before landing, a check, gate or review refused a change or the goal's close check refused its branch, and temper is fixing it by itself. |
+      | stuck | `--gf-signal` | `--gf-signal` | it is held and cannot move on its own. Someone needs to decide what happens next. |
+      | failed | `--gf-signal` | `--gf-signal` | one of its tasks ended failed; someone decides whether to retry, drop or change it. |
+      | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem without waiting for someone outside the work. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
       | waiting | `--gf-muted` ring | `--gf-muted` | on other work it depends on, or for room to run. |
       | paused | `--gf-muted` ring | `--gf-muted` | you paused it. |
+      | red after landing | `--gf-signal` ring | `--gf-ink-2` | after it landed, tests on main went red and were blamed on it; it owes their repair. |
 
       Each dot is 7 px, 7 px before its word, at `vertical-align: 1px`;
       a ring is unfilled with a 1.5 px border within that size. The tile
       itself takes a `--gf-signal-line` border and `--gf-signal` label
-      and number only while any of needs you, stuck, failed or red on
-      main has a positive count. No ages. A state at zero lingers as a
-      Tasks name does, and refusal or a missing answer makes no zeros.
-      Up to six lines wide (seven do not fit at the 205 px minimum),
-      three narrow. Where the positive states would overflow, reserve
-      the last line for "other N", the sum left out. Take signal states
-      first, then the largest counts, breaking ties by the fixed display
-      order; where not all signal states fit, take them in that order.
-      Draw the chosen states in display order. Lingered zeros fill only
-      spare lines in display order. Mark the rows the narrow cut leaves
-      out as wide-only, with its own "other N" where needed.
+      and number only while stuck has a positive count. No ages. A state
+      at zero lingers as a Tasks name does, and refusal or a missing
+      answer makes no zeros.
+      The reds line counts pieces that owe reds, not the reds themselves.
+      Those pieces also count under their own state, and only once in the
+      tile's number. Up to six lines wide, three narrow. In each cut,
+      reserve the last line for a positive reds count. Where the positive
+      states overflow the remaining lines, reserve a line for "other N",
+      the sum of omitted states alone. Take needs you, stuck and failed
+      first, in that order, then the largest counts, breaking ties by
+      display order. Draw the chosen states in display order. Lingered
+      zeros fill only spare lines in display order, the reds line last
+      if drawn. Mark rows the narrow cut leaves out as wide-only, with
+      its own "other N" where needed.
     - *Tasks,* to the project's Tasks list with no picks (`tasks.md`, 1): the
       project's whole summary (jig's `client/domain/contract/watches.md`, 1.1 and
       `domain/engine/views.md`, 7), each live agent and job once by phase,
@@ -411,17 +415,22 @@
       changes" and "main moved 59 min ago". *The foot* keeps `queued` and
       the full span: "main last moved just now", "main last moved 1 h 58
       min ago".
-    - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
-      work landed into main in the person's own day, by their clock from
-      its midnight, from `recent_main`. Under it the day's hours, 24 bars
-      scaled to its busiest hour, the hours from the read's on in
-      `--gf-good`, the others in `--gf-line-2`. The bars have 56 px of
+    - *Landed, last 24 h,* to `Changes`, its number in `--gf-good`: the
+      pieces of work landed into main in the current clock hour and the
+      23 before it, by the person's clock. It counts and bins the same
+      selected `landed_default` rows as Work (`work.md`, 1, *The landing
+      window*) and redraws at the next clock hour. `status` still supplies
+      the person's `read` and the broader counters. Under it are 24 bars, oldest
+      on the left, current on the right, scaled to the busiest hour.
+      With a `read` in the window, the hours from the read's on are in
+      `--gf-good`; all other hours are in `--gf-line-2`. The bars have 56 px of
       height, 36 px on a phone. Their foot aligns with the baseline of
       Landing queue's line above its branch line: 11 px above the
       caption's box (the branch line's 8 px gap and 3 px from box bottom
       to baseline), 3 px on a phone. The caption keeps one line's room;
-      it says "N since you read it" with a `read` in the day, counting
-      the walls after `read`: "1 since you read it". In the terminal the
+      it says "N since you read it" with a `read` in the window, counting
+      the landings in the window strictly after `read`: "1 since you read
+      it". In the terminal the
       bars are not drawn.
   - *Progress,* Brief's list, `temper-home-progress`: its head,
     `temper-home-head`, a section head as Home's sections share it, its
@@ -489,17 +498,17 @@
         goal part's `closing` says (`../forge/parts.md`, 3); "D of N changes" for a goal, "D of
         N goals" for a milestone, D the done units and N all of them;
         none for a change or a chat, or where N is 0.
-      - *Opened,* its headline as Work's card quotes it: a goal's, its
-        row's headline (`work.md`, 1, *Goals*); a milestone's, its card's
-        (`work.md`, 1, *A milestone's card*, *its headline*), none where
-        the card draws none; none for a change or a chat, whose cards
-        quote none.
+      - *Opened,* a goal's headline as its Goals row gives it
+        (`work.md`, 1, *Goals*); a milestone's headline (`milestone.md`, 2)
+        without the count already in the figure or the reds already in
+        its attention words, and no headline when nothing remains.
+        A change or a chat has no opened line.
     - *A purpose's row:* its name the purpose's; opened, what it groups,
       its pieces' names as their rows give them, joined by ", ".
       - *Its pieces,* each number found among the pieces of work the
         page reads, by Work's places (`work.md`, 1, *What goes where*): a
-        milestone, a goal, a change or a chat in flight, landed this
-        week, or among the goals' ended group. A number found nowhere is
+        milestone, a goal, a change or a chat in flight, among the recent
+        main landing rows, or among the goals' ended group. A number found nowhere is
         left out.
       - *Its units,* goals: a milestone gives its count's goals
         (`milestone.md`, 2, *Its count*), done of total, its live and
@@ -522,9 +531,9 @@
     line, in a column at least as wide as "started 18:07", 13ch, so that
     "landed Wed 19:03" widens it rather than wrapping.
     - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
-      a row of the `changes` document's `landed_default`
-      (`../forge/records.md`, 9) by its goal's title where it names one,
-      each goal once at its newest row, else its own title; "landed
+      a row in Work's current landing window (`work.md`, 1, *The landing
+      window*) by its piece's title, or the change's where there is no piece;
+      "landed
       18:19", its `at` by *clock*.
     - *A start by a role:* "▸", the goal it started, a `decided` row
       showing (`home-decisions.md`, 1, *A row shows*) whose `goal_title`

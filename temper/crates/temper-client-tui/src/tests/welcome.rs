@@ -206,7 +206,7 @@ fn the_welcome_says_each_state() {
     let (unread, _) = f::starting();
     let mut stale = welcome_root(&[], false, Some(false), None);
     f::client(&mut stale, jig_client::Event::Up { up: Up::Served { served: false } });
-    let (project, _) = f::live(Some(f::me(&[b"Hello"])));
+    let project = super::launchpad::home(None, &[]);
     let chat = super::launchpad::question_root();
     let mut signing = front(Some(PRINTED));
     signing.step(Told::Local { local: Local::Signing });
@@ -292,7 +292,7 @@ fn the_welcome_says_each_state() {
         ),
         ("model remains", &model, front(None), Expect::After { marks: MODEL, forge: None }),
         ("Ready remains", &ready, front(None), Expect::After { marks: READY, forge: None }),
-        ("project launchpad", &project, front(None), Expect::Elsewhere { words: "Start" }),
+        ("project launchpad", &project, front(None), Expect::Elsewhere { words: "  No open chats  ·  c shows closed" }),
         ("out of date", &stale, front(None), Expect::Before),
         ("chat in front", &chat, front(None), Expect::Elsewhere { words: "" }),
         ("long printed link", &empty, front(Some(&long)), Expect::Before),
@@ -314,6 +314,7 @@ fn the_welcome_says_each_state() {
             crate::view::signed(
                 &mut drawn,
                 &crate::view::Signed { body: crate::view::Body::Welcome(part), foot },
+                root,
                 &mut Queue::uncapped(),
             );
             f::find(drawn.tree(), Role::Text, "making its first repository…".as_bytes());

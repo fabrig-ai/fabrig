@@ -64,7 +64,7 @@ fn fixture_with_marks(resources: &[u16], roles: &[u32], room: u32, marks: Box<[A
     cfg.seed_projects[0].policy.policy.roles[0].authority.delegation.kinds = kinds;
     let mut project = cfg.seed_projects[0].clone();
     project.number = PROJECT;
-    project.name = Box::from("Project 3");
+    project.name = Box::from("project-3");
     cfg.seed_projects = Box::new([cfg.seed_projects[0].clone(), project]);
     let mut limits = limits();
     limits.tasks.charters = 3;
@@ -823,6 +823,7 @@ fn work_recipes(start: tasks::Recipe, child: tasks::Recipe) -> tasks::Recipes {
     let mut start = start;
     start.delegates = Box::new([tasks::recipes::Edge { recipe: child.name.clone(), at_most: Some(2) }]);
     tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: b"Change".as_slice().into(),
         source: b"opaque application source".as_slice().into(),

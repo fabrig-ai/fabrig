@@ -180,3 +180,74 @@ fn offers_can_be_set_aside_and_brought_back() {
         assert!(text(&mut host).contains(head), "{name}: the new offer cleared the aside");
     }
 }
+
+fn base_diff_read(duties: &Duties) -> ReplySlot {
+    super::playground::messages(duties)
+        .into_iter()
+        .find_map(|(slot, message)| {
+            let Message::Read(bytes) = message else { return None };
+            let owned = w::Owned::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+            if owned.owner != w::Owner::Family(w::Family { number: wire::FORGE }) {
+                return None;
+            }
+            let family = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&owned.record)).unwrap();
+            let read = wire::decode_reading(&family.record, &f::CEILINGS).unwrap();
+            let f::Read::CopyChanges(read) = read.read else { return None };
+            (read.since == f::CopySince::Base && read.diff).then_some(slot)
+        })
+        .expect("half asks for the base diff")
+}
+
+fn answer_base_diff(host: &mut Host, slot: ReplySlot, copy: &f::CopyAnswer) {
+    // More rows than the 24-row copy host can show, so scrolling down can hide the head.
+    const ADDED: u32 = 32;
+    let diff = format!(
+        "--- /dev/null\n+++ b/src/io.c\n@@ -0,0 +1,{ADDED} @@\n{}",
+        "+a diff line\n".repeat(usize::try_from(ADDED).unwrap())
+    );
+    let changes = f::CopyChanges {
+        from: copy.base,
+        to: copy.head,
+        files: List::from_boxed(Box::new([f::CopyChangedFile {
+            path: b"src/io.c".as_slice().into(),
+            change: f::CopyFileChange::Added,
+            lines: f::CopyLines::Counted(f::CopyLineCounts { added: ADDED, removed: 0 }),
+        }])),
+        cut: None,
+        diff: diff.into_bytes().into_boxed_slice(),
+        diff_cut: None,
+    };
+    let record = f::CopyChangesAnswer { result: f::CopyChangesShown::Changes(changes) }.encode(&f::CEILINGS).unwrap();
+    let answer = w::ReadAnswer::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record,
+    });
+    let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
+    answer.write(&w::CEILINGS, &mut out).unwrap();
+    let duties = reply_slot(host, slot, out.finish());
+    admit(host, duties);
+    if slot.member.is_some() {
+        let duties = host.report(Report::Heard(jig_client::Event::Done { exchange: slot.exchange }));
+        admit(host, duties);
+    }
+}
+
+#[test]
+fn a_copy_pane_at_all_starts_at_its_head() {
+    use root::pages::chat::document::Mode;
+    let (mut host, watch) = copy_host();
+    let mut copy = copy(&[]);
+    copy.offer = None;
+    deliver_copy(&mut host, watch, &copy);
+    let duties = give(&mut host, Event::Act { act: Act::Mode { mode: Mode::Split } });
+    let duties = admit_watches(&mut host, duties);
+    answer_base_diff(&mut host, base_diff_read(&duties), &copy);
+    host.frame();
+    host.focus.scroll = 10;
+    host.focus.follow = true;
+    host.report(Report::Key(Key::Control(b'o')));
+    assert!(text(&mut host).starts_with("Its copy"));
+    assert_eq!(host.focus.scroll, 0);
+    assert!(!host.focus.follow);
+}

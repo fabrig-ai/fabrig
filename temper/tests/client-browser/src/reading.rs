@@ -29,6 +29,14 @@ pub fn tasks_reply(turn: u32) -> String {
     format!("Committed Tasks turn {turn}.")
 }
 
+/// The whole paragraph; its bottom is the reply's end.
+#[must_use]
+pub fn tasks_reply_paragraph(turn: u32) -> String {
+    // These lines span over two 600 px viewports while several turns fit the reader's window.
+    const LINES: usize = 80;
+    format!("{}\n{}", tasks_reply(turn), "Keep this committed line.\n".repeat(LINES))
+}
+
 // The page's small-window setting holds its long_text: a thirty-second of a person's
 // document_bytes, using the same window mechanism (temper/docs/design/client/web/testing.md, 3).
 #[cfg(test)]
@@ -116,12 +124,10 @@ pub fn anchoring_on() -> Step {
 }
 
 fn tasks_replies() -> Vec<(String, String)> {
-    // These lines span over two 600 px viewports while several turns fit the reader's window.
-    const LINES: usize = 80;
     (1..=TASKS_TAIL)
         .map(|turn| {
             let input = if turn == 1 { TASKS_TITLE.into() } else { tasks_input(turn) };
-            (input, format!("{}\n{}", tasks_reply(turn), "Keep this committed line.\n".repeat(LINES)))
+            (input, tasks_reply_paragraph(turn))
         })
         .collect()
 }

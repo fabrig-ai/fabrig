@@ -1,0 +1,1 @@
+client_id=public&redirect_uri=https%3A%2F%2Fpublic.example.com%2Fcallback%3Ffixed%3D1&response_type=code&scope=openid&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM

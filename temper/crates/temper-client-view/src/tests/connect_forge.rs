@@ -570,7 +570,7 @@ fn setting_up_names_the_repository_without_the_playground_project() {
     let root = f::root_at_with_forges(
         Address::ConnectForge { forge: Some(Choice::Forge(HERE)) },
         &f::domain_limits(),
-        b"Project 1",
+        b"Project-1",
         Some((f::PROJECT, true, w::PlaygroundState::Running)),
         None,
         Some(first_rows(w::Connection::Connecting, w::FirstState::Making)),
@@ -1355,7 +1355,7 @@ fn owned_ready_offers_the_forgejo_link_after_adopt() {
         assert_eq!(link.is_some(), facts_present);
         if let Some(link) = link {
             assert_eq!(
-                crate::href(&mut view, link).as_deref(),
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
                 Some(b"http://127.0.0.1:3000/user/oauth2/temper".as_slice())
             );
             words_in_order(view.tree(), &["Adopt a repository", "Open Forgejo ↗"]);

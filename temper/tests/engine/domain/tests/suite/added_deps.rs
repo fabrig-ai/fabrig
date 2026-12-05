@@ -125,7 +125,7 @@ fn two_project_story() -> (Driver, engine::Assignment, u64) {
     let configs = [configuration(), configuration()].map(|mut config| {
         let other = jig_domain_core::SeedProject {
             number: OTHER_PROJECT,
-            name: "Other project".into(),
+            name: "Other-project".into(),
             policy: config.core.seed_projects[0].policy.clone(),
         };
         let owner = people::InitialOwner {

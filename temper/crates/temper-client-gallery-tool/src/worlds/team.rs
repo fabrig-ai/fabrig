@@ -253,6 +253,7 @@ fn changes(reader: u64, alone: bool) -> w::ChangesPanel {
         let sam = [(SAM, "Sam")];
         for task in 1..=5 {
             rows.push(w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -276,6 +277,7 @@ fn changes(reader: u64, alone: bool) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: rows,
         landed_default_more: 0,
+        landed_signoffs: None,
         attending: List::with_capacity(0),
         attending_more: 0,
     }

@@ -435,6 +435,7 @@ fn an_ended_conversation_query_joins_its_owner_and_read_position_after_restart()
                 phase: None,
                 executor: None,
                 tracked: None,
+                work_roots: false,
                 order: core::documents::QueryOrder::Number,
             },
         },

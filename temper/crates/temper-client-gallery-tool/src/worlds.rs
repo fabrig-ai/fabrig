@@ -1139,8 +1139,13 @@ fn world_in_layout(
                             }
                             continue;
                         }
-                        w::Watch::Dismissed if to_begin => {
-                            let bytes = wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) });
+                        w::Watch::Dismissed if to_begin || how => {
+                            let dismissed = if to_begin {
+                                List::with_capacity(0)
+                            } else {
+                                List::from_boxed(Box::new([w::PersonFact::Ways(w::WaysKept { project: PROJECT })]))
+                            };
+                            let bytes = wire::dismissals(&w::Dismissals { dismissed });
                             step(
                                 &mut root,
                                 Event::Client {
@@ -2015,7 +2020,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
             after: None,
             cut: false,
         }))),
-        c::Read::Activity { task: number, before } => Some(c::ReadValue::Activity(Box::new(
+        c::Read::Activity { task: number, before, .. } => Some(c::ReadValue::Activity(Box::new(
             if matches!(then, Then::Mode(_) | Then::DraftEmpty) && *number == 10 {
                 asking_activity()
             } else if goals == Some("chat-goal-linked") && *number == 1 {
@@ -5169,6 +5174,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         ] {
             landed
                 .push(v::ChangesLanded {
+                    work: None,
                     goal: changes_origin(task).0,
                     chat: changes_origin(task).1,
                     milestone: None,
@@ -5184,6 +5190,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
     } else if name == "changes-landed-only" {
         landed
             .push(v::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: changes_origin(107).1,
                 milestone: None,
@@ -5200,6 +5207,7 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         catching_up: None,
         landed_default: landed.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: PROJECT,
         landing: b"main".as_slice().into(),
         queues,

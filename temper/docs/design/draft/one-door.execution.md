@@ -14,7 +14,7 @@
 | C5.1, a chat in its own copy replaces `/change`: the launchpad's box starts one; its first line names its exits; its standing offers under the box, accepted by Enter, each refusal worded and the offer made again drawn again; attended while on screen; `/close` moving its work to the person | 3.2, 4.3, 4.4, 6's close, 8.1 | C1 to C4 | landed, goal 30182: `../client/tui/pages/copy.md`; the tiers' terminal stories start their chats so, a hand-over accepted where they need a delegate |
 | C5.2, the chat's documents in the pane; `/draft` and the old stored draft go | 3.3, 8.1 | C5.1 | not scheduled |
 | C5.3, following: Where you left off, Needs you, Decided for you | 6, 8.1 | C5.1 | not scheduled |
-| C5.4, the copy's changes in the pane: its files and its diff | 8.1 | C5.1 | not scheduled |
+| C5.4, the copy's changes in the pane: its files and its diff | 8.1 | C5.1 | landed, goal 34141: `../client/tui/pages/copy.md`, 10, the user's design of 2026-12-05 |
 | C5.5, Ask temper and the chat handing over to each other, in the terminal | 3.4 | C5.1 | not scheduled |
 | C6, the web: New, the chat's page, Work's rows, Needs you's suggestion; then the chats of the old kinds go, their agent's `goal` and `change` with them, and the tiers' remaining chat stories accept an offer instead, once no page uses them | 8.2 | C1 to C4; the user's design of the web | not scheduled |
 | C7, Ask temper and the chat handing over to each other, on the web; the terminal's is C5.5 | 3.4 | C1; the user's design of both clients | not scheduled |

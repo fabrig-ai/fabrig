@@ -420,6 +420,38 @@ fn handing_in_code_keeps_the_way_at_every_door_and_raw_creation_still_refuses() 
 }
 
 #[test]
+fn root_work_refusals_list_delegate_exits_taking_diff() {
+    let mut world = work::delegate_diff_ways(work::unadopted_with(&defaults()), work::DELEGATE_DIFF_OFFER);
+    name_project(&mut world);
+    let mut raw = leaf(&world);
+    raw.executor = people::TaskExecutor::Procedure { connector: FORGE, code: CHANGE_CODE };
+    assert_eq!(
+        client_act(&mut world, 151, Op::Create { batch: Batch::People(Box::new([raw])) }),
+        people::Reply::Refused(people::Refusal::Recipe {
+            words: b"task 1 would be a root of work, which starts in a way; acme offers goal, milestone"
+                .as_slice()
+                .into(),
+        }),
+    );
+    world.close();
+}
+
+#[test]
+fn a_role_defaults_to_a_granted_delegate_exit_taking_diff() {
+    let mut world = work::delegate_diff_ways(work::unadopted_with(&defaults()), work::DELEGATE_DIFF_OFFER);
+    worker(&mut world);
+    let role = world.standing(PROJECT, TRIAGER, SPEND, b"Watch the project\n\nWays: land, goal, milestone\n");
+    let run = assigned_chat(&mut world, 90, role);
+    let call = engine::ChangeCall::words(WORDS.into(), None);
+    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let task = delegated(&mut world, &run, 91, tool);
+    let recipes = test_access::core(world.root.test_engine()).work(task).expect("the work's recipes");
+    assert_eq!(recipes.name.as_ref(), b"goal");
+    assert!(world.store.change(task).is_none());
+    world.close();
+}
+
+#[test]
 fn a_project_without_a_startable_way_names_its_own_offers() {
     let mut world = work::method_world(
         work::unadopted_with(&defaults()),

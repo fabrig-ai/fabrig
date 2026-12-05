@@ -63,6 +63,7 @@ fn gathering(world: &World, budget: tasks::TemplateBudget) -> core::Delegate {
         wake: member.wake,
     };
     member.recipes = Some(Box::new(tasks::Recipes {
+        origin: None,
         name: WAY.into(),
         shown: SHOWN.into(),
         source: SOURCE.into(),

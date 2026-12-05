@@ -4,7 +4,7 @@ use super::{Request, delegation, goals, report, task};
 use crate::{Limits, forge, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Readable, Readout, Told, contract as c};
-use skein_lib::{Queue, Time, Wall, bytes};
+use skein_lib::{Map, Queue, Time, Wall, bytes};
 use temper_client_domain_forge::parts;
 use temper_client_protocol_wire::v1 as w;
 
@@ -338,6 +338,7 @@ pub(super) fn own_line_keys(task: &c::Task) -> c::TaskQuery {
         requester: Some(task.requester),
         label: Some(task.label),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Number,
         root: None,
         parent: None,
@@ -395,6 +396,67 @@ pub enum Line {
     Landed,
     Done,
 }
+/// The goal page reads its tree; Work reads a project-parent query.
+#[derive(Debug)]
+pub enum DelegateSource<'a> {
+    Tree(&'a [c::TreeRow]),
+    Tasks { project: u32, rows: &'a [c::TaskLine] },
+}
+
+/// One row in the two sources' shared direct-delegate selection.
+#[derive(Debug)]
+pub struct Delegate<'a> {
+    pub chip: &'a c::Chip,
+    pub ended: Option<Wall>,
+    pub task_line: Option<&'a c::TaskLine>,
+}
+
+/// Merge by task number with the watch taking precedence over the ended read.
+#[must_use]
+pub fn delegates<'a>(parent: u64, ended: &'a [c::TaskLine], live: DelegateSource<'a>) -> Map<u64, Delegate<'a>> {
+    let mut selected = Map::uncapped();
+    for row in ended {
+        if let DelegateSource::Tasks { project, .. } = live
+            && !direct(row, project, parent)
+        {
+            continue;
+        }
+        add_delegate(&mut selected, row);
+    }
+    match live {
+        DelegateSource::Tree(rows) => {
+            for row in rows {
+                if row.parent == parent {
+                    selected
+                        .insert(
+                            row.chip.task,
+                            Delegate { chip: &row.chip, ended: row.chip.details.details.ended_at, task_line: None },
+                        )
+                        .expect("direct tree delegates fit");
+                }
+            }
+        }
+        DelegateSource::Tasks { project, rows } => {
+            for row in rows {
+                if direct(row, project, parent) {
+                    add_delegate(&mut selected, row);
+                }
+            }
+        }
+    }
+    selected
+}
+
+fn direct(row: &c::TaskLine, project: u32, parent: u64) -> bool {
+    row.project == project && row.requester == c::Requester::Task(parent)
+}
+
+fn add_delegate<'a>(selected: &mut Map<u64, Delegate<'a>>, row: &'a c::TaskLine) {
+    selected
+        .insert(row.chip.task, Delegate { chip: &row.chip, ended: row.ended_at, task_line: Some(row) })
+        .expect("delivered delegates fit");
+}
+
 /// A delegate's words, cancelled delegates left out; first match wins.
 #[must_use]
 pub fn line(chip: &c::Chip, yours: bool) -> Option<Line> {

@@ -74,6 +74,7 @@ fn path_rules_agree_with_the_independent_pattern_statement() {
                 let landing = WayRequirements { ci: true, up_to_date: true, approvals: Box::default() };
                 let way = ChangeWay {
                     producer: None,
+                    producer_recipe: None,
                     way: None,
                     priority: None,
                     share: None,

@@ -18,6 +18,7 @@ smith-host-domain.workspace = true
 smith-domain.workspace = true
 smith-protocol-translate.workspace = true
 smith-transcript.workspace = true
+smith-protocol-replay.workspace = true
 skein-oauth.workspace = true
 
 [lints]

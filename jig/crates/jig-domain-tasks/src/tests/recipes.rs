@@ -12,6 +12,7 @@ use crate::{
     Cancel, Event, Executor, Funder, MoveRefusal, New, Party, Recipe, RecipeCharter, RecipeExecutor, RecipeOrigin,
     RecipeTemplate, Recipes, Request, TemplateBudget, TemplateDeadline,
 };
+use jig_domain_contract::recipes::{ORIGIN_TITLE_BYTES, WorkOrigin};
 use skein_lib::Queue;
 
 fn recipe(name: &[u8], executor: RecipeExecutor) -> Recipe {
@@ -42,6 +43,7 @@ fn recipes(revision: u64, max: u32) -> Recipes {
     let mut root = recipe(b"start", agent.clone());
     root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
     Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: b"application source".as_slice().into(),
@@ -137,6 +139,36 @@ fn recipe_edges_keep_lifetime_counts_across_ends_restart_and_moves() {
     end(&mut h, 1);
     assert!(h.domain.work(1).is_none());
     assert!(!h.stored.contains_key(&crate::Key::Work(1)));
+}
+
+#[test]
+fn a_recipe_move_keeps_the_start_origin_after_reload() {
+    let mut h = Harness::new();
+    let mut original = recipes(1, 1);
+    let title = "é".as_bytes().repeat(skein_lib::usize_of(ORIGIN_TITLE_BYTES) / 2).into_boxed_slice();
+    let origin = WorkOrigin { task: 30, party: 9, title };
+    original.origin = Some(origin.clone());
+    h.make(vec![root(original)]);
+    let mut replacement = recipes(2, 1);
+    replacement.origin = Some(WorkOrigin { task: 31, party: 10, title: b"Different work".as_slice().into() });
+    assert_eq!(move_to(&mut h, 1, replacement), Ok(2));
+    h.restart();
+    let work = h.domain.work(1).expect("restored work");
+    assert_eq!(work.revision, 2);
+    assert_eq!(work.origin, Some(origin));
+}
+
+#[test]
+fn new_work_refuses_an_origin_title_that_is_too_long_or_not_utf8() {
+    let over = skein_lib::usize_of(ORIGIN_TITLE_BYTES) + 1;
+    for title in [vec![b'a'; over].into_boxed_slice(), Box::from([0xff])] {
+        let mut h = Harness::new();
+        let mut set = recipes(1, 1);
+        set.origin = Some(WorkOrigin { task: 30, party: 9, title });
+        let out = create(&mut h, Party::Person(9), None, Box::new([root(set)]));
+        assert!(failure(&out).ends_with(b"invalid work origin title"));
+        assert!(h.domain.work(1).is_none());
+    }
 }
 
 #[test]
@@ -425,7 +457,11 @@ fn a_batch_charges_the_work_recipes_shown_name() {
     let mut member = root(recipes(1, 1));
     let empty = crate::batch_bytes(core::slice::from_ref(&member)).expect("batch with no shown name");
     member.recipes.as_mut().expect("work recipes").shown = Box::new([b'x'; SHOWN_BYTES]);
-    assert_eq!(crate::batch_bytes(&[member]), Some(empty + skein_lib::len_u64(SHOWN_BYTES)));
+    let with_shown = crate::batch_bytes(core::slice::from_ref(&member)).expect("batch with shown name");
+    assert_eq!(with_shown, empty + skein_lib::len_u64(SHOWN_BYTES));
+    let title = vec![b'x'; skein_lib::usize_of(ORIGIN_TITLE_BYTES)].into_boxed_slice();
+    member.recipes.as_mut().expect("work recipes").origin = Some(WorkOrigin { task: 30, party: 9, title });
+    assert_eq!(crate::batch_bytes(&[member]), Some(with_shown + u64::from(ORIGIN_TITLE_BYTES)));
 }
 
 #[test]
@@ -451,6 +487,7 @@ fn invalid_work_definitions_name_the_section_two_fault() {
             InvalidRecipe::ShownBound => set.shown = Box::new([b'x'; OVER_SHOWN_BYTES]),
             InvalidRecipe::ShownText => set.shown = Box::new([0xff]),
             InvalidRecipe::Source => set.source = Box::new([b' '; 257]),
+            InvalidRecipe::Origin => unreachable!("origin has its own admission test"),
             InvalidRecipe::Count => set.recipes = Box::new([]),
             InvalidRecipe::Duplicate => set.recipes[0].name = set.recipes[1].name.clone(),
             InvalidRecipe::Parameters => {

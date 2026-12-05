@@ -722,9 +722,9 @@ fn step_refused(
     }
     let pending = domain.forge_delegating.remove(&(task, step));
     let delegation = if let Some(pending) = &pending
-        && let Some((kind, _)) = &pending.delegate
+        && let Some(delegate) = &pending.delegate
     {
-        Some(kind.clone())
+        Some(delegate.kind.clone())
     } else {
         None
     };
@@ -930,12 +930,28 @@ fn step_made(
             Some(passing) => passing.person_question,
             None => false,
         };
-        if let Some((kind, close_at)) = pending.delegate
-            && let Some(first) = child
+        if let Some(delegate) = pending.delegate
+            && child.is_some()
         {
-            // Jobs prepare at activation, after their parent row names them.
-            let child = if person_question { first.checked_add(1).expect("second task in the batch") } else { first };
-            super::forge_event(domain, env, decision, forge::Event::Delegated { task, child, kind, close_at });
+            // The relay's person precedes the change delegate in the admitted batch.
+            let child = *made.get(usize::from(person_question)).expect("the batch made its change delegate");
+            super::forge_event(
+                domain,
+                env,
+                decision,
+                forge::Event::Delegated {
+                    task,
+                    child,
+                    kind: delegate.kind,
+                    close_at: delegate.close_at,
+                    recipe: delegate.recipe,
+                },
+            );
+            if let Some(row) = domain.forge.change(task)
+                && row.child_recipe(child).is_some()
+            {
+                super::parts::marked(domain, child);
+            }
         }
         if let Some(mut relayed) = pending.relayed {
             if person_question {

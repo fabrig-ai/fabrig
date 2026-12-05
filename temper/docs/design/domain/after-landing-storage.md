@@ -138,7 +138,33 @@ This document holds after-landing effects, reads and durable records, split from
   each verdict, so that a landing's record outlives its changes' close and
   a range's judging. Every adopted repository logs, and its log is erased
   with it. A commit logged already gains the change, within the forge's
-  `landing_members`, and no second landing; its tiers' entries stay.
+  `landing_members`, and no second verdict-log entry; its tiers' entries stay.
+- **The landed piece:** keep optional `WorkLanding { piece, inside }`
+  with the logged change and the recent landing. `piece` is the change
+  task's declared work root and `inside` its nearest other enclosing
+  piece on the root's requester chain, when one exists. Each name is a
+  task number and bounded task title (256 UTF-8 bytes), never a pull
+  title; conversations are not pieces. The change keeps those facts
+  from its task context when registered, for logging after its observer
+  or owner has gone. This is display provenance only: the goal,
+  milestone and person used for blame stay independent. Values before
+  the optional fields read none, and the versions do not move.
+- **Recent landing-branch history:** in the same repository row, keep
+  the adopted landing branch's name and a separate oldest-first list of
+  its landed changes: task, title, the landed piece if known, observed
+  wall time, commit and sign-offs.
+  Capture the change at its observed destination, independently of
+  whether the commit is already in verification history on another branch
+  or whether there is room for it there. A repeated observation of the
+  same task and commit on that branch leaves the first observation intact.
+  The destination can fast-forward to a commit previously landed into a
+  goal branch; that does not make the main landing a goal-branch landing.
+  This list has no tier entries and does not change judging or comment
+  retention. A capture discards entries at least 26 hours old and retains
+  at most the newest 512 rows. With a different adopted landing branch,
+  the old list is unused. A row from an older layout starts with this
+  list empty; still-retained landing-branch entries in the verification
+  log can supply the view until the new list fills (`../client/forge/records.md`, 9).
 - **Pending and kept:** a logged landing is pending while one of its
   entries is `verifying`; one no tier follows has none, and is judged
   as it is logged. Logging a pending landing when `landings_pending`

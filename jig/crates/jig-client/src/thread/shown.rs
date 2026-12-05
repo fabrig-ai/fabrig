@@ -37,7 +37,7 @@ fn turn_shows(turn: &Turn, key: ObjectKey) -> bool {
                         return true;
                     }
                 }
-                Block::Text(_) | Block::Result { .. } | Block::Opaque { .. } => {}
+                Block::Text(_) | Block::Thinking(_) | Block::Result { .. } | Block::Opaque { .. } => {}
             }
         }
     }

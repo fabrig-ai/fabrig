@@ -75,6 +75,7 @@ fn a_job_executor_filter_round_trips_the_wire() {
         phase: None,
         executor: Some(c::ExecutorKind::Job),
         tracked: None,
+        work_roots: true,
         order: c::QueryOrder::Number,
     };
     let read = translate::reads::read(&c::Read::Tasks { query, live: None, ended: None });
@@ -88,6 +89,7 @@ fn a_job_executor_filter_round_trips_the_wire() {
         panic!("tasks query");
     };
     assert_eq!((&value.query.executor), &Some(w::ExecutorKind::Job));
+    assert!(value.query.work_roots);
 }
 
 /// A job's result bound crosses both translations (jig/docs/design/client/domain/contract/documents.md, 7).

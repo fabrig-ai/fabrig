@@ -116,7 +116,7 @@ fn forms_round_trip_and_bad_fields_are_named() {
         r#"web toggle checkbox "Strict""#,
         r#"web input textbox "Name" "Hello\\\"\x0a\xc3\xa9" 3"#,
         r#"web see "Hello""#,
-        r#"web reload "/projects/1?tab=home""#,
+        r#"web reload "/fabrig?tab=home""#,
         "web look",
         "web look 320",
         "web look 3840",

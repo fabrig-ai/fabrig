@@ -5,7 +5,7 @@
   (skein's `ui/screen.md`, section 3), from the browser's chat terminal
   (`../web/look.md`, *A chat's terminal*) and the palette its
   stylesheet, `temper.css`, holds there, but for the dark theme's
-  accent and alarm, the TUI's own (section 1).
+  accent and alarm and the code colours, the TUI's own (section 1).
 
 ## 1. The terminal's own colours.
 
@@ -26,6 +26,10 @@
   | accent | `#b1b9f9` | `#b8664e` | the title, the focus and the picked row, "✦", what needs the person, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
   | alarm | `#f28b82` | `#b8664e` | "Offline", "Signed out", "Out of date", "Refused", a refusal, a failed run |
+  | amber | `#e8a557` | `#94560a` | a need for money's "$" on the launchpad |
+  | code | `#80cbc4` | `#24706b` | inline code in the agents' Markdown |
+  | keyword | `#d8a0df` | `#9c4a8c` | a code block's keywords |
+  | string | `#e3c27a` | `#80600f` | a code block's strings |
 
   `theme::palette` gives the colours by these names, in the table's
   order, so that a colour two names share, the light theme's accent
@@ -48,6 +52,30 @@
   band, `theme::band` of it (section 2, *The band*). The light theme,
   which drew no complaint, keeps `#b8664e` for both, as the browser
   does: two names, one colour.
+- **The code colours,** the user's request of 2026-12-04, as Claude
+  Code and Codex colour the Markdown the agents write: inline code in a
+  soft teal, a colour of its own, since the dark accent is already
+  Claude Code's code periwinkle; a code block's keywords in a soft
+  violet and its strings in a soft gold, hues apart from the accent,
+  good and alarm, so that code reads as neither the focus, "Live" nor
+  what is wrong. A comment takes the dim colour, a diff's lines good and
+  alarm. Each of the three reads at least 4.5:1, as the dark accent
+  does, against its theme's `bg` and its band, in both themes, the
+  light ones darker for it.
+- **The amber,** the user's request of 2026-12-05, which marks each
+  kind of need in a colour of its own on the launchpad (`pages/launchpad.md`,
+  5): a warm amber for money, a hue apart from the accent, good and
+  alarm, which the other kinds take, and from the code colours, so that
+  "$" reads as none of them. It reads at least 4.5:1 against its
+  theme's `bg` and its band, as the code colours do: dark 8.4 and 6.6,
+  light 5.8 and 4.9.
+- **The tab row and the states,** the same request: each new paint of
+  the launchpad's is a token of its own (section 2, *Its tokens*), so
+  that each changes alone, though most take a colour another token
+  takes. In the light theme the alarm is the accent (above), so Needs
+  you's count reads the same there whether or not a need is overdue:
+  the palette stays as it is, and the overdue count keeps a token of its
+  own for the day it changes (the user, 2026-12-05).
 
 ## 2. Palette bands, regions and tokens
 
@@ -73,8 +101,9 @@
   |---|---|---|---|---|---|
   | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
-  | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
-  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1) |
+  | `tui-tabs` | top | lines | none | 1 | the launchpad's tab row and the rule under its open tab (`pages/launchpad.md`, 1, *The tab row*) |
+  | `tui-sections` | body | lines | none | 1 | the launchpad's open tab and notes |
+  | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1), or a chat in a copy's changes (`pages/copy.md`, 10) |
   | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
@@ -96,17 +125,17 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" (`pages/launchpad.md`, 2); the working row's " · Esc stops it"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a goal's tasks, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | alarm | | a refusal |
-  | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a row's project on the launchpad, Start's command names, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
+  | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "written by the status agent HH:MM" |
-  | `tui-head` | bold | | "Where you left off", "Needs you", "Start"; a printed proposal's "Before" and "After" |
-  | `tui-signal` | accent | | a need's mark, "?", "$", "✓" or "•", the count of what needs the person, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
+  | `tui-head` | bold | | the launchpad's "Closed" and "Your goals"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
+  | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
   | `tui-said` | with a band, the band; else dim | a band where the theme has one; the mark `❯`, dim with a band, else accent | the person's words |
   | `tui-agent` | none | the mark `✦`, accent | the agent's texts, a delegate's words, a card |
@@ -116,22 +145,67 @@
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-running` | dim | | the working row's "Working" and its time, and a chat's waiting words, after the row's mark and a space |
   | `tui-end` | reverse | | the end of the words being written |
-  | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area |
+  | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area, and a chat's name renamed on its launchpad row (`pages/keys.md`, 4) |
   | `tui-list-head` | bold | | a list's head |
   | `tui-option` | bold | its description dim | a list choice: its name, and its words as its description |
   | `tui-command` | bold | active name plain; its description dim | a command: its name, and its words as its description |
   | `tui-note` | dim | | a note |
-  | `tui-spaced` | none | a blank row between two children | the launchpad's sections, with a blank row before the first, under the header (`pages/README.md`, 3); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
-  | `tui-bullets` | none | the mark `•`, no paint | the group around an agent's text's Markdown blocks |
-  | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
-  | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |
+  | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, brief and goals (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
+  | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
+  | `tui-rows` | none | the mark " ", a space | the rows of the launchpad's open tab |
+  | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |
+  | `tui-tab` | dim | | a tab's name and count on the launchpad's tab row, but the open tab's (`pages/launchpad.md`, 1, *The tab row*) |
+  | `tui-tab-open` | accent, bold | | the open tab's name and count, and the rule `─` under them |
+  | `tui-tab-count` | accent | | Needs you's count on the tab row, open or not |
+  | `tui-tab-overdue` | alarm | | Needs you's count while a need of it is overdue |
+  | `tui-chat-waiting` | accent | | a chat's or a goal's state "waiting on you" on the launchpad (`pages/launchpad.md`, 4) |
+  | `tui-chat-working` | good | | a chat's or a goal's state at work, "Working", and the moving star before it |
+  | `tui-chat-idle` | dim | | a chat's or a goal's other state on the launchpad |
+  | `tui-chat-closed` | faint | | a closed chat's row on the launchpad: its title, state and time |
+  | `tui-need-question` | accent | | a question's mark "?" on the launchpad's Needs you (`pages/launchpad.md`, 5) |
+  | `tui-need-money` | amber | | money's mark "$" |
+  | `tui-need-sign-off` | good | | a sign-off's mark "✓" |
+  | `tui-need-other` | dim | | another kind's mark "•" |
   | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
-- **Inline Markdown,** in both themes: the screen takes `tui-strong`
-  and `tui-emphasis` from the theme, not from tokens on the text node:
-  the same node can hold a bold label, plain words and an italic word.
-  The runs keep the colours under them in the conversation and the
-  document pane alike (skein's `ui/screen.md`, 3 and 5.3). A terminal
-  that ignores italic shows the word plain, with no added marks.
+  | `tui-code` | code | | inline code (skein's `ui/highlight.md`, 3) |
+  | `tui-code-block` | none | the mark `▎`, faint, with no gap | a fenced block of code: the bar before each of its lines |
+  | `tui-keyword` | keyword | | a code block's keywords (skein's `ui/highlight.md`, 2) |
+  | `tui-string` | string | | a code block's strings |
+  | `tui-comment` | dim, italic | | a code block's comments |
+  | `tui-added` | good | | a Markdown diff's added lines; in a copy's changes, a diff's added line with its "+", and a count of lines added, "+41" (`pages/copy.md`, 10) |
+  | `tui-removed` | alarm | | a Markdown diff's removed lines; in a copy's changes, a diff's removed line with its "−", and a count of lines removed, "−9" |
+  | `tui-link` | accent, underlined | its description faint | a link's label; its address after it, faint |
+  | `tui-quote` | italic | the mark `▎`, faint, with a gap of one | a quote's words, and the bar before each of its rows |
+  | `tui-hunk-rule` | faint | | in a copy's changes, the rule opening a diff's hunk, "─ PATH · line L ───" |
+  | `tui-turn-mark` | accent | | in a copy's changes, the "●" before a file the last turn changed |
+
+  The diff's green and red are the palette's good and alarm in both
+  themes. The copy's changes use the chat's Markdown diff colours (the
+  user's request of 2026-12-05). Each colour has its own token, so either
+  changes alone.
+- **Inline Markdown,** in both themes, the Markdown the agents write as
+  Claude Code and Codex paint it (the user's request of 2026-12-04,
+  agreed with its mock on 2026-12-05): the screen takes `tui-strong`
+  and `tui-emphasis` for strong and emphasis runs, and `tui-code`,
+  `tui-code-block`, `tui-keyword`, `tui-string`, `tui-comment`,
+  `tui-added`, `tui-removed`, `tui-link` and `tui-quote` for the rest
+  (skein's `ui/highlight.md`, 3), from the theme, not from tokens on
+  the text node: the same node can hold a bold label, plain words, an
+  italic word and code. Inline code shows no backticks, in the code
+  colour; a fenced block stands behind a faint bar, its lines touching
+  it, its keywords, strings and comments coloured where skein's lexer
+  knows its language and the terminal's own ink where it doesn't; a
+  diff's added lines are green and its removed lines red; a link's
+  label is in the accent and underlined, its address faint after it; a
+  quote's bar is faint and its words italic; a list's bullet is faint
+  (`tui-bullets`). The runs keep the colours under them in the
+  conversation and the document pane alike (skein's `ui/screen.md`, 3
+  and 5.3). A terminal that ignores italic or underline shows the words
+  plain, with no added marks.
+  - *A bar, not a band:* a block stands behind its bar whether or not
+    the theme has a band (*The band*), since the band is the person's
+    words' and a list's active item's, and a block on it would read as
+    the person's.
 - **Its headings,** the user's request of 2026-12-02: the theme's
   heading paint (skein's `ui/screen.md`, 3) is bold, with no colour, in
   both themes and at every level, and the screen lays a heading as its

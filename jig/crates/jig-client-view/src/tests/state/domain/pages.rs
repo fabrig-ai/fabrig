@@ -282,7 +282,7 @@ fn task_sections_and_activity_sources_follow_the_executor() {
                 let Request::Client {
                     asked:
                         jig_client::Event::Read {
-                            read: jig_client::Readable::Jig(Read::Activity { task: 8, before: None }),
+                            read: jig_client::Readable::Jig(Read::Activity { task: 8, before: None, thinking: false }),
                             ..
                         },
                 } = requests[1]
@@ -1147,7 +1147,7 @@ fn an_arranged_task_page_opens_its_watch_once() {
             ChipExecutor::Agent { charter: 1, scope: None },
             Phase::Running,
             &[Subject::Tree { task: 8, window: LIMITS.client.rows }, Subject::Run { task: 8, turn: None, offset: 0 }],
-            &[Read::Activity { task: 8, before: None }],
+            &[Read::Activity { task: 8, before: None, thinking: false }],
         ),
         (
             ChipExecutor::Party { party: 7 },

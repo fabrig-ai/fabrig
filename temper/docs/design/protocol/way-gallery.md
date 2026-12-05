@@ -22,8 +22,9 @@ is tested. A way's file is `way-file.md`; how a way runs is
 - **Built or held:** an entry whose needs this build doesn't read is
   held, named with what it needs, and holds no file.
 - **Taken** by `temper ctl way copy` for a way (`../client/ctl/ways.md`,
-  3); a default is written into `ways.toml` by hand, and the floor's
-  settings are proposed to the project's owners
+  3) or by adding it to a batch on How work runs
+  (`../client/pages/settings-workflow.md`, 1). A default is written into
+  `ways.toml` by hand, and the floor's settings are proposed to the project's owners
   (`../draft/ways-temper-dir.md`, 2), by hand or by Ask temper.
 - **Known to Ask temper** (3) by two reference pages: `way-gallery`, the
   entries, and `way-file`, every part of a way.
@@ -210,12 +211,11 @@ Focused, with fuzzy where it says.
 
 ## 6. Later
 
-- **The pages** (W14): the gallery shown on How work runs and at a
-  project's creation, each entry's path as the watch carries it (2); a
-  new project's ways from it (W10), and an entry changed before it is
-  written, drawn by the read `WaysBatch`
+- **The pages** (W14): the gallery at a project's creation, and an entry
+  edited before it is written, drawn by `WaysBatch`
   (`../domain/forge/temper-dir.md`, 4.1), its files' texts reaching the
-  page by a read still to design.
+  page by a read still to design. On How work runs an entry joins the
+  offered paths after it is added, without editing its files there.
 - **The held entries** (2).
 - **Copying a default or the floor's settings** into a project by a
   command, beyond writing them by hand or proposing them.

@@ -4168,6 +4168,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     }
     for (member, old) in row.landing.members.iter().zip(&prior.landing.members) {
         if member.landed.is_some() && old.landed.is_none() {
+            crate::landing_log::observe_goal_branch(d, member.change, &row.landing.branch, env.wall, out);
             emit(out, Request::WakeProcedure { task: member.change });
         }
     }

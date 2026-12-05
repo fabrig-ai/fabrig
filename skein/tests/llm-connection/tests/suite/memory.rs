@@ -69,6 +69,7 @@ fn full_pool_stays_under_its_peak_ceiling() {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(7),
             endpoint: 0,
             prompt: first.prompt,
@@ -82,6 +83,7 @@ fn full_pool_stays_under_its_peak_ceiling() {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(8),
             endpoint: 0,
             prompt: second.prompt,
@@ -97,6 +99,7 @@ fn full_pool_stays_under_its_peak_ceiling() {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(9),
             endpoint: 0,
             prompt: third.prompt,

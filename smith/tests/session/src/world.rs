@@ -1021,7 +1021,7 @@ impl World {
         self.log(RequestLine(&request));
         match request {
             agent::Request::Part { .. } => panic!("parts not requested"),
-            agent::Request::Turn { opener, turn } => self.recorded(opener.raw(), turn),
+            agent::Request::Turn { opener, turn, .. } => self.recorded(opener.raw(), turn),
             agent::Request::Priced { opener, spent, own_spent } => {
                 let session = self.sessions.get_mut(&opener.raw()).expect("a price names its opener");
                 assert!(session.ended.is_none(), "prices precede the terminal");
@@ -2114,7 +2114,7 @@ impl fmt::Display for RequestLine<'_> {
         match self.0 {
             agent::Request::Part { .. } => out.write_str("part"),
             agent::Request::JobsCancelled { opener } => write!(out, "jobs cancelled {}", opener.raw()),
-            agent::Request::Turn { opener, turn } => write!(out, "turn {} {turn:?}", opener.raw()),
+            agent::Request::Turn { opener, turn, .. } => write!(out, "turn {} {turn:?}", opener.raw()),
             agent::Request::Priced { opener, spent, own_spent } => {
                 write!(out, "priced {} {spent} own {own_spent}", opener.raw())
             }

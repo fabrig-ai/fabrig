@@ -761,6 +761,7 @@ fn backlog_diagnostics() {
             backend.turns.ready.push(llm::Completion {
                 served: llm::ServedSpeed::Unreported,
                 reasoning_dropped: Box::default(),
+                display_replay: Box::default(),
                 content: Box::default(),
                 stop: llm::Stop::EndTurn,
                 usage: llm::Usage::ZERO,

@@ -15,8 +15,8 @@ fn an_owned_forges_repository_opens_through_tempers_sign_in() {
     press(&mut page, Role::Button, "Run on this machine");
     press(&mut page, Role::Button, "Continue with ChatGPT");
     press(&mut page, Role::Button, "Create your project");
-    page.wait(&Find::text(b"work/hello is in Hello"), None, WITHIN).expect("project created");
-    page.reload(b"/projects/1", WITHIN).expect("reload project");
+    page.wait(&Find::text(b"work/hello is in hello"), None, WITHIN).expect("project created");
+    page.reload(b"/hello", WITHIN).expect("reload project");
     let served = String::from_utf8_lossy(&page.served);
     assert!(
         served.contains("<meta name=\"temper-forge-sign-in\" content=\"1 forgejo http://127.0.0.1:10002 owned\">"),

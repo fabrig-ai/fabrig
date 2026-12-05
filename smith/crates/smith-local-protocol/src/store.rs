@@ -124,7 +124,7 @@ pub(super) fn turn_opens_window_bounded(bytes: &[u8], file_bytes: u32) -> Result
     Ok(record.opens_window)
 }
 
-/// Decode only the last window's ordered files, retaining their saved bodies for forwarding.
+/// Decode only the last window's ordered files, retaining working copies for forwarding.
 pub fn decode_turns(
     files: &[Box<[u8]>],
     limits: &transcript::v8::Limits,
@@ -161,7 +161,9 @@ pub(super) fn decode_turns_bounded(
             Some(read) => Some(Token::new(read)),
             None => None,
         };
-        bodies.push(record.body).expect("bounded turn count");
+        // The raw file envelope was checked before making a working copy.
+        let body = smith_protocol_replay::without_reasoning_summaries(&record.body, limits).unwrap_or(record.body);
+        bodies.push(body).expect("bounded turn count");
     }
     let count = bodies.len();
     let piece = smith_protocol_translate::transcript_piece(bodies.as_slice()).ok_or(StoreError::Malformed)?;
@@ -288,6 +290,60 @@ pub(crate) mod tests {
                 .expect("only the current window is decoded");
         assert_eq!(loaded.expect("history").value().turns.as_ref(), &[window, ordinary]);
         assert_eq!(read, Some(Token::new(9)));
+    }
+
+    fn reasoning(payload: &[u8]) -> smith_domain::session::llm::Block {
+        let length = u32::try_from(payload.len()).expect("synthetic replay length");
+        let mut bytes = Writer::new(payload.len().checked_add(7).expect("synthetic envelope length"));
+        bytes.put(&[0, 1, 3]).expect("version and Responses tag");
+        bytes.put(&length.to_be_bytes()).expect("length");
+        bytes.put(payload).expect("synthetic replay");
+        smith_domain::session::llm::Block::Opaque { bytes: bytes.finish() }
+    }
+
+    #[test]
+    fn a_saved_window_fits_ordinary_replay_without_rewriting_its_files() {
+        use smith_domain::session::llm::{Block, Message, Role};
+        use smith_domain::session::record::Kind;
+        let (endpoints, first) = fixture();
+        let ordinary = reasoning(br#"{"type":"reasoning","id":"sample","summary":[]}"#);
+        let Block::Opaque { bytes } = &ordinary else { unreachable!("reasoning fixture") };
+        let limits = transcript::v8::Limits {
+            opaque_bytes: u32::try_from(bytes.len()).expect("ordinary replay fits exactly"),
+            ..transcript::CEILINGS
+        };
+        let mut second = smith_domain::Turn {
+            kind: Kind::Ordinary,
+            sequence: 2,
+            messages: Box::new([Message { role: Role::Assistant, content: Box::new([ordinary]) }]),
+            ..first.clone()
+        };
+        let first = save_turn(1, None, true, &first, &limits, &endpoints).expect("window opening");
+        let read = Some(Token::new(8));
+        let short = save_turn(2, read, false, &second, &limits, &endpoints).expect("ordinary saved turn");
+        second.messages[0].content[0] = reasoning(
+            br#"{"type":"reasoning","id":"sample","summary":[{"type":"summary_text","text":"synthetic display"}]}"#,
+        );
+        let long = save_turn(2, read, false, &second, &transcript::CEILINGS, &endpoints).expect("archived display");
+        let envelope =
+            crate::local_store_v1::Turn::decode(&crate::local_store_v1::CEILINGS, &mut Reader::new(&long.bytes))
+                .expect("raw envelope");
+        let raw_bound = u32::try_from(envelope.body.len()).expect("raw body fits exactly");
+        let expected = decode_turns_bounded(&[first.bytes.clone(), short.bytes], &limits, &endpoints, raw_bound)
+            .expect("window without display");
+        let originals = [first.bytes, long.bytes];
+        let copies = originals.clone();
+        assert_eq!(decode_turns_bounded(&originals, &limits, &endpoints, raw_bound), Ok(expected));
+        assert_eq!(originals, copies, "the files still carry their display");
+        assert_eq!(
+            smith_protocol_translate::decode_turn(&envelope.body, 2, &transcript::CEILINGS, &endpoints),
+            Ok(second)
+        );
+        assert_eq!(
+            decode_turns_bounded(&originals, &limits, &endpoints, raw_bound - 1),
+            Err(StoreError::Malformed),
+            "the raw file envelope must fit before a saving",
+        );
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! Startup refusals over named-file facts (temper/docs/design/testing/box/README.md, 3.9–3.10).
-use super::super::{Created, Inputs, start_with};
+use super::super::{Created, Inputs, Source, forge_document, start_with};
 use crate::{Command, Directories, binary};
 use skein_io::{
     file::Unsafe,
@@ -321,8 +321,73 @@ fn refused_documents() {
         assert_eq!(facts.reads, [(DOCUMENT.into(), temper_fake::DOCUMENT_BYTES, false)], "{name}");
     }
 }
+const SETUP_TOKEN: &str = "/fixture/playground-1/admin_token";
+
+#[test]
+fn forge_setup_and_standalone_admit_the_same_ci_pace() {
+    use skein_fake_forge_domain::{
+        self as domain,
+        api::{Answer, Check, Read},
+    };
+    use skein_lib::{Duration, Env, Queue, Time, Wall};
+    use temper_fake::forge;
+
+    let setup = Source::Setup {
+        directories: super::check_directories(ROOT, ROOT, "/fixture/cache", skein_shell::Origin::Flag),
+        forge: 1,
+    };
+    let mut setup_facts = Facts::new([(SETUP_TOKEN, file(ADMIN))]);
+    let mut created = Created::default();
+    let pace = br#"{"pace":{"ci_ms":{"min":1500,"max":2000}}}"#;
+    let (from_setup, token) = forge_document(&mut setup_facts, &setup, 23, &mut created, pace).unwrap();
+    assert_eq!(&token, ADMIN);
+    assert_eq!(setup_facts.reads, [(SETUP_TOKEN.into(), 40, true)]);
+    assert_eq!(setup_facts.effects, []);
+
+    let standalone = Source::Document(DOCUMENT.into());
+    let value = serde_json::json!({"listen":{"socket":"127.0.0.1:9"},"owner":"playground","admin_token":SETUP_TOKEN,
+        "repositories":[{"name":"widget","landing":"main","ci":null}],"pace":{"ci_ms":{"min":1500,"max":2000}}});
+    let mut standalone_facts = Facts::new([(DOCUMENT, json_node(&value))]);
+    let (from_standalone, _) =
+        forge_document(&mut standalone_facts, &standalone, 23, &mut created, b"ignored").unwrap();
+    assert_eq!(from_setup, from_standalone, "setup identity and the admitted pace match");
+
+    let (stock, _) = forge_document(&mut setup_facts, &setup, 23, &mut created, temper_fake::demo::FORGE_PACE).unwrap();
+    for (doc, (min, max)) in [(stock, (0, 0)), (from_setup, (1500, 2000))] {
+        let (mut fake, _) = doc.seed(23);
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: fake.config.clone() };
+        let repo = b"playground/widget";
+        let head = domain::advance(&mut fake.domain, &env, repo, b"main", b"README.md", b"edit", forge::OWNER).unwrap();
+        let mut out = Queue::uncapped();
+        while fake.domain.is_due(env.now) {
+            domain::fire(&mut fake.domain, &env, &mut out);
+            while out.pop().is_some() {}
+            fake.domain.reclaim();
+        }
+        let Answer::Statuses(statuses) =
+            fake.domain.inspect(&env.limits, repo, &Read::Statuses { commit: head }).unwrap()
+        else {
+            panic!("checks for Widget")
+        };
+        let [status] = statuses.as_ref() else { panic!("one Widget check") };
+        assert_eq!(&*status.context, forge::CONTEXT);
+        if min == 0 {
+            assert_eq!(status.state, Check::Passed);
+            assert_eq!(fake.domain.next_deadline(), None);
+        } else {
+            assert_eq!(status.state, Check::Pending);
+            let due = fake.domain.next_deadline().expect("one check scheduled");
+            let min = env.now.saturating_add(Duration::from_millis(min));
+            let max = env.now.saturating_add(Duration::from_millis(max));
+            assert!((min..=max).contains(&due));
+        }
+    }
+
+    let refusal = forge_document(&mut setup_facts, &setup, 23, &mut created, br#"{"owner":"other"}"#).unwrap_err();
+    assert_eq!(refusal, "demo/forge-pace.json: owner: unknown member\n");
+}
+
 fn refused_setup() {
-    const SETUP_TOKEN: &str = "/fixture/playground-1/admin_token";
     for (name, token, extra, expected, effects) in [
         ("absent", None, &[][..], expected("forge", Some(SETUP_TOKEN), "absent"), vec![]),
         ("short", Some(&ADMIN[..39]), &[], expected("forge", Some(SETUP_TOKEN), BAD_TOKEN), vec![]),

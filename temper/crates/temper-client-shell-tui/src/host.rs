@@ -167,6 +167,9 @@ pub struct Host {
     #[cfg(test)]
     project_events: Vec<bool>,
     projects_open: bool,
+    #[cfg(test)]
+    brief_events: Vec<bool>,
+    brief_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -183,8 +186,13 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
+    behind_keys: Option<(u32, bool)>,
     deleted: Box<[u8]>,
     frame: Frame,
+    #[cfg(test)]
+    built_for: u16,
+    #[cfg(test)]
+    laid_for: Vec<u16>,
     conversation: Option<jig_client::Handle>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -237,6 +245,9 @@ impl Host {
             #[cfg(test)]
             project_events: Vec::new(),
             projects_open: false,
+            #[cfg(test)]
+            brief_events: Vec::new(),
+            brief_project: None,
             root: root::new(&client, seed),
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -252,8 +263,13 @@ impl Host {
             root_writes: Queue::uncapped(),
             boxed: false,
             focus: Focus::default(),
+            behind_keys: None,
             deleted: Box::default(),
             frame: Frame::new(limits.most),
+            #[cfg(test)]
+            built_for: 0,
+            #[cfg(test)]
+            laid_for: Vec::new(),
             conversation: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -320,11 +336,11 @@ impl Host {
                 | Report::Lent { .. } => {}
             }
             self.settle_report(&mut duties);
-            self.draw();
+            self.draw_report(&mut duties);
             return duties;
         }
         let project = self.root.pages().project();
-        let renaming = self.root.pages().chat_name().is_some();
+        let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
@@ -360,18 +376,16 @@ impl Host {
                 }
             }
             Report::Key(key) => {
-                if key == Key::Control(b'o') {
-                    if let Some(event) = tui::pane_key(&self.view) {
-                        self.event(event, &mut duties);
-                    }
-                } else if key == Key::Control(b't') {
-                    if let Some(event) = tui::calls_key(&self.view) {
-                        self.event(event, &mut duties);
-                    }
-                } else if let Some(event) = self.arrow(&key) {
+                if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
-                } else if let Some(event) = self.back(&key) {
-                    self.event(event, &mut duties);
+                } else if self.view.keys_shown() {
+                    if key == Key::Control(b'c') {
+                        self.tell(Told::Keys { shown: false });
+                        self.quit(&mut duties);
+                    } else if matches!(key, Key::PageUp | Key::PageDown) {
+                        let result = command(&key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
+                        assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
+                    }
                 } else if let Some(edit) = self.paste_key(&key) {
                     self.apply_edit_key(edit, &mut duties);
                 } else {
@@ -388,16 +402,16 @@ impl Host {
                                 self.act(Act::Stop);
                             }
                             Some(event) => self.event(event, &mut duties),
+                            None if self.view.list_focused() && matches!(key, Key::Char(_)) => {
+                                self.notice(tui::Notice::Keys);
+                            }
                             None => {}
                         },
                         Command::Moved => {}
                     }
                 }
             }
-            Report::Resize(size) => {
-                self.size = size;
-                self.tell(Told::Size { columns: size.columns });
-            }
+            Report::Resize(size) => self.resize(size),
             Report::Heard(event) => self.heard(event),
             Report::Kept { written } => self.tell(Told::Kept { written }),
             Report::Opened { opened } => match self.opens.pop() {
@@ -484,7 +498,8 @@ impl Host {
             self.end_local();
         }
 
-        self.rename_outcome(renaming);
+        self.keep_row_rename();
+        self.rename_outcome(renaming_box);
         if self.words().is_empty() {
             self.state.as_mut().expect("started TUI").pastes_mut().retain(b"");
         }
@@ -492,7 +507,7 @@ impl Host {
         if self.state().last_linked() != Some(linked) {
             self.tell(Told::Linked { linked });
         }
-        self.draw();
+        self.draw_report(&mut duties);
         if !self.closed
             && let Some(project) = self.project_drawn()
             && self.project != Some(project)
@@ -558,6 +573,29 @@ impl Host {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
     }
 
+    // The frame, not the selected tab, decides whether Brief is visible.
+    fn draw_report(&mut self, duties: &mut Duties) {
+        self.draw();
+        let brief = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Brief) {
+            self.shown_launchpad()
+        } else {
+            None
+        };
+        if brief == self.brief_project {
+            return;
+        }
+        if self.brief_project.is_some() {
+            self.step(Event::Brief { shown: false });
+        }
+        self.brief_project = brief;
+        if brief.is_some() {
+            self.step(Event::Brief { shown: true });
+        }
+        root::settle(&mut self.root, &self.env, &mut self.out);
+        self.route(duties);
+        self.draw();
+    }
+
     fn draw(&mut self) {
         let scheme = match self.root.pages().look().theme {
             terminal::Theme::Dark => tui::Scheme::Dark,
@@ -581,7 +619,10 @@ impl Host {
     }
 
     fn build_view(&mut self) {
-        tui::sync_offers(self.state.as_mut().expect("started TUI"), &self.root);
+        let keys_were_shown = self.view.keys_shown();
+        let state = self.state.as_mut().expect("started TUI");
+        state.sync_bare_word(&self.root);
+        tui::sync_offers(state, &self.root);
         if tui::build(
             &mut self.view,
             self.state.as_ref().expect("started TUI"),
@@ -592,6 +633,19 @@ impl Host {
             self.tell(Told::LaunchpadWaitEnded);
         }
         self.patches.clear();
+        let keys_are_shown = self.view.keys_shown();
+        if keys_are_shown && !keys_were_shown {
+            self.behind_keys = Some((self.focus.scroll, self.focus.follow));
+            self.focus.scroll = 0;
+            self.focus.follow = false;
+        } else if !keys_are_shown && let Some((scroll, follow)) = self.behind_keys.take() {
+            self.focus.scroll = scroll;
+            self.focus.follow = follow;
+        }
+        #[cfg(test)]
+        {
+            self.built_for = self.state().body_rows();
+        }
     }
 
     fn start(&mut self, start: Start, duties: &mut Duties) {
@@ -607,14 +661,13 @@ impl Host {
             self.tell(Told::Stage { stage: tui::BoxStage::Finding, at: self.env.wall });
             self.handed = true;
         }
-        self.size = start.size;
         self.background = start.background;
         self.terminal = start.scheme;
         self.boxed = start.boxed;
         if self.boxed {
             self.tell(Told::Boxed);
         }
-        self.tell(Told::Size { columns: start.size.columns });
+        self.resize(start.size);
         self.local = start.front || start.local;
         let files = OriginFiles {
             address: start.address,
@@ -805,6 +858,12 @@ impl Host {
         self.state.as_ref().expect("started TUI")
     }
 
+    fn resize(&mut self, size: Size) {
+        self.size = size;
+        // The view prices its fixed-width rows using the same ceiling as the frame.
+        self.tell(Told::Size { columns: size.columns.min(self.frame.most().columns) });
+    }
+
     fn tell(&mut self, told: Told) {
         self.state.as_mut().expect("started TUI").step(told);
     }
@@ -815,6 +874,10 @@ impl Host {
         #[cfg(test)]
         if let Event::Projects { open } = &event {
             self.project_events.push(*open);
+        }
+        #[cfg(test)]
+        if let Event::Brief { shown } = &event {
+            self.brief_events.push(*shown);
         }
         root::step(&mut self.root, &self.env, event, &mut self.out);
     }
@@ -856,10 +919,7 @@ impl Host {
         }
         match event {
             tui::Event::Own { command } => self.own(command, duties),
-            tui::Event::Open { address } => {
-                self.clear_pick();
-                self.open(address, duties);
-            }
+            tui::Event::Open { address } => self.open(address, duties),
             tui::Event::WalkFrom { object } => {
                 self.clear_pick();
                 self.walk(Some(object));
@@ -897,7 +957,19 @@ impl Host {
                     self.notice(tui::Notice::Theme { choice, terminal: self.terminal });
                 }
             }
-            tui::Event::Picked { row } => self.tell(Told::Picked { row, in_list: row.is_some() }),
+            tui::Event::Picked { row } => {
+                self.focus.scroll = 0;
+                self.tell(Told::Picked { row, in_list: row.is_some() });
+            }
+            tui::Event::Tab { tab } => self.open_tab(tab, self.view.list_focused()),
+            tui::Event::Keys { shown } => self.tell(Told::Keys { shown }),
+            tui::Event::ClosedChats { shown } => {
+                self.tell(Told::ClosedChats { shown });
+                if !shown && let Some(row) = self.view.hiding_closed_pick() {
+                    self.tell(Told::Picked { row, in_list: row.is_some() });
+                }
+                self.focus.scroll = 0;
+            }
             tui::Event::TypeCode => {
                 if tui::may_type_instead(self.state(), &self.root) {
                     self.unlisten(duties);
@@ -996,6 +1068,7 @@ impl Host {
             }
             tui::Event::ReplyAside { turn } => self.tell(Told::ReplyAside { turn }),
             tui::Event::Dismiss => self.dismiss(),
+            tui::Event::BareWordAside => self.tell(Told::BareWordAside { aside: true }),
         }
     }
 
@@ -1006,7 +1079,6 @@ impl Host {
     }
 
     fn choose_address(&mut self, address: Address) {
-        self.clear_pick();
         if let Address::Home { .. } = address
             && self.words().starts_with(tui::PROJECT_INPUT)
         {
@@ -1017,8 +1089,21 @@ impl Host {
         self.act(Act::Go { address });
     }
 
+    fn open_tab(&mut self, tab: tui::Tab, pick_first: bool) {
+        if self.state().tab() == tab {
+            return;
+        }
+        self.tell(Told::Tab { tab });
+        self.focus.scroll = 0;
+        if pick_first {
+            self.build_view();
+            let row = self.view.first_row();
+            self.tell(Told::Picked { row, in_list: row.is_some() });
+        }
+    }
+
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        if !matches!(command, tui::Own::Rename | tui::Own::Close) {
+        if !matches!(command, tui::Own::Ask | tui::Own::Tell | tui::Own::Rename | tui::Own::Close) {
             self.clear_pick();
         }
         match command {
@@ -1029,7 +1114,7 @@ impl Host {
             tui::Own::Brief => {
                 self.act(Act::Terminal(terminal::Act::Dismiss));
                 self.tell(Told::Cleared);
-                self.tell(Told::Brief);
+                self.open_tab(tui::Tab::Brief, false);
             }
             tui::Own::Needs => self.walk(None),
             tui::Own::Talk => {
@@ -1058,11 +1143,11 @@ impl Host {
                     duties.open = Some(link.expose().into());
                     self.opens.push(Opening::Link);
                 } else {
-                    let path = match self.root.pages().project() {
-                        Some(project) => root::address::print(&Address::Home { project }),
-                        None => Box::from(b"/".as_slice()),
-                    };
-                    let address = skein_lib::bytes::concat(&[&self.state().address().print(), &path]);
+                    let path = self.root.pages().project().and_then(|project| {
+                        root::address::print(&Address::Home { project }, self.root.pages().me(self.root.client()))
+                    });
+                    let address =
+                        skein_lib::bytes::concat(&[&self.state().address().print(), path.as_deref().unwrap_or(b"/")]);
                     self.open(address, duties);
                 }
             }
@@ -1080,7 +1165,9 @@ impl Host {
     }
 
     fn walk(&mut self, first: Option<jig_client::contract::ObjectKey>) {
-        self.act(Act::Terminal(terminal::Act::Dismiss));
+        if first.is_none() {
+            self.act(Act::Terminal(terminal::Act::Dismiss));
+        }
         self.tell(Told::Cleared);
         self.tell(Told::Walk { first });
         self.focus.active = None;
@@ -1124,7 +1211,9 @@ impl Host {
         self.pressed(TuiCommand::New.name());
         if let Some(project) = self.root.pages().project() {
             self.went(Address::Home { project });
+            self.clear_pick();
             if wanted.is_some() {
+                self.open_tab(tui::Tab::Chats, false);
                 self.tell(Told::WantChat { task: wanted });
             }
         } else {
@@ -1219,6 +1308,10 @@ impl Host {
     }
 
     fn change_place(&mut self, command: Option<tui::Own>) {
+        if command.is_some() {
+            self.keep_launchpad_pick();
+            self.step(Event::Visibility { shown: false });
+        }
         if command.is_some()
             && self.state().closing().is_some_and(|close| matches!(close.from, tui::CloseFrom::Row { .. }))
         {
@@ -1227,6 +1320,10 @@ impl Host {
         let left = self.leaving_box();
         self.tell(Told::Cleared);
         self.tell(Told::Place { command });
+        if command.is_none() {
+            self.show_launchpad_pick();
+            self.step(Event::Visibility { shown: true });
+        }
         self.enter_box(left);
     }
 
@@ -1507,8 +1604,7 @@ impl Host {
             {
                 let address = Address::Talk { project, task: role.task };
                 self.composer_words(Box::default());
-                self.act(Act::Go { address });
-                self.tell(Told::Cleared);
+                self.choose_address(address);
             } else {
                 let project = self
                     .root
@@ -1565,19 +1661,33 @@ impl Host {
         let Some((project, chip)) = tui::rename_target(&self.root, self.state()) else { return };
         let task = chip.task;
         let words = shared::name_to_edit(chip);
-        // Consume the command, not the underlying composer draft. The name
-        // only borrows its box; leaving still keeps the draft by its BoxKey.
+        // Consume the command, not the underlying composer draft.
         self.pressed(tui::Own::Rename.name());
         self.act(Act::ChatName(chat_name::Act::Open { project, task, words }));
-        if let Some((row, _)) = self.state().picked() {
-            self.tell(Told::Picked { row: Some(row), in_list: false });
+        if self.root.pages().chat().is_some() {
+            self.tell(Told::ReplacedBox);
+        } else {
+            self.tell(Told::Picked { row: Some(tui::Row::Chat { task }), in_list: true });
+            // The row field uses the same focus request counter as the box.
+            self.tell(Told::FocusBox);
         }
         self.rename_noticed = false;
-        self.tell(Told::ReplacedBox);
         self.focus.active = None;
     }
 
-    fn rename_outcome(&mut self, was_renaming: bool) {
+    fn keep_row_rename(&mut self) {
+        let pages = self.root.pages();
+        if pages.chat_name().is_some() && pages.chat().is_none() {
+            // A closed chat may still have a row, but it no longer has a name field.
+            self.build_view();
+            if self.view.row_name_node().is_none() {
+                self.act(Act::ChatName(chat_name::Act::Cancel));
+                self.clear_pick();
+            }
+        }
+    }
+
+    fn rename_outcome(&mut self, was_renaming_box: bool) {
         if let Some(name) = self.root.pages().chat_name() {
             if !self.rename_noticed
                 && let Some(outcome) = name.refusal()
@@ -1586,12 +1696,8 @@ impl Host {
                 self.rename_noticed = true;
                 self.notice(notice);
             }
-        } else if was_renaming && !self.closed {
+        } else if was_renaming_box && !self.closed {
             self.tell(Told::ReplacedBox);
-            // Went clears the pick; do not restore a row on a different screen.
-            if let Some((row, _)) = self.state().picked() {
-                self.tell(Told::Picked { row: Some(row), in_list: true });
-            }
         }
     }
 
@@ -1622,7 +1728,7 @@ impl Host {
     fn confirming_row(&self) -> Option<tui::Closing> {
         let pages = self.root.pages();
         let jig_client::contract::ObjectKey::Task(task) = pages.confirmation()?.object else { return None };
-        let line = pages.left_off()?.chat(self.root.client(), task)?;
+        let line = pages.live_chat(self.root.client(), task)?;
         let title = shared::chat_row_title(&line.chip);
         Some(tui::Closing {
             task,
@@ -1722,15 +1828,49 @@ impl Host {
     }
 
     fn went_from(&mut self, address: Address, left: Option<(BoxKey, Box<[u8]>)>) {
-        self.tell(Told::Place { command: None });
+        let from_place = self.state().place().is_some();
         self.start_at(address);
+        if from_place {
+            self.tell(Told::Place { command: None });
+            self.show_launchpad_pick();
+            self.step(Event::Visibility { shown: true });
+        }
         self.enter_box(left);
     }
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
+        self.keep_launchpad_pick();
+        let start = address == (Address::Inbox { filter: Filter::ALL });
         self.step(Event::Went { place: Place::Address(address) });
         self.tell(Told::Went);
+        if start {
+            self.tell(Told::LaunchpadShown { project: None });
+        } else {
+            self.show_launchpad_pick();
+        }
+    }
+
+    fn shown_launchpad(&self) -> Option<u32> {
+        if self.state().place().is_none()
+            && let Address::Home { project } = *self.root.pages().address()
+        {
+            Some(project)
+        } else {
+            None
+        }
+    }
+
+    fn keep_launchpad_pick(&mut self) {
+        if let Some(project) = self.shown_launchpad() {
+            self.tell(Told::LaunchpadHidden { project });
+        }
+    }
+
+    fn show_launchpad_pick(&mut self) {
+        if let Some(project) = self.shown_launchpad() {
+            self.tell(Told::LaunchpadShown { project: Some(project) });
+        }
     }
 
     fn project_drawn(&self) -> Option<u32> {
@@ -2109,6 +2249,8 @@ impl Host {
     }
 
     pub fn frame(&mut self) -> &Frame {
+        #[cfg(test)]
+        self.laid_for.clear();
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
             let conversation = self.root.pages().chat().map(|chat| chat.document);
@@ -2125,11 +2267,35 @@ impl Host {
                 }
                 self.draft_shown = draft;
             }
-            skein_ui_screen::render(self.view.tree(), &self.theme, self.size, &mut self.focus, &mut self.frame);
+            let mut focus = self.focus;
+            self.lay_frame(&mut focus);
+            let rows = focus.rows;
+            // Paging the keys does not reseat the list hidden behind them.
+            if !self.view.keys_shown() && rows != self.state().body_rows() {
+                self.tell(Told::Body { rows });
+                self.build_view();
+                // Only the frame shown can change the scroll or honour a focus request.
+                focus = self.focus;
+                self.lay_frame(&mut focus);
+                assert_eq!(focus.rows, rows, "the bands alone determine the body's rows");
+            }
+            self.focus = focus;
+            if !self.view.keys_shown()
+                && rows != 0
+                && let Some(first) = self.view.window_first()
+            {
+                self.tell(Told::Window { first });
+            }
         } else {
             self.frame.clear(self.size, Cell::BLANK);
         }
         &self.frame
+    }
+
+    fn lay_frame(&mut self, focus: &mut Focus) {
+        #[cfg(test)]
+        self.laid_for.push(self.built_for);
+        skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
     }
 
     #[must_use]
@@ -2142,17 +2308,11 @@ impl Host {
         if self.refused() {
             return None;
         }
-        if *key == Key::Control(b'o') {
-            return tui::pane_key(&self.view);
-        }
-        if *key == Key::Control(b't') {
-            return tui::calls_key(&self.view);
-        }
-        if let Some(event) = self.arrow(key) {
+        if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
-        if let Some(event) = self.back(key) {
-            return Some(event);
+        if self.view.keys_shown() {
+            return None;
         }
         if let Some(edit) = self.paste_key(key) {
             return match edit {
@@ -2173,13 +2333,44 @@ impl Host {
         if *key == Key::Left { tui::back(&self.view, self.focus.node?, self.focus.caret) } else { None }
     }
 
+    fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if *key == Key::Char('?') {
+            return self.view.keys_key();
+        }
+        if self.view.keys_shown() {
+            return if *key == Key::Escape { tui::escape(&self.view) } else { None };
+        }
+        if *key == Key::Control(b'o') {
+            return tui::pane_key(&self.view);
+        }
+        if *key == Key::Control(b't') {
+            return tui::calls_key(&self.view);
+        }
+        self.arrow(key).or_else(|| self.back(key)).or_else(|| self.row_shortcut(key))
+    }
+
     fn arrow(&self, key: &Key) -> Option<tui::Event> {
-        let aliased = alias(key, self.view.tree(), &self.focus);
+        let aliased = if self.view.list_focused() && !matches!(key, Key::Control(b'p' | b'n')) {
+            None // The box's editing aliases are not list keys.
+        } else {
+            alias(key, self.view.tree(), &self.focus)
+        };
         let arrow = match aliased.as_ref().unwrap_or(key) {
             Key::Up => tui::Arrow::Up,
             Key::Down => tui::Arrow::Down,
+            Key::Home => tui::Arrow::Home,
+            Key::End => tui::Arrow::End,
+            Key::PageUp => tui::Arrow::PageUp,
+            Key::PageDown => tui::Arrow::PageDown,
+            Key::Control(b'g') => tui::Arrow::EnterList,
             Key::Tab => tui::Arrow::Tab,
             Key::BackTab => tui::Arrow::BackTab,
+            Key::Char('1') => tui::Arrow::SelectTab(tui::Tab::Chats),
+            Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
+            Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
+            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
+            Key::Char('c') => tui::Arrow::ClosedChats,
+            Key::Char('o') => tui::Arrow::Web,
             Key::Enter | Key::Right => tui::Arrow::Open,
             Key::Char(_)
             | Key::Paste(_)
@@ -2192,10 +2383,6 @@ impl Host {
             | Key::ControlRight
             | Key::AltLeft
             | Key::AltRight
-            | Key::Home
-            | Key::End
-            | Key::PageUp
-            | Key::PageDown
             | Key::Escape
             | Key::Control(_)
             | Key::Alt(_) => return None,
@@ -2203,13 +2390,28 @@ impl Host {
         tui::arrow(&self.view, arrow)
     }
 
+    fn row_shortcut(&self, key: &Key) -> Option<tui::Event> {
+        if !self.view.list_focused() {
+            return None;
+        }
+        if *key == Key::Char('n') && matches!(self.view.picked(), Some((tui::Row::Chat { .. }, true))) {
+            return Some(tui::Event::Picked { row: None });
+        }
+        if *key == Key::Char('r') && self.view.open_chat_picked() {
+            return Some(tui::Event::Own { command: tui::Own::Rename });
+        }
+        if matches!(key, Key::Char('d') | Key::Delete | Key::Backspace) && self.view.open_chat_picked() {
+            return tui::picked_closable_chat(&self.root, self.state())
+                .map(|_| tui::Event::Own { command: tui::Own::Close });
+        }
+        None
+    }
+
     fn key_without_act(&self, key: &Key) -> Option<tui::Event> {
         if *key == Key::Escape {
             tui::escape(&self.view)
-        } else if deletes_chat_row(&self.view, key) {
-            tui::picked_closable_chat(&self.root, self.state()).map(|_| tui::Event::Own { command: tui::Own::Close })
-        } else if self.view.list_focused() && types(key) {
-            // An editing key returns to the box even when it edits no bytes.
+        } else if *key == Key::Char('/') && self.view.list_focused() {
+            // Even when the box cannot hold another byte, return from the list.
             Some(tui::Event::Picked { row: None })
         } else {
             None
@@ -2241,23 +2443,6 @@ impl Host {
 #[path = "tests.rs"]
 pub(crate) mod tests;
 
-fn types(key: &Key) -> bool {
-    matches!(
-        key,
-        Key::Char(_)
-            | Key::Paste(_)
-            | Key::Backspace
-            | Key::Delete
-            | Key::AltBackspace
-            | Key::Control(b'd' | b'k' | b'u' | b'w' | b'y')
-            | Key::Alt('d')
-    )
-}
-
-fn deletes_chat_row(view: &tui::View, key: &Key) -> bool {
-    *key == Key::Delete && view.list_focused() && matches!(view.picked(), Some((tui::Row::Chat { .. }, true)))
-}
-
 fn list_command(
     view: &tui::View,
     key: &Key,
@@ -2265,11 +2450,15 @@ fn list_command(
     deleted: &mut Box<[u8]>,
     bounds: &skein_ui::Limits,
 ) -> Command {
+    if matches!(
+        key,
+        Key::Up | Key::Down | Key::Control(b'p' | b'n') | Key::Tab | Key::BackTab | Key::PageUp | Key::PageDown
+    ) && view.row_name_node().is_some()
+    {
+        return Command::Nothing;
+    }
     if view.list_focused() {
-        if deletes_chat_row(view, key) {
-            return Command::Nothing;
-        }
-        if types(key) {
+        if *key == Key::Char('/') {
             let Some(node) = view.box_node() else { return Command::Nothing };
             focus.node = Some(node);
             focus.caret = view
@@ -2277,9 +2466,15 @@ fn list_command(
                 .find(node)
                 .and_then(|node| node.value.as_ref())
                 .map_or(0, |value| u32::try_from(value.text.len()).expect("box text fits"));
-        } else if !matches!(key, Key::PageUp | Key::PageDown | Key::Control(b'c')) {
+        } else if *key != Key::Control(b'c') {
             return Command::Nothing;
         }
+    }
+    if matches!(key, Key::Tab | Key::Enter)
+        && tui::escape(view) == Some(tui::Event::BareWordAside)
+        && let Some(completed) = complete_bare_word(view, focus, bounds)
+    {
+        return completed;
     }
     if *key == Key::Tab
         && let Some(completed) = complete_project(view, focus, bounds)
@@ -2290,6 +2485,18 @@ fn list_command(
         return command(key, view.tree(), focus, deleted, &paste::link_bounds(bounds, node));
     }
     command(key, view.tree(), focus, deleted, bounds)
+}
+
+// A bare word is a prefix only after the slash (temper/docs/design/client/tui/pages/launchpad.md, 7,
+// *Commands from a bare word*). Enter and Tab both edit the box here, not run the command.
+fn complete_bare_word(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limits) -> Option<Command> {
+    use skein_ui_screen::options;
+    let tree = view.tree();
+    let field = tree.find(focus.node?)?;
+    let menu = options::menu(tree, focus.node)?;
+    let active = options::active(tree, menu.id, focus.active)?;
+    let tui::Event::Typed { value } = tui::event(view, active, skein_ui::Act::Press)? else { return None };
+    complete_name(field, active, value, focus, bounds)
 }
 
 // Skein's Tab completes literal prefixes. The project picker also admits ASCII-case variants.
@@ -2307,13 +2514,23 @@ fn complete_project(view: &tui::View, focus: &mut Focus, bounds: &skein_ui::Limi
     if start == prefix || !start.eq_ignore_ascii_case(prefix) {
         return None;
     }
-    let other = skein_lib::usize_of(field.text_bytes()).saturating_sub(value.len());
-    if name.len().saturating_add(other) > skein_lib::usize_of(bounds.text_per_node) {
+    complete_name(field, active, name.into(), focus, bounds)
+}
+
+fn complete_name(
+    field: &skein_ui::Node,
+    active: skein_ui::NodeId,
+    value: Box<[u8]>,
+    focus: &mut Focus,
+    bounds: &skein_ui::Limits,
+) -> Option<Command> {
+    let other = skein_lib::usize_of(field.text_bytes()).saturating_sub(field.value.as_ref()?.text.len());
+    if value.len().saturating_add(other) > skein_lib::usize_of(bounds.text_per_node) {
         return Some(Command::Nothing);
     }
     focus.active = Some(active);
-    focus.caret = u32::try_from(name.len()).expect("item name fits node text bound");
-    Some(Command::Act { node: field.id, act: skein_ui::Act::Input { value: name.into() } })
+    focus.caret = u32::try_from(value.len()).expect("item name fits node text bound");
+    Some(Command::Act { node: field.id, act: skein_ui::Act::Input { value } })
 }
 
 fn same_origin(origin: &tui::Origin, authority: &[u8]) -> bool {

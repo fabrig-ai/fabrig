@@ -61,6 +61,10 @@ fn template(number: u32) -> c::Template {
         resources: List::with_capacity(0),
     }
 }
+pub(super) fn launchpad_with_speeds() -> Domain {
+    root_with(true, true, false, false, false, true, Speeds::Changeable)
+}
+
 /// The chosen model's speeds, and whether the chat's choice can change.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Speeds {
@@ -354,8 +358,8 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    let all_front = ["/ask", "/new", "/chats", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
-    let all_other = ["/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    let all_front = ["/ask", "/new", "/chats", "/brief", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/new", "/chats", "/brief", "/open", "/tell", "/theme", "/help", "/quit"];
     for (name, front, prefix, active, expected) in [
         ("in front", true, "/", None, all_front.as_slice()),
         ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
@@ -473,12 +477,12 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/ask", "/new", "/chats", "/project", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/ask", "/new", "/chats", "/project", "/brief", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
         ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
         ("p prefix with two projects", true, false, "/p", false, true, false, &["/project"][..]),
         ("b prefix", true, true, "/b", false, true, false, &["/brief"][..]),
-        ("no brief", false, true, "/b", false, true, false, &[][..]),
+        ("no brief yet", false, true, "/b", false, true, false, &["/brief"][..]),
         ("no needs", true, false, "/n", false, true, false, &["/new"][..]),
         (
             "chat",
@@ -588,7 +592,7 @@ fn own_commands(words: &crate::words::Words) {
             ] {
                 assert!(notes.lines.iter().any(|found| found.as_ref() == line), "help padding and words: {line:?}");
             }
-            assert!(notes.lines.iter().any(|line| line.as_ref() == "↑ reaches the list".as_bytes()));
+            assert!(notes.lines.iter().any(|line| line.as_ref() == b"? shows the keys"));
         }
     }
     let mut root = root(true, true, false, false, false, true);
@@ -598,7 +602,8 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected = ["/ask", "/model", "/effort", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    let expected =
+        ["/ask", "/model", "/effort", "/new", "/chats", "/brief", "/open", "/tell", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
@@ -745,7 +750,7 @@ fn check_startup_commands(
     for key in [
         Some(b"Enter sends".as_slice()),
         Some(b"Tab completes a command"),
-        root.pages().project().is_some().then_some("↑ reaches the list".as_bytes()),
+        root.pages().project().is_some().then_some(b"? shows the keys"),
         Some(b"PgUp and PgDn read back"),
         Some(b"Esc closes a list"),
         Some(if front { b"Ctrl+C closes temper and stops the box" } else { b"Ctrl+C closes temper" }),

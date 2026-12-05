@@ -23,6 +23,7 @@ pub(crate) fn next(reading: &Reading) -> Option<(u32, Readable)> {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: c::QueryOrder::Number,
         };
         return Some((2, Readable::Jig(c::Read::Tasks { query, live: None, ended: None })));
@@ -38,6 +39,7 @@ pub(crate) fn next(reading: &Reading) -> Option<(u32, Readable)> {
             phase: Some(c::PhaseClass::Ended),
             executor: None,
             tracked: None,
+            work_roots: false,
             order: c::QueryOrder::Number,
         };
         return Some((6, Readable::Jig(c::Read::Tasks { query, live: None, ended: None })));

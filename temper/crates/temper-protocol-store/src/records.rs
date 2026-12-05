@@ -494,6 +494,7 @@ fn tier_limits(forge: &d::Limits) -> Option<w::Limits> {
         logged_landing_tiers: forge.tiers.tiers,
         logged_landing_changes: forge.landing_members,
         logged_landing_branch: forge.name_bytes,
+        recent_main_branch: forge.name_bytes,
         verification_changes: forge.changes,
         verification_tiers: forge.tiers.tiers,
         tier_verification_tier: 32,

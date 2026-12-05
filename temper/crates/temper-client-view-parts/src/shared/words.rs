@@ -73,8 +73,30 @@ pub fn joined_brief(_w: &Words, brief: &all_home::Brief) -> Box<[u8]> {
 /// A Home chat row's state (temper/docs/design/client/pages/README.md, Home, Chats).
 #[must_use]
 pub fn chat_state(line: &c::TaskLine, me: &c::Me, w: &Words) -> Box<[u8]> {
-    crate::common::chats::status_name(line, me, w)
+    crate::common::chats::row_state(line, me, w).1
 }
+/// A launchpad chat's state class (temper/docs/design/client/tui/pages/launchpad.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ChatState {
+    Waiting,
+    Working,
+    Idle,
+}
+
+/// The same words as `chat_state`, with their class for the launchpad's paints.
+#[must_use]
+pub fn chat_state_with_class(line: &c::TaskLine, me: &c::Me, w: &Words) -> (Box<[u8]>, ChatState) {
+    let (style, words) = crate::common::chats::row_state(line, me, w);
+    let class = if style == crate::look::STATUS_YOURS {
+        ChatState::Waiting
+    } else if style == crate::look::STATUS_ACTIVE {
+        ChatState::Working
+    } else {
+        ChatState::Idle
+    };
+    (words, class)
+}
+
 /// A need's kind (temper/docs/design/client/tui/pages/launchpad.md, 5).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NeedKind {

@@ -25,7 +25,7 @@ fn a_forge_hold_account_keeps_its_cause_in_short_reads_and_its_details_on_the_ta
             "the close check refused the goal's branch at 030303030303; every failure its result names, in the check's order: test private::close_failure.…",
         ),
     ];
-    let root = f::root_for(Address::Tasks { project: f::PROJECT, task: None, view: TasksView::all() });
+    let root = f::root_for(Address::Tasks { project: f::PROJECT, task: None, view: TasksView::all(), raw: false });
     let tasks = root.pages().tasks().expect("Tasks census");
     let limits = f::tree_limits();
     for (account, short, row_words) in rows {

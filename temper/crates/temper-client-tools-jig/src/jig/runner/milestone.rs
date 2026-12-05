@@ -17,6 +17,7 @@ pub(super) fn list(call: &crate::jig::call::Call, me: &c::Me) -> Option<c::Read>
             phase: if ended { Some(c::PhaseClass::Ended) } else { None },
             executor: None,
             tracked: Some(true),
+            work_roots: false,
             order: c::QueryOrder::Number,
         },
         live: if ended { None } else { after.clone() },

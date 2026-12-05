@@ -700,6 +700,7 @@ fn live_goal_progress_is_read_by_the_agent_not_put_in_its_words() {
         phase: None,
         executor: None,
         tracked: Some(true),
+        work_roots: false,
         order: jig_domain_core::documents::QueryOrder::Priority,
         parts: List::with_capacity(0),
     };

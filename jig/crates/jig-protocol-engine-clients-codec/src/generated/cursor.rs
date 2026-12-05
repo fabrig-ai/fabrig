@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 2;
 pub const LAYOUT: [u8; 32] = [
-    0x72, 0x93, 0x76, 0x9c, 0xbc, 0xe0, 0xd8, 0x0b, 0x3c, 0x53, 0x2e, 0xdc, 0xa4, 0xd8, 0x1b, 0x5b, 0x9a, 0x5f, 0x80,
-    0xaa, 0x8c, 0xc0, 0xac, 0xa9, 0x0f, 0x74, 0x88, 0x26, 0x75, 0x27, 0x48, 0xf0,
+    0x9b, 0x3d, 0x7f, 0xc1, 0x92, 0xdb, 0x7f, 0xcf, 0x0d, 0xee, 0x9a, 0xe2, 0x0b, 0x39, 0x90, 0x20, 0xf0, 0x5a, 0x80,
+    0xe5, 0xec, 0x3e, 0x2d, 0x99, 0x32, 0x67, 0x30, 0x93, 0xd2, 0x5b, 0x72, 0xe2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -178,6 +178,7 @@ pub mod paths {
     pub const QUERY_TRACKED: Path = Path::new("Query.tracked");
     pub const QUERY_ORDER: Path = Path::new("Query.order");
     pub const QUERY_PARTS: Path = Path::new("Query.parts");
+    pub const QUERY_WORK_ROOTS: Path = Path::new("Query.work_roots");
     pub const QUERY_TAIL: Path = Path::new("Query (tail)");
     pub const SCOPE_TAG: Path = Path::new("Scope (tag)");
     pub const LIVE_CURSOR_SCOPE: Path = Path::new("LiveCursor.scope");
@@ -1798,6 +1799,7 @@ pub struct Query {
     pub tracked: Option<u32>,
     pub order: u32,
     pub parts: List<PartAsk>,
+    pub work_roots: bool,
 }
 
 // Record: Query.
@@ -1821,11 +1823,12 @@ impl Query {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("PartAsk"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, query_parts), item: 16, size: size_of::<PartAsk>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 17] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 15, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for Query {
@@ -1860,6 +1863,7 @@ impl Record for Query {
         field::write(field::Optional { item: field::U32 }, &self.tracked, limits, out, paths::QUERY_TRACKED)?;
         field::write(field::U32, &self.order, limits, out, paths::QUERY_ORDER)?;
         field::write(field::Sequence { limit: limits.query_parts.min(CEILINGS.query_parts), minimum: 10, item: field::Nested }, &self.parts, limits, out, paths::QUERY_PARTS)?;
+        field::write(field::Boolean, &self.work_roots, limits, out, paths::QUERY_WORK_ROOTS)?;
         Ok(())
     }
 
@@ -1875,6 +1879,7 @@ impl Record for Query {
             tracked: field::read(field::Optional { item: field::U32 }, limits, reader, paths::QUERY_TRACKED)?,
             order: field::read(field::U32, limits, reader, paths::QUERY_ORDER)?,
             parts: field::read(field::Sequence { limit: limits.query_parts.min(CEILINGS.query_parts), minimum: 10, item: field::Nested }, limits, reader, paths::QUERY_PARTS)?,
+            work_roots: field::read(field::Boolean, limits, reader, paths::QUERY_WORK_ROOTS)?,
         })
     }
 }
@@ -1923,7 +1928,7 @@ impl Scope {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 61;
+    pub const ENCODED_AT_ZERO: u64 = 62;
 }
 
 impl Record for Scope {
@@ -2011,7 +2016,7 @@ impl LiveCursor {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 138;
+    pub const ENCODED_AT_ZERO: u64 = 139;
 }
 
 impl Record for LiveCursor {
@@ -2068,7 +2073,7 @@ impl StoreCursor {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 102;
+    pub const ENCODED_AT_ZERO: u64 = 103;
 }
 
 impl Record for StoreCursor {
@@ -2637,7 +2642,7 @@ impl Cursor {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 139;
+    pub const ENCODED_AT_ZERO: u64 = 140;
 }
 
 impl Record for Cursor {
@@ -2756,7 +2761,7 @@ impl Owner {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 139;
+    pub const ENCODED_AT_ZERO: u64 = 140;
 }
 
 impl Record for Owner {
@@ -2860,7 +2865,7 @@ impl Form {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 140;
+    pub const ENCODED_AT_ZERO: u64 = 141;
 }
 
 impl Record for Form {
@@ -2919,7 +2924,7 @@ impl Held {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 174;
+    pub const ENCODED_AT_ZERO: u64 = 175;
 }
 
 impl Record for Held {

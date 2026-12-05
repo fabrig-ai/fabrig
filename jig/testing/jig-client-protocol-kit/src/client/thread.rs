@@ -56,6 +56,12 @@ impl Story {
 }
 
 impl Story {
+    /// Narrow the existing wire limits for reads after the task has committed.
+    pub fn bound_archive_replies(&mut self, carried: u32, owned: u32) {
+        self.engine.env.limits.wire.turn_carried_bytes = carried;
+        self.engine.env.limits.wire.owned_record = owned;
+    }
+
     /// Complete store ownership for this committed turn alone and joined to its activity.
     #[must_use]
     pub fn turn_row_costs(&self, archive: &jig_client::contract::ArchivedTurn, body: Box<[u8]>) -> (u64, u64) {

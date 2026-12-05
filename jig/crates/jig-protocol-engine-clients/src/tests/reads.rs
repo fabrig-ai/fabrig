@@ -248,6 +248,7 @@ fn task_query() -> jig_domain_core_vocabulary::documents::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: jig_domain_core_vocabulary::documents::QueryOrder::Number,
     }
 }
@@ -356,6 +357,51 @@ fn a_single_turn_read_carries_the_same_archive_as_activity() {
         let w::TurnBytes::Carried(turn) = &archive.turn else { panic!("carried") };
         assert_eq!(turn.bytes.as_ref(), f::private_transcript(withheld).as_ref(), "withheld {withheld}");
     }
+}
+
+#[test]
+fn a_named_turn_fits_ordinary_bytes_and_scrubs_before_measuring() {
+    let answer = |record: jig_domain_core_vocabulary::TurnRecord, withheld, limits: w::Limits| {
+        let mut settings = f::settings();
+        settings.private = f::private();
+        let mut exchange = f::read_exchange_with(settings);
+        exchange.env.limits.wire = limits;
+        let read = w::Read::Turn(w::ReadTurn { task: record.task, attempt: record.attempt, turn: record.turn });
+        let (owner, reply, _) = exchange.read(&read);
+        let value = if withheld { reads::EndedValue::WithheldTurn(record) } else { reads::EndedValue::Turn(record) };
+        exchange.release_read(reply, reads::Answer::Ended(Box::new(reads::Ended { value, at: None, by: None })));
+        exchange.read_answer(owner)
+    };
+    let ordinary = f::summary_turn(false, false);
+    let rich = f::summary_turn(true, false);
+    let carry = u32::try_from(ordinary.transcript.len()).unwrap();
+    let expected = answer(ordinary, false, w::CEILINGS);
+    let w::ReadAnswer::Value(ordinary) = &expected else { panic!("ordinary named turn") };
+    let owned = u32::try_from(ordinary.record.len()).unwrap();
+    for limits in
+        [w::Limits { turn_carried_bytes: carry, ..w::CEILINGS }, w::Limits { owned_record: owned, ..w::CEILINGS }]
+    {
+        assert_eq!(answer(rich.clone(), false, limits), expected);
+    }
+    let w::ReadAnswer::Value(display) = answer(rich.clone(), false, w::CEILINGS) else { panic!("rich named turn") };
+    assert!(skein_lib::bytes::find(&display.record, f::SUMMARY_MARKER).is_some());
+
+    let withheld = f::summary_turn(false, true);
+    let carry = u32::try_from(withheld.transcript.len()).unwrap();
+    assert!(u32::try_from(rich.transcript.len()).unwrap() > carry);
+    let expected = answer(withheld, false, w::CEILINGS);
+    let w::ReadAnswer::Value(plain) = &expected else { panic!("withheld reference") };
+    let owned = u32::try_from(plain.record.len()).unwrap();
+    let tight = w::Limits { turn_carried_bytes: carry, owned_record: owned, ..w::CEILINGS };
+    assert_eq!(answer(rich.clone(), true, tight), expected);
+    assert!(skein_lib::bytes::find(&plain.record, f::SUMMARY_MARKER).is_none());
+    assert_eq!(
+        answer(rich.clone(), true, w::Limits { turn_carried_bytes: carry - 1, ..tight }),
+        f::read_none(w::ReadNone::Malformed),
+    );
+    let mut broken = rich;
+    broken.transcript = Box::from(&broken.transcript[..broken.transcript.len() - 1]);
+    assert_eq!(answer(broken, true, w::CEILINGS), f::read_none(w::ReadNone::Malformed));
 }
 
 #[test]
@@ -475,7 +521,7 @@ fn a_description_on_tasks_is_refused() {
 fn an_activity_beside_read_crosses_the_wire() {
     use jig_client_domain::contract as c;
     for (side, expected) in [(c::Side::Earlier, reads::Side::Earlier), (c::Side::Later, reads::Side::Later)] {
-        let query = c::Read::ActivityBeside { task: 7, position: 11, side };
+        let query = c::Read::ActivityBeside { task: 7, position: 11, side, thinking: false };
         let wire = jig_client_protocol_link::translate::reads::read(&query);
         let mut exchange = f::read_exchange();
         let (_, _, read) = exchange.read(&wire);

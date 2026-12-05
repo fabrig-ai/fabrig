@@ -112,7 +112,9 @@ fn project_parts_keep_to_begin_and_brief() {
         ),
     ] {
         let facts = home::Facts {
-            configured: false,
+            chat: Some(false),
+            ways: Some(false),
+            offered: 0,
             repository: home::Repository::None,
             mode: home::Mode::Brief,
             refreshing_from: None,
@@ -122,6 +124,7 @@ fn project_parts_keep_to_begin_and_brief() {
             status,
             decided: away,
             latest: home::LatestEvents::empty(),
+            landed: None,
         };
         assert_eq!(facts.parts_facts(), expected, "{case}");
     }

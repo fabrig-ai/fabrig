@@ -437,7 +437,7 @@ pub(crate) fn document(domain: &mut Ui, env: &Env<crate::Config>, out: &mut Queu
                 read(
                     domain,
                     crate::state::activity::routing::ACTIVITY_READ,
-                    Read::Activity { task: number, before: None },
+                    Read::Activity { task: number, before: None, thinking: false },
                     out,
                 );
             }

@@ -14,7 +14,18 @@ pub struct Recipes {
     pub revision: u64,
     pub parameters: Parameters,
     pub recipes: Box<[Recipe]>,
+    pub origin: Option<WorkOrigin>,
 }
+
+/// Private snapshot of the source task at the start of this work.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkOrigin {
+    pub task: u64,
+    pub party: u64,
+    pub title: Box<[u8]>,
+}
+
+pub const ORIGIN_TITLE_BYTES: u32 = 256;
 
 /// The names of a work's recipe set, kept by its root when it ends.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -153,6 +164,7 @@ pub enum InvalidRecipe {
     ShownBound,
     ShownText,
     Source,
+    Origin,
     Count,
     Duplicate,
     Parameters,
@@ -219,6 +231,7 @@ impl InvalidRecipe {
             Self::ShownBound => b"shown name exceeds its bound",
             Self::ShownText => b"shown name is not UTF-8",
             Self::Source => b"source exceeds its bound",
+            Self::Origin => b"invalid work origin title",
             Self::Count => b"recipe count is outside 1 to 8",
             Self::Duplicate => b"repeated recipe name",
             Self::Parameters => b"invalid parameters",

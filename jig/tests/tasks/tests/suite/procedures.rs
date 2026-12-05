@@ -466,3 +466,13 @@ fn procedure_words_share_the_specification_bound_with_parameters() {
         assert_eq!(world.record(PROCEDURE), &before);
     }
 }
+
+#[test]
+fn a_procedure_names_its_own_work_and_other_roots_in_its_project() {
+    use jig_tasks_kit::work_lineage::{NESTED, NESTED_TITLE, OUTER, OUTER_TITLE, nested};
+    let context = nested();
+    assert_eq!(context.work_root, Some(NESTED));
+    assert_ne!(context.root, NESTED);
+    let roots: Vec<_> = context.work_lineage.iter().map(|root| (root.task, root.title.as_ref())).collect();
+    assert_eq!(roots.as_slice(), &[(NESTED, NESTED_TITLE), (OUTER, OUTER_TITLE)]);
+}

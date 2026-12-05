@@ -192,6 +192,7 @@ fn a_later_row_past_the_bound_cuts_the_page_before_it() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: core::documents::QueryOrder::Number,
     };
     let mut range = fixtures::read(ALICE, reads::Scope::Tasks { query });

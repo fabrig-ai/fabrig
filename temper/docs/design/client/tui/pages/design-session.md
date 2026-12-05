@@ -3,16 +3,20 @@
 **The design session is retired.** For a draft, start a chat in its own
 copy (`copy.md`, 1); it writes documents there and can offer a way to
 start work (`../../../draft/ways-only.md`, 7). The pane below still
-holds Ask temper's document.
+holds Ask temper's document, and on a chat in a copy the copy's changes
+(`copy.md`, 10).
 
 ## 1. The pane
 
 An Ask temper chat's document beside its conversation, in the terminal
 (`../../pages/chat/document.md`, 1): the pane, its marks, a reply's choices
-and the quiet line's pane parts. The design session it was drawn for is
+and the quiet line's pane parts. On a chat in a copy the pane holds the
+copy's changes instead, in these states, by Ctrl-o and below `HALVES`
+as here, its head, its words and its quiet line's parts being
+`copy.md`, 10's. The design session it was drawn for is
 gone from the terminal (`../../../draft/ways-only.md`, 2.5 and 7): `/draft`
 and `/goal` are no command, the launchpad offers neither, and a design
-session on the record, opened from *Where you left off* or `/chats`
+session on the record, opened from the launchpad's Chats or `/chats`
 (`launchpad.md`, 4), reads as any chat (`chat.md`, 1), with no pane and
 no "drafter", as the web reads it.
 
@@ -27,8 +31,8 @@ no "drafter", as the web reads it.
   under the conversation, or above the box at all (`chat.md`, section
   1, *The working row*).
   The pane can show while the chat has a document or writes one
-  (`Chat::draft`, `Chat::writing`); with neither, every mode draws as
-  folded.
+  (`Chat::draft`, `Chat::writing`), and on every chat in a copy
+  (`copy.md`, 10); otherwise every mode draws as folded.
   - *Too narrow for two halves:* below 80 columns,
     `temper_client_tui::HALVES`, half shows as all and the quiet line
     says "pane: all": at 80 each half keeps 38 columns of words, the
@@ -60,7 +64,10 @@ no "drafter", as the web reads it.
   - *its sections:* the body split at each `#` and `##` line outside a
     fence (`document::sections`), each read as Markdown by skein-ui's
     reader as an agent's text is, its headings bold without their `#`s
-    (`../theme.md`, 2, *Its headings*), a blank row between two; at half,
+    (`../theme.md`, 2, *Its headings*), inside a group under
+    `tui-bullets`, so that its Markdown is painted as the conversation's,
+    a list's bullet the faint "•" (`../theme.md`, 2, *Inline Markdown*),
+    a blank row between two sections; at half,
     from the first section marked new, else from the first, those
     before it left out, since a side region shows its first rows; at
     all, every section from the first;
@@ -87,7 +94,8 @@ no "drafter", as the web reads it.
   - *not drawn:* the web's tint, its note "Changed by T4 just now" and
     "Show"; the path's `docs/design/draft/`; and in the conversation a
     write's line (`chat.md`, section 1, *not drawn*).
-- **A reply's choices,** on a chat whose pane can show, as its agent
+- **A reply's choices,** on a chat whose pane can show a document, not
+  a chat in a copy for its changes alone, as its agent
   asks them: one question at a time, as numbered choices, the
   recommendation first with its reason, "Tell me something else" last:
   - *Which:* the chat's last committed agent text, with no words of the

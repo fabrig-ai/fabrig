@@ -88,7 +88,8 @@
 | State | Means |
 |---|---|
 | disabled | it takes no act: a shell reports none on it, and the view refuses one (`README.md`, section 6); an option of a disabled select counts as disabled |
-| expanded | shown open: a tree item, a disclosure, a menu |
+| expanded | shown open: a tree item, a disclosure, a menu, or the content a bound button opens |
+| collapsed | a bound button's content is folded; mutually exclusive with expanded, not a fold act of its own |
 | busy | its content is being made, and may change |
 | current | the one of its set where the person is: the page in a navigation, the step in a sequence |
 | invalid | its value is refused; its description says why |
@@ -205,8 +206,9 @@ platform tells them apart: ARIA's `meter`, the desktops' level indicator
 - **Routed by owner.** The application's root routes each binding, slot
   and drawing to its owner's view through the function back; a number
   it does not know decodes to nothing.
-- **skein-ui's own:** a flow's kind and its style tokens (1.5) are
-  skein-ui's, under one number it keeps, `flow::OWNER`, the largest a
+- **skein-ui's own:** a flow's kind and its style tokens (1.5), and a
+  code block's language tokens (`highlight.md`, 1), are skein-ui's,
+  under one number it keeps, `flow::OWNER`, the largest a
   `u32` holds. An application numbers no owner of its own there. It
   routes that number to `flow::draw`, as it routes any owner's (`scenes.md`, 1),
   and gives `flow::NAMES` beside its own names (`README.md`, section 8); one that does

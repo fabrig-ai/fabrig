@@ -477,7 +477,7 @@ fn an_update_omits_its_project_metadata_before_its_title_arrives() {
     let (mut root, me_watch, inbox_watch) = fixtures::root_at(Address::Inbox { filter: Filter::ALL }, &limits);
     let mut me = root.pages().me(root.client()).expect("me").clone();
     me.projects.get_mut(0).expect("project").name = jig_client::contract::DocumentText::complete(
-        jig_client::contract::Text::new(b"Project 1".as_slice().into(), 64).expect("project name"),
+        jig_client::contract::Text::new(b"Project-1".as_slice().into(), 64).expect("project name"),
     );
     fixtures::root_event(
         &mut root,
@@ -534,7 +534,7 @@ fn updates_do_not_repeat_the_playground_project() {
     let (mut root, _, watch, _, _) = fixtures::root_at_with_playground(
         Address::Inbox { filter: Filter::ALL },
         &fixtures::domain_limits(),
-        b"Project 1",
+        b"Project-1",
         Some((fixtures::PROJECT, true)),
     );
     let mut entries = skein_lib::List::with_capacity(1);
@@ -887,7 +887,7 @@ fn the_filters_row_starts_with_a_new_chat_link() {
     let filters = filters.expect("heading filters");
     assert_eq!(link, filters + 1, "the link is the filters' first child");
     let id = needs[link].id;
-    assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/chats/new".as_slice()));
+    assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).as_deref(), Some(b"/chats/new".as_slice()));
 }
 
 #[test]

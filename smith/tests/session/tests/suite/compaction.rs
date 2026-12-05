@@ -710,7 +710,8 @@ fn a_new_part_just_within_the_line_is_sent() {
     use skein_fake_llm_domain::api::Script;
     use smith_session_world::{Settings, World as Simulated, spec};
     const TURN_TOKENS: u64 = 8;
-    let script = Script { cue: bytes(b"You are a coding agent."), turns: Box::new([read_turn(TURN_TOKENS)]) };
+    let script =
+        Script { pace: None, cue: bytes(b"You are a coding agent."), turns: Box::new([read_turn(TURN_TOKENS)]) };
     let mut world = Simulated::with_scripts(Settings::calm(104), Box::new([script]));
     let opener = world.submit(skein_lib::Time::ZERO, session::Spec { line: READ_LINE, ..spec(b"fix the build") });
     world.run(SIMULATION_ITERATIONS);
@@ -738,7 +739,8 @@ fn the_most_output_just_within_the_line_then_compacts_within_the_window() {
     let read = read_turn(u64::from(OUTPUT));
     let summary =
         smith_session_world::fixture::says(Box::new([Line::Text { text: bytes(b"summary") }]), SUMMARY_TOKENS);
-    let script = Script { cue: bytes(b"You are a coding agent."), turns: Box::new([read.clone(), read, summary]) };
+    let script =
+        Script { pace: None, cue: bytes(b"You are a coding agent."), turns: Box::new([read.clone(), read, summary]) };
     let mut world = Simulated::with_scripts(Settings::calm(104), Box::new([script]));
     let opener = world.submit(
         skein_lib::Time::ZERO,

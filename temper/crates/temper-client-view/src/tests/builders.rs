@@ -540,10 +540,10 @@ fn a_full_document_fits_the_tree_bound() {
     }
 }
 #[test]
-fn an_unlisted_project_keeps_its_missing_message() {
+fn unlisted_builders_does_not_open_settings() {
     let root = f::root_at(Address::Builders { project: 3 }, &f::domain_limits()).0;
+    assert_eq!(root.pages().address(), &Address::AllHome);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        named(view.tree(), Role::Paragraph, "Project 3 is not one of yours.");
         assert!(!main(view.tree()).iter().any(|n| n.styles.as_slice().contains(&look::SETTINGS_SECTION)));
     }
 }

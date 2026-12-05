@@ -35,6 +35,7 @@ pub(super) fn ended_recipient_probe() -> Turn {
                 name: b"reported".as_slice().into(),
                 before: b"Result from task ".as_slice().into(),
                 after: b":\n".as_slice().into(),
+                source: skein_fake_llm_domain::api::TakeSource::Conversation,
             },
             Line::Call {
                 name: b"message".as_slice().into(),

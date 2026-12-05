@@ -34,6 +34,7 @@ fn read(input_tokens: u64) -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([
             Said::Text { text: vec![b'a'; 1024].into_boxed_slice(), replay: None },
             Said::ToolCall {
@@ -84,6 +85,7 @@ fn summary() -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([Said::Text { text: vec![b's'; 64].into_boxed_slice(), replay: None }]),
         stop: Stop::EndTurn,
         usage: Usage { output_tokens: Some(64), ..Usage::NONE },
@@ -110,6 +112,7 @@ fn tool(call: Decoded, name: &[u8]) -> Completion {
     Completion {
         served: smith_domain::llm::ServedSpeed::Unreported,
         reasoning_dropped: Box::new([]),
+        display_replay: Box::default(),
         content: Box::new([Said::ToolCall {
             id: b"c".as_slice().into(),
             name: name.into(),
@@ -199,6 +202,7 @@ fn open_and_close_child(memory: &mut Memory, given: Option<smith_domain::run::ch
         Completion {
             served: smith_domain::llm::ServedSpeed::Unreported,
             reasoning_dropped: Box::new([]),
+            display_replay: Box::default(),
             content: Box::new([Said::Text { text: vec![b'c'; 1024].into_boxed_slice(), replay: None }]),
             stop: Stop::EndTurn,
             usage: Usage { input_tokens: Some(1000), output_tokens: Some(256), ..Usage::NONE },

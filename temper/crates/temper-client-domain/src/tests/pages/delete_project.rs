@@ -78,7 +78,7 @@ fn deletion_opens_only_for_the_settings_owner_and_cancel_sends_nothing() {
     }
 }
 #[test]
-fn deleting_sends_the_helper_ask_once_and_waits_for_removed_before_showing_all_home() {
+fn deleting_sends_the_helper_ask_once_and_leaves_when_me_drops_the_project() {
     let mut f = fixture();
     open(&mut f);
     act(&mut f, Act::Confirm);
@@ -90,8 +90,21 @@ fn deleting_sends_the_helper_ask_once_and_waits_for_removed_before_showing_all_h
     assert_eq!(f.pages.deleting_project().unwrap().sent, Some(key));
     answer(&mut f, key, c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::ProjectRemoved { project: 1 })));
     assert!(f.pages.deleting_project().is_none());
-    assert_eq!(f.out.pop(), Some(Request::Show { address: Address::AllHome }));
-    assert!(f.out.is_empty());
+    assert!(f.out.is_empty(), "the answer closes the sheet but does not choose a page");
+    assert_eq!(f.pages.address(), &Address::Settings { project: 1 });
+    let mut me = fixtures::chats::me();
+    me.projects.get_mut(0).unwrap().project = 2;
+    update(&mut f, me);
+    event(&mut f, Event::Told { told: Told::Changed { handle: pages::me_handle() } });
+    let home = Address::Home { project: 2 };
+    assert_eq!(f.pages.address(), &home);
+    let mut navigations = List::uncapped();
+    for request in &f.out {
+        if let Request::Show { .. } | Request::Replace { .. } = request {
+            navigations.push(request).unwrap();
+        }
+    }
+    assert_eq!(navigations.as_slice(), [&Request::Replace { address: home }]);
 }
 #[test]
 fn a_refused_deletion_keeps_the_sheet_and_retries_under_a_new_key() {
@@ -129,7 +142,7 @@ fn live_tasks_refusal_retries_a_new_request_and_joins_only_the_pending_send() {
     assert_eq!(f.pages.deleting_project().unwrap().sent, Some(second), "old answers cannot finish the new try");
     answer(&mut f, second, c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::ProjectRemoved { project: 1 })));
     assert!(f.pages.deleting_project().is_none());
-    assert_eq!(f.out.pop(), Some(Request::Show { address: Address::AllHome }));
+    assert!(f.out.is_empty(), "the project still stands in me");
 }
 
 #[test]

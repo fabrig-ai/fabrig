@@ -16,6 +16,7 @@ fn config(seed: u64) -> engine::Config {
 
 fn script() -> Script {
     Script {
+        pace: None,
         cue: b"@new".as_slice().into(),
         turns: Box::new([
             call(b"read", br#"{"path":"README.md"}"#),

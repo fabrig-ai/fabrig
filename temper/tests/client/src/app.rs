@@ -304,6 +304,7 @@ impl App for Temper {
                 act,
                 domain::pages::Act::Project { .. }
                     | domain::pages::Act::Filter { .. }
+                    | domain::pages::Act::ToggleWorkRow { .. }
                     | domain::pages::Act::Go { .. }
                     | domain::pages::Act::Older
                     | domain::pages::Act::Newer
@@ -314,6 +315,7 @@ impl App for Temper {
                 | domain::Event::Copied { .. }
                 | domain::Event::Launchpad
                 | domain::Event::Projects { .. }
+                | domain::Event::Brief { .. }
                 | domain::Event::Lends { .. }
                 | domain::Event::AskApproval { .. }
                 | domain::Event::Granted { .. }
@@ -521,6 +523,7 @@ impl App for Temper {
             | domain::Event::SignInKept { .. }
             | domain::Event::Launchpad
             | domain::Event::Projects { .. }
+            | domain::Event::Brief { .. }
             | domain::Event::Lends { .. }
             | domain::Event::AskApproval { .. }
             | domain::Event::Granted { .. }

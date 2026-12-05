@@ -84,6 +84,7 @@ pub fn holder(parameters: Box<[tasks::Parameter]>) -> tasks::RunContext {
         recipes: Some(Box::new(recipes(parameters))),
         work_root: Some(HOLDER),
         work_charters: None,
+        work_lineage: Box::new([]),
         contract: tasks::Contract::Report { words: RESULT_BYTES },
         handed_down: None,
         numbers: tasks::Numbers { budget: BUDGET, spent: 0, spent_below: 0, reserved: 0 },
@@ -94,6 +95,7 @@ pub fn holder(parameters: Box<[tasks::Parameter]>) -> tasks::RunContext {
 
 fn recipes(parameters: Box<[tasks::Parameter]>) -> tasks::Recipes {
     tasks::Recipes {
+        origin: None,
         name: GOAL.into(),
         shown: b"Goal".as_slice().into(),
         source: b"stock".as_slice().into(),

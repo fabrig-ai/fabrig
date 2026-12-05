@@ -63,6 +63,7 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
     if landed {
         recent
             .push(w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -79,6 +80,7 @@ fn panel(queues: &[w::ChangesQueue], more: u32, landed: bool, landing: &[u8]) ->
         catching_up: None,
         landed_default: recent.clone(),
         landed_default_more: 0,
+        landed_signoffs: None,
         project: f::PROJECT,
         landing: landing.into(),
         queues: rows,
@@ -339,7 +341,10 @@ fn rows_link_to_tasks_show_arriving_origins_and_put_more_last_without_a_link() {
             first = Some(node.id);
         }
     }
-    assert_eq!(crate::href(&mut view, first.unwrap()).as_deref(), Some(b"/tasks/9".as_slice()));
+    assert_eq!(
+        crate::href(&mut view, first.unwrap(), root.pages().me(root.client())).as_deref(),
+        Some(b"/tasks/9".as_slice())
+    );
     let more = named(view.tree(), Role::Item, b"and 5 more");
     assert!(more.link.is_none());
     assert_eq!(more.size, 2, "the item contains its text leaf alone");
@@ -413,7 +418,10 @@ fn work_is_current_for_changes_in_the_rail_and_tabbar() {
             }
         }
     }
-    assert_eq!(crate::href(&mut view, changes.unwrap()).as_deref(), Some(b"/projects/1/work".as_slice()));
+    assert_eq!(
+        crate::href(&mut view, changes.unwrap(), root.pages().me(root.client())).as_deref(),
+        Some(b"/Shop/work".as_slice())
+    );
 }
 
 #[test]
@@ -424,6 +432,9 @@ fn a_changes_task_bar_opens_with_its_projects_changes_breadcrumb() {
     task.chip.details.details.procedure =
         Some(c::Part { connector: f::FORGE, kind: c::PartKind::Procedure, key: c::PartKey::Number(FIRST) });
     let (mut root, token) = f::task::supplied_root_watching(task.clone(), false);
+    let mut me = root.pages().me(root.client()).unwrap().clone();
+    me.projects.get_mut(1).unwrap().project = task.project;
+    f::deliver_me(&mut root, Token::new(0), me);
     task.chip.executor = c::ChipExecutor::Procedure { connector: f::FORGE, kind: 1 };
     up(&mut root, Up::Watched { watch: token, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
     let mut view = view(&root, true);
@@ -437,7 +448,10 @@ fn a_changes_task_bar_opens_with_its_projects_changes_breadcrumb() {
     assert_eq!(first.role, Role::Link);
     assert_eq!(first.name.as_deref(), Some(b"Changes".as_slice()));
     let id = first.id;
-    assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/projects/7/changes".as_slice()));
+    assert_eq!(
+        crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+        Some(b"/Second/changes".as_slice())
+    );
 }
 
 #[test]

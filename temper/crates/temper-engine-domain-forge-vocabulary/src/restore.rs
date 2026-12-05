@@ -21,6 +21,7 @@ pub enum RestoreSet {
     LandingMembers,
     LandingMemberships,
     LandingsKept,
+    RecentLandings,
     LoggedTiers,
     LandingGates,
     LandingAsks,

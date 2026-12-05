@@ -114,8 +114,10 @@ skein-io                        files: the ring, or the simulator's disk
   deadlines and most outputs per entry point. It depends on skein-lib,
   skein-kv, io's file vocabulary, skein-codec, its generated codecs and
   its records' translation, and the core's vocabulary (its keys, records, ranges and reads). It
-  depends on no application's crate, and links no smith crate: turns are
-  bytes to it.
+  depends on no application's crate. It carries turns as bytes; its
+  bounded frame path names Smith's transcript layout and uses Smith's
+  transcript-copy operation to fit ordinary bytes first (`transcripts.md`, 3).
+  The store does not interpret provider fields or route on a turn's contents.
 - **On disk,** in the deployment's directory (`../configuration-engine.md`,
   section 1), which nothing else writes. The two maps live in numbered
   generations; `active` names the one a start opens, and an upgrade

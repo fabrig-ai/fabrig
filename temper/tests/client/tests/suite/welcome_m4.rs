@@ -128,7 +128,7 @@ fn unavailable_playground_read_does_not_retire_a_project() {
     let view = page(&mut front, &mut root, fixtures::chats_page());
     let tree = Temper::tree(&view);
     assert!(
-        tree.nodes().iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Project 1")),
+        tree.nodes().iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"project-1")),
         "an absent playground answer leaves the seeded project available: {:?}",
         words(tree)
     );
@@ -140,7 +140,7 @@ fn running_playground_project_is_named_by_its_record() {
     let view = page(&mut front, &mut root, fixtures::chats_page());
     let tree = Temper::tree(&view);
     assert!(
-        tree.nodes().iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Project 1")),
+        tree.nodes().iter().any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"project-1")),
         "project chooser uses the stored project name: {:?}",
         words(tree)
     );

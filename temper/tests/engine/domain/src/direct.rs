@@ -21,6 +21,11 @@ enum TransactionTrace {
     Omit,
 }
 
+enum WindowText {
+    Fixture,
+    Service,
+}
+
 pub struct Driver {
     pub ends: crate::ends::Ends,
     pub(crate) store_checks: check::Run,
@@ -59,6 +64,7 @@ pub struct Driver {
     pub note_loads: Vec<(Token, jig_domain_notes::Range)>,
     /// Each held port window issued to the store, by port token and task number.
     pub windows: Vec<(Token, u64)>,
+    window_text: WindowText,
     /// How many inputs `try_step` handed back at the backlog watermark; the
     /// world offers each again later.
     pub returned: u32,
@@ -74,6 +80,11 @@ pub struct Driver {
 }
 
 impl Driver {
+    /// Keep service renderings rather than treating fixture turn bodies as text.
+    pub fn use_service_window_text(&mut self) {
+        self.window_text = WindowText::Service;
+    }
+
     /// Replace the cold-start configuration together with the root it describes.
     pub fn reopen(&mut self, configuration: engine::Config) {
         self.store.crash(0);
@@ -215,6 +226,7 @@ impl Driver {
             point_loads: Vec::new(),
             note_loads: Vec::new(),
             windows: Vec::new(),
+            window_text: WindowText::Fixture,
             returned: 0,
             immediate: Vec::new(),
             period_sent: false,
@@ -311,7 +323,11 @@ impl Driver {
                         engine_store::Range::Window { task, from } => {
                             self.windows.push((load, task));
                             self.events.extend(self.store.window(load, task, from).into_iter().map(|answer| {
-                                engine::Event::Store(engine::StoreInput::Engine(transcript_text(answer)))
+                                let answer = match self.window_text {
+                                    WindowText::Fixture => transcript_text(answer),
+                                    WindowText::Service => answer,
+                                };
+                                engine::Event::Store(engine::StoreInput::Engine(answer))
                             }));
                             continue;
                         }
@@ -624,6 +640,11 @@ impl Driver {
     }
 
     pub fn settle(&mut self) {
+        self.settle_with_parts(0);
+    }
+
+    /// A quiescent root may still own the story's durable, not yet retired run parts.
+    pub fn settle_with_parts(&mut self, part_bytes: u64) {
         for _ in 0..200 {
             self.advance(true);
             let mut deadline = self.root.next_deadline(&self.env);
@@ -639,7 +660,7 @@ impl Driver {
             {
                 // A stopped root is never quiescent: Domain::quiescent requires ready(),
                 // false once the journal stops. Bytes it drops uncounted never reach this check.
-                assert_eq!(self.root.held_bytes(), 0, "a quiescent root holds no transcript or turn bytes");
+                assert_eq!(self.root.held_bytes(), part_bytes, "a quiescent root holds only the named durable parts");
                 self.check_quiet();
                 return;
             }

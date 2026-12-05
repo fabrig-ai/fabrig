@@ -1,5 +1,5 @@
 //! The Tasks document viewport, sampled on either side of keyed DOM replay.
-use super::{Band, Motion, surviving_turn_delta};
+use super::{Anchor, Band, Motion, surviving_turn_delta};
 use crate::host::Viewport;
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, Window};
@@ -7,7 +7,8 @@ use web_sys::{Document, Element, Window};
 const TRANSCRIPT: &str = "main.temper-tasks-detail .temper-tasks-transcript";
 const HEAD: &str = ".temper-tasks-transcript-head";
 const TAIL: &str = ".temper-tasks-transcript-tail";
-const TURN: &str = ".temper-tasks-turn";
+// Raw turns and compact text and run slots are all keyed scroll anchors.
+const ENTRY: &str = ".temper-tasks-turn, .temper-turn";
 
 pub(crate) struct Patched {
     pub viewport: Viewport,
@@ -18,7 +19,7 @@ pub(crate) struct Patched {
 pub(crate) enum Correction {
     None,
     Tail,
-    Earlier(Box<[(Element, f64)]>),
+    Earlier(Box<[(Element, Anchor)]>),
 }
 
 impl Correction {
@@ -31,19 +32,19 @@ impl Correction {
                 let Some(transcript) = scroll_region(&document) else { return Self::None };
                 let visible =
                     query(&transcript, TAIL).is_some_and(|tail| band(&document, &transcript).sees(span(&tail)));
-                if visible && query(&transcript, TURN).is_some() { Self::Tail } else { Self::None }
+                if visible && query(&transcript, ENTRY).is_some() { Self::Tail } else { Self::None }
             }
             Motion::HoldTurn => {
                 let document = web_sys::window().expect("window").document().expect("document");
                 let Some(transcript) = scroll_region(&document) else { return Self::None };
                 let band = band(&document, &transcript);
-                let turns = transcript.query_selector_all(TURN).expect("Tasks turn selector");
+                let turns = transcript.query_selector_all(ENTRY).expect("Tasks transcript entry selector");
                 // The transcript window bounds these candidates. A keyed node that survives
                 // replay is still the same element, even if its neighbors were dropped.
                 let anchors = (0..turns.length()).filter_map(|at| {
                     let turn: Element = turns.item(at)?.dyn_into().ok()?;
-                    let before = span(&turn);
-                    band.sees(before).then_some((turn, before.top))
+                    let anchor = band.turn_anchor(span(&turn))?;
+                    Some((turn, anchor))
                 });
                 Self::Earlier(anchors.collect())
             }
@@ -56,14 +57,14 @@ impl Correction {
             Self::Tail => {
                 let Some(transcript) = scroll_region(document) else { return };
                 let Some(tail) = query(&transcript, TAIL) else { return };
-                if query(&transcript, TURN).is_none() {
+                if query(&transcript, ENTRY).is_none() {
                     return;
                 }
                 band(document, &transcript).show_tail(span(&tail))
             }
             Self::Earlier(turns) => {
                 let Some(delta) = surviving_turn_delta(
-                    turns.iter().map(|(turn, top)| (*top, turn.is_connected().then(|| span(turn).top))),
+                    turns.iter().map(|(turn, anchor)| (*anchor, turn.is_connected().then(|| span(turn)))),
                 ) else {
                     return;
                 };

@@ -568,9 +568,14 @@ fn status_reads_the_kept_count_without_building_landing_history() {
     add_change(&mut d, SECOND, b"main");
     landing_log::landed(&mut d, env().wall, HEAD, SECOND, Box::new([]), &mut Queue::uncapped());
     assert_eq!(d.landing_log(REPO).unwrap().landings.len(), 1);
-    // The history builder can't size its working table with these presentation limits.
-    let limits = Limits { landings_pending: u32::MAX, ..LIMITS };
     let scope = ApplicationScope::Project(PROJECT);
+    let Some(Document::Changes(changes)) = d.document(changes_subject(PROJECT), scope, PARTY, env().wall, &LIMITS)
+    else {
+        panic!("the fixture has a changes document at its admitted limits");
+    };
+    assert_eq!(changes.landed.len(), 1);
+    // Keep the admitted queue and history, but give the changes builder no room for the queue.
+    let limits = Limits { changes: 0, ..LIMITS };
     assert!(d.document(changes_subject(PROJECT), scope, PARTY, env().wall, &limits).is_none());
     let Some(Document::Status(status)) = d.document(status_subject(PROJECT), scope, PARTY, env().wall, &limits) else {
         panic!("status has no dependency on the changes document");
@@ -1732,6 +1737,7 @@ fn signed_landing(task: u64, at: Wall, people: &[u64]) -> LoggedLanding {
         branch: b"main".as_slice().into(),
         at,
         changes: Box::new([LoggedChange {
+            work: None,
             fixes: Box::new([]),
             goal: None,
             milestone: None,
@@ -1767,6 +1773,7 @@ fn its_words_say_who_signed_each_landing() {
             &mut d,
             &env(),
             Stored::LandingLog(LandingLog {
+                recent_main: None,
                 repository: REPO,
                 landings: Box::new([signed_landing(812, after(1), people)]),
             }),
@@ -1796,7 +1803,11 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
     }
     let mut restore_env = env();
     restore_env.limits.landings_kept = 24;
-    restore(&mut d, &restore_env, Stored::LandingLog(LandingLog { repository: REPO, landings: landings.into_boxed() }));
+    restore(
+        &mut d,
+        &restore_env,
+        Stored::LandingLog(LandingLog { recent_main: None, repository: REPO, landings: landings.into_boxed() }),
+    );
     let mut other = configured_domain(&[]).repositories.get(&REPO).unwrap().clone();
     other.project = PROJECT + 1;
     let other_repository = Repository { forge: REPO.forge, repository: REPO.repository + 1 };
@@ -1804,7 +1815,11 @@ fn its_signers_are_distinct_in_the_order_the_visible_titles_name_them() {
     d.landing_logs
         .insert(
             other_repository,
-            LandingLog { repository: other_repository, landings: Box::new([signed_landing(100, after(100), &[10])]) },
+            LandingLog {
+                recent_main: None,
+                repository: other_repository,
+                landings: Box::new([signed_landing(100, after(100), &[10])]),
+            },
         )
         .unwrap();
     let (_, signers) = run_words_and_signers(&mut d);
@@ -1833,6 +1848,7 @@ fn its_words_say_what_landed_since_the_brief() {
                 branch: if n == 22 { b"temper/goal/5".as_slice() } else { b"main".as_slice() }.into(),
                 at: after(u64::from(n)),
                 changes: Box::new([LoggedChange {
+                    work: None,
                     fixes: Box::new([]),
                     goal: if n == 23 { Some(812) } else { None },
                     milestone: None,
@@ -1850,7 +1866,7 @@ fn its_words_say_what_landed_since_the_brief() {
     let landings = landings.into_boxed();
     let mut restore_env = env();
     restore_env.limits.landings_kept = 24;
-    restore(&mut d, &restore_env, Stored::LandingLog(LandingLog { repository: REPO, landings }));
+    restore(&mut d, &restore_env, Stored::LandingLog(LandingLog { recent_main: None, repository: REPO, landings }));
     assert_eq!(d.restore_fit_failure(), None);
     tier_run(&mut d, TIER, 1, &[FIRST]);
     let mut failing = List::with_capacity(7);

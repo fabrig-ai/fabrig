@@ -457,7 +457,7 @@ record RefusalAuthority { lacking: Lacking proposable: option bool }
 record RefusalLimit { which: Limit }
 record RefusalMoved { now: Revision what: Moved }
 record RefusalEnded { how: Ending }
-enum NameRule { empty, long, control, space, digits }
+enum NameRule { empty, long, control, space, digits, character, reserved }
 record MalformedName { rule: NameRule }
 enum LlmWhy { unconfigured, effort, charter, authority, procedure, repeated, speed }
 record RefusalLlm { model: text 4096 why: LlmWhy }
@@ -500,7 +500,7 @@ enum PhaseClass { working, waiting, held, closing, ended }
 enum ExecutorKind { agent, procedure, person, job }
 enum QueryOrder { number, changed, activity, priority, ended }
 record PartAsk { owner: Family kind: u32 version: u32 }
-record TaskQuery { project: option u32 requester: option Requester root: option u64 parent: option u64 label: option u32 phase: option PhaseClass executor: option ExecutorKind tracked: option bool order: QueryOrder parts: list 4 PartAsk }
+record TaskQuery { project: option u32 requester: option Requester root: option u64 parent: option u64 label: option u32 phase: option PhaseClass executor: option ExecutorKind tracked: option bool order: QueryOrder parts: list 4 PartAsk work_roots: bool = false }
 record ReadTasks { query: TaskQuery live: option Cursor ended: option Cursor }
 record TurnTooLarge { bytes: u64 }
 record ReadTooLinked { joins: u32 }

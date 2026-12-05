@@ -429,7 +429,10 @@ fn a_kind_chosen_shows_the_inbox_at_its_address() {
         &mut out,
     );
     assert_eq!(out.pop(), Some(Request::Show { address: crate::Address::Inbox { filter }, replace: false }));
-    assert_eq!(&*crate::address::print(&crate::Address::Inbox { filter }), b"/needs?kind=question");
+    assert_eq!(
+        &*crate::address::print(&crate::Address::Inbox { filter }, None).expect("fixed page path"),
+        b"/needs?kind=question"
+    );
     assert!(out.is_empty());
 }
 #[test]

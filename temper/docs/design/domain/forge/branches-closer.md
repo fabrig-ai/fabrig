@@ -86,13 +86,15 @@ comes and lands its branch, and the report carries what the run said
     opens `report: `, by `changed` then number, and its `Left:` line,
     each as the client takes them (`../agent/agents.md`, 3): the last
     line whose start, past spaces, is `Left: `, its words past that,
-    trimmed. No such note, or none with a `Left:` line, passes, so a
-    charter that asks for no report meets no check. The same read takes
+    trimmed. For the check and report, no such note, no line, and a
+    value of `none` or `nothing` (ignoring case and one final period)
+    all mean no work left. The same read takes
     the note's `Asked:` block (`../agent/agents.md`, 3, *What its request
     asked for in its result*), for the report alone: it holds nothing. A read that fails
     is made again after a wait, as an unknown containment is (below).
-  - *Held:* a `Left:` line no release has passed holds the closer,
-    before it makes any step, its words `the goal's report leaves work
+  - *Held:* a `Left:` line that names work holds the closer unless a
+    release has passed it. The hold comes before any step, its words
+    `the goal's report leaves work
     undone: WORDS`, WORDS the line's words, cut from their end where
     they pass what a hold's words hold and marked `…`. It escalates to
     the goal as any of its holds does (above). The goal cuts what the

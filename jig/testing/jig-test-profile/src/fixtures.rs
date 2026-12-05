@@ -43,6 +43,7 @@ pub fn own_tasks() -> jig_domain_core::documents::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: jig_domain_core::documents::QueryOrder::Number,
     }
 }
@@ -375,8 +376,8 @@ pub fn project_policy_rows(config: &core::Config) -> Vec<root::Record> {
 #[must_use]
 pub fn project_names() -> skein_lib::Map<u32, Box<str>> {
     let mut names = skein_lib::Map::with_capacity(2);
-    names.insert(1, Box::from("Project 1")).expect("first project name");
-    names.insert(2, Box::from("Project 2")).expect("second project name");
+    names.insert(1, Box::from("project-1")).expect("first project name");
+    names.insert(2, Box::from("project-2")).expect("second project name");
     names
 }
 

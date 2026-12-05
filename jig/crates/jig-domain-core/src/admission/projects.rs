@@ -11,6 +11,7 @@ use skein_lib::{List, Map, Queue};
 pub struct Projects {
     numbers: List<u32>,
     names: Map<u32, Box<str>>,
+    reserved: &'static [&'static str],
     permission_roles: Map<u32, Box<[people::PermissionRole]>>,
     template_overrides: Map<u32, Box<[people::TemplateOverride]>>,
     visibility: Visibility,
@@ -18,11 +19,12 @@ pub struct Projects {
 }
 
 impl Projects {
-    pub(crate) fn new(limits: &Limits) -> Self {
+    pub(crate) fn new(limits: &Limits, reserved: &'static [&'static str]) -> Self {
         let projects = limits.authority.projects;
         Self {
             numbers: List::with_capacity(projects),
             names: Map::with_capacity(projects),
+            reserved,
             permission_roles: Map::with_capacity(projects),
             template_overrides: Map::with_capacity(projects),
             visibility: Visibility::new(projects),
@@ -89,10 +91,17 @@ impl Projects {
     }
 
     fn rename(&mut self, project: u32, name: Box<str>) -> Result<(), people::Refusal> {
-        name_shape(&name)?;
+        self.name_shape(&name)?;
         self.check_name(Some(project), &name)?;
         self.names.insert(project, name).expect("existing project's name");
         Ok(())
+    }
+
+    fn name_shape(&self, name: &str) -> Result<(), people::Refusal> {
+        match people::name_rule(name, self.reserved) {
+            Some(rule) => Err(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) }),
+            None => Ok(()),
+        }
     }
 
     pub(crate) fn permissions(&self, project: u32) -> Option<&[people::PermissionRole]> {
@@ -254,7 +263,7 @@ impl Core {
         if held != Some(people::Role::Owner) {
             return Err(people::Refusal::Role { held });
         }
-        name_shape(&name)?;
+        self.projects.name_shape(&name)?;
         let configured = self.settings.current().policy(number).ok_or(people::Refusal::Unknown)?;
         let occupied = self.projects.occupied();
         // People also holds the deployment's roster, which is not a project.
@@ -279,12 +288,5 @@ impl Core {
         assert!(facts.pop() == Some(authority::PolicyFact::Added { project }), "checked configured policy admission");
         self.projects.add(project, name.clone(), permissions, templates);
         Ok(Made { project, name, policy: value })
-    }
-}
-
-fn name_shape(name: &str) -> Result<(), people::Refusal> {
-    match people::name_rule(name) {
-        Some(rule) => Err(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) }),
-        None => Ok(()),
     }
 }

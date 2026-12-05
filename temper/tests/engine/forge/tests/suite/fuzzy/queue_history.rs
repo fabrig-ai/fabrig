@@ -80,7 +80,7 @@ fn advance(world: &mut World, draws: &mut Draws, task: u64, entry: u64) -> bool 
             return true;
         }
         let child = 100_000 + entry;
-        world.event(top::Event::Delegated { task, child, kind: kind.clone(), close_at: None });
+        world.event(top::Event::Delegated { task, child, kind: kind.clone(), close_at: None, recipe: None });
         work(world, branch.as_bytes());
         world.status(branch.as_bytes(), raw::Check::Passed);
         world.event(top::Event::DelegateResult {

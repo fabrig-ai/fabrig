@@ -199,6 +199,7 @@ fn summary_queries(seed: u64) {
             phase: Some(core::documents::PhaseClass::Ended),
             executor: None,
             tracked: None,
+            work_roots: false,
             order: core::documents::QueryOrder::Ended,
         };
         let mut after = None;

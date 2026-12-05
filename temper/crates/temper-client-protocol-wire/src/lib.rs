@@ -7,6 +7,29 @@ extern crate alloc;
 /// The printed link's page (temper/docs/design/client/sign-in.md, section 1).
 pub const LINK_PAGE: &[u8] = b"/sign-in";
 
+/// First segments reserved for temper's own addresses (temper/docs/design/client/web/addresses.md, 1).
+pub const RESERVED_NAMES: &[&str] = &[
+    "needs",
+    "home",
+    "chats",
+    "tasks",
+    "accounts",
+    "forges",
+    "deployment",
+    "welcome",
+    "terminal",
+    "told",
+    "remembered",
+    "oauth",
+    "public",
+    "jig",
+    "bundle",
+    "robots.txt",
+    "sw.js",
+    "manifest.webmanifest",
+    "sign-in",
+];
+
 /// The current family schema text (skein/docs/design/data/codec/golden.md, section 1).
 #[expect(clippy::disallowed_macros, reason = "the owner embeds its current schema text once")]
 pub const CLIENT_SCHEMA: &str = include_str!("../schema/client-wire-v1.schema");
@@ -87,6 +110,8 @@ pub const MILESTONE_PART: u32 = 3;
 pub const CHANGE_PART: u32 = 4;
 /// An inbox need's task provenance (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART: u32 = 5;
+/// Live way root row part (temper/docs/design/client/forge/parts.md, 2).
+pub const WORK_PART: u32 = 6;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
@@ -97,6 +122,8 @@ pub const MILESTONE_PART_BYTES: u32 = 32768;
 pub const CHANGE_PART_BYTES: u32 = 1024;
 /// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART_BYTES: u32 = 1024;
+/// Maximum bytes in a live way root row part.
+pub const WORK_PART_BYTES: u32 = 2048;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -847,13 +874,36 @@ pub fn decode_goal_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::GoalPar
     let mut reader = Reader::new(bytes);
     let defaults: &[u8] = match v1::GoalPart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => return Some(part),
-        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0, 0, 0],
-        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0, 0],
-        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0],
+        Err(problem) if problem == v1::paths::GOAL_PART_OWN_BRANCH.problem(skein_codec::Reason::Short) => &[0; 8],
+        Err(problem) if problem == v1::paths::GOAL_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 7],
+        Err(problem) if problem == v1::paths::GOAL_CLOSING_TAG.problem(skein_codec::Reason::Short) => &[0; 6],
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::GOAL_PART_REDS_OWED.problem(skein_codec::Reason::Short) =>
+        {
+            &[0; 5]
+        }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::GOAL_PART_LIVE_TASKS.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
         Ok(_) | Err(_) => return None,
     };
     let bytes = with_part_defaults(bytes, defaults)?;
     v1::GoalPart::decode(limits, &mut Reader::new(&bytes)).ok()
+}
+
+impl v1::GoalPart {
+    /// A part without an independent count can still report reds as its attention.
+    #[must_use]
+    pub const fn reds_owed(&self) -> u32 {
+        if self.reds_owed == 0
+            && let Some(v1::Attention::Reds(reds)) = &self.attention
+        {
+            return reds.owed;
+        }
+        self.reds_owed
+    }
 }
 
 /// Decode a complete milestone row part (temper/docs/design/client/forge/parts.md, 3).
@@ -862,12 +912,41 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
     let mut reader = Reader::new(bytes);
     let defaults: &[u8] = match v1::MilestonePart::decode(limits, &mut reader) {
         Ok(part) if reader.is_empty() => return Some(part),
-        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0, 0],
-        Err(problem) if problem == v1::paths::MILESTONE_PART_LIVE_GOALS.problem(skein_codec::Reason::Short) => &[0],
+        Err(problem) if problem == v1::paths::MILESTONE_PART_ATTENTION.problem(skein_codec::Reason::Short) => &[0; 3],
+        Err(problem) if problem == v1::paths::MILESTONE_PART_LIVE_GOALS.problem(skein_codec::Reason::Short) => &[0; 2],
+        Err(problem)
+            if reader.is_empty()
+                && problem == v1::paths::MILESTONE_PART_WAITING_GOALS.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
         Ok(_) | Err(_) => return None,
     };
     let bytes = with_part_defaults(bytes, defaults)?;
     v1::MilestonePart::decode(limits, &mut Reader::new(&bytes)).ok()
+}
+
+/// Decode a complete change row part (temper/docs/design/client/forge/parts.md, 3).
+#[must_use]
+pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangePart> {
+    let mut reader = Reader::new(bytes);
+    let defaults: &[u8] = match v1::ChangePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => return Some(part),
+        Err(problem)
+            if reader.is_empty()
+                && problem == v1::paths::CHANGE_PART_GOAL_BRANCH_LANDING.problem(skein_codec::Reason::Short) =>
+        {
+            &[0; 2]
+        }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::CHANGE_PART_RECIPE.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
+        Ok(_) | Err(_) => return None,
+    };
+    let bytes = with_part_defaults(bytes, defaults)?;
+    v1::ChangePart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

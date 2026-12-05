@@ -332,6 +332,7 @@ mod tests {
             number: u64::from(read),
             commit: read.then_some(HOME_COMMIT),
             method: file.is_some(),
+            delivery_hook: false,
             files,
             observed: 2,
             // A later refusal kept these bytes and this commit in force.
@@ -352,6 +353,7 @@ mod tests {
         if let Some(combine) = share {
             change.way_policy = Some(Box::new(ChangeWay {
                 producer: None,
+                producer_recipe: None,
                 landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::default() },
                 gates: Box::default(),
                 rules: Box::default(),

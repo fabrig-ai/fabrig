@@ -154,6 +154,7 @@ fn a_first_change_behind_its_base_takes_it_or_goes_to_its_merge_job() {
                 child: 52,
                 kind: change::Delegate::Merge { base, from: Some(head) },
                 close_at: None,
+                recipe: None,
             });
             assert_eq!(
                 change_step_merge_job(&mut world, 3, change::Status::Passed, Box::new([])),
@@ -1298,6 +1299,7 @@ fn failed_ci_repair_world() -> World {
         child: 52,
         kind: change::Delegate::Repair(change::Repair::Ci),
         close_at: None,
+        recipe: None,
     });
     world.event(top::Event::DelegateResult {
         ended_at: None,
@@ -1341,6 +1343,7 @@ fn a_released_failed_ci_repair_replaces_its_persisted_result_across_restart() {
         child: 53,
         kind: change::Delegate::Repair(change::Repair::Ci),
         close_at: None,
+        recipe: None,
     });
     world.run_for(1);
     world.restart();
@@ -3743,7 +3746,7 @@ pub(super) fn prepared_head_story(seed: u64) {
             assert_eq!(row.pull, None);
         }
         let job = 150 + round;
-        world.event(top::Event::Delegated { task: CHANGE, child: job, kind, close_at: None });
+        world.event(top::Event::Delegated { task: CHANGE, child: job, kind, close_at: None, recipe: None });
         if seed.rotate_left(1) & (1 << round) != 0 {
             world.restart();
         }

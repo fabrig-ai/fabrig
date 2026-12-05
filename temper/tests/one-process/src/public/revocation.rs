@@ -90,7 +90,7 @@ impl Walk {
             0 => self.controls.push(requests::ask(
                 visitor,
                 &c::Ask::MakeProject {
-                    name: c::Text::new(b"Second public".as_slice().into(), 64)
+                    name: c::Text::new(b"Second-public".as_slice().into(), 64)
                         .map_err(|why| format!("name: {why:?}"))?,
                     policy: 1,
                 },
@@ -173,7 +173,7 @@ impl Walk {
                     visitor,
                     &c::Ask::Rename {
                         project: 1,
-                        name: c::Text::new(b"Public project revised".as_slice().into(), 64)
+                        name: c::Text::new(b"Public-project-revised".as_slice().into(), 64)
                             .map_err(|why| format!("name: {why:?}"))?,
                     },
                     115,
@@ -199,7 +199,7 @@ impl Walk {
                         visitor,
                         &c::Ask::Rename {
                             project: 2,
-                            name: c::Text::new(b"Second public revised".as_slice().into(), 64)
+                            name: c::Text::new(b"Second-public-revised".as_slice().into(), 64)
                                 .map_err(|why| format!("name: {why:?}"))?,
                         },
                         116,

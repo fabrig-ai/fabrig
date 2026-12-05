@@ -35,6 +35,8 @@ pub enum Measure {
     Arguments { at: Time, owner: Token, index: u32, bytes: Box<[u8]> },
     /// A program reports a failed attempt and begins its next attempt.
     Retried { at: Time, owner: Token, status: Option<u16>, retry_ms: Option<u64> },
+    /// The worker stopped asking for summaries on one Responses tuple; carries no tuple or provider text.
+    SummaryUnsupported { at: Time },
     /// The connection's observed transport measures, including absent observations.
     Terminal { owner: Token, measures: skein_llm_connection::Measures },
 }

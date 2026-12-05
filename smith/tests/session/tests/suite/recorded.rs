@@ -941,6 +941,7 @@ fn dropped_reasoning_has_one_fact_per_item_and_never_enters_history() {
         completion: llm::Completion {
             served: smith_domain::llm::ServedSpeed::Unreported,
             reasoning_dropped: sizes.clone(),
+            display_replay: Box::default(),
             content: said(b"answer"),
             stop: llm::Stop::EndTurn,
             usage: llm::Usage::ZERO,

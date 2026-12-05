@@ -25,7 +25,7 @@ type Rows = BTreeMap<Key, Record>;
 fn config() -> engine::Config {
     let mut config = walking::config(SEED);
     let first = &config.core.seed_projects[0];
-    let second = core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    let second = core::SeedProject { number: 2, name: "project-2".into(), policy: first.policy.clone() };
     let mut projects = config.core.seed_projects.into_vec();
     projects.push(second);
     config.core.seed_projects = projects.into_boxed_slice();
@@ -131,6 +131,7 @@ fn tier(repository: Repository) -> forge::Stored {
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn ended_change(repository: Repository) -> forge::Stored {
     forge::Stored::Change(Box::new(forge::ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         opened_source: None,
@@ -139,6 +140,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         source_head: None,
         prepared_base: None,
         goal_base_released: false,
+        goal_branch_landing: None,
         kept: None,
         copy_update: None,
         regate: None,
@@ -187,6 +189,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         goal: None,
         ending: Some(forge::Ending::NoChange),
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         priority: 0,

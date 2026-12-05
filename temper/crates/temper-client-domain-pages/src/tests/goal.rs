@@ -271,6 +271,7 @@ fn a_tracked_task_reads_its_report_and_line_and_opens_its_inbox() {
                 requester: Some(task.requester),
                 label: Some(task.label),
                 tracked: Some(true),
+                work_roots: false,
                 order: c::QueryOrder::Number,
                 root: None,
                 parent: None,
@@ -1013,7 +1014,7 @@ fn tracked_activity_reads_again_when_its_position_moves() {
     h.take();
     task.activity += 1;
     h.deliver(task.clone());
-    assert!(reads(&h.take()).contains(&(activity, c::Read::Activity { task: f::TASK, before: None })));
+    assert!(reads(&h.take()).contains(&(activity, c::Read::Activity { task: f::TASK, before: None, thinking: false })));
     h.deliver(task);
     for (handle, _) in &reads(&h.take()) {
         assert_ne!(*handle, activity);

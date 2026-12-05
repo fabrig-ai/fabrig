@@ -5,6 +5,7 @@ use temper_engine_domain_world::ends::{Bound, Expect};
 
 fn planner() -> Script {
     Script {
+        pace: None,
         cue: b"@goalplan".as_slice().into(),
         turns: Box::new([
             call(b"start", br#"{"words":"@report Complete the goal's first task","recipe":"child"}"#),
@@ -48,6 +49,7 @@ contract = "report"
     world.scripts = VecDeque::from([
         planner(),
         Script {
+            pace: None,
             cue: b"@report".as_slice().into(),
             turns: Box::new([call(b"finish", br#"{"report":"The child is complete."}"#)]),
         },

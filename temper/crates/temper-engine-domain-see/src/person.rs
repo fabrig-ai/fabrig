@@ -399,6 +399,7 @@ fn query(project: u32, order: documents::QueryOrder) -> documents::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order,
     }
 }

@@ -244,7 +244,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
                     ]),
                 },
                 names: SeeNames {
-                    project: SeeName { number: 1, name: b"Project 1".as_slice().into() },
+                    project: SeeName { number: 1, name: b"project-1".as_slice().into() },
                     people: Box::new([
                         SeeName { number: 1, name: b"Reader".as_slice().into() },
                         SeeName { number: 2, name: b"other".as_slice().into() },
@@ -285,7 +285,7 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
                         landings: None,
                     },
                     names: SeeNames {
-                        project: SeeName { number: 1, name: b"Project 1".as_slice().into() },
+                        project: SeeName { number: 1, name: b"project-1".as_slice().into() },
                         people: Box::new([
                             SeeName { number: 1, name: b"Reader".as_slice().into() },
                             SeeName { number: 2, name: b"other".as_slice().into() },

@@ -127,6 +127,10 @@ fn at(scripts: &[Script], place: Place) -> &[Piece] {
     }
 }
 
+pub(crate) fn starts_held(scripts: &[Script], place: Place) -> bool {
+    at(scripts, place).first().expect("admitted nonempty pieces").hold.is_some()
+}
+
 pub(crate) fn held_at(state: &State, scripts: &[Script], name: &[u8]) -> bool {
     match state {
         State::Held(stream) => {

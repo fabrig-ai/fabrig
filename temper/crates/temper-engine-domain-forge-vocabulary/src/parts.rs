@@ -18,6 +18,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
     let change = PartInputs { line: false, notes: false, delegates: false, delegate_notes: false, records: true };
     let milestone = PartInputs { line: true, notes: false, delegates: true, delegate_notes: true, records: true };
     let need = PartInputs { line: true, records: false, ..change };
+    let work = PartInputs { line: true, ..change };
     Box::new([
         PartKind { owner: wire::FORGE, kind: wire::GOAL_PART, connector, bytes: wire::GOAL_PART_BYTES, inputs: goal },
         PartKind { owner: wire::FORGE, kind: wire::CHAT_PART, connector, bytes: wire::CHAT_PART_BYTES, inputs: notes },
@@ -36,6 +37,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
             inputs: change,
         },
         PartKind { owner: wire::FORGE, kind: wire::NEED_PART, connector, bytes: wire::NEED_PART_BYTES, inputs: need },
+        PartKind { owner: wire::FORGE, kind: wire::WORK_PART, connector, bytes: wire::WORK_PART_BYTES, inputs: work },
     ])
 }
 
@@ -45,12 +47,14 @@ pub fn goal(
     own_branch: bool,
     attention: Option<w::Attention>,
     closing: w::GoalClosing,
+    reds_owed: u32,
+    live_tasks: Option<u32>,
 ) -> Option<Box<[u8]>> {
     let report = match report {
         Some((headline, at)) => Some(w::GoalReport { headline: headline.clone(), at: at.as_nanos() }),
         None => None,
     };
-    let record = w::GoalPart { report, milestone, own_branch, attention, closing };
+    let record = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed, live_tasks };
     record.encode(&w::CEILINGS).ok()
 }
 
@@ -81,6 +85,7 @@ pub fn milestone(
     goals: &[(TaskLine, Option<Box<[u8]>>)],
     attention: Option<w::Attention>,
     live_goals: Option<w::MilestoneLiveGoals>,
+    waiting_goals: Option<u32>,
 ) -> Option<Box<[u8]>> {
     let limits = &w::CEILINGS;
     let total = value.done.checked_add(value.failed)?.checked_add(value.closed)?.checked_add(value.live)?;
@@ -89,8 +94,15 @@ pub fn milestone(
         Some(at) => Some(at.as_nanos()),
         None => None,
     };
-    let mut record =
-        w::MilestonePart { whole, totals: totals(value), goals: kept.clone(), more: total, attention, live_goals };
+    let mut record = w::MilestonePart {
+        whole,
+        totals: totals(value),
+        goals: kept.clone(),
+        more: total,
+        attention,
+        live_goals,
+        waiting_goals,
+    };
     for (line, headline) in goals {
         if kept.len() == 16 {
             break;
@@ -104,6 +116,7 @@ pub fn milestone(
             more: total.saturating_sub(kept.len()),
             attention: record.attention.clone(),
             live_goals: record.live_goals.clone(),
+            waiting_goals,
         };
         if candidate.measure(limits).ok()? > wire::MILESTONE_PART_BYTES {
             break;
@@ -114,8 +127,20 @@ pub fn milestone(
 }
 
 /// A change row's part (temper/docs/design/client/forge/parts.md, 3).
-pub fn change(attention: Option<w::Attention>) -> Option<Box<[u8]>> {
-    w::ChangePart { attention }.encode(&w::CEILINGS).ok()
+pub fn change(
+    attention: Option<w::Attention>,
+    landing: Option<crate::GoalBranchLanding>,
+    recipe: Option<&[u8]>,
+) -> Option<Box<[u8]>> {
+    let goal_branch_landing = match landing {
+        Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
+        None => None,
+    };
+    let recipe = match recipe {
+        Some(name) => Some(skein_lib::bytes::copy_of(name)),
+        None => None,
+    };
+    w::ChangePart { attention, goal_branch_landing, recipe }.encode(&w::CEILINGS).ok()
 }
 
 /// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
@@ -123,11 +148,19 @@ pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
     record.encode(&w::CEILINGS).ok()
 }
 
+/// A live way root's part (temper/docs/design/client/forge/parts.md, 3).
+pub fn work(record: &w::WorkPart) -> Option<Box<[u8]>> {
+    if record.measure(&w::CEILINGS).ok()? > wire::WORK_PART_BYTES {
+        return None;
+    }
+    record.encode(&w::CEILINGS).ok()
+}
+
 /// A task hold's typed category, never its account or words.
-pub fn held(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::Attention> {
+pub fn task_hold(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::AttentionHeld> {
     let hold =
         jig_protocol_engine_clients::translate::chips::hold(reason).encode(&jig_client_protocol_wire::CEILINGS).ok()?;
-    Some(w::Attention::Held(w::AttentionHeld { task, since: since.as_nanos(), hold }))
+    Some(w::AttentionHeld { task, since: since.as_nanos(), hold })
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -197,10 +230,15 @@ impl ChangeFact {
 
 #[must_use]
 pub fn forge_held(since: Wall, cause: change::Cause) -> w::Attention {
-    w::Attention::ForgeHeld(w::AttentionForgeHeld {
+    w::Attention::ForgeHeld(forge_hold(since, cause))
+}
+
+#[must_use]
+pub fn forge_hold(since: Wall, cause: change::Cause) -> w::AttentionForgeHeld {
+    w::AttentionForgeHeld {
         since: since.as_nanos(),
         hold: panel_hold(Some(cause)).expect("a forge hold has its panel cause"),
-    })
+    }
 }
 
 #[must_use]

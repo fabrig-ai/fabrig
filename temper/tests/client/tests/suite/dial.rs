@@ -324,7 +324,7 @@ impl Story {
             .nth(usize::try_from(heading.size).expect("heading subtree size"))
             .expect("project at the heading's right");
         assert_eq!(project.role, Role::Text);
-        assert_eq!(project.name.as_deref(), Some(format!("on Project {PROJECT}").as_bytes()));
+        assert_eq!(project.name.as_deref(), Some(format!("on project-{PROJECT}").as_bytes()));
     }
     fn view(&self) -> View {
         let mut view = if self.keep_settings {
@@ -668,7 +668,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
         assert_eq!((push.party, push.device), (fixtures::PARTY, device.number));
         assert_eq!((&push.endpoint, push.p256dh, push.auth), (&device.endpoint, device.p256dh, device.auth));
         assert_eq!(push.topic.as_ref(), b"p1");
-        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"1 thing needs you in Project 1","project":1}"#);
+        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"1 thing needs you in project-1","project":1}"#);
     }
     assert!(story.call(&run, 4, b"decided", br#"{"question":"Use a new library?","options":["Use it","Wait"],"took":0,"why":"Fits","kind":"dependency"}"#).starts_with("Ask:"));
     assert_eq!(story.front.engine.pushes.len(), 2);
@@ -683,7 +683,7 @@ fn a_goals_questions_push_counts_to_each_device_but_away_decisions_push_nothing(
     for (push, device) in story.front.engine.pushes[2..].iter().zip(devices.iter()) {
         assert_eq!((push.party, push.device), (fixtures::PARTY, device.number));
         assert_eq!(push.topic.as_ref(), b"p1");
-        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"2 things need you in Project 1","project":1}"#);
+        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"2 things need you in project-1","project":1}"#);
     }
 }
 

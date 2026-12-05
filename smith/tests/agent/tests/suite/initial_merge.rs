@@ -117,6 +117,7 @@ fn calls(lines: Vec<Line>) -> Turn {
 fn scripts() -> Box<[Script]> {
     Box::new([
         Script {
+            pace: None,
             cue: b"@midreport".as_slice().into(),
             turns: Box::new([
                 calls(vec![
@@ -144,6 +145,7 @@ fn scripts() -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: b"@initial-reader".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"conflict.txt"}"#)]),

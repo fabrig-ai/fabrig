@@ -147,7 +147,7 @@ pub(super) fn peer(story: &smith_fake_claude::Story) -> skein_fake_peers::llm::P
                     }
                 })
                 .collect::<Vec<_>>();
-            api::Script { cue: script.cue.as_bytes().into(), turns: turns.into() }
+            api::Script { pace: None, cue: script.cue.as_bytes().into(), turns: turns.into() }
         })
         .collect::<Vec<_>>();
     crate::fake::configured_anthropic(scripts.into(), crate::fake::credential(true))

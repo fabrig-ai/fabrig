@@ -264,9 +264,9 @@ fn a_signed_member_mints_twice_and_keeps_the_binding_against_another_subject() {
     let (mut service, mut issuer) = world(2);
     account(&mut issuer, b"first-sub", Some(b"SAM@example.com"), true);
     for _ in 0_u32..2 {
-        let peer = signed_return(&mut service, &mut issuer, b"/sign-in/google?then=%2Fprojects%2F1");
+        let peer = signed_return(&mut service, &mut issuer, b"/sign-in/google?then=%2FDemo");
         ending(&peer, b"HTTP/1.1 303", b"");
-        assert_eq!(header(&peer, "location"), b"/projects/1");
+        assert_eq!(header(&peer, "location"), b"/Demo");
         let response = core::str::from_utf8(peer.received()).unwrap();
         assert!(response.contains("jig-sign-in="));
         assert!(response.contains("SameSite=Strict"));

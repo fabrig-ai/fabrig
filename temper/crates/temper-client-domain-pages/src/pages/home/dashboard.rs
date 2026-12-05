@@ -1,6 +1,7 @@
 //! Dashboard's reads and counts (temper/docs/design/client/pages/home.md, 1.1, Its tiles and Its budget).
 mod work;
-pub use work::{WorkRow, WorkState, WorkTile};
+pub use crate::pages::work::WorkState;
+pub use work::{RedsRow, WorkRow, WorkTile};
 
 use super::Status;
 use crate::owner::Owner;
@@ -8,7 +9,7 @@ use crate::pages::{Request, Root, changes};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, State, Told, Watchable, contract as c};
 use skein_lib::{Duration, List, Map, Queue, Time, Wall, bytes::copy_of, earliest};
-use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, Way};
+use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, Way};
 
 const LINGER: Duration = Duration::from_secs(60);
 const WIDE_ROWS: u32 = 4;
@@ -203,7 +204,7 @@ pub struct Tiles {
     pub running_too_large: Option<jig_client::TooLarge>,
     pub landing_queue: Option<LandingQueue>,
     pub landing_queue_too_large: Option<jig_client::TooLarge>,
-    pub today: Option<Today>,
+    pub landed: Option<Landed>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -252,23 +253,25 @@ impl LandingQueue {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Today {
+pub struct Landed {
     pub count: u32,
+    /// The viewer's last 24 clock hours, oldest first.
     pub hours: [u32; 24],
-    /// Local hour of the read and count of landings strictly after it.
     pub read: Option<Read>,
-    pub midnight: Option<Wall>,
+    pub next_hour: Option<Wall>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Read {
+    /// Bar index in `Landed::hours`.
     pub hour: usize,
+    /// Landings in the window strictly after the read.
     pub since: u32,
 }
 
 /// The dashboard shares Home's shown status, including a read made in this entry.
 #[must_use]
-pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles {
+pub fn facts(root: &dyn Root, project: u32, landed: Option<Landed>) -> Tiles {
     let reads = match root.pages().home() {
         Some(home) if home.project == project => home.dashboard.as_ref(),
         Some(_) | None => None,
@@ -293,22 +296,18 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
     } else {
         None
     };
-    let today = match status {
-        Status::Shown(status) => Some(today(status, now, root.zone_minutes())),
-        Status::Unknown | Status::TooLarge(_) => None,
-    };
     let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
     let work = if let Some(reads) = reads { reads.work.tile() } else { Ok(None) };
-    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, today }
+    Tiles { work, running, running_too_large, landing_queue, landing_queue_too_large, landed }
 }
 
 /// Record the counts after the root has routed changes to all of the shared inputs.
-pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time, wall: Wall) {
+pub fn refresh(root: &mut dyn crate::pages::Routing, now: Time) {
     let crate::Address::Home { project } = *root.pages().address() else { return };
     if let Some(home) = root.pages().home()
         && home.dashboard.is_some()
     {
-        let counts = work::counts(root, project, wall);
+        let counts = work::counts(root, project);
         if let Some(home) = &mut root.pages_mut().home
             && let Some(reads) = &mut home.dashboard
         {
@@ -434,47 +433,26 @@ fn name_slots(live: u32, rows: u32) -> u32 {
     if live > rows { rows.checked_sub(1).expect("room for overflow") } else { rows }
 }
 
-const MINUTE: i128 = 60_000_000_000;
-const HOUR: i128 = 3_600_000_000_000;
-const DAY: i128 = 86_400_000_000_000;
-
-fn today(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Today {
-    let now = i128::from(now.as_nanos());
-    let offset = i128::from(zone_minutes).checked_mul(MINUTE).expect("zone fits i128");
-    let local = now.checked_add(offset).expect("local wall fits i128");
-    let start = now.checked_sub(local.rem_euclid(DAY)).expect("midnight fits i128");
-    let read = if let Some(at) = status.read
-        && let Some(hour) = hour(at, start)
+pub(super) fn landed(
+    selected: &super::super::work::recent::Landings<'_>,
+    clock: &super::super::work::recent::Clock,
+    status: &Status,
+) -> Landed {
+    let read = if let Status::Shown(status) = status
+        && let Some(at) = status.read
+        && let Some(hour) = clock.hour(Wall::from_nanos(at))
     {
-        Some(Read { hour, since: 0 })
+        let mut since = 0_u32;
+        for row in &selected.rows {
+            if row.at > at {
+                since = since.checked_add(1).expect("bounded landing count");
+            }
+        }
+        Some(Read { hour, since })
     } else {
         None
     };
-    let midnight = match u64::try_from(start.checked_add(DAY).expect("next midnight fits i128")) {
-        Ok(at) => Some(Wall::from_nanos(at)),
-        Err(_) => None,
-    };
-    let mut result = Today { count: 0, hours: [0; 24], read, midnight };
-    for at in &status.recent_main {
-        let Some(hour) = hour(*at, start) else { continue };
-        let bar = result.hours.get_mut(hour).expect("hour is in the day");
-        *bar = bar.checked_add(1).expect("recent landings fit");
-        result.count = result.count.checked_add(1).expect("recent landings fit");
-        if let Some(read) = &mut result.read
-            && Some(*at) > status.read
-        {
-            read.since = read.since.checked_add(1).expect("recent landings fit");
-        }
-    }
-    result
-}
-
-fn hour(at: u64, start: i128) -> Option<usize> {
-    let since = i128::from(at).checked_sub(start).expect("day difference fits i128");
-    if (0..DAY).contains(&since) {
-        return usize::try_from(since.checked_div(HOUR).expect("hour is nonzero")).ok();
-    }
-    None
+    Landed { count: selected.rows.len(), hours: selected.hours, read, next_hour: clock.next_hour() }
 }
 
 #[cfg(test)]

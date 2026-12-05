@@ -31,7 +31,7 @@ pub struct Document {
     rules: api::Rules,
     menu: api::Menu,
     calls_per_answer: u32,
-    reply_ms: u32,
+    pace: api::Pace,
     strict: bool,
 }
 impl Document {
@@ -49,11 +49,9 @@ impl Document {
         let added_keys_at = o.member(&d, b"added_keys");
         let tls_at = read::required(&mut o, &d, b"tls", &p)?;
         let models_at = read::required(&mut o, &d, b"models", &p)?;
-        let cued_at = read::required(&mut o, &d, b"cued", &p)?;
-        let asked_at = read::required(&mut o, &d, b"asked", &p)?;
-        let otherwise_at = read::required(&mut o, &d, b"otherwise", &p)?;
+        let members = ScriptMembers::read(&mut o, &d, &p, ScriptForm::Document)?;
         let menu_at = o.member(&d, b"menu");
-        let reply_ms = read::pace(&mut o, &d, b"reply_ms", &p)?;
+        let reply_pace = pace(&mut o, &d, &p)?.unwrap_or(IMMEDIATE);
         read::finish(o, &d, &p)?;
         let listen = read::listen(&d, listen_at, &p.member(b"listen"))?;
         let control = match control_at {
@@ -80,7 +78,7 @@ impl Document {
         let models = models(&d, models_at, &p.member(b"models"))?;
         let (scripts, rules) = match scripts {
             Some(bytes) => given_scripts(bytes, credentials)?,
-            None => script_members(&d, Some(cued_at), Some(asked_at), Some(otherwise_at), credentials)?,
+            None => members.decode(&d, &p, Some(credentials))?,
         };
         if control.is_none() && holds(&scripts) {
             return Err(read::why(&p.member(b"control"), b"required when a piece has a hold"));
@@ -103,36 +101,32 @@ impl Document {
             rules,
             menu,
             calls_per_answer,
-            reply_ms,
+            pace: reply_pace,
             strict: false,
         };
         check_inputs(&document.limits(), &document.scripts, &document.rules, &document.menu, &p)?;
         Ok(document)
     }
-    pub(crate) fn checked(
-        listen: SocketAddr,
-        key: Box<[u8]>,
-        root: Option<Box<[u8]>>,
-        models: Box<[Model]>,
-        scripts: api::Scripts,
-        p: &Path,
-    ) -> Result<Self, Refusal> {
-        check_scripts(&scripts, &p.member(b"otherwise"))?;
-        let rules = api::Rules { cued: counted_rules(&scripts.cued), asked: counted_rules(&scripts.asked) };
-        Ok(Self {
+    pub(crate) fn embedded(listen: SocketAddr, key: Box<[u8]>, models: Box<[Model]>, data: EmbeddedScripts) -> Self {
+        Self {
             listen,
             control: None,
             key,
             added_keys: Box::new([]),
-            root,
+            root: None,
             models,
-            scripts,
-            rules,
+            scripts: data.scripts,
+            rules: data.rules,
             menu: empty_menu(),
             calls_per_answer: LIMITS.calls_per_answer,
-            reply_ms: 0,
+            pace: data.pace,
             strict: false,
-        })
+        }
+    }
+    /// Request scripts, whose cues are the playground's suggestions.
+    #[must_use]
+    pub fn asked(&self) -> &[api::Script] {
+        &self.scripts.asked
     }
     #[must_use]
     pub fn listen(&self) -> SocketAddr {
@@ -164,13 +158,12 @@ impl Document {
         self.strict = strict;
         self
     }
-    /// Live-domain limits with the document's fixed reply latency (protocol/setup/playground.md).
+    /// Live-domain limits with the document's default reply range (protocol/setup/playground.md).
     #[must_use]
     pub fn limits(&self) -> domain::Config {
-        let latency = Duration::from_millis(u64::from(self.reply_ms));
         domain::Config {
-            latency_min: latency,
-            latency_max: latency,
+            latency_min: self.pace.min,
+            latency_max: self.pace.max,
             strict: self.strict,
             calls_per_answer: self.calls_per_answer,
             ..LIMITS
@@ -206,7 +199,7 @@ pub struct Configuration {
 }
 /// The public `OpenAI` Responses route; no Codex account id is configured.
 pub const ROUTE: &[u8] = b"/v1/responses";
-/// Builds the played domain with its fixed reply latency, and its accepted keys.
+/// Builds the played domain with its default reply range, and its accepted keys.
 #[must_use]
 pub fn configuration(document: &Document, key: &[u8], seed: u64) -> Configuration {
     let mut added_keys = List::with_capacity(u32::try_from(document.added_keys.len()).expect("fifteen keys"));
@@ -329,56 +322,98 @@ pub(crate) fn check_models(models: &[Model], p: &Path, indexed: bool) -> Result<
     }
     Ok(())
 }
+const IMMEDIATE: api::Pace = api::Pace { min: Duration::ZERO, max: Duration::ZERO };
+/// The bound on a cue group, and on both groups together in the embedded file.
+pub const SCRIPT_COUNT: u32 = 40;
+
+fn pace(o: &mut jig_protocol_config::read::Object, d: &Json, p: &Path) -> Result<Option<api::Pace>, Refusal> {
+    match read::pace_range(o, d, b"reply_ms", p)? {
+        Some((min, max)) => Ok(Some(api::Pace { min, max })),
+        None => Ok(None),
+    }
+}
+
+/// Checked script data without a listener, key or catalogue.
+#[derive(Debug)]
+pub(crate) struct EmbeddedScripts {
+    scripts: api::Scripts,
+    rules: api::Rules,
+    pace: api::Pace,
+}
+impl EmbeddedScripts {
+    pub(crate) fn into_scripts(self) -> api::Scripts {
+        self.scripts
+    }
+}
+
+pub(crate) fn embedded_scripts(bytes: &[u8], p: &Path) -> Result<EmbeddedScripts, Refusal> {
+    let d = read::document(bytes)?;
+    let mut o = read::object(&d, 0, p)?;
+    let members = ScriptMembers::read(&mut o, &d, p, ScriptForm::Embedded)?;
+    let pace = pace(&mut o, &d, p)?.unwrap_or(IMMEDIATE);
+    read::finish(o, &d, p)?;
+    let (scripts, rules) = members.decode(&d, p, None)?;
+    let cp = p.member(b"cued");
+    let total = scripts.asked.len().checked_add(scripts.cued.len()).expect("two bounded script lists");
+    if total > skein_lib::usize_of(SCRIPT_COUNT) {
+        return Err(read::why(&cp, b"past its bound"));
+    }
+    for (index, script) in scripts.cued.iter().enumerate() {
+        for previous in &scripts.asked {
+            if previous.cue == script.cue {
+                return Err(read::why(&read::index(&cp, index).member(b"cue"), b"must be unique"));
+            }
+        }
+    }
+    check_inputs(&LIMITS, &scripts, &rules, &empty_menu(), p)?;
+    Ok(EmbeddedScripts { scripts, rules, pace })
+}
+
 /// SCRIPTS uses the standalone document's readers and bounds, with absent groups empty.
 fn given_scripts(bytes: &[u8], credentials: u32) -> Result<(api::Scripts, api::Rules), Refusal> {
     let d = read::document(bytes)?;
     let p = Path::root();
     let mut o = read::object(&d, 0, &p)?;
-    let cued = o.member(&d, b"cued");
-    let asked = o.member(&d, b"asked");
-    let otherwise = o.member(&d, b"otherwise");
+    let members = ScriptMembers::read(&mut o, &d, &p, ScriptForm::Given)?;
     read::finish(o, &d, &p)?;
-    script_members(&d, cued, asked, otherwise, credentials)
+    members.decode(&d, &p, Some(credentials))
 }
-fn script_members(
-    d: &Json,
+
+enum ScriptForm {
+    Embedded,
+    Document,
+    Given,
+}
+
+struct ScriptMembers {
     cued: Option<u32>,
     asked: Option<u32>,
     otherwise: Option<u32>,
-    credentials: u32,
-) -> Result<(api::Scripts, api::Rules), Refusal> {
-    let p = Path::root();
-    let (cued, cued_rules) = optional_scripts(d, cued, &p.member(b"cued"), credentials)?;
-    let (asked, asked_rules) = optional_scripts(d, asked, &p.member(b"asked"), credentials)?;
-    let otherwise = match otherwise {
-        Some(at) => read_turns(d, at, &p.member(b"otherwise"), Some(credentials), 0)?,
-        None => Box::new([]),
-    };
-    Ok((api::Scripts { cued, asked, otherwise }, api::Rules { cued: cued_rules, asked: asked_rules }))
 }
-fn optional_scripts(
-    d: &Json,
-    at: Option<u32>,
-    p: &Path,
-    credentials: u32,
-) -> Result<(Box<[api::Script]>, InputRules), Refusal> {
-    match at {
-        Some(at) => scripts_with_inputs(d, at, p, Some(credentials)),
-        None => Ok((Box::new([]), Box::new([]))),
+impl ScriptMembers {
+    fn read(o: &mut jig_protocol_config::read::Object, d: &Json, p: &Path, form: ScriptForm) -> Result<Self, Refusal> {
+        let cued = match form {
+            ScriptForm::Document => Some(read::required(o, d, b"cued", p)?),
+            ScriptForm::Embedded | ScriptForm::Given => o.member(d, b"cued"),
+        };
+        let (asked, otherwise) = match form {
+            ScriptForm::Document | ScriptForm::Embedded => {
+                (Some(read::required(o, d, b"asked", p)?), Some(read::required(o, d, b"otherwise", p)?))
+            }
+            ScriptForm::Given => (o.member(d, b"asked"), o.member(d, b"otherwise")),
+        };
+        Ok(Self { cued, asked, otherwise })
     }
-}
-fn counted_rules(scripts: &[api::Script]) -> InputRules {
-    let mut rules = List::with_capacity(u32::try_from(scripts.len()).expect("sixteen scripts"));
-    for _ in scripts {
-        rules.push(Box::<[api::Rule]>::default()).expect("sixteen scripts");
+
+    fn decode(self, d: &Json, p: &Path, credentials: Option<u32>) -> Result<(api::Scripts, api::Rules), Refusal> {
+        let (asked, asked_rules) = scripts_with_inputs(d, self.asked, &p.member(b"asked"), credentials)?;
+        let (cued, cued_rules) = scripts_with_inputs(d, self.cued, &p.member(b"cued"), credentials)?;
+        let otherwise = match self.otherwise {
+            Some(at) => read_turns(d, at, &p.member(b"otherwise"), credentials, u32::from(credentials.is_none()))?,
+            None => Box::new([]),
+        };
+        Ok((api::Scripts { cued, asked, otherwise }, api::Rules { cued: cued_rules, asked: asked_rules }))
     }
-    rules.into_boxed()
-}
-pub(crate) fn check_scripts(scripts: &api::Scripts, p: &Path) -> Result<(), Refusal> {
-    if domain::Domain::played(&LIMITS, 0, scripts.clone(), empty_menu()).is_err() {
-        return Err(read::why(p, b"scripts past their joint byte bound"));
-    }
-    Ok(())
 }
 fn check_inputs(
     limits: &domain::Config,
@@ -403,18 +438,15 @@ fn check_inputs(
     }
     Err(read::why(&p, b"scripts and menu past their joint byte bound"))
 }
-pub(crate) fn scripts(d: &Json, at: u32, p: &Path) -> Result<Box<[api::Script]>, Refusal> {
-    Ok(scripts_with_inputs(d, at, p, None)?.0)
-}
 type InputRules = Box<[Box<[api::Rule]>]>;
-/// Only standalone scripts may carry input rules, pieces, failures, takes and stretches.
 fn scripts_with_inputs(
     d: &Json,
-    at: u32,
+    at: Option<u32>,
     p: &Path,
     credentials: Option<u32>,
 ) -> Result<(Box<[api::Script]>, InputRules), Refusal> {
-    let items = read::list(d, at, 0, p)?;
+    let Some(at) = at else { return Ok((Box::new([]), Box::new([]))) };
+    let items = read::bounded_list(d, at, 0, SCRIPT_COUNT, p)?;
     let mut out = List::<api::Script>::with_capacity(items.len());
     let mut rules = List::with_capacity(items.len());
     for (i, at) in items.iter().enumerate() {
@@ -422,7 +454,8 @@ fn scripts_with_inputs(
         let mut o = read::object(d, *at, &p)?;
         let cue = read::field(&mut o, d, b"cue", crate::limits::CUE_BYTES, &p)?;
         let turns_at = read::required(&mut o, d, b"turns", &p)?;
-        let inputs_at = if credentials.is_some() { o.member(d, b"inputs") } else { None };
+        let inputs_at = o.member(d, b"inputs");
+        let pace = pace(&mut o, d, &p)?;
         read::finish(o, d, &p)?;
         read::nonempty(&cue, &p.member(b"cue"))?;
         for prev in &out {
@@ -430,13 +463,13 @@ fn scripts_with_inputs(
                 return Err(read::why(&p.member(b"cue"), b"must be unique"));
             }
         }
-        let turns = standalone_turns(d, turns_at, &p.member(b"turns"), credentials)?;
+        let turns = read_turns(d, turns_at, &p.member(b"turns"), credentials, 1)?;
         let inputs = match inputs_at {
             Some(at) => inputs(d, at, &turns, &p.member(b"inputs"))?,
             None => Box::new([]),
         };
-        rules.push(inputs).expect("sixteen scripts");
-        out.push(api::Script { cue, turns }).expect("sixteen scripts");
+        rules.push(inputs).expect("bounded script group");
+        out.push(api::Script { pace, cue, turns }).expect("bounded script group");
     }
     Ok((out.into_boxed(), rules.into_boxed()))
 }
@@ -474,12 +507,6 @@ fn inputs(d: &Json, at: u32, turns: &[api::Turn], p: &Path) -> Result<Box<[api::
     }
     Ok(rules.into_boxed())
 }
-pub(crate) fn turns(d: &Json, at: u32, p: &Path) -> Result<Box<[api::Turn]>, Refusal> {
-    standalone_turns(d, at, p, None)
-}
-fn standalone_turns(d: &Json, at: u32, p: &Path, credentials: Option<u32>) -> Result<Box<[api::Turn]>, Refusal> {
-    read_turns(d, at, p, credentials, 1)
-}
 fn read_turns(
     d: &Json,
     at: u32,
@@ -490,7 +517,7 @@ fn read_turns(
     let items = read::list(d, at, minimum, p)?;
     let mut out = List::with_capacity(items.len());
     for (i, at) in items.iter().enumerate() {
-        let turn = turn::Turn::read_standalone(d, *at, &read::index(p, i), credentials)?;
+        let turn = turn::Turn::read_script(d, *at, &read::index(p, i), credentials)?;
         out.push(turn::into_skein(turn)).expect("sixteen turns");
     }
     Ok(out.into_boxed())
@@ -541,7 +568,7 @@ fn turns_hold(turns: &[api::Turn]) -> bool {
     }
     false
 }
-/// Live-domain limits: joint script bytes include all 33 scripts' wrappers.
+/// Live-domain limits: joint script bytes include the scripts' wrappers.
 pub const LIMITS: domain::Config = domain::Config {
     calls: 8,
     query_bytes: 1 << 20,

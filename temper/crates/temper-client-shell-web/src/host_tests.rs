@@ -808,7 +808,7 @@ fn the_look_is_kept_and_full_screen_carried() {
 
 #[test]
 fn root_and_missing_starts_wait_for_me_and_replace_even_the_provisional_home() {
-    for path in [b"/".as_slice(), b"/nowhere"] {
+    for path in [b"/".as_slice(), b"/nowhere/invalid"] {
         for projects in [0, 1, 2] {
             let mut host = Host::new(limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
             host.root = root::unlinked(&host.env.limits, 11);
@@ -839,15 +839,81 @@ fn root_and_missing_starts_wait_for_me_and_replace_even_the_provisional_home() {
                     event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
                 },
             });
-            let expected = if projects == 1 { b"/projects/1".as_slice() } else { b"/home".as_slice() };
+            let expected = if projects == 1 { b"/Tally".as_slice() } else { b"/home".as_slice() };
             assert_eq!(host.report(Report::Start).show, Some((Box::from(expected), true)), "{path:?}, {projects}");
             assert_eq!(host.report(Report::Start).show, None);
         }
     }
 }
 
+fn named_start(path: &[u8]) -> Host {
+    let mut host = Host::new(limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
+    host.root = root::unlinked(&host.env.limits, 11);
+    host.start(path, Vec::new(), None);
+    host.client(jig_client::Event::StartUnlinked { kept: List::uncapped() });
+    host.client(jig_client::Event::SignIn { with: jig_client::With::Transport });
+    host.client(jig_client::Event::Up { up: jig_client::Up::Served { served: true } });
+    host
+}
+
+fn named_me(host: &mut Host, name: &[u8]) {
+    let mut me = temper_client_view_kit::fixture_me(name);
+    let first = me.projects.get(0).unwrap().clone();
+    me.projects = List::from_boxed(Box::new([first]));
+    host.client(jig_client::Event::Up {
+        up: jig_client::Up::Watched {
+            watch: Token::new(0),
+            event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+        },
+    });
+}
+
+#[test]
+fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
+    let work = Address::Work { project: 1, filter: root::WorkFilter::All };
+    let home = Address::Home { project: 1 };
+    for (start, name, address, canonical) in [
+        (b"/Fabrig/work".as_slice(), b"fabrig".as_slice(), &work, b"/fabrig/work".as_slice()),
+        (b"/nobody", b"fabrig", &home, b"/fabrig"),
+        (b"/fabrig/work", b"renamed", &home, b"/renamed"),
+        (b"/projects/1", b"fabrig", &home, b"/fabrig"),
+    ] {
+        let mut host = named_start(start);
+        assert_eq!(host.report(Report::Start).show, None);
+        assert!(host.root.pages().root_pending());
+        named_me(&mut host, name);
+        assert_eq!(host.report(Report::Start).show, Some((canonical.into(), true)), "{start:?}");
+        assert_eq!(host.root.pages().address(), address);
+        assert_eq!(host.report(Report::Start).show, None);
+    }
+}
+
+#[test]
+fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
+    let mut host = named_start(b"/fabrig/work");
+    named_me(&mut host, b"fabrig");
+    assert_eq!(host.report(Report::Start).show, None, "already canonical");
+    let mut page = page(&host.bounds.tree, Primary::Control);
+    host.draw(&mut page, &mut Vec::new());
+    let brand = node(&host, Role::Link, b"temper home");
+    assert_eq!(host.href(brand).as_deref(), Some(b"/fabrig".as_slice()));
+    let revision = host.view.revision();
+    let address = host.root.pages().address().clone();
+    named_me(&mut host, b"renamed");
+    assert_eq!(host.report(Report::Start).show, Some((b"/renamed/work".as_slice().into(), true)));
+    assert_eq!(host.root.pages().address(), &address, "the open page is not reopened");
+    let mut ops = Vec::new();
+    host.draw(&mut page, &mut ops);
+    assert_ne!(host.view.revision(), revision);
+    let brand = node(&host, Role::Link, b"temper home");
+    assert_eq!(host.href(brand).as_deref(), Some(b"/renamed".as_slice()));
+    assert!(ops.iter().any(|op| matches!(op, skein_ui_web::page::Op::Href { node, path }
+        if *node == brand && path.as_ref() == b"/renamed")));
+    assert_eq!(host.report(Report::Start).show, None);
+}
+
 const PLAYGROUND_PROJECT: u32 = 7;
-const PLAYGROUND_NAME: &[u8] = b"playground/widget";
+const PLAYGROUND_NAME: &[u8] = b"playground-widget";
 
 fn wire_piece(pieces: &mut Vec<u8>, bytes: &[u8]) {
     pieces.extend_from_slice(&u32::try_from(bytes.len()).expect("fixture piece length").to_be_bytes());

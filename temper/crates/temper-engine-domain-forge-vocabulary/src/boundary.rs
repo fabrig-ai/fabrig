@@ -1390,10 +1390,18 @@ pub struct PreviousLink {
     pub ask: Option<change::Ask>,
 }
 
+/// The first observation of a change landing into a held goal branch.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct GoalBranchLanding {
+    pub goal: u64,
+    pub at: skein_lib::Wall,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    pub work: Option<crate::WorkLanding>,
     /// A release into the train awaits its first change decision.
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
@@ -1404,6 +1412,7 @@ pub struct ChangeRow {
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
+    pub goal_branch_landing: Option<GoalBranchLanding>,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
     /// A taken source commit or the starting commit of a written change’s own branch.
     pub kept: Option<skein_forge::api::Commit>,
@@ -1423,6 +1432,7 @@ pub struct ChangeRow {
     /// Whole-life delegate account; a release resets retry counts alone.
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     /// Bounded, durable observations for the landed result.
     pub result: crate::ChangeResult,
     pub task: u64,
@@ -1548,6 +1558,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
     pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
@@ -1574,6 +1585,16 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
+/// A display name captured when the procedure's child is admitted.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChildRecipe {
+    pub task: u64,
+    pub name: Box<[u8]>,
+}
+
+/// The stock lifetime tree fits in the display account (the store's `ChangeHot.child_recipes`).
+pub const CHILD_RECIPES: u32 = 2048;
+
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
@@ -1581,6 +1602,7 @@ pub struct ChangeHot {
     pub source_head: Option<skein_forge::api::Commit>,
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
+    pub goal_branch_landing: Option<GoalBranchLanding>,
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
     pub room: Option<u64>,
@@ -1594,6 +1616,7 @@ pub struct ChangeHot {
     pub ending: Option<Ending>,
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     pub result: crate::ChangeResult,
     pub task: u64,
     pub priority: i32,
@@ -1640,6 +1663,16 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    #[must_use]
+    pub fn child_recipe(&self, task: u64) -> Option<&[u8]> {
+        for child in &self.child_recipes {
+            if child.task == task {
+                return Some(&child.name);
+            }
+        }
+        None
+    }
+
     /// A handed change's opening way, kept with the policy through repairs and restarts.
     #[must_use]
     pub fn opening_way(&self) -> Option<&[u8]> {
@@ -1657,6 +1690,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -1666,6 +1700,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             way_policy,
             kept,
             copy_update,
@@ -1682,6 +1717,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -1738,6 +1774,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                work,
                 opened_source,
                 handed_documents,
                 source,
@@ -1768,6 +1805,7 @@ impl ChangeRow {
                 source_head,
                 prepared_base,
                 goal_base_released,
+                goal_branch_landing,
                 settling,
                 behind_wait,
                 room,
@@ -1781,6 +1819,7 @@ impl ChangeRow {
                 ending,
                 repair_tasks,
                 resolution_tasks,
+                child_recipes,
                 result,
                 task,
                 priority,
@@ -1827,6 +1866,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            work,
             opened_source,
             handed_documents,
             source,
@@ -1857,6 +1897,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             settling,
             behind_wait,
             room,
@@ -1870,6 +1911,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             priority,
@@ -1911,6 +1953,7 @@ impl ChangeRow {
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -1920,6 +1963,7 @@ impl ChangeRow {
             source_head,
             prepared_base,
             goal_base_released,
+            goal_branch_landing,
             way_policy,
             kept,
             copy_update,
@@ -1936,6 +1980,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -2481,6 +2526,7 @@ pub struct DotTemperRevision {
     pub home: skein_forge::api::Repository,
     pub commit: Option<skein_forge::api::Commit>,
     pub method: bool,
+    pub delivery_hook: bool,
     pub files: Box<[DotTemperFile]>,
     pub observed: u64,
     pub refused: Option<DotTemperRefusal>,
@@ -3500,6 +3546,7 @@ pub enum Event {
         task: u64,
         child: u64,
         kind: change::Delegate,
+        recipe: Option<Box<[u8]>>,
         /// For a close job only, the goal and landing tips read by its decision, if both were read.
         close_at: Option<change::CloseAt>,
     },
@@ -4541,6 +4588,24 @@ pub struct TierRepair {
 pub struct LandingLog {
     pub repository: skein_forge::api::Repository,
     pub landings: Box<[LoggedLanding]>,
+    pub recent_main: Option<RecentMain>,
+}
+
+/// The adopted landing branch's display history, independent of tier judging.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentMain {
+    pub branch: Box<[u8]>,
+    pub changes: Box<[RecentLanding]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RecentLanding {
+    pub work: Option<crate::WorkLanding>,
+    pub at: skein_lib::Wall,
+    pub commit: skein_forge::api::Commit,
+    pub task: u64,
+    pub title: Box<[u8]>,
+    pub signed: Box<[SignOff]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedLanding {
@@ -4576,6 +4641,7 @@ pub enum LoggedVerdict {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
+    pub work: Option<crate::WorkLanding>,
     /// Sorted distinct finding numbers named by the pull request's body, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,

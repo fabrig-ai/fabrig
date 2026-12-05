@@ -20,11 +20,17 @@ pub const ATTEND: skein_lib::Duration = skein_lib::Duration::from_secs(30);
 pub const NOTICE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
 
 #[must_use]
+pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
+    for_columns(domain, view, field, u16::MAX)
+}
+
+/// The tree's bound when the host never reports more than `columns` to the TUI.
+#[must_use]
 #[expect(
     clippy::too_many_lines,
     reason = "the frame limits account for the signing, launchpad and conversation screens together"
 )]
-pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
+pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns: u16) -> Option<skein_ui::Limits> {
     // SignInFull is the longest borrowed line: its literals, ten count digits
     // and two thirteen-byte moments fit in 256 bytes. The other borrowed
     // phrases are shorter. Own phrases derive their capacities from the table.
@@ -73,8 +79,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // The remaining points share one paragraph with a space between each pair.
     let more = rest.checked_mul(first_point)?.checked_add(rest.saturating_sub(1))?;
     let byline = Word::Byline.capacity(domain)?;
-    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
-    let brief_header = first_point.checked_add(closed_byline.max(more.checked_add(byline)?))?;
+    let brief_header = first_point.checked_add(more)?.checked_add(byline)?;
     let other_needs = 2_u32.checked_add(Word::AlsoNeeds.capacity(domain)?)?.checked_add(
         Word::NeedsCutInProject
             .capacity(domain)?
@@ -88,7 +93,10 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(first_point).max(more).max(closed_byline).max(need).max(other_needs);
+    line = line.max(first_point).max(more).max(byline).max(need).max(other_needs);
+    let tasks = domain.client.domain.rows;
+    let needs = tasks.checked_add(forge.approvals_rows)?.checked_add(forge.approvals_follows)?;
+    let entries = tasks.checked_mul(2)?.max(needs).checked_add(1)?;
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
@@ -96,11 +104,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(64)?
         .checked_add(brief_header)?
         .checked_add(Word::NotKept.capacity(domain)?)?
-        .checked_add(Word::LeftOff.capacity(domain)?)?
+        .checked_add(Word::YourGoals.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
         .checked_add(256)?
         .checked_add(Word::NeedsYou.capacity(domain)?)?
-        .checked_add(need.checked_mul(5)?)?
+        .checked_add(line.checked_mul(7)?.checked_mul(entries)?)?
         .checked_add(other_needs)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
@@ -119,7 +127,8 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let foot_nodes = 69_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
-    let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
+    let nodes =
+        foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?.checked_add(entries.checked_mul(7)?)?;
     let most = u32::try_from(crate::BoxLine::MOST).ok()?;
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
@@ -129,7 +138,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(offer_text)?
         .checked_add(project_text)?
         .checked_add(path)?;
-    let copy = copy_room(domain, &forge)?;
+    let copy = copy_room(domain, &forge, u32::from(columns))?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -165,7 +174,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     if skein_ui::valid(&limits) { Some(limits) } else { None }
 }
 
-fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+fn copy_room(
+    domain: &Domain,
+    forge: &temper_client_protocol_wire::v1::Limits,
+    columns: u32,
+) -> Option<skein_ui::Limits> {
     // The copy's opening paragraph holds each headline and separator in one node.
     let copy_intro = domain
         .client
@@ -178,7 +191,8 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
         .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
     // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
     let delegates = domain.client.domain.delegates;
-    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?;
+    let pane = copy_pane_room(forge, columns)?;
+    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?.checked_add(pane.nodes)?;
     let close_line = domain.client.domain.long_text.checked_add(64)?;
     // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
     let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
@@ -186,9 +200,45 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
     let accepted = temper_client_view_parts::words::copy_accept_bytes(forge)?.checked_add(4)?;
     Some(skein_ui::Limits {
         nodes: copy_nodes,
-        text_per_node: copy_intro.max(close_line).max(accepted),
-        text_bytes: copy_intro.checked_add(copy_foot)?.checked_add(ACCEPTS.checked_mul(accepted)?)?,
+        text_per_node: copy_intro.max(close_line).max(accepted).max(pane.text_per_node),
+        text_bytes: copy_intro
+            .checked_add(copy_foot)?
+            .checked_add(ACCEPTS.checked_mul(accepted)?)?
+            .checked_add(pane.text_bytes)?,
         patches: copy_nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
+}
+
+// Only one span supplies diff text. Count each possible row including its paint runs, and size the
+// path notes separately: each can hold a list of paths joined into one run (copy.md, 10).
+fn copy_pane_room(forge: &temper_client_protocol_wire::v1::Limits, columns: u32) -> Option<skein_ui::Limits> {
+    let wire = temper_client_protocol_wire::v1::CEILINGS;
+    let diff = forge.copy_changes_diff;
+    let lines = diff.checked_div(2)?; // A mark and line feed is the shortest diff line.
+    let hunks = diff.checked_div(16)?; // "@@ -0,0 +0,0 @@\n".
+    let path = wire.copy_changed_file_path;
+    let former = forge.copy_renamed_from;
+    let files = forge.copy_changes_files;
+    // Charge the path's source bytes (even zero-width glyphs survive clipping) and the
+    // fixed label. Each visible cell adds at most three bytes: a rule or cut glyph,
+    // padding, or the extra bytes of a replacement for invalid UTF-8.
+    let rule = columns.checked_mul(3)?.checked_add(path)?.checked_add(32)?;
+    let diff_text = diff.checked_mul(3)?.checked_add(lines.checked_mul(24)?)?.checked_add(hunks.checked_mul(rule)?)?;
+    let file_row = columns.checked_mul(2)?.checked_add(path.checked_add(former)?.checked_mul(3)?)?.checked_add(64)?;
+    let omitted = files.checked_mul(path.checked_mul(3)?.checked_add(5)?)?;
+    let conflicts =
+        forge.copy_answer_conflicts.checked_mul(forge.copy_answer_conflicts_item.checked_mul(3)?.checked_add(5)?)?;
+    let pane_head = columns.checked_mul(2)?.checked_add(16_384)?; // Head and last-turn counts, status and cut notes.
+    Some(skein_ui::Limits {
+        // A clipped diff row has the paragraph, gutter, text, padding and cut mark.
+        nodes: 48_u32.checked_add(files.checked_mul(8)?)?.checked_add(lines.checked_mul(5)?)?,
+        text_per_node: diff.checked_mul(3)?.checked_add(8)?.max(rule).max(file_row).max(omitted).max(conflicts),
+        text_bytes: pane_head
+            .checked_add(diff_text)?
+            .checked_add(file_row.checked_mul(files)?)?
+            .checked_add(omitted)?
+            .checked_add(conflicts)?,
         ..skein_ui::Limits::EMPTY
     })
 }

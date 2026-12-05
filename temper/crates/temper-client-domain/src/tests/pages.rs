@@ -571,7 +571,7 @@ fn the_root_and_a_missing_path_wait_for_me_then_replace_with_home() {
     use crate::{Place, Request as R};
     use jig_client::contract as c;
     use skein_lib::{List, Token};
-    for path in [b"/".as_slice(), b"/nowhere"] {
+    for path in [b"/".as_slice(), b"/nowhere/invalid"] {
         for projects in [0, 1, 2] {
             let limits = fixtures::limits();
             let env = fixtures::env(&limits);
@@ -669,4 +669,94 @@ fn moving_elsewhere_cancels_the_pending_root() {
         }
     }
     assert_eq!(root.pages().address(), &Address::Accounts);
+}
+
+fn me_named(name: &[u8]) -> jig_client::contract::Me {
+    use jig_client::contract::{DocumentText, Text};
+    let mut me = fixtures::chats::me();
+    let project = me.projects.get_mut(0).expect("one project");
+    project.project = 7;
+    project.name = DocumentText::complete(Text::new(name.into(), 32).unwrap());
+    me
+}
+
+fn deliver_named_me(
+    root: &mut crate::Domain,
+    watch: skein_lib::Token,
+    me: jig_client::contract::Me,
+    out: &mut Queue<crate::Request>,
+) {
+    use jig_client::contract::{Delivery, WatchEvent};
+    crate::step(
+        root,
+        &fixtures::env(&fixtures::limits()),
+        crate::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(Delivery::Me(Box::new(me))) },
+            },
+        },
+        out,
+    );
+}
+
+fn assert_replacement(out: &Queue<crate::Request>, address: Address) {
+    let mut shows = skein_lib::List::uncapped();
+    for request in out {
+        if let crate::Request::Show { .. } = request {
+            shows.push(request).unwrap();
+        }
+    }
+    assert_eq!(shows.as_slice(), [&crate::Request::Show { address, replace: true }]);
+}
+
+#[test]
+fn a_named_place_waits_and_resolves_against_me() {
+    use crate::{Event, Request};
+    let work = Address::Work { project: 7, filter: crate::WorkFilter::All };
+    let home = Address::Home { project: 7 };
+    for (path, name, address, canonical) in [
+        (b"/Fabrig/work".as_slice(), b"fabrig".as_slice(), &work, b"/fabrig/work".as_slice()),
+        (b"/nobody", b"fabrig", &home, b"/fabrig"),
+        (b"/fabrig/work", b"new-name", &home, b"/new-name"),
+    ] {
+        let limits = fixtures::limits();
+        let mut root = crate::unlinked(&limits, fixtures::SEED);
+        let watch = fixtures::start(&mut root, skein_lib::List::uncapped());
+        let mut out = Queue::uncapped();
+        crate::step(&mut root, &fixtures::env(&limits), Event::Went { place: crate::address::parse(path) }, &mut out);
+        assert!(root.pages().root_pending(), "{path:?}");
+        assert_eq!(root.pages().address(), &Address::AllHome);
+        for request in &out {
+            if let Request::Show { .. } = request {
+                panic!("a name must wait for me");
+            }
+        }
+        out.clear();
+        deliver_named_me(&mut root, watch, me_named(name), &mut out);
+        assert!(!root.pages().root_pending());
+        assert_eq!(root.pages().address(), address);
+        assert_replacement(&out, address.clone());
+        let me = root.pages().me(root.client());
+        assert_eq!(crate::address::print(address, me).as_deref(), Some(canonical));
+    }
+}
+
+#[test]
+fn a_project_leaving_me_replaces_its_page_with_home_by_the_roots_rule() {
+    use crate::{Event, Place};
+    let limits = fixtures::limits();
+    let mut root = crate::unlinked(&limits, fixtures::SEED);
+    let watch = fixtures::start(&mut root, skein_lib::List::uncapped());
+    let mut out = Queue::uncapped();
+    deliver_named_me(&mut root, watch, me_named(b"fabrig"), &mut out);
+    let address = Address::Settings { project: 7 };
+    crate::step(&mut root, &fixtures::env(&limits), Event::Went { place: Place::Address(address.clone()) }, &mut out);
+    assert_eq!(root.pages().address(), &address);
+    out.clear();
+    let mut me = me_named(b"survivor");
+    me.projects.get_mut(0).unwrap().project = 9;
+    let home = Address::Home { project: 9 };
+    deliver_named_me(&mut root, watch, me, &mut out);
+    assert_eq!(root.pages().address(), &home);
+    assert_replacement(&out, home);
 }

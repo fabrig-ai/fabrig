@@ -442,7 +442,7 @@ pub(crate) fn rail(
     b.style(crate::look::RAIL_NAV);
     entries(b, root, w, bindings, project, parts);
     b.close();
-    new_box(b, w, bindings, parts.new);
+    new_box(b, w, bindings, parts.new, project);
     b.open(Role::Slot);
     b.style(crate::look::RAIL_FOOT);
     if root.forge().playground_running() && !root.forge().leaving() {
@@ -737,20 +737,17 @@ fn ask_link(
     }
     b.close();
 }
-fn new_box(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, new: rail::New) {
-    if new == rail::New::Hidden {
-        return;
-    }
+fn new_box(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, new: rail::New, project: u32) {
     b.open(Role::Slot);
     b.style(crate::look::RAIL_NEW);
-    action(
-        b,
-        Role::Link,
-        &w.say(crate::words::Word::RailNewChange, &[]),
-        PageAct::Go { address: Address::NewChat },
-        false,
-        bindings,
-    );
+    let (role, word, act) = match new {
+        rail::New::Chat => {
+            b.style(crate::look::RAIL_CHAT);
+            (Role::Button, crate::words::Word::NewChat, PageAct::OpenNewChatSheet { project })
+        }
+        rail::New::Change => (Role::Link, crate::words::Word::RailNewChange, PageAct::Go { address: Address::NewChat }),
+    };
+    action(b, role, &w.say(word, &[]), act, false, bindings);
     b.close();
 }
 fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bindings: &mut Bindings) {

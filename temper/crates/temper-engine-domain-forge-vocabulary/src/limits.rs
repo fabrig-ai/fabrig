@@ -67,6 +67,8 @@ pub struct Limits {
     /// Queued rows and recent landed changes in the changes document (client/forge/records.md).
     pub changes_rows: u32,
     pub changes_landed: u32,
+    /// Recent landed changes into the adopted landing branch (client/forge/records.md, 9).
+    pub changes_landed_default: u32,
     pub gates: u32,
     pub receipts_per_gate: u32,
     pub ignored_paths: u32,
@@ -203,6 +205,8 @@ pub fn valid(l: &Limits) -> bool {
         || l.changes_rows > 32
         || l.changes_landed == 0
         || l.changes_landed > 32
+        || l.changes_landed_default == 0
+        || l.changes_landed_default > crate::landing_log::SHOWN_RECENT_LANDINGS
         || l.landings == 0
         || l.landing_rules == 0
         || crate::follows::capacity(l).is_none()

@@ -230,7 +230,7 @@ fn says(text: &[u8], tokens: u64) -> Turn {
 }
 
 fn script(cue: &[u8], turns: Vec<Turn>) -> Script {
-    Script { cue: cue.into(), turns: turns.into() }
+    Script { pace: None, cue: cue.into(), turns: turns.into() }
 }
 
 fn typed_world(settings: &Settings, cue: &[u8], rates: &[Rate], scripts: Box<[Script]>) -> World {

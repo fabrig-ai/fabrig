@@ -160,7 +160,7 @@ impl Census {
                 census.rows.push(row).expect("census rows fit");
                 let _: Option<(u32, RowClock)> = census.index.insert(number, (offset, clock)).expect("row indexes fit");
             } else {
-                let facts = references::Related { chip: row.chip, label: row.label, requester: row.requester };
+                let facts = references::Related::from_line(row);
                 drop(census.other.insert(number, facts).expect("live references fit"));
             }
         }
@@ -291,14 +291,14 @@ impl Tasks {
 
     /// The closest piece of work in the row or selected document's requester chain, excluding the task itself.
     #[must_use]
-    pub fn in_piece(&self, task: u64) -> Option<(Piece, &c::Chip)> {
-        self.references.piece(self.census.as_ref(), task, false)
+    pub fn in_piece(&self, task: u64) -> Option<&c::Chip> {
+        self.references.in_piece(self.census.as_ref(), task)
     }
 
     /// The job's nearest requester goal, or its nearest other piece of work.
     #[must_use]
     pub fn job_piece(&self, task: u64) -> Option<(Piece, &c::Chip)> {
-        self.references.piece(self.census.as_ref(), task, true)
+        self.references.job_piece(self.census.as_ref(), task)
     }
 
     pub(super) fn select(&mut self, task: Option<&c::Task>, next: &mut u64, out: &mut Queue<Request>) {
@@ -486,6 +486,7 @@ fn query(project: u32) -> c::TaskQuery {
     c::TaskQuery {
         project: Some(project),
         phase: None,
+        work_roots: false,
         order: c::QueryOrder::Number,
         requester: None,
         root: None,

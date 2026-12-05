@@ -201,6 +201,7 @@ fn provider(story: Story) -> llm::Peer {
     script.result = br#"{"form":"report","text":"World answer","fields":{}}"#.as_slice().into();
     jig_channel_kit::fixtures::provider(
         Box::new([skein_fake_llm_domain::api::Script {
+            pace: None,
             cue: Box::default(),
             turns: jig_channel_kit::fixtures::provider_turns(&script),
         }]),

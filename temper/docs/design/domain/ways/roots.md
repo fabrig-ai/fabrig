@@ -44,9 +44,10 @@ work of no way that ended before still reads. A start in a way is
 ## 3. The refusals
 
 The root refuses each before anything is made, in words naming the
-ways the project offers, as a start's refusals do (`README.md`, 2),
-the stock's where its home holds no `ways.toml`, and the batch
-member's place, from 1:
+ways the project offers for a words-only start (`README.md`, 2), or
+its whole offer if all are landing exits. With no `ways.toml`, it names
+the stock's ways for a words-only start. It gives the batch member's
+place, from 1:
 
 - **A party's own batch:** jig's `Create`, or `Propose` of a batch, as
   a client sends them, holding a root that is work: ``task 1 would be
@@ -94,9 +95,9 @@ Focused, in temper's engine world:
   role's refused naming `start`; every start in each stock way making a
   root that keeps its recipes.
 - **Each start's refusal names the ways:** `StartWork` naming no way
-  where there is no default, naming one not offered, and naming a way
-  taking `diff` without handing in code; a role's `start` naming a way outside its grant; and
-  each refusal of 3, each checked by its words.
+  where there is no default, naming one not offered, and naming a landing
+  exit without handing in code; a role's `start` naming a way outside
+  its grant; and each refusal of 3, each checked by its words.
 
 ## 6. Open questions
 

@@ -6,6 +6,7 @@ mod fixtures;
 mod frame;
 mod look;
 mod paths;
+mod rail;
 pub(crate) mod times;
 mod waits;
 pub(crate) mod words;

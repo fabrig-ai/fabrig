@@ -169,10 +169,13 @@ desktop browsers are well supported (the user, 10-26).
   const is linked only where it is used and the log stays out of the
   worker's module. Another package reads them through this API, never
   by path (`draft/archive/own-files.md`, 2).
-- **Its pace** is the fakes' latencies, which their documents gain: the
-  fake LLM's before each reply's pieces, the fake forge's CI's before
-  its verdict, each a fixed duration, so that a delegate's phases show
-  at 1×. The box's fakes keep none.
+- **Its pace** is the fakes' latencies from their documents
+  (`protocol/setup/playground.md`, 9), on the box too. The model takes
+  a seeded delay before each reply, inheriting the document's range
+  unless the script supplies its own. The forge draws a delay when
+  each CI job starts; a sequence waits for each predecessor and can
+  set pace by job and by changes in the head's tree. A fixed or zero
+  delay is a range with equal ends. The delegate's phases show at 1×.
 - **One world per story.** A story's scripts rely on its repository's
   state, so a story is chosen in the frame, and a reset starts the same
   story again on a fresh world.
@@ -326,6 +329,14 @@ delegate's phases; the frame's speed changes how long the person waits
   A from the welcome to the CSV change landed and the other two
   requests answered. Within a world's budget (`testing/checks.md`,
   1).
+- **Native work timing:** measure a scripted stock goal and a standalone
+  scripted change from identical ready worlds, with zero injected model
+  and CI delay. Use a fixed seed and the same small edit. Stop the change's
+  clock when it lands; stop the goal's when its child has landed into the
+  goal branch and the closer has landed that branch and ended the goal.
+  Verify the forge's landing head and edited file. Record native host
+  elapsed time apart from simulated time, setup and teardown; this is a
+  measurement, not a timing assertion.
 - **The documents' memory bounds** are checked at start as any
   document's are, so a story past them fails its walk.
 - **The native heap at start, in the gate:** `tests/playground`'s `memory`

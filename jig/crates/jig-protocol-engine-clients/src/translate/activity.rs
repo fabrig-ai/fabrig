@@ -1,6 +1,8 @@
 //! Page-carried immutable activity and opaque turns (protocol/client/wire.md, 1).
 use super::{chips, objects::question_answer, w};
 use crate::generated::client as mapped;
+use alloc::boxed::Box;
+use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::reads;
 use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::bytes;
@@ -126,6 +128,17 @@ pub fn page_turn(
     private: &crate::Private,
     limits: &w::Limits,
 ) -> Result<w::DecodedActivityLine, w::Problem> {
+    page_turn_form(task, value, supplied, private, limits, true)
+}
+
+pub(super) fn page_turn_form(
+    task: u64,
+    value: &t::ActivityLine,
+    supplied: Option<&reads::PageTurn>,
+    private: &crate::Private,
+    limits: &w::Limits,
+    display: bool,
+) -> Result<w::DecodedActivityLine, w::Problem> {
     let invalid = w::Problem { path: w::paths::DECODED_ACTIVITY_LINE_DECODED, reason: skein_codec::Reason::Tag };
     if value.task != task {
         return Err(invalid);
@@ -143,7 +156,11 @@ pub fn page_turn(
                         reads::PageTurn::Carried(_) => None,
                         reads::PageTurn::TooLarge { .. } | reads::PageTurn::Unread => unreachable!("carried turn"),
                     };
-                    Some(archive(record, projection, limits)?)
+                    Some(if display {
+                        archive(record, projection, limits)?
+                    } else {
+                        archive_form(record, projection, carry_bound(limits), false)?
+                    })
                 }
                 reads::PageTurn::TooLarge { spent, read, at, bytes } => Some(w::ArchivedTurn {
                     task,
@@ -178,27 +195,68 @@ pub fn page_turn(
     Ok(w::DecodedActivityLine { source: line(value)?, decoded })
 }
 
-/// The same immutable archive serves a page and a single-turn read.
+pub(super) fn carry_bound(limits: &w::Limits) -> u32 {
+    limits.turn_carried_bytes.min(w::CEILINGS.turn_carried_bytes)
+}
+
+pub(super) fn named(
+    record: &jig_domain_core_vocabulary::TurnRecord,
+    private: Option<&crate::Private>,
+    limits: &w::Limits,
+) -> Result<w::ReadValue, w::Problem> {
+    let prefix = w::ReadValue::Turn(carried(record, Box::new([]))).measure(limits)?;
+    let room = reply_room(prefix, limits)?.min(carry_bound(limits));
+    Ok(w::ReadValue::Turn(archive_form(record, private, room, true)?))
+}
+
+pub(super) fn reply_room(prefix: u32, limits: &w::Limits) -> Result<u32, w::Problem> {
+    limits
+        .owned_record
+        .min(w::CEILINGS.owned_record)
+        .checked_sub(prefix)
+        .ok_or(w::paths::OWNED_RECORD.problem(skein_codec::Reason::Bound))
+}
+
+/// Physical source ceiling for a store-admitted archive, before the outgoing carrier is fitted.
+pub const ARCHIVE_SOURCE_BYTES: u32 = jig_protocol_store::core_v6::CEILINGS.turn_record_transcript;
+
+/// Fit one archive within the carried-turn bound, without a containing reply.
 pub fn archive(
     record: &jig_domain_core_vocabulary::TurnRecord,
     private: Option<&crate::Private>,
     limits: &w::Limits,
 ) -> Result<w::ArchivedTurn, w::Problem> {
+    archive_form(record, private, carry_bound(limits), true)
+}
+
+/// The same immutable archive serves a page and a single-turn read.
+fn archive_form(
+    record: &jig_domain_core_vocabulary::TurnRecord,
+    private: Option<&crate::Private>,
+    bound: u32,
+    display: bool,
+) -> Result<w::ArchivedTurn, w::Problem> {
     let path = w::paths::TURN_CARRIED_BYTES;
-    if record.transcript.len()
-        > skein_lib::length::usize_of(limits.turn_carried_bytes.min(w::CEILINGS.turn_carried_bytes))
-    {
-        return Err(w::Problem { path, reason: skein_codec::Reason::Bound });
+    let over = path.problem(skein_codec::Reason::Bound);
+    // The source is a store-admitted turn, not an incoming wire carrier.
+    let original = skein_lib::length::len_u64(record.transcript.len());
+    if original > u64::from(ARCHIVE_SOURCE_BYTES) {
+        return Err(over);
     }
     let bytes = match private {
-        None => bytes::copy_of(&record.transcript),
+        // If the original fits, a shorter ordinary form also fits.
+        None if display && original <= u64::from(bound) => bytes::copy_of(&record.transcript),
+        None => match jig_protocol_transcript::ordinary_archive(&record.transcript) {
+            Some(copy) => copy,
+            None if original <= u64::from(bound) => bytes::copy_of(&record.transcript),
+            None => return Err(over),
+        },
         Some(private) => {
-            let bound = limits.turn_carried_bytes.min(w::CEILINGS.turn_carried_bytes);
             let projection = jig_protocol_transcript::Limits::new(
-                bound,
-                jig_protocol_transcript::TurnLimits { messages: bound, blocks: bound, text: bound, outcome: bound },
+                ARCHIVE_SOURCE_BYTES,
+                jig_protocol_transcript::TurnLimits { messages: 0, blocks: 0, text: 0, outcome: 0 },
             );
-            match jig_protocol_transcript::withhold(&projection, &record.transcript, private) {
+            match jig_protocol_transcript::withhold_within(&projection, &record.transcript, private, bound) {
                 Ok(bytes) => bytes,
                 Err(jig_protocol_transcript::Undecodable::TooLarge) => {
                     return Err(w::Problem { path, reason: skein_codec::Reason::Bound });
@@ -211,12 +269,19 @@ pub fn archive(
             }
         }
     };
-    Ok(w::ArchivedTurn {
+    if skein_lib::length::len_u64(bytes.len()) > u64::from(bound) {
+        return Err(over);
+    }
+    Ok(carried(record, bytes))
+}
+
+fn carried(record: &jig_domain_core_vocabulary::TurnRecord, bytes: Box<[u8]>) -> w::ArchivedTurn {
+    w::ArchivedTurn {
         task: record.task,
         name: w::TurnName { attempt: record.attempt, number: record.turn },
         cumulative: record.spent,
         read: record.read,
         at: record.at.as_nanos(),
         turn: w::TurnBytes::Carried(w::TurnCarried { bytes }),
-    })
+    }
 }

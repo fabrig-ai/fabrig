@@ -127,6 +127,11 @@ caps, as for any machine stacked on a stream (../runtime/io/README.md, 2).
     (`temper/docs/design/client/journey-writer-requests.md`, 1.2, step 4); every
     other owner passes `false`, and its pages
     keep the scrollbars a person's browser draws;
+  - `--disable-smooth-scrolling` where the owner asks for it, `command`'s
+    `disable_smooth_scrolling` (`Harness::without_smooth_scrolling` opts in),
+    and never otherwise. Only temper's `tasks_document_follows_only_from_its_live_tail`
+    story asks: its native PageUp and PageDown settle by keyup, so a mark
+    taken after the key reads the new position;
   - `about:blank` as the first page.
 
   The environment is minimal, and it is the child's whole environment

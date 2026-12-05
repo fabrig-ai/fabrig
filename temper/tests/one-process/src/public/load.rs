@@ -160,7 +160,7 @@ impl Walk {
                         visitor,
                         &c::Ask::Rename {
                             project: 1,
-                            name: c::Text::new(format!("Public name {}", self.phase).into_bytes().into(), 64)
+                            name: c::Text::new(format!("Public-name-{}", self.phase).into_bytes().into(), 64)
                                 .map_err(|why| format!("project name: {why:?}"))?,
                         },
                         u8::try_from(90 + self.phase).map_err(|why| format!("key: {why:?}"))?,
@@ -194,7 +194,7 @@ impl Walk {
                             visitor,
                             &c::Ask::Rename {
                                 project: 1,
-                                name: c::Text::new(b"Public name rate".as_slice().into(), 64)
+                                name: c::Text::new(b"Public-name-rate".as_slice().into(), 64)
                                     .map_err(|why| format!("name: {why:?}"))?,
                             },
                             90,

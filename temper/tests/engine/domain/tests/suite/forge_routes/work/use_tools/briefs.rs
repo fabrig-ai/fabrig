@@ -65,6 +65,17 @@ fn a_roles_ways_in_stock_follow_grant_order_or_list_the_default_alone() {
 }
 
 #[test]
+fn a_roles_brief_lists_granted_delegate_exits_taking_diff() {
+    let mut world = delegate_diff_ways(unadopted(), DELEGATE_DIFF_OFFER);
+    worker(&mut world);
+    let run = role_with(&mut world, 151, 190_000, b"Watch\n\nWays: land, milestone, goal\n");
+    let expected = b"- `milestone`, your default: Bring the pieces together. Starts with a gathering, which start proposes to your person; takes priority.\n- `goal`: Build on the change. Starts with an agent; takes priority.";
+    assert_eq!(section(&run, b"Ways").as_deref(), Some(expected.as_slice()));
+    copies::reply(&mut world, &run, engine::Parts::none());
+    world.close();
+}
+
+#[test]
 fn a_roles_brief_explains_empty_and_malformed_grants() {
     const EMPTY: &[u8] = b"- None: no way your grant names is offered here; ask your person.";
     const FAULT: &[u8] = b"- None: your grant doesn't read: line 4: `May tighten:` names `llm`, which only `May set:` gives; ask your person.";

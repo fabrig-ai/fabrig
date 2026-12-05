@@ -48,6 +48,34 @@ fn provenance(rows: &Map<u64, TaskRow>, project: u32, task: u64, chat: Option<u3
     From::empty()
 }
 
+// Older landings have no snapshot. Only name a root reached by the same
+// bounded, visible requester walk already used for Changes.
+fn work_landing(rows: &Map<u64, TaskRow>, project: u32, task: u64, depth: u32) -> Option<forge::WorkLanding> {
+    let mut row = next(rows, project, task)?;
+    let root = row.work;
+    if root == 0 {
+        return None;
+    }
+    let mut work: Option<forge::WorkLanding> = None;
+    for _ in 0..=depth {
+        if let Some(work) = &mut work {
+            if row.piece && row.name.task != root {
+                work.inside = Some(row.name.clone());
+                break;
+            }
+        } else if row.name.task == root {
+            if !row.piece {
+                return None;
+            }
+            work = Some(forge::WorkLanding { piece: row.name.clone(), inside: None });
+        }
+        let Some(parent) = row.parent() else { break };
+        let Some(parent) = next(rows, project, parent) else { break };
+        row = parent;
+    }
+    work
+}
+
 fn chat_charter(templates: &[Template]) -> Option<u32> {
     for template in templates {
         if template.number == 1 {
@@ -113,6 +141,9 @@ pub fn fill(
     }
     for history in [&mut view.landed, &mut view.landed_default] {
         for row in history.iter_mut() {
+            if row.work.is_none() {
+                row.work = work_landing(rows, view.project, row.task, depth);
+            }
             let from = provenance(rows, view.project, row.task, chat, depth);
             row.goal = from.goal;
             row.chat = from.chat;

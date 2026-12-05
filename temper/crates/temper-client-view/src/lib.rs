@@ -5,6 +5,7 @@
 extern crate alloc;
 mod approve;
 pub mod frame;
+mod new_chat_sheet;
 mod outside;
 pub mod pages;
 mod root;

@@ -59,6 +59,7 @@ pub struct Runner {
     recording: BTreeMap<u32, moves::Recording>,
     kept: BTreeMap<jig_client::Key, render::outcome::Operation>,
     kept_json: bool,
+    activity_thinking: Option<()>,
     ready: bool,
     watching: bool,
     pub(crate) parts: Option<&'static dyn render::Parts>,
@@ -99,10 +100,15 @@ impl Runner {
             recording: BTreeMap::new(),
             kept: BTreeMap::new(),
             kept_json: false,
+            activity_thinking: None,
             ready: false,
             watching: false,
             parts: None,
         }
+    }
+    /// Selects display summaries for the one-shot human activity JSON reader.
+    pub fn show_activity_thinking(&mut self) {
+        self.activity_thinking = Some(());
     }
     pub fn parts(&mut self, parts: &'static dyn render::Parts) {
         self.parts = Some(parts);

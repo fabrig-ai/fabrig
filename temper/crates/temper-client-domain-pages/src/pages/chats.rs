@@ -1,7 +1,9 @@
 //! Chats and their document provenance (temper/docs/design/client/pages/README.md).
 //! The live list is completed independently of the bounded closed page.
 mod copy_start;
+mod started;
 pub use copy_start::CopyRefusal;
+use started::ClosedStart;
 
 use super::{
     Request,
@@ -52,6 +54,7 @@ pub struct Chats {
     filtered_closed: Option<List<c::TaskLine>>,
     first: bool,
     ended_read: EndedRead,
+    closed_start: Option<ClosedStart>,
     page_delivered: bool,
     page_answered: bool,
 }
@@ -81,12 +84,25 @@ impl Chats {
             filtered_closed: None,
             first: true,
             ended_read: EndedRead::new(),
+            closed_start: None,
             page_delivered: false,
             page_answered: false,
         }
     }
+    // A launchpad keeps the lists, not a start's ability to navigate after leaving.
+    pub(super) fn leave_composer(&mut self) {
+        self.start = None;
+        self.opening = None;
+        self.starting_copy = false;
+        self.words = Box::default();
+        self.beyond = 0;
+        self.refusal = None;
+        self.outcome = None;
+        self.copy_refusal = None;
+    }
     pub fn leave(&mut self, out: &mut Queue<Request>) -> u64 {
         self.live_list.end(out);
+        self.stop_start_check(out);
         for handle in [self.live, self.closed, self.goals] {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
@@ -411,12 +427,23 @@ impl Chats {
     pub fn known(&self, client: &Client) -> bool {
         self.live_list.query.is_none() || (self.page_answered && self.live_answered(client))
     }
-    pub(super) fn usable(&self, client: &Client) -> bool {
-        self.live_list.query.is_none() || (self.live(client).is_some() && self.ended_read.usable(client, self.live))
-    }
     pub(super) fn delivered(&self, client: &Client, project: u32) -> bool {
         let Some(query) = &self.live_list.query else { return false };
         query.project == Some(project) && self.page_delivered && self.live_answered(client)
+    }
+    // The start waits for the watch, not its live traversal or closed page.
+    pub(super) fn first_window_answered(&self, client: &Client) -> bool {
+        if self.live_list.query.is_none() {
+            return true;
+        }
+        let Some(document) = client.document(self.live) else { return false };
+        if document.too_large.is_some() || document.state == jig_client::State::Ended {
+            return false;
+        }
+        match document.latest {
+            Some(Latest::Jig(Delivery::Tasks(_))) => true,
+            Some(Latest::Jig(_) | Latest::Family(_)) | None => false,
+        }
     }
     fn live_answered(&self, client: &Client) -> bool {
         self.live_list.answered() || self.too_large(client).is_some()
@@ -506,6 +533,7 @@ fn query(me: &Me, project: u32) -> Option<TaskQuery> {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: c::QueryOrder::Activity,
     })
 }

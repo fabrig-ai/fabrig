@@ -63,7 +63,7 @@ fn scripted_mode(
     };
     let mut charter = scripted_charter(settings);
     charter.mode = mode;
-    children.push(Script { cue: charter.brief.sections[0].text.clone(), turns });
+    children.push(Script { pace: None, cue: charter.brief.sections[0].text.clone(), turns });
     World::with_workspace_scripts_charter(*settings, None, Some(workspace), fixture.checkout, children.into(), charter)
 }
 
@@ -83,6 +83,7 @@ fn mid_work_host_messages_reach_main_and_not_its_working_child() {
         call(b"finish", br#"{"report":"Child settled.","source":"workspace"}"#),
     ]);
     let children = vec![Script {
+        pace: None,
         cue: b"@mid-child".as_slice().into(),
         turns: Box::new([
             call(b"read", br#"{"path":"src/lib.rs"}"#),
@@ -283,6 +284,7 @@ fn drain_waits_for_the_sub_agents_whole_conversation() {
         call(b"finish", br#"{"report":"Not reached.","source":"workspace"}"#),
     ]);
     let children = vec![Script {
+        pace: None,
         cue: b"@drain-child".as_slice().into(),
         turns: Box::new([
             call(b"read", br#"{"path":"src/lib.rs"}"#),
@@ -361,7 +363,7 @@ fn drain_while_awaiting_waiting_or_listening_starts_no_completion() {
             None,
             None,
             skein_fake_checkout::Checkout::new(),
-            Box::new([Script { cue, turns: Box::new([turn]) }]),
+            Box::new([Script { pace: None, cue, turns: Box::new([turn]) }]),
             charter,
         );
         world.drain_at(Time::from_nanos(if phase == "wait-call" { 50_000_000 } else { 150_000_000 }));
@@ -390,7 +392,7 @@ fn drain_preserves_a_turn_that_parks_without_waiting() {
             None,
             None,
             skein_fake_checkout::Checkout::new(),
-            Box::new([Script { cue, turns: Box::new([turn]) }]),
+            Box::new([Script { pace: None, cue, turns: Box::new([turn]) }]),
             charter,
         );
         world.drain_at(Time::from_nanos(50_000_000));

@@ -15,8 +15,9 @@ schemas, decodes what the LLM calls, and renders what the tools return.
 
 - **Translation.** A completion the domain asks for becomes one call of
   skein's client. Its blocks, usage and stop come back as one completion,
-  or as one failure with its class and evidence. Retrying is the session's
-  (domain/session.md, section 4); nothing retries here.
+  or as one failure with its class and evidence. Retrying after a terminal
+  is the session's (domain/session.md, section 4). The summary-option
+  fallback is part of the same call (section 6).
 - **Schemas are the protocol layer's:**
   - smith's own tools' are written here, stating the limits they meet;
   - `finish`'s is generated from the result contract;
@@ -56,7 +57,8 @@ A completion's prompt is built from what the domain gives:
 
 - **the system text,** which the domain wrote (../domain/run-start.md, 1.3);
 - **the messages,** in order. Each block is translated, and a provider's
-  replay goes back verbatim, only to its own dialect;
+  replay goes back only to its own dialect, with Responses display lists
+  empty (skein's `llm/wire.md`, 1.8);
 - **the tools offered,** with their schemas (section 3), and the
   completion's tool choice;
 - **the model, and the prompt's output cap,** the charter's `output` for
@@ -483,6 +485,26 @@ program backend sends none of these messages, keeping its own history
 
   The session's classes are these, unchanged (domain/session.md,
   section 4).
+- **A Responses summary refusal is a transport fallback.** On the first
+  pre-stream refusal naming `reasoning.summary` on an attempt that sent
+  it (skein's `llm/wire.md`, 1.8), remember that the configured endpoint,
+  credential account and exact model do not accept it. Keep that fact for
+  the worker's lifetime, across credential generations, and do not apply
+  it to other endpoint, account or model tuples. Give the operator one
+  notice on the transition, containing neither provider text nor a
+  credential. Without advancing the prompt's history or giving the
+  session a failure, measure and submit the same call once without the
+  summary option. Its whole deadline and cancellation still belong to
+  the original call. A pending replacement can expire or be cancelled
+  without sending; the session gets one terminal. The replacement and
+  all other failures follow the ordinary policy.
+- **The summary option takes no room.** Derived room, startup framing
+  and the guard measure the ordinary request, without the summary
+  option, so briefs and wakes are sized as if it were never asked. At
+  dispatch, when the request with the option passes a request or head
+  limit the ordinary one fits, the same call is measured and sent
+  without it. This is local: no provider call, no refusal notice and
+  nothing remembered.
 - **A failure's detail is the operator's.** The provider's text goes up
   with the failure, within skein's failure detail (limits-derivation.md, 1.2). The
   operator's line on standard error shows it clipped (limits.md, 2.4),

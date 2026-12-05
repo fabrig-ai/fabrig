@@ -18,6 +18,7 @@ const START: &[u8] = b"start";
 fn work(world: &mut World) -> u64 {
     let agent = member(world, AGENT, b"start a work");
     let recipes = tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: b"application source".as_slice().into(),
@@ -240,6 +241,7 @@ pub(super) fn party_recipe(name: &[u8], member: &jig::ops::party::Member) -> tas
 pub(super) fn party_work(member: &mut jig::ops::party::Member, set: &[u8], recipes: Box<[tasks::Recipe]>) {
     member.recipe = Some(recipes[0].name.clone());
     member.recipes = Some(Box::new(tasks::Recipes {
+        origin: None,
         name: set.into(),
         shown: Box::new([]),
         source: Box::new([]),

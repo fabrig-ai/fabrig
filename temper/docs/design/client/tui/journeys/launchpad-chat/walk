@@ -2,10 +2,11 @@ walk 2
 after project-landing
 tui see "then press Approve."
 tui approve
-tui see "Ask temper"
-tui see "Hello is ready."
+tui see "Tab switches"
+tui see "No open chats"
 tui mark
 tui key char "/"
+tui see "Ask temper"
 tui see "Start a new chat"
 tui mark
 tui key escape

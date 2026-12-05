@@ -49,17 +49,6 @@ fn at(seconds: u64) -> Time {
 fn wall(seconds: u64) -> Wall {
     Wall::from_nanos(seconds.checked_mul(1_000_000_000).expect("wall"))
 }
-// RFC 7515 Appendix A.2 and RFC 9500 section 2.1 testRSA2048 are public
-// test keys, never secrets. This is this crate's only fixture key seam.
-fn test_key(second: bool) -> Secret {
-    let name =
-        if second { "rfc9500-2.1-testRSA2048-public-test-key.pk8.der" } else { "rfc7515-a2-public-test-key.pk8.der" };
-    Secret::new(
-        std::fs::read(std::path::Path::new("tests/fixtures").join(name))
-            .expect("published PKCS#8 test key")
-            .into_boxed_slice(),
-    )
-}
 fn issuer_limits() -> issuer::Limits {
     issuer::Limits {
         clients: 1,
@@ -88,7 +77,7 @@ fn make_issuer(second: bool, public: bool) -> issuer::Issuer {
             userinfo_endpoint: boxed(USERINFO),
             jwks_uri: boxed(KEYS),
             clients,
-            key: test_key(second),
+            key: skein_oauth_issuer_world::test_key(second),
         },
         issuer_limits(),
     )

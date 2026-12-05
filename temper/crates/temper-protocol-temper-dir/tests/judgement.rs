@@ -524,6 +524,20 @@ fn method_means_any_listed_method_entry_not_hooks() {
 }
 
 #[test]
+fn the_delivery_hint_is_a_file_or_link_in_the_hooks_listing_only() {
+    use At::{Entry, File, Listing};
+    const DELIVER: &str = ".temper/hooks/deliver";
+    for (kind, present) in
+        [(EntryKind::File, true), (EntryKind::Link, true), (EntryKind::Directory, false), (EntryKind::Submodule, false)]
+    {
+        let (reading, reads) = tree(&[Listing(HOOKS), Entry(DELIVER, kind), File(CONFIG, GOOD_HOOKS)]).read(FILE_BYTES);
+        assert_eq!(reading.delivery_hook(), present, "{kind:?}");
+        assert_eq!(reads, [ROOT, HOOKS, CONFIG], "the hook body isn't read or followed");
+        assert!(reading.method_files().is_empty(), "the hint isn't a method file");
+    }
+}
+
+#[test]
 fn reading_requests_sorted_listings_then_sorted_regular_files() {
     use At::{Entry, File, Listing};
     const ANSWER_BUDGET: u32 = 8_192;

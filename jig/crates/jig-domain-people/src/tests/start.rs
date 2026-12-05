@@ -491,6 +491,44 @@ fn explicit_start_fits_names_without_canonical_or_selector_judgments() {
 }
 
 #[test]
+fn a_saved_make_act_keeps_the_layouts_project_name_bound() {
+    for (bytes, fits) in [(33, true), (64, true), (65, false)] {
+        let env = env();
+        let (mut domain, mut out) = new_start(&env);
+        let row = Stored::Acted {
+            key: ActKey { connector: 1, key: [1; 16] },
+            act: Box::new(DeploymentIntent {
+                scope: ApplicationScope::Deployment,
+                op: Op::MakeProject { maker: Some(1), name: "a".repeat(bytes).into_boxed_str(), policy: 1 },
+            }),
+            outcome: Outcome::refused(Refusal::NameTaken),
+            at: Wall::EPOCH,
+        };
+        let key = row.key();
+        load(&mut domain, &env, row, &mut out);
+        if fits {
+            assert_eq!(domain.restore_failure(), None, "name of {bytes} bytes fits the stored act");
+            assert!(domain.start_link());
+            domain.start_sweep();
+            assert!(domain.start_complete(&env));
+        } else {
+            assert_eq!(
+                domain.restore_failure(),
+                Some(RestoreFailure {
+                    key,
+                    cause: RestoreCause::Bound { which: RestoreBound::NameBytes, held: 65, limit: 64 },
+                })
+            );
+            assert_eq!(
+                out.pop(),
+                Some(Request::RestoreRefused { key, refusal: Refusal::Limit { which: LimitKind::Restore } })
+            );
+        }
+        assert!(out.is_empty());
+    }
+}
+
+#[test]
 fn explicit_start_checks_nested_bytes_and_shared_request_capacity() {
     for oversized in [false, true] {
         let mut env = env();
@@ -1111,12 +1149,12 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                 3 => (
                     PartyIntent::one(
                         jig_domain_contract::requests::ApplicationScope::Project(1),
-                        Op::Rename { name: "a".repeat(NAME_BYTES + usize::try_from(extra).unwrap()).into_boxed_str() },
+                        Op::Rename { name: "a".repeat(64 + usize::try_from(extra).unwrap()).into_boxed_str() },
                     ),
                     Outcome::SignedOut,
                     RestoreBound::NameBytes,
-                    u32::try_from(NAME_BYTES).unwrap() + extra,
-                    u32::try_from(NAME_BYTES).unwrap(),
+                    64 + extra,
+                    64,
                 ),
                 4 => (
                     PartyIntent::one(

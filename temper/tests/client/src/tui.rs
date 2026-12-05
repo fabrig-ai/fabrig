@@ -192,11 +192,6 @@ impl Tui {
         self.press(world, words.chars().map(Key::Char).collect());
     }
 
-    /// Walks Needs you from the launchpad's empty box.
-    pub fn walk_needs(&mut self, world: &mut World<Temper, Joint>) {
-        self.press(world, vec![Key::Paste(b"/needs".as_slice().into()), Key::Enter]);
-    }
-
     /// The frame's rows without terminal padding.
     pub fn rows(&mut self) -> Vec<String> {
         self.text().lines().map(|row| row.trim().to_owned()).collect()

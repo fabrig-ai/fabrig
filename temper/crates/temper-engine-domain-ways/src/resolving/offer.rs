@@ -328,6 +328,7 @@ mod tests {
             let change = WayChange {
                 into: Into::Base,
                 producer: None,
+                producer_recipe: None,
                 producer_llm: None,
                 handed: true,
                 questions: Questions::None,

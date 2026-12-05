@@ -9,7 +9,7 @@ use temper_client_browser_world::{ABSENT, Stories, Tier, WITHIN};
 const REPOSITORIES: u32 = 45;
 const PAGE: u32 = 30;
 const PHONE_HEIGHT: u32 = 800;
-const REPOSITORIES_ADDRESS: &[u8] = b"/projects/1/settings/repositories";
+const REPOSITORIES_ADDRESS: &[u8] = b"/Demo/settings/repositories";
 
 #[test]
 fn scrolling_the_sheet_reads_more_then_search_picks_and_adopts() {

@@ -11,9 +11,102 @@ use jig_client_protocol_wire::VERSION;
 use skein_lib::{Reader, Writer, length::len_u64};
 
 #[must_use]
+#[expect(clippy::manual_map, reason = "step code makes optional translations explicit without function values")]
 pub fn read(read: &c::Read) -> w::Read {
-    client::read_to_record(read)
+    match read {
+        c::Read::Activity { task, before, thinking: _ } => {
+            w::Read::Activity(w::ReadActivity { task: *task, before: cursor(before.as_ref()) })
+        }
+        c::Read::ActivityBeside { task, position, side, thinking: _ } => {
+            w::Read::ActivityBeside(w::ReadActivityBeside {
+                task: *task,
+                position: *position,
+                side: client::activity_side_to_record(side),
+            })
+        }
+        c::Read::Tasks { query, live, ended } => w::Read::Tasks(w::ReadTasks {
+            query: client::task_query_to_record(query),
+            live: cursor(live.as_ref()),
+            ended: cursor(ended.as_ref()),
+        }),
+        c::Read::Me => w::Read::Me,
+        c::Read::Task { task } => w::Read::Task(w::ReadTask { task: *task }),
+        c::Read::Proposal { proposal } => {
+            w::Read::Proposal(w::ReadProposal { proposal: client::proposal_key_to_record(proposal) })
+        }
+        c::Read::Escalation { task } => w::Read::Escalation(w::ReadEscalation { task: *task }),
+        c::Read::Question { task, message } => w::Read::Question(w::ReadQuestion { task: *task, message: *message }),
+        c::Read::PersonTask { task } => w::Read::PersonTask(w::ReadPersonTask { task: *task }),
+        c::Read::Result { task } => w::Read::Result(w::ReadResult { task: *task }),
+        c::Read::Ended { task, after } => w::Read::Ended(w::ReadEnded { task: *task, after: cursor(after.as_ref()) }),
+        c::Read::History { task, subtree, after } => {
+            w::Read::History(w::ReadHistory { task: *task, subtree: *subtree, after: cursor(after.as_ref()) })
+        }
+        c::Read::Inbox { group, project, kind, goal, after } => w::Read::Inbox(w::ReadInbox {
+            group: client::inbox_read_group_to_record(group),
+            project: *project,
+            kind: match kind {
+                Some(kind) => Some(client::inbox_group_to_record(kind)),
+                None => None,
+            },
+            goal: *goal,
+            after: cursor(after.as_ref()),
+        }),
+        c::Read::Spend { project, after } => {
+            w::Read::Spend(w::ReadSpend { project: *project, after: cursor(after.as_ref()) })
+        }
+        c::Read::Project { project } => w::Read::Project(w::ReadProject { project: *project }),
+        c::Read::Notes { scope, description, after } => w::Read::Notes(w::ReadNotes {
+            scope: super::client::note_scope_to_record(scope),
+            description: match description {
+                Some(text) => Some(super::client::client_text_to_record(text)),
+                None => None,
+            },
+            after: cursor(after.as_ref()),
+        }),
+        c::Read::Deployment => w::Read::Deployment,
+        c::Read::Turn { task, attempt, turn } => {
+            w::Read::Turn(w::ReadTurn { task: *task, attempt: *attempt, turn: *turn })
+        }
+        c::Read::Settings => w::Read::Settings,
+        c::Read::Setting(held) => w::Read::Setting(client::read_setting_to_record(held)),
+        c::Read::Revision(held) => w::Read::Revision(client::read_revision_to_record(held)),
+        c::Read::Revisions(held) => w::Read::Revisions(client::read_revisions_to_record(held)),
+        c::Read::TaskText { task, field, from } => w::Read::TaskText(w::ReadTaskText {
+            task: *task,
+            field: client::task_text_field_to_record(field),
+            from: *from,
+        }),
+        c::Read::Waits { project, kind, party, due, after } => w::Read::Waits(w::ReadWaits {
+            project: *project,
+            kind: match kind {
+                Some(kind) => Some(client::wait_kind_to_record(kind)),
+                None => None,
+            },
+            party: *party,
+            due: *due,
+            after: cursor(after.as_ref()),
+        }),
+        c::Read::Words { task, message } => w::Read::Words(w::ReadWords { task: *task, message: *message }),
+        c::Read::Processes { task, after } => {
+            w::Read::Processes(w::ReadProcesses { task: *task, after: cursor(after.as_ref()) })
+        }
+        c::Read::Output { task, attempt, process, from } => w::Read::Output(w::ReadOutput {
+            task: *task,
+            attempt: *attempt,
+            process: *process,
+            from: client::output_from_to_record(from),
+        }),
+    }
 }
+#[expect(clippy::manual_map, reason = "step code translates the cursor without a function value")]
+fn cursor(cursor: Option<&c::Cursor>) -> Option<w::Cursor> {
+    match cursor {
+        Some(value) => Some(super::client::cursor_to_record(value)),
+        None => None,
+    }
+}
+
 /// The read exchange's owner envelope; family records remain opaque.
 pub fn owned(value: Readable, limits: &w::Limits) -> Result<w::Owned, w::Problem> {
     let (owner, version, record) = match value {
@@ -37,6 +130,10 @@ pub fn none(value: &w::ReadNone) -> c::ReadNone {
 
 /// Decodes a whole discriminated document against the original client limits.
 pub fn value(bytes: &[u8], limits: &Limits) -> Result<c::ReadValue, Undecodable> {
+    value_selected(bytes, limits, false)
+}
+
+pub(crate) fn value_selected(bytes: &[u8], limits: &Limits, thinking: bool) -> Result<c::ReadValue, Undecodable> {
     if len_u64(bytes.len()) > limits.client().document_bytes {
         return Err(Undecodable::TooLarge);
     }
@@ -94,7 +191,9 @@ pub fn value(bytes: &[u8], limits: &Limits) -> Result<c::ReadValue, Undecodable>
             Ok(page) => c::ReadValue::Output(Box::new(page)),
             Err(problem) => return Err(super::classify(problem)),
         },
-        w::ReadValue::Activity(record) => c::ReadValue::Activity(Box::new(pages::activity_page(record, limits)?)),
+        w::ReadValue::Activity(record) => {
+            c::ReadValue::Activity(Box::new(pages::activity_page_selected(record, limits, thinking)?))
+        }
         w::ReadValue::Inbox(record) => c::ReadValue::Inbox(Box::new(pages::inbox_page(record, limits)?)),
         w::ReadValue::Spend(record) => c::ReadValue::Spend(Box::new(pages::spend_page(record, limits)?)),
         w::ReadValue::Notes(record) => c::ReadValue::Notes(Box::new(pages::note_page(record, limits)?)),

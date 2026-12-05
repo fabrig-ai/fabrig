@@ -293,9 +293,9 @@ fn tell_body_names_the_page_only_when_the_whole_line_fits() {
     for title in [Some(b"Prover".as_slice().into()), None] {
         let about = About { address: Address::Talk { project: 1, task: 52 }, title };
         let line = if about.title.is_some() {
-            b"\n\nPage: /projects/1/talk/52 (Prover)".as_slice()
+            b"\n\nPage: /Project-1/talk/52 (Prover)".as_slice()
         } else {
-            b"\n\nPage: /projects/1/talk/52".as_slice()
+            b"\n\nPage: /Project-1/talk/52".as_slice()
         };
         for length in [16, 4096 - line.len(), 4097 - line.len(), 4090, 4097] {
             let mut root = setup();
@@ -318,7 +318,7 @@ fn tell_body_names_the_page_only_when_the_whole_line_fits() {
     let mut root = setup();
     let (_, file) =
         sent(&tell_about(&mut root, b"The flake is back\nAgain", Some(about(Address::Talk { project: 1, task: 52 }))));
-    assert_eq!(file.body.as_ref(), b"The flake is back\nAgain\n\nPage: /projects/1/talk/52 (Prover)");
+    assert_eq!(file.body.as_ref(), b"The flake is back\nAgain\n\nPage: /Project-1/talk/52 (Prover)");
     assert_eq!(file.title.as_ref(), b"The flake is back");
 }
 

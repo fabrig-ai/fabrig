@@ -72,6 +72,7 @@ pub fn scripts(_forge: std::net::SocketAddr) -> Box<[Script]> {
     scripts.insert(
         0,
         Script {
+            pace: None,
             cue: PERSON.as_bytes().into(),
             turns: Box::new([
                 call(
@@ -99,6 +100,7 @@ pub fn scripts(_forge: std::net::SocketAddr) -> Box<[Script]> {
         },
     );
     scripts.push(Script {
+        pace: None,
         cue: b"@kept_a3".as_slice().into(),
         turns: Box::new([call(
             b"finish",

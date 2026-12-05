@@ -541,6 +541,19 @@ fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
     story.enter();
     let first = story.looked(fixtures::PARTY).expect("first sitting");
     story.go(CLIENT, fixtures::inbox());
+    land_status_goal(&mut story);
+    story.after(Duration::from_secs(31 * 60));
+    story.go(CLIENT, Address::Home { project: PROJECT });
+    let status = story.shown();
+    // The watch reads the new sitting even before the return look completes.
+    assert_eq!(status.previous, Some(first.latest.as_nanos()));
+    assert_eq!(story.looked(fixtures::PARTY).expect("return look").previous, Some(first.latest));
+    assert_eq!((status.landed, status.main, status.seen_main), (2, 1, 0));
+    let words = story.words();
+    assert!(words.contains("One piece of work landed since your last sitting."), "{words}");
+}
+
+fn land_status_goal(story: &mut Story) -> (u64, u64, u64) {
     let goal = story.front.begin_status_goal();
     story.pump();
     let child = story.front.status_goal_change(goal);
@@ -555,15 +568,7 @@ fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
     let whole = story.front.engine.store.change(landing).expect("whole goal landing");
     assert_eq!((&*whole.branch, &*whole.base), (&*child_landing.base, b"main".as_slice()));
     story.finish_landing(goal, landing);
-    story.after(Duration::from_secs(31 * 60));
-    story.go(CLIENT, Address::Home { project: PROJECT });
-    let status = story.shown();
-    // The watch reads the new sitting even before the return look completes.
-    assert_eq!(status.previous, Some(first.latest.as_nanos()));
-    assert_eq!(story.looked(fixtures::PARTY).expect("return look").previous, Some(first.latest));
-    assert_eq!((status.landed, status.main, status.seen_main), (2, 1, 0));
-    let words = story.words();
-    assert!(words.contains("One piece of work landed since your last sitting."), "{words}");
+    (goal, child, landing)
 }
 
 impl Story {
@@ -697,8 +702,8 @@ fn all_home_looks_per_entry_and_joins_both_status_procedures_briefs() {
     assert_eq!(
         brief.lines.iter().map(|line| (line.project, line.name.as_ref(), line.sentence.as_ref())).collect::<Vec<_>>(),
         [
-            (OTHER_PROJECT, b"Project 2".as_slice(), b"Two changes landed.".as_slice()),
-            (PROJECT, b"Project 1".as_slice(), b"One change landed.".as_slice()),
+            (OTHER_PROJECT, b"Project-2".as_slice(), b"Two changes landed.".as_slice()),
+            (PROJECT, b"project-1".as_slice(), b"One change landed.".as_slice()),
         ]
     );
     let first: Vec<_> = [PROJECT, OTHER_PROJECT]
@@ -1038,4 +1043,153 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
     for forbidden in ["Written by the status agent", "refused", "failed", "unfunded"] {
         assert!(!text.contains(forbidden), "Home names no status-run failure: {text}");
     }
+}
+
+#[test]
+fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
+    use skein_ui::Role;
+    use temper_client_domain::{WorkFilter, pages::changes::State};
+    use temper_client_view::look;
+
+    const GOAL_TITLE: &[u8] = b"Land one piece of work";
+    const INDEPENDENT: u8 = 42;
+    const LANDED: usize = 43; // One real piece and 42 independent changes.
+    const DOCUMENT_ROWS: usize = LANDED + 1; // Also includes an older landing of the same piece.
+    let limits = fixtures::domain_limits();
+    assert!(usize::try_from(limits.client.domain.rows).unwrap() < LANDED);
+    let front = Joint::with_status_goal_landing(fixtures::SEED, limits);
+    let mut story = Story::with_front(limits, front);
+    let (goal, child, whole) = land_status_goal(&mut story);
+    let goal_at = restore_recent_changes(&mut story, INDEPENDENT);
+    story.enter();
+    let root = story.probes[CLIENT.0].root.person();
+    let home = home::facts(root, PROJECT, story.env.wall);
+    assert_eq!(home.landed.as_ref().unwrap().count, u32::try_from(LANDED).unwrap());
+    let home_view = landing_view(&story);
+    let home_bars = landing_bars(home_view.tree(), look::HOME_TILE_HOUR);
+    assert_eq!(home_bars.len(), 24);
+    assert_eq!(home_bars[22].done, 1, "the older goal piece");
+    assert_eq!(home_bars[23].done, u64::from(INDEPENDENT));
+    assert_eq!(home_bars[23].total, u64::from(INDEPENDENT));
+    assert_eq!(home.latest.rows[0].title.as_ref(), b"Independent 42");
+    // At the real landing's wall the restored independent changes are still in the future.
+    let before_independent = home::facts(root, PROJECT, goal_at);
+    assert_eq!(before_independent.landed.unwrap().count, 1);
+    let latest = &before_independent.latest.rows[0];
+    assert_eq!((latest.kind, latest.title.as_ref(), latest.at), (home::LatestKind::Landed, GOAL_TITLE, goal_at));
+    let looks = story.probes[CLIENT.0].looks.len();
+
+    story.go(CLIENT, Address::Work { project: PROJECT, filter: WorkFilter::All });
+    assert_eq!(story.probes[CLIENT.0].looks.len(), looks, "Work does not look");
+    let root = story.probes[CLIENT.0].root.person();
+    let changes = root.pages().changes().expect("Work watches changes");
+    let State::Shown(panel) = changes.state() else { panic!("the engine's document decoded: {changes:?}") };
+    assert_eq!(usize::try_from(panel.landed_default.len()).unwrap(), DOCUMENT_ROWS);
+    assert!(panel.landed.iter().any(|row| row.task == child && !row.default_branch));
+    assert!(!panel.landed_default.iter().any(|row| row.task == child));
+    let goal_row = panel.landed_default.iter().find(|row| row.task == whole).expect("goal branch into main");
+    assert_eq!(goal_row.goal.as_ref().map(|from| (from.task, from.title.as_ref())), Some((goal, GOAL_TITLE)));
+    let work = goal_row.work.as_ref().expect("the real goal's work provenance arrived over the wire");
+    assert_eq!((work.piece.task, work.piece.title.as_ref(), &work.inside), (goal, GOAL_TITLE, &None));
+    assert_eq!(panel.landed_default.iter().filter(|row| row.work.is_none()).count(), usize::from(INDEPENDENT));
+    let work_view = landing_view(&story);
+    let work_tree = work_view.tree();
+    assert_eq!(landing_bars(work_tree, look::WORK_DAY_HOUR), home_bars);
+    let section_at = work_tree
+        .nodes()
+        .iter()
+        .position(|node| node.role == Role::Region && node.name.as_deref() == Some("Landed, last 24 h · 43".as_bytes()))
+        .expect("Work's named section");
+    let end = section_at + usize::try_from(work_tree.nodes()[section_at].size).unwrap();
+    let section = &work_tree.nodes()[section_at..end];
+    let fold_at = section
+        .iter()
+        .position(|n| n.role == Role::Disclosure && n.name.as_deref() == Some(b"35 more in the last 24 hours"))
+        .expect("the remainder is folded");
+    let row = |n: &&skein_ui::Node| n.styles.as_slice().contains(&look::WORK_DAY_ROW);
+    assert_eq!(section[..fold_at].iter().filter(row).count(), 8);
+    assert_eq!(section[fold_at..].iter().filter(row).count(), 35);
+    let names = |nodes: &[skein_ui::Node]| {
+        nodes
+            .iter()
+            .filter_map(|n| (n.role == Role::Link).then_some(n.name.as_deref()).flatten().map(<[u8]>::to_vec))
+            .collect::<Vec<_>>()
+    };
+    let mut newest = vec![b"Changes".to_vec()];
+    newest.extend((35..=42).rev().map(|n| format!("Independent {n}").into_bytes()));
+    assert_eq!(names(&section[..fold_at]), newest);
+    assert_eq!(names(&section[fold_at..]).last().unwrap(), GOAL_TITLE);
+}
+
+fn restore_recent_changes(story: &mut Story, independent: u8) -> Wall {
+    const SUPERSEDED_CHANGE: u64 = 20_000;
+    let mut record = story
+        .front
+        .engine
+        .store
+        .rows
+        .values()
+        .find_map(|record| {
+            if let Record::Forge { row } = record
+                && let forge::Stored::LandingLog(log) = row.as_ref()
+                && log.recent_main.is_some()
+            {
+                return Some(log.clone());
+            }
+            None
+        })
+        .expect("the real goal landing kept a separate main history");
+    let recent = record.recent_main.as_mut().expect("main history");
+    let [goal] = recent.changes.as_ref() else { panic!("one real landing into main") };
+    let goal_at = goal.at;
+    let mut superseded = goal.clone();
+    superseded.task = SUPERSEDED_CHANGE;
+    superseded.at = Wall::from_nanos(goal_at.as_nanos().saturating_sub(1));
+    superseded.work.as_mut().expect("the landing retained the work root").piece.title =
+        b"Superseded title".as_slice().into();
+    let mut changes = vec![superseded, goal.clone()];
+    let engine = &mut story.front.engine;
+    engine.close();
+    story.env.now = story.env.now.saturating_add(Duration::from_secs(90 * 60));
+    story.env.wall = Wall::from_nanos(story.env.now.as_nanos());
+    let at = story.env.wall.as_nanos() - 60_000_000_000;
+    changes.extend((1..=independent).map(|n| forge::RecentLanding {
+        work: None,
+        task: 10_000 + u64::from(n),
+        at: Wall::from_nanos(at + u64::from(n)),
+        commit: [n; 32],
+        title: format!("Independent {n}").into_bytes().into_boxed_slice(),
+        signed: Box::new([]),
+    }));
+    recent.changes = changes.into_boxed_slice();
+    let mut snapshot = engine.store.fork();
+    snapshot.seed(Box::new([Record::Forge { row: Box::new(forge::Stored::LandingLog(record)) }]), Box::new([]));
+    let mut cold = temper_engine_domain_world::direct::Driver::from_store_at(
+        snapshot,
+        engine.restart_configuration(),
+        &engine.env.limits,
+        story.env.wall,
+    );
+    cold.forge = engine.forge.take();
+    cold.settle();
+    *engine = cold;
+    goal_at
+}
+
+fn landing_view(story: &Story) -> temper_client_view::View {
+    let root = story.probes[CLIENT.0].root.person();
+    let mut words = fixtures::phrasebooks(&story.env.limits);
+    words.shell = temper_client_view::words::Shell::Browser;
+    let bounds = fixtures::view_bounds(&story.env.limits, &words);
+    let mut view = temper_client_view::View::new(&bounds, &story.env.limits, words, fixtures::FORGE);
+    temper_client_view::build(&mut view, root, story.env.wall, &mut Queue::uncapped());
+    view
+}
+
+fn landing_bars(tree: &skein_ui::Tree, style: skein_ui::Style) -> Vec<skein_ui::Fraction> {
+    tree.nodes()
+        .iter()
+        .filter(|n| n.styles.as_slice().contains(&style))
+        .map(|n| n.fraction.expect("the semantic bar carries its height"))
+        .collect()
 }

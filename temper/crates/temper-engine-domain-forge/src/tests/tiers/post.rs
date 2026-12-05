@@ -239,6 +239,7 @@ pub(super) fn ready(logged: bool) -> Domain {
             &mut d,
             Event::Restore {
                 record: Stored::LandingLog(LandingLog {
+                    recent_main: None,
                     repository: REPO,
                     landings: Box::new([LoggedLanding {
                         checks: None,
@@ -248,6 +249,7 @@ pub(super) fn ready(logged: bool) -> Domain {
                         at: env().wall,
                         changes: Box::new([
                             LoggedChange {
+                                work: None,
                                 fixes: Box::new([]),
                                 goal: None,
                                 milestone: None,
@@ -260,6 +262,7 @@ pub(super) fn ready(logged: bool) -> Domain {
                                 signed: Box::new([]),
                             },
                             LoggedChange {
+                                work: None,
                                 fixes: Box::new([]),
                                 goal: None,
                                 milestone: None,

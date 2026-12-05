@@ -1,4 +1,4 @@
-use crate::openai::{DecodeError, Json, Limits, json};
+use crate::openai::{DecodeError, Json, Limits, json, write_replay_item};
 use alloc::boxed::Box;
 use skein_json::{Document, Kind, writer::Encoder};
 use skein_lib::{List, bytes, usize_of};
@@ -30,6 +30,8 @@ pub struct Request {
     pub tools: Box<[Tool]>,
     pub input: Box<[Input]>,
     pub effort: Option<Box<[u8]>>,
+    /// Whether to ask for an automatic reasoning summary when effort is set.
+    pub reasoning_summary: bool,
     pub prompt_cache_key: Option<Box<[u8]>>,
     /// Requested serving tier, in the provider's vocabulary.
     pub service_tier: Option<Box<[u8]>>,
@@ -133,13 +135,7 @@ fn write_request(out: &mut Encoder, request: &Request, limits: &Limits) {
         write_input(out, input);
     }
     out.array_end();
-    if let Some(effort) = &request.effort {
-        out.key(b"reasoning");
-        out.object_start();
-        out.key(b"effort");
-        out.string(effort);
-        out.object_end();
-    }
+    write_reasoning_options(out, request.effort.as_deref(), request.reasoning_summary);
     if let Some(key) = &request.prompt_cache_key {
         out.key(b"prompt_cache_key");
         out.string(key);
@@ -155,9 +151,41 @@ fn write_request(out: &mut Encoder, request: &Request, limits: &Limits) {
     out.object_end();
     out.object_end();
 }
+pub(crate) fn write_reasoning_options(out: &mut Encoder, effort: Option<&[u8]>, summary: bool) {
+    if let Some(effort) = effort {
+        out.key(b"reasoning");
+        out.object_start();
+        out.key(b"effort");
+        out.string(effort);
+        if summary {
+            out.key(b"summary");
+            out.string(b"auto");
+        }
+        out.object_end();
+    }
+}
+
+fn write_opaque(out: &mut Encoder, value: &Json) {
+    let mut next = 0;
+    for _token in 0..json::len(value.view()) {
+        let Some(item) = super::response::reasoning::replay_item(value, &mut next).expect("admitted replay objects")
+        else {
+            break;
+        };
+        let reasoning = match item.0.member(json::offset(item), b"type") {
+            Some(kind) => match item.0.token(kind) {
+                Some(token) => token.kind == Kind::String && item.0.text(token) == Some(b"reasoning"),
+                None => false,
+            },
+            None => false,
+        };
+        write_replay_item(out, item, reasoning);
+    }
+}
+
 fn write_input(out: &mut Encoder, input: &Input) {
     match input {
-        Input::Opaque { value } => super::response::reasoning::write_replay(out, value),
+        Input::Opaque { value } => write_opaque(out, value),
         Input::Message { role, text, id, phase, refusal } => {
             out.object_start();
             out.key(b"type");
@@ -271,10 +299,14 @@ pub fn decode_request(value: &Json, limits: &Limits) -> Result<Request, DecodeEr
             return Err(DecodeError::limit(crate::Cap::HistoryItems, limits.history_items));
         }
     }
-    let effort = match json::optional_at(tokens, json::field(tokens, b"reasoning")?)? {
-        Some(value) => optional_text(value, b"effort")?,
-        None => None,
-    };
+    let mut effort = None;
+    let mut reasoning_summary = false;
+    if let Some(reasoning) = json::optional_at(tokens, json::field(tokens, b"reasoning")?)? {
+        effort = optional_text(reasoning, b"effort")?;
+        if let Some(summary) = json::optional_at(reasoning, json::field(reasoning, b"summary")?)? {
+            reasoning_summary = json::text_ref(summary) == Ok(b"auto".as_slice());
+        }
+    }
     let choice = match json::optional_at(tokens, json::field(tokens, b"tool_choice")?)? {
         Some(value) => match json::text_ref(value)? {
             b"auto" => crate::ToolChoice::Auto,
@@ -290,6 +322,7 @@ pub fn decode_request(value: &Json, limits: &Limits) -> Result<Request, DecodeEr
         tools: tools.into_boxed(),
         input: input.into_boxed(),
         effort,
+        reasoning_summary,
         prompt_cache_key,
         service_tier: optional_text(tokens, b"service_tier")?,
         choice,

@@ -173,7 +173,11 @@ pub(crate) fn plain(mut read: Read) -> (Read, Option<Cursor>) {
 }
 impl<A: crate::Application> Engine<A> {
     /// Captures one read at the latest numbered commit. A token receives one terminal.
-    pub fn read(&mut self, now: Time, sign_in: u64, token: Token, read: Read) -> core::result::Result<(), Invalid> {
+    pub fn read(&mut self, now: Time, sign_in: u64, token: Token, mut read: Read) -> core::result::Result<(), Invalid> {
+        // The script names the engine-facing selector; local display choices do not change it.
+        if let Read::Activity { thinking, .. } | Read::ActivityBeside { thinking, .. } = &mut read {
+            *thinking = false;
+        }
         if crate::codec::selector(&read, &self.bounds).is_err() {
             return Err(Invalid::Payload);
         }
@@ -340,7 +344,7 @@ impl<A: crate::Application> Engine<A> {
             }
             if let Ok(page) = crate::codec::read(&page, &self.bounds) {
                 let cursor_query = if let Read::ActivityBeside { task, .. } = query {
-                    Read::Activity { task, before: None }
+                    Read::Activity { task, before: None, thinking: false }
                 } else {
                     query.clone()
                 };
@@ -363,7 +367,7 @@ impl<A: crate::Application> Engine<A> {
         }
     }
     fn read_turn(&self, party: u64, task: u64, attempt: u64, turn: u32) -> core::result::Result<ReadValue, ReadNone> {
-        let Rows::Activity(rows) = self.rows_for(party, &Read::Activity { task, before: None }) else {
+        let Rows::Activity(rows) = self.rows_for(party, &Read::Activity { task, before: None, thinking: false }) else {
             unreachable!("activity rows")
         };
         for row in rows {
@@ -386,7 +390,7 @@ impl<A: crate::Application> Engine<A> {
         let broad = if let Read::Inbox { group, .. } = query {
             Read::Inbox { group: *group, project: None, kind: None, goal: None, after: None }
         } else if let Read::ActivityBeside { task, .. } = query {
-            Read::Activity { task: *task, before: None }
+            Read::Activity { task: *task, before: None, thinking: false }
         } else {
             query.clone()
         };
@@ -525,7 +529,7 @@ mod tests {
         script.bounds.rows = PAGE_ROWS;
         script.truth.sources.push(Source {
             party: ACTIVITY_PARTY,
-            read: Read::Activity { task: ACTIVITY_TASK, before: None },
+            read: Read::Activity { task: ACTIVITY_TASK, before: None, thinking: false },
             rows: Rows::Activity(
                 (1..=ACTIVITY_LINES)
                     .map(|position| DecodedActivityLine {
@@ -553,7 +557,7 @@ mod tests {
             (Side::Earlier, u64::MAX, vec![5, 4], true, false),
         ] {
             let mut engine = activity_engine();
-            let read = Read::ActivityBeside { task: ACTIVITY_TASK, position, side };
+            let read = Read::ActivityBeside { task: ACTIVITY_TASK, position, side, thinking: false };
             let ReadValue::Activity(page) = engine.read_page(ACTIVITY_PARTY, read, None).unwrap() else {
                 panic!("activity page")
             };
@@ -568,11 +572,16 @@ mod tests {
     #[test]
     fn an_earlier_beside_cursor_continues_as_an_activity_read() {
         let mut engine = activity_engine();
-        let read = Read::ActivityBeside { task: ACTIVITY_TASK, position: ACTIVITY_LINES, side: Side::Earlier };
+        let read = Read::ActivityBeside {
+            task: ACTIVITY_TASK,
+            position: ACTIVITY_LINES,
+            side: Side::Earlier,
+            thinking: false,
+        };
         let ReadValue::Activity(page) = engine.read_page(ACTIVITY_PARTY, read, None).unwrap() else {
             panic!("activity page")
         };
-        let read = Read::Activity { task: ACTIVITY_TASK, before: None };
+        let read = Read::Activity { task: ACTIVITY_TASK, before: None, thinking: false };
         let ReadValue::Activity(page) = engine.read_page(ACTIVITY_PARTY, read, page.before).unwrap() else {
             panic!("activity page")
         };

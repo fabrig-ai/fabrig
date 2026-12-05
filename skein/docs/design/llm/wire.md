@@ -184,7 +184,11 @@ refuses the configuration and names the relationship:
   reasoning limit; of `response`, its status, the known usage fields,
   its `service_tier`, error and incomplete details. It never keeps `response.output`,
   `instructions`, `tools` or per-item usage attribution, which echo what
-  it already has or does not read.
+  it already has or does not read. A completed reasoning item's typed
+  summary entries can be kept for display. Summary delta and summary-only
+  progress events yield no output and consume none of the answer,
+  reasoning, or retained-value allowance. The stream still has to frame
+  and parse as the dialect requires.
 - **Of an error,** each dialect keeps its type, code, message, the field
   it names (`param`) and the reset it gives, and of the response head
   the route's request id and limit fields; the report (`vocabulary.md`, section 1.5) is
@@ -207,7 +211,19 @@ refuses the configuration and names the relationship:
   item under the opt-in of section 1.8, which becomes a dropped block.
 - **Memory is one event's retained values,** the tokenizer's text buffer
   and depth stack, and the reader's chunk: never an event's wire bytes.
-  The size of what a provider echoes changes no bound.
+  The size of what a provider echoes changes no bound. Keep optional
+  summary data in bounded space, independently of mandatory fields.
+  Exhausting a summary's space scans past its excess instead of failing
+  the event or crowding out encrypted replay, words or calls.
+- **Scrub credentials before keeping summary text.** Check completed
+  decoded summary prose against the exact nonempty credential sent on
+  that attempt, not a later grant. Omit a summary whose private text
+  cannot be removed, including when a cut would expose only part of a
+  match. The check and its private state must fit within the call's
+  existing bounds; without room, omit the display text. A credential or
+  its match material never reaches a report or replay. Reader-specific
+  private context is withheld at the archive boundary, not inferred from
+  the provider's prose.
 - **Arguments stay text.** Responses' arguments are a string holding JSON;
   the decoder keeps the string's text and never parses it. The caller
   does.
@@ -215,13 +231,14 @@ refuses the configuration and names the relationship:
 ### 1.5 Byte-deterministic encoding
 
 - **The same input encodes to the same bytes.** The same prompt,
-  endpoint, credential and limits always give the same request head and
+  endpoint, credential, request options and limits give the same request head and
   body: fixed key order, compact JSON, no clock, no randomness, no
   iteration over unordered state. Per-call headers are a function of the
   prompt alone.
-- **Replay goes back unchanged.** The dialect writes provider metadata,
-  reasoning and arguments from what it kept, the same way every time, and
-  never rewrites their content.
+- **Replay is deterministic.** The dialect writes provider metadata,
+  reasoning and arguments from what it kept, the same way every time.
+  Responses reasoning summaries are the exception: the input item's list
+  is empty (section 1.8).
 - **So a prefix that is kept is sent again unchanged.** When a caller
   keeps the model, endpoint, affinity, instructions and tools of a
   conversation fixed and only appends to its history, each request's
@@ -352,6 +369,20 @@ a plan's route refuses: `background`, `conversation`,
 admission refuses an explicit output-token cap, and the local output
 bounds still hold.
 
+- **Reasoning.** When a request sends `reasoning.effort`, it also sends
+  `reasoning.summary: "auto"` unless the caller suppresses it for this
+  attempt. Suppressing it leaves effort and every other option unchanged.
+  A request without effort adds no summary option. Both writers use the
+  same rule; the native request decoder preserves whether `"auto"` or
+  omission was sent. Measurement uses the form that will be written.
+  On input replay, both writers send the reasoning item's `summary` as
+  `[]`, including for each item in a reasoning run. They keep its ID,
+  encrypted content, other fields and order, and leave all other replay
+  alone. An already-empty list is encoded as before.
+- **A summary refusal.** A decoded OpenAI HTTP 4xx error envelope whose
+  `error.param` is exactly `reasoning.summary` gives the caller refusal
+  evidence. An SSE error, a message that only mentions the parameter, or
+  an unreadable error envelope does not. Skein does not retry the call.
 - **Response media type.** The public route accepts a missing
   `Content-Type` and validates SSE events through their terminal. An explicit
   type must be `text/event-stream` (case-insensitive, parameters ignored);

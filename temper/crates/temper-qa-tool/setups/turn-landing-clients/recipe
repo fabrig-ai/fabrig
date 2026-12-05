@@ -1,6 +1,6 @@
 recipe 1
 after "turn-landing"
-web reload "/projects/1"
+web reload "/Hello"
 web see "work/hello is in Hello"
 tui see "Ask temper"
 check

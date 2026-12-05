@@ -5,6 +5,7 @@ extern crate alloc;
 pub mod limits;
 pub mod look;
 pub mod paths;
+pub mod rail;
 pub mod words;
 pub use limits::{Limits, valid};
 

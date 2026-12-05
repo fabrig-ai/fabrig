@@ -380,8 +380,7 @@ terminal draw the same path.
   (`over`) over its own, smaller and fainter (`../../../domain/forge/change/branch-path.md`
   , *Drawn apart*). Who acts is the mark alone, the colours the
   look's (`../../web/look.md`): a person's ring the signal's, an agent's
-  star ink, code's square grey. Under the path, on Ask temper's page and
-  How work runs, its legend: an agent, an agent when needed, a person,
+  star ink, code's square grey. Under the path on Ask temper's page, its legend: an agent, an agent when needed, a person,
   code, and the dotted line, "no merge tool above". A way draws its name and
   line over its path; a proposal its two paths, "Before" and "After"; a
   charter or a rule its card, `who`, `name` and `facts`, as a list of
@@ -425,7 +424,7 @@ terminal draw the same path.
     last stop, its words before it; the scene's height its own, 14 under
     that bar (skein's `ui/scenes.md`, 2); the line's fades run across the
     column, from the marks' side to code's.
-- **Pressed,** on Ask temper's page and How work runs alone (`../README.md`; `../settings.md`, 2): each stop but a bar is a
+- **Pressed,** on Ask temper's page (`../README.md`): each stop but a bar is a
   group whose transparent area, 60 by 52 above the line and 60 by 44
   below it across, a row 28 high down the page, carries its act, so that
   a press anywhere on it opens the stop's card (skein's `ui/scenes.md`, 3);
@@ -440,6 +439,26 @@ terminal draw the same path.
   card's top edge is; down the page there is no caret. Its fallback's lines are then buttons doing the same,
   expanded while their card shows, for the keyboard, a screen reader and
   the fake person. In a reply nothing is pressed.
+- **The ways rail,** on How work runs (`../settings-workflow.md`, 1), draws
+  the same supplied `BranchPath`, not a second derivation. Its layout and
+  timing are the settings look's (`../../web/look-settings.md`, 1). The
+  stops' cards use the engine's words, including `line`. Hover or keyboard
+  focus shows the card, and touch on a stop shows the same card; touch
+  away, Escape and scrolling hide it. Focus keeps a visible stop marker
+  and a way to read its card without pointing or animation. The bar is
+  not a press control. Moving among ways hides the old way's card.
+- **What runs together on the rail:** a single dot starts again after the
+  final bar. At `ProduceMany` it parts in three, and joins at the first
+  subsequent `merge` with `over` "into goal". Each waits there for the
+  others; a single dot continues after the last arrival. At `gathered`'s
+  first stop the rail instead parts into three goals through its band
+  (`first` inclusive, `end` exclusive); each goal parts into two builds
+  at its band's `ProduceMany`, with the same join rule. At most six dots
+  run. The individual goals wait for each other at the gathering's
+  own work's landing (`merge`, "into milestone" for a milestone),
+  then one goes on. A group without a matching landing does not join:
+  the parted dots continue on to the final bar. No stop is inferred
+  from a title, an incomplete path, or animation state.
 - **Left to M3b** (`../../../draft/ask-temper.execution.md`): a stop pressed
   in a reply opening its card, the views `queue`, `task N tree` and
   `task N timeline`. The TUI prints views as lines of its own text

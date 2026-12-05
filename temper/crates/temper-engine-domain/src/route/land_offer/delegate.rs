@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
     ops::Op,
+    recipes::WorkOrigin,
     requests::{self, ApplicationScope, PartyIntent},
 };
 use skein_lib::{Decimal, List, Queue, bytes};
@@ -24,14 +25,23 @@ pub(super) fn start(
     offer: &forge::HandedOffer,
     after: Option<u64>,
     exit: DelegateExit,
+    source: Option<WorkOrigin>,
     creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
     let (words, documents) = offer_inputs(&offer.offer, &exit.takes);
-    let input =
-        Inputs { call, after, words, documents, repository: offer.repository, commit: offer.offer.commit, exit };
+    let input = Inputs {
+        call,
+        after,
+        words,
+        documents,
+        repository: offer.repository,
+        commit: offer.offer.commit,
+        exit,
+        source,
+    };
     let (member, documents) = match member(domain, env, person, creating, input) {
         Ok(prepared) => prepared,
         Err(why) => {
@@ -64,6 +74,7 @@ pub(super) struct Inputs {
     pub repository: u64,
     pub commit: skein_forge::api::Commit,
     pub exit: DelegateExit,
+    pub source: Option<WorkOrigin>,
 }
 
 pub(super) fn member(
@@ -71,7 +82,7 @@ pub(super) fn member(
     env: &Env<Limits>,
     person: u64,
     creating: Option<&work::CreatingOffer>,
-    Inputs { call, after, words, mut documents, repository, commit, exit }: Inputs,
+    Inputs { call, after, words, mut documents, repository, commit, mut exit, source }: Inputs,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
     let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
     let executor = recipe_executor(recipe, domain.config.forge_connector, super::forge_route::CHANGE_CODE);
@@ -85,6 +96,7 @@ pub(super) fn member(
     } else {
         offer_start(call, words, after)
     };
+    exit.resolved.recipes.origin = source;
     let work::Member { mut delegate, symbols, .. } =
         match work::delegate_exit_member(domain, env.wall, person, creating, &start, &repository, exit, commit) {
             Ok(member) => member,

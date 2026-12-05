@@ -8,7 +8,7 @@ const GOAL: &[u8] = b".temper/charters/goal.md";
 // The first-wake part and its join leave the overlay 101 bytes. A
 // 99-byte part fits with its join; a 100-byte part uses one byte too many.
 const FILE_WORDS: u32 = 897;
-const OVERLAY_WORDS: &[u8] = b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md: on a first wake its words take 897 bytes rendered; charter `goal` leaves them 896";
+const OVERLAY_WORDS: &[u8] = b"project project-1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md: on a first wake its words take 897 bytes rendered; charter `goal` leaves them 896";
 
 fn goal_config() -> crate::Config {
     let mut config = resume_fixture::config(7);
@@ -100,7 +100,7 @@ fn settings_cannot_take_a_charter_name_a_project_still_uses() {
         reply,
         0,
         REMOVED,
-        b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md:2: `settings` names `goal`, which this deployment's settings don't offer",
+        b"project project-1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md:2: `settings` names `goal`, which this deployment's settings don't offer",
     );
 }
 
@@ -187,7 +187,7 @@ fn removing_the_holder_without_stock_breaks_the_projects_charter() {
         Some(people::Refusal::Judged {
             at: 0,
             setting: Setting::Model(OWN_MODEL),
-            why: b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/implementer.md: no `settings`, and this deployment offers no charter `implementer`".as_slice().into(),
+            why: b"project project-1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/implementer.md: no `settings`, and this deployment offers no charter `implementer`".as_slice().into(),
         }),
     );
 }
@@ -248,7 +248,7 @@ fn the_first_project_number_and_first_touching_item_are_named() {
     let first = &config.core.seed_projects[0];
     config.core.seed_projects = Box::new([
         core::SeedProject { number: 1, name: first.name.clone(), policy: first.policy.clone() },
-        core::SeedProject { number: 2, name: "Earlier by name".into(), policy: first.policy.clone() },
+        core::SeedProject { number: 2, name: "Earlier-by-name".into(), policy: first.policy.clone() },
     ]);
     let mut limits = resume_fixture::limits();
     limits.authority.projects = 2;

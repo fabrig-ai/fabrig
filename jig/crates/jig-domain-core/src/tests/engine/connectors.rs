@@ -431,7 +431,7 @@ fn engine_with_effect_grant_and_entrance(
         env.limits.authority.projects = PROJECTS_WITH_EFFECT;
         env.limits.people.projects = PROJECTS_WITH_EFFECT + 1; // A separate roster for the deployment.
         let other =
-            crate::SeedProject { number: project, name: Box::from("Another project"), policy: seed.policy.clone() };
+            crate::SeedProject { number: project, name: Box::from("Another-project"), policy: seed.policy.clone() };
         config.seed_projects = Box::new([config.seed_projects[0].clone(), other]);
     }
     let mut declarations = declarations();

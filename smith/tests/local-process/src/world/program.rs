@@ -116,10 +116,12 @@ impl World {
         use smith_agent_world::fixture::{calls, says};
         self.scenario.scripts = Some(Box::new([
             api::Script {
+                pace: None,
                 cue: b"Summarise the work so far".as_slice().into(),
                 turns: Box::new([says(Box::new([api::Line::Text { text: summary.into() }]), 1)]),
             },
             api::Script {
+                pace: None,
                 cue: Box::new([]),
                 turns: Box::new([calls(
                     Box::new([api::Line::Call {

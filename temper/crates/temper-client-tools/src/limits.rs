@@ -45,8 +45,8 @@ pub fn client() -> client::Limits {
             requests,
             // A jig ask reserves this much, so the table holds `requests` asks.
             ask_bytes: requests.bytes / u64::from(requests.requests),
-            handles: 33, // Four findings subjects and one live-goals menu.
-            watches: 31, // Four findings subjects and one live-goals menu.
+            handles: 50, // The terminal's room.
+            watches: 48, // The terminal's room.
             turn_bytes: 1_048_576,
             backoff: jig_client::Backoff { first: Duration::from_secs(1), most: Duration::from_secs(2) },
             authority: client::limits::AUTHORITY_ENTRIES,
@@ -72,6 +72,7 @@ pub fn client() -> client::Limits {
         forge: client::forge::Limits { field_bytes: 256, checks: 8 },
         client,
         // An account's row names eight uses.
+        launchpad: 17,
         row_uses: 8,
         window_bytes: None,
         opening: client::limits::Opening::Weight,

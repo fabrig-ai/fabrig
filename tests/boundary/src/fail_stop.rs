@@ -4,7 +4,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::cli::source_path;
+use crate::cli::{Exception, judged, source_path};
 
 /// A bin target: its package, its name and its source's path from the workspace's root.
 #[derive(Debug, PartialEq, Eq)]
@@ -114,21 +114,28 @@ pub fn installs_first(mut source: &str) -> bool {
     found
 }
 
-/// Each binary that breaches the rule or cannot be read: `PACKAGE BINARY: PATH: why`.
+/// Unexcepted breaches as `PACKAGE BINARY: PATH: why`, followed by any unused exceptions.
 #[must_use]
-pub fn breaches<'a, F>(binaries: &[Binary], read: F) -> Vec<String>
+pub fn breaches<'a, F>(binaries: &[Binary], exceptions: &[Exception], read: F) -> Vec<String>
 where
     F: Fn(&Binary) -> Result<&'a str, String>,
 {
-    binaries
-        .iter()
-        .filter_map(|binary| {
-            let why = match read(binary) {
-                Ok(source) if installs_first(source) => return None,
-                Ok(_) => "main does not install skein_fail_stop's hook first".to_owned(),
-                Err(why) => format!("cannot read source: {why}"),
-            };
-            Some(format!("{} {}: {}: {why}", binary.package, binary.name, binary.path))
-        })
-        .collect()
+    let mut failures = Vec::new();
+    let mut excepted = Vec::new();
+    for binary in binaries {
+        let why = match read(binary) {
+            Ok(source) if installs_first(source) => continue,
+            Ok(_) => "main does not install skein_fail_stop's hook first".to_owned(),
+            Err(why) => format!("cannot read source: {why}"),
+        };
+        let name = format!("{} {}", binary.package, binary.name);
+        if exceptions.iter().any(|exception| exception.what == name) {
+            excepted.push(name);
+        } else {
+            failures.push(format!("{name}: {}: {why}", binary.path));
+        }
+    }
+    // These names are already excepted, so judged only reports unused exceptions.
+    failures.extend(judged("fail-stop", &excepted, exceptions));
+    failures
 }

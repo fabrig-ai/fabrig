@@ -27,8 +27,8 @@ navigation named by the open project, in this order:
   templates (`../draft/ask-temper.md`, section 9; the look request
   `ask-temper-place`); a hairline, `div.temper-rail-sep`, named nothing;
   and "How work runs", to `Settings { project }` (`pages/settings.md`, 1).
-  Kind 7's switches hide no entry of the rail: Goals' and
-  Changes' hide Work's filters (`pages/work.md`, 1, *Work*). "Work" is current on `Work`, `Goals`, `Changes`, `Chats`,
+  Kind 7's retired switches hide no entry of the rail or list
+  (`pages/work.md`, 1, *Work*). "Work" is current on `Work`, `Goals`, `Changes`, `Chats`,
   `NewChat`, a `Chat` but an Ask temper chat's, and a `Task`; "Ask temper"
   on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;
@@ -85,18 +85,16 @@ navigation named by the open project, in this order:
 
 **While To begin shows** (`pages/home-to-begin.md`, 1), on `Home` and on `Ask { project }`
 alone: the rail's navigation holds "Home", "Ask temper", while `me` offers
-template 5, the hairline and "How work runs", and no other entry
-(`../draft/surfaces.md`, section 2; `web/whole-story/pair/first-run.html`);
-`div.temper-rail-new` is not drawn; the foot is as above, "Deployment" among
-it, so that today's Settings is "How work runs" and "Deployment" there too.
+template 5, the hairline and "How work runs", then "+ New chat" in the
+new box, opening To begin's sheet. The foot is as above, including
+"Deployment".
 The tab bar holds "Home", "Ask" and "Deployment", three equal tabs, How work
 runs reached by the switcher's menu as on any phone page (*On a phone,*
 below). Both shells draw the
 rail so, the terminal reading its entries as the browser does. The view asks
 `temper_client_domain::pages::home::beginning(root, project, wall)`, true on
 those two addresses while `facts(..).to_begin()` holds; every other page draws
-every row (the look request `to-begin-two-steps`, the user's word of
-2026-11-07).
+every row.
 
 **The rail's parts** (`../draft/surfaces.md`, section 12): what the rail and
 the tab bar show is one pure function of the domain's,
@@ -243,9 +241,14 @@ The acts of both, each one act and one request (`root.md`, 1.6):
   6.1), which the terminal shows and the browser's sheet hides. An empty
   name, or the name unchanged, sends nothing and closes the form,
   keeping the old name. Answered renamed, the form closes, and `me`
-  brings the new name wherever the project's name shows; refused (the
-  name taken, its shape, the role), the form stays and says why under
-  its field. A closed form leaves the focus on the switcher's summary
+  brings the new name wherever the project's name shows, the address
+  among them (`web/addresses.md`, 1); refused (the name taken, its
+  shape, a word temper reserves, the role), the form stays and says why
+  under its field: a name out of shape by its rule, one outside the
+  characters "Use letters, digits, '-', '_' or '.', beginning and
+  ending with a letter or a digit", and a reserved one "temper's
+  addresses use that name" (jig's `domain/model.md`, 6.1). The new
+  project's form and the welcome's Ready say the same. A closed form leaves the focus on the switcher's summary
   (skein's `ui/web/patches.md`, 1), or on a page's own field where the page asks
   it (a new chat, Ask temper's page, a composer after a send, `pages/README.md`).
 - **A new project:** the list ends with a form, "New project", holding

@@ -621,7 +621,11 @@ fn answer_peer(allowance: u64, exceeded: bool) -> super::llm::Listening {
             Turn { lines: Box::new([Line::Text { text: CLOSING_ANSWER.into() }]), finish: Finish::Stop, tokens: 1 },
         ]
     };
-    plan_peer(Box::new([skein_fake_llm_domain::api::Script { cue: Box::default(), turns: turns.into_boxed_slice() }]))
+    plan_peer(Box::new([skein_fake_llm_domain::api::Script {
+        pace: None,
+        cue: Box::default(),
+        turns: turns.into_boxed_slice(),
+    }]))
 }
 
 /// The existing TLS peer, with the plan bearer and room for the largest scripted item.
@@ -644,7 +648,7 @@ pub(super) fn plan_played(scripts: skein_fake_llm_domain::api::Scripts) -> super
             Line::Served { name } => name.len(),
             Line::Drawn { tools, .. } => tools.iter().map(|name| name.len()).max().unwrap_or(0),
             Line::Cut { .. } => 0,
-            Line::Take { name, before, after } => name.len().max(before.len()).max(after.len()),
+            Line::Take { name, before, after, .. } => name.len().max(before.len()).max(after.len()),
             Line::Opaque { bytes } => bytes.len(),
             Line::Text { text } => text.len(),
             Line::Call { name, arguments } => name.len().checked_add(arguments.len()).expect("call bytes"),

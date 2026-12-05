@@ -8,7 +8,8 @@ mod landing;
 pub use landing::{LandingRound, LandingSearch, LandingSearchTests, SearchPass, SearchSelection};
 pub mod changes;
 pub use changes::{
-    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSigned, ChangesView, TrainLanding,
+    ChangeFrom, ChangesAttending, ChangesLanded, ChangesQueue, ChangesQueued, ChangesSignOff, ChangesSignOffHistory,
+    ChangesSigned, ChangesView, TrainLanding, WorkLanding,
 };
 pub mod follows;
 pub use follows::{DependencyView, FollowLagEntry, FollowView, FollowsView, follows_subject};
@@ -229,6 +230,12 @@ impl Document {
                     .saturating_add(size_of_val(view.landed.as_ref()))
                     .saturating_add(size_of_val(view.landed_default.as_ref()))
                     .saturating_add(changes::attending_bytes(&view.attending));
+                if let Some(history) = &view.landed_signoffs {
+                    size = size.saturating_add(size_of_val(history.rows.as_ref()));
+                    for row in &history.rows {
+                        size = size.saturating_add(size_of_val(row.signed.as_ref()));
+                    }
+                }
                 for queue in &view.queues {
                     size = size
                         .saturating_add(queue.repository.len())
@@ -249,25 +256,13 @@ impl Document {
                         ));
                     }
                 }
-                for change in &view.landed {
+                for change in view.landed.iter().chain(&view.landed_default) {
                     size = size.saturating_add(change.title.len()).saturating_add(from_bytes(
                         change.goal.as_ref(),
                         change.chat.as_ref(),
                         change.milestone.as_ref(),
                     ));
-                    size = size.saturating_add(size_of_val(change.signed.as_ref()));
-                    for sign in &change.signed {
-                        if let Some(name) = &sign.name {
-                            size = size.saturating_add(name.len());
-                        }
-                    }
-                }
-                for change in &view.landed_default {
-                    size = size.saturating_add(change.title.len()).saturating_add(from_bytes(
-                        change.goal.as_ref(),
-                        change.chat.as_ref(),
-                        change.milestone.as_ref(),
-                    ));
+                    size = size.saturating_add(changes::work_title_bytes(change.work.as_ref()));
                     size = size.saturating_add(size_of_val(change.signed.as_ref()));
                     for sign in &change.signed {
                         if let Some(name) = &sign.name {

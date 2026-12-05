@@ -1,0 +1,16 @@
+│let s = "abc
+│fn abcdefghi
+│fn tail
+│*/ fn end
+--
+abbbcccccdddd
+abbcccccccccc
+aeeeeeee.....
+aeecbbcccc...
+--
+a: fore #00FF00 italic
+b: fore #FFC000 italic
+c: fore #0000FF italic
+d: fore #40E0FF italic
+e: fore #808080 italic
+no cursor

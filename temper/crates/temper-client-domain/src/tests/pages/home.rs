@@ -24,7 +24,8 @@ const ONE: u32 = 1;
 // The chats' two handles and the project watch.
 // The ordered repository fixture holds three adoptions on its lower forge.
 const REPOSITORIES: u32 = 3;
-// Home has two independently completed steps (client/pages/README.md).
+// To begin has three independently completed steps (client/pages/home-to-begin.md, 1).
+const THREE_STEPS: u8 = 3;
 const TWO_STEPS: u8 = 2;
 const ONE_STEP: u8 = 1;
 const NO_STEPS: u8 = 0;
@@ -50,6 +51,7 @@ fn opened(out: &Queue<Request>, subject: &Watchable) -> Option<Token> {
 struct Fixture {
     root: Domain,
     settings: Token,
+    ways: Token,
     live: Token,
     closed: Token,
     forges: Token,
@@ -62,7 +64,7 @@ struct Fixture {
     summary: Token,
 }
 fn open_home_watches(f: &mut Fixture) {
-    for watch in [f.status, f.live, f.inbox, f.summary] {
+    for watch in [f.status, f.live, f.inbox, f.summary, f.ways] {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
     }
 }
@@ -114,11 +116,14 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } = down
+                && query.requester.is_some()
                 && query.phase.is_none()
             {
                 live = Some(*watch);
             }
-            if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } = down {
+            if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) } = down
+                && query.requester.is_some()
+            {
                 closed = Some(*read);
             }
         }
@@ -127,6 +132,7 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
         Fixture {
             root,
             settings,
+            ways: opened(&out, &project_ways::watch(f::PROJECT, &limits.forge).unwrap()).unwrap(),
             live: live.unwrap(),
             closed: closed.unwrap(),
             forges,
@@ -251,34 +257,36 @@ fn refusal() -> jig_client::Outcome {
     }))
 }
 #[test]
-fn the_two_steps_count_only_what_is_left() {
-    for (configured, repository, left) in [
-        (false, Repository::None, TWO_STEPS),
-        (true, Repository::None, ONE_STEP),
-        (false, Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() }, ONE_STEP),
-        (true, Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() }, NO_STEPS),
-        (true, Repository::Unknown, ONE_STEP),
-        (true, Repository::Add { forge: FORGE }, ONE_STEP),
-        (true, Repository::Adopting(first()), ONE_STEP),
-        (true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
-        (true, Repository::GitHub { account: None }, ONE_STEP),
+fn the_three_steps_count_only_what_is_left() {
+    let in_project = || Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
+    for (chat, ways, repository, left) in [
+        (false, false, Repository::None, THREE_STEPS),
+        (false, true, Repository::None, TWO_STEPS),
+        (true, false, in_project(), ONE_STEP),
+        (false, true, in_project(), ONE_STEP),
+        (true, true, in_project(), NO_STEPS),
+        (true, true, Repository::Unknown, ONE_STEP),
+        (true, true, Repository::Add { forge: FORGE }, ONE_STEP),
+        (true, true, Repository::Adopting(first()), ONE_STEP),
+        (true, true, Repository::Offer { first: first(), refused: None }, ONE_STEP),
+        (true, true, Repository::GitHub { account: None }, ONE_STEP),
     ] {
-        assert_eq!(
-            Facts {
-                decided: None,
-                latest: home::LatestEvents::empty(),
-                configured,
-                repository,
-                mode: home::Mode::Brief,
-                refreshing_from: None,
-                delivered: true,
-                skip: Skip::NotSkipped,
-                skip_refused: false,
-                status: home::Status::Unknown,
-            }
-            .left(),
-            left
-        );
+        let facts = Facts {
+            decided: None,
+            latest: home::LatestEvents::empty(),
+            landed: None,
+            chat: Some(chat),
+            ways: Some(ways),
+            offered: 0,
+            repository,
+            mode: home::Mode::Brief,
+            refreshing_from: None,
+            delivered: true,
+            skip: Skip::NotSkipped,
+            skip_refused: false,
+            status: home::Status::Unknown,
+        };
+        assert_eq!(facts.left(), left);
     }
 }
 fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> project_ways::State {
@@ -349,9 +357,11 @@ fn the_ways_step_waits_for_its_document() {
 #[test]
 fn a_refused_or_ended_watch_leaves_the_ways_step() {
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let mut f = fixture();
-        let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
-        let watch = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+        let watch = opened(&opening, &subject).expect("Home opens the ways step's watch");
+        let moved = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
+        assert!(opened(&moved, &subject).is_none(), "Ask keeps Home's ways watch");
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
         up(&mut f.root, Up::WatchEnded { watch, end });
         let state = f.root.pages().project_ways().unwrap().state();
@@ -366,58 +376,34 @@ fn another_projects_document_does_not_count_for_the_ways_step() {
 }
 
 #[test]
-fn settings_are_configured_only_after_a_change_is_delivered() {
+fn old_settings_revisions_do_not_complete_the_chat_or_ways_step() {
     let mut f = fixture();
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "undelivered");
-    settings(&mut f, c::SettingFollows::Default);
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "defaults");
-    let before = pages::shown(f.root.pages());
-    settings(&mut f, c::SettingFollows::Change);
-    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured);
-    assert!(pages::shown(f.root.pages()) > before, "a settings change redraws Home");
-}
-#[test]
-fn refused_and_ended_settings_are_not_configured() {
-    for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let mut f = fixture();
-        settings(&mut f, c::SettingFollows::Change);
-        up(&mut f.root, Up::WatchEnded { watch: f.settings, end });
-        assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "{end:?}");
+    ready(&mut f);
+    for follows in [c::SettingFollows::Default, c::SettingFollows::Change] {
+        settings(&mut f, follows);
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!((facts.chat, facts.ways), (Some(false), Some(false)));
+        assert_eq!(facts.left(), THREE_STEPS);
     }
 }
-#[test]
-fn only_the_projects_own_application_change_marks_the_way_of_working_done() {
-    const PROJECT: u32 = 3;
-    const OWN: c::Setting = c::Setting::Application { kind: 2, scope: PROJECT, number: 1 };
-    use c::SettingFollows::{Change, Default};
-    for (item, follows, end, done) in [
-        (Some(OWN), Change, None, true),
-        (Some(OWN), Default, None, false),
-        (Some(c::Setting::Application { kind: 2, scope: 4, number: 1 }), Change, None, false),
-        (Some(c::Setting::Rules), Change, None, false),
-        (Some(c::Setting::Application { kind: 2, scope: 0, number: 1 }), Change, None, false),
-        (Some(c::Setting::Charter(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Template(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Policy(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::Model(c::SettingNumber { number: 1 })), Change, None, false),
-        (Some(c::Setting::ProjectPolicy { project: PROJECT }), Change, None, false),
-        (None, Change, None, false),
-        (Some(OWN), Change, Some(c::WatchEnd::SubjectEnded), false),
-        (Some(OWN), Change, Some(c::WatchEnd::NotAllowed), false),
-    ] {
-        let mut f = fixture();
-        if let Some(item) = item {
-            setting(&mut f, item, follows.clone());
-        }
-        if let Some(end) = end {
-            up(&mut f.root, Up::WatchEnded { watch: f.settings, end });
-        }
-        assert_eq!(
-            home::facts(&f.root, PROJECT, Wall::EPOCH).configured,
-            done,
-            "setting={item:?}, follows={follows:?}, end={end:?}"
-        );
-    }
+
+fn ways(f: &mut Fixture, own_ways: bool) -> Queue<Request> {
+    let project_ways::State::Shown(panel) = shown_ways(f::PROJECT, None, own_ways) else { panic!("a ways panel") };
+    ways_delivery(&mut f.root, f.ways, &panel)
+}
+fn ways_delivery(root: &mut Domain, watch: Token, panel: &w::WaysPanel) -> Queue<Request> {
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(panel),
+            },
+            digest: [0; 32],
+        },
+    )
 }
 #[test]
 fn home_shares_settings_and_releases_its_chat_reads() {
@@ -728,16 +714,25 @@ fn asking_me() -> c::Me {
     project.templates.push(asking).unwrap();
     me
 }
-fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option<c::Cursor>) {
+fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option<c::Cursor>) -> Queue<Request> {
+    answer_chats(&mut f.root, f.closed, rows, live, after)
+}
+fn answer_chats(
+    root: &mut Domain,
+    read: Token,
+    rows: List<c::TaskLine>,
+    live: bool,
+    after: Option<c::Cursor>,
+) -> Queue<Request> {
     let (live, ended) = if live {
         (rows, c::EndedGroup::None)
     } else {
         (List::with_capacity(EMPTY), c::EndedGroup::Rows { rows, after: after.clone(), cut: false })
     };
     up(
-        &mut f.root,
+        root,
         Up::ReadDone {
-            read: f.closed,
+            read,
             result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
                 ended_mark: 0,
                 live,
@@ -745,7 +740,7 @@ fn chat_page(f: &mut Fixture, rows: List<c::TaskLine>, live: bool, after: Option
                 ended,
             })))),
         },
-    );
+    )
 }
 fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
     let mut dismissed = List::with_capacity(wire::DISMISSED);
@@ -767,7 +762,7 @@ fn dismissal_rows(f: &mut Fixture, projects: &[u32]) {
 }
 fn ready(f: &mut Fixture) {
     rows(&mut f.root, f.forges, Box::default());
-    settings(f, c::SettingFollows::Default);
+    ways(f, false);
     chat_page(f, List::with_capacity(EMPTY), false, None);
     deliver(
         &mut f.root,
@@ -798,80 +793,150 @@ fn family_answer(outcome: w::Outcome) -> jig_client::Outcome {
         bytes: wire::answer(&w::Answer { outcome }),
     }))
 }
-#[test]
-fn an_asking_chat_marks_the_way_of_working_done() {
-    for source in 0..CHAT_SOURCES {
-        let mut f = fixture_with_me(asking_me());
-        let mut row = super::chats::chat_line();
-        row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
-        let mut rows = List::with_capacity(ONE);
-        rows.push(row).unwrap();
-        if source == 0 {
-            deliver(
-                &mut f.root,
-                f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false })),
-            );
-        } else {
-            chat_page(&mut f, rows, source == 1, None);
-        }
-        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert!(facts.configured, "source={source}");
-        assert!(!home::facts(&f.root, OTHER_PROJECT, Wall::EPOCH).configured);
-    }
+fn asking_row() -> c::TaskLine {
+    let mut row = super::chats::chat_line();
+    row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
+    row
 }
+
+fn live_chats(f: &mut Fixture, rows: List<c::TaskLine>, more: bool) -> Queue<Request> {
+    deliver(&mut f.root, f.live, c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more })))
+}
+
 #[test]
-fn a_stock_chat_marks_no_step() {
-    for me in [f::chats::me(), asking_me()] {
+fn only_an_ordinary_chat_for_this_person_and_project_counts() {
+    let mut stranger = super::chats::chat_line();
+    stranger.requester = c::Requester::Person(f::PARTY + 1);
+    let mut elsewhere = super::chats::chat_line();
+    elsewhere.project = OTHER_PROJECT;
+    for (row, done) in [(asking_row(), false), (stranger, false), (elsewhere, false), (super::chats::chat_line(), true)]
+    {
         for source in 0..CHAT_SOURCES {
-            let mut f = fixture_with_me(me.clone());
+            let mut f = fixture_with_me(asking_me());
+            ready_facts_except_chats(&mut f);
+            let rows = List::from_boxed(Box::new([row.clone()]));
             if source == 0 {
-                deliver(
-                    &mut f.root,
-                    f.live,
-                    c::Delivery::Tasks(Box::new(c::Tasks {
-                        live_tail: None,
-                        ended_mark: 0,
-                        rows: chat_rows(),
-                        more: false,
-                    })),
-                );
+                chat_page(&mut f, List::with_capacity(EMPTY), false, None);
+                live_chats(&mut f, rows, false);
             } else {
-                chat_page(&mut f, chat_rows(), source == 1, None);
+                live_chats(&mut f, List::with_capacity(EMPTY), false);
+                chat_page(&mut f, rows, source == 1, None);
             }
-            let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-            assert!(!facts.configured);
-            assert_eq!(facts.left(), TWO_STEPS);
+            assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(done), "source={source}, row={row:?}");
         }
-    }
-    let mut chosen = asking_me();
-    chosen.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap().executor = c::TemplateExecutor::Chosen;
-    assert!(!pages::chats::asking(&chosen, f::PROJECT, &c::ChipExecutor::Agent { charter: ASKING, scope: None }));
-    for source in 0..CHAT_SOURCES {
-        let mut f = fixture_with_me(asking_me());
-        if source == 0 {
-            deliver(
-                &mut f.root,
-                f.live,
-                c::Delivery::Tasks(Box::new(c::Tasks {
-                    live_tail: None,
-                    ended_mark: 0,
-                    rows: List::with_capacity(EMPTY),
-                    more: true,
-                })),
-            );
-        } else {
-            chat_page(
-                &mut f,
-                List::with_capacity(EMPTY),
-                source == 1,
-                Some(c::Cursor::new(b"next".as_slice().into(), NAME_BYTES).unwrap()),
-            );
-        }
-        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-        assert!(!facts.configured, "an Ask temper chat past the cut isn't seen");
     }
 }
+
+fn ready_facts_except_chats(f: &mut Fixture) {
+    rows(&mut f.root, f.forges, Box::default());
+    ways(f, false);
+    dismissal_rows(f, &[]);
+}
+
+fn continuation(out: &Queue<Request>, after: &c::Cursor) -> Option<Token> {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        Down::Read {
+                            read,
+                            what: jig_client::Readable::Jig(c::Read::Tasks { query, ended: Some(asked), live: None }),
+                        },
+                },
+        } = request
+            && asked == after
+            && query.project == Some(f::PROJECT)
+            && query.requester == Some(c::Requester::Person(f::PARTY))
+            && query.phase == Some(c::PhaseClass::Ended)
+        {
+            return Some(*read);
+        }
+    }
+    None
+}
+
+#[test]
+fn chat_search_crosses_closed_pages_without_moving_the_list() {
+    for found in [true, false] {
+        let mut f = fixture_with_me(asking_me());
+        ready_facts_except_chats(&mut f);
+        live_chats(&mut f, List::from_boxed(Box::new([asking_row()])), false);
+        let first = c::Cursor::new(b"first".as_slice().into(), NAME_BYTES).unwrap();
+        let second = c::Cursor::new(b"second".as_slice().into(), NAME_BYTES).unwrap();
+        let out = chat_page(&mut f, List::from_boxed(Box::new([asking_row()])), false, Some(first.clone()));
+        let read = continuation(&out, &first).expect("first closed continuation");
+        let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+        assert_eq!(facts.chat, None);
+        assert!(!facts.to_begin());
+        let status = crate::tests::fixtures::status::document(3, 1, None);
+        status_document(&mut f, &status);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Shown(Box::new(status)));
+        let out = answer_chats(&mut f.root, read, List::with_capacity(EMPTY), false, Some(second.clone()));
+        let read = continuation(&out, &second).expect("second closed continuation");
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None);
+        let displayed = f.root.pages().chats().unwrap().page.clone();
+        if found {
+            let out = answer_chats(&mut f.root, read, chat_rows(), false, Some(first.clone()));
+            assert!(continuation(&out, &first).is_none(), "a match ends the walk");
+        } else {
+            up(&mut f.root, Up::ReadDone { read, result: Readout::Limit });
+        }
+        assert_eq!(f.root.pages().chats().unwrap().page, displayed);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(found));
+        live_chats(&mut f, chat_rows(), false);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(true), "a later live chat counts");
+    }
+}
+
+#[test]
+fn a_refused_live_continuation_does_not_leave_the_chat_step_unknown() {
+    let mut f = fixture();
+    ready_facts_except_chats(&mut f);
+    chat_page(&mut f, List::with_capacity(EMPTY), false, None);
+    let mut out = live_chats(&mut f, List::with_capacity(EMPTY), true);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None);
+    let read = loop {
+        let request = out.pop().expect("cut watch requests its working rows");
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) },
+                },
+        } = request
+            && query.phase == Some(c::PhaseClass::Working)
+            && query.requester == Some(c::Requester::Person(f::PARTY))
+        {
+            break read;
+        }
+    };
+    up(&mut f.root, Up::ReadDone { read, result: Readout::Limit });
+    let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert_eq!(facts.chat, Some(false));
+    assert!(facts.to_begin());
+}
+
+#[test]
+fn leaving_home_releases_the_independent_chat_search() {
+    for address in [
+        Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All },
+        Address::Home { project: OTHER_PROJECT },
+    ] {
+        let mut me = asking_me();
+        me.projects =
+            List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), f::project(OTHER_PROJECT, b"other")]));
+        let mut f = fixture_with_me(me);
+        let cursor = c::Cursor::new(b"next".as_slice().into(), NAME_BYTES).unwrap();
+        let out = chat_page(&mut f, List::with_capacity(EMPTY), false, Some(cursor.clone()));
+        let read = continuation(&out, &cursor).expect("scoped continuation");
+        event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
+        let out = answer_chats(&mut f.root, read, chat_rows(), false, Some(cursor.clone()));
+        assert!(continuation(&out, &cursor).is_none(), "the prior page cannot continue the search");
+        go(&mut f.root, f::PROJECT);
+        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, None, "after {address:?}");
+    }
+}
+
 #[test]
 fn to_begin_waits_for_every_fact() {
     for withheld in 0..FACTS {
@@ -883,20 +948,20 @@ fn to_begin_waits_for_every_fact() {
         }
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(!facts.to_begin(), "withheld={withheld}");
-        assert_eq!(facts.delivered, withheld == 4);
+        assert!(!facts.delivered);
         deliver_fact(&mut f, withheld);
         assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
     }
     for ended in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
         let mut f = fixture();
-        for watch in [f.settings, f.live, f.forges] {
+        for watch in [f.ways, f.live, f.forges] {
             up(&mut f.root, Up::WatchEnded { watch, end: ended });
         }
         up(&mut f.root, Up::ReadDone { read: f.closed, result: Readout::Limit });
         dismissal_rows(&mut f, &[]);
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert!(facts.delivered);
-        assert_eq!(facts.left(), TWO_STEPS);
+        assert_eq!(facts.left(), THREE_STEPS);
         assert!(facts.to_begin());
         up(&mut f.root, Up::WatchEnded { watch: f.dismissed, end: ended });
         assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).skip, Skip::Unknown);
@@ -904,18 +969,13 @@ fn to_begin_waits_for_every_fact() {
     }
     let mut f = fixture_with_me(asking_me());
     ready(&mut f);
-    let mut chat_lines = chat_rows();
-    chat_lines.get_mut(0).unwrap().chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
-    deliver(
-        &mut f.root,
-        f.live,
-        c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_lines, more: false })),
-    );
-    assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured);
+    live_chats(&mut f, chat_rows(), false);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(true));
     up(&mut f.root, Up::WatchEnded { watch: f.live, end: c::WatchEnd::SubjectEnded });
-    assert!(!home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, "ended live read leaves its step");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).chat, Some(false), "ended live read leaves its step");
     let mut facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
-    facts.configured = true;
+    facts.chat = Some(true);
+    facts.ways = Some(true);
     facts.repository = Repository::In { owner: b"work".as_slice().into(), name: b"hello".as_slice().into() };
     assert!(!facts.to_begin(), "nothing left");
     for (address, skipped, changed, repository_in, beginning) in [
@@ -929,6 +989,9 @@ fn to_begin_waits_for_every_fact() {
         let mut f = fixture();
         ready(&mut f);
         let mut out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
+        if let Some(watch) = opened(&out, &project_ways::watch(f::PROJECT, &f::limits().forge).unwrap()) {
+            f.ways = watch;
+        }
         while let Some(request) = out.pop() {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
@@ -953,15 +1016,19 @@ fn to_begin_waits_for_every_fact() {
                 }
             }
         }
-        ready(&mut f);
+        if let Address::Ask { .. } = address {
+            ready(&mut f);
+        }
         if skipped {
             dismissal_rows(&mut f, &[f::PROJECT]);
         }
         if repository_in {
             rows(&mut f.root, f.forges, Box::new([adopted(row(FORGE), f::PROJECT, b"hello")]));
         }
-        settings(&mut f, if changed { c::SettingFollows::Change } else { c::SettingFollows::Default });
-        assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).configured, changed, "{address:?}");
+        if changed {
+            ways(&mut f, true);
+            live_chats(&mut f, chat_rows(), false);
+        }
         assert_eq!(
             home::beginning(&f.root, f::PROJECT, Wall::EPOCH),
             beginning,
@@ -973,7 +1040,7 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
     match fact {
         0 => rows(&mut f.root, f.forges, Box::default()),
         1 => {
-            settings(f, c::SettingFollows::Default);
+            ways(f, false);
         }
         2 => {
             let out = deliver(
@@ -995,7 +1062,9 @@ fn deliver_fact(f: &mut Fixture, fact: u32) {
                 }
             }
         }
-        3 => chat_page(f, List::with_capacity(EMPTY), false, None),
+        3 => {
+            chat_page(f, List::with_capacity(EMPTY), false, None);
+        }
         4 => dismissal_rows(f, &[]),
         _ => panic!("five facts"),
     }
@@ -1203,11 +1272,15 @@ fn enter_skipped() -> Fixture {
 }
 fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
     let mut f = fixture();
-    dismissal_rows(&mut f, &[f::PROJECT]);
+    let out = settle_skipped(&mut f);
+    (f, out)
+}
+fn settle_skipped(f: &mut Fixture) -> Queue<Request> {
+    dismissal_rows(f, &[f::PROJECT]);
     rows(&mut f.root, f.forges, Box::default());
-    settings(&mut f, c::SettingFollows::Default);
-    chat_page(&mut f, List::with_capacity(EMPTY), false, None);
-    let out = deliver(
+    ways(f, false);
+    chat_page(f, List::with_capacity(EMPTY), false, None);
+    deliver(
         &mut f.root,
         f.live,
         c::Delivery::Tasks(Box::new(c::Tasks {
@@ -1216,8 +1289,7 @@ fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
             rows: List::with_capacity(EMPTY),
             more: false,
         })),
-    );
-    (f, out)
+    )
 }
 fn minute(minutes: u64) -> Time {
     Time::ZERO.saturating_add(Duration::from_secs(minutes.checked_mul(60).unwrap()))
@@ -1429,7 +1501,7 @@ fn a_skip_sends_the_look() {
     assert!(!facts.to_begin());
     assert_eq!(facts.status, home::Status::Shown(Box::new(document)));
     skip_answer(&mut f, skip_key, family_answer(w::Outcome::Dismissed));
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 0);
+    assert_eq!(look_sends(&ways(&mut f, true)), 0);
 }
 #[test]
 fn a_last_step_sends_the_look() {
@@ -1443,23 +1515,26 @@ fn a_last_step_sends_the_look() {
         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows: chat_rows(), more: false })),
     );
     assert!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).to_begin());
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Change)), 1);
+    assert_eq!(look_sends(&ways(&mut f, true)), 1);
     assert_eq!(f.root.pages().serial, serial + 1);
 }
 #[test]
 fn a_second_entry_looks_again() {
-    let mut f = enter_skipped();
+    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    admit_watches(&mut f, &opening);
+    settle_skipped(&mut f);
     let first = look_key(&f);
     assert!(f.root.client().pending(first).is_some());
     let document = crate::tests::fixtures::status::document(3, 1, None);
     status_document(&mut f, &document);
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).landed_since(), 2);
-    event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let leaving = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
-    for watch in [f.status, f.live, f.inbox, f.summary] {
-        up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
-    }
+    finish_closes(&mut f, &leaving);
+    admit_watches(&mut f, &leaving);
+    let ways_subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
+    f.ways = opened(&leaving, &ways_subject).expect("Settings opens the project's ways");
     let out = go(&mut f.root, f::PROJECT);
     assert!(opened(&out, &Watchable::Jig(c::Subject::Settings)).is_none(), "settings stays with the session");
     assert_eq!(look_sends(&out), 0, "the new facts must settle");
@@ -1469,11 +1544,15 @@ fn a_second_entry_looks_again() {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
-                    if query.phase.is_none() =>
+                    if query.requester.is_some() && query.phase.is_none() =>
                 {
                     f.live = *watch;
                 }
-                Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = *read,
+                Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
+                    if query.requester.is_some() =>
+                {
+                    f.closed = *read;
+                }
                 Down::Open { .. }
                 | Down::Read { .. }
                 | Down::Save { .. }
@@ -1484,6 +1563,8 @@ fn a_second_entry_looks_again() {
             }
         }
     }
+    assert!(opened(&out, &ways_subject).is_none(), "Home keeps Settings' ways watch");
+    ways(&mut f, false);
     chat_page(&mut f, List::with_capacity(EMPTY), false, None);
     let out = deliver(
         &mut f.root,
@@ -1496,7 +1577,7 @@ fn a_second_entry_looks_again() {
         })),
     );
     assert_eq!(look_sends(&out), 1, "facts={:?}; output={out:?}", home::facts(&f.root, f::PROJECT, Wall::EPOCH));
-    assert_eq!(look_sends(&settings(&mut f, c::SettingFollows::Default)), 0);
+    assert_eq!(look_sends(&ways(&mut f, false)), 0);
     assert_ne!(look_key(&f), first);
     assert_eq!(look_sends(&status_document(&mut f, &document)), 0, "a delivery to the old watch changes nothing");
     assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH).status, home::Status::Unknown);
@@ -1815,7 +1896,7 @@ fn copy_states_follow_the_intent_before_repository_and_forge_key_order() {
         rows(&mut f.root, f.forges, Box::new([row]));
         let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
         assert_eq!(facts.repository, expected, "{label}");
-        assert_eq!(facts.left(), if label == "all in" { ONE_STEP } else { TWO_STEPS }, "{label}");
+        assert_eq!(facts.left(), if label == "all in" { TWO_STEPS } else { THREE_STEPS }, "{label}");
     }
 }
 #[test]
@@ -2122,12 +2203,13 @@ const SAVE_FOLLOWUP: u64 = 902;
 const FOOT_CHANGE: u64 = 905;
 const LINK_START: u32 = 810;
 
-fn latest_landing(task: u64, title: &[u8], at: u64, goal: Option<w::ChangeFrom>) -> w::ChangesLanded {
+fn latest_landing(task: u64, title: &[u8], at: u64, work: Option<w::WorkLanding>) -> w::ChangesLanded {
     w::ChangesLanded {
+        work,
         task,
         title: title.into(),
         at,
-        goal,
+        goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(EMPTY),
@@ -2146,6 +2228,7 @@ fn latest_changes(f: &mut Fixture, main: &[w::ChangesLanded], other: &[w::Change
         landed_more: 0,
         landed_default: List::from_boxed(main.into()),
         landed_default_more: 0,
+        landed_signoffs: None,
         catching_up: None,
         attending: List::with_capacity(EMPTY),
         attending_more: 0,
@@ -2173,7 +2256,7 @@ fn latest_row(kind: home::LatestKind, title: &[u8], at: u64) -> home::LatestRow 
 }
 
 #[test]
-fn latest_interleaves_starts_with_newest_landings_per_goal() {
+fn latest_interleaves_starts_with_newest_landings_per_piece() {
     use home::LatestKind::{Landed, Started};
     const AT_1819: u64 = LATEST_NOW - 5 * MINUTE;
     const AT_1810: u64 = LATEST_NOW - 14 * MINUTE;
@@ -2181,15 +2264,23 @@ fn latest_interleaves_starts_with_newest_landings_per_goal() {
     const AT_1805: u64 = LATEST_NOW - 19 * MINUTE;
     const BRANCH_CHANGE: u64 = 903;
     let mut f = fixture();
-    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let settings = w::WorkLanding {
+        piece: w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() },
+        inside: None,
+    };
+    let foot = w::ChangesLanded {
+        goal: Some(settings.piece.clone()),
+        ..latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None)
+    };
     latest_changes(
         &mut f,
         &[
             latest_landing(SAVE_FOLLOWUP, b"Persist settings", AT_1819, Some(settings.clone())),
             latest_landing(SAVE_CHANGE, b"Add settings form", AT_1810, Some(settings)),
-            latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None),
+            foot,
         ],
         &[w::ChangesLanded {
+            work: None,
             default_branch: false,
             ..latest_landing(BRANCH_CHANGE, b"Only on its goal branch", LATEST_NOW, None)
         }],
@@ -2331,8 +2422,8 @@ fn home_watches_decided_while_open() {
         Address::Inbox { filter: Filter { project: Some(f::PROJECT), kind: None, goal: None } },
         Address::Inbox { filter: Filter { project: None, kind: None, goal: None } },
     ] {
-        let mut f = fixture();
-        open_home_watches(&mut f);
+        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        admit_watches(&mut f, &opening);
         decisions(&mut f, &[decision(1, 100)]);
         let delivery = decisions(&mut f, &[decision(2, 100)]);
         assert!(task_reads(&delivery).is_empty());
@@ -2346,6 +2437,7 @@ fn home_watches_decided_while_open() {
                 assert_ne!(*watch, f.decided, "wanted project keeps its watch");
             }
         }
+        admit_watches(&mut f, &out);
         finish_closes(&mut f, &out);
         assert_eq!(
             f.root.pages().decided(None, Wall::from_nanos(100)).unwrap().rows[0].state,
@@ -2353,9 +2445,12 @@ fn home_watches_decided_while_open() {
         );
         let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
         assert!(f.root.pages().decided(None, Wall::from_nanos(100)).is_none());
+        admit_watches(&mut f, &out);
         finish_closes(&mut f, &out);
         let out = go(&mut f.root, f::PROJECT);
-        let next = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+        let Some(next) = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()) else {
+            panic!("Home reopens decided: {out:?}");
+        };
         assert_ne!(next, f.decided);
     }
 }
@@ -2597,6 +2692,17 @@ fn a_decision_without_facts_has_no_title_or_ending() {
     assert_eq!(form.rows[0].title, None);
     assert_eq!(form.rows[0].milestone, None);
     assert!(task_reads(&out).is_empty());
+}
+
+// A watch admitted by the peer can close on departure, freeing its wire slot.
+fn admit_watches(f: &mut Fixture, opening: &Queue<Request>) {
+    for request in opening {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, .. } } } =
+            request
+        {
+            up(&mut f.root, Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
+        }
+    }
 }
 
 fn finish_closes(f: &mut Fixture, out: &Queue<Request>) {
@@ -2881,6 +2987,7 @@ fn progress_opening_with_limits(limits: crate::Limits) -> (Fixture, Queue<Reques
 
 fn progress_changes(queued: usize) -> w::ChangesPanel {
     let landed = w::ChangesLanded {
+        work: None,
         task: PROGRESS_LANDED,
         title: b"Fix fit".as_slice().into(),
         at: PROGRESS_WALL.as_nanos(),
@@ -2936,6 +3043,7 @@ fn progress_changes(queued: usize) -> w::ChangesPanel {
         landed_more: 0,
         landed_default: List::from_boxed(Box::new([landed])),
         landed_default_more: 0,
+        landed_signoffs: None,
         catching_up: None,
         attending,
         attending_more: 0,
@@ -3392,9 +3500,36 @@ use home::dashboard::WorkState;
 
 fn work_opening() -> (Fixture, Queue<Request>, u32) {
     let mut limits = f::limits();
-    // Leave room for all three ended lists while the opening fixture holds its other reads unanswered.
+    // Leave room for Home Progress's ended lists while the opening fixture holds its other reads unanswered.
     limits.client.domain.reads = 12;
-    progress_opening_with_limits(limits)
+    let (mut f, opening, label) = progress_opening_with_limits(limits);
+    let ways = project_ways::watch(f::PROJECT, &limits.forge);
+    let mut name = None;
+    for request in &opening {
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Open { watch, subject, .. } },
+        } = request
+            && Some(subject) == ways.as_ref()
+        {
+            name = Some(*watch);
+        }
+    }
+    up(
+        &mut f.root,
+        Up::FamilyDelivered {
+            watch: name.expect("Home's project ways watch"),
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::ways_panel(&temper_fixtures::client_documents::offered_ways(
+                    f::PROJECT,
+                    &[b"goal", b"gather", b"change"],
+                )),
+            },
+            digest: [0; 32],
+        },
+    );
+    (f, opening, label)
 }
 
 fn task_list_watch(opening: &Queue<Request>, part: u32) -> Token {
@@ -3424,23 +3559,57 @@ fn work_list_at(f: &mut Fixture, watch: Token, now: Time, rows: &[c::TaskLine]) 
 }
 
 #[expect(clippy::disallowed_methods, reason = "the fixture compares positive states in display order")]
-fn check_work_tile(fixture: &Fixture, count: u32, states: &[(WorkState, u32)]) {
-    let facts = pages::work::facts(&fixture.root, f::PROJECT).unwrap();
-    let work = pages::work::place(&facts, PROGRESS_WALL);
-    assert!(work.known, "{:?}", facts.known);
+fn check_work_tile(fixture: &Fixture, count: u32, states: &[(WorkState, u32)], reds: u32) {
+    let flight = pages::work::flight(&fixture.root, f::PROJECT).expect("complete Work flight");
+    assert!(flight.usable);
     let tile = tile_facts(fixture, PROGRESS_WALL).work.unwrap().expect("usable Work sources");
-    assert_eq!(tile.count, work.in_flight.len(), "the tile counts placed cards, not source rows");
+    assert_eq!(tile.count, flight.pieces.len(), "the tile counts Work lines, not source rows");
     assert_eq!(tile.count, count);
     assert_eq!(
         tile.rows.iter().filter(|row| row.count > 0).map(|row| (row.state, row.count)).collect::<Box<[_]>>().as_ref(),
         states,
     );
+    assert_eq!(tile.reds.map_or(0, |row| row.count), reds);
 }
 
-fn work_goal(line: &mut c::TaskLine, milestone: Option<u64>, closing: w::GoalClosing, attention: Option<w::Attention>) {
-    line.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
-        None, milestone, false, attention, closing,
-    )]));
+fn check_work_piece(fixture: &Fixture, task: u64, state: WorkState, reds: u32) {
+    let flight = pages::work::flight(&fixture.root, f::PROJECT).unwrap();
+    for piece in &flight.pieces {
+        if piece.task == task {
+            assert_eq!(piece.reds_owed, reds, "task {task}");
+            assert_eq!(piece.state, state, "task {task}");
+            return;
+        }
+    }
+    unreachable!("no piece for task {task}");
+}
+
+const REDS_OWED: u32 = 2; // Two findings blamed on one piece of work.
+
+fn work_goal(line: &mut c::TaskLine, closing: w::GoalClosing, attention: Option<w::Attention>) {
+    work_goal_with_reds(line, closing, attention, 0);
+}
+
+fn work_goal_with_reds(line: &mut c::TaskLine, closing: w::GoalClosing, attention: Option<w::Attention>, reds: u32) {
+    temper_fixtures::client_documents::way_root(line, b"goal");
+    set_work_part(line, closing, attention, None, reds);
+}
+
+fn set_work_part(
+    line: &mut c::TaskLine,
+    closing: w::GoalClosing,
+    attention: Option<w::Attention>,
+    live_tasks: Option<w::MilestoneLiveGoals>,
+    reds_owed: u32,
+) {
+    use w::Record;
+    line.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: w::WorkPart { source_chat: None, attention, reds_owed, closing, live_tasks, waiting_tasks: 0 }
+            .encode(&w::CEILINGS)
+            .unwrap(),
+    })]));
 }
 
 fn held_part(task: u64, category: jig_client_protocol_wire::HoldCategory) -> w::Attention {
@@ -3467,138 +3636,89 @@ fn hold_goal(goal: &mut c::TaskLine, reason: c::HoldCategory) {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one joined delivery exercises all four placed card kinds and the cut milestone"
-)]
-fn dashboard_work_counts_each_placed_card_and_uses_whole_milestone_facts() {
-    const CHILD: u64 = 813;
-    const OTHER_CHILD: u64 = 814;
-    const HIDDEN_GOALS: u32 = 1;
-    const COUNT: u32 = 4;
+fn dashboard_work_counts_the_same_way_roots_as_work() {
+    use WorkState::{Failed, Landing, Moving, Repairing, Waiting};
+    use temper_fixtures::client_documents::way_root;
     let (mut f, opening, label) = work_opening();
-    let chat = super::chats::chat_line();
-    deliver_progress_lists(&mut f, &opening, label, false, Some(&chat));
-    let repair = w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci });
-    let mut child = progress_goal(CHILD, b"Preferences layout");
-    work_goal(&mut child, Some(PROGRESS_MILESTONE), w::GoalClosing::None, Some(repair.clone()));
-    let other = progress_goal(OTHER_CHILD, b"Preferences actions");
-    // The part's lines carry no GoalPart. One more goal was cut from the part altogether.
-    let mut listed = child.clone();
-    listed.parts.clear();
-    let lines = [(listed, None), (other, None)];
+    deliver_progress_lists(&mut f, &opening, label, false, None);
+    // A conversation with recipes and a nested member are not Work lines.
+    let mut chat = super::chats::chat_line();
+    way_root(&mut chat, b"chat");
+    chat.flags.conversation = true;
+    let mut member = progress_goal(PROGRESS_DONE, b"Preferences layout");
+    way_root(&mut member, b"gather");
+    member.work = PROGRESS_MILESTONE;
     let mut lone = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    way_root(&mut lone, b"goal");
     lone.chip.phase = c::Phase::Waiting;
-    lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: true };
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut live_goals = [child, lone];
-    work_list_at(&mut f, goals, Time::ZERO, &live_goals);
-
-    let mut panel = progress_changes(3);
+    lone.chip.details.phase = c::ChipPhase::Waiting { dependencies: List::uncapped(), more: false, holds: true };
+    let mut change = progress_goal(PROGRESS_QUEUED, b"Fix links");
+    way_root(&mut change, b"change");
+    let mut panel = progress_changes(1);
     panel.attending.clear();
-    let queue = panel.queues.get_mut(0).unwrap();
-    queue.way = w::Way::Turn;
-    queue.in_flight = Some(w::TrainLanding {
-        task: TILE_WORK,
-        member: PROGRESS_QUEUED,
-        members: 1,
-        since: PROGRESS_WALL.as_nanos(),
-        step: w::LandingStep::Proving,
-        round: 1,
-        title: PROGRESS_TITLES[0].into(),
-        ready_since: PROGRESS_WALL.as_nanos(),
-        probe: None,
-        goal: None,
-        chat: None,
-        milestone: None,
-    });
-    // The first listed row repeats the in-flight member. The chat and the two
-    // nested goals own the other queued changes.
-    queue.changes.get_mut(1).unwrap().chat =
-        Some(w::ChangeFrom { task: chat.chip.task, title: chat.chip.title.bytes().into() });
-    let nested = queue.changes.get_mut(2).unwrap();
-    nested.goal = Some(w::ChangeFrom { task: CHILD, title: b"Preferences layout".as_slice().into() });
-    let mut extra = nested.clone();
-    extra.task = PROGRESS_NEWEST + 1;
-    extra.goal = Some(w::ChangeFrom { task: OTHER_CHILD, title: b"Preferences actions".as_slice().into() });
-    queue.changes.push(extra).unwrap();
     deliver_progress_changes(&mut f, &opening, &panel);
 
-    let milestones = task_list_watch(&opening, wire::MILESTONE_PART);
-    let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
-    let mut totals = w::MilestoneTotals {
-        task: PROGRESS_MILESTONE,
-        done: 0,
-        failed: 1,
-        closed: 0,
-        live: 3,
-        ended: None,
-        last_landing: None,
-        spent: 0,
-        reds: 2,
-    };
-    for (state, attention, whole) in [
+    let roots = task_list_watch(&opening, wire::WORK_PART);
+    let mut gathering = progress_goal(PROGRESS_MILESTONE, b"Preferences");
+    way_root(&mut gathering, b"gather");
+    for (state, expected, attention, summary) in [
         (
-            WorkState::Failed,
+            Failed,
+            &[(Failed, 1), (Landing, 1), (Waiting, 1)][..],
             Some(w::Attention::Failed(w::AttentionFailed { at: None })),
             Some(w::MilestoneLiveGoals::Landing),
         ),
-        (WorkState::Repairing, Some(repair.clone()), Some(w::MilestoneLiveGoals::Landing)),
         (
-            WorkState::RedOnMain,
-            Some(w::Attention::Reds(w::AttentionReds { owed: 2 })),
+            Repairing,
+            &[(Repairing, 1), (Landing, 1), (Waiting, 1)][..],
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci })),
             Some(w::MilestoneLiveGoals::Landing),
         ),
-        (WorkState::Landing, None, Some(w::MilestoneLiveGoals::Landing)),
-        (WorkState::Waiting, None, Some(w::MilestoneLiveGoals::Waiting)),
-        (WorkState::Moving, None, None),
+        (Landing, &[(Landing, 2), (Waiting, 1)][..], None, Some(w::MilestoneLiveGoals::Landing)),
+        (Waiting, &[(Landing, 1), (Waiting, 2)][..], None, Some(w::MilestoneLiveGoals::Waiting)),
+        (Moving, &[(Landing, 1), (Moving, 1), (Waiting, 1)][..], None, None),
     ] {
-        if state != WorkState::Failed {
-            totals.failed = 0;
+        for (owed, red_pieces) in [(0, 0), (REDS_OWED, ONE)] {
+            set_work_part(&mut gathering, w::GoalClosing::None, attention.clone(), summary.clone(), owed);
+            work_list_at(
+                &mut f,
+                roots,
+                Time::ZERO,
+                &[gathering.clone(), lone.clone(), change.clone(), member.clone(), chat.clone()],
+            );
+            check_work_tile(&f, 3, expected, red_pieces);
+            check_work_piece(&f, PROGRESS_MILESTONE, state, owed);
         }
-        if state == WorkState::RedOnMain {
-            // Its change stopped repairing. The milestone still has reds owed.
-            work_goal(live_goals.first_mut().unwrap(), Some(PROGRESS_MILESTONE), w::GoalClosing::None, None);
-            work_list_at(&mut f, goals, Time::ZERO, &live_goals);
-        }
-        if attention.is_none() {
-            totals.reds = 0;
-        }
-        milestone.parts = List::from_boxed(Box::new([temper_fixtures::milestones::part_with_facts(
-            None,
-            totals.clone(),
-            &lines,
-            HIDDEN_GOALS,
-            attention,
-            whole,
-        )]));
-        work_list_at(&mut f, milestones, Time::ZERO, core::slice::from_ref(&milestone));
-        let expected: &[(WorkState, u32)] = match state {
-            WorkState::Landing => &[(state, 3), (WorkState::Waiting, 1)],
-            WorkState::Waiting => &[(WorkState::Landing, 2), (state, 2)],
-            WorkState::Moving => &[(WorkState::Landing, 2), (state, 1), (WorkState::Waiting, 1)],
-            WorkState::NeedsYou
-            | WorkState::Stuck
-            | WorkState::Failed
-            | WorkState::RedOnMain
-            | WorkState::Repairing
-            | WorkState::Paused => &[(state, 1), (WorkState::Landing, 2), (WorkState::Waiting, 1)],
-        };
-        check_work_tile(&f, COUNT, expected);
     }
+}
+
+fn work_with_live_goal() -> (Fixture, Token, c::TaskLine) {
+    let (mut f, opening, label) = work_opening();
+    deliver_progress_lists(&mut f, &opening, label, false, None);
+    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
+    let goals = task_list_watch(&opening, wire::WORK_PART);
+    let goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    (f, goals, goal)
+}
+
+#[test]
+fn dashboard_work_counts_an_unheld_closing_goal_as_moving() {
+    let (mut f, goals, mut goal) = work_with_live_goal();
+    goal.chip.phase = c::Phase::Idle;
+    goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    work_goal(&mut goal, w::GoalClosing::Closing, None);
+    work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+    check_work_tile(&f, ONE, &[(WorkState::Moving, ONE)], 0);
 }
 
 #[test]
 fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
     use jig_client_protocol_wire::{HoldCategory, HoldCategoryPlaced};
-    let (mut f, opening, label) = work_opening();
-    deliver_progress_lists(&mut f, &opening, label, false, None);
-    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let waiting =
         c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([PROGRESS_DONE])), more: false, holds: false };
     let placed = c::HoldCategory::Placed { hold: TILE_WORK };
+    let failed_landing = w::AttentionForgeHeld { since: PROGRESS_WALL.as_nanos(), hold: w::Hold::Failed };
     for (phase, closing, attention, expected) in [
         (waiting.clone(), w::GoalClosing::Landing, None, WorkState::Landing),
         (waiting, w::GoalClosing::Closing, None, WorkState::Waiting),
@@ -3614,15 +3734,95 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
             Some(held_part(PROGRESS_ACTIVE, HoldCategory::EffectFailed)),
             WorkState::Stuck,
         ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeld(failed_landing.clone())),
+            WorkState::Stuck,
+        ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeldRepairing(failed_landing)),
+            WorkState::Repairing,
+        ),
     ] {
         if let c::ChipPhase::Held { reason, .. } = phase {
             hold_goal(&mut goal, reason);
         }
         goal.chip.phase = phase.compact();
         goal.chip.details.phase = phase;
-        work_goal(&mut goal, None, closing, attention);
+        for (owed, red_pieces) in [(0, 0), (REDS_OWED, ONE)] {
+            let attention = attention.clone().or((owed > 0).then_some(w::Attention::Reds(w::AttentionReds { owed })));
+            work_goal_with_reds(&mut goal, closing.clone(), attention, owed);
+            work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+            check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
+            check_work_piece(&f, PROGRESS_ACTIVE, expected, owed);
+        }
+    }
+}
+
+#[test]
+fn a_reader_need_takes_precedence_without_hiding_owed_reds() {
+    let (mut f, goals, mut goal) = work_with_live_goal();
+    let need = f::inbox_entry(
+        c::ObjectKey::Question { task: PROGRESS_ACTIVE, message: 1 },
+        c::InboxGroup::Questions,
+        f::PROJECT,
+        0,
+    );
+    deliver_needs(&mut f, List::from_boxed(Box::new([need])), ONE);
+    for (owed, attention, red_pieces) in [(0, None, 0), (REDS_OWED, Some(progress_hold()), ONE)] {
+        work_goal_with_reds(&mut goal, w::GoalClosing::None, attention, owed);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
-        check_work_tile(&f, 1, &[(expected, 1)]);
+        check_work_tile(&f, ONE, &[(WorkState::NeedsYou, ONE)], red_pieces);
+        check_work_piece(&f, PROGRESS_ACTIVE, WorkState::NeedsYou, owed);
+    }
+}
+
+#[test]
+fn reds_change_moving_to_repairing_only_after_goal_work_is_done() {
+    use WorkState::{Moving, Repairing};
+    // Two delegates were made. A plan with none is not evidence of completion.
+    const DELEGATES: u32 = 2;
+    let (mut f, goals, mut goal) = work_with_live_goal();
+    let reds = Some(w::Attention::Reds(w::AttentionReds { owed: REDS_OWED }));
+    for (done, total, closing, owed, attention, red_pieces, expected) in [
+        (0, 0, w::GoalClosing::None, 0, None, 0, Moving),
+        (0, 0, w::GoalClosing::None, REDS_OWED, reds.clone(), ONE, Moving),
+        (ONE, DELEGATES, w::GoalClosing::None, REDS_OWED, reds.clone(), ONE, Moving),
+        (DELEGATES, DELEGATES, w::GoalClosing::Closing, REDS_OWED, reds.clone(), ONE, Moving),
+        (DELEGATES, DELEGATES, w::GoalClosing::None, 0, None, 0, Moving),
+        (DELEGATES, DELEGATES, w::GoalClosing::None, REDS_OWED, reds, ONE, Repairing),
+    ] {
+        goal.delegates_done = done;
+        goal.delegates_total = total;
+        goal.chip.details.details.live_delegates = total.checked_sub(done).expect("done delegates were made");
+        work_goal_with_reds(&mut goal, closing, attention, owed);
+        work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
+        check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
+        check_work_piece(&f, PROGRESS_ACTIVE, expected, owed);
+    }
+}
+
+#[test]
+fn a_whole_gathering_with_finished_goals_repairs_its_reds() {
+    use WorkState::{Moving, Repairing};
+    let (mut f, roots, mut gathering) = work_with_live_goal();
+    temper_fixtures::client_documents::way_root(&mut gathering, b"gather");
+    for (done, live, reds, red_pieces, expected) in [
+        (0, 0, REDS_OWED, ONE, Moving),
+        (ONE, ONE, REDS_OWED, ONE, Moving),
+        (2, 0, 0, 0, Moving),
+        (2, 0, REDS_OWED, ONE, Repairing),
+    ] {
+        gathering.delegates_total = 2;
+        gathering.delegates_done = done;
+        gathering.chip.details.details.live_delegates = live;
+        set_work_part(&mut gathering, w::GoalClosing::None, None, None, reds);
+        work_list_at(&mut f, roots, Time::ZERO, core::slice::from_ref(&gathering));
+        check_work_tile(&f, ONE, &[(expected, ONE)], red_pieces);
+        check_work_piece(&f, PROGRESS_ACTIVE, expected, reds);
     }
 }
 
@@ -3632,9 +3832,9 @@ fn dashboard_work_does_not_fade_on_refusal_and_expires_on_its_monotonic_deadline
     assert_eq!(tile_facts(&f, PROGRESS_WALL).work, Ok(None), "unanswered lists don't count as zero");
     deliver_progress_lists(&mut f, &opening, label, false, None);
     deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
+    let goals = task_list_watch(&opening, wire::WORK_PART);
     let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
-    work_goal(&mut goal, None, w::GoalClosing::None, Some(progress_hold()));
+    work_goal_with_reds(&mut goal, w::GoalClosing::None, Some(progress_hold()), REDS_OWED);
     let rows = core::slice::from_ref(&goal);
     work_list_at(&mut f, goals, Time::ZERO, rows);
     let refused = jig_client::TooLarge { field: "Tasks.rows", bound: 16 };
@@ -3646,12 +3846,13 @@ fn dashboard_work_does_not_fade_on_refusal_and_expires_on_its_monotonic_deadline
     assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
     let tile = tile_facts(&f, PROGRESS_WALL).work.unwrap().unwrap();
     assert_eq!((tile.count, tile.signal, tile.rows.get(0).unwrap().count), (0, false, 0));
+    assert_eq!(tile.reds, Some(home::dashboard::RedsRow { count: 0, wide_only: false }));
     let just_before = Time::from_nanos(minute(3).as_nanos() - 1);
     let shown = pages::shown(f.root.pages());
     assert!(fire_at(&mut f.root, just_before).is_empty());
     assert_eq!(pages::shown(f.root.pages()), shown);
     work_list_at(&mut f, goals, just_before, rows);
-    check_work_tile(&f, 1, &[(WorkState::Stuck, 1)]);
+    check_work_tile(&f, ONE, &[(WorkState::Stuck, ONE)], ONE);
     assert!(tile_facts(&f, PROGRESS_WALL).work.unwrap().unwrap().signal);
     assert_ne!(pages::next_deadline(f.root.pages()), Some(minute(3)), "restoring cancels the old expiry");
 
@@ -3666,6 +3867,7 @@ fn dashboard_work_does_not_fade_on_refusal_and_expires_on_its_monotonic_deadline
     let tile = tile_facts(&f, PROGRESS_WALL).work.unwrap().unwrap();
     assert_eq!(tile.count, 0);
     assert!(tile.rows.is_empty());
+    assert_eq!(tile.reds, None);
 }
 
 const TILE_WORK: u64 = 100;
@@ -3674,7 +3876,7 @@ const TILE_DAY: u64 = 24 * 60 * TILE_MINUTE;
 const TILE_NOW: u64 = 6 * TILE_DAY;
 
 fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
-    home::dashboard::facts(&f.root, f::PROJECT, &home::facts(&f.root, f::PROJECT, now).status, now)
+    home::dashboard::facts(&f.root, f::PROJECT, home::facts(&f.root, f::PROJECT, now).landed)
 }
 
 #[test]
@@ -3913,7 +4115,8 @@ fn dashboard_running_zeros_yield_to_live_names_and_recover() {
 
 #[test]
 fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
-    let mut f = fixture();
+    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    admit_watches(&mut f, &opening);
     let name = [("agent", 6, 3)];
     summary_at(&mut f, Time::ZERO, running_summary(&name, 4, 0));
     let refused = jig_client::TooLarge { field: "Summary.names", bound: 16 };
@@ -3929,7 +4132,12 @@ fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
     assert_eq!(running.queued, Some(0));
     assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(3)));
     let home = Place::Address(Address::Home { project: f::PROJECT });
-    event_at(&mut f.root, minute(2), Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    let left = event_at(
+        &mut f.root,
+        minute(2),
+        Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) },
+    );
+    finish_closes(&mut f, &left);
     let returned = event_at(&mut f.root, minute(2), Event::Went { place: home });
     let watch = opened(&returned, &Watchable::Jig(c::Subject::Summary { project: f::PROJECT })).unwrap();
     assert_ne!(watch, f.summary);
@@ -4012,44 +4220,58 @@ fn dashboard_keeps_the_running_total_separate_from_all_six_phases() {
 }
 
 #[test]
-fn dashboard_bins_landings_from_the_viewers_local_midnight() {
-    const ZONE: i32 = 60;
-    const LOCAL_MIDNIGHT: u64 = TILE_NOW - 60 * TILE_MINUTE;
-    const NOW: u64 = LOCAL_MIDNIGHT + (18 * 60 + 24) * TILE_MINUTE;
-    const READ_AT: u64 = LOCAL_MIDNIGHT + (18 * 60 + 7) * TILE_MINUTE;
-    let previous_day = LOCAL_MIDNIGHT - 10 * TILE_MINUTE;
+fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
+    use home::dashboard::{Landed, Read};
+
+    const ZONE: i32 = 330; // UTC+05:30, so an hour starts at :30 UTC.
+    const HOUR: u64 = 60 * TILE_MINUTE;
+    const CURRENT: u64 = TILE_NOW - 330 * TILE_MINUTE; // 00:00 local.
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const NEXT: u64 = CURRENT + HOUR;
+    const READ_AT: u64 = FIRST + 9 * HOUR + 40 * TILE_MINUTE;
+    const PIECE: u64 = 30;
+    const ALL_LANDINGS: u64 = 7;
+    const IN_WINDOW: u32 = 5; // One landing leaves and one enters at the tick.
+    const BEFORE: [u32; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
+    const AFTER: [u32; 24] = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1];
     let mut fixture = enter_skipped();
     fixture.root.set_zone_minutes(ZONE);
-    let mut status = crate::tests::fixtures::status::document(5, 0, None);
-    status.recent_main = List::from_boxed(Box::new([
-        previous_day,
-        LOCAL_MIDNIGHT + 30 * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (9 * 60 + 10) * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (9 * 60 + 40) * TILE_MINUTE,
-        LOCAL_MIDNIGHT + (18 * 60 + 19) * TILE_MINUTE,
-    ]));
-    for (read, expected) in [(READ_AT, Some(home::dashboard::Read { hour: 18, since: 1 })), (previous_day, None)] {
+    let mut status = crate::tests::fixtures::status::document(ALL_LANDINGS, 0, None);
+    // The status counter is deliberately not the chart's input. A second landing
+    // for the same piece is counted only at the newer landing.
+    status.recent_main = List::from_boxed(Box::new([CURRENT]));
+    let mut landings = List::uncapped();
+    let work = w::WorkLanding {
+        piece: w::ChangeFrom { task: PIECE, title: b"Finish the work".as_slice().into() },
+        inside: None,
+    };
+    for (task, at) in
+        [(1, FIRST - 1), (2, FIRST), (3, READ_AT - 1), (4, READ_AT), (5, CURRENT), (6, NEXT - 1), (7, NEXT)]
+    {
+        landings.push(latest_landing(task, b"Change", at, if task == 6 { Some(work.clone()) } else { None })).unwrap();
+    }
+    landings.push(latest_landing(8, b"Earlier change", FIRST + 1, Some(work))).unwrap();
+    latest_changes(&mut fixture, landings.as_slice(), &[]);
+    for (read, [before_read, after_read]) in [
+        (READ_AT, [Some(Read { hour: 9, since: 2 }), Some(Read { hour: 8, since: 3 })]),
+        (FIRST - 1, [None, None]),
+        (NEXT, [None, Some(Read { hour: 23, since: 0 })]),
+    ] {
         status.read = Some(read);
         status_document(&mut fixture, &status);
-        assert_eq!(
-            tile_facts(&fixture, Wall::from_nanos(NOW)).today,
-            Some(home::dashboard::Today {
-                count: 4,
-                hours: [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
-                read: expected,
-                midnight: Some(Wall::from_nanos(LOCAL_MIDNIGHT + TILE_DAY)),
-            })
-        );
+        for (now, next, hours, read) in [(NEXT - 1, NEXT, BEFORE, before_read), (NEXT, NEXT + HOUR, AFTER, after_read)]
+        {
+            assert_eq!(
+                tile_facts(&fixture, Wall::from_nanos(now)).landed,
+                Some(Landed { count: IN_WINDOW, hours, read, next_hour: Some(Wall::from_nanos(next)) })
+            );
+        }
     }
 }
 
 #[test]
 fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
-    let (mut f, opening, label) = work_opening();
-    deliver_progress_lists(&mut f, &opening, label, false, None);
-    deliver_progress_changes(&mut f, &opening, &progress_changes(0));
-    let goals = task_list_watch(&opening, wire::GOAL_PART);
-    let mut goal = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    let (mut f, goals, mut goal) = work_with_live_goal();
     let summary = running_summary(&[], 0, 0);
     deliver_summary(&mut f, c::ProjectSummary { stuck: 1, ..summary.clone() });
     let close_attention = temper_fixtures::client_documents::close_attention;
@@ -4058,9 +4280,9 @@ fn a_close_repair_changes_work_without_reclassifying_the_tasks_census() {
         (Some(close_attention(false)), WorkState::Repairing, Some(1)),
         (None, WorkState::Moving, Some(1)),
     ] {
-        work_goal(&mut goal, None, w::GoalClosing::Closing, attention);
+        work_goal(&mut goal, w::GoalClosing::Closing, attention);
         work_list_at(&mut f, goals, Time::ZERO, core::slice::from_ref(&goal));
-        check_work_tile(&f, 1, &[(expected, 1)]);
+        check_work_tile(&f, 1, &[(expected, 1)], 0);
         assert_eq!(tile_facts(&f, PROGRESS_WALL).running.unwrap().stuck, stuck);
     }
     deliver_summary(&mut f, summary);

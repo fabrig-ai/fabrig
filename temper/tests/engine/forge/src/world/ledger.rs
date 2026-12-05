@@ -83,6 +83,8 @@ impl World {
             None,
             Some(streams),
             Some(raw::Checks {
+                sequence: None,
+                head_pace: Box::new([]),
                 contexts: Box::new([b"build".as_slice().into()]),
                 cues: Box::new([]),
                 latency_min: skein_lib::Duration::ZERO,

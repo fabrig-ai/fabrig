@@ -35,7 +35,7 @@ use skein_lib::bytes::{self, copy_of};
 use skein_lib::{Duration, List, Time, usize_of};
 
 use crate::api::{
-    Answer, Error, Failure, Finish, Key, Line, Message, Part, Query, Role, Rule, Rules, Script, Turn, Usage,
+    Answer, Error, Failure, Finish, Key, Line, Message, Pace, Part, Query, Role, Rule, Rules, Script, Turn, Usage,
 };
 use crate::domain::{Config, Played};
 use crate::draws::{Draws, SlotCapture};
@@ -163,15 +163,11 @@ pub(crate) fn by_input(
     now: Time,
 ) -> Response {
     let mut draws = Draws::new(config, crate::api::Seeds::One(rng.state()), menu, crate::api::Capture::none());
-    let result = with_draws(&mut draws, minted, config, played, rules, menu, query, now);
+    let (result, _) = with_draws(&mut draws, minted, config, played, rules, menu, query, now);
     *rng = Rng::new(draws.faults().state());
     result
 }
 
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::result_large_err, reason = "the response retains owned failure evidence and its stream position")
-)]
 #[expect(clippy::too_many_arguments, reason = "response inputs include independent script rules and injected time")]
 pub(crate) fn with_draws(
     draws: &mut Draws,
@@ -182,16 +178,26 @@ pub(crate) fn with_draws(
     menu: &crate::api::Menu,
     query: &Query,
     now: Time,
-) -> Response {
+) -> (Response, Option<Pace>) {
     if let Some(error) = played.accounts.check(query, now) {
-        return Err((error.into(), None));
+        return (Err((error.into(), None)), None);
     }
-    let result = unstruck(draws, minted, config, played, rules, menu, query, now);
+    let (result, first_range) = match before_script(draws, config, query) {
+        Some(result) => (result, None),
+        None => {
+            let choice = played.choose_by_input(query, rules);
+            let pace = match choice {
+                Some((script, _)) => played.scripts.get(script).expect("selected among the scripts").pace,
+                None => None,
+            };
+            (selected(draws, minted, config, played, choice, menu, query, now), pace)
+        }
+    };
     let rng = draws.faults();
     if config.cut == 0 || !rng.chance(config.cut) {
-        return result;
+        return (result, first_range);
     }
-    match result {
+    let result = match result {
         Ok((answer, place)) => {
             let end = rng.below(skein_lib::len_u64(answer.parts.len()).saturating_add(1));
             let mut parts = List::from_boxed(answer.parts);
@@ -201,24 +207,11 @@ pub(crate) fn with_draws(
             Err((failure, place))
         }
         Err(failure) => Err(failure),
-    }
+    };
+    (result, first_range)
 }
 
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::result_large_err, reason = "the response retains owned failure evidence and its stream position")
-)]
-#[expect(clippy::too_many_arguments, reason = "response inputs include independent script rules and injected time")]
-fn unstruck(
-    draws: &mut Draws,
-    minted: &mut u64,
-    config: &Config,
-    played: &mut Played,
-    rules: &Rules,
-    menu: &crate::api::Menu,
-    query: &Query,
-    now: Time,
-) -> Response {
+fn before_script(draws: &mut Draws, config: &Config, query: &Query) -> Option<Response> {
     let roll = draws.faults().below(1000);
     let failures = [
         (config.overloaded, Error::Overloaded),
@@ -231,27 +224,48 @@ fn unstruck(
     for (chance, error) in failures {
         below = below.saturating_add(u64::from(chance));
         if roll < below {
-            return Err((error.into(), None));
+            return Some(Err((error.into(), None)));
         }
     }
     if !valid(&query.messages) || !valid_choice(query) {
-        return Err((Error::InvalidRequest.into(), None));
+        return Some(Err((Error::InvalidRequest.into(), None)));
     }
     let roll = draws.faults().below(1000);
     let refused = u64::from(config.refused);
     if roll < refused {
-        return Ok((
+        return Some(Ok((
             answer(query, Box::new([Part::Text { text: copy_of(b"no") }]), Finish::ContentFilter, 1, cut_text()),
             None,
-        ));
+        )));
     }
     if roll < refused.saturating_add(u64::from(config.no_calls)) {
         let parts = Box::new([Part::Text { text: copy_of(b"let me call a tool") }]);
-        return Ok((answer(query, parts, Finish::ToolCalls, 4, cut_text()), None));
+        return Some(Ok((answer(query, parts, Finish::ToolCalls, 4, cut_text()), None)));
     }
+    None
+}
+
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(clippy::result_large_err, reason = "the response retains owned failure evidence and its stream position")
+)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a selected reply still uses independent answer inputs and injected time"
+)]
+fn selected(
+    draws: &mut Draws,
+    minted: &mut u64,
+    config: &Config,
+    played: &mut Played,
+    choice: Option<(usize, usize)>,
+    menu: &crate::api::Menu,
+    query: &Query,
+    now: Time,
+) -> Response {
     let mut missing_script = None;
     let mut stretch = None;
-    if let Some((script, turn_index)) = played.choose_by_input(query, rules) {
+    if let Some((script, turn_index)) = choice {
         let turns = &played.scripts.get(script).expect("found among the scripts").turns;
         if let Some(turn) = turns.get(turn_index) {
             if let Some((_, tools)) = stretches::drawn(turn) {

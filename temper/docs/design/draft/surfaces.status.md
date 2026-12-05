@@ -121,6 +121,7 @@
     width. `../client/web/journeys.md` records none of this section's four
     journeys.
 - **Design departs:**
+  - 5: Work shows compact in-flight rows in attention then start order, time-windowed main landings, and no filter navigation. The separate Goals, Changes and Waits pages keep their addresses (`../client/pages/work.md`, 1). Requested by free, 2026-12-05.
   - 3 and 12: a project's Home draws no Needs you and no Decided for you, and its brief is up to four points with no lede; Brief and Dashboard take their place (`../client/pages/home.md`, 1, *Home on any project*). Decided by draft-11, 2026-12-02.
   - 5 and 13: `../client/pages/work.md`, 1, *Work*, words a landed
     draft's card "landed in DIR · ready since CLOCK", CLOCK when its
@@ -227,7 +228,7 @@
     project has open needs Needs you ends with one line, "Also 2 in shop
     · /project shop"; `/project` lists the person's other projects, each
     with its open needs and last activity, or goes to one by name
-    (`../client/tui/pages/launchpad.md`, 7, *Another project*), offered to
+    (`../client/tui/pages/projects.md`, 1), offered to
     a person in two projects or more; and the TUI opens on the project
     last visited at its deployment (`../client/tui/host.md`, 1, *The
     project visited*; `../client/tui/directory.md`, 1). The user's word of

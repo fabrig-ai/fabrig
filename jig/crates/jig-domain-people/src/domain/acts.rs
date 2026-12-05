@@ -76,7 +76,7 @@ fn valid(limits: &Limits, scope: ApplicationScope, op: &Op) -> Result<(ActKind, 
                 return Err(Refusal::Unknown);
             }
             if name.len() > crate::NAME_BYTES {
-                return Err(Refusal::Limit { which: LimitKind::Words });
+                return Err(Refusal::NotWellFormed { at: 0, why: crate::Malformed::Name(crate::NameRule::Long) });
             }
             (ActKind::MakeProject, None)
         }

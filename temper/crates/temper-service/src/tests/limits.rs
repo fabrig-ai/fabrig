@@ -907,7 +907,7 @@ fn a_room_past_what_the_views_hold_is_refused() {
     let document = engine_overrides(br#""clients.streams":126322568"#);
     let problems = fixtures::named(&document, &jig_protocol_config::Directories::working()).unwrap_err();
     assert_eq!(crate::startup::lines(&problems).as_ref(),
-        b"engine.limits.overrides.clients.streams: must agree with representable watch rooms (clients.streams times 31, with two slots per watch)\n");
+        b"engine.limits.overrides.clients.streams: must agree with representable watch rooms (clients.streams times 48, with two slots per watch)\n");
     let mut settings = fixtures::engine();
     settings.jig.limits.clients.streams = u32::MAX;
     assert!(limits::engine(&settings.jig.limits, &settings.limits).is_none());
@@ -929,7 +929,10 @@ fn every_row_is_a_name_the_parser_takes() {
     for (index, row) in limits::NAMES.iter().enumerate() {
         let mut changed = small;
         let value = (row.value)(&small);
-        let other = if row.name == "setup.state_life_ms" || value == u64::MAX { value - 1 } else { value + 1 };
+        // These rows start at their admitted maximum in the small fixture.
+        let at_max =
+            row.name == "setup.state_life_ms" || row.name == "forge.changes_landed_default" || value == u64::MAX;
+        let other = if at_max { value - 1 } else { value + 1 };
         assert_eq!(limits::find(row.name.as_bytes()).unwrap().name, row.name);
         assert_eq!(limits::apply(&mut changed, row.name.as_bytes(), other), Ok(()), "{}", row.name);
         assert_eq!((row.value)(&changed), other, "{}", row.name);

@@ -254,6 +254,35 @@ fn a_wait_until_replied_answers_at_the_parked_delivery_with_its_digest() {
     assert!(answer.stdout.ends_with(b",\"met\":true}"));
 }
 #[test]
+fn a_reply_wait_prints_the_delivery_that_took_the_words() {
+    // The resumed run starts after the follow-up; its turn and park advance activity twice more.
+    const RESUMED: u64 = 25;
+    const ANSWERED: u64 = 27;
+    let (mut root, call) = f::waiting_call(f::WAIT_TASK, f::UNTIL_REPLIED);
+    let mut parked = f::parked_task();
+    parked.activity = f::REPLY_WAIT_FOLLOW_UP;
+    parked.unread = f::reply_wait_words(c::Requester::Person(f::PARTY), false);
+    root.deliver_subject(&f::task_watch(), c::Delivery::Task(Box::new(parked)));
+    assert!(root.answer(call).is_none(), "the older reply leaves the new words untaken");
+    let mut writing = f::chat_at(f::TASK, c::RunStage::Running { attempt: f::ATTEMPT }, Some(c::ChipWork::Writing));
+    let task = f::task_in(&mut writing);
+    task.activity = RESUMED;
+    task.unread = f::reply_wait_words(c::Requester::Person(f::PARTY), false);
+    root.deliver_subject(&f::task_watch(), f::delivery(writing));
+    assert!(root.answer(call).is_none(), "writing does not meet the wait");
+
+    let mut answered = f::parked_task();
+    answered.activity = ANSWERED;
+    let delivery = c::Delivery::Task(Box::new(answered));
+    let digest = f::task_digest(&delivery).hex();
+    root.deliver_subject(&f::task_watch(), delivery);
+    let reply = root.answer(call).expect("the parked reply meets the wait once the words are taken");
+    assert_eq!(reply.status, 0);
+    assert!(f::json_has(&reply, &digest));
+    assert!(reply.stdout.ends_with(b",\"met\":true}"));
+}
+
+#[test]
 fn a_read_matches_a_wait_digest() {
     let mut root = f::signed_in(f::PARTY);
     for row in f::wait_cases(&mut root) {

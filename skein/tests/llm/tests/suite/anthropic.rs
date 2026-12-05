@@ -469,6 +469,7 @@ fn actual_anthropic_peer_reads_the_declared_output_default_and_the_admission_edg
         input.prompt.max_output_tokens = cap;
         let cue = input.prompt.instructions.clone();
         let scripts = Box::new([skein_fake_llm_domain::api::Script {
+            pace: None,
             cue,
             turns: Box::new([skein_fake_llm_domain::api::Turn {
                 lines: Box::new([skein_fake_llm_domain::api::Line::Text { text: b"ok".as_slice().into() }]),

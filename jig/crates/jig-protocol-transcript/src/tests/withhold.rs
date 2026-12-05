@@ -39,8 +39,16 @@ fn texts(role: smith::Role, values: &[SBlock]) -> smith::Turn {
     source(&[message(role, values)])
 }
 
+fn envelope(provider: u8, json: &[u8]) -> Box<[u8]> {
+    let mut writer = skein_lib::Writer::new(json.len().checked_add(7).unwrap());
+    writer.put(&[0, 1, provider]).unwrap();
+    writer.put(&u32::try_from(json.len()).unwrap().to_be_bytes()).unwrap();
+    writer.put(json).unwrap();
+    writer.finish()
+}
+
 fn replay() -> smith::Replay {
-    smith::Replay { dialect: DIALECT, bytes: Box::from(b"provider bytes".as_slice()) }
+    smith::Replay { dialect: 2, bytes: envelope(2, br#"{"type":"thinking","signature":"unrelated"}"#) }
 }
 
 fn replayed(value: &[u8]) -> SBlock {
@@ -77,6 +85,76 @@ fn calls(returned: smith::Returned, projected: bool) -> smith::Turn {
     ])
 }
 
+const PRIVATE_RESULT: &[u8] = b"earlier private result marker";
+const POPULATED: &[u8] = br#"[{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[{"type":"summary_text","text":"earlier private result marker"}]},{"type":"reasoning","id":"rs_two","encrypted_content":"cipher two","summary":[{"type":"summary_text","text":"other reasons"}]}]"#;
+const CLEARED: &[u8] = br#"[{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[]},{"type":"reasoning","id":"rs_two","encrypted_content":"cipher two","summary":[]}]"#;
+
+fn opaque(bytes: Box<[u8]>) -> SBlock {
+    SBlock::Opaque(smith::Opaque { dialect: DIALECT, bytes })
+}
+
+fn public_turn(leading: SBlock, attached: Option<smith::Replay>) -> smith::Turn {
+    source(&[
+        message(
+            smith::Role::Assistant,
+            &[
+                leading,
+                SBlock::Text(smith::Text { text: Box::from(b"Ordinary words.".as_slice()), replay: attached.clone() }),
+                named_call(b"public", b"public_tool", b"{\"kept\":true}", attached.clone()),
+                SBlock::Refusal(smith::Text { text: Box::from(b"Ordinary refusal.".as_slice()), replay: attached }),
+            ],
+        ),
+        message(smith::Role::User, &[result(b"public", said(b"Ordinary result."))]),
+    ])
+}
+
+#[test]
+fn a_later_turns_replay_cannot_repeat_an_earlier_private_result() {
+    let private = private();
+    let earlier = encode(&calls(said(PRIVATE_RESULT), false));
+    assert!(skein_lib::bytes::find(&earlier, PRIVATE_RESULT).is_some());
+    let earlier = withhold(&limits(), &earlier, &private).unwrap();
+    assert!(skein_lib::bytes::find(&earlier, PRIVATE_RESULT).is_none());
+
+    let turn = |json| {
+        public_turn(opaque(envelope(3, json)), Some(smith::Replay { dialect: DIALECT, bytes: envelope(3, json) }))
+    };
+    let later = encode(&turn(POPULATED));
+    assert!(skein_lib::bytes::find(&later, PRIVATE_RESULT).is_some());
+    let withheld = withhold(&limits(), &later, &private).unwrap();
+    assert!(skein_lib::bytes::find(&withheld, PRIVATE_RESULT).is_none());
+    // Exact equality pins the ordinary fields, call/result IDs, and both replay IDs and ciphertexts.
+    assert_eq!(withheld, encode(&turn(CLEARED)));
+}
+
+#[test]
+fn unreadable_replay_leaves_ordinary_content_and_call_positions_intact() {
+    for input in [Box::from(PRIVATE_RESULT), envelope(3, br#"["earlier private result marker"]"#)] {
+        let source = public_turn(opaque(input.clone()), Some(smith::Replay { dialect: DIALECT, bytes: input }));
+        let mut limits = limits();
+        limits.bytes = source.measure(&CEILINGS).unwrap();
+        let projected = withhold(&limits, &encode(&source), &Private::none()).unwrap();
+        assert_eq!(projected, encode(&public_turn(opaque(Box::new([])), None)));
+        let turn = decode(&limits, &projected).unwrap();
+        let [Block::Opaque { size: 0, .. }, Block::Text(text), Block::Call(call), Block::Text(refusal)] =
+            turn.messages.get(0).unwrap().blocks.as_slice()
+        else {
+            panic!("the ordinary blocks retain their positions")
+        };
+        let [Block::Result { call: paired, summary, failed: false }] = turn.messages.get(1).unwrap().blocks.as_slice()
+        else {
+            panic!("paired result stays readable")
+        };
+        assert_eq!(text.bytes(), b"Ordinary words.");
+        assert_eq!(refusal.bytes(), b"Ordinary refusal.");
+        assert_eq!(call.number, 3);
+        assert_eq!(*paired, call.number);
+        assert_eq!(call.outcome.as_ref().unwrap().bytes(), b"Ordinary result.");
+        assert_eq!(summary.bytes(), b"Ordinary result.");
+        assert!(!turn.cut);
+    }
+}
+
 // Version 6 shares the turn body, without version 7's final system option.
 fn archived(turn: &smith::Turn) -> Box<[u8]> {
     let bytes = encode(turn);
@@ -105,7 +183,7 @@ fn private_parts_are_withheld_with_the_same_admission() {
         row("changed replay dropped, unchanged kept", texts(smith::Role::Assistant, &[replayed(SECTION), replayed(b"Kept text")]), private(), texts(smith::Role::Assistant, &[SBlock::Text(text(PROJECTED)), replayed(b"Kept text")])),
         row("empty title still withholds calls", calls(said(b"private words"), false), Private { title: Box::new([]), ..private() }, calls(answer(WITHHELD.as_bytes(), false), true)),
         row("empty title keeps sections", system(SECTION), Private { title: Box::new([]), ..private() }, system(SECTION)),
-        row("none keeps all blocks", unchanged.clone(), Private::none(), unchanged),
+        row("no private tools or sections preserves unrelated replay", unchanged.clone(), Private::none(), unchanged),
         row("refusal text is unchanged", texts(smith::Role::Assistant, &[SBlock::Refusal(text(SECTION))]), private(), texts(smith::Role::Assistant, &[SBlock::Refusal(text(SECTION))])),
         row("heading at end", system(b"## Kept about this person"), private(), system(b"## Kept about this person\n\nWithheld: shown to its person alone.\n\n")),
         row("section ends at text end", system(b"## Kept about this person\n0001. Secret"), private(), system(b"## Kept about this person\n\nWithheld: shown to its person alone.\n\n")),

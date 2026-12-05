@@ -54,6 +54,7 @@ fn two_projects() -> c::Me {
     let owner = me.projects.get(0).expect("first project").clone();
     let mut other = owner.clone();
     other.project = OTHER;
+    other.name = fixtures::project(OTHER, b"other").name;
     me.projects = List::with_capacity(PROJECT_ROWS);
     me.projects.push(owner).expect("first");
     me.projects.push(other).expect("second");
@@ -74,24 +75,26 @@ fn project_reads(out: &mut Queue<Request>, wanted: u32) -> List<Handle> {
 }
 
 #[test]
-fn unlisted_home_and_settings_keep_one_project_read_until_the_address_leaves() {
-    for address in [Address::Home { project: UNKNOWN }, Address::Settings { project: UNKNOWN }] {
+fn home_and_settings_keep_one_read_while_listed_and_leave_when_unlisted() {
+    for address in [Address::Home { project: OTHER }, Address::Settings { project: OTHER }] {
         for before_me in [false, true] {
             let mut f = fixture();
             if !before_me {
                 deliver(&mut f, two_projects());
             }
             event(&mut f, Event::Went { address: address.clone() });
-            let mut reads = project_reads(&mut f.out, UNKNOWN);
+            let mut reads = project_reads(&mut f.out, OTHER);
             if before_me {
                 assert!(reads.is_empty(), "the rail waits for the hello's me");
                 deliver(&mut f, two_projects());
-                reads = project_reads(&mut f.out, UNKNOWN);
+                reads = project_reads(&mut f.out, OTHER);
             }
             assert_eq!(reads.len(), 1);
             let handle = *reads.get(0).expect("one project read");
             deliver(&mut f, two_projects());
-            assert!(project_reads(&mut f.out, UNKNOWN).is_empty(), "no second read while pending");
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "no second read while pending");
+            deliver(&mut f, fixtures::chats::me());
+            assert_eq!(f.pages.address(), &Address::Home { project: fixtures::PROJECT });
             event(
                 &mut f,
                 Event::Told {
@@ -99,11 +102,12 @@ fn unlisted_home_and_settings_keep_one_project_read_until_the_address_leaves() {
                 },
             );
             event(&mut f, Event::Went { address: address.clone() });
+            deliver(&mut f, fixtures::chats::me());
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "no read for an unlisted project");
             deliver(&mut f, two_projects());
-            assert!(project_reads(&mut f.out, UNKNOWN).is_empty(), "me must not refresh an unlisted project");
-            event(&mut f, Event::Went { address: Address::AllHome });
+            assert!(project_reads(&mut f.out, OTHER).is_empty(), "restoring membership does not reopen the page");
             event(&mut f, Event::Went { address: address.clone() });
-            assert_eq!(project_reads(&mut f.out, UNKNOWN).len(), 1, "a new visit reads again");
+            assert_eq!(project_reads(&mut f.out, OTHER).len(), 1, "a new visit reads again");
         }
     }
 }
@@ -140,20 +144,32 @@ fn listed_home_and_settings_share_the_teams_read_and_membership_refresh() {
 }
 
 #[test]
-fn project_addresses_wait_until_me_lists_their_project() {
-    for address in [
-        Address::Home { project: OTHER },
-        Address::Settings { project: OTHER },
-        Address::Repositories { project: OTHER },
-        Address::Ask { project: OTHER },
-    ] {
-        let mut f = fixture();
-        event(&mut f, Event::Went { address });
-        assert_eq!(f.pages.project(), None);
-        deliver(&mut f, fixtures::chats::me());
-        assert_eq!(f.pages.project(), Some(fixtures::PROJECT));
-        deliver(&mut f, two_projects());
-        assert_eq!(f.pages.project(), Some(OTHER));
+fn named_project_addresses_wait_for_the_first_me() {
+    use crate::address::ProjectPage;
+    for listed in [true, false] {
+        for page in [ProjectPage::Home, ProjectPage::Settings, ProjectPage::Repositories, ProjectPage::Ask] {
+            let expected = if listed { page.clone().at(OTHER) } else { Address::Home { project: fixtures::PROJECT } };
+            let mut f = fixture();
+            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page });
+            assert!(f.pages.root_pending());
+            assert_eq!(f.pages.project(), None);
+            assert!(project_reads(&mut f.out, OTHER).is_empty());
+            deliver(&mut f, if listed { two_projects() } else { fixtures::chats::me() });
+            assert!(!f.pages.root_pending());
+            assert_eq!(f.pages.address(), &expected);
+            assert_eq!(f.pages.project(), expected.project());
+            let mut replace = false;
+            for request in &f.out {
+                if let Request::Replace { address } = request {
+                    replace |= address == &expected;
+                }
+            }
+            assert!(replace, "replace the path with the resolved address");
+            if !listed {
+                deliver(&mut f, two_projects());
+                assert_eq!(f.pages.address(), &expected, "a missing path does not reopen on a later me");
+            }
+        }
     }
 }
 
@@ -355,10 +371,22 @@ struct WorkReads {
     chat_query: c::TaskQuery,
 }
 
+fn page_watch(opened: &List<Request>, wanted: &Watchable) -> Option<Handle> {
+    let mut watch = None;
+    for request in opened {
+        if let Request::Client(jig_client::Event::Watch { handle, subject }) = request
+            && subject == wanted
+        {
+            assert!(watch.replace(*handle).is_none(), "one watch for {wanted:?}");
+        }
+    }
+    watch
+}
+
 fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
     let project = fixtures::PROJECT;
-    let goals = f.pages.goals().expect("goals on Work");
-    let chats = f.pages.chats().expect("chats on Work");
+    let goals = f.pages.goals().expect("legacy goals list");
+    let chats = f.pages.chats().expect("legacy chats list");
     assert_eq!(f.pages.changes().expect("changes on Work").project, project);
 
     let chat_handles = [chats.live, chats.closed, chats.goals];
@@ -374,6 +402,7 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
         phase: None,
         executor: None,
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
     };
     let chat_query = c::TaskQuery {
@@ -442,15 +471,7 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
         assert!(opened.as_slice().contains(request), "{address:?}: missing {request:?}, got {opened:?}");
     }
     let subject = crate::forge::changes::watch(project, &fixtures::limits().forge).expect("changes watch");
-    let mut change = None;
-    for request in &opened {
-        if let Request::Client(jig_client::Event::Watch { handle, subject: watched }) = request
-            && *watched == subject
-        {
-            assert!(change.replace(*handle).is_none(), "one changes watch");
-        }
-    }
-    let change = change.expect("changes watch opened");
+    let change = page_watch(&opened, &subject).expect("changes watch opened");
     let mut handles = alloc::collections::BTreeSet::new();
     for handle in goal_handles.into_iter().chain(chat_handles).chain([change]) {
         assert!(handles.insert(handle.number), "independent page handles");
@@ -458,26 +479,129 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
     WorkReads { goal_handles, chat_handles, change, chat_query }
 }
 
+fn piece_subjects(project: u32) -> [Watchable; 5] {
+    use temper_client_protocol_wire::{NEED_PART, WORK_PART};
+    let limits = fixtures::limits();
+    let window = limits.client.domain.rows;
+    [
+        Watchable::Jig(c::Subject::Tasks {
+            query: c::TaskQuery {
+                project: Some(project),
+                work_roots: true,
+                order: c::QueryOrder::Number,
+                parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(WORK_PART)])),
+                requester: None,
+                root: None,
+                parent: None,
+                label: None,
+                phase: None,
+                executor: None,
+                tracked: None,
+            },
+            window,
+        }),
+        pages::project_ways::watch(project, &limits.forge).expect("ways"),
+        Watchable::Jig(c::Subject::Inbox {
+            window,
+            project: Some(project),
+            parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(NEED_PART)])),
+        }),
+        crate::forge::changes::watch(project, &limits.forge).expect("changes"),
+        crate::forge::status::watch(project, &limits.forge).expect("status"),
+    ]
+}
+
+fn released(requests: &List<Request>, handle: Handle) -> bool {
+    requests.as_slice().contains(&Request::Client(jig_client::Event::Unwatch { handle }))
+}
+
+fn piece_move(f: &mut Fixture, address: Address) -> List<Request> {
+    event(f, Event::Went { address });
+    requests(f)
+}
+
+fn check_piece_moves(project: u32, work: Address, home: Address) {
+    let subjects = piece_subjects(project);
+    for (from, to) in [(work.clone(), home.clone()), (home.clone(), work.clone())] {
+        let mut f = fixture();
+        deliver(&mut f, work_me());
+        requests(&mut f);
+        let opening = piece_move(&mut f, from);
+        let mut watches = subjects.each_ref().map(|subject| page_watch(&opening, subject).expect("page opens watch"));
+        let mut distinct = alloc::collections::BTreeSet::new();
+        for watch in watches {
+            assert!(distinct.insert(watch.number));
+        }
+        let moved = piece_move(&mut f, to);
+        for (subject, handle) in subjects.iter().zip(watches) {
+            assert!(page_watch(&moved, subject).is_none() && !released(&moved, handle));
+        }
+        let moved = piece_move(&mut f, work.clone());
+        for (subject, handle) in subjects.iter().zip(watches) {
+            assert!(page_watch(&moved, subject).is_none() && !released(&moved, handle));
+        }
+        assert!(f.pages.goals().is_none() && f.pages.milestones().is_none() && f.pages.chats().is_none());
+        for legacy in work_addresses(project).into_iter().skip(1) {
+            let moved = piece_move(&mut f, legacy.clone());
+            for (index, (subject, handle)) in subjects.iter().zip(watches).enumerate() {
+                assert_eq!(released(&moved, handle), index != 2 && index != 3, "{legacy:?}: {subject:?}");
+                assert!(page_watch(&moved, subject).is_none());
+            }
+            assert!(f.pages.goals().is_some() && f.pages.chats().is_some());
+            let moved = piece_move(&mut f, work.clone());
+            let [roots, ways, needs, changes, status] = &subjects;
+            for subject in [roots, ways, status] {
+                assert!(page_watch(&moved, subject).is_some());
+            }
+            for subject in [needs, changes] {
+                assert!(page_watch(&moved, subject).is_none());
+            }
+            for (index, subject) in subjects.iter().enumerate() {
+                if let Some(reopened) = page_watch(&moved, subject) {
+                    assert_ne!(watches[index], reopened);
+                    watches[index] = reopened;
+                }
+            }
+        }
+        let switched = piece_move(&mut f, Address::Work { project: OTHER, filter: WorkFilter::All });
+        assert_eq!(f.pages.changes().unwrap().project, OTHER);
+        for (new_subject, old) in piece_subjects(OTHER).iter().zip(watches) {
+            assert!(released(&switched, old));
+            assert_ne!(page_watch(&switched, new_subject).expect("other project's watch"), old);
+        }
+        let left = piece_move(&mut f, Address::Team { project: OTHER, role: None });
+        for (index, subject) in piece_subjects(OTHER).iter().enumerate() {
+            let old = page_watch(&switched, subject).unwrap();
+            assert!(released(&left, old));
+            let opened = page_watch(&left, subject);
+            if index == 3 {
+                assert_ne!(opened.expect("Team's own changes watch"), old);
+            } else {
+                assert_eq!(opened, None, "Team does not reopen {subject:?}");
+            }
+        }
+    }
+}
+
 #[test]
 fn works_addresses_open_and_keep_the_three_reads() {
     let project = fixtures::PROJECT;
-    for address in work_addresses(project) {
+    check_piece_moves(project, work_addresses(project)[0].clone(), Address::Home { project });
+    for address in work_addresses(project).into_iter().skip(1) {
         let mut f = fixture();
         deliver(&mut f, work_me());
         requests(&mut f);
         event(&mut f, Event::Went { address: address.clone() });
         let WorkReads { goal_handles, chat_handles, change, chat_query } = work_reads(&mut f, &address);
-        for destination in work_addresses(project) {
-            event(&mut f, Event::Went { address: destination.clone() });
-            assert!(f.out.is_empty(), "{address:?} to {destination:?}: {out:?}", out = f.out);
+        for destination in work_addresses(project).into_iter().skip(1) {
+            assert!(piece_move(&mut f, destination.clone()).is_empty(), "the legacy lists stay open");
             assert_eq!(f.pages.goals().unwrap().live, goal_handles[0]);
             assert_eq!(f.pages.chats().unwrap().live, chat_handles[0]);
             assert_eq!(f.pages.changes().unwrap().project, project);
             if let Address::Goals { filter, .. } = destination {
                 assert_eq!(f.pages.goals().unwrap().filter, filter);
             }
-            event(&mut f, Event::Went { address: address.clone() });
-            assert!(f.out.is_empty(), "return to {address:?} keeps reads");
+            assert!(piece_move(&mut f, address.clone()).is_empty(), "the legacy lists stay open");
         }
         event(&mut f, Event::Went { address: Address::Chats { filter: ChatsFilter::All } });
         assert!(f.pages.goals().is_none());

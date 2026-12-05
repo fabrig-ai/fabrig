@@ -1,4 +1,4 @@
-//! Checked wait conditions over live subject facts (tools contract, 5.4).
+//! Checked wait conditions over live subject facts (client/ctl/tools-waiting.md, 1).
 use crate::jig::subject::Condition;
 use jig_client::{
     Latest, contract as c,
@@ -108,12 +108,13 @@ fn task_holds(condition: &Condition, task: &c::Task, me: Option<&c::Me>) -> Opti
     })
 }
 pub(crate) fn replied(task: &c::Task, waits_on: &c::WaitsOn, me: Option<&c::Me>) -> Option<bool> {
-    Some(match facts::chat_status(&task.chip, waits_on, task.run_wait.as_ref(), task.project, me?) {
+    let me = me?;
+    Some(match facts::chat_status(&task.chip, waits_on, task.run_wait.as_ref(), task.project, me) {
+        ChatStatus::Parked | ChatStatus::WaitingForYou { .. } | ChatStatus::WaitingFor(_) => {
+            !has_untaken_words(task, me.party.number)
+        }
         ChatStatus::RunWaiting(facts::RunWaitKind::Account)
         | ChatStatus::HostRefused(_)
-        | ChatStatus::Parked
-        | ChatStatus::WaitingForYou { .. }
-        | ChatStatus::WaitingFor(_)
         | ChatStatus::Held(_)
         | ChatStatus::Closing
         | ChatStatus::Ended { .. } => true,
@@ -126,6 +127,14 @@ pub(crate) fn replied(task: &c::Task, waits_on: &c::WaitsOn, me: Option<&c::Me>)
         | ChatStatus::Working { .. }
         | ChatStatus::Retrying { .. } => false,
     })
+}
+fn has_untaken_words(task: &c::Task, party: u64) -> bool {
+    for words in &task.unread {
+        if !words.seen && words.by == c::Requester::Person(party) {
+            return true;
+        }
+    }
+    false
 }
 fn worker_holds(condition: &Condition, deployment: &c::Deployment) -> Option<bool> {
     let (name, drained) = match condition {

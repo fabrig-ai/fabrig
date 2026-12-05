@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xf3, 0xad, 0xb0, 0xc1, 0xef, 0x31, 0xbb, 0x11, 0xf5, 0x73, 0x2b, 0x37, 0x91, 0x43, 0x77, 0xf5, 0x71, 0x92, 0xe3,
-    0xbd, 0x46, 0x21, 0x7e, 0xe2, 0x89, 0xcb, 0x43, 0xd0, 0x4c, 0xb0, 0x6d, 0x7d,
+    0x14, 0xec, 0xd7, 0xc3, 0x7f, 0xd3, 0x6e, 0xb2, 0xa8, 0x4e, 0xc1, 0x60, 0x47, 0x41, 0xad, 0xb0, 0x35, 0x11, 0x53,
+    0xa2, 0xa0, 0xbf, 0x8f, 0xae, 0x34, 0x2f, 0x6f, 0x46, 0x57, 0x7b, 0x19, 0x43,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3948,6 +3948,7 @@ pub mod paths {
     pub const TASK_QUERY_TRACKED: Path = Path::new("TaskQuery.tracked");
     pub const TASK_QUERY_ORDER: Path = Path::new("TaskQuery.order");
     pub const TASK_QUERY_PARTS: Path = Path::new("TaskQuery.parts");
+    pub const TASK_QUERY_WORK_ROOTS: Path = Path::new("TaskQuery.work_roots");
     pub const TASK_QUERY_TAIL: Path = Path::new("TaskQuery (tail)");
     pub const READ_TASKS_QUERY: Path = Path::new("ReadTasks.query");
     pub const READ_TASKS_LIVE: Path = Path::new("ReadTasks.live");
@@ -31058,6 +31059,8 @@ pub enum NameRule {
     Control,
     Space,
     Digits,
+    Character,
+    Reserved,
 }
 
 // Record: NameRule.
@@ -31068,7 +31071,9 @@ impl NameRule {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -31103,6 +31108,8 @@ impl Record for NameRule {
             Self::Control => field::put(out, &[2], paths::NAME_RULE_TAG),
             Self::Space => field::put(out, &[3], paths::NAME_RULE_TAG),
             Self::Digits => field::put(out, &[4], paths::NAME_RULE_TAG),
+            Self::Character => field::put(out, &[5], paths::NAME_RULE_TAG),
+            Self::Reserved => field::put(out, &[6], paths::NAME_RULE_TAG),
         }
     }
 
@@ -31114,7 +31121,9 @@ impl Record for NameRule {
             2 => Ok(Self::Control),
             3 => Ok(Self::Space),
             4 => Ok(Self::Digits),
-            5..=u8::MAX => Err(Problem { path: paths::NAME_RULE_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::Character),
+            6 => Ok(Self::Reserved),
+            7..=u8::MAX => Err(Problem { path: paths::NAME_RULE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -33539,6 +33548,7 @@ pub struct TaskQuery {
     pub tracked: Option<bool>,
     pub order: QueryOrder,
     pub parts: List<PartAsk>,
+    pub work_roots: bool,
 }
 
 // Record: TaskQuery.
@@ -33563,11 +33573,12 @@ impl TaskQuery {
         skein_codec::bounds::Node::Named("QueryOrder"),
         skein_codec::bounds::Node::Named("PartAsk"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_query_parts), item: 17, size: size_of::<PartAsk>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 18] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 18, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 49;
+    pub const ENCODED_AT_ZERO: u64 = 50;
 }
 
 impl Record for TaskQuery {
@@ -33602,6 +33613,7 @@ impl Record for TaskQuery {
         field::write(field::Optional { item: field::Boolean }, &self.tracked, limits, out, paths::TASK_QUERY_TRACKED)?;
         field::write(field::Nested, &self.order, limits, out, paths::TASK_QUERY_ORDER)?;
         field::write(field::Sequence { limit: limits.task_query_parts.min(CEILINGS.task_query_parts), minimum: 10, item: field::Nested }, &self.parts, limits, out, paths::TASK_QUERY_PARTS)?;
+        field::write(field::Boolean, &self.work_roots, limits, out, paths::TASK_QUERY_WORK_ROOTS)?;
         Ok(())
     }
 
@@ -33617,6 +33629,7 @@ impl Record for TaskQuery {
             tracked: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::TASK_QUERY_TRACKED)?,
             order: field::read(field::Nested, limits, reader, paths::TASK_QUERY_ORDER)?,
             parts: field::read(field::Sequence { limit: limits.task_query_parts.min(CEILINGS.task_query_parts), minimum: 10, item: field::Nested }, limits, reader, paths::TASK_QUERY_PARTS)?,
+            work_roots: field::read(field::Boolean, limits, reader, paths::TASK_QUERY_WORK_ROOTS)?,
         })
     }
 }
@@ -33641,7 +33654,7 @@ impl ReadTasks {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 59;
+    pub const ENCODED_AT_ZERO: u64 = 60;
 }
 
 impl Record for ReadTasks {
@@ -56109,7 +56122,7 @@ impl SubjectTasks {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 53;
+    pub const ENCODED_AT_ZERO: u64 = 54;
 }
 
 impl Record for SubjectTasks {
@@ -56342,7 +56355,7 @@ impl Subject {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 54;
+    pub const ENCODED_AT_ZERO: u64 = 55;
 }
 
 impl Record for Subject {
@@ -75558,7 +75571,7 @@ impl Read {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 60;
+    pub const ENCODED_AT_ZERO: u64 = 61;
 }
 
 impl Record for Read {

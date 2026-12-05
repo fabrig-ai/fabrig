@@ -1,4 +1,4 @@
-//! Two open tabs leave a fresh client its room (temper/docs/design/protocol/configuration/limits.md).
+//! Tabs sharing their deployment's watch room (temper/docs/design/protocol/configuration/limits-client.md, 1).
 use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;
@@ -45,11 +45,20 @@ fn two_open_tabs_leave_room_for_a_third_page() {
 
 #[test]
 fn a_client_past_the_room_is_told_and_answered_when_a_page_closes() {
+    use jig_client::contract::Subject;
+    const SUBTREE_ROWS: u32 = 1; // Each fixture delegate has no children.
     let mut world = fixtures::watch_room_world_streams(fixtures::SEED, 1);
     // Accounts has room beside the complete chat in one stream's watch budget.
     let (chat, accounts, long) = open_tabs(&mut world, &Address::Accounts);
     let children = world.front().engine.task(chat).expect("real chat").delegates.clone();
-    for (at, task) in children.into_iter().enumerate() {
+    // Accounts opens the delegates' tasks, then their subtrees to reach the engine's room
+    // without growing the chat's browser-sized batch.
+    let subjects = children
+        .iter()
+        .copied()
+        .map(|task| Subject::Task { task })
+        .chain(children.iter().copied().map(|task| Subject::Tree { task, window: SUBTREE_ROWS }));
+    for (at, subject) in subjects.enumerate() {
         world.event(
             accounts,
             temper_client_domain::Event::Client {
@@ -60,7 +69,7 @@ fn a_client_past_the_room_is_told_and_answered_when_a_page_closes() {
                             .checked_add(u64::try_from(at).expect("bounded delegate index"))
                             .expect("fixture handle"),
                     },
-                    subject: jig_client::Watchable::Jig(jig_client::contract::Subject::Task { task }),
+                    subject: jig_client::Watchable::Jig(subject),
                 },
             }
             .into(),

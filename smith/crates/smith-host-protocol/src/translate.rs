@@ -50,11 +50,14 @@ pub fn encode_start(
         Some(history) => {
             let (history, saved) = history.into_parts();
             match saved {
+                // Local store readers make the working copies, even for
+                // turns with unconfigured endpoint names.
                 Some(piece) => piece,
                 None => {
                     let mut bodies = List::with_capacity(u32::try_from(history.turns.len()).or(Err(Error::Value))?);
                     for turn in &history.turns {
-                        let Ok(body) = smith_protocol_translate::encode_turn(turn, transcript_limits, endpoints) else {
+                        let Ok(body) = smith_protocol_translate::encode_resume_turn(turn, transcript_limits, endpoints)
+                        else {
                             return Err(Error::Value);
                         };
                         if bodies.push(body).is_err() {
@@ -119,8 +122,8 @@ fn encode_parts(
 ) -> Result<Box<[u8]>, Error> {
     let mut bodies = List::with_capacity(u32::try_from(parts.len()).or(Err(Error::Value))?);
     for part in parts {
-        let body =
-            smith_protocol_translate::encode_part(part.body.value(), transcript, endpoints).or(Err(Error::Value))?;
+        let body = smith_protocol_translate::encode_resume_part(part.body.value(), transcript, endpoints)
+            .or(Err(Error::Value))?;
         let kind = mapped::part_kind_to_record(&part.kind);
         let record = wire::KeptPart {
             activation: part.activation,

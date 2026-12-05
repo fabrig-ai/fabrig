@@ -106,7 +106,7 @@ pub fn forge_runtime() -> skein_lib::List<crate::ForgeRuntime> {
 
 #[expect(clippy::disallowed_macros, reason = "the fixture renders its project name")]
 fn project_name(number: u32) -> Box<str> {
-    alloc::format!("Project {number}").into_boxed_str()
+    alloc::format!("project-{number}").into_boxed_str()
 }
 
 pub fn forge_record(number: u16) -> temper_engine_domain_forge::ForgeRecord {

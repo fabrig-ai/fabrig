@@ -219,6 +219,7 @@ fn a_live_person_task_is_absent_from_chats_inbox_results_and_me_projects() {
             phase: None,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: QueryOrder::Number,
         },
     };

@@ -560,6 +560,7 @@ fn forge_fit(failure: &forge::RestoreFit) -> Option<&'static [u8]> {
         | S::LandingMembers
         | S::LandingMemberships
         | S::LandingsKept
+        | S::RecentLandings
         | S::LoggedTiers
         | S::LandingGates
         | S::LandingAsks

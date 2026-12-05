@@ -432,6 +432,7 @@ fn children_resume_by_call_position_with_their_first_system_and_a_new_ordinal() 
     let children = || {
         vec![
             Script {
+                pace: None,
                 cue: b"@quick".as_slice().into(),
                 turns: Box::new([smith_agent_world::fixture::says(
                     Box::new([Line::Text { text: b"quick done".as_slice().into() }]),
@@ -439,6 +440,7 @@ fn children_resume_by_call_position_with_their_first_system_and_a_new_ordinal() 
                 )]),
             },
             Script {
+                pace: None,
                 cue: b"@cut-child".as_slice().into(),
                 turns: Box::new([
                     call(b"read", br#"{"path":"src/lib.rs"}"#),

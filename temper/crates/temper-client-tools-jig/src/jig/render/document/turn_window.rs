@@ -1,4 +1,5 @@
 //! A JSON turn's text carries the same part identity and replay call as text.
+use super::read_turns::ThinkingRoom;
 use crate::jig::{
     call::{Call, number},
     render::{text_end, turn},
@@ -6,6 +7,7 @@ use crate::jig::{
 use jig_client::contract as c;
 use skein_json::writer::Encoder;
 pub(super) struct Window {
+    thinking: Option<ThinkingRoom>,
     task: u64,
     name: c::TurnName,
     part: u64,
@@ -15,12 +17,26 @@ pub(super) struct Window {
     conversation: bool,
 }
 impl Window {
+    pub fn with_thinking(mut self, thinking: Option<ThinkingRoom>) -> Self {
+        self.thinking = thinking;
+        self
+    }
+
+    pub fn thinking(&self) -> Option<ThinkingRoom> {
+        self.thinking
+    }
+
+    pub fn thinking_mut(&mut self) -> Option<&mut ThinkingRoom> {
+        self.thinking.as_mut()
+    }
+
     pub fn reset(&mut self, name: c::TurnName) {
         self.name = name;
         self.part = 0;
     }
     pub fn new(call: &Call, task: u64, name: c::TurnName, limit: u32) -> Self {
         Self {
+            thinking: None,
             task,
             name,
             part: 0,

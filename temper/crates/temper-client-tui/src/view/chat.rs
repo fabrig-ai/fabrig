@@ -53,13 +53,13 @@ impl Chat {
         false
     }
 
-    fn draft(&self) -> Option<&pane::Pane> {
+    fn all(&self) -> Option<&pane::Pane> {
         let pane = self.pane.as_ref()?;
         if pane.mode == Mode::Draft { Some(pane) } else { None }
     }
 
     pub(super) fn tick(&self) -> Option<Wall> {
-        if self.draft().is_some() {
+        if self.all().is_some() {
             return None;
         }
         for entry in &self.entries {
@@ -363,17 +363,19 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
 pub(super) fn draw(
     b: &mut Builder,
     part: &Chat,
+    root: &Domain,
     row: &working::Row,
     columns: u16,
     can_pause: bool,
     words: &Words,
 ) -> Option<Wall> {
     let columns = if columns == 0 { 80 } else { u32::from(columns) };
+    let active = row.active();
     if let Some(head) = &part.head {
         super::talk::draw(b, head, words);
     }
-    if let Some(pane) = part.draft() {
-        pane::draw(b, pane, words);
+    if let Some(pane) = part.all() {
+        pane::draw(b, pane, root, columns, active, words);
         working::draw(b, row, columns, can_pause, true, words);
         return row.tick();
     }
@@ -401,7 +403,7 @@ pub(super) fn draw(
     let columns = if let Some(pane) = &part.pane
         && pane.mode == Mode::Split
     {
-        pane::draw(b, pane, words);
+        pane::draw(b, pane, root, columns, active, words);
         pane::conversation_columns(columns)
     } else {
         columns

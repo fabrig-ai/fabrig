@@ -1,7 +1,9 @@
-use super::{draw_catalogue, forge, gallery as rows, offers::Catalog, read_card_lines, way_row, ways};
+use super::{Preview, draw_catalogue, forge, gallery as rows, offers::Catalog, read_card_lines, way_row, ways};
 use skein_lib::List;
 use temper_engine_domain_forge::{CopyExitKind, CopyExitTake};
 use temper_protocol_ways::{GalleryEntry, GalleryKind, Way, gallery, read_way, read_ways_toml, stock_ways_toml};
+
+const PREVIEW: Preview<'_> = Preview { delivery_hook: false, facts: None };
 
 fn entry(name: &[u8]) -> &GalleryEntry {
     for entry in gallery() {
@@ -101,6 +103,7 @@ reaches = "must-ask"
                 home: REPO,
                 commit: Some([1; 32]),
                 method: true,
+                delivery_hook: false,
                 files,
                 observed: number,
                 refused: None,
@@ -143,6 +146,7 @@ fn an_offer_projects_the_catalogues_written_default() {
         home: HOME,
         commit: Some([1; 32]),
         method: true,
+        delivery_hook: false,
         files: files.into_boxed(),
         observed: REVISION,
         refused: None,
@@ -153,36 +157,69 @@ fn an_offer_projects_the_catalogues_written_default() {
     ] {
         let catalog =
             Catalog::Own { ways: Box::new(read_ways_toml(keys).unwrap()), row: &home, source: Box::default() };
-        let (offered, default) = draw_catalogue(Some(&catalog), None, &inputs());
+        let (offered, default) = draw_catalogue(Some(&catalog), None, &inputs(), PREVIEW);
         let [first, second] = offered.as_ref() else { panic!("expected two offered ways") };
         assert_eq!((first.name.as_ref(), second.name.as_ref()), (CHANGE, GOAL));
         assert_eq!(default, Some(ways::WrittenDefault { key: want }));
     }
-    let (offered, default) = draw_catalogue(None, None, &inputs());
+    let (offered, default) = draw_catalogue(None, None, &inputs(), PREVIEW);
     assert!(offered.is_empty());
     assert_eq!(default, None);
 }
 
 #[test]
-fn a_way_row_describes_its_exit_and_derives_its_path() {
+fn a_way_row_describes_its_exit_and_derives_its_chat_preview() {
     use CopyExitTake::{Diff, Documents, Words};
+    use ways::{Actor, Step};
 
     let defaults = stock_ways_toml();
-    for (name, exit, takes) in [
-        (b"land".as_slice(), Some(CopyExitKind::Landing), [Diff].as_slice()),
-        (b"change", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
-        (b"goal", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
-        (b"careful-newcomer", None, [].as_slice()),
+    for (name, exit, takes, next, words) in [
+        (b"land".as_slice(), Some(CopyExitKind::Landing), [Diff].as_slice(), Step::Produce, b"it makes".as_slice()),
+        (b"change", Some(CopyExitKind::Delegate), [Words, Documents].as_slice(), Step::Produce, b"build"),
+        (b"goal", Some(CopyExitKind::Delegate), [Words, Documents].as_slice(), Step::Plan, b"plan"),
+        (b"careful-newcomer", None, [].as_slice(), Step::Produce, b"build"),
     ] {
         let way = fixture(name);
         let mut inputs = inputs();
-        let row = way_row(&way, &defaults, None, &[], &inputs);
+        let row = way_row(&way, &defaults, None, &[], &inputs, PREVIEW);
         assert_eq!((row.name, row.headline, row.line), (way.name.clone(), way.headline.clone(), way.line.clone()));
         assert_eq!((row.exit, row.takes.as_ref()), (exit, takes));
         assert!(row.faults.is_empty());
+        let path = row.path.expect("offered way lands");
+        let talk = &path.stops[0];
+        assert_eq!(
+            (&talk.actor, &talk.step, talk.words.as_ref()),
+            (&Actor::Person, &Step::Ask, b"you talk".as_slice())
+        );
+        assert_eq!(talk.card.line.as_deref(), Some(b"You and the chat work out what to do.".as_slice()));
+        if exit == Some(CopyExitKind::Delegate) {
+            let [starts] = talk.card.facts.as_ref() else { panic!("a delegate exit's start fact") };
+            assert_eq!(starts.label.as_ref(), b"Starts");
+            assert_eq!(starts.value.as_ref(), b"when you accept the chat's offer");
+        } else {
+            assert!(talk.card.facts.is_empty());
+        }
+        assert_eq!(
+            (&path.stops[1].actor, &path.stops[1].step, path.stops[1].words.as_ref()),
+            (&Actor::Agent, &next, words)
+        );
+        if exit == Some(CopyExitKind::Landing) {
+            assert_eq!(path.stops[2].words.as_ref(), b"you accept");
+        }
         let start = ways::candidate_start(&way, &defaults, None, &[]).expect("a start that lands");
         inputs.start = ways::Start::Way(Box::new(start));
-        assert_eq!(row.path, Some(ways::derive(&inputs)));
+        let recorded = ways::derive(&inputs);
+        let prefix: &[u8] = if next == Step::Plan { b"draft" } else { b"you ask" };
+        assert_eq!(recorded.stops[0].words.as_ref(), prefix);
+        let (preview_prefix, recorded_prefix) = if exit == Some(CopyExitKind::Landing) {
+            (3, 2)
+        } else if next == Step::Plan {
+            assert_eq!(path.stops[2].words.as_ref(), "build ×n".as_bytes());
+            (3, 3)
+        } else {
+            (2, 2)
+        };
+        assert_eq!(&path.stops[preview_prefix..], &recorded.stops[recorded_prefix..]);
     }
 }
 
@@ -192,7 +229,7 @@ fn an_agent_start_without_a_landing_has_no_path() {
     // Use the stock agent recipe as the start. It produces but delegates no change.
     way.start = b"build".as_slice().into();
     way.takes = Box::default();
-    let row = way_row(&way, &stock_ways_toml(), None, &[], &inputs());
+    let row = way_row(&way, &stock_ways_toml(), None, &[], &inputs(), PREVIEW);
     assert!(row.path.is_none());
     assert!(row.faults.is_empty());
 }
@@ -206,7 +243,7 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
     let home = [(docs.path, docs.text), (b".temper/charters/reviewer.md".as_slice(), safety.text)];
     for (tree, defaults) in [([].as_slice(), &stock), (home.as_slice(), &own)] {
         let inputs = inputs();
-        let rows = rows::rows(tree, defaults, None, &inputs);
+        let rows = rows::rows(tree, defaults, None, &inputs, PREVIEW);
         assert_eq!(rows.len(), gallery().len());
         for (row, entry) in rows.iter().zip(gallery()) {
             assert_eq!(row.name.as_ref(), entry.name);
@@ -233,7 +270,7 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                     let mut inputs = inputs.clone();
                     inputs.card_charters.project = read_card_lines(overlay.as_slice());
                     let way = fixture(entry.name);
-                    let mut expected = way_row(&way, defaults, None, &charters, &inputs).path.unwrap();
+                    let mut expected = way_row(&way, defaults, None, &charters, &inputs, PREVIEW).path.unwrap();
                     if entry.name == b"second-opinion" {
                         let safety = charter_fact(&mut expected, b"safety");
                         assert_eq!(safety.value.as_ref(), b"data-safety-reviewer, the project's");
@@ -286,7 +323,7 @@ fn charter_fact<'a>(path: &'a mut ways::Path, recipe: &[u8]) -> &'a mut ways::Fa
 fn a_held_gallery_entry_only_lists_what_it_needs() {
     let needs = b"A landing rule";
     let entry = GalleryEntry { needs: Some(needs), files: &[], ..*entry(b"second-opinion") };
-    let row = rows::row(&entry, &[], &stock_ways_toml(), None, &inputs());
+    let row = rows::row(&entry, &[], &stock_ways_toml(), None, &inputs(), PREVIEW);
     assert_eq!(row.needs.as_deref(), Some(needs.as_slice()));
     assert!(row.files.is_empty());
     assert!(row.path.is_none());

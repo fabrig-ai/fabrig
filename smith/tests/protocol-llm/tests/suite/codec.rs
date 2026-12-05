@@ -53,6 +53,7 @@ fn prompt() -> llm::Prompt {
 
 fn scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"@client-host".as_slice().into(),
         turns: Box::new([
             smith_protocol_llm_world::fixture::calls(
@@ -424,6 +425,7 @@ fn two_calls(
     )
     .expect("admitted Client reserves every possible fixed decoded cell");
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@client-host".as_slice().into(),
         turns: Box::new([smith_protocol_llm_world::fixture::calls(
             Box::new([
@@ -541,6 +543,7 @@ fn unknown_call_uses_its_full_secured_fallback_cell() {
             ..smith_protocol_llm_fixtures::receiving(&bounds.client, floor).expect("fixture receiving bound")
         };
         let script = Box::new([Script {
+            pace: None,
             cue: b"@client-host".as_slice().into(),
             turns: Box::new([smith_protocol_llm_world::fixture::calls(
                 Box::new([Line::Call { name: b"not-offered".as_slice().into(), arguments: b"{}".as_slice().into() }]),

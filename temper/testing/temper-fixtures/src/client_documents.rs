@@ -4,6 +4,62 @@ use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::Record;
 
+/// A `TaskLine`'s retained way, independent of its template and requester.
+pub fn way_root(row: &mut c::TaskLine, name: &[u8]) {
+    row.work = row.chip.task;
+    row.flags.conversation = false;
+    row.recipes = Some(c::WorkRecipes {
+        name: name.into(),
+        source: b"fixture.way".as_slice().into(),
+        revision: 1,
+        shown: name.into(),
+    });
+}
+
+/// The project's ways watch in the supplied offer order.
+pub fn offered_ways(project: u32, names: &[&[u8]]) -> temper_client_protocol_wire::v1::WaysPanel {
+    use temper_client_protocol_wire::v1 as w;
+    w::WaysPanel {
+        project,
+        own: w::BranchPath {
+            repository: None,
+            branch: b"main".as_slice().into(),
+            stops: List::from_boxed(Box::new([w::Stop {
+                actor: w::Actor::Person,
+                step: w::PathStep::Ask,
+                words: b"you ask".as_slice().into(),
+                needed: false,
+                over: Box::default(),
+                opens: w::Opens::Nothing,
+                card: w::Card { name: Box::default(), who: Box::default(), facts: List::uncapped(), line: None },
+            }])),
+            gathered: None,
+        },
+        rules: w::PathRules { rows: List::uncapped(), note: Box::default() },
+        may_change: false,
+        files: List::uncapped(),
+        offered: List::from_boxed(
+            names
+                .iter()
+                .map(|name| w::WayRow {
+                    name: (*name).into(),
+                    headline: Box::default(),
+                    line: None,
+                    exit: None,
+                    takes: List::uncapped(),
+                    path: None,
+                    faults: List::uncapped(),
+                })
+                .collect(),
+        ),
+        gallery: List::uncapped(),
+        writing: None,
+        own_ways: false,
+        written_default: None,
+        classes: None,
+    }
+}
+
 pub fn entry(
     object: c::ObjectKey,
     project: u32,
@@ -157,9 +213,21 @@ pub fn goal_part_with_closing(
     attention: Option<temper_client_protocol_wire::v1::Attention>,
     closing: temper_client_protocol_wire::v1::GoalClosing,
 ) -> c::RowPart {
+    goal_part_with_work(report, milestone, own_branch, attention, closing, 0)
+}
+
+/// A goal row with independent reds and the other Work facts supplied by its part.
+pub fn goal_part_with_work(
+    report: Option<(&[u8], Wall)>,
+    milestone: Option<u64>,
+    own_branch: bool,
+    attention: Option<temper_client_protocol_wire::v1::Attention>,
+    closing: temper_client_protocol_wire::v1::GoalClosing,
+    reds_owed: u32,
+) -> c::RowPart {
     use temper_client_protocol_wire::{self as wire, v1 as w};
     let report = report.map(|(headline, at)| w::GoalReport { headline: headline.into(), at: at.as_nanos() });
-    let part = w::GoalPart { report, milestone, own_branch, attention, closing };
+    let part = w::GoalPart { report, milestone, own_branch, attention, closing, reds_owed, live_tasks: None };
     let mut writer = skein_lib::Writer::new(
         part.measure(&temper_client_protocol_wire::v1::CEILINGS)
             .expect("within ceilings")

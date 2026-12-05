@@ -23,6 +23,7 @@ fn blocks(turn: &Turn, output: &mut Output) {
         };
         for block in &message.blocks {
             match block {
+                Block::Thinking(_) => {}
                 Block::Text(text) => output.line(&[speaker, text.bytes()]),
                 Block::Call(call) => output.line(&[b"call ", call.tool.bytes(), b": ", call.input.bytes()]),
                 Block::Result { summary, failed, .. } => {

@@ -68,6 +68,7 @@ fn run(dialect: Provider, seed: u64) -> (Trace, (u32, u32)) {
     let mut peer = provider::Server::new(Token::new(2), &peer_limits).expect("fake server");
     let fake_limits = skein_llm_kit::fake::config();
     let scripts = Box::new([api::Script {
+        pace: None,
         cue: b"connection-world".as_slice().into(),
         turns: Box::new([api::Turn {
             lines: Box::new([api::Line::Text { text: b"scripted answer".as_slice().into() }]),
@@ -115,6 +116,7 @@ fn run(dialect: Provider, seed: u64) -> (Trace, (u32, u32)) {
         &env,
         Request::Start {
             drop_reasoning: false,
+            reasoning_summary: true,
             call: Token::new(7),
             endpoint: 0,
             prompt: call.prompt,
@@ -304,6 +306,7 @@ fn list_world(route: Provider, scheme: Option<skein_llm::Scheme>) -> skein_llm_k
     call.credential = scheme.map(|scheme| Credential { scheme, value: b"list-fixture".as_slice().into() });
     call.prompt.instructions = LIST_CUE.into();
     let scripts = Box::new([api::Script {
+        pace: None,
         cue: LIST_CUE.into(),
         turns: Box::new([api::Turn {
             lines: Box::new([api::Line::Text { text: FIRST_CALL.into() }]),

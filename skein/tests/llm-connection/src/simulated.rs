@@ -119,6 +119,7 @@ impl Client {
                 &env,
                 Request::Start {
                     drop_reasoning: false,
+                    reasoning_summary: true,
                     call: token,
                     endpoint: 0,
                     prompt,
@@ -628,6 +629,7 @@ fn run_configured(
         domain_limits.latency_min = Duration::from_millis(5);
         domain_limits.latency_max = Duration::from_millis(5);
         let scripts = Box::new([api::Script {
+            pace: None,
             cue: CUE.into(),
             turns: Box::new([api::Turn {
                 lines: Box::new([if held {

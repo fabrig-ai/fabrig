@@ -1,5 +1,5 @@
 //! Workers reads and edits the joined engine's deployment (temper/docs/design/client/pages/workers.md, 2).
-use super::model::{Pages, at, follow, open, press, see};
+use super::model::{Pages, follow, press, see};
 use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, FrontFault};
 use skein_fake_person::{Face, Find, Found, Step, TreeFace};
@@ -12,7 +12,7 @@ use temper_client_world::fixtures as f;
 fn an_owner_reads_worker_settings_not_the_connected_hosts() {
     let mut world = f::accounts_world(f::SEED);
     world.front().engine.hello(skein_lib::Token::new(7));
-    let client = open(&mut world, BUILDERS);
+    let client = open_builders(&mut world);
     follow(&mut world, client, vec![see(Role::Heading { level: 2 }, "Workers · 1".as_bytes())]);
     let root = world.root(client).person();
     let Read::Hosts(doc) = root.pages().builders().unwrap().read(root.client()) else {
@@ -28,7 +28,13 @@ fn an_owner_reads_worker_settings_not_the_connected_hosts() {
     assert_eq!(worker.name.as_deref(), Some(b"worker".as_slice()));
     assert!(worker.connected);
 }
-const BUILDERS: &[u8] = b"/projects/1/settings/builders";
+const BUILDERS: Address = Address::Builders { project: 1 };
+
+fn open_builders(world: &mut Pages) -> ClientId {
+    let client = world.client(f::PARTY, Address::Chats { filter: temper_client_domain::ChatsFilter::All });
+    follow(world, client, vec![see(Role::Status, b"Live"), Step::Go { address: BUILDERS }]);
+    client
+}
 const FIRST_PLACES: &[u8] = b"Places for worker";
 const W2: &[u8] = b"w2";
 const W2_NUMBER: u32 = 2; // The first free number after walking's worker.
@@ -100,7 +106,7 @@ fn remove_from_w2_row(world: &Pages, client: ClientId) -> NodeId {
 #[test]
 fn an_owner_adds_revises_reopens_and_removes_a_worker() {
     let mut world = f::worker_settings_world(f::SEED);
-    let owner = open(&mut world, BUILDERS);
+    let owner = open_builders(&mut world);
     follow(
         &mut world,
         owner,
@@ -153,7 +159,7 @@ fn an_owner_adds_revises_reopens_and_removes_a_worker() {
     follow(
         &mut world,
         owner,
-        vec![see(Role::Status, b"Live"), Step::Go { address: at(BUILDERS) }, see(Role::Text, REVISED)],
+        vec![see(Role::Status, b"Live"), Step::Go { address: BUILDERS }, see(Role::Text, REVISED)],
     );
     assert!(world.front().settings_changes.is_empty(), "reopening must not send ChangeSettings");
     assert_eq!(world.front().engine.root.settings_revision(), before_reload);

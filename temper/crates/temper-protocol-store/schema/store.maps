@@ -534,6 +534,8 @@ record KeepAsking
 record WaysKept
 enum PersonFact = d::PersonFact
 record Dismissed by hand
+record ChangeFrom = d::ChangeFrom
+record WorkLanding = d::WorkLanding
 record LoggedChange = d::LoggedChange { fixes slice, signed slice }
 record LoggedCleared
 record LoggedMany
@@ -545,6 +547,8 @@ record MilestoneLanding = d::MilestoneLanding { at via s::wall }
 enum MilestoneOutcome = d::MilestoneOutcome
 record MilestoneEnd = d::MilestoneEnd { at via s::wall }
 record MilestoneRow = d::MilestoneRow
+record RecentLanding = d::RecentLanding { at via s::wall, signed slice }
+record RecentMain = d::RecentMain { changes slice }
 record LandingLog = d::LandingLog { landings slice }
 record StatusPurpose = d::Purpose { pieces slice }
 record StatusBrief by hand
@@ -673,6 +677,8 @@ record RunnerBaseline { attempts slice }
 enum RunnerCi = d::RunnerCi
 record CiRecheck = d::CiRecheck
 record CopyUpdate = d::CopyUpdate
+record GoalBranchLanding = d::GoalBranchLanding { at via s::wall }
+record ChildRecipe = d::ChildRecipe
 record ChangeHot by hand
 record Subscriber = d::Subscriber { goal_tasks slice, paths slice }
 record FindingCount stands for number

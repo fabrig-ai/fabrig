@@ -65,6 +65,7 @@ pub fn revision(files: &[(&[u8], &[u8])]) -> Record {
             home: HOME,
             commit: Some(EXAMPLE),
             method: true,
+            delivery_hook: false,
             files: files
                 .iter()
                 .map(|(path, bytes)| forge::DotTemperFile { path: (*path).into(), bytes: (*bytes).into() })

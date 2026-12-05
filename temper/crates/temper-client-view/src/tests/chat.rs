@@ -1427,8 +1427,12 @@ fn asking_chats_keep_the_settings_layout_and_controls_in_both_shells() {
             assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(d::Action::Pages(act)));
         }
         assert_eq!(
-            crate::href(&mut view, back).as_deref(),
-            Some(d::address::print(&Address::Ask { project: fixtures::PROJECT }).as_ref())
+            crate::href(&mut view, back, root.pages().me(root.client())).as_deref(),
+            Some(
+                d::address::print(&Address::Ask { project: fixtures::PROJECT }, root.pages().me(root.client()))
+                    .expect("listed page path")
+                    .as_ref()
+            )
         );
     }
     let view = fixtures::page_view(&root);
@@ -1721,8 +1725,12 @@ fn every_chat_bar_orders_its_byline_allowed_acts_group_and_spend_and_links_its_p
                 };
                 for link in &links {
                     assert_eq!(
-                        crate::href(&mut view, *link).as_deref(),
-                        Some(temper_client_domain::address::print(&address).as_ref())
+                        crate::href(&mut view, *link, root.pages().me(root.client())).as_deref(),
+                        Some(
+                            temper_client_domain::address::print(&address, root.pages().me(root.client()))
+                                .expect("listed page path")
+                                .as_ref()
+                        )
                     );
                 }
             }
@@ -2239,7 +2247,10 @@ fn every_chats_run_wait_says_why_above_the_composer_without_working_dots() {
                 assert!(style_position(tree.nodes(), look::TYPING).is_none());
                 if wait == c::TaskRunWait::Credential {
                     let link = fixtures::find(tree, Role::Link, b"Forges").expect("forge action");
-                    assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/forges".as_slice()));
+                    assert_eq!(
+                        crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                        Some(b"/forges".as_slice())
+                    );
                 }
                 if let c::TaskRunWait::Account { why: c::TaskWaitWhy::Empty, .. } = wait {
                     let link = fixtures::find(view.tree(), Role::Link, b"Connect a model").expect("connect action");

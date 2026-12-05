@@ -252,6 +252,7 @@ pub const NAMES: &[&str] = &[
     "forge.dependencies",
     "forge.changes_rows",
     "forge.changes_landed",
+    "forge.changes_landed_default",
     "forge.landings_kept",
     "forge.landings_pending",
     "forge.landings",

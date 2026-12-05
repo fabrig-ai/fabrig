@@ -28,22 +28,14 @@ on a project's [Home](home.md).
     `domain/accounts-uses.md`, 1.3).
   - *The card:* a region named "To begin", its head holding the level-2
     heading "To begin", the tag "Optional" and, at its right, the button
-    "Skip"; under them a line by what is left: "Two steps left. Skip
-    them if you like; they stay in How work runs and Ask temper." with both
-    left, "One step left. Skip it if you like; it stays in How work runs."
-    with the repository left, and "One step left. Skip it if you like; it
-    stays in Ask temper." with "Tell temper how you work" left (the look
-    request `to-begin-two-steps`, the user's word of 2026-11-07), each
-    naming where the rail keeps the step: the repository on How work
-    runs' Repositories tab, the way of working in Ask temper, the rail
-    naming no Settings (`../../draft/surfaces.md`, section 2;
-    `../view-navigation.md`, 1). Then one
-    row a step in this order, a done step keeping its place: its mark, drawn
-    by style, the step's number or a green tick once done (the terminal
-    says them in words); its title, a level-3 heading, over one short
-    line; its act at the row's right while the step is left. Done, the
-    title is muted and regular (`temper-home-done`). The steps left are
-    two at most (`Facts::left`), and a chat holds none of them up.
+    "Skip"; under them a line by what is left: "Three steps left. Skip
+    them if you like; New chat and How work runs stay in the rail.";
+    "Two steps left. Skip them if you like; New chat and How work runs
+    stay in the rail."; or "One step left. Skip it if you like; it stays
+    in the rail.". Then one row a step in this order, a done step
+    keeping its place: its number or a green tick (the line client says
+    them in words); its level-3 title and line; and, while left, its act.
+    Done, the title is muted and regular.
     1. The repository, in the first state that holds: adopted (a row's
        `repositories` names the project), done, "ORG/NAME is in PROJECT",
        "temper can change its code now.", with no claim that CI passed, since
@@ -111,27 +103,32 @@ on a project's [Home](home.md).
        Settings' (the user, 2026-11-11), and the step's "Adopt another…" and
        "Adopt" reach it there, as the gallery's `sheet-from-home` draws
        (`../forge/family.md`, 3).
-    2. "Tell temper how you work", "In your own words: how you plan, review
-       and land work. temper proposes how it will run that, and nothing
-       changes until you accept.", with "Start", filled, the act of
-       *The first chat* (`ask-temper.md`, 1). Done once an Ask temper chat runs or ran
-       in the project, or a setting of the project's own follows a change:
-       a line of the `settings` document whose setting is an application's
-       of the project's scope (jig's `client/domain/contract/documents.md`,
-       1), following a change, which a proposal is not until it is
-       accepted. Another project's setting or the deployment's marks
-       nothing, since it says nothing of how this project works. Done,
-       its title alone. An Ask temper chat is a row of the
-       project's chats, as `Chats` reads them, whose chip's executor is
-       the charter of template 5 as `me` lists it
-       (`../../protocol/configuration/stock.md`): a row names its label,
-       which is a chat's, and no template. With no template 5 in `me`
-       the page it opens cannot start a chat, and only a change of the
-       project's own setting marks the step done. A person who cannot read that document sees no
-       change.
-  - *Its ways step,* read now and drawn third, counted in what is left,
-    with How work runs' pages (`../../draft/ways.execution.md`, W14):
-    done while the project's `ways` document names a live change written
+    2. "Start a chat", "One conversation for any size of work: land what
+       you make together, or hand agents a change, a goal or a
+       milestone.", with "New chat", filled. Done once a chat of this
+       person in this project, live or ended, isn't Ask temper's. Use
+       Chats' scope and Ask temper's distinction, and look through its
+       closed pages until a match or their end, independently of what
+       page the person is reading. Before a match or exhaustion the
+       answer isn't known; a later chat can make a no into a yes.
+    3. "Choose how work runs", "N ways come with temper and run as they
+       are. See them, add more from the gallery, or write your own, now
+       or later.", N the offered count, with "See the ways", outlined,
+       to How work runs.
+  - *The new chat sheet,* from step 2 and "+ New chat" in the rail, is
+    page state, not an address. "Chat in your terminal", then "You work
+    with agents in the terminal. This page shows where things stand and
+    what needs you." On an owned box, "In the terminal running temper
+    box, go to PROJECT with /project, then type at its prompt:" over a
+    drawing of the launchpad's prompt, then "Or open another terminal
+    and run:". The command with Copy is `temper` at the box's default
+    origin `http://127.0.0.1:8367`, else `temper ORIGIN` with the page's
+    origin. A remote deployment omits the box instructions. At the
+    foot, "Chat in the browser instead", a quiet link to New, and
+    "Done". Escape also closes the sheet. No chat starts by opening
+    the sheet or copying the command.
+  - *Its ways step,* done by any of these facts:
+    while the project's `ways` document names a live change written
     from a batch of ways, `writing`, or says the home holds its own
     `ways.toml`, `own_ways` (`../forge/records.md`, 13;
     `../../domain/forge/change/written.md`, 7), or while the person's
@@ -145,16 +142,12 @@ on a project's [Home](home.md).
     so a refresh, a restart or another device computes the same;
     `home::ways_step` computes it from the document and the dismissals'
     answer for that fact.
-  - *The rail and the tab bar,* while the card shows: on Home and on Ask
-    temper's page, "Home" and "Ask temper", with "Deployment" at the rail's
-    foot, and the phone's tab bar "Home", "Ask" and "Deployment", three equal
-    tabs (`../view-navigation.md`, 1). So a new project's Home asks for one deliberate choice, Ask
-    temper or Skip. Ask temper's page reads To begin's facts as Home does:
-    `home::facts` reads no state of Home's page but its skip, and the
-    project's chats, the `forges` rows, the `settings` document and the
-    person's dismissals are read on both pages. Once the card goes, by its
-    last step or a skip, the rail and the tab bar are whole again; every
-    other page keeps every row.
+  - *The rail and the tab bar,* while the card shows: on Home and Ask
+    temper's opening, "Home", "Ask temper", "How work runs" and
+    "+ New chat", with "Deployment" at the foot. The phone keeps its
+    three equal tabs, "Home", "Ask" and "Deployment"
+    (`../view-navigation.md`, 1). When the card goes, both are whole
+    again; every other page keeps every row.
   - *"Skip"* sends the FORGE request `Dismiss { to_begin(project) }`
     (`../forge/records.md`), one act, one request (`../root.md`, 1.6), and the card goes at once, while
     it is out and for as long as the person's dismissals name the
@@ -162,13 +155,18 @@ on a project's [Home](home.md).
     Refused, or lost, the card comes back with "temper couldn't keep
     that. Try Skip again." under its line; *unknown,* the subject
     answers it, and nothing is said. A skip is never undone, and nothing
-    is lost by it: the repository's act stays on How work runs' Repositories
-    tab, and "Tell
-    temper how you work" in Ask temper.
-  - *Until it is known:* To begin waits for the facts it reads. Until the
-    person's dismissals, the `forges` rows, the project's chats and the
-    `settings` document are delivered, it is left out, so that a project
-    skipped or done never flashes it. A `forges`, chats' or `settings`
-    watch refused or ended counts as delivered, its step left; the
-    `dismissed` watch refused or ended leaves To begin out, since
-    nothing then says it was not skipped.
+    is lost by it: the repository's act stays on How work runs'
+    Repositories tab, and the rail keeps New chat and How work runs.
+  - *Until it is known:* To begin waits for the repository, chat and
+    ways facts and the person's To begin dismissal, so that a project
+    skipped or done never flashes it. A repository or chats read refused
+    or ended counts as delivered with its step left; a dismissals watch
+    refused or ended leaves To begin out, since nothing then says it
+    was not skipped. The ways step's independent fact can still be read
+    on How work runs.
+  - *The line client* prints the three steps, their lines and their
+    done states; the interactive terminal keeps its own launchpad.
+
+## 2. Later
+
+None.

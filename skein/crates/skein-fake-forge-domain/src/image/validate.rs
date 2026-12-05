@@ -1,6 +1,6 @@
 //! Cross-record validation, before a restored domain can escape.
 use super::{Refusal, codec::require};
-use crate::{Config, Domain, actions, store::Repository};
+use crate::{Config, Domain, actions, domain::Alarm, store::Repository};
 use skein_lib::{Duration, Id, Set, usize_of};
 
 pub(super) fn config(config: &Config) -> Result<(), Refusal> {
@@ -24,7 +24,8 @@ pub(super) fn config(config: &Config) -> Result<(), Refusal> {
             && config.hook_min <= config.hook_max
             && (config.rate_limit == 0 || config.rate_window > Duration::ZERO),
         "configuration ranges",
-    )
+    )?;
+    crate::ci::validate_sequence(&config.made_checks, l).or(Err(Refusal::Malformed("check sequence defaults")))
 }
 pub(super) fn domain(d: &Domain, limits: &crate::Limits) -> Result<(), Refusal> {
     for (&id, object) in &d.commits {
@@ -203,6 +204,55 @@ fn settings(r: &Repository, limits: &crate::Limits) -> Result<(), Refusal> {
     }
     Ok(())
 }
+/// The sequence settings, job state and alarms are read from separate sections.
+pub(super) fn sequences(d: &Domain) -> Result<(), Refusal> {
+    use actions::{JobWait, RunState};
+
+    for (_, repository) in &d.repositories {
+        let sequenced = repository.checks.sequence.is_some();
+        for (_, kept) in &repository.runs {
+            let mut active = false;
+            let mut previous: Option<&actions::Job> = None;
+            for job in &kept.jobs {
+                let needs = if let (true, Some(need)) = (sequenced, previous) {
+                    core::slice::from_ref(&need.name)
+                } else {
+                    &[]
+                };
+                require(job.needs.as_ref() == needs, "CI need")?;
+                if job.wait == Some(JobWait::Needs) {
+                    let Some(need) = previous else { return Err(Refusal::Malformed("blocked CI job")) };
+                    require(
+                        sequenced
+                            && job.state == RunState::Running
+                            && active
+                            && job.steps.is_empty()
+                            && need.state == RunState::Running,
+                        "blocked CI job",
+                    )?;
+                } else if sequenced && job.state == RunState::Running {
+                    require(!active, "multiple active sequence jobs")?;
+                    active = true;
+                }
+                previous = Some(job);
+            }
+        }
+    }
+    for (alarm, _) in d.timers.iter() {
+        let (repository, commit, context, rerun) = match alarm {
+            Alarm::Check { repository, commit, context } => (repository, commit, context, false),
+            Alarm::Rerun { repository, commit, context } => (repository, commit, context, true),
+            Alarm::Call(_) | Alarm::Hook(_) | Alarm::Workflow { .. } | Alarm::Queue(_) => continue,
+        };
+        let repository = d.repositories.get(repository).expect("validated timer repository");
+        if repository.checks.sequence.is_some() {
+            let job = repository.runs.get(&commit).expect("validated run").jobs.get(context).expect("validated job");
+            require(!rerun && job.state == RunState::Running && job.wait != Some(JobWait::Needs), "CI sequence timer")?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn check_alarm(d: &Domain, id: Id<Repository>, commit: u64, context: u32) -> Result<(), Refusal> {
     let r = d.repositories.get(id).ok_or(Refusal::Malformed("check repository"))?;
     let kept = r.runs.get(&commit).ok_or(Refusal::Malformed("timer CI run"))?;

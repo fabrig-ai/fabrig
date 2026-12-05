@@ -32,7 +32,7 @@ fn signing_in_reloading_reconnecting_and_signing_out_keep_the_cookie_contract() 
         see(tier.states().live),
         temper_client_browser_world::connected(),
         // Ask temper starts a chat without a repository; New change needs an adopted home.
-        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/projects/1/ask") }),
+        Step::Person(PersonStep::Go { address: temper_client_browser_world::page_address(b"/Demo/ask") }),
         see(Find::exactly_named(Role::Heading { level: 1 }, b"Ask temper")),
         see(composer()),
         Step::Person(PersonStep::Type { find: composer(), words: b"Hello".as_slice().into() }),

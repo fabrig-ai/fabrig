@@ -80,6 +80,10 @@ pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
 #[expect(clippy::too_many_lines, reason = "one table checks all own phrases and both sources of the tree bound")]
 #[expect(clippy::disallowed_macros, reason = "boundary fixtures format full notice holes and their expected phrases")]
 fn the_trees_fit_their_limits() {
+    // A copy pane at the full u16 width: 64 file rows, 256 KiB of diff,
+    // and up to 16,384 rules with a 4 KiB path and 3 bytes per cell of fill.
+    const PANE_NODES: u32 = 655_920;
+    const PANE_BYTES: u32 = 3_304_428_030;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
@@ -91,10 +95,10 @@ fn the_trees_fit_their_limits() {
     // UTF-8 literals, up to 20 digits per task, and up to three bytes per wire byte.
     let landed = 31 + 20 + title + (3 * forge.standing_offer_prompt_some + 3).max(1);
     let started = 22 + 20 + headline + title + 21 + 21 + 20;
-    let extra_nodes = other_nodes + 16;
+    let extra_nodes = other_nodes + 16 + PANE_NODES;
     let with_tui = skein_ui::Limits {
         nodes: chat.nodes + extra_nodes,
-        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started),
+        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started) + PANE_BYTES,
         bindings: chat.bindings + 1,
         patches: chat.patches + extra_nodes * 4,
         ..chat
@@ -139,17 +143,12 @@ fn the_trees_fit_their_limits() {
     for (word, holes, want) in [
         (Word::UnknownNotice, &[Hole::Name(title.as_bytes().into())][..], skein_lib::bytes::concat(&[b"Unknown command ", title.as_bytes(), " · /help lists them".as_bytes()]).as_ref()),
         (Word::SigningInNotice, &[][..], b"Still signing in".as_slice()),
-        (Word::KindChat, &[][..], ", a chat".as_bytes()),
-        (Word::KindGoal, &[][..], ", a goal".as_bytes()),
-        (Word::ListKeys, &[][..], "Enter opens · Tab sections · Esc back to the box".as_bytes()),
-        (Word::WalksThem, &[][..], "/needs walks them".as_bytes()),
+        (Word::ClosedChatRowKeys, &[][..], "Enter opens · ? keys".as_bytes()),
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
-        (Word::StartHead, &[][..], "Start".as_bytes()),
         (Word::BriefCommand, &[][..], "The brief, whole".as_bytes()),
         (Word::NeedsCommand, &[][..], "Walk what needs you".as_bytes()),
         (Word::OpenCommand, &[][..], "Open this on the web".as_bytes()),
-        (Word::BriefMore, &[][..], " · /brief".as_bytes()),
         (Word::NewChat, &[][..], b"New chat".as_slice()),
         (Word::ToWalk, &[][..], "/needs".as_bytes()),
         (Word::Next, &[][..], "Next".as_bytes()),
@@ -202,7 +201,6 @@ fn the_trees_fit_their_limits() {
         (Word::Separator, &[][..], " · ".as_bytes()),
         (Word::Between, &[][..], " / ".as_bytes()),
         (Word::Byline, &[Hole::Name(Box::from(*b"00:00"))][..], "written by the status agent 00:00".as_bytes()),
-        (Word::LeftOff, &[][..], "Where you left off".as_bytes()),
         (Word::NeedsYou, &[][..], "Needs you".as_bytes()),
         (Word::Question, &[][..], "?".as_bytes()),
         (Word::OtherNeed, &[][..], "•".as_bytes()),
@@ -228,7 +226,7 @@ fn the_trees_fit_their_limits() {
         (Word::KeyPage, &[][..], "PgUp and PgDn read back".as_bytes()),
         (Word::KeyEsc, &[][..], "Esc closes a list".as_bytes()),
         (Word::KeyBack, &[][..], "← at the start goes back".as_bytes()),
-        (Word::KeyList, &[][..], "↑ reaches the list".as_bytes()),
+        (Word::KeyList, &[][..], b"? shows the keys"),
         (Word::KeyStop, &[][..], "Esc stops the agent or closes a list".as_bytes()),
         (Word::KeyPane, &[][..], "Ctrl-o cycles the draft pane".as_bytes()),
         (Word::KeyCalls, &[][..], b"Ctrl-t shows or hides every call".as_slice()),
@@ -310,28 +308,20 @@ fn the_trees_fit_their_limits() {
         fits(view.tree(), &bounds);
         assert_eq!(f::count(view.tree(), Role::TextField), 0);
     }
-    // Either brief header fits at its bound alongside three left-off rows, five needs and Start.
+    // Brief's whole lede and a full tab of rows fit before the host measures the body.
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
     let first_point = usize::try_from(forge.status_brief_points_item).unwrap();
     let rest = usize::try_from(forge.status_brief_points - 1).unwrap();
     let more = rest * first_point + rest.saturating_sub(1);
-    for opened in [false, true] {
+    for tab in [crate::Tab::Brief, crate::Tab::Needs] {
         use crate::view::{self, launchpad};
-        let root = super::launchpad::home(None, &[]);
+        let root = super::launchpad::home(Some(true), &[]);
+        tui.step(Told::Tab { tab });
         let mut part = launchpad::read(&root, &tui, &words, f::NOW);
         part.project = Some(name.into());
-        // Replace the read's header, including its sign-in alert, with the full header.
-        part.lines.clear();
-        part.lines
-            .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: b"Four pieces of work landed since you last looked. Five things need you.".as_slice().into(),
-                style: None,
-            })
-            .unwrap();
-        if opened {
+        if tab == crate::Tab::Brief {
             for length in [first_point, more] {
-                part.lines
+                part.before
                     .push(launchpad::Line {
                         role: Role::Paragraph,
                         words: "b".repeat(length).as_bytes().into(),
@@ -339,57 +329,40 @@ fn the_trees_fit_their_limits() {
                     })
                     .unwrap();
             }
+            for task in 0..domain.client.domain.rows {
+                part.entries
+                    .push(launchpad::Entry::Activity(launchpad::Activity {
+                        row: crate::Row::Goal { task: u64::from(task) },
+                        title: title.as_bytes().into(),
+                        at: b"Fri 18:40".as_slice().into(),
+                        state: b"waiting on you".as_slice().into(),
+                        delegates: b"2 of 3 tasks".as_slice().into(),
+                        paint: look::CHAT_WAITING,
+                        closable: false,
+                        tick: None,
+                    }))
+                    .unwrap();
+            }
         } else {
-            part.lines
-                .push(launchpad::Line {
-                    role: Role::Paragraph,
-                    words: "s".repeat(first_point).as_bytes().into(),
-                    style: None,
-                })
-                .unwrap();
+            for task in 0..domain.client.domain.rows {
+                part.entries
+                    .push(launchpad::Entry::Need(launchpad::NeedRow {
+                        object: jig_client::contract::ObjectKey::Task(u64::from(task)),
+                        overdue: true,
+                        asked: b"asked 2 h ago".as_slice().into(),
+                        mark: temper_client_view_parts::shared::NeedMark::SignOff,
+                        words: Box::new([b'w'; 512]),
+                    }))
+                    .unwrap();
+            }
         }
-        let byline =
-            if opened { "written by the status agent 07:42" } else { "written by the status agent 07:42 · /brief" };
-        part.lines
-            .push(launchpad::Line { role: Role::Paragraph, words: byline.as_bytes().into(), style: Some(look::BYLINE) })
-            .unwrap();
-        part.lines
-            .push(launchpad::Line {
-                role: Role::Alert,
-                words: words.say(Word::NotKept, &[]),
-                style: Some(look::REFUSED),
-            })
-            .unwrap();
-        for task in 0..3 {
-            part.left_off
-                .push(launchpad::LeftOff {
-                    task,
-                    title: title.as_bytes().into(),
-                    kind: launchpad::LeftKind::Chat,
-                    at: b"Fri 18:40".as_slice().into(),
-                    state: b"waiting on you".as_slice().into(),
-                    closable: false,
-                })
-                .unwrap();
-        }
-        let mut needs = skein_lib::List::with_capacity(5);
-        for _row in 0_u32..5 {
-            needs
-                .push(launchpad::NeedRow {
-                    object: jig_client::contract::ObjectKey::Task(9),
-                    overdue: true,
-                    since: Some(skein_lib::Wall::EPOCH),
-                    mark: temper_client_view_parts::shared::NeedMark::SignOff,
-                    words: Box::new([b'w'; 512]),
-                })
-                .unwrap();
-        }
-        part.needs = needs.into_boxed();
-        part.other_needs = Some(skein_lib::bytes::concat(&[b"Also 3+ in ", &name, " · /project ".as_bytes(), &name]));
+        part.alert = Some(words.say(Word::NotKept, &[]));
+        part.seat(0, 0, &words);
         let foot = view::foot::read(&root, &tui, &words, f::NOW);
         view::signed(
             &mut view,
             &view::Signed { body: view::Body::Launchpad(part), foot },
+            &root,
             &mut skein_lib::Queue::uncapped(),
         );
         fits(view.tree(), &bounds);
@@ -403,6 +376,7 @@ fn the_trees_fit_their_limits() {
     crate::view::signed(
         &mut chat_view,
         &crate::view::Signed { body: crate::view::Body::Chat(part), foot },
+        &root,
         &mut skein_lib::Queue::uncapped(),
     );
     fits(chat_view.tree(), &chat_bounds);

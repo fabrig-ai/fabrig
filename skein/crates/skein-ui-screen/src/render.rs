@@ -8,7 +8,7 @@ mod words;
 use skein_lib::{List, Stack};
 use skein_ui::{Node, Role, Run, State, Tree};
 
-use crate::{Align, Arrange, Cell, Focus, Frame, Mark, Paint, Place, RegionLook, Size};
+use crate::{Align, Arrange, Cell, Focus, Frame, Mark, Paint, Place, RegionLook, Size, StyleLook};
 use canvas::{Canvas, Viewport};
 
 #[derive(Clone, Copy, Debug)]
@@ -809,6 +809,9 @@ fn content_part(
     let root = tree.get(at).expect("content root exists");
     let end = at.saturating_add(root.size);
     let mut found = false;
+    let block = block_look(root.role, theme);
+    let link = theme.style(theme.link);
+    let backticks = root.role != Role::Code && theme.code.is_none();
     let mut external: Stack<u32> = Stack::with_capacity(tree.len());
     for index in at..end {
         for _link in 0..external.len() {
@@ -816,7 +819,7 @@ fn content_part(
             if link.saturating_add(tree.get(link).expect("link exists").size) > index {
                 break;
             }
-            external_url(tree, external.pop().expect("link exists"), info, theme, focused, out, frame);
+            external_url(tree, external.pop().expect("link exists"), info, theme, block, focused, out, frame);
         }
         let data = info.get(index).expect("content information exists");
         if let Some(part) = part
@@ -825,23 +828,28 @@ fn content_part(
             continue;
         }
         let node = tree.get(index).expect("content descendant exists");
+        if node.external.is_some() {
+            external.push(index).expect("links fit nodes");
+        }
+        let mut under = look_paint(block, data.paint);
+        if !external.is_empty() {
+            under = look_paint(link, under);
+        }
         for run in &node.text {
             found = true;
-            let mut paint = run_paint(run.run, theme, data.paint);
+            let mut paint =
+                if root.role == Role::Code && run.run == Run::Code { under } else { run_paint(run.run, theme, under) };
             if focused {
                 paint = theme.focus.over(paint);
             }
-            let code = run.run == Run::Code;
-            if code {
+            let ticks = backticks && run.run == Run::Code;
+            if ticks {
                 out.content(b"`", paint, focused, tree, info, frame);
             }
             out.content(&run.text, paint, focused, tree, info, frame);
-            if code {
+            if ticks {
                 out.content(b"`", paint, focused, tree, info, frame);
             }
-        }
-        if node.external.is_some() {
-            external.push(index).expect("links fit nodes");
         }
     }
     if !found
@@ -850,14 +858,37 @@ fn content_part(
         && root.role != Role::Meter
         && let Some(name) = &root.name
     {
-        let mut paint = info.get(at).expect("node information exists").paint;
+        let mut paint = look_paint(block, info.get(at).expect("node information exists").paint);
+        if root.external.is_some() {
+            paint = look_paint(link, paint);
+        }
         if focused {
             paint = theme.focus.over(paint);
         }
         out.content(name, paint, focused, tree, info, frame);
     }
     for _link in 0..external.len() {
-        external_url(tree, external.pop().expect("link exists"), info, theme, focused, out, frame);
+        let index = external.pop().expect("link exists");
+        if index != at || found || theme.link.is_none() || root.name.as_deref() != root.external.as_deref() {
+            external_url(tree, index, info, theme, block, focused, out, frame);
+        }
+    }
+}
+
+fn block_look(role: Role, theme: &crate::Theme) -> Option<&StyleLook> {
+    if role == Role::Code {
+        theme.style(theme.block)
+    } else if role == Role::Quote {
+        theme.style(theme.quote)
+    } else {
+        None
+    }
+}
+
+fn look_paint(look: Option<&StyleLook>, under: Paint) -> Paint {
+    match look {
+        Some(look) => look.paint.over(under),
+        None => under,
     }
 }
 
@@ -865,30 +896,32 @@ fn run_paint(run: Run, theme: &crate::Theme, under: Paint) -> Paint {
     let style = match run {
         Run::Strong => theme.strong,
         Run::Emphasis => theme.emphasis,
-        Run::Plain | Run::Code | Run::Link { .. } => None,
+        Run::Code => theme.code,
+        Run::Plain | Run::Link { .. } => None,
     };
-    if let Some(style) = style {
-        for look in &theme.styles {
-            if look.style == style {
-                return look.paint.over(under);
-            }
-        }
-    }
-    under
+    look_paint(theme.style(style), under)
 }
 
+#[expect(clippy::too_many_arguments, reason = "the address borrows the inline walk and its enclosing block look")]
 fn external_url(
     tree: &Tree,
     at: u32,
     info: &List<Info>,
     theme: &crate::Theme,
+    block: Option<&StyleLook>,
     focused: bool,
     out: &mut Canvas,
     frame: &mut Frame,
 ) {
     let n = tree.get(at).expect("link exists");
     if let Some(url) = &n.external {
-        let mut paint = info.get(at).expect("node information exists").paint;
+        if theme.link.is_some() && label_is_url(tree, at, n.size, url) {
+            return;
+        }
+        let mut paint = look_paint(block, info.get(at).expect("node information exists").paint);
+        if let Some(look) = theme.style(theme.link) {
+            paint = look.described.unwrap_or(look.paint).over(paint);
+        }
         if focused {
             paint = theme.focus.over(paint);
         }
@@ -896,6 +929,19 @@ fn external_url(
         out.safe(url, paint, focused, frame);
         out.safe(b">", paint, focused, frame);
     }
+}
+
+/// Compare the label's runs without collecting a copy of the label.
+fn label_is_url(tree: &Tree, at: u32, size: u32, url: &[u8]) -> bool {
+    let mut rest = url;
+    for index in at..at.saturating_add(size) {
+        let node = tree.get(index).expect("link descendant exists");
+        for run in &node.text {
+            let Some(after) = rest.strip_prefix(run.text.as_ref()) else { return false };
+            rest = after;
+        }
+    }
+    rest.is_empty()
 }
 
 #[expect(clippy::too_many_arguments, reason = "descriptions follow the consumed subtree in preorder")]

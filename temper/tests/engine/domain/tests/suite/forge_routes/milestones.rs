@@ -531,6 +531,16 @@ fn the_changes_subject_enriches_landed_rows_after_the_forge_makes_them() {
     world.close();
 }
 
+/// The same authenticated Changes document used by the page.
+fn changes(world: &mut World) -> forge_top::ChangesView {
+    let session = world.signed_in.expect("owner");
+    let Some(forge_top::Document::Changes(view)) = world.oracle_document(session, 1, forge_top::changes_subject(1))
+    else {
+        panic!("changes subject")
+    };
+    view
+}
+
 fn land_goal_branch(world: &mut World, milestone: u64, goal: &engine::Assignment) -> (u64, u64) {
     let branch = format!("temper/{milestone}/g{}", goal.task);
     let head = goal_branch::branch_tip(world, branch.as_bytes());
@@ -546,10 +556,19 @@ fn land_goal_branch(world: &mut World, milestone: u64, goal: &engine::Assignment
 fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_restart() {
     // Three goals and all their recipe descendants count, even after they end.
     let mut world = world_with_tree(Some(24));
-    let milestone = branch_milestone(&mut world, b"Store shape");
+    let milestone = branch_milestone(&mut world, b"Store shape\nThe way root names the work");
+    let work = Some(forge_top::WorkLanding {
+        piece: forge_top::ChangeFrom { task: milestone, title: b"Store shape".as_slice().into() },
+        inside: None,
+    });
     let goal = goal(&mut world, milestone, true);
     assert!(world.store.rows.contains_key(&Key::Forge(forge_top::Key::Issue(goal.task))), "the goal has its issue");
-    land(&mut world, &goal, 101, Some("goal"));
+    let on_held = land(&mut world, &goal, 101, Some("goal"));
+    let view = changes(&mut world);
+    let held = view.landed.iter().find(|row| row.task == on_held).expect("held branch landing");
+    assert_eq!(held.title.as_ref(), b"Small fix");
+    assert_eq!(held.work, work);
+    assert!(!view.landed_default.iter().any(|row| row.task == on_held));
     let (first, _) = land_goal_branch(&mut world, milestone, &goal);
     assert_eq!((row(&world, first).goal, row(&world, first).milestone), (Some(goal.task), Some(milestone)));
     let landing = stored(&world, milestone).last_landing.clone().expect("first landing");
@@ -571,6 +590,10 @@ fn only_a_goals_default_branch_landings_replace_its_milestones_landing_across_re
         assert_eq!(world.store.rows.get(key), Some(expected), "restart keeps {key:?}");
     }
     world.sign_in();
+    let view = changes(&mut world);
+    let main = view.landed_default.iter().find(|row| row.task == first).expect("main capture after restart");
+    assert_eq!(main.work, work);
+    assert_ne!(main.title.as_ref(), b"Store shape");
     let next = goal_with_budget(&mut world, 184, milestone, true, b"Second goal", 300);
     land(&mut world, &next, 102, Some("goal"));
     let (second, _) = land_goal_branch(&mut world, milestone, &next);

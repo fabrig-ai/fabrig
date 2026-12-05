@@ -198,7 +198,7 @@ impl Reader {
             self.reading = Some(ReadAt { activity });
             self.pages = 0;
             self.fresh = Map::uncapped();
-            self.asked.ask(handle, c::Read::Activity { task, before: None }, out);
+            self.asked.ask(handle, c::Read::Activity { task, before: None, thinking: false }, out);
         }
     }
     pub(super) fn close(&mut self, out: &mut Queue<Request>) {
@@ -281,7 +281,7 @@ impl Reader {
                 self.loaded_activity = reading.activity;
             }
         } else if let (Some(task), Some(handle)) = (self.task, self.handle) {
-            self.asked.ask(handle, c::Read::Activity { task, before: page.before.clone() }, out);
+            self.asked.ask(handle, c::Read::Activity { task, before: page.before.clone(), thinking: false }, out);
         }
     }
     pub(super) fn fire(&mut self, now: Time, out: &mut Queue<Request>) {

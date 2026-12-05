@@ -80,7 +80,9 @@ fn the_flow_shows_the_step_its_row_is_at() {
         Address::Welcome { step: Step::Forge { forge: Some(Choice::Elsewhere) } },
         Address::ConnectForge { forge: Some(Choice::Elsewhere) },
     ] {
-        let Place::Address(parsed) = crate::address::parse(&crate::address::print(&address)) else {
+        let Place::Address(parsed) =
+            crate::address::parse(&crate::address::print(&address, None).expect("fixed page path"))
+        else {
             panic!("forge address");
         };
         assert_eq!(parsed, address);
@@ -176,7 +178,7 @@ fn watch(mut out: Queue<Request>) -> Option<Token> {
 pub(super) fn opened(owner: bool) -> (crate::Domain, Token, Token) {
     let mut root = crate::unlinked(&f::limits(), f::SEED);
     let me = f::start(&mut root, List::with_capacity(0));
-    let c::WatchEvent::Delivered(c::Delivery::Me(mut frame)) = f::frame(f::PARTY) else { panic!("me") };
+    let c::WatchEvent::Delivered(c::Delivery::Me(mut frame)) = f::project_frame(f::PARTY) else { panic!("me") };
     frame.deployment_role = Some(if owner { c::HeldRole::Owner } else { c::HeldRole::Member });
     let out = up(&mut root, Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(frame)) });
     (root, me, watch(out).expect("session forges watch"))
@@ -537,29 +539,12 @@ fn write_setup(root: &mut crate::Domain, field: forges::SetupField, text: &[u8])
 fn a_set_up_carries_the_repository_name_regardless_of_the_current_project() {
     for project in [None, Some(7_u32)] {
         let (mut root, me, _) = opened(true);
+        let c::WatchEvent::Delivered(c::Delivery::Me(mut frame)) = f::frame(f::PARTY) else { panic!("me") };
+        frame.deployment_role = Some(c::HeldRole::Owner);
         if let Some(project) = project {
-            let c::WatchEvent::Delivered(c::Delivery::Me(mut frame)) = f::frame(f::PARTY) else { panic!("me") };
-            frame.projects = List::with_capacity(1);
-            frame
-                .projects
-                .push(c::MeProject {
-                    left_out: 0,
-                    members: 0,
-                    defaults: List::with_capacity(0),
-                    public: None,
-                    project,
-                    name: jig_client::contract::DocumentText::complete(
-                        jig_client::contract::Text::new(b"Project 1".as_slice().into(), 64).expect("project name"),
-                    ),
-                    role: c::HeldRole::Owner,
-                    pool: None,
-                    templates: List::with_capacity(0),
-                    creating: None,
-                    models: List::with_capacity(0),
-                })
-                .unwrap();
-            up(&mut root, Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(frame)) });
+            frame.projects = List::from_boxed(Box::new([f::project(project, b"other")]));
         }
+        up(&mut root, Up::Watched { watch: me, event: c::WatchEvent::Delivered(c::Delivery::Me(frame)) });
         let (_, _, w::Request::SetUp(value)) = sent(setup(&mut root)) else { panic!("setup") };
         assert_eq!(
             (empty_setup(&value.first).org.as_ref(), empty_setup(&value.first).repository.as_ref()),

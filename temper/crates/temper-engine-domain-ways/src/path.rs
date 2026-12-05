@@ -240,9 +240,28 @@ pub struct Inputs {
     pub card_charters: CardCharters,
 }
 
+/// How a way is offered through chat (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
+#[derive(Clone, Copy, Debug)]
+pub struct Offer<'a> {
+    pub delegate: bool,
+    pub delivery_hook: bool,
+    pub chat: Option<&'a Agent>,
+    pub project_chat: Option<&'a temper_protocol_temper_dir::Recipe>,
+}
+
 /// Derive the branch's path (temper/docs/design/domain/forge/change/branch-path.md).
 #[must_use]
 pub fn derive(inputs: &Inputs) -> Path {
+    draw(inputs, None)
+}
+
+/// Derive the same branch path, with the start as it is offered through chat.
+#[must_use]
+pub fn derive_offered(inputs: &Inputs, offer: Offer<'_>) -> Path {
+    draw(inputs, Some(offer))
+}
+
+fn draw(inputs: &Inputs, offer: Option<Offer<'_>>) -> Path {
     let repository = match &inputs.repository {
         Some(repository) => {
             let mut name = skein_lib::List::uncapped();
@@ -255,12 +274,18 @@ pub fn derive(inputs: &Inputs) -> Path {
         }
         None => None,
     };
-    let drawn = derive::stops(inputs, true);
+    let drawn = derive::stops(inputs, true, offer);
     Path { repository, branch: inputs.branch.clone(), stops: drawn.stops, gathered: drawn.gathered }
 }
 
 /// Count every stop the path would draw, including stops past the drawing bound.
 #[must_use]
 pub fn stop_count(inputs: &Inputs) -> usize {
-    derive::stops(inputs, false).count
+    derive::stops(inputs, false, None).count
+}
+
+/// Count the offered path for judgement. The actor's card and exit kind do not add stops.
+#[must_use]
+pub fn offered_stop_count(inputs: &Inputs, delivery_hook: bool) -> usize {
+    derive::stops(inputs, false, Some(Offer { delegate: false, delivery_hook, chat: None, project_chat: None })).count
 }

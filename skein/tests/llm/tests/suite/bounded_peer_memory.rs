@@ -68,6 +68,7 @@ fn input(owner: u64, provider: Provider) -> Call {
 
 fn scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: CUE.into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text { text: ANSWER.into() }]),

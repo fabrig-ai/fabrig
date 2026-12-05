@@ -96,7 +96,16 @@ pub(crate) fn start(
     };
     let capacity = u32::try_from(repository.checks.contexts.len()).expect("bounded contexts");
     let mut jobs = List::with_capacity(capacity);
+    let mut previous: Option<&[u8]> = None;
     for (index, name) in repository.checks.contexts.iter().enumerate() {
+        let needs: Box<[_]> = match previous {
+            Some(need) => Box::new([copy_of(need)]),
+            None => Box::new([]),
+        };
+        let wait = if previous.is_some() { Some(JobWait::Needs) } else { None };
+        if repository.checks.sequence.is_some() {
+            previous = Some(name);
+        }
         domain.jobs = domain.jobs.checked_add(1).expect("job ids fit");
         jobs.push(Job {
             id: domain.jobs,
@@ -108,8 +117,8 @@ pub(crate) fn start(
             conclusion: None,
             steps: Box::new([]),
             labels: Box::new([]),
-            needs: Box::new([]),
-            wait: None,
+            needs,
+            wait,
         })
         .expect("one job per context");
     }

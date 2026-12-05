@@ -375,7 +375,7 @@ impl Task {
         let mut thread = jig_client::thread::Thread::new(number, &super::chat::thread_limits(limits));
         thread.reading = Some(jig_client::thread::Reading::Latest { known: 0 });
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task: number, before: None }, out);
+        asking.ask(activity, c::Read::Activity { task: number, before: None, thinking: false }, out);
         Self {
             number,
             document,
@@ -516,6 +516,8 @@ impl Task {
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
+            | Act::OpenNewChatSheet { .. }
+            | Act::CloseNewChatSheet
             | Act::RetryPlayground
             | Act::Playground
             | Act::Suggest { .. }
@@ -533,6 +535,7 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -545,6 +548,7 @@ impl Task {
             | Act::AddDraft
             | Act::Mode { .. }
             | Act::ShowSection { .. }
+            | Act::ToggleWorkRow { .. }
             | Act::Go { .. } => unreachable!("only composer and older acts routed here"),
         }
     }
@@ -666,6 +670,8 @@ impl Task {
             | Act::WaysEdit { .. }
             | Act::Home(_)
             | Act::SkipToBegin
+            | Act::OpenNewChatSheet { .. }
+            | Act::CloseNewChatSheet
             | Act::RetryPlayground
             | Act::Playground
             | Act::Suggest { .. }
@@ -690,6 +696,7 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
+            | Act::TasksRaw
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -702,6 +709,7 @@ impl Task {
             | Act::AddDraft
             | Act::Mode { .. }
             | Act::ShowSection { .. }
+            | Act::ToggleWorkRow { .. }
             | Act::Go { .. } => unreachable!("only amendment acts routed here"),
         }
     }
@@ -1123,7 +1131,7 @@ impl Task {
             && super::awaits_first_read(&self.thread)
             && self.latest.is_none()
         {
-            self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None }, out);
+            self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None, thinking: false }, out);
         } else if why.transient() {
             self.asking.ended(now);
         } else {
@@ -1211,6 +1219,7 @@ impl Task {
                     phase: Some(c::PhaseClass::Ended),
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: c::QueryOrder::Ended,
                 },
                 live: None,
@@ -1309,7 +1318,11 @@ impl Task {
             if let Some(through) = self.through
                 && through != task.activity
             {
-                self.asking.ask(self.activity, c::Read::Activity { task: self.number, before: None }, out);
+                self.asking.ask(
+                    self.activity,
+                    c::Read::Activity { task: self.number, before: None, thinking: false },
+                    out,
+                );
             }
             self.through = Some(task.activity);
         }

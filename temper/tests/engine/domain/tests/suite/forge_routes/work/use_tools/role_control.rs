@@ -89,7 +89,7 @@ fn refuse_batch(
         [(call, "delegate", raw(batch.clone())), (call + 1, "propose", propose(engine::ProposedAction::Batch(batch)))]
     {
         let words = format!(
-            "{name}: task 2 would be work, which starts in a way; Project 1 offers {ways}; a standing role starts work with start; {grant}"
+            "{name}: task 2 would be work, which starts in a way; project-1 offers {ways}; a standing role starts work with start; {grant}"
         );
         refused_tool(world, role, number, tool, words.as_bytes());
         assert_eq!(world.call_errors.last().expect("raw work refused").text.as_ref(), words.as_bytes());

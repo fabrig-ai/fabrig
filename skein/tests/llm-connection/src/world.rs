@@ -161,6 +161,7 @@ impl Peer {
                 &config,
                 seed,
                 Box::new([api::Script {
+                    pace: None,
                     cue: b"close-world".as_slice().into(),
                     turns: Box::new([api::Turn {
                         lines: Box::new([api::Line::Text { text: b"scripted answer".as_slice().into() }]),
@@ -389,7 +390,15 @@ impl World {
     ) {
         self.component.down(
             &self.env,
-            Request::Start { drop_reasoning: false, call: Token::new(token), endpoint, prompt, credential, deadlines },
+            Request::Start {
+                drop_reasoning: false,
+                reasoning_summary: true,
+                call: Token::new(token),
+                endpoint,
+                prompt,
+                credential,
+                deadlines,
+            },
             &mut self.above,
             &mut self.below,
         );

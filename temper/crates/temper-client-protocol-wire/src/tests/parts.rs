@@ -13,11 +13,15 @@ const PROVENANCE_TITLE_BYTES: u32 = 256; // ChangeFrom.title in client-wire-v1.s
 // (temper-engine-domain-forge-change's authority_words).
 const ROW_AUTHORITY_BYTES: u32 = 352;
 
-fn authority_hold(reason_bytes: u32) -> v1::Attention {
-    v1::Attention::ForgeHeld(v1::AttentionForgeHeld {
+fn authority_hold(reason_bytes: u32) -> v1::AttentionForgeHeld {
+    v1::AttentionForgeHeld {
         since: u64::MAX,
         hold: v1::Hold::Authority(v1::AuthorityHold { reason: bytes(reason_bytes) }),
-    })
+    }
+}
+
+fn held() -> v1::AttentionHeld {
+    v1::AttentionHeld { task: 23, since: 31, hold: bytes(HOLD_CATEGORY_BYTES) }
 }
 
 fn bytes(count: u32) -> Box<[u8]> {
@@ -40,8 +44,10 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
         report: Some(report),
         milestone: Some(12),
         own_branch: true,
-        attention: Some(authority_hold(ROW_AUTHORITY_BYTES)),
+        attention: Some(v1::Attention::ForgeHeld(authority_hold(ROW_AUTHORITY_BYTES))),
         closing: v1::GoalClosing::Landing,
+        reds_owed: 0,
+        live_tasks: None,
     };
     let mut writer =
         Writer::new(usize::try_from(part.measure(&v1::CEILINGS).expect("within ceilings")).expect("size fits"));
@@ -63,7 +69,15 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
 fn goal_part_round_trips_its_branch_and_closing_facts() {
     for own_branch in [false, true] {
         for closing in [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing] {
-            let part = v1::GoalPart { report: None, milestone: None, own_branch, attention: None, closing };
+            let part = v1::GoalPart {
+                report: None,
+                milestone: None,
+                own_branch,
+                attention: None,
+                closing,
+                reds_owed: 0,
+                live_tasks: None,
+            };
             let bytes = part.encode(&v1::CEILINGS).expect("encode goal part");
             assert_eq!(crate::decode_goal_part(&bytes, &v1::CEILINGS), Some(part));
         }
@@ -77,26 +91,78 @@ fn goal_part_defaults_each_earlier_layout() {
         report: Some(v1::GoalReport { headline: Box::from(b"Build it".as_slice()), at: 37 }),
         milestone: Some(12),
         own_branch: true,
-        attention: Some(authority_hold(ROW_AUTHORITY_BYTES)),
+        attention: Some(v1::Attention::ForgeHeld(authority_hold(ROW_AUTHORITY_BYTES))),
         closing: v1::GoalClosing::None,
+        reds_owed: 0,
+        live_tasks: None,
     };
     let bytes = part.encode(limits).expect("encode goal part");
-    let before_closing = without_last_byte(&bytes, 0);
+    let (before_reds, _) = bytes.split_last_chunk::<5>().expect("red count and absent live count");
+    let before_closing = without_last_byte(before_reds, 0);
     assert_eq!(crate::decode_goal_part(before_closing, limits), Some(part.clone()));
     assert!(crate::decode_goal_part(&before_closing[..before_closing.len() - 1], limits).is_none());
 
     let part = v1::GoalPart { attention: None, ..part };
     let bytes = part.encode(limits).expect("encode goal without attention");
-    let before_attention = without_last_byte(without_last_byte(&bytes, 0), 0);
+    let (before_reds, _) = bytes.split_last_chunk::<5>().expect("red count and absent live count");
+    let before_closing = without_last_byte(before_reds, 0);
+    let before_attention = without_last_byte(before_closing, 0);
     assert_eq!(crate::decode_goal_part(before_attention, limits), Some(part.clone()));
     let before_branch = without_last_byte(before_attention, 1);
     assert_eq!(crate::decode_goal_part(before_branch, limits), Some(v1::GoalPart { own_branch: false, ..part }));
     assert!(crate::decode_goal_part(&before_branch[..before_branch.len() - 1], limits).is_none());
-    for (prefix, tail) in [(before_branch, 2), (without_last_byte(&bytes, 0), 3), (bytes.as_ref(), 0)] {
+    for (prefix, tail) in [(before_branch, 2), (before_closing, 3), (before_reds, 0), (bytes.as_ref(), 0)] {
         let mut writer = Writer::new(prefix.len() + 1);
         writer.put(prefix).expect("part prefix");
         writer.put(&[tail]).expect("part tail");
         assert!(crate::decode_goal_part(&writer.finish(), limits).is_none());
+    }
+}
+
+#[test]
+fn previous_goal_parts_default_the_count_but_keep_red_attention() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+
+    const OWED: u32 = 2; // The fixture owes two distinct findings.
+    let current = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).expect("current GoalPart layout");
+    let prior_text = crate::CLIENT_SCHEMA.replacen(
+        "closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }",
+        "closing: GoalClosing = none }",
+        1,
+    );
+    let prior = schema::parse(prior_text.as_bytes()).expect("GoalPart without the count");
+    let current_root = current.root(b"GoalPart", None).unwrap();
+    let prior_root = prior.root(b"GoalPart", None).unwrap();
+    let down = Plan::between(Mode::Read, &current, current_root, &[], &prior, prior_root, &[]).unwrap();
+    let up = Plan::between(Mode::Read, &prior, prior_root, &[], &current, current_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let mut old = Buffer::with_capacity(crate::GOAL_PART_BYTES);
+    let mut lifted = Buffer::with_capacity(crate::GOAL_PART_BYTES);
+    let limits = &v1::CEILINGS;
+    for (attention, legacy_owed) in [(None, 0), (Some(v1::Attention::Reds(v1::AttentionReds { owed: OWED })), OWED)] {
+        let part = v1::GoalPart {
+            report: None,
+            milestone: None,
+            own_branch: true,
+            attention,
+            closing: v1::GoalClosing::Landing,
+            reds_owed: OWED,
+            live_tasks: None,
+        };
+        let encoded = part.encode(limits).unwrap();
+        assert!(work.fit(&down));
+        down.convert(&encoded, &mut old, &mut work).expect("derive old bytes from schema");
+        assert!(work.fit(&up));
+        up.convert(old.as_slice(), &mut lifted, &mut work).expect("old layout adds the default");
+        let expected = v1::GoalPart { reds_owed: 0, ..part };
+        assert_eq!(v1::GoalPart::decode(limits, &mut Reader::new(lifted.as_slice())).unwrap(), expected);
+        let decoded = crate::decode_goal_part(old.as_slice(), limits).expect("opaque part default");
+        assert_eq!(decoded, expected);
+        assert_eq!(decoded.reds_owed(), legacy_owed);
     }
 }
 
@@ -129,7 +195,15 @@ fn milestone(goals: List<v1::MilestoneGoal>) -> v1::MilestonePart {
         spent: 700,
         reds: 3,
     };
-    v1::MilestonePart { whole: Some(29), totals, goals, more: 6, attention: None, live_goals: None }
+    v1::MilestonePart {
+        whole: Some(29),
+        totals,
+        goals,
+        more: 6,
+        attention: None,
+        live_goals: None,
+        waiting_goals: None,
+    }
 }
 
 #[test]
@@ -141,7 +215,7 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
         goals.push(goal.clone()).expect("sixteen slots");
     }
     let mut part = milestone(goals);
-    part.attention = Some(authority_hold(PANEL_AUTHORITY_BYTES));
+    part.attention = Some(v1::Attention::ForgeHeld(authority_hold(PANEL_AUTHORITY_BYTES)));
     part.live_goals = Some(v1::MilestoneLiveGoals::Landing);
     let answer = v1::MilestoneAnswer { result: v1::MilestoneResult::Totals(part.totals.clone()) };
     assert_eq!(crate::decode_milestone_answer(&crate::milestone_answer(&answer), &limits), Some(answer));
@@ -175,15 +249,18 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
 fn older_milestone_parts_default_only_at_field_boundaries() {
     let limits = &v1::CEILINGS;
     let empty = milestone(List::with_capacity(0));
-    let held = v1::MilestonePart { attention: Some(authority_hold(PANEL_AUTHORITY_BYTES)), ..empty.clone() };
+    let held = v1::MilestonePart {
+        attention: Some(v1::Attention::ForgeHeld(authority_hold(PANEL_AUTHORITY_BYTES))),
+        ..empty.clone()
+    };
     let landing = v1::MilestonePart { live_goals: Some(v1::MilestoneLiveGoals::Landing), ..held.clone() };
     let empty_bytes = empty.encode(limits).expect("milestone part");
     let held_bytes = held.encode(limits).expect("milestone with attention");
     let landing_bytes = landing.encode(limits).expect("milestone with a live figure");
     for (bytes, expected) in [
-        (without_last_byte(without_last_byte(&empty_bytes, 0), 0), Some(empty)),
-        (without_last_byte(&held_bytes, 0), Some(held)),
-        (without_last_byte(&landing_bytes, 0), None),
+        (without_last_byte(without_last_byte(without_last_byte(&empty_bytes, 0), 0), 0), Some(empty)),
+        (without_last_byte(without_last_byte(&held_bytes, 0), 0), Some(held)),
+        (without_last_byte(without_last_byte(&landing_bytes, 0), 0), None),
     ] {
         assert_eq!(crate::decode_milestone_part(bytes, limits), expected);
     }
@@ -199,13 +276,13 @@ fn without_last_byte(bytes: &[u8], expected: u8) -> &[u8] {
 fn change_parts_round_trip_each_attention_variant() {
     let limits = &v1::CEILINGS;
     for attention in [
-        v1::Attention::Held(v1::AttentionHeld { task: 23, since: 31, hold: bytes(HOLD_CATEGORY_BYTES) }),
-        authority_hold(PANEL_AUTHORITY_BYTES),
+        v1::Attention::Held(held()),
+        v1::Attention::ForgeHeld(authority_hold(PANEL_AUTHORITY_BYTES)),
         v1::Attention::Failed(v1::AttentionFailed { at: Some(31) }),
         v1::Attention::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci }),
         v1::Attention::Reds(v1::AttentionReds { owed: 2 }),
     ] {
-        let part = v1::ChangePart { attention: Some(attention) };
+        let part = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None };
         let bytes = part.encode(limits).expect("encode change part");
         assert!(bytes.len() <= usize::try_from(crate::CHANGE_PART_BYTES).expect("change kind bound"));
         assert_eq!(v1::ChangePart::decode(limits, &mut Reader::new(&bytes)), Ok(part));
@@ -291,6 +368,7 @@ fn landed_rows_keep_provenance_and_signer_names_at_their_bounds() {
     let mut signed = List::with_capacity(1);
     signed.push(sign).expect("one sign-off");
     let row = v1::ChangesLanded {
+        work: None,
         task: 6,
         title: bytes(256),
         at: 11,
@@ -321,7 +399,7 @@ fn landed_rows_keep_provenance_and_signer_names_at_their_bounds() {
 }
 
 #[test]
-fn close_attention_appends_a_tag_refused_by_the_previous_layout() {
+fn attention_layouts_keep_old_tags_and_refuse_unknown_repairs() {
     use skein_codec::{
         layout::{Misconverted, Mode, Plan, Refused, Workspace},
         schema,
@@ -329,44 +407,100 @@ fn close_attention_appends_a_tag_refused_by_the_previous_layout() {
     use skein_lib::Buffer;
     use v1::Attention as A;
 
-    const ADDED: &str = ", close_repairing: boxed AttentionClose";
+    const CLOSE: &str = ", close_repairing: boxed AttentionClose";
+    const HOLDS: &str = ", held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld";
     const CLOSE_TAG: u8 = 5;
+    const HELD_REPAIRING_TAG: u8 = 6;
+    const FORGE_HELD_REPAIRING_TAG: u8 = 7;
     let source = crate::CLIENT_SCHEMA;
-    let before = source.replace(ADDED, "");
-    let prior = schema::parse(before.as_bytes()).expect("previous Attention layout");
+    let before_holds = source.replace(HOLDS, "");
+    let before_close = before_holds.replace(CLOSE, "");
     let current = schema::parse(source.as_bytes()).expect("current Attention layout");
-    let old = prior.root(b"Attention", None).unwrap();
     let new = current.root(b"Attention", None).unwrap();
     assert_eq!(crate::CLIENT_VERSION, 47);
-    let up = Plan::between(Mode::Read, &prior, old, &[], &current, new, &[]).expect("keep prior variants");
-    let down = Plan::between(Mode::Read, &current, new, &[], &prior, old, &[]).expect("downgrade per value");
+    let cases = [
+        (0, A::Held(held()), "held"),
+        (1, A::ForgeHeld(authority_hold(PANEL_AUTHORITY_BYTES)), "forge_held"),
+        (2, A::Failed(v1::AttentionFailed { at: Some(31) }), "failed"),
+        (3, A::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci }), "repairing"),
+        (4, A::Reds(v1::AttentionReds { owed: 2 }), "reds"),
+        (CLOSE_TAG, A::CloseRepairing(Box::new(v1::AttentionClose { refusal: None })), "close_repairing"),
+        (
+            CLOSE_TAG,
+            A::CloseRepairing(Box::new(v1::AttentionClose {
+                refusal: Some(v1::CloseFailures { names: List::with_capacity(0), more: 0 }),
+            })),
+            "close_repairing",
+        ),
+        (HELD_REPAIRING_TAG, A::HeldRepairing(held()), "held_repairing"),
+        (
+            FORGE_HELD_REPAIRING_TAG,
+            A::ForgeHeldRepairing(authority_hold(PANEL_AUTHORITY_BYTES)),
+            "forge_held_repairing",
+        ),
+    ];
     let mut work = Workspace::new();
     let mut converted = Buffer::with_capacity(crate::GOAL_PART_BYTES);
-    for (tag, fact) in [
-        (0, A::Held(v1::AttentionHeld { task: 23, since: 31, hold: bytes(HOLD_CATEGORY_BYTES) })),
-        (1, authority_hold(PANEL_AUTHORITY_BYTES)),
-        (2, A::Failed(v1::AttentionFailed { at: Some(31) })),
-        (3, A::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci })),
-        (4, A::Reds(v1::AttentionReds { owed: 2 })),
-    ] {
-        let encoded = fact.encode(&v1::CEILINGS).expect("known tag");
-        assert_eq!(encoded.first(), Some(&tag));
-        for plan in [&down, &up] {
-            assert!(work.fit(plan));
-            plan.convert(&encoded, &mut converted, &mut work).expect("old tags unchanged in both directions");
-            assert_eq!(converted.as_slice(), encoded.as_ref());
+    for (schema, first_absent) in [(before_close, CLOSE_TAG), (before_holds, HELD_REPAIRING_TAG)] {
+        let prior = schema::parse(schema.as_bytes()).expect("previous Attention layout");
+        let old = prior.root(b"Attention", None).unwrap();
+        let up = Plan::between(Mode::Read, &prior, old, &[], &current, new, &[]).expect("keep prior variants");
+        let down = Plan::between(Mode::Read, &current, new, &[], &prior, old, &[]).expect("downgrade per value");
+        for (tag, fact, name) in &cases {
+            let encoded = fact.encode(&v1::CEILINGS).expect("known tag");
+            assert_eq!(encoded.first(), Some(tag));
+            assert_eq!(A::decode(&v1::CEILINGS, &mut Reader::new(&encoded)).as_ref(), Ok(fact));
+            if *tag < first_absent {
+                for plan in [&down, &up] {
+                    assert!(work.fit(plan));
+                    plan.convert(&encoded, &mut converted, &mut work).expect("old tags unchanged in both directions");
+                    assert_eq!(converted.as_slice(), encoded.as_ref());
+                }
+            } else {
+                assert!(work.fit(&down));
+                let Err(Misconverted::Refused(index)) = down.convert(&encoded, &mut converted, &mut work) else {
+                    panic!("the older target cannot represent {name}");
+                };
+                assert_eq!(down.refusal(index), Some((Refused::Variant, "Attention", *name)));
+            }
         }
     }
-    assert!(work.fit(&down));
-    for refusal in [None, Some(v1::CloseFailures { names: List::with_capacity(0), more: 0 })] {
-        let fact = A::CloseRepairing(Box::new(v1::AttentionClose { refusal }));
-        let encoded = fact.encode(&v1::CEILINGS).unwrap();
-        assert_eq!(encoded.first(), Some(&CLOSE_TAG));
-        assert_eq!(A::decode(&v1::CEILINGS, &mut Reader::new(&encoded)), Ok(fact));
-        let Err(Misconverted::Refused(index)) = down.convert(&encoded, &mut converted, &mut work) else {
-            panic!("the older target cannot represent the close repair");
+}
+
+#[test]
+fn repairing_holds_round_trip_within_the_row_part_bounds() {
+    let limits = &v1::CEILINGS;
+    for attention in
+        [v1::Attention::HeldRepairing(held()), v1::Attention::ForgeHeldRepairing(authority_hold(ROW_AUTHORITY_BYTES))]
+    {
+        let goal = v1::GoalPart {
+            report: Some(v1::GoalReport { headline: bytes(HEADLINE_BYTES), at: 37 }),
+            milestone: Some(12),
+            own_branch: true,
+            attention: Some(attention.clone()),
+            closing: v1::GoalClosing::Closing,
+            reds_owed: 0,
+            live_tasks: None,
         };
-        assert_eq!(down.refusal(index), Some((Refused::Variant, "Attention", "close_repairing")));
+        let encoded = goal.encode(limits).expect("bounded goal part");
+        assert!(encoded.len() <= usize::try_from(crate::GOAL_PART_BYTES).unwrap());
+        assert_eq!(crate::decode_goal_part(&encoded, limits), Some(goal));
+
+        let mut milestone = milestone(List::from_boxed(Box::new([v1::MilestoneGoal {
+            line: bytes(16384),
+            headline: Some(bytes(HEADLINE_BYTES)),
+        }])));
+        milestone.attention = Some(attention.clone());
+        let encoded = milestone.encode(limits).expect("bounded milestone part");
+        assert!(encoded.len() <= usize::try_from(crate::MILESTONE_PART_BYTES).unwrap());
+        assert_eq!(crate::decode_milestone_part(&encoded, limits), Some(milestone));
+
+        let change = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None };
+        let encoded = change.encode(limits).expect("bounded change part");
+        assert!(encoded.len() <= usize::try_from(crate::CHANGE_PART_BYTES).unwrap());
+        let mut reader = Reader::new(&encoded);
+        assert_eq!(v1::ChangePart::decode(limits, &mut reader), Ok(change));
+        assert!(reader.is_empty());
     }
 }
 
@@ -387,8 +521,56 @@ fn the_largest_fitted_refusal_and_goal_headline_share_a_part() {
             refusal: Some(v1::CloseFailures { names, more: 0 }),
         }))),
         closing: v1::GoalClosing::Closing,
+        reds_owed: 0,
+        live_tasks: None,
     };
     let encoded = part.encode(&v1::CEILINGS).expect("bounded goal part");
     assert!(encoded.len() <= usize::try_from(crate::GOAL_PART_BYTES).unwrap());
     assert_eq!(crate::decode_goal_part(&encoded, &fixtures::limits()), Some(part));
+}
+
+#[test]
+fn work_facts_round_trip_and_default_at_the_old_layout() {
+    const OPTIONAL_U32_BYTES: usize = 5; // Option tag and count.
+    const CLOCK_BYTES: usize = 17; // Option tag, goal number and wall.
+    let limits = &v1::CEILINGS;
+    let goal = v1::GoalPart {
+        report: None,
+        milestone: None,
+        own_branch: true,
+        attention: None,
+        closing: v1::GoalClosing::None,
+        reds_owed: 0,
+        live_tasks: Some(5),
+    };
+    let bytes = goal.encode(limits).unwrap();
+    let (old, _) = bytes.split_last_chunk::<OPTIONAL_U32_BYTES>().unwrap();
+    assert_eq!(crate::decode_goal_part(&bytes, limits), Some(goal.clone()));
+    assert_eq!(crate::decode_goal_part(old, limits), Some(v1::GoalPart { live_tasks: None, ..goal }));
+    assert!(crate::decode_goal_part(without_last_byte(&bytes, 5), limits).is_none());
+
+    let part = v1::MilestonePart { waiting_goals: Some(2), ..milestone(List::uncapped()) };
+    let bytes = part.encode(limits).unwrap();
+    let (old, _) = bytes.split_last_chunk::<OPTIONAL_U32_BYTES>().unwrap();
+    assert_eq!(crate::decode_milestone_part(&bytes, limits), Some(part.clone()));
+    assert_eq!(crate::decode_milestone_part(old, limits), Some(v1::MilestonePart { waiting_goals: None, ..part }));
+    assert!(crate::decode_milestone_part(without_last_byte(&bytes, 2), limits).is_none());
+
+    let name = b"review";
+    let change = v1::ChangePart {
+        recipe: Some(name.as_slice().into()),
+        attention: Some(v1::Attention::Held(held())),
+        goal_branch_landing: Some(v1::GoalBranchLanding { goal: 7, at: 31 }),
+    };
+    let bytes = change.encode(limits).unwrap();
+    let (with_clock, _) = bytes.split_last_chunk::<{ 1 + 4 + b"review".len() }>().unwrap();
+    let (old, _) = with_clock.split_last_chunk::<CLOCK_BYTES>().unwrap();
+    assert_eq!(crate::decode_change_part(&bytes, limits), Some(change.clone()));
+    assert_eq!(crate::decode_change_part(with_clock, limits), Some(v1::ChangePart { recipe: None, ..change.clone() }));
+    assert_eq!(
+        crate::decode_change_part(old, limits),
+        Some(v1::ChangePart { goal_branch_landing: None, recipe: None, ..change })
+    );
+    assert!(crate::decode_change_part(without_last_byte(with_clock, 31), limits).is_none());
+    assert!(crate::decode_change_part(without_last_byte(&bytes, b'w'), limits).is_none());
 }

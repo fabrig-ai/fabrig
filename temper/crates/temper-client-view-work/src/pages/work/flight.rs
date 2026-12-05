@@ -1,0 +1,299 @@
+//! Compact Work lines and their opened detail (temper/docs/design/client/pages/work.md, 1).
+use super::{
+    Address, Bindings, Box, Builder, Domain, Hole, Role, Run, Shell, Style, TimeForm, Times, Word, Words, link, look,
+};
+use crate::pages::home::tiles::work_words;
+use skein_ui::{Fraction, State};
+use temper_client_domain::pages::{
+    Act,
+    work::{DirectTask, DirectTaskState, Piece, Progress, WorkState},
+};
+
+pub(super) struct Rows<'a> {
+    pub root: &'a Domain,
+    pub words: &'a Words,
+    pub bindings: &'a mut Bindings,
+    pub times: &'a mut Times,
+    pub project: u32,
+}
+
+impl Rows<'_> {
+    pub(super) fn draw(&mut self, b: &mut Builder, pieces: &[Piece]) {
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_ROWS);
+        let budgets = crate::shared::budgets(self.root);
+        for piece in pieces {
+            let state = piece.state;
+            let (word, hint) = work_words(state, budgets);
+            let owed = reds(self.words, piece.reds_owed);
+            let progress = piece.progress;
+            let count = match progress {
+                Some(counts) => Some(count_words(self.words, counts.done, counts.total)),
+                None => None,
+            };
+            let state_word = self.words.say(word, &[]);
+            match self.words.shell {
+                Shell::Terminal => self.terminal(b, piece, owed.as_deref(), count.as_deref(), &state_word),
+                Shell::Browser => {
+                    let open = self.root.pages().work_row_open(piece.task);
+                    b.open(Role::Slot);
+                    b.style(look::FLIGHT_LINE);
+                    self.tag(b, piece, open);
+                    b.open(Role::Slot);
+                    b.style(look::FLIGHT_NAME);
+                    self.piece_name(b, piece);
+                    if let Some(owed) = owed {
+                        b.open(Role::Text);
+                        b.style(look::FLIGHT_REDS);
+                        b.hint(&self.words.say(Word::HomeWorkRedOnMainTitle, &[]));
+                        b.run(Run::Plain, &owed);
+                        b.close();
+                    }
+                    b.close();
+                    if let (Some(count), Some(progress)) = (count, progress) {
+                        bar(b, self.words, progress, &count);
+                        count_cell(b, &count);
+                    }
+                    b.open(Role::Text);
+                    b.style(look::FLIGHT_STATE);
+                    if let Some(style) = state_colour(state) {
+                        b.style(style);
+                    }
+                    b.hint(&self.words.say(hint, &[]));
+                    b.run(Run::Plain, &state_word);
+                    b.close();
+                    b.close();
+                    if open && let Some(tasks) = self.root.pages().work_direct_tasks(piece.task) {
+                        for row in &tasks.rows(self.root.client()) {
+                            self.task_detail(b, row);
+                        }
+                    }
+                }
+            }
+        }
+        b.close();
+    }
+
+    fn tag(&mut self, b: &mut Builder, piece: &Piece, open: bool) {
+        if piece.progress.is_some() || open {
+            b.open(Role::Button);
+            b.name(&piece.way);
+            b.bind(self.bindings.insert(Act::ToggleWorkRow { project: self.project, task: piece.task }));
+            b.state(if open { State::Expanded } else { State::Collapsed });
+        } else {
+            b.open(Role::Text);
+            b.run(Run::Plain, &piece.way);
+        }
+        b.style(look::FLIGHT_TAG);
+        b.style(palette(piece.place));
+        b.close();
+    }
+
+    fn terminal(&mut self, b: &mut Builder, piece: &Piece, reds: Option<&[u8]>, count: Option<&[u8]>, state: &[u8]) {
+        b.open(Role::Paragraph);
+        b.style(look::FLIGHT_LINE);
+        b.state(State::InlineActs);
+        b.text(Run::Plain, &piece.way);
+        b.text(Run::Plain, b" ");
+        self.piece_name(b, piece);
+        for part in [reds, count, Some(state)].into_iter().flatten() {
+            self.words.text(b, Word::ToolSeparator, &[]);
+            b.text(Run::Plain, part);
+        }
+        b.close();
+    }
+
+    fn piece_name(&mut self, b: &mut Builder, piece: &Piece) {
+        name_link(
+            b,
+            self.words,
+            self.bindings,
+            &piece.title,
+            Address::Task { task: piece.task },
+            piece.source_chat.as_deref(),
+        );
+    }
+
+    fn task_detail(&mut self, b: &mut Builder, row: &DirectTask) {
+        let (mark, good, word) = match row.state {
+            DirectTaskState::Landed => ("✓", true, Word::GoalLandedAlone),
+            DirectTaskState::Done => ("✓", true, Word::MsDone),
+            DirectTaskState::Running => ("▸", false, Word::Running),
+            DirectTaskState::Waiting => ("·", false, Word::HomeWorkWaiting),
+            DirectTaskState::Closed => ("–", false, Word::GoalClosed),
+        };
+        let clock = match row.landed_at {
+            Some(at) => Some(self.times.say(self.words, TimeForm::Clock, at)),
+            None => None,
+        };
+        self.detail(
+            b,
+            Detail {
+                task: row.task,
+                title: &row.title,
+                recipe: row.recipe.as_deref(),
+                mark,
+                good,
+                count: clock.as_deref(),
+                state: &self.words.say(word, &[]),
+            },
+        );
+    }
+
+    fn detail(&mut self, b: &mut Builder, row: Detail<'_>) {
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_DETAIL);
+        b.open(Role::Slot);
+        b.style(look::FLIGHT_NAME);
+        b.open(Role::Text);
+        b.style(look::FLIGHT_MARK);
+        if row.good {
+            b.style(look::FLIGHT_GOOD);
+        }
+        b.run(Run::Plain, row.mark.as_bytes());
+        b.close();
+        b.open(Role::Text);
+        b.style(look::FLIGHT_RECIPE);
+        if let Some(recipe) = row.recipe {
+            b.hint(recipe);
+            b.run(Run::Plain, recipe);
+        }
+        b.close();
+        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task }, None);
+        b.close();
+        if let Some(count) = row.count {
+            count_cell(b, count);
+        }
+        b.open(Role::Text);
+        b.style(look::FLIGHT_STATE);
+        b.style(look::FLIGHT_MUTED);
+        b.hint(row.state);
+        b.run(Run::Plain, row.state);
+        b.close();
+        b.close();
+    }
+}
+
+struct Detail<'a> {
+    task: u64,
+    title: &'a [u8],
+    recipe: Option<&'a [u8]>,
+    mark: &'static str,
+    good: bool,
+    count: Option<&'a [u8]>,
+    state: &'a [u8],
+}
+
+const fn palette(place: u32) -> Style {
+    match place {
+        1 => look::FLIGHT_WAY_1,
+        2 => look::FLIGHT_WAY_2,
+        3 => look::FLIGHT_WAY_3,
+        4 => look::FLIGHT_WAY_4,
+        5 => look::FLIGHT_WAY_5,
+        6 => look::FLIGHT_WAY_6,
+        0 | 7..=u32::MAX => look::FLIGHT_WAY_OTHER,
+    }
+}
+
+fn name_link(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    title: &[u8],
+    address: Address,
+    source_chat: Option<&[u8]>,
+) {
+    link(b, words, bindings, &crate::common::chat::row_title(title), address);
+    b.style(look::FLIGHT_LINK);
+    if words.shell == Shell::Browser {
+        if let Some(chat) = source_chat {
+            let opening = crate::shared::heading(chat);
+            let suffix = words.say(Word::WorkFromChat, &[Hole::Name(opening)]);
+            b.hint(&skein_lib::bytes::concat(&[title, &suffix]));
+        } else {
+            b.hint(title);
+        }
+    }
+    b.close();
+}
+
+fn reds(words: &Words, owed: u32) -> Option<Box<[u8]>> {
+    let word = match owed {
+        0 => return None,
+        1 => Word::WorkRedOne,
+        n => return Some(words.say(Word::WorkRedMany, &[Hole::Number(u64::from(n))])),
+    };
+    Some(words.say(word, &[]))
+}
+
+fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
+    words.say(Word::GoalCount, &[Hole::Number(u64::from(done)), Hole::Number(u64::from(total))])
+}
+
+fn count_cell(b: &mut Builder, count: &[u8]) {
+    b.open(Role::Text);
+    b.style(look::FLIGHT_COUNT);
+    b.hint(count);
+    b.run(Run::Plain, count);
+    b.close();
+}
+
+const fn state_colour(state: WorkState) -> Option<Style> {
+    match state {
+        WorkState::NeedsYou | WorkState::Stuck | WorkState::Failed => Some(look::FLIGHT_SIGNAL),
+        WorkState::Landing => Some(look::FLIGHT_GOOD),
+        WorkState::Waiting | WorkState::Paused => Some(look::FLIGHT_MUTED),
+        WorkState::Moving | WorkState::Repairing => None,
+    }
+}
+
+fn bar(b: &mut Builder, words: &Words, progress: Progress, count: &[u8]) {
+    let Progress { total, done, live, waiting } = progress;
+    let rest = total
+        .checked_sub(done)
+        .expect("done fits")
+        .checked_sub(live)
+        .expect("live fits")
+        .checked_sub(waiting)
+        .expect("the domain gives disjoint shares");
+    let shares = [
+        (done, look::FLIGHT_DONE),
+        (live, look::FLIGHT_LIVE),
+        (waiting, look::FLIGHT_WAITING),
+        (rest, look::FLIGHT_REST),
+    ];
+    b.open(Role::Progress);
+    b.style(look::FLIGHT_BAR);
+    b.name(count);
+    b.run(Run::Plain, count);
+    b.fraction(Fraction { done: u64::from(done), total: u64::from(total) });
+    if total <= 8 {
+        b.style(look::FLIGHT_SEGMENTS);
+    }
+    b.open(Role::Slot);
+    if total <= 8 {
+        for (share, style) in shares {
+            for _ in 0..share {
+                b.open(Role::Slot);
+                b.style(look::FLIGHT_SHARE);
+                b.style(style);
+                b.close();
+            }
+        }
+    } else {
+        // Descendants of the progress bar are presentational. Each carries its share for the stylesheet.
+        for (share, style) in shares {
+            if share > 0 {
+                b.open(Role::Progress);
+                b.style(look::FLIGHT_SHARE);
+                b.style(style);
+                b.fraction(Fraction { done: u64::from(share), total: u64::from(total) });
+                b.run(Run::Plain, &count_words(words, share, total));
+                b.close();
+            }
+        }
+    }
+    b.close();
+    b.close();
+}

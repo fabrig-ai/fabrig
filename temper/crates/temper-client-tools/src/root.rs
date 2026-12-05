@@ -173,6 +173,10 @@ impl Root {
             None => Box::default(),
         }
     }
+    /// Used only by the direct, human-facing CLI activity JSON command.
+    pub fn show_activity_thinking(&mut self) {
+        self.runner.show_activity_thinking();
+    }
     pub fn kept_json(&mut self, json: bool) {
         self.runner.kept_json(json);
         self.adopter.kept_json(json);

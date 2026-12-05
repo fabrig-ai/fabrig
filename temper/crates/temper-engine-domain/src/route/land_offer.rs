@@ -9,6 +9,7 @@ use super::{
 use alloc::boxed::Box;
 use jig_domain_contract::{
     ops::{Batch, Op},
+    recipes::{ORIGIN_TITLE_BYTES, WorkOrigin},
     requests::ApplicationScope,
 };
 use skein_lib::{Env, Id, Queue, Token, bytes};
@@ -94,10 +95,13 @@ pub(super) fn admitted(
                 );
                 return;
             }
+            let source = chat_origin(holder, person);
             if gathering(&exit) {
-                milestone::start(domain, env, admission, person, caller, call, offer, after, *exit, creating, &mut out);
+                milestone::start(
+                    domain, env, admission, person, caller, call, offer, after, *exit, source, creating, &mut out,
+                );
             } else {
-                delegate::start(domain, env, admission, person, call, &offer, after, *exit, creating, &mut out);
+                delegate::start(domain, env, admission, person, call, &offer, after, *exit, source, creating, &mut out);
             }
         }
         ExitCheck::Ready(CapturedStart::Landing(exit)) => {
@@ -128,6 +132,19 @@ pub(super) fn admitted(
         }
     }
     forge_route::outputs(domain, env, decision, &mut out);
+}
+
+/// The already named holder supplies its task title, not a mutable display name.
+fn chat_origin(holder: Option<&tasks::RunContext>, party: u64) -> Option<WorkOrigin> {
+    let holder = holder?;
+    if !holder.flags.conversation {
+        return None;
+    }
+    let words = &holder.spec.words;
+    let end = bytes::find(words, b"\n").unwrap_or(words.len());
+    let title =
+        bytes::utf8_prefix(words.get(..end).expect("first line prefix"), skein_lib::usize_of(ORIGIN_TITLE_BYTES));
+    Some(WorkOrigin { task: holder.task, party, title: bytes::copy_of(title) })
 }
 
 fn select_call(
@@ -277,7 +294,7 @@ fn prepare(
     // A preliminary landing keeps the recipe's budget. Only a recipe
     // left to the caller takes the zero supplied by `start` at filling.
     let values = if offer.offer.landing.is_some() { &WorkValues::EMPTY } else { &start.values };
-    let resolved = match work::resolution(domain, env, decision, call.project, &selection, values) {
+    let mut resolved = match work::resolution(domain, env, decision, call.project, &selection, values) {
         Ok(resolved) => resolved,
         Err(why) => return Err(landing_refusal(call, why)),
     };
@@ -287,6 +304,7 @@ fn prepare(
     {
         return Err(core_error);
     }
+    resolved.recipes.origin = chat_origin(Some(holder), person);
     let handed = temper_engine_domain_procedures::work_members::HandedChange {
         repository,
         input: forge_route::OpenedInput::Pushed { parameter: bytes::concat(&[&branch, b":", &commit]) },

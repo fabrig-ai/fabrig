@@ -33,6 +33,8 @@ const STEPS: u32 = 1000;
 const MAIN: &[u8] = b"main";
 const REPO: &[u8] = b"org/repo";
 const HAND: &[u8] = b"change";
+const LAND: &[u8] = b"land";
+const DELIVER: &[u8] = b".temper/hooks/deliver";
 const MILESTONE: &[u8] = b"milestone";
 const WAYS_PATH: &[u8] = b".temper/ways.toml";
 const WATCH: Token = Token::new(900);
@@ -124,8 +126,9 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
         101,
         WAYS_PATH,
         &[
-            (WAYS_PATH, &[b"offer = ['milestone', 'change']\n".as_slice(), CHAT].concat()),
+            (WAYS_PATH, &[b"offer = ['milestone', 'change', 'land']\n".as_slice(), CHAT].concat()),
             (HAND_PATH, stock_way(HAND)),
+            (b".temper/ways/land.toml", stock_way(LAND)),
             (b".temper/ways/milestone.toml", stock_way(MILESTONE)),
             (b".temper/charters/implementer.md", &build),
             (b".temper/charters/reviewer.md", &review),
@@ -135,7 +138,7 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
     park_chat(&mut world, &goal);
     world.oracle_settle();
     let initial = watch_ways(&mut world);
-    let [milestone, hand] = initial.offered.as_ref() else { panic!("two ways, not a row for chat") };
+    let [milestone, hand, land] = initial.offered.as_ref() else { panic!("three ways, not a row for chat") };
     assert_eq!((milestone.name.as_ref(), hand.name.as_ref()), (MILESTONE, HAND));
     let path = milestone.path.as_ref().expect("milestone has a path");
     let end = path
@@ -154,20 +157,33 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
         (1, u32::try_from(end).unwrap(), b"goal".as_slice())
     );
     assert_eq!(path.stops[1].step, engine::ways::Step::Plan);
-    assert!(hand.path.is_some());
+    let delegated = hand.path.as_ref().unwrap();
+    assert_eq!(delegated.stops[0].words.as_ref(), b"you talk");
+    assert_eq!(delegated.stops[1].words.as_ref(), b"build");
+    let before = land.path.as_ref().unwrap();
+    assert_eq!(before.stops[2].words.as_ref(), b"you accept");
+    let made = &before.stops[1].card;
+    assert_eq!(made.name.as_ref(), b"goal");
+    let [charter] = made.facts.as_ref() else { panic!("the chat names the project's charter") };
+    assert_eq!(
+        (charter.label.as_ref(), charter.value.as_ref()),
+        (b"Charter".as_slice(), b"goal, the project's".as_slice())
+    );
 
     // A landing made directly on the forge is seen by the home's method poll.
     // There is no CI file and thus no repository-file poll to mark this watch.
-    let tip = fake::advance(
+    fake::advance(
         &mut world.fake,
         &world.fake_env,
         REPO,
         MAIN,
         WAYS_PATH,
-        &[b"offer = ['change']\n".as_slice(), CHAT].concat(),
+        &[b"offer = ['land']\n".as_slice(), CHAT].concat(),
         OWNER,
     )
     .expect("land a change to the offer");
+    let tip = fake::advance(&mut world.fake, &world.fake_env, REPO, MAIN, DELIVER, b"not read", OWNER)
+        .expect("land a delivery hook");
     let tip = translate::commit(tip);
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: skein_forge::api::Hint {
@@ -191,10 +207,30 @@ fn a_home_landing_redraws_the_watched_offer_in_order() {
         assert_eq!(*watcher, WATCH);
         (document.offered.len() == 1).then(|| document.clone())
     });
-    let [row] = updated.offered.as_ref() else { panic!("only Change remains") };
-    assert_eq!(row.name.as_ref(), HAND);
-    assert!(row.path.is_some());
+    assert_handed_preview(&mut world, before, &updated);
     world.close();
+}
+
+fn assert_handed_preview(world: &mut World, before: &engine::ways::Path, document: &engine::ways::WaysDocument) {
+    let [row] = document.offered.as_ref() else { panic!("only Land remains") };
+    assert_eq!(row.name.as_ref(), LAND);
+    let path = row.path.as_ref().expect("Land draws a path");
+    assert_eq!(
+        path.stops[..4].iter().map(|stop| stop.words.as_ref()).collect::<Vec<_>>(),
+        [b"you talk".as_slice(), b"it makes", b"check", b"you accept"]
+    );
+    assert_eq!(
+        path.stops[1].card.line.as_deref(),
+        Some(b"The chat makes the change in its copy, with you.".as_slice())
+    );
+    assert_eq!(&before.stops[2..], &path.stops[3..]);
+    assert_eq!(
+        document.gallery.iter().find(|row| row.name.as_ref() == LAND).and_then(|row| row.path.as_ref()),
+        Some(path)
+    );
+    let batch = preview(world, &[LAND], None, &[]).expect("the batch draws Land");
+    assert!(batch.faults.is_empty());
+    assert_eq!(batch.ways.as_ref(), core::slice::from_ref(row));
 }
 
 #[test]
@@ -646,6 +682,14 @@ fn hand_it_over(world: &mut World, editor: &engine::Assignment, original: &[u8],
     let request = start_request(95_000, b"Improve the first example");
     let task = start(world, 102, request.clone(), HAND);
     assert_recipe(world, task, task, b"change");
+    let owner = test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner sign-in"))
+        .expect("owner");
+    let recorded = world.work_path(task, owner, None).expect("the directly started work's own path");
+    assert_eq!(recorded.stops[0].words.as_ref(), b"you ask");
+    assert_eq!(recorded.stops[1].words.as_ref(), b"produce");
+    assert_eq!(recorded.stops[2].words.as_ref(), b"check");
     let old = test_access::core(world.root.test_engine()).work(task).expect("work record").clone();
     assert_eq!(old.revision, installed);
     let parameter = change_parameter(world, task).to_vec();
@@ -1039,8 +1083,10 @@ fn a_batch_draws_over_the_landed_method_without_saving() {
     let sources: Vec<_> = previous.files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
     let charters = forge_top::project_charters(&sources);
     let reviewer = forge.deployment_charters().reviewer.as_ref();
-    let drawn =
-        |name, text| project_ways::way_row(&read_way(name, text).unwrap(), &catalogue, reviewer, &charters, &inputs);
+    let preview_inputs = project_ways::Preview { delivery_hook: false, facts: None };
+    let drawn = |name, text| {
+        project_ways::way_row(&read_way(name, text).unwrap(), &catalogue, reviewer, &charters, &inputs, preview_inputs)
+    };
     assert_eq!(
         answer.ways.as_ref(),
         [drawn(HAND, stock_way(HAND)), drawn(MILESTONE, stock_way(MILESTONE)), drawn(HOTFIX, file.text)]

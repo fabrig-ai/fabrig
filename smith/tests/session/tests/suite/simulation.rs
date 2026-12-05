@@ -54,7 +54,10 @@ fn plain_shell_world(settings: &Settings) -> World {
         calls(Box::new([Line::Call { name: bytes(b"shell"), arguments: bytes(br#"{"command":"ls"}"#) }]), TURN_TOKENS);
     let mut turns = vec![shell; PLAIN_COMMAND_ROUNDS];
     turns.push(says(Box::new([Line::Text { text: bytes(b"done") }]), TURN_TOKENS));
-    World::with_scripts(*settings, Box::new([Script { cue: bytes(b"You are a coding agent."), turns: turns.into() }]))
+    World::with_scripts(
+        *settings,
+        Box::new([Script { pace: None, cue: bytes(b"You are a coding agent."), turns: turns.into() }]),
+    )
 }
 
 fn out_of(spent: Dimension) -> End {
@@ -168,7 +171,7 @@ fn reads_in_one_answer_run_side_by_side_and_writes_alone() {
         scripted_call(b"write", br#"{"path":"README.md","content":"README.md: rewritten"}"#),
     ];
     let turn = smith_session_world::fixture::calls(lines.into(), 48);
-    let script = Script { cue: bytes(b"You are a coding agent."), turns: vec![turn; 4].into() };
+    let script = Script { pace: None, cue: bytes(b"You are a coding agent."), turns: vec![turn; 4].into() };
     let mut world = World::with_scripts(settings, Box::new([script]));
     let openers: Vec<u64> = (0..4).map(|_| world.submit(Time::ZERO, spec(b"fix the build"))).collect();
     world.run(ITERATIONS);
@@ -740,7 +743,7 @@ fn more_adjacent_reads_than_parallel_tools_run_in_the_next_batch() {
     };
     let line = Line::Call { name: bytes(b"read"), arguments: br#"{"path":"src/lib.rs"}"#.as_slice().into() };
     let turn = smith_session_world::fixture::calls(vec![line; 5].into(), 40);
-    let script = Script { cue: bytes(b"You are a coding agent."), turns: Box::new([turn]) };
+    let script = Script { pace: None, cue: bytes(b"You are a coding agent."), turns: Box::new([turn]) };
     let mut world = World::with_scripts(settings, Box::new([script]));
     let opener = world.submit(Time::ZERO, spec(b"fix the build"));
     world.run(ITERATIONS);
@@ -804,6 +807,7 @@ fn batched_change(old: &str) -> (World, u64) {
     let calm = Settings::calm(819);
     let settings = Settings { provider: Config { calls_per_answer: SCRIPT_CALLS, ..calm.provider }, ..calm };
     let script = Script {
+        pace: None,
         cue: bytes(b"You are a coding agent."),
         turns: vec![smith_session_world::fixture::calls(lines.into(), TURN_TOKENS)].into(),
     };

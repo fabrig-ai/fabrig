@@ -97,6 +97,10 @@ fn template(number: u32, name: &str, label: u32, tracked: bool) -> w::Template {
     }
 }
 pub fn me() -> w::Me {
+    me_with_asking(false)
+}
+
+fn me_with_asking(asking_only: bool) -> w::Me {
     let mut me = records::frame_record();
     me.party = w::MeParty { number: PARTY, kind: w::PartyKind::Person, login: text("pat"), name: text("Pat") };
     me.deployment_role = Some(w::HeldRole::Owner);
@@ -104,11 +108,17 @@ pub fn me() -> w::Me {
     me.needs_total = 1;
     me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1, words: 0 };
     me.updates = w::Count { value: 0, limited: false };
-    let templates = [
+    let mut templates = vec![
         template(jig_client::shapes::GOAL, "goal", GOALS, true),
         template(jig_client::shapes::CHAT, "chat", CHATS, false),
         template(domain::milestones::TEMPLATE, "milestone", MILESTONES, true),
     ];
+    if asking_only {
+        let mut ask = template(domain::pages::chats::ASKING_TEMPLATE, "Ask temper", CHATS, false);
+        // The fixture task chips use charter 7; Ask temper's chats do not finish the chat step.
+        ask.executor = w::TemplateExecutor::Charter(w::TemplateCharter { value: 7 });
+        templates.push(ask);
+    }
     let project = w::MeProject {
         left_out: 0,
         members: 0,
@@ -218,11 +228,20 @@ fn wire_line(line: &c::TaskLine) -> Box<[u8]> {
         let c::RowPart::Value(value) = part else { panic!("fixture part") };
         record.parts.push(w::RowPart::Value(owned(value.bytes.clone(), Some(value.family)))).expect("part");
     }
+    record.work = line.work;
+    record.recipes = line.recipes.as_ref().map(|ways| w::WorkRecipes {
+        name: ways.name.clone(),
+        source: ways.source.clone(),
+        revision: ways.revision,
+        shown: ways.shown.clone(),
+    });
     let record = record;
     record.encode(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture encoding")
 }
 fn chat_parts(document: Option<&[u8]>) -> List<c::RowPart> {
-    let bytes = f::ChangePart { attention: None }.encode(&f::CEILINGS).expect("change part");
+    let bytes = f::ChangePart { attention: None, goal_branch_landing: None, recipe: None }
+        .encode(&f::CEILINGS)
+        .expect("change part");
     List::from_boxed(Box::new([
         temper_fixtures::client_documents::chat_part(document),
         c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }),
@@ -257,6 +276,7 @@ impl Project {
                 landed_more: 0,
                 landed_default: List::with_capacity(0),
                 landed_default_more: 0,
+                landed_signoffs: None,
                 attending: List::with_capacity(0),
                 attending_more: 0,
             },
@@ -345,6 +365,7 @@ impl Project {
             ];
             landed
                 .push(f::ChangesLanded {
+                    work: None,
                     task: 7000 + u64::from(n),
                     title: format!("Landed change {n}").into_bytes().into(),
                     at: RECENT,
@@ -372,6 +393,35 @@ impl Project {
         project.changes = panel;
         project
     }
+    pub fn work_roots(&self) -> impl Iterator<Item = c::TaskLine> + '_ {
+        // Fit a mix of roots in the complete watch window. The separate filter fixtures still fill their own lists.
+        let window = usize::try_from(limits().client.domain.rows).unwrap();
+        let agents = self.goals.len().min(window / 2);
+        self.goals
+            .iter()
+            .take(agents)
+            .chain(self.milestones.iter().take(window.checked_sub(agents).unwrap()))
+            .cloned()
+            .map(|mut row| {
+                let name: &[u8] = if row.label == MILESTONES { b"gather" } else { b"goal" };
+                temper_fixtures::client_documents::way_root(&mut row, name);
+                let part = f::WorkPart {
+                    source_chat: None,
+                    attention: None,
+                    reds_owed: 0,
+                    closing: f::GoalClosing::None,
+                    live_tasks: None,
+                    waiting_tasks: 0,
+                };
+                row.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+                    family: wire::FORGE,
+                    version: wire::CLIENT_VERSION,
+                    bytes: part.encode(&f::CEILINGS).unwrap(),
+                })]));
+                row
+            })
+    }
+
     fn rows(&self, label: Option<u32>, ended: bool) -> &[c::TaskLine] {
         match (label, ended) {
             (Some(GOALS), false) => &self.goals,
@@ -399,15 +449,20 @@ impl Project {
                         pending: List::with_capacity(0),
                     }),
                     w::Subject::Tasks(tasks) => {
-                        assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
-                        let rows = self.rows(tasks.query.label, false);
-                        w::DeliveryValue::Tasks(w::Tasks {
-                            live_tail: None,
-                            rows: pieces(rows.iter().map(wire_line)),
-                            more: false,
-                            ended_mark: self.ended_mark_for(tasks.query.label),
-                        })
+                        let (rows, ended_mark) = if tasks.query.work_roots {
+                            assert_eq!(tasks.window, limits().client.domain.rows);
+                            assert_eq!(tasks.query.label, None);
+                            assert_eq!(tasks.query.parts.len(), 1);
+                            assert_eq!(tasks.query.parts.get(0).unwrap().kind, wire::WORK_PART);
+                            (pieces(self.work_roots().map(|row| wire_line(&row))), 0)
+                        } else {
+                            assert!(tasks.window == 1 || tasks.window == limits().client.domain.rows);
+                            let rows = self.rows(tasks.query.label, false);
+                            let rows = rows.iter().take(usize::try_from(tasks.window).unwrap()).map(wire_line);
+                            (pieces(rows), self.ended_mark_for(tasks.query.label))
+                        };
+                        w::DeliveryValue::Tasks(w::Tasks { live_tail: None, rows, more: false, ended_mark })
                     }
                     w::Subject::Summary(summary) => {
                         assert_eq!(summary.project, PROJECT, "the project's summary");
@@ -474,7 +529,7 @@ impl Project {
         }
     }
     pub fn me(&self) -> w::Me {
-        let mut me = me();
+        let mut me = me_with_asking(self.beginning);
         me.needs_total = self.rail_total();
         me.needs.questions = me.needs_total;
         me.needs.person_tasks = 0;
@@ -572,6 +627,15 @@ impl Project {
     fn family_watch(&self, bytes: &[u8]) -> Box<[u8]> {
         let watching = wire::decode_watching(bytes, &f::CEILINGS).expect("family watch");
         match &watching.watch {
+            f::Watch::Ways(subject) => {
+                assert_eq!(subject.project, PROJECT);
+                let panel = if self.beginning {
+                    kit::home::starter_ways(false)
+                } else {
+                    temper_fixtures::client_documents::offered_ways(PROJECT, &[b"goal", b"gather"])
+                };
+                wire::ways_panel(&panel)
+            }
             f::Watch::Changes(subject) => {
                 assert_eq!(subject.project, PROJECT, "the project's changes");
                 wire::changes_panel(&self.changes)

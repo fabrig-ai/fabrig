@@ -1,17 +1,17 @@
-//! The Work tile counts Work's placed In flight cards (temper/docs/design/client/pages/home.md, 1.1, Work).
+//! The Work tile counts Work's live way roots (temper/docs/design/client/pages/home.md, 1.1, Work).
 use super::{LINGER, name_slots};
-use crate::pages::{Root, attention::Attention, changes, chats, goals, work};
+use crate::pages::{
+    Root,
+    work::{self, WorkState},
+};
 use core::cmp::Reverse;
-use jig_client::{State, TooLarge, contract as c};
-use skein_lib::{List, Map, Time, Wall, earliest};
-use temper_client_domain_forge::parts::decode_hold_category;
-use temper_client_protocol_wire::v1 as w;
+use jig_client::TooLarge;
+use skein_lib::{List, Map, Time, earliest};
 
-const STATES: [WorkState; 9] = [
+const STATES: [WorkState; 8] = [
     WorkState::NeedsYou,
     WorkState::Stuck,
     WorkState::Failed,
-    WorkState::RedOnMain,
     WorkState::Repairing,
     WorkState::Landing,
     WorkState::Moving,
@@ -21,40 +21,33 @@ const STATES: [WorkState; 9] = [
 const WIDE: u32 = 6;
 const NARROW: u32 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorkState {
-    NeedsYou,
-    Stuck,
-    Failed,
-    RedOnMain,
-    Repairing,
-    Landing,
-    Moving,
-    Waiting,
-    Paused,
-}
-
-impl WorkState {
-    const fn signal(self) -> bool {
-        match self {
-            Self::NeedsYou | Self::Stuck | Self::Failed | Self::RedOnMain => true,
-            Self::Repairing | Self::Landing | Self::Moving | Self::Waiting | Self::Paused => false,
-        }
+const fn prioritized(state: WorkState) -> bool {
+    match state {
+        WorkState::NeedsYou | WorkState::Stuck | WorkState::Failed => true,
+        WorkState::Repairing | WorkState::Landing | WorkState::Moving | WorkState::Waiting | WorkState::Paused => false,
     }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct WorkTile {
     pub count: u32,
+    /// Whether the stuck count is positive.
     pub signal: bool,
     pub rows: List<WorkRow>,
     pub wide_other: u32,
     pub narrow_other: u32,
+    pub reds: Option<RedsRow>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorkRow {
     pub state: WorkState,
+    pub count: u32,
+    pub wide_only: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RedsRow {
     pub count: u32,
     pub wide_only: bool,
 }
@@ -65,35 +58,36 @@ pub(super) struct Kept {
     current: Result<Option<Counts>, TooLarge>,
     last: [u32; STATES.len()],
     until: [Option<Time>; STATES.len()],
+    last_reds: u32,
+    reds_until: Option<Time>,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Counts {
     total: u32,
     by_state: [u32; STATES.len()],
+    reds: u32,
 }
 
 impl Kept {
     pub(super) const fn new() -> Self {
-        Self { current: Ok(None), last: [0; STATES.len()], until: [None; STATES.len()] }
+        Self { current: Ok(None), last: [0; STATES.len()], until: [None; STATES.len()], last_reds: 0, reds_until: None }
     }
 
     pub(super) fn accept(&mut self, current: Result<Option<Counts>, TooLarge>, now: Time) {
         if let Ok(Some(counts)) = current {
             for ((previous, until), count) in self.last.iter().zip(&mut self.until).zip(counts.by_state) {
-                if count > 0 {
-                    *until = None;
-                } else if *previous > 0 {
-                    *until = Some(now.saturating_add(LINGER));
-                }
+                linger(*previous, count, until, now);
             }
+            linger(self.last_reds, counts.reds, &mut self.reds_until, now);
+            self.last_reds = counts.reds;
             self.last = counts.by_state;
         }
         self.current = current;
     }
 
     pub(super) fn next_deadline(&self) -> Option<Time> {
-        let mut next = None;
+        let mut next = self.reds_until;
         for until in self.until {
             next = earliest(next, until);
         }
@@ -101,14 +95,9 @@ impl Kept {
     }
 
     pub(super) fn fire(&mut self, now: Time) -> bool {
-        let mut expired = false;
+        let mut expired = fire(&mut self.reds_until, now);
         for until in &mut self.until {
-            if let Some(at) = *until
-                && at <= now
-            {
-                expired = true;
-                *until = None;
-            }
+            expired |= fire(until, now);
         }
         if let Ok(Some(_)) = self.current {
             return expired;
@@ -122,32 +111,34 @@ impl Kept {
         let mut signal = false;
         for (index, (state, count)) in STATES.into_iter().zip(counts.by_state).enumerate() {
             if count > 0 {
-                let signaled = state.signal();
-                signal |= signaled;
-                // Signals keep display order regardless of count. Rank the rest by count, then display order.
-                let rank = if signaled { 0 } else { count };
-                ranked.insert((!signaled, Reverse(rank), index), state).expect("one rank per positive state");
+                signal |= state == WorkState::Stuck;
+                let prioritized = prioritized(state);
+                // Prioritized states keep display order; the rest rank by count, then display order.
+                let rank = if prioritized { 0 } else { count };
+                ranked.insert((!prioritized, Reverse(rank), index), state).expect("one rank per positive state");
             }
         }
-        let wide = self.cut(&ranked, WIDE);
-        let narrow = self.cut(&ranked, NARROW);
+        let wide = self.cut(&ranked, WIDE, counts.reds > 0);
+        let narrow = self.cut(&ranked, NARROW, counts.reds > 0);
         let mut rows = List::with_capacity(WIDE);
         let (mut wide_other, mut narrow_other) = (counts.total, counts.total);
         for (state, count) in STATES.into_iter().zip(counts.by_state) {
-            if wide.as_slice().contains(&state) {
+            if wide.states.as_slice().contains(&state) {
                 wide_other = wide_other.checked_sub(count).expect("each wide state counted once");
-                let wide_only = !narrow.as_slice().contains(&state);
+                let wide_only = !narrow.states.as_slice().contains(&state);
                 if !wide_only {
                     narrow_other = narrow_other.checked_sub(count).expect("each narrow state counted once");
                 }
                 rows.push(WorkRow { state, count, wide_only }).expect("wide states fit");
             }
         }
-        Ok(Some(WorkTile { count: counts.total, signal, rows, wide_other, narrow_other }))
+        let reds = wide.reds.then_some(RedsRow { count: counts.reds, wide_only: !narrow.reds });
+        Ok(Some(WorkTile { count: counts.total, signal, rows, wide_other, narrow_other, reds }))
     }
 
-    fn cut(&self, ranked: &Map<(bool, Reverse<u32>, usize), WorkState>, lines: u32) -> List<WorkState> {
-        let slots = name_slots(ranked.len(), lines);
+    fn cut(&self, ranked: &Map<(bool, Reverse<u32>, usize), WorkState>, lines: u32, positive_reds: bool) -> Cut {
+        let state_lines = lines.checked_sub(u32::from(positive_reds)).expect("the cut has a line for reds");
+        let slots = name_slots(ranked.len(), state_lines);
         let mut cut = List::with_capacity(slots);
         for (_, state) in ranked {
             if cut.room() == 0 {
@@ -163,169 +154,111 @@ impl Kept {
                 cut.push(state).expect("lingering state fits");
             }
         }
-        cut
+        let reds = positive_reds || (cut.room() > 0 && self.reds_until.is_some());
+        Cut { states: cut, reds }
     }
 }
 
-/// Don't turn a missing or refused source into a usable zero just because Work can place its other rows.
-pub(super) fn counts(root: &dyn Root, project: u32, wall: Wall) -> Result<Option<Counts>, TooLarge> {
-    let pages = root.pages();
-    let client = root.client();
-    let (Some(goals), Some(milestones), Some(chats), Some(changes), Some(needs)) =
-        (pages.goals(), pages.milestones(), pages.chats(), pages.changes(), &pages.needs().project)
-    else {
-        return Ok(None);
-    };
-    if pages.project() != Some(project) || needs.number != project || changes.project != project {
-        return Ok(None);
+struct Cut {
+    states: List<WorkState>,
+    reds: bool,
+}
+
+fn linger(previous: u32, count: u32, until: &mut Option<Time>, now: Time) {
+    if count > 0 {
+        *until = None;
+    } else if previous > 0 {
+        *until = Some(now.saturating_add(LINGER));
     }
-    if let Some(refused) = [
-        goals.too_large(client),
-        milestones.too_large(client),
-        chats.too_large(client),
-        changes.too_large(client),
-        pages.needs().project_too_large(client, project),
-    ]
-    .into_iter()
-    .flatten()
-    .next()
+}
+
+fn fire(until: &mut Option<Time>, now: Time) -> bool {
+    if let Some(at) = *until
+        && at <= now
+    {
+        *until = None;
+        return true;
+    }
+    false
+}
+
+/// Don't turn a missing or refused source into a usable zero just because Work can place its other rows.
+pub(super) fn counts(root: &dyn Root, project: u32) -> Result<Option<Counts>, TooLarge> {
+    if let Some(refused) = work::flight_refusals(root, project).into_iter().flatten().next() {
+        return Err(refused);
+    }
+    if let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
     {
         return Err(refused);
     }
-    let changes_shown = match changes.state() {
-        changes::State::Shown(_) => true,
-        changes::State::Loading | changes::State::Ended => false,
-    };
-    if !goals.usable(client)
-        || !milestones.usable(client)
-        || !chats.usable(client)
-        || !usable_needs(root, needs)
-        || !changes_shown
-    {
-        return Ok(None);
-    }
-    let Some(facts) = work::facts(root, project) else { return Ok(None) };
-    let work = work::place(&facts, wall);
-    if !work.known {
+    let Some(flight) = work::flight(root, project) else { return Ok(None) };
+    if !flight.usable {
         return Ok(None);
     }
     let mut by_state = [0_u32; STATES.len()];
-    for card in &work.in_flight {
-        let class = classify(root, &facts, card);
+    let mut reds = 0_u32;
+    for piece in &flight.pieces {
+        reds = reds.checked_add(u32::from(piece.reds_owed > 0)).expect("in flight count fits");
         for (state, count) in STATES.into_iter().zip(&mut by_state) {
-            if state == class {
+            if state == piece.state {
                 *count = count.checked_add(1).expect("in flight count fits");
                 break;
             }
         }
     }
-    Ok(Some(Counts { total: work.in_flight.len(), by_state }))
+    Ok(Some(Counts { total: flight.pieces.len(), by_state, reds }))
 }
 
-fn usable_needs(root: &dyn Root, needs: &crate::pages::needs::Project) -> bool {
-    if !needs.ended
-        && let Some(document) = root.client().document(needs.handle)
-        && document.state != State::Ended
-        && needs.latest(root.client()).is_some()
-    {
-        return true;
-    }
-    false
-}
+#[cfg(test)]
+mod tests {
+    use super::{Counts, Kept, STATES, Time, WorkRow, WorkState};
 
-fn classify(root: &dyn Root, facts: &work::Facts, card: &work::Card) -> WorkState {
-    let mut placed = false;
-    match &card.attention {
-        Some(Attention::Waits(_)) => return WorkState::NeedsYou,
-        Some(Attention::Part(part)) => match part {
-            w::Attention::Held(held) => {
-                if let Some(reason) = decode_hold_category(&held.hold) {
-                    if let c::HoldCategory::Placed { .. } = reason {
-                        placed = true;
-                    } else {
-                        return WorkState::Stuck;
-                    }
-                }
-            }
-            w::Attention::ForgeHeld(_) => return WorkState::Stuck,
-            w::Attention::Failed(_) => return WorkState::Failed,
-            w::Attention::Repairing(_) | w::Attention::CloseRepairing(_) => return WorkState::Repairing,
-            w::Attention::Reds(_) => return WorkState::RedOnMain,
-        },
-        None => {}
-    }
-    match card.item {
-        work::Item::Milestone(task) => {
-            if let Some(milestones) = root.pages().milestones() {
-                if let Some(milestone) = milestones.milestone(task) {
-                    match milestone.live_goals {
-                        Some(w::MilestoneLiveGoals::Landing) => return WorkState::Landing,
-                        Some(w::MilestoneLiveGoals::Waiting) => return WorkState::Waiting,
-                        None => {}
-                    }
-                }
-                if let Some(line) = goals::goal(milestones.lines(), &[], task) {
-                    placed |= placed_hold(&line.chip);
-                }
-            }
-        }
-        work::Item::Goal(task) => {
-            if let Some(goals) = root.pages().goals()
-                && goals.landing(task)
-            {
-                return WorkState::Landing;
-            }
-            if let Some(line) = live_goal(root, task) {
-                match goals::state(&line.chip, false, false, line.delegates_total) {
-                    goals::State::Waits(_) | goals::State::WaitsForRoom => return WorkState::Waiting,
-                    goals::State::Needs { .. }
-                    | goals::State::Paused
-                    | goals::State::Planning
-                    | goals::State::Running
-                    | goals::State::Landed
-                    | goals::State::Closed
-                    | goals::State::Failed => {}
-                }
-                placed |= placed_hold(&line.chip);
-            }
-        }
-        // Placement only gives chats a card while one of their changes is in a train.
-        work::Item::Chat(_) => return WorkState::Landing,
-        work::Item::Change(task) => {
-            for change in &facts.changes {
-                if change.task == task {
-                    if let work::Where::Queued { .. } = change.at {
-                        return WorkState::Landing;
-                    }
-                    break;
-                }
-            }
-        }
-    }
-    if placed { WorkState::Paused } else { WorkState::Moving }
-}
+    #[test]
+    fn work_tile_accents_only_a_positive_stuck_count() {
+        const ONE_CARD: u32 = 1;
+        let empty = Counts { total: 0, by_state: [0; STATES.len()], reds: 0 };
+        for (index, state) in STATES.into_iter().enumerate() {
+            let mut kept = Kept::new();
+            let mut counts = empty;
+            counts.total = ONE_CARD;
+            *counts.by_state.get_mut(index).unwrap() = ONE_CARD;
+            kept.accept(Ok(Some(counts)), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            assert_eq!(tile.signal, state == WorkState::Stuck, "positive {state:?}");
 
-fn placed_hold(chip: &c::Chip) -> bool {
-    if let c::ChipPhase::Held { reason: c::HoldCategory::Placed { .. }, .. } = chip.details.phase {
-        return true;
-    }
-    false
-}
-
-fn live_goal(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
-    if let Some(goals) = root.pages().goals()
-        && let Some(live) = goals.live(root.client())
-        && let Some(line) = goals::goal(live.as_slice(), &[], task)
-        && !chats::ended(&line.chip)
-    {
-        return Some(line);
-    }
-    for milestone in root.pages().milestones()?.drawn() {
-        if let Some(line) = goals::goal(milestone.goals.as_slice(), &[], task)
-            && !chats::ended(&line.chip)
-        {
-            return Some(line);
+            kept.accept(Ok(Some(empty)), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            assert!(!tile.signal, "lingering {state:?}");
+            assert_eq!(tile.rows.as_slice(), &[WorkRow { state, count: 0, wide_only: false }]);
         }
     }
-    None
+
+    #[test]
+    fn work_tile_reserves_reds_in_both_cuts_without_counting_them_in_other() {
+        use super::RedsRow;
+        use WorkState::{Failed, Moving, NeedsYou, Repairing, Stuck};
+        // Thirteen pieces total: one of the held pieces and three of the moving ones owe reds.
+        const TOTAL: u32 = 13;
+        const REDS: u32 = 4;
+        let by_state = [1, 1, 1, 3, 2, 4, 1, 0];
+        let ordinary = [(NeedsYou, false), (Stuck, false), (Failed, true), (Repairing, true), (Moving, true)];
+        let with_reds = [(NeedsYou, false), (Stuck, true), (Failed, true), (Moving, true)];
+        for (reds, expected, other, red_row) in [
+            (0, ordinary.as_slice(), (3, 11), None),
+            (REDS, with_reds.as_slice(), (6, 12), Some(RedsRow { count: REDS, wide_only: false })),
+        ] {
+            let mut kept = Kept::new();
+            kept.accept(Ok(Some(Counts { total: TOTAL, by_state, reds })), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            let mut selected = skein_lib::List::with_capacity(tile.rows.len());
+            for row in &tile.rows {
+                selected.push((row.state, row.wide_only)).unwrap();
+            }
+            assert_eq!(tile.count, TOTAL);
+            assert_eq!(selected.as_slice(), expected);
+            assert_eq!((tile.wide_other, tile.narrow_other), other);
+            assert_eq!(tile.reds, red_row);
+        }
+    }
 }

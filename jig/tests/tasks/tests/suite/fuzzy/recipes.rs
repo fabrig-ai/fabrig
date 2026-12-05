@@ -34,6 +34,7 @@ fn recipes(revision: u64, max: u32) -> Recipes {
     let mut root = recipe(b"start", agent.clone());
     root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
     Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: b"application source".as_slice().into(),

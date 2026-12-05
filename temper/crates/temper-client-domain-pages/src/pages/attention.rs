@@ -35,15 +35,22 @@ pub struct Need {
 /// Reader waits sort first, then row facts, then ordinary activity. Within a kind, the oldest known time sorts first.
 #[must_use]
 pub fn order(attention: Option<&Attention>) -> (u8, bool, Wall) {
+    order_with_reds(attention, 0)
+}
+
+const REDS_RANK: u8 = 4;
+
+pub(super) fn order_with_reds(attention: Option<&Attention>, reds_owed: u32) -> (u8, bool, Wall) {
     let (rank, at) = match attention {
         Some(Attention::Part(part)) => part_order(part),
         Some(Attention::Waits(waits)) => (0, Some(waits.since)),
+        None if reds_owed > 0 => (REDS_RANK, None),
         None => (5, None),
     };
     (rank, at.is_none(), at.unwrap_or(Wall::EPOCH))
 }
 
-fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
+pub(super) fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
     match part {
         w::Attention::Held(value) => (1, Some(Wall::from_nanos(value.since))),
         w::Attention::ForgeHeld(value) => (1, Some(Wall::from_nanos(value.since))),
@@ -54,8 +61,11 @@ fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
             };
             (2, at)
         }
-        w::Attention::Repairing(_) | w::Attention::CloseRepairing(_) => (3, None),
-        w::Attention::Reds(_) => (4, None),
+        w::Attention::Repairing(_)
+        | w::Attention::CloseRepairing(_)
+        | w::Attention::HeldRepairing(_)
+        | w::Attention::ForgeHeldRepairing(_) => (3, None),
+        w::Attention::Reds(_) => (REDS_RANK, None),
     }
 }
 
@@ -81,6 +91,17 @@ pub(super) fn join(card: &Card, facts: &Facts) -> Option<Attention> {
         Some(part) => Some(Attention::Part(part.clone())),
         None => None,
     }
+}
+
+/// Oldest open need naming this root, without a read of its members.
+pub(super) fn waits(needs: &List<Need>, task: u64) -> Option<Wall> {
+    let mut oldest = None;
+    for need in needs {
+        if need.tasks.as_slice().contains(&task) {
+            oldest = Some(need.at.min(oldest.unwrap_or(need.at)));
+        }
+    }
+    oldest
 }
 
 fn part(parts: &List<(u64, w::Attention)>, task: u64) -> Option<&w::Attention> {

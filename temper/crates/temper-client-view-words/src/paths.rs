@@ -257,7 +257,9 @@ fn decode(data: &[u8]) -> Option<Decoded<'_>> {
 
 /// temper's draw: its own kind, else skein's flows.
 pub fn draw_any(kind: DrawingKind, data: &[u8], width: u16, height: u16, scene: &mut skein_ui::scene::Scene) -> bool {
-    if kind.owner == crate::look::owner() {
+    if kind == crate::rail::KIND {
+        crate::rail::draw(data, scene)
+    } else if kind.owner == crate::look::owner() {
         draw(kind, data, width, height, scene)
     } else {
         skein_ui::flow::draw(kind, data, width, height, scene)

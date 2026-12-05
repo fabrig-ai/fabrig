@@ -217,7 +217,7 @@ impl Judge {
         let workers = support::cluster::worker_adds(&self.members.dir("engine").join("settings.json"));
         let mut steps = vec![
             Step::Run(Call::sign_in()),
-            Step::Run(Call::new(&["project", "make", "Cluster turn", "--key", "turn-project"])),
+            Step::Run(Call::new(&["project", "make", "Cluster-turn", "--key", "turn-project"])),
             Step::Run(Call::new(&["settings", "show", "--json"])),
             Step::Run(Call::new(&["settings", "show", "charter", "17", "--json"])),
             Step::Run(Call::new(&["settings", "show", "charter", "2", "--json"])),

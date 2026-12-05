@@ -137,21 +137,15 @@ fn an_owner_ends_live_work_deletes_the_project_and_reads_its_old_address() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let root = world.root(person).person();
-    assert_eq!(address::print(root.pages().address()).as_ref(), b"/home");
-    assert!(!root.pages().me(root.client()).unwrap().projects.iter().any(|row| row.project == PROJECT));
-    let temper_client_domain::Place::Address(deleted_address) =
-        address::parse(format!("/projects/{PROJECT}").as_bytes())
-    else {
-        panic!("project address")
-    };
-    world.person(
-        person,
-        vec![
-            Step::Go { address: deleted_address },
-            see(Find::text(format!("Project {PROJECT} was deleted.").as_bytes())),
-            see(Find::exactly_named(Role::Link, b"Chats")),
-        ],
+    assert_eq!(
+        address::print(root.pages().address(), root.pages().me(root.client())).as_deref(),
+        Some(b"/Survivor".as_slice())
     );
+    assert!(!root.pages().me(root.client()).unwrap().projects.iter().any(|row| row.project == PROJECT));
+    assert_eq!(address::project_named(root.pages().me(root.client()).unwrap(), &name), None);
+    let survivor = root.pages().address().clone();
+    world.person(person, vec![Step::Go { address: Address::Home { project: PROJECT } }]);
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
+    assert_eq!(world.root(person).person().pages().address(), &survivor);
 }

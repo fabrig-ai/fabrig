@@ -306,9 +306,11 @@ impl Limits {
             // Whole builder names are held once per document row.
             text_bytes: text_bytes.checked_add(receiving.rows.checked_mul(builder_name)?)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
-            drawing_bytes: 2048_u32.max(crate::paths::DATA),
-            scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS),
-            scene_bytes: skein_ui::flow::scene_bytes(24, 2048)?.max(crate::paths::SCENE_BYTES),
+            drawing_bytes: 2048_u32.max(crate::paths::DATA).max(crate::rail::DATA),
+            scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS).max(crate::rail::MARKS),
+            scene_bytes: skein_ui::flow::scene_bytes(24, 2048)?
+                .max(crate::paths::SCENE_BYTES)
+                .max(crate::rail::SCENE_BYTES),
             // Work, tool and run, plus independent running and failed states (3.5).
             styles_per_node: 5,
             // A diff emits at most four patches a node (skein's ui/README.md, 7).

@@ -178,7 +178,7 @@ pub fn settle(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 
 fn refresh_dashboard(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>, before: u64) {
     if shown(root) != before {
-        crate::pages::home::dashboard::refresh(&mut route::Routed { root, out }, env.now, env.wall);
+        crate::pages::home::dashboard::refresh(&mut route::Routed { root, out }, env.now);
     }
 }
 

@@ -1,6 +1,6 @@
 # address-contracts: status
 
-2026-12-03. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
+2026-12-05. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
@@ -339,3 +339,4 @@ later work; the phone keeps its hidden byline.
   the welcome role-scope gap remains `welcome.status.md`, 1.
   the unfinished-forge name remains `../forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `../forge/records.status.md` (Not yet).
    the App-not-installed reason remains `../forge/family.status.md`, 6.
+

@@ -31,6 +31,7 @@ pub(super) fn members(d: &Domain, row: &TierRow, commit: Commit) -> Box<[LoggedC
             let Some(change) = d.change(*task) else { continue };
             members
                 .push(LoggedChange {
+                    work: None,
                     fixes: Box::new([]),
                     task: *task,
                     pull: change.pull,

@@ -51,6 +51,7 @@ version `CLIENT_VERSION`.
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
 | `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
 | `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
+| `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
 - **Within the window:** the browser's and the terminal's windows are 16
   rows (jig's `client/domain/client/README.md`, section 11), so 16 rows,
@@ -80,19 +81,40 @@ record AttentionFailed { at: option u64 }
 # why: the change panel's Reason (records.md, 4).
 record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
-enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds }
+record AttentionClose { refusal: option CloseFailures }
+enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds, close_repairing: boxed AttentionClose, held_repairing: AttentionHeld, forge_held_repairing: AttentionForgeHeld }
 enum GoalClosing { none, closing, landing }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none reds_owed: u32 = 0 live_tasks: option u32 = none }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
-versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none }
-versioned record ChangePart { attention: option Attention }
+enum MilestoneLiveGoals { landing, waiting }
+versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
+record GoalBranchLanding { goal: u64 at: u64 }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
 versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 ```
+
+- **`WorkPart`:** made only for a live root started in a way
+  (`../pages/work.md`, 1), with no note or ended-delegate read. Reuse the
+  attention and reds joins of section 4, including failure and repair
+  from the piece's own work. An own-branch closer supplies `closing` as
+  before; a change's current place comes from `changes`. The whole live
+  direct tasks of a gathering may supply a common state and waiting count
+  as for `MilestonePart`, without the nested task lines; other roots
+  need no common state. The part is supplemental: the root's task line
+  still names it and carries its whole direct count. A missing part
+  doesn't remove the piece. `source_chat` is the chat's opening title
+  kept by an accepted start (`../../domain/copies/offers.md`, 3), only
+  for the party who accepted it; neither current requester ancestry nor
+  the contents of the copy establish this origin. There is no client
+  read for the chat and closing it doesn't remove the hover words.
+  This is a new row kind at the existing family version
+  (`../../protocol/wires.md`, 9).
 
 - **`GoalPart`:** `report`, the newest note in the task's scope whose
   description begins `report: ` (`../../domain/agent/agents.md`, *A
@@ -124,6 +146,12 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   part of an engine before the field reads `none`; appended with its
   default, it moves the client wire's layout, its version frozen
   (`../../protocol/wires.md`, 9).
+  `reds_owed` is the count of uncleared reds blamed on the goal, as
+  `attention` counts them, independent of which attention wins. Work
+  takes a milestone's count from its totals. For an older goal part with
+  `attention: reds`, that attention still gives the count. `live_tasks`
+  counts the whole direct live delegate set, not subtree phases, for the
+  folded Work progress bar. None if those facts aren't supplied.
   - *Why two words* (the requester, 2026-12-03): a goal whose close's
     checks still run is not yet landing, so Home says "closing" until
     they have passed, and "landing" from then on.
@@ -153,8 +181,24 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     draws (jig's `domain/engine/peers.md`, 5.2). No live goals, mixed
     states, or incomplete facts give none. It is an appended optional
     field, default none at an older layout; it moves no version.
+  - `waiting_goals`, the number of live goals in the Waiting phase,
+    counted from the same whole live delegate set, not the listed lines.
+    None if the facts aren't supplied.
 - **`ChangePart`,** of any row, a change task's and a chat's being the
-  rows that ask it (5), and `attention`, appended to
+  rows that ask it (5). `goal_branch_landing`, only for a change, is
+  the owning goal and recorded observation time of its landing into
+  that goal's branch (`../../domain/forge/change/records.md`, 1).
+  No clock for an older row without evidence. `recipe` is the recorded
+  name of a change procedure's child from the change in its requester
+  (`../../domain/ways/README.md`, 7), not a charter name. Work uses it
+  only when Jig's line names no recipe. The writer's name is kept in
+  the resolved change parameter and its saved rule. At admission of a
+  writer or gate child, the change associates the selected recipe name
+  with that task number; a review shared with the floor takes its name
+  from the way-gate alias. Keep the bounded display fact with the change
+  when the child ends or a new delegate replaces it. It adds no recipe
+  edge. An unnamed job, floor-only gate or handed producer doesn't take
+  a guessed name. The older layout defaults to no names. `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its
@@ -167,8 +211,11 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   the close-check reason for `repairing`, with `refusal: option CloseFailures`
   (`../../domain/forge/change/repairs-releases.md`, 1), `none` as the
   piece prepares to check again. An older stored refusal with no names
-  uses a present refusal with no names or omissions; `reds`, the reds
-  after landing owed. Times are nanoseconds since the epoch. These
+  uses a present refusal with no names or omissions; `held_repairing`
+  and `forge_held_repairing`, the same hold payloads but reported as
+  repairs (4), with the hold's own reason, worded as for a held task or
+  landing without the held age; `reds`, the reds after landing owed.
+  Times are nanoseconds since the epoch. These
   fields and the new kind change the client wire's layout, its version
   frozen (`../../protocol/wires.md`, 9).
 - **`NeedPart`,** of an inbox need row's task T, each field a
@@ -268,16 +315,26 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     change part with none;
   - *the facts,* the first that holds in this order: `held`, a task of
     the piece held, or `forge_held`, a change the forge holds, its cause
-    standing for its task's own hold; `failed`, the goal ended failed, or
-    one of the milestone's goals; `repairing`, a change of the piece in
-    its repairing step or a goal of the piece repairing its close check
-    (`../../domain/forge/change/repairs.md`, 1); and
+    standing for its task's own hold, unless the hold reads as a repair;
+    `failed`, the goal ended failed, or one of the milestone's goals;
+    repairing (a change's repair step, a hold the goal or closer can
+    resolve, or a close check being repaired); and
     `reds`, the uncleared reds after landing blamed on the goal or the
     milestone, counted as a milestone's totals count its `reds`
     (`../../domain/red-findings.md`, section 10), none on a change's. A
     gate's or a close check's refusal is no failure: its change or goal
     repairs or holds, and says so. *Waits on you* comes before these facts: it is the reader's, the
     client joining it from the needs it holds (5), never the part;
+  - *a hold the work can resolve:* if the hold's decision awaits its own
+    live, unheld goal or that goal's live closer, stand the corresponding
+    repairing fact in place of the hold. Use the goal and holder facts of
+    that task, not the milestone or another goal in the part. A rejected
+    decision or a wait on someone else (including a person or role)
+    leaves the hold as held, as does a held or ended goal. A goal's own
+    non-placed hold stands before the child hold it prevents resolving,
+    where both are in the piece. A placed hold alone stays paused and
+    does not obscure a hold the work cannot resolve. These facts do not
+    change any task's phase or the authority to release it.
   - *a close check:* a live goal can repair its closer's refused close
     (`../../domain/forge/branches-closer.md`, 1). Stand `close_repairing`
     in place of both the forge hold and the same close task's own hold
@@ -291,16 +348,19 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     pins again is current at those pins. A missing or older observation
     cannot invalidate a refusal; use the forge's accepted observations,
     including a move outside its writer, not a notification alone.
-    A goal's own hold takes precedence over its close. A close itself
-    remains held, not repairing, for an ended goal or where its
-    escalation was rejected or awaits judgement outside that goal's
-    subtree (jig's `domain/engine/peers.md`, 5.2). Other holds of the
-    piece keep their place. None of this changes a task's phase;
+    A non-placed hold on the goal takes precedence over its close. A
+    close itself remains held, not repairing, for a held or ended goal,
+    a rejected decision or a wait on someone other than that goal or
+    closer, as for any hold (jig's `domain/engine/peers.md`, 5.2). This
+    special reason also covers routing and preparation before the
+    replacement is checked. For a milestone closing its own branch,
+    use the milestone and its closer for that close check alone
+    (`../../domain/milestones.md`, 12). Other holds keep their place;
   - *within a fact,* the oldest: the hold begun first, either kind; the
     failed goal ended first among the ended goals the milestone's part
     reads (3), `at` none where its totals count a failed goal none of
-    those is; the change whose repairing step began first; a tie the
-    lower task first;
+    those is; the repair begun first, using the hold's start for a hold
+    that reads as repairing; a tie the lower task first;
   - *from memory:* the core's live tasks, the forge's change rows and its
     findings, and the ended goals the milestone's part already reads; it
     loads nothing of its own, and its visibility is its row's: only the
@@ -319,7 +379,8 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   marks the milestone by jig's task marks. What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
-  marks; the root sends `parts::Up::Marked` naming a change, its goal,
+  marks, as does a change to the hold's decision; the core also marks
+  rows that depend on the goal or closer for that hold. The root sends `parts::Up::Marked` naming a change, its goal,
   that goal's milestone and its chat, as the changes' rows name them
   (`records.md`, *A project's changes*), wherever the forge saves the
   change into or out of its held or repairing step. The close-check
@@ -371,11 +432,13 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     whether every one is a question, and the oldest one's `at`;
   - *a part not made:* the card's part last decoded (*A part not made*).
 
-  Work's In flight orders by it
-  (`../pages/work.md`, 1, *What goes where*).
+  Work's In flight orders by it (`../pages/work.md`, 1, *What goes
+  where*). A positive independent reds count gives the reds rank when
+  no higher fact holds. The line's displayed state is separate from
+  rank (`../pages/home.md`, 1, *Work*).
 - **What needs attention, in words:** one function,
-  `temper_client_view_parts::shared::attention::reason`, Home's and
-  Work's, the browser's and the terminal's, gives a card's joined
+  `temper_client_view_parts::shared::attention::reason`, in the
+  browser and the terminal, gives a card's joined
   attention its one line, fixed per fact and filled with code's facts: "Held 3 h:
   an effect failed for good.", the hold's span by `../view.md`, 6's
   short span and its category's or cause's words as a held card and a
@@ -419,6 +482,16 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   (`../pages/needs-you.md`, 1, *The card*), and the read of its task
   goes. A row keeps the part last decoded for its `cursor`, as a list's
   row keeps its task's (below).
+- **A goal opened on Work** (`../pages/work.md`, 1, *Opening a line*)
+  watches its direct delegates by parent and project and asks the same
+  query's ended group, in order by task number for the opened rows.
+  The engine gives them `CHANGE_PART` in those deliveries. As on the
+  goal page, a live row wins over its ended copy, and cancelled tasks
+  and grandchildren aren't shown. Use the same ended-group marks and
+  deduplication rules; end its reads when folded, removed or left.
+  A different goal's read or a stale delivery cannot populate this row.
+  This is outside the cold budget and no read is made for a milestone
+  opening or a folded row.
 - **A goal's page** (`../pages/goal.md`, 2): the query that finds its
   own line names `GOAL_PART`, and the page reads whether the goal lands
   whole from that line's part, `own_branch`. It keeps the part last

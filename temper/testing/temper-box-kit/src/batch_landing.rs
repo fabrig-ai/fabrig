@@ -111,6 +111,7 @@ pub fn scripted_batch(mut shared: Vec<Script>) -> Box<[Script]> {
             ),
         ];
         scripts.push(Script {
+            pace: None,
             cue: format!("## Task\n\n{words}").into_bytes().into_boxed_slice(),
             turns: turns.into_boxed_slice(),
         });
@@ -118,6 +119,7 @@ pub fn scripted_batch(mut shared: Vec<Script>) -> Box<[Script]> {
     batch.push(json!({"recipe":"latch","words":"@batch-latch Release the three ready changes"}));
     // The latch and partial change results wake the coordinator before the batch ends.
     scripts.push(Script {
+        pace: None,
         cue: DIRECTOR.as_bytes().into(),
         turns: Box::new([
             call(b"start", &json!({"batch":batch})),
@@ -127,6 +129,7 @@ pub fn scripted_batch(mut shared: Vec<Script>) -> Box<[Script]> {
         ]),
     });
     scripts.push(Script {
+        pace: None,
         cue: b"## Task\n\n@batch-latch".as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([

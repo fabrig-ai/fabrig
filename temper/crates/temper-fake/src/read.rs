@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use core::net::SocketAddr;
 use jig_protocol_config::{self as config, Path, Segment, What};
 use skein_json::{Document, document::Kind};
-use skein_lib::{Decimal, List, Writer};
+use skein_lib::{Decimal, Duration, List, Writer};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Refusal {
@@ -146,17 +146,43 @@ pub fn integer(d: &Document, at: u32, max: u64, p: &Path) -> Result<u64, Refusal
         Err(w) => Err(kind(p, w)),
     }
 }
-pub fn pace(o: &mut config::read::Object, d: &Document, name: &[u8], p: &Path) -> Result<u32, Refusal> {
-    let Some(at) = o.member(d, b"pace") else {
-        return Ok(0);
-    };
+const PACE_MS_MAX: u64 = 60_000;
+
+/// An inclusive millisecond range, or no override when `pace` is absent.
+pub fn pace_range(
+    o: &mut config::read::Object,
+    d: &Document,
+    name: &[u8],
+    p: &Path,
+) -> Result<Option<(Duration, Duration)>, Refusal> {
+    let Some(at) = pace_member(o, d, name, p)? else { return Ok(None) };
+    let p = p.member(b"pace").member(name);
+    if let Some(token) = d.token(at)
+        && token.kind == Kind::ObjectStart
+    {
+        let mut range = object(d, at, &p)?;
+        let min_at = required(&mut range, d, b"min", &p)?;
+        let max_at = required(&mut range, d, b"max", &p)?;
+        finish(range, d, &p)?;
+        let min = integer(d, min_at, PACE_MS_MAX, &p.member(b"min"))?;
+        let max_path = p.member(b"max");
+        let max = integer(d, max_at, PACE_MS_MAX, &max_path)?;
+        if max < min {
+            return Err(why(&max_path, b"must be at least min"));
+        }
+        return Ok(Some((Duration::from_millis(min), Duration::from_millis(max))));
+    }
+    let fixed = Duration::from_millis(integer(d, at, PACE_MS_MAX, &p)?);
+    Ok(Some((fixed, fixed)))
+}
+
+fn pace_member(o: &mut config::read::Object, d: &Document, name: &[u8], p: &Path) -> Result<Option<u32>, Refusal> {
+    let Some(at) = o.member(d, b"pace") else { return Ok(None) };
     let p = p.member(b"pace");
     let mut o = object(d, at, &p)?;
     let at = o.member(d, name);
     finish(o, d, &p)?;
-    let at = at.ok_or(why(&p.member(name), b"missing"))?;
-    let ms = integer(d, at, 60_000, &p.member(name))?;
-    Ok(u32::try_from(ms).expect("pace bounded to 60000 milliseconds"))
+    Ok(Some(at.ok_or(why(&p.member(name), b"missing"))?))
 }
 pub fn list(d: &Document, at: u32, min: u32, p: &Path) -> Result<List<u32>, Refusal> {
     bounded_list(d, at, min, crate::ENTRIES, p)
