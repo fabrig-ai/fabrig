@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
+- **Not yet:** 1, *The inbox's path selects its project*, *A need's address* and *A decision's number*: the named inbox and its details open and print under the project name, and numeric links are replaced when the name is known [in flight: change 35208].
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs
   and project context for decisions. A task may have several messages or
