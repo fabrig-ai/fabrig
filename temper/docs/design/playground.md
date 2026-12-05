@@ -248,7 +248,13 @@ desktop browsers are well supported (the user, 10-26).
   the figure texts and selected-pace attributes that change at their
   displayed precision.
 - **One life per page.** A reload, a reset or a new story ends the
-  worker and starts a fresh world; nothing is saved.
+  worker and starts a fresh world; nothing is saved. The guide's Start
+  over starts a fresh life for the same story, choosing Try the
+  playground once after the new sign-in, so the visitor returns to
+  Home and a fresh guide. The frame's Reset still opens the welcome.
+  The ended life cannot report to its replacement. Set up temper
+  ends the playground's records and opens Forge without choosing
+  Try the playground again (`client/forge/family.md`, 7).
 - **A failure** in either module stops the playground: the page says it
   failed, offers the log and a start over, and does not reload by
   itself.
@@ -406,10 +412,10 @@ running (decided 2026-11-03).
 
 ## 11. Open questions
 
-- **What the welcome and the banner offer on a deployment that can set
-  nothing up:** the client tells nothing of it, and the welcome is the
-  user's page. Default: both as they are, Set up temper and the
-  banner's link unpressed, until the user says what replaces them.
+- **What the welcome and the playground guide offer on a deployment
+  that can set nothing up:** the client tells nothing of it, and the
+  welcome is the user's page. Default: both as they are, Set up temper
+  unpressed, until the user says what replaces it.
 - **The memory and slice bars for a desktop browser:** the draft's
   256 MiB was a phone's, and a page that answers while the world steps
   has no figure. The browser tier measures both

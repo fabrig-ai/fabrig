@@ -2,6 +2,8 @@
 
 2026-11-18. Where the tree's code lags or departs from [family.md](family.md).
 
+- **Not yet:** 7 and 7.1: the keyed StartTour, script-backed tour read and first chat binding. [in flight: change 35043]
+- **Not yet:** 7.1: advancing from the bound chat's offer, accepted work and milestone records. [in flight: change 35053]
 - **Not yet:** 6: the form draws no read-only line on an adopted repository (`temper-client-view/src/forge/page.rs`).
 - **Not yet:** 
   the Board address and reordering remains `../engine.status.md` (Not yet).

@@ -404,17 +404,31 @@
 temper's phrasebook words the playground (`../forge/family.md`, 7; the mockups' first run)
 by the person's name for it (with the user, 2026-10-23;
 `../../draft/archive/first-run.md`, 2.3); OWNER/NAME is the playground's
-repository, and the cues the playground's, copied in from its read:
+repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
 
-- **The banner,** one line, in the frame, above the main of `Chats`
-  and `NewChat` while the playground runs, and on every page while it is
-  leaving (`../view.md`, 1): "This is the
-  playground: a scripted model and in-memory forge. Use the wizard to
-  set up temper", "set up temper" its link, which sends `EndPlayground`
-  (`../forge/family.md`, 7); while it is leaving, "Leaving the playground…" in its place,
-  with no link (`../view.md`, 1). Beside it, the rail's foot offers "Set up temper",
-  the same act, while the playground runs and is not leaving: the way
-  out, prominent (`../view.md`, 1, `../view-navigation.md`, 1).
+- **The tag** is a button at the top right of every web page in the
+  playground's project, out of the page's flow and clear of other
+  controls, including the night switch on narrow screens. It reads
+  "Playground · scripted model, in-memory forge", or "Playground ·
+  TOUR, STEP of COUNT" as a tour advances. While leaving it says
+  "Leaving the playground…" and is not a button. The rail's foot keeps
+  "Set up temper" (`../view-navigation.md`, 1).
+- **The dialog** opens from the tag, once on arrival in that browser
+  client and automatically when a new step is reached. It is centred over
+  the dimmed page, 680 px wide on arrival, 560 px for a tour, within the
+  viewport on a phone. "This is the playground" explains that the
+  scripted model and in-memory forge are playing whiteboard, not doing
+  real work. The tours each have their length and a Start button. The
+  line "All of this is in your terminal too: run `temper`." precedes
+  "Start over" and "Set up temper"; both acts remain available in the
+  tour dialog (`../forge/family.md`, 7).
+- **Start a tour** arms it, opens NewChat with its request typed and
+  leaves Send to the person. The tour dialog lists the steps, opening the
+  current step with its words and "Got it". On completion it offers to
+  look around or start the other tour if unused. The dialog closes by its
+  ×, Escape, the backdrop or Got it. Once closed, the current step's
+  target is ringed only where the ordinary page shows that work; nothing
+  unrelated is ringed and no page opens just to show a target.
 - **The playground's start,** on `NewChat`, at the head of its thread
   (`README.md`; the first run's first step): the status "Ready"; while its start is
   out or its read answers starting (`../forge/family.md`, 7), the status "Starting" and its
@@ -424,17 +438,12 @@ repository, and the cues the playground's, copied in from its read:
   not start (BOX'S WHY)", "the scripted model's account was refused",
   "OWNER/NAME was not adopted" or "Playground forge did not connect";
   then the page's `.meta-line` (`README.md`), and under it a list, `.starters`, named "Suggested requests"
-  of one button per suggested request, the playground's `llm.asked`
-  cues in order and never its `llm.cued` (`../../protocol/setup/playground.md`
-  ), each named by its cue's words, kept for the tests that walk
-  the playground by them while the look's invitation is gone (the
-  user, 11-03; `../README.md`, section 5). The model's name is the picker's closed line's
-  alone. A chat starts with its first
-  message, so the start has no task and no number; once a suggestion
-  or the composer starts the chat, a chat in its own copy
-  (`chat/README.md`, 2), its page opens in place of `NewChat`
-  and keeps the frame (`README.md`), and the CSV's offer stands on it
-  to accept (`chat/README.md`, 1, *A chat in its own copy*).
+  of one button per tour request in read order, named by its words. The
+  tourless Widget fixture uses its suggested requests. The model's name
+  is the picker's closed line's alone. A chat starts with its first
+  message, so the start has no task and no number. Once a suggestion or
+  the composer starts the chat, its copy opens in place of `NewChat` and
+  keeps the frame (`chat/README.md`, 2; `README.md`).
 - **The context line,** at the thread's head (`chat/conversation.md`, 2), in `.meta-line`'s look: on a chat's page,
   "PROJECT · OWNER/NAME on Playground forge", PROJECT the project as
   the switcher names it; then "Signed in
@@ -456,8 +465,8 @@ repository, and the cues the playground's, copied in from its read:
   (`../../protocol/setup/playground.md`). Its project is an ordinary project,
   named by the name its record holds wherever a project's name shows,
   in the switcher, the context line, the chats, a task's page and the
-  inbox: "Demo" as its start makes it, its new name once renamed. No
-  fixed word names it.
+  inbox: the story's project name on arrival, its new name once renamed.
+  No fixed word names it.
 - **The welcome** (`welcome.html`; `../../draft/archive/first-run.md`, 2.3): its
   steps' words, their order and their acts are its mockup's
   (`mockups/welcome.html`, at the states its worlds list), the set up

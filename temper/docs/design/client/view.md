@@ -69,15 +69,11 @@
     model runs (`forge/family.md`, 7): a region named "LLM account", its words and three buttons
     (`pages/accounts-words.md`, 1), on every page but the accounts page, `ConnectModel` and
     `Welcome`;
-  - *the playground's banner:* a region named "Playground", one line,
-    its words and its link "set up temper" (`pages/welcome.md`, 2); on `Chats` and
-    `NewChat`, while the playground runs or is leaving
-    (`forge/family.md`, 7); on every other page, `Welcome`, the accounts and the forges
-    pages and a chat's page among them, while it is leaving alone;
-    above the main, after the accounts' banner where both show,
-    the rail's "Set up temper" being the way out while
-    it runs (the user, 2026-11-03); while the link is signed out or out
-    of date, none;
+  - *the playground's tag and guide:* on the web, at the edge of the
+    playground project's pages, out of the main's flow, while the link
+    is live (`pages/welcome.md`, 2; `forge/family.md`, 7). The leaving
+    tag can remain until reset answers; there is no guide while leaving.
+    The rail's "Set up temper" remains the way out;
   - *the main:* the page at the address (`pages/README.md`), its title its level-1
     heading, but `Home`'s, whose headline changes with what it says:
     "Home". Under the top bar the main is *the column* (`web/look.md`
@@ -90,7 +86,7 @@
   - *at the approval place* (`pages/shared-behaviour.md`, 1, *The approval page*), in the browser
     alone: the top bar, as at the `Authorize` place, then the page's
     column as the main, whatever the link's state; no rail, tab bar,
-    accounts' or playground's banner, and no paragraph of the pages
+    accounts' banner or playground guide, and no paragraph of the pages
     not about the work (below), whose words the column's own states
     take.
 
