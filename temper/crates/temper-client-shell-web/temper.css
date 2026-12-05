@@ -4110,17 +4110,18 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-way-rail-dot { pointer-events: none; }
 .temper-way-rail-figure [data-rail-hidden] { visibility: hidden; }
 .temper-way-rail-stop { pointer-events: none; }
-.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit { pointer-events: all; cursor: help; }
+.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit,
+.temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words { pointer-events: all; cursor: help; }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus]) .temper-way-rail-hit {
   stroke: var(--gf-signal); stroke-width: 1.25;
 }
 .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-stop:is([data-rail-open], [data-rail-focus], [data-rail-lit]) .temper-way-rail-words {
   fill: var(--gf-ink); font-weight: 600;
 }
-.temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark {
-  transform-box: fill-box; transform-origin: center; transform: scale(1.4);
-  filter: drop-shadow(0 0 2px var(--gf-signal));
+.temper-way-rail-stop .temper-way-rail-mark {
+  transform-box: fill-box; transform-origin: center; transition: transform .25s;
 }
+.temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: scale(1.4); }
 
 .temper-way-rail-key {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0;
@@ -4161,7 +4162,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-road { stroke-width: 3; }
   .temper-way-rail-trail,
   .temper-way-rail-dot { display: none; }
-  .temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: none; filter: none; }
+  .temper-way-rail-stop .temper-way-rail-mark { transition: none; }
+  .temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark { transform: none; }
 }
 
 /* To begin's terminal-first entry and How work runs' optional intro. */

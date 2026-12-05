@@ -906,6 +906,17 @@ fn home_writing_stops_the_pulse_and_spin_under_reduced_motion() {
 }
 
 #[test]
+fn settings_rail_lit_mark_eases_without_a_glow() {
+    let mark = ".temper-way-rail-stop .temper-way-rail-mark";
+    let lit = ".temper-way-rail-stop[data-rail-lit] .temper-way-rail-mark";
+    assert_eq!(property_values(mark, "transition"), ["transform .25s", "none"]);
+    assert_eq!(property_values(lit, "transform"), ["scale(1.4)", "none"]);
+    for selector in [mark, lit] {
+        assert!(property_values(selector, "filter").is_empty(), "{selector} must not glow");
+    }
+}
+
+#[test]
 fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
     let phone = media_blocks("@media (max-width: 760px)");
     assert!(phone.iter().any(|body| property_values_in(body, ".temper-way-rail", "display") == ["none"]));
@@ -920,6 +931,14 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
     assert_eq!(property_values(".temper-way-rail-card", "width"), ["340px"]);
     assert_eq!(property_values(".temper-way-rail-card:popover-open", "position"), ["fixed"]);
     assert!(CSS.contains("[data-rail-focus]) .temper-way-rail-hit {"));
+    assert_eq!(
+        property_values(
+            ".temper-way-rail-figure[data-rail-local] .temper-way-rail-hit ~ .temper-way-rail-words",
+            "pointer-events"
+        ),
+        ["all"],
+        "a long label remains a hit target beyond its stop's column"
+    );
 }
 
 #[test]

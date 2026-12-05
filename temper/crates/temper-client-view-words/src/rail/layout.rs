@@ -1,5 +1,5 @@
-//! The 720 × 186 settings rail (temper/docs/design/client/web/look-settings.md, 1).
-use super::{GATHER, JOIN_BUILDS, JOIN_BUILDS_GATHERED, JOIN_GOALS, MANY, MANY_GATHERED, NEEDED, Stop};
+//! The settings rail (temper/docs/design/client/web/look-settings.md, 1).
+use super::{GATHER, JOIN_BUILDS, JOIN_BUILDS_GATHERED, JOIN_GOALS, MANY, MANY_GATHERED, NEEDED, Stop, labels};
 use crate::{
     look::{
         WAY_RAIL_AXIS, WAY_RAIL_AXIS_TOP, WAY_RAIL_BAND, WAY_RAIL_BAND_WORDS, WAY_RAIL_BAR, WAY_RAIL_CODE,
@@ -13,21 +13,20 @@ use skein_ui::{
     Style,
     scene::{Anchor, Command, FadeStop, Point, Scene},
 };
-use temper_client_protocol_wire::v1 as wire;
 
-const WIDTH: u16 = 720;
-const HEIGHT: u16 = 186;
+pub(super) const WIDTH: u16 = 720;
 const FIRST: u16 = 12;
 const LAST: u16 = 610;
-const FINAL: u16 = 714;
+pub(super) const FINAL: u16 = 714;
 const TOP: u16 = 54;
 const AUTHORITY: u16 = 102;
 const BASE: u16 = 150;
-const JUDGEMENT_WORDS: u16 = 35;
-const MECHANICS_WORDS: u16 = 174;
-const AXIS_END: u16 = 700;
+const UPPER_WORDS: u16 = 21;
+const LOWER_WORDS: u16 = 187;
+const JUDGEMENT_OVER: u16 = 22;
+const MECHANICS_OVER: u16 = 134;
 
-fn x(index: u16, count: u16, final_bar: bool) -> Option<u16> {
+pub(super) fn x(index: u16, count: u16, final_bar: bool) -> Option<u16> {
     if final_bar && index.checked_add(1)? == count {
         return Some(FINAL);
     }
@@ -36,69 +35,44 @@ fn x(index: u16, count: u16, final_bar: bool) -> Option<u16> {
     FIRST.checked_add(offset)
 }
 
-/// The judgement and mechanics labels can share the stop-word baselines
-/// only if they fit in every path. Their alternate rows clear both words
-/// and symbols; authority always sits in the margin by the dotted line.
-pub(super) fn axis_rows(path: &wire::BranchPath, all_paths: &[&wire::BranchPath], axis: [&[u8]; 3]) -> [u8; 3] {
-    let [judgement, _, mechanics] = axis;
-    let mut upper = true;
-    let mut lower = true;
-    clearance(path, judgement, mechanics, &mut upper, &mut lower);
-    for path in all_paths {
-        clearance(path, judgement, mechanics, &mut upper, &mut lower);
+pub(super) const fn anchor(index: u16, end: bool) -> Anchor {
+    if end {
+        Anchor::End
+    } else if index == 0 {
+        Anchor::Start
+    } else {
+        Anchor::Middle
     }
-    [if upper { 35 } else { 58 }, 105, if lower { 174 } else { 154 }]
-}
-
-fn clearance(path: &wire::BranchPath, judgement: &[u8], mechanics: &[u8], upper: &mut bool, lower: &mut bool) {
-    let Ok(count) = u16::try_from(path.stops.len()) else { return };
-    let final_bar = if let Some(stop) = path.stops.last() { stop.actor == wire::Actor::Bar } else { false };
-    let upper_edge = axis_left(judgement);
-    let lower_edge = axis_left(mechanics);
-    for (index, stop) in path.stops.iter().enumerate() {
-        let Ok(index) = u16::try_from(index) else { break };
-        let Some(at) = x(index, count, final_bar) else { break };
-        let width = text_width(&stop.words);
-        let right = at.saturating_add(if index == 0 { width } else { width.div_ceil(2) });
-        match stop.actor {
-            wire::Actor::Agent | wire::Actor::Person => *upper &= right < upper_edge,
-            wire::Actor::Code => *lower &= right < lower_edge,
-            wire::Actor::Bar => *lower &= at == FINAL || right < lower_edge,
-        }
-    }
-}
-
-fn axis_left(words: &[u8]) -> u16 {
-    AXIS_END.saturating_sub(text_width(words)).saturating_sub(6)
-}
-
-// 11.5 px mono: reserve eight pixels per byte, including the space an
-// occasional wide glyph or the heavier focused label can take.
-fn text_width(words: &[u8]) -> u16 {
-    u16::try_from(words.len()).unwrap_or(u16::MAX).saturating_mul(8)
 }
 
 pub(super) fn paint(
     stops: &[Stop<'_>],
     band: [u32; 2],
     band_words: &[u8],
-    rows: [u8; 3],
+    margins: [u8; 3],
     axis: [&[u8]; 3],
     scene: &mut Scene,
 ) -> Option<()> {
     let count = u16::try_from(stops.len()).ok()?;
     let final_bar = stops.last()?.mark == Mark::Bar;
+    let [height, judgement, mechanics] = margins.map(u16::from);
+    let [judgement_words, authority_words, mechanics_words] = axis;
     let [first, end] = band;
     if end > 0 {
         let left = x(u16::try_from(first).ok()?, count, final_bar)?.saturating_sub(14);
         let right = x(u16::try_from(end.checked_sub(1)?).ok()?, count, final_bar)?.checked_add(14)?.min(WIDTH);
-        if !scene.rect(Point { x: left, y: 1 }, Point { x: right.checked_sub(left)?, y: 184 }, 8, &[WAY_RAIL_BAND])
-            || !scene.text(Point { x: left.checked_add(8)?, y: 12 }, Anchor::Start, band_words, &[WAY_RAIL_BAND_WORDS])
+        if !scene.rect(
+            Point { x: left, y: 1 },
+            Point { x: right.checked_sub(left)?, y: height.checked_sub(2)? },
+            8,
+            &[WAY_RAIL_BAND],
+        ) || !scene.text(Point { x: left.checked_add(8)?, y: 12 }, Anchor::Start, band_words, &[WAY_RAIL_BAND_WORDS])
         {
             return None;
         }
     }
-    if !scene.line(Point { x: 0, y: AUTHORITY }, Point { x: WIDTH, y: AUTHORITY }, &[WAY_RAIL_AXIS]) {
+    let line_end = labels::authority_end(authority_words)?;
+    if !scene.line(Point { x: 0, y: AUTHORITY }, Point { x: line_end, y: AUTHORITY }, &[WAY_RAIL_AXIS]) {
         return None;
     }
     let mut previous = None;
@@ -114,15 +88,15 @@ pub(super) fn paint(
         let index = u16::try_from(index).ok()?;
         stop_mark(stop, index, count, final_bar, scene)?;
     }
-    for (index, (y, words)) in rows.into_iter().zip(axis).enumerate() {
-        let styles: &[Style] =
-            if index == 0 { &[WAY_RAIL_WORDS, WAY_RAIL_AXIS_TOP] } else { &[WAY_RAIL_WORDS, WAY_RAIL_OVER] };
-        if !scene.text(Point { x: AXIS_END, y: u16::from(y) }, Anchor::End, words, styles) {
-            return None;
-        }
+    let muted = &[WAY_RAIL_WORDS, WAY_RAIL_OVER];
+    if !scene.text(Point { x: FINAL, y: judgement }, Anchor::End, judgement_words, &[WAY_RAIL_WORDS, WAY_RAIL_AXIS_TOP])
+        || !scene.text(Point { x: FINAL, y: 105 }, Anchor::End, authority_words, muted)
+        || (mechanics != 0 && !scene.text(Point { x: FINAL, y: mechanics }, Anchor::End, mechanics_words, muted))
+    {
+        return None;
     }
     scene.set_width(WIDTH);
-    scene.set_height(HEIGHT);
+    scene.set_height(height);
     Some(())
 }
 
@@ -211,24 +185,21 @@ fn stop_mark(stop: &Stop<'_>, index: u16, count: u16, final_bar: bool, scene: &m
     symbol(stop, at, end, stars, scene)?;
     let row = if end {
         121
-    } else if at.y == TOP {
-        JUDGEMENT_WORDS
     } else {
-        MECHANICS_WORDS
+        match (at.y == TOP, stop.alternate) {
+            (true, false) => u16::from(labels::JUDGEMENT),
+            (true, true) => UPPER_WORDS,
+            (false, false) => u16::from(labels::MECHANICS),
+            (false, true) => LOWER_WORDS,
+        }
     };
-    let anchor = if end {
-        Anchor::End
-    } else if index == 0 {
-        Anchor::Start
-    } else {
-        Anchor::Middle
-    };
+    let anchor = anchor(index, end);
     if !scene.text(Point { x: at.x, y: row }, anchor, stop.words, &[WAY_RAIL_WORDS]) {
         return None;
     }
     if !stop.over.is_empty()
         && !scene.text(
-            Point { x: at.x, y: if at.y == TOP { 22 } else { 134 } },
+            Point { x: at.x, y: if at.y == TOP { JUDGEMENT_OVER } else { MECHANICS_OVER } },
             anchor,
             stop.over,
             &[WAY_RAIL_WORDS, WAY_RAIL_OVER],
@@ -250,7 +221,9 @@ fn hit(at: Point, index: u16, count: u16, final_bar: bool, scene: &mut Scene) ->
     if after < count {
         right = right.min(x(after, count, final_bar)?.checked_add(at.x)?.div_ceil(2));
     }
-    let (top, height) = if at.y == TOP { (17, 53) } else { (126, 54) };
+    // Leave the alternate rows to the word hits; the stop's own hit
+    // must not steal a neighbour's words extending into its column.
+    let (top, height) = if at.y == TOP { (26, 44) } else { (126, 51) };
     scene
         .rect(Point { x: left, y: top }, Point { x: right.checked_sub(left)?, y: height }, 3, &[WAY_RAIL_HIT])
         .then_some(())
