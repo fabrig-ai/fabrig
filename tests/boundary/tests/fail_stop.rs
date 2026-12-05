@@ -113,12 +113,21 @@ fn an_exception_matches_the_package_and_binary_regardless_of_the_breach() {
 #[test]
 fn an_exception_that_matches_no_breach_must_be_removed() {
     for what in ["fixture-a first", "fixture-a nosuch"] {
-        let exceptions = [Exception { what, until: "never: a fuzz target" }];
+        let exceptions = [Exception { what, until: "fixture's round" }];
         assert_eq!(
             breaches(&fixture(), &exceptions, |_| Ok("fn main() { skein_fail_stop::install(); }")),
-            [format!("fail-stop: {what} (until never: a fuzz target): remove it: the check's exceptions only shrink")]
+            [format!("fail-stop: {what} (until fixture's round): remove it: the check's exceptions only shrink")]
         );
     }
+}
+
+#[test]
+fn a_fuzz_target_exception_passes_without_a_breach() {
+    let exceptions = [Exception { what: "fixture-a nosuch", until: "never: a fuzz target" }];
+    assert_eq!(
+        breaches(&fixture(), &exceptions, |_| Ok("fn main() { skein_fail_stop::install(); }")),
+        Vec::<String>::new()
+    );
 }
 
 fn metadata_fixture() -> Value {
