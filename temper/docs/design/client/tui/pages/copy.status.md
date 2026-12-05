@@ -2,6 +2,20 @@
 
 2026-12-05. Where the tree's code lags or departs from [copy.md](copy.md).
 
+- **Not yet:** 10: the pane never opening by itself; the turn span's
+  counts read while folded, as each run ends, and kept for each run; a
+  turn's row in the conversation; the quiet line's short form while
+  that row is out of view [in flight: change 35909].
+- **Design departs:** 10, *Each run's* and *A turn's changes in the
+  conversation*: the request has every turn that changed files end
+  with its row; a chat opened again draws one for its latest ended run
+  alone, and one for each run that ends while it is open, since the
+  engine keeps the latest attempt's turn span alone
+  (`../../../domain/copies/changes.md`, 2), and keeping each turn's
+  would take a stored field, a wire variant and a forge-reading read
+  per past turn as a chat opens. Ctrl-o shows the whole change and the
+  last turn either way. Decided for Free, 2026-12-05.
+
 
 - **Departs:** 8: on an immediate quit, the terminal clears its attend
   deadline and sends no `Act::Attend { chat, leave: true }`, because

@@ -2,6 +2,11 @@
 
 2026-12-05. Where the tree's code lags or departs from [chat.md](chat.md).
 
+- **Not yet:** 1, *Reading back*: the opening from its end, drawn once
+  its lines fill the body, the lead of three screens read behind it,
+  "Loading earlier turns…", and a one-row resize checked; the TUI reads
+  its history whole before drawing [in flight: change 35911].
+
 
 - **Design departs:** 1, *The working row*, *Where it stands*: the
   user's request of 2026-12-04 has the row sit, once the conversation

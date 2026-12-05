@@ -2,6 +2,11 @@
 
 2026-12-05. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
+- **Not yet:** 1, *One delegate*, *Several* and *A narrow window*: the
+  hints "Ctrl-g or ↑ shows it" and "Ctrl-g or ↑ lists them", short
+  where the row lacks room; 2, *Opening*: Up from an empty box
+  [in flight: change 35903].
+
 - **Design departs:** 2, *Where it stands*: the request has the list
   stand "above the box as a command's list stands"; a command's list
   stands under the box, in the quiet line's place, and the request's
