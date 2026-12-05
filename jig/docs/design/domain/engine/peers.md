@@ -90,12 +90,16 @@ jig's task numbers (the draft's 6.7).
   task is waiting and whether it is an application delegate. A gathering's
   own live delegates can thus be selected and counted by state before the
   separate bound on the delegate lines it draws. A live descendant's
-  hold also says whether its escalation awaits a task in the project
+  hold also says whether its escalation awaits a live task in the project
   (by task number), awaits a decision elsewhere (without an identity),
-  or was rejected. It carries no rejection words. A changed holder or
-  decision refreshes the ancestor's parts as a changed task does. A
-  connector can distinguish an escalation its own piece of work can
-  resolve from one now needing someone outside it.
+  or was rejected. It carries no rejection words. The row and its live
+  descendants can name their nearest live goal in the project, with that
+  goal's hold and the identity of its live closer, if any. This uses the
+  live records, including ancestors above the selected row, not the cut
+  of displayed lines. An ended or absent goal cannot supply these facts.
+  A changed holder or decision refreshes the ancestor's parts as a changed
+  task does; changes to the goal or closer facts also refresh watched work
+  that depends on them for a current hold.
 - **A task's context is its facts.** The contract's `RunContext`, a task as an activation
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its
