@@ -236,7 +236,7 @@ fn wait_errors(world: &World) -> Vec<(&[u8], bool)> {
         .iter()
         .flat_map(|message| &message.parts)
         .filter_map(|part| match part {
-            Part::ToolOutput { output, is_error, .. } if output.starts_with(b"Cannot wait:") => {
+            Part::ToolOutput { output, is_error, .. } if output.starts_with(b"Cannot go idle:") => {
                 Some((output.as_ref(), *is_error))
             }
             _ => None,
