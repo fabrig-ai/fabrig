@@ -522,7 +522,16 @@ impl Component {
 
     fn advance(&mut self, owner: Token, now: Time, above: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
         let process = self.processes.get_mut(&owner).expect("retained process");
-        match process.advance(now, owner) {
+        let advance = process.advance(now, owner);
+        let ended = match &advance {
+            crate::process::Advance::Waiting | crate::process::Advance::Answer { retire: false, .. } => {
+                process.notice_job_end()
+            }
+            crate::process::Advance::Answer { retire: true, .. }
+            | crate::process::Advance::Finished
+            | crate::process::Advance::Closed => false,
+        };
+        match advance {
             crate::process::Advance::Waiting => {}
             crate::process::Advance::Answer { terminal, retire } => {
                 above.push(terminal);
@@ -539,6 +548,9 @@ impl Component {
             crate::process::Advance::Closed => {
                 drop(self.processes.remove(&owner));
             }
+        }
+        if ended {
+            above.push(ToDomain::JobEnded { owner });
         }
     }
 

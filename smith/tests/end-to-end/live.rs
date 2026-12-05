@@ -613,3 +613,62 @@ fn program_contract(records: &[&smith_events::Record], leg: &Leg<'_>, settled: &
         panic!("{}", report(&fault));
     }
 }
+
+#[test]
+fn a_claude_chat_waits_for_its_background_command_before_parking() {
+    const PROMPT: &str = "Call Bash with run_in_background true, description 'Write the background marker', and command `sleep 20; printf 'done\\n' > background-ready.txt`. As soon as that Bash call returns, call the MCP wait tool once. It should refuse because parking would stop your command. Then call Bash in the foreground with `for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do test -f background-ready.txt && exit 0; sleep 1; done; exit 1`. After it returns, call the MCP wait tool again to park. Do not finish with a result.";
+    let environment = live::Environment::load(&["claude"]);
+    let scratch = Scratch::new();
+    let report = run(
+        &environment,
+        Leg {
+            story: "a_claude_chat_waits_for_its_background_command_before_parking",
+            account: "claude",
+            invocation: 1,
+            step: Step::Exec,
+        },
+        &scratch,
+        PROMPT,
+        Expectation { before: None, files: vec![(b"background-ready.txt".to_vec(), b"done\n".to_vec())] },
+        false,
+        false,
+    );
+    let turns: Vec<_> = turns(&scratch, &report)
+        .iter()
+        .map(|(_, bytes)| smith_transcript::decode_archived(&smith_transcript::CEILINGS, bytes).expect("durable turn"))
+        .collect();
+    let mut actions = Vec::new();
+    let mut waits = Vec::new();
+    for block in turns.iter().flat_map(|turn| &turn.messages).flat_map(|message| &message.blocks) {
+        match block {
+            smith_transcript::Block::Call(call) if call.name.as_ref() == b"Bash" => {
+                let input: serde_json::Value = serde_json::from_slice(&call.input).expect("Bash arguments");
+                actions.push(if input["run_in_background"] == true { "background Bash" } else { "foreground Bash" });
+            }
+            smith_transcript::Block::Call(call) if call.name.as_ref() == b"wait" => {
+                waits.push(call.id.as_ref());
+                actions.push("wait");
+            }
+            smith_transcript::Block::Result(result) if waits.contains(&result.id.as_ref()) => {
+                let smith_transcript::Returned::Said(said) = &result.returned else {
+                    panic!("recoverable wait error\n{report}")
+                };
+                assert!(said.error);
+                assert!(
+                    skein_lib::bytes::find(
+                        &said.text,
+                        b"parking now would end the run and stop background command: Write the background marker"
+                    )
+                    .is_some()
+                );
+                actions.push("wait refused");
+            }
+            smith_transcript::Block::Call(_)
+            | smith_transcript::Block::Result(_)
+            | smith_transcript::Block::Text(_)
+            | smith_transcript::Block::Refusal(_)
+            | smith_transcript::Block::Opaque(_) => {}
+        }
+    }
+    assert_eq!(actions, ["background Bash", "wait", "wait refused", "foreground Bash", "wait"], "{report}");
+}

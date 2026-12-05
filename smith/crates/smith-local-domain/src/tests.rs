@@ -400,7 +400,14 @@ fn spawned_agent_receives_saved_start_message_and_durable_turn_ack() {
         Event::Process(process::Event::Received {
             owner,
             message: host::Up::Answer {
-                answer: host::Answer { read: Some(Token::new(1)), turns: 1, spent: 0, result: host::RunResult::Parked },
+                answer: host::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
+                    read: Some(Token::new(1)),
+                    turns: 1,
+                    spent: 0,
+                    result: host::RunResult::Parked,
+                },
             },
         }),
         &mut out,
@@ -992,6 +999,8 @@ fn each_model_fault_has_its_exit_status() {
         (completion_fault(host::CompletionFailure::Unauthorized), crate::ExitStatus::Credentials { account: 9 }),
     ] {
         let answer = host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,

@@ -51,6 +51,8 @@ pub fn turn(request: smith::Request, transcript: Box<[u8]>) -> Result<host::Turn
         | smith::Request::MessageRefused { .. }
         | smith::Request::Long { .. }
         | smith::Request::LongDone { .. }
+        | smith::Request::Background { .. }
+        | smith::Request::BackgroundEnded { .. }
         | smith::Request::Save { .. }
         | smith::Request::Deliver { .. }
         | smith::Request::Unauthorized { .. }
@@ -66,7 +68,7 @@ pub fn turn(request: smith::Request, transcript: Box<[u8]>) -> Result<host::Turn
 /// the LLM's fields.
 pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Terminal, Problem> {
     match answer {
-        run::Answer::Parked { spent, turns } => {
+        run::Answer::Parked { spent, turns, .. } => {
             Ok(Terminal { cumulative: spent.units, turns, end: tasks::End::Parked })
         }
         run::Answer::Refused(refusal) => match refusal {

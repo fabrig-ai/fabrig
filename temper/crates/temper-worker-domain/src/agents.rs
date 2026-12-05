@@ -215,6 +215,7 @@ pub(crate) fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent:
                 activity: host::AgentActivity::Long { operation: translate::operation(operation), span },
             })
         }
+        smith::parent::Request::Background { .. } | smith::parent::Request::BackgroundEnded { .. } => return,
         smith::parent::Request::LongDone { client } => {
             crate::reds::end(domain, env, client);
             host::Event::Agent(host::FromAgent::Activity { owner: client, activity: host::AgentActivity::LongDone })
@@ -293,7 +294,7 @@ fn answered(
     detail: &[u8],
     out: &mut Queue<Request>,
 ) {
-    let smith::Answer { read, turns, spent, result } = answer;
+    let smith::Answer { read, turns, spent, result, .. } = answer;
     let bound = domain.agents.get_mut(&client).expect("a started agent answers");
     bound.detail = translate::failure_detail(&result, detail, env.limits.host.detail_bytes);
     let finish = Finish::of(&result, &bound.models);

@@ -44,6 +44,8 @@ fn a_charter_in_an_unread_version_is_refused_as_invalid_with_no_turns() {
     assert_eq!(
         world.take_host_answer(),
         Some(smith_host_domain::channel::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,
@@ -198,6 +200,8 @@ fn a_run_goes_from_start_to_answer() {
     assert_eq!(
         world.take_host_answer(),
         Some(smith_host_domain::channel::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,
@@ -225,6 +229,7 @@ fn a_model_failure_keeps_transport_evidence_and_cooldown() {
         skein_lib::Time::ZERO,
         answer,
         None,
+        Box::default(),
         &CEILINGS,
         &smith_charter::CEILINGS,
     )
@@ -259,6 +264,8 @@ fn a_model_failure_reaches_the_host_domain_in_its_typed_vocabulary() {
         assert_eq!(
             world.take_host_answer(),
             Some(host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns: 0,
                 spent: 0,
@@ -485,7 +492,7 @@ fn a_run_parked_resumed_and_parked_again_keeps_its_identity_and_numbers_turns_pe
     let mut spent = smith_domain::run::Spend::ZERO;
     spent.units = 4;
     one.agent_answers_with_fence(
-        smith_domain::run::Answer::Parked { spent, turns: 2 },
+        smith_domain::run::Answer::Parked { budget: None, spent, turns: 2 },
         Some(skein_lib::Token::new(99)),
     );
     one.settle();
@@ -736,6 +743,8 @@ fn cancellation_records_and_end_each_wait_for_their_read() {
     assert_eq!(
         world.take_host_answer(),
         Some(smith_host_domain::channel::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 1,
             spent: 0,
@@ -1204,6 +1213,7 @@ fn account_fault_record(fault: smith_domain::run::Fault) -> smith_channel::Answe
         skein_lib::Time::from_nanos(20_000_000),
         answer,
         None,
+        Box::default(),
         &CEILINGS,
         &smith_charter::CEILINGS,
     )
@@ -1376,7 +1386,7 @@ fn resumed_activation(
     two.settle();
     let mut spent = smith_domain::run::Spend::ZERO;
     spent.units = 5;
-    two.agent_answers(smith_domain::run::Answer::Parked { spent, turns: 1 });
+    two.agent_answers(smith_domain::run::Answer::Parked { budget: None, spent, turns: 1 });
     two.settle();
     assert!(two.observations().contains(&Observation::HostParked { turns: 1, spent: 5 }));
 }
@@ -1443,6 +1453,8 @@ fn a_program_failure_report_reaches_the_host_with_and_without_status() {
         assert_eq!(
             world.take_host_answer(),
             Some(host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns: 0,
                 spent: 0,
@@ -1529,4 +1541,40 @@ fn prepared_guide_metadata_reaches_the_host() {
     assert!(world.agent_sends_fact(&fact, skein_lib::Time::ZERO));
     world.settle();
     assert!(world.observations().contains(&Observation::HostPrepared { guides }));
+}
+
+#[test]
+fn background_notices_and_parked_details_reach_the_host() {
+    use smith_domain::run::{Answer, Exhausted, ParkedBudget, Spend};
+    let mut world = World::admitted();
+    let description: Box<[u8]> = Box::from(*b"Run tests");
+    world.agent_background(1, Some(description.clone()));
+    world.settle();
+    world.agent_background(2, None);
+    world.settle();
+    world.agent_background_ended(1);
+    world.settle();
+    let observed: Vec<_> = world
+        .observations()
+        .iter()
+        .filter(|notice| matches!(notice, Observation::HostBackground { .. } | Observation::HostBackgroundEnded { .. }))
+        .collect();
+    assert_eq!(
+        observed,
+        [
+            &Observation::HostBackground { number: 1, description: Some(description) },
+            &Observation::HostBackground { number: 2, description: None },
+            &Observation::HostBackgroundEnded { number: 1 },
+        ]
+    );
+    let budget = ParkedBudget { exhausted: Exhausted::Turns, used: Some(3), bound: Some(3) };
+    world.agent_answers_with_work(
+        Answer::Parked { budget: Some(budget), spent: Spend::ZERO, turns: 0 },
+        None,
+        Box::new([Box::default()]),
+    );
+    world.settle();
+    let answer = world.take_host_answer().expect("host decoded answer");
+    assert_eq!(answer.parked_budget, Some(budget));
+    assert_eq!(answer.cut_short.as_ref(), &[Box::default()]);
 }

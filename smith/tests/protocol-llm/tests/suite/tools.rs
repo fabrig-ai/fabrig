@@ -391,7 +391,7 @@ fn each_description_states_its_facts() {
     let schemas = codec::schemas(&prompt(), &limits().stated);
     assert_path_facts(&schemas);
     let wait = schemas.iter().find(|schema| schema.kind == ToolKind::Wait).expect("wait tool");
-    assert_eq!(wait.description.as_ref(), b"Wait for a message, not a shell job.");
+    assert_eq!(wait.description.as_ref(), b"Wait for a message. Unless one comes within the run's waiting time, this ends the run and stops every command it left running: never use it to wait on a command.");
     for (name, facts) in [
         (
             b"list".as_slice(),

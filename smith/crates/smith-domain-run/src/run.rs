@@ -103,7 +103,7 @@ use skein_lib::{Deadlines, Duration, Env, Id, Queue, ReplyTo, Slab, Time, Token}
 use crate::Workspace;
 use crate::agent;
 use crate::boundary::{
-    Answer, Ask, AskRefusal, End, Fault, HeldJobs, Hooks, Invalid, Policy, Ran, Read, Refusal, Request, Returned,
+    Answer, Ask, AskRefusal, End, Fault, HeldWork, Hooks, Invalid, Policy, Ran, Read, Refusal, Request, Returned,
     RunFailure, Stop, Window,
 };
 use crate::budget::{Exhausted, Spend};
@@ -658,7 +658,7 @@ pub(crate) fn park(domain: &mut Domain, id: Id<Run>, out: &mut Queue<Request>) {
             &mut domain.conversations,
             reply_to,
             main,
-            Answer::Parked { spent: run.spent, turns: run.turns },
+            Answer::Parked { budget: None, spent: run.spent, turns: run.turns },
             out,
         ),
         State::Listening { reply_to, main, until: _ } => {
@@ -966,7 +966,7 @@ pub(crate) fn delegated(
     name: CallName,
     ask: Ask,
     deadline: Time,
-    jobs: Option<HeldJobs>,
+    held: Option<HeldWork>,
     out: &mut Queue<Request>,
 ) {
     let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready: _ } =
@@ -1005,13 +1005,13 @@ pub(crate) fn delegated(
             State::Winding { reply_to, ending }
         }
         State::Working { reply_to, main } => {
-            let serving = Serving { reply_to, main, conversation: id, made, jobs };
+            let serving = Serving { reply_to, main, conversation: id, made, held };
             serve(domain, env, run_id, serving, ask, out)
         }
 
         State::Waiting { reply_to, main, call, until } => {
             assert!(id != main, "a withheld wait blocks main's next call");
-            let serving = Serving { reply_to, main, conversation: id, made, jobs };
+            let serving = Serving { reply_to, main, conversation: id, made, held };
             match serve(domain, env, run_id, serving, ask, out) {
                 State::Working { reply_to, main } => State::Waiting { reply_to, main, call, until },
                 State::Preparing { .. }
@@ -1044,7 +1044,7 @@ struct Serving {
     main: Id<Conversation>,
     conversation: Id<Conversation>,
     made: Asking,
-    jobs: Option<HeldJobs>,
+    held: Option<HeldWork>,
 }
 
 fn serve(
@@ -1058,10 +1058,10 @@ fn serve(
     let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts: _, ready: _ } =
         domain;
     let run = runs.get_mut(run_id).expect("the served call retains its run");
-    let Serving { reply_to, main, conversation, made, jobs } = serving;
+    let Serving { reply_to, main, conversation, made, held } = serving;
     match ask {
         Ask::Wait => {
-            return wait(run, conversations, Serving { reply_to, main, conversation, made, jobs }, env.now, out);
+            return wait(run, conversations, Serving { reply_to, main, conversation, made, held }, env.now, out);
         }
         Ask::Host { tool, effect, input } => {
             host_call(run, run_id, conversations, calls, alarms, conversation, made, tool, effect, input, env, out);
@@ -1116,7 +1116,7 @@ fn wait(
     now: Time,
     out: &mut Queue<Request>,
 ) -> State {
-    let Serving { reply_to, main, conversation, made, jobs } = serving;
+    let Serving { reply_to, main, conversation, made, held } = serving;
     let exhausted = run.charter.budget.exhausted(run.spent);
     let result = if main != conversation || !run.charter.grants.wait {
         Returned::Refused { refusal: AskRefusal::NotGranted }
@@ -1128,9 +1128,9 @@ fn wait(
     } else if !run.draining
         && run.wind_down.is_none()
         && !run.inbox.has_queued()
-        && let Some(jobs) = jobs
+        && let Some(held) = held
     {
-        Returned::Refused { refusal: AskRefusal::JobsHeld { instruction: prompt::collect_jobs(jobs) } }
+        Returned::Refused { refusal: AskRefusal::JobsHeld { instruction: prompt::settle_work(&held) } }
     } else if run.wind_down.is_some() || (run.charter.waiting == Duration::ZERO && !run.inbox.has_queued()) {
         out.push(Request::Waiting { host_run: run.host_name, read: run.inbox.fence() });
         out.push(Request::Return { spent: 0, call: made.call, result: Returned::Withheld });
@@ -1430,9 +1430,14 @@ pub(crate) fn deadline(domain: &mut Domain, id: Id<Run>, out: &mut Queue<Request
     };
     let state = mem::replace(&mut run.state, State::Closed);
     run.state = match state {
-        State::Awaiting { reply_to, main, until: _ } => {
-            unopened(run, conversations, reply_to, main, Answer::Parked { spent: run.spent, turns: run.turns }, out)
-        }
+        State::Awaiting { reply_to, main, until: _ } => unopened(
+            run,
+            conversations,
+            reply_to,
+            main,
+            Answer::Parked { budget: None, spent: run.spent, turns: run.turns },
+            out,
+        ),
         State::Listening { reply_to, main, until: _ } => {
             assert!(!run.inbox.has_queued(), "an admitted wake cancels idle expiry");
             wind_down(conversations, reply_to, main, Ending::Parked, out)
@@ -1744,7 +1749,7 @@ fn ready(
             conversations,
             reply_to,
             main,
-            Answer::Parked { spent: run.spent, turns: run.turns },
+            Answer::Parked { budget: None, spent: run.spent, turns: run.turns },
             out,
         );
     }
@@ -2082,6 +2087,11 @@ fn budget_answer(answer: Answer, run: &Run, now: Time) -> Answer {
 }
 
 fn budget_failure(exhausted: Exhausted, run: &Run, now: Time) -> RunFailure {
+    let crate::ParkedBudget { exhausted, used, bound } = budget_measure(exhausted, run, now);
+    RunFailure::Budget { exhausted, used, bound }
+}
+
+fn budget_measure(exhausted: Exhausted, run: &Run, now: Time) -> crate::ParkedBudget {
     let fields = match exhausted {
         Exhausted::Turns => Some((u64::from(run.spent.turns), u64::from(run.charter.budget.turns))),
         Exhausted::Spend => Some((run.spent.units, run.charter.budget.spend)),
@@ -2094,7 +2104,7 @@ fn budget_failure(exhausted: Exhausted, run: &Run, now: Time) -> RunFailure {
         Some((used, bound)) => (Some(used), Some(bound)),
         None => (None, None),
     };
-    RunFailure::Budget { exhausted, used, bound }
+    crate::ParkedBudget { exhausted, used, bound }
 }
 
 fn failed_ending(failure: RunFailure) -> Ending {
@@ -2146,12 +2156,17 @@ fn ending(end: End, spent: Spend, turns: u32) -> Answer {
     }
 }
 
+fn parked_budget(run: &Run, now: Time) -> Option<crate::ParkedBudget> {
+    let exhausted = run.wind_down.as_ref()?.cause().exhausted()?;
+    Some(budget_measure(exhausted, run, now))
+}
+
 /// The answer of a run that wound down to `ending`, having spent `spent`.
 fn finished(ending: Ending, run: &Run, now: Time) -> Answer {
     let spent = run.spent;
     let turns = run.turns;
     match ending {
-        Ending::Parked => Answer::Parked { spent, turns },
+        Ending::Parked => Answer::Parked { budget: parked_budget(run, now), spent, turns },
         Ending::Accepted(outcome) => Answer::Accepted { outcome, spent, turns },
         Ending::Over(exhausted) => Answer::Failed { failure: budget_failure(exhausted, run, now), spent, turns },
         Ending::Failed(failure) => Answer::Failed { failure, spent, turns },

@@ -143,6 +143,7 @@ fn finish_cancelled_agent(stand: &mut fixtures::WorkerStand, link: &mut LinkPeer
                 turns: FINAL_TURNS,
             },
             None,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,

@@ -53,7 +53,7 @@ fn derived_child_answer_allowance_preserves_a_survey() {
         drop(harness.step(Event::Used { conversation: child, spend: spend(50) }));
         assert_eq!(
             harness
-                .step(Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(&survey) })
+                .step(Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(&survey) })
                 .as_ref(),
             &[Request::Close { peer: Token::new(101) }]
         );
@@ -81,7 +81,7 @@ fn a_child_closed_after_its_last_charge_tells_the_budget_of_its_return() {
     let (_, main) = harness.running_on(1, 100, agents());
     let (child, _) = harness.child(main, 7, families(true, false, false), 101);
     drop(harness.step(Event::Used { conversation: child, spend: spend(50) }));
-    drop(harness.step(Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"Found.") }));
+    drop(harness.step(Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"Found.") }));
     harness.after(Duration::from_nanos(2_000_000_500));
     let requests = harness.step(ended(child, End::Closed, spend(50)));
     let [Request::Return { result: Returned::Answered { left, .. }, .. }] = &*requests else {
@@ -104,7 +104,7 @@ fn a_childs_return_delivers_one_budget_even_with_its_stage_change() {
     charter.reserve.turns = 2;
     let (_, main) = harness.running_on(1, 100, charter);
     let (child, _) = harness.child(main, 7, families(true, false, false), 101);
-    drop(harness.step(Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"Found.") }));
+    drop(harness.step(Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"Found.") }));
     drop(facts(&mut harness));
     drop(harness.step(Event::Ended {
         conversation: child,
@@ -139,7 +139,7 @@ fn a_sub_agent_answers_with_its_last_message_once_it_has_ended() {
         assert_eq!(opening.budget, left, "its share is what the run has left");
         assert!(opening.system.starts_with(b"Find the parser."), "its brief is its asker's");
         drop(harness.step(Event::Used { conversation: child, spend: spend(50) }));
-        let yielded = Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(yielded) };
+        let yielded = Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(yielded) };
         assert_eq!(
             &*harness.step(yielded),
             &[Request::Close { peer: Token::new(101) }],
@@ -210,7 +210,7 @@ fn inspect_only_children_keep_the_lease_free_while_their_calls_overlap() {
     assert_eq!(harness.domain.runs.get(run).unwrap().lease, crate::lease::Lease::Free);
     for child in [second, first] {
         drop(harness.step(Event::Yielded {
-            jobs: None,
+            held: None,
             conversation: child,
             stop: Stop::EndTurn,
             text: bytes(b"found"),
@@ -610,7 +610,7 @@ fn a_withdrawn_sub_agent_is_closed_and_its_call_returns_once_it_has_ended() {
         &[Request::Close { peer: Token::new(101) }]
     );
     // Its answer crossed the close: the call is cancelled all the same.
-    let yielded = Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"late") };
+    let yielded = Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"late") };
     assert!(harness.step(yielded).is_empty(), "closing already");
     let requests = harness.step(ended(child, End::Closed, Spend::ZERO));
     assert_eq!(&*requests, &[returned(7, Returned::Cancelled)]);
@@ -642,7 +642,7 @@ fn a_sub_agent_past_its_deadline_is_closed_and_returns_timed_out_once_it_has_end
     harness.after(minute);
     assert_eq!(&*harness.fire(), &[Request::Close { peer: Token::new(101) }]);
     // Its answer crossed the close.
-    let yielded = Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"late") };
+    let yielded = Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: bytes(b"late") };
     assert!(harness.step(yielded).is_empty(), "closing already");
     let requests = harness.step(ended(child, End::Closed, Spend::ZERO));
     assert_eq!(&*requests, &[returned(7, Returned::TimedOut)]);
@@ -779,7 +779,7 @@ fn a_capped_child_answer_keeps_its_budget_stop_until_the_seen_end_and_returns_on
     drop(harness.step(Event::Used { conversation: child, spend: spend(50) }));
     assert_eq!(
         harness
-            .step(Event::Yielded { jobs: None, conversation: child, stop: Stop::Budget, text: bytes(b"What I found.") })
+            .step(Event::Yielded { held: None, conversation: child, stop: Stop::Budget, text: bytes(b"What I found.") })
             .as_ref(),
         &[Request::Close { peer: Token::new(101) }]
     );

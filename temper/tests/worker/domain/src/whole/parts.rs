@@ -51,6 +51,8 @@ fn kept(part: &Part, attempt: Token) -> KeptPart {
 fn cancel(world: &mut World) -> Result<(), String> {
     world.say(agent::Up::Answer {
         answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 0,
             spent: 0,
@@ -114,7 +116,14 @@ pub fn relayed() -> Result<(), String> {
     keep_part(&mut world, 1)?;
     world.say(agent::Up::Turn { turn: protocol::turn(1, 0, 8) })?;
     world.say(agent::Up::Answer {
-        answer: agent::Answer { read: None, turns: 1, spent: 0, result: protocol::report(b"done") },
+        answer: agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 1,
+            spent: 0,
+            result: protocol::report(b"done"),
+        },
     })?;
     world.gone()?;
     assert!(matches!(world.answer.as_ref().expect("answered").0.ending, host::Ending::Ended { .. }));

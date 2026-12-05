@@ -799,6 +799,12 @@ fn receive(agent: &mut Agent, owner: Token, message: Up, env: &Env<Limits>, out:
             agent.long.begin(env.now.saturating_add(span));
             out.push(Output::Parent(parent::Request::Long { client: agent.client, operation, span }));
         }
+        Up::Background { number, description } => {
+            out.push(Output::Parent(parent::Request::Background { client: agent.client, number, description }));
+        }
+        Up::BackgroundEnded { number } => {
+            out.push(Output::Parent(parent::Request::BackgroundEnded { client: agent.client, number }));
+        }
         Up::LongDone => {
             agent.long.end();
             out.push(Output::Parent(parent::Request::LongDone { client: agent.client }));
@@ -834,6 +840,8 @@ fn discarded_work(agent: &Agent, message: &Up) -> bool {
             | Up::Fact { .. }
             | Up::Long { .. }
             | Up::LongDone
+            | Up::Background { .. }
+            | Up::BackgroundEnded { .. }
             | Up::Signalled { .. }
             | Up::Waiting { .. }
             | Up::Unauthorized { .. }
@@ -1206,6 +1214,8 @@ fn observations(domain: &mut Domain, out: &Queue<Output>, before: u32) {
                     | parent::Request::Waiting { .. }
                     | parent::Request::Long { .. }
                     | parent::Request::LongDone { .. }
+                    | parent::Request::Background { .. }
+                    | parent::Request::BackgroundEnded { .. }
                     | parent::Request::Unauthorized { .. }
                     | parent::Request::Refused { .. }
                     | parent::Request::Usage { .. }

@@ -7,11 +7,20 @@ use smith_host_domain as host;
 #[test]
 fn a_spawned_last_word_keeps_its_local_display_class() {
     assert_eq!(
-        said(&host::Answer { read: None, turns: 3, spent: 29, result: host::RunResult::Parked }),
+        said(&host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 3,
+            spent: 29,
+            result: host::RunResult::Parked
+        }),
         crate::Said::Parked
     );
     assert_eq!(
         said(&host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
             read: None,
             turns: 1,
             spent: 7,

@@ -765,7 +765,7 @@ fn assert_bounded_chat_reply(world: &World, completions: u32, fence: Token, note
     assert_eq!(world.turn_metadata().last().expect("last reply metadata").1, Some(fence));
     assert!(matches!(world.waiting(), [(_, read)] if *read == Some(fence)));
     assert!(
-        matches!(world.answer(), run::Answer::Parked { turns, spent }
+        matches!(world.answer(), run::Answer::Parked { turns, spent, .. }
         if *turns == completions && spent.turns == completions),
         "{:?}",
         world.answer()

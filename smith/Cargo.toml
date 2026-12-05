@@ -55,6 +55,7 @@ smith-hosts-world = { path = "tests/hosts" }
 toml.workspace = true
 smith-events.workspace = true
 smith-events-fixtures.workspace = true
+smith-transcript.workspace = true
 smith-bench = { path = "benchmarks" }
 skein-world.workspace = true
 skein-lib.workspace = true

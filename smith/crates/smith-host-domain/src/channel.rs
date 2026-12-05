@@ -338,6 +338,10 @@ pub struct Answer {
     pub spent: u64,
 
     pub result: RunResult,
+    /// Background commands cut short, in start order, at most 16.
+    pub cut_short: Box<[Box<[u8]>]>,
+    /// Budget limit that began the wind-down in which this activation parked.
+    pub parked_budget: Option<smith_domain::run::ParkedBudget>,
 }
 
 /// Decoded agent records; one record terminates each Read.
@@ -387,6 +391,10 @@ pub enum Up {
         /// None before first message; known sent message thereafter.
         read: Option<Token>,
     },
+    /// Main started a command that keeps running alongside its turns.
+    Background { number: u32, description: Option<Box<[u8]>> },
+    /// A background command ended before the run answered.
+    BackgroundEnded { number: u32 },
     /// Protocol rejected a named grant.
     Unauthorized {
         /// Known credential account.

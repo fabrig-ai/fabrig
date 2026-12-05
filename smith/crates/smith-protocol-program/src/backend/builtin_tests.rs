@@ -52,7 +52,7 @@ fn a_built_in_result_follows_its_completion() {
     assert!(up.is_empty(), "result waits behind queued completion");
     backend.resume(&env(0), Complete::from_request(request(&backend)), &mut up, &mut below);
     completed(up.pop(), COMPLETION);
-    let Some(ToDomain::BuiltinResult { owner, id, text, error }) = up.pop() else { panic!("builtin result") };
+    let Some(ToDomain::BuiltinResult { owner, id, text, error, .. }) = up.pop() else { panic!("builtin result") };
     assert_eq!(owner, COMPLETION);
     assert_eq!(id.as_ref(), b"r");
     assert_eq!(text.as_ref(), b"one\ntwo");
@@ -1035,7 +1035,7 @@ fn queued_native_snapshots_keep_result_order_and_message_owners() {
         &mut below,
     );
     native_version(up.pop(), Token::new(81), b"second version");
-    let Some(ToDomain::BuiltinResult { owner, id, text, error }) = up.pop() else { panic!("second result") };
+    let Some(ToDomain::BuiltinResult { owner, id, text, error, .. }) = up.pop() else { panic!("second result") };
     assert_eq!(owner, Token::new(81));
     assert_eq!(id.as_ref(), b"second");
     assert_eq!(text.as_ref(), b"second text");
@@ -1182,7 +1182,9 @@ fn read_results(
     let record = serde_json::json!({"type":"user","message":{"content":content}});
     backend.line(&env(0), &serde_json::to_vec(&record).expect("results"), up, below);
     for (index, word) in words.iter().enumerate() {
-        let Some(ToDomain::BuiltinResult { owner, id, text, error: got }) = up.pop() else { panic!("recorded result") };
+        let Some(ToDomain::BuiltinResult { owner, id, text, error: got, .. }) = up.pop() else {
+            panic!("recorded result")
+        };
         assert_eq!(owner, COMPLETION);
         assert_eq!(id.as_ref(), index.to_string().as_bytes());
         assert_eq!(text.as_ref(), word.as_bytes());
@@ -1234,4 +1236,66 @@ fn several_native_reads_in_one_turn_allow_read_only_reviewer_mounts() {
         allow_native(&mut backend, &input, &mut below);
     }
     read_results(&mut backend, &["ci", "contributing", "change two", "change three"], false, &mut up, &mut below);
+}
+
+#[test]
+fn only_allowed_successful_background_bash_results_carry_task_metadata() {
+    use serde_json::json;
+    use skein_lib::Duration;
+    for (background, granted, error, id, timeout) in [
+        (true, true, false, Some("b1"), Some(123_u64)),
+        (true, true, false, None, None),
+        (false, true, false, Some("foreground"), None),
+        (true, true, true, Some("error"), None),
+        (true, false, false, Some("denied"), None),
+    ] {
+        let mut backend = active();
+        let mut up = Queue::with_capacity(32);
+        let mut below = Queue::with_capacity(64);
+        let mut input = json!({"command":"make test\nsecond line", "run_in_background":background});
+        if let Some(timeout) = timeout {
+            input["timeout"] = json!(timeout);
+            input["description"] = json!(alloc::format!("{}é", "x".repeat(255)));
+        }
+        let assistant = json!({"type":"assistant","message":{"id":"a","content":[{"type":"tool_use","id":"cmd","name":"Bash","input":input}]}});
+        backend.line(&env(1), &serde_json::to_vec(&assistant).expect("assistant"), &mut up, &mut below);
+        completed(up.pop(), COMPLETION);
+        let mut next = request(&backend);
+        let FromDomain::Complete { prompt, .. } = &mut next else { panic!("Complete") };
+        prompt.tools.shell = granted;
+        backend.resume(&env(2), Complete::from_request(next), &mut up, &mut below);
+        fixtures::connect_server(&mut backend);
+        native_prompt(&mut backend, "cmd", "Bash", input, &mut below);
+        let mut result = json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"cmd","content":"reported","is_error":error}]}});
+        if let Some(id) = id {
+            result["tool_use_result"] = json!({"backgroundTaskId":id});
+        }
+        let at = env(3);
+        backend.line(&at, &serde_json::to_vec(&result).expect("result"), &mut up, &mut below);
+        let Some(ToDomain::BuiltinResult { background: got, error: got_error, .. }) = up.pop() else {
+            panic!("built-in result")
+        };
+        assert_eq!(got_error, error);
+        if background && granted && !error {
+            let got = got.expect("successful background result");
+            assert_eq!(got.task_id.as_deref(), id.map(str::as_bytes));
+            if let Some(timeout) = timeout {
+                assert_eq!(got.description.as_deref(), Some([b'x'; 255].as_slice()));
+                assert_eq!(got.until, at.now.saturating_add(Duration::from_millis(timeout)));
+            } else {
+                assert!(got.description.is_none());
+                assert_eq!(got.fallback.as_ref(), b"make test");
+                assert_eq!(got.until, at.now.saturating_add(Duration::from_secs(30 * 60)));
+            }
+        } else {
+            assert!(got.is_none());
+        }
+        backend.line(
+            &env(4),
+            br#"{"type":"system","subtype":"task_notification","task_id":false}"#,
+            &mut up,
+            &mut below,
+        );
+        assert!(up.is_empty(), "a malformed notice is not a failure or a task terminal");
+    }
 }

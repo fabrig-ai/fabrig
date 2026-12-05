@@ -72,6 +72,8 @@ fn hold_several_hand_outs() -> runtime::Driver {
             index,
             agent::Up::Answer {
                 answer: agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
                     read: None,
                     turns: runtime::TURNS,
                     spent: u64::from(runtime::TURNS),

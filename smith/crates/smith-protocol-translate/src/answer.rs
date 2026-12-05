@@ -1,5 +1,6 @@
 //! Domain answer and refusal translation (smith/docs/design/protocol/channel.md, section 5).
 use crate::{Error, encode_result, generated::channel as mapped};
+use alloc::boxed::Box;
 use channel::Record;
 use skein_lib::Token;
 use smith_channel as channel;
@@ -11,10 +12,11 @@ pub fn answer_record(
     now: skein_lib::Time,
     answer: run::Answer,
     read: Option<Token>,
+    cut_short: Box<[Box<[u8]>]>,
     bodies: &channel::Limits,
     charter: &wire::v5::Limits,
 ) -> Result<channel::Answer, Error> {
-    let (turns, spent, result) = match answer {
+    let (turns, spent, result, parked_budget) = match answer {
         run::Answer::Refused(refusal) => {
             let reason = mapped::start_refusal_to_record(&refusal);
             match &reason {
@@ -22,25 +24,38 @@ pub fn answer_record(
                 channel::StartRefusal::Invalid(invalid) => check_invalid_start(&invalid.value, bodies)?,
             }
             let refused = channel::Refused { reason };
-            (0, 0, channel::RunResult::Refused(refused))
+            (0, 0, channel::RunResult::Refused(refused), None)
         }
-        run::Answer::Parked { spent, turns } => (turns, spent.units, channel::RunResult::Parked),
+        run::Answer::Parked { budget, spent, turns } => {
+            let budget = match budget {
+                Some(budget) => Some(budget_record(budget.exhausted, budget.used, budget.bound)),
+                None => None,
+            };
+            (turns, spent.units, channel::RunResult::Parked, budget)
+        }
         run::Answer::Accepted { outcome, spent, turns } => {
             let result = encode_result(&outcome, charter)?;
             let accepted = channel::Accepted { result };
-            (turns, spent.units, channel::RunResult::Accepted(accepted))
+            (turns, spent.units, channel::RunResult::Accepted(accepted), None)
         }
         run::Answer::Failed { failure, spent, turns } => {
             let reason = failure_record(failure, now);
             let failed = channel::Failed { reason };
-            (turns, spent.units, channel::RunResult::Failed(failed))
+            (turns, spent.units, channel::RunResult::Failed(failed), None)
         }
     };
     let last_read = match read {
         Some(name) => Some(name.raw()),
         None => None,
     };
-    let record = channel::Answer { turns, spent, last_read, result };
+    let record = channel::Answer {
+        turns,
+        spent,
+        last_read,
+        result,
+        cut_short: skein_lib::List::from_boxed(cut_short),
+        parked_budget,
+    };
     match record.measure(bodies) {
         Ok(_) => Ok(record),
         Err(problem) => Err(Error::ChannelBody(problem)),
@@ -72,8 +87,7 @@ fn failure_record(failure: run::RunFailure, now: skein_lib::Time) -> channel::Ru
             channel::RunFailure::Model(channel::ModelFaultValue { value })
         }
         run::RunFailure::Budget { exhausted, used, bound } => {
-            let value = mapped::budget_failure_to_record(&exhausted);
-            channel::RunFailure::Budget(channel::BudgetFailureValue { value, used, bound })
+            channel::RunFailure::Budget(budget_record(exhausted, used, bound))
         }
         run::RunFailure::Policy(run::Policy::Unfinished { nudges, rejected }) => {
             channel::RunFailure::Policy(channel::PolicyFailure { nudges, rejected })
@@ -81,6 +95,11 @@ fn failure_record(failure: run::RunFailure, now: skein_lib::Time) -> channel::Ru
         run::RunFailure::Cancelled => channel::RunFailure::Cancelled,
         run::RunFailure::Stale => channel::RunFailure::Stale,
     }
+}
+
+fn budget_record(exhausted: run::Exhausted, used: Option<u64>, bound: Option<u64>) -> channel::BudgetFailureValue {
+    let value = mapped::budget_failure_to_record(&exhausted);
+    channel::BudgetFailureValue { value, used, bound }
 }
 
 fn model_fault(fault: run::Fault, now: skein_lib::Time) -> channel::ModelFault {
@@ -174,6 +193,7 @@ mod tests {
                 turns: 0,
             },
             None,
+            Box::default(),
             &channel::CEILINGS,
             &wire::CEILINGS,
         )

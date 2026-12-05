@@ -151,6 +151,8 @@ impl Driver {
                 | Request::Turn { .. }
                 | Request::Waiting { .. }
                 | Request::Long { .. }
+                | Request::Background { .. }
+                | Request::BackgroundEnded { .. }
                 | Request::LongDone { .. }
                 | Request::Unauthorized { .. }
                 | Request::Refused { .. }

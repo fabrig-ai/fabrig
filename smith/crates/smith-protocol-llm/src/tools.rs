@@ -99,7 +99,7 @@ fn waiting() -> ToolSchema {
     descriptor(
         ToolKind::Wait,
         b"wait",
-        b"Wait for a message, not a shell job.",
+        b"Wait for a message. Unless one comes within the run's waiting time, this ends the run and stops every command it left running: never use it to wait on a command.",
         br#"{"type":"object","properties":{}}"#,
     )
 }

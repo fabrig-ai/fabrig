@@ -389,13 +389,13 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
         };
         assert!(step(Event::Started { conversation, peer: host_run }).is_empty(), "starting is quiet");
         assert!(step(Event::Used { conversation, spend }).is_empty(), "within the budget");
-        let yielded = Event::Yielded { jobs: None, conversation, stop: Stop::EndTurn, text: bytes(100) };
+        let yielded = Event::Yielded { held: None, conversation, stop: Stop::EndTurn, text: bytes(100) };
         assert_eq!(step(yielded), [Asked::Other], "nudged");
         let families = Families { tools: Tools { inspect: true, modify: false, shell: false }, agents: false };
         let ask =
             Ask::SubAgent { brief: bytes(10), families, llm: Some(bytes(1)), share: smith_domain_run::Share::UNASKED };
         let delegated = Event::Delegated {
-            jobs: None,
+            held: None,
             name: smith_domain_run::CallName { activation: 1, completion: 1, position: 0 },
             conversation,
             call: host_run,
@@ -408,7 +408,7 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
         assert!(step(Event::Started { conversation: child, peer: host_run }).is_empty(), "starting is quiet");
         assert!(step(Event::Used { conversation: child, spend }).is_empty(), "within the budget");
         let answer = bytes(u64::from(limits.answer_bytes) + 10);
-        let yielded = Event::Yielded { jobs: None, conversation: child, stop: Stop::EndTurn, text: answer };
+        let yielded = Event::Yielded { held: None, conversation: child, stop: Stop::EndTurn, text: answer };
         assert_eq!(step(yielded), [Asked::Other], "the sub-agent is closed");
         let ended = Event::Ended { conversation: child, end: End::Closed, spend, detail: Box::default() };
         assert_eq!(step(ended), [Asked::Other], "its call returns its answer");
@@ -416,7 +416,7 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
         let ask = Ask::Finish { outcome: Declared::Change(change) };
         let call = Token::new(u64::from(run) + 1_000_000);
         let finish = Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call,
             ask,
@@ -683,7 +683,7 @@ fn full_receipt_delivery_settles_before_a_cancelled_answer() {
     let conversation = owner;
     take(Event::Started { conversation, peer: host_run });
     let (owner, _) = take(Event::Delegated {
-        jobs: None,
+        held: None,
         conversation,
         call: host_run,
         name: smith_domain_run::CallName { activation: 1, completion: 1, position: 0 },
@@ -895,7 +895,7 @@ fn complete_declaration_and_maximum_opaque_input_answer_retries_reach_the_measur
     let (_, relay) = take(
         &env,
         Some(Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call: Token::new(101),
             name: smith_domain_run::CallName { activation: 1, completion: 1, position: 0 },

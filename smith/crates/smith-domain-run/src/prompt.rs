@@ -18,7 +18,7 @@ use crate::budget::{Budget, Granted};
 use crate::charter::{Brief, Mode, Reserve};
 use skein_lib::{Duration, Writer};
 
-use crate::boundary::{HeldJobs, Hook, Hooks, Stop};
+use crate::boundary::{HeldWork, Hook, Hooks, Stop};
 use crate::charter::{Charter, Families, HostTool, Llm, Tools};
 use crate::conventions;
 use crate::outcome::{FieldRule, OutcomeSpec, TextSpec, VerdictRule};
@@ -144,22 +144,34 @@ pub(crate) fn waited() -> Box<[u8]> {
     skein_lib::bytes::copy_of(b"Messages arrived. Read them before continuing.")
 }
 
-/// Recovery from an ordinary idle transition blocked by the session's jobs.
-pub(crate) fn collect_jobs(jobs: HeldJobs) -> Box<[u8]> {
+/// Recovery from an ordinary idle transition blocked by the session's work.
+pub(crate) fn settle_work(held: &HeldWork) -> Box<[u8]> {
     let mut measured = Text::measuring();
-    render_collect_jobs(&mut measured, jobs);
+    render_held_work(&mut measured, held);
     let mut written = measured.writing();
-    render_collect_jobs(&mut written, jobs);
+    render_held_work(&mut written, held);
     written.finish()
 }
 
-fn render_collect_jobs(text: &mut Text, jobs: HeldJobs) {
-    text.put(b"Cannot wait: collect job ");
-    text.put_decimal(jobs.first);
-    text.put(b" with `job` first. Use `stop: true` to stop it.");
-    if jobs.count > 1 {
-        text.put(b" Jobs left to collect: ");
-        text.put_decimal(jobs.count);
+fn render_held_work(text: &mut Text, held: &HeldWork) {
+    text.put(b"Cannot go idle: parking now would end the run and stop ");
+    let count = match held {
+        HeldWork::Jobs(jobs) => {
+            text.put(b"job ");
+            text.put_decimal(jobs.first);
+            text.put(b". Wait on it with `job`, or stop it with `stop: true`.");
+            jobs.count
+        }
+        HeldWork::Background { words, count } => {
+            text.put(b"background command: ");
+            text.put(words);
+            text.put(b". Wait on it with a foreground `Bash` call that returns once it has ended, or stop it first if no longer needed.");
+            *count
+        }
+    };
+    if count > 1 {
+        text.put(b" Commands remaining: ");
+        text.put_decimal(count);
         text.put(b".");
     }
 }

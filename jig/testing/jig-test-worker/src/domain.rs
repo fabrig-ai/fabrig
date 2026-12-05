@@ -481,6 +481,7 @@ fn to_agent(domain: &mut Domain, env: &Env<Limits>, request: host::ToAgent, out:
     parent(domain, env, event);
 }
 
+#[expect(clippy::too_many_lines, reason = "exhaustive smith parent notice handling for the test worker")]
 fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent::Request, out: &mut Queue<Request>) {
     match request {
         smith::parent::Request::Started { client, agent } => {
@@ -545,6 +546,8 @@ fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent::Request, o
         }
         // A later change of this goal relays usage; the hub has no usage notice yet.
         smith::parent::Request::Prepared { .. }
+        | smith::parent::Request::Background { .. }
+        | smith::parent::Request::BackgroundEnded { .. }
         | smith::parent::Request::Usage { .. }
         | smith::parent::Request::Signalled { .. } => {}
         smith::parent::Request::Limited { client, account, reset } => {

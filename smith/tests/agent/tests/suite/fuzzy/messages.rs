@@ -406,7 +406,7 @@ pub(super) fn empty_brief_case(seed: u64, mut reached: Option<&mut Reached>) {
             if !work {
                 assert_eq!((world.prompts()).len(), 0);
                 assert!(
-                    matches!(world.answer(), run::Answer::Parked { turns: 0, spent } if *spent == run::Spend::ZERO)
+                    matches!(world.answer(), run::Answer::Parked { turns: 0, spent, .. } if *spent == run::Spend::ZERO)
                 );
             }
             if let Some(reached) = reached {

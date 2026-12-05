@@ -4661,6 +4661,7 @@ dependencies = [
  "smith-local-process-world",
  "smith-local-shell",
  "smith-real-world",
+ "smith-transcript",
  "toml",
 ]
 

@@ -286,6 +286,7 @@ fn a_tools_file_answer_never_reaches_a_program() {
                 | llm::ToDomain::Completed { .. }
                 | llm::ToDomain::Cancelled { .. }
                 | llm::ToDomain::Text { .. }
+                | llm::ToDomain::ProgramBackgroundEnded { .. }
                 | llm::ToDomain::ReadVersion { .. } => {}
             }
         }

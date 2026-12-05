@@ -73,6 +73,7 @@ pub struct World {
     /// The child-output deliveries in the last settled run.
     pub deliveries: usize,
     peaks: Vec<u64>,
+    job_ends: Vec<(Token, usize)>,
     environment: Vec<smith_protocol_machine::Variable>,
     spawns: Rc<RefCell<Vec<Spawned>>>,
 }
@@ -135,6 +136,7 @@ impl World {
             trace: Vec::new(),
             deliveries: 0,
             peaks: Vec::new(),
+            job_ends: Vec::new(),
             environment: Vec::new(),
             spawns: Rc::default(),
         }
@@ -237,6 +239,7 @@ impl World {
             other @ (ToDomain::Done { .. }
             | ToDomain::Read { .. }
             | ToDomain::HooksProbed { .. }
+            | ToDomain::JobEnded { .. }
             | ToDomain::Checked { .. }) => {
                 panic!("checks owe their abort terminal: {other:?}")
             }
@@ -339,6 +342,7 @@ impl Job {
 
 fn copy_terminal(terminal: &ToDomain) -> ToDomain {
     match terminal {
+        ToDomain::JobEnded { owner } => ToDomain::JobEnded { owner: *owner },
         ToDomain::Done { owner, done } => ToDomain::Done { owner: *owner, done: done.clone() },
         ToDomain::Read { owner, read } => ToDomain::Read { owner: *owner, read: read.clone() },
         ToDomain::HooksProbed { owner, hooks } => ToDomain::HooksProbed { owner: *owner, hooks: *hooks },
@@ -371,6 +375,7 @@ impl Expectation<Application> for Terminal {
         if let Some(terminal) = terminals.first() {
             let owner = match terminal {
                 ToDomain::Done { owner, .. }
+                | ToDomain::JobEnded { owner }
                 | ToDomain::Read { owner, .. }
                 | ToDomain::HooksProbed { owner, .. }
                 | ToDomain::Checked { owner, .. }
@@ -500,6 +505,7 @@ struct Application {
     completions: Queue<Complete>,
     file_flights: BTreeSet<Token>,
     terminals: Vec<ToDomain>,
+    job_ends: Vec<(Token, usize)>,
     following: VecDeque<FromDomain>,
     delays: VecDeque<Duration>,
     following_at: Option<Time>,
@@ -565,6 +571,7 @@ impl Application {
             completions: Queue::with_capacity(128),
             file_flights: BTreeSet::new(),
             terminals: Vec::with_capacity(8),
+            job_ends: Vec::new(),
             following: VecDeque::new(),
             delays: VecDeque::new(),
             following_at: None,
@@ -832,6 +839,10 @@ impl Application {
             }
         }
         while let Some(event) = self.to_domain.pop() {
+            if let ToDomain::JobEnded { owner } = event {
+                self.job_ends.push((owner, self.terminals.len()));
+                continue;
+            }
             self.terminals.push(event);
             if !self.following.is_empty() {
                 let delay = self.delays.pop_front().unwrap_or(Duration::ZERO);

@@ -77,7 +77,7 @@ fn reaching_the_scalar_cap_settles_wait_and_fails_only_after_yield() {
         crate::CompletionPermit::Denied(Exhausted::Spend)
     );
     let wait = Event::Delegated {
-        jobs: None,
+        held: None,
         conversation: main,
         call: Token::new(91),
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -315,7 +315,7 @@ fn ordinary_time_exhaustion_parks_a_wait_and_withholds_its_seen_call() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation: main,
                 call: Token::new(91),
                 name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -328,7 +328,7 @@ fn ordinary_time_exhaustion_parks_a_wait_and_withholds_its_seen_call() {
     harness.env.now = Time::ZERO.saturating_add(Duration::from_secs(540));
     assert_eq!(harness.fire().as_ref(), &[returned(91, Returned::Withheld), Request::Close { peer: PEER }]);
     let (_, answer) = answered(harness.step(ended(main, End::Closed, Spend::ZERO)));
-    assert_eq!(answer, Answer::Parked { spent: Spend::ZERO, turns: 0 });
+    assert_eq!(answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 });
 }
 
 #[test]

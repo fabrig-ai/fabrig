@@ -418,6 +418,8 @@ impl World {
             index,
             agent::Up::Answer {
                 answer: agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
                     read: None,
                     turns: 0,
                     spent: 0,
@@ -431,7 +433,14 @@ impl World {
         self.say(
             index,
             agent::Up::Answer {
-                answer: agent::Answer { read: None, turns: 0, spent: 0, result: protocol::report(b"done") },
+                answer: agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
+                    read: None,
+                    turns: 0,
+                    spent: 0,
+                    result: protocol::report(b"done"),
+                },
             },
         )
     }
@@ -574,6 +583,8 @@ impl World {
                     index,
                     agent::Up::Answer {
                         answer: agent::Answer {
+                            cut_short: Box::default(),
+                            parked_budget: None,
                             read: None,
                             turns,
                             spent: 0,

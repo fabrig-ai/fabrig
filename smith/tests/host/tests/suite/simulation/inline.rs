@@ -54,11 +54,28 @@ fn a_drop_after_an_answer_releases_held_turns_without_replacing_the_answer() {
     let mut spawned = Spawned::new(319, smith_host_world::limits());
     spawned.live();
     spawned.up(host::Up::Turn { turn: smith_host_world::turn(1, smith_host_world::turn_value(64)) });
-    let answer = host::Answer { read: None, turns: 1, spent: 0, result: RunResult::Parked };
+    let answer = host::Answer {
+        cut_short: Box::default(),
+        parked_budget: None,
+        read: None,
+        turns: 1,
+        spent: 0,
+        result: RunResult::Parked,
+    };
     spawned.up(host::Up::Answer { answer });
     spawned.event(host::Input::Parent(parent::Event::Drop { agent: spawned.agent() }));
     spawned.cleanup(Some(smith_host_domain::Exit::Code(0)));
-    assert_eq!(spawned.seen.answer, Some(host::Answer { read: None, turns: 1, spent: 0, result: RunResult::Parked }));
+    assert_eq!(
+        spawned.seen.answer,
+        Some(host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 1,
+            spent: 0,
+            result: RunResult::Parked
+        })
+    );
     assert_eq!(spawned.seen.fault, None);
     assert!(!spawned.seen.down.iter().any(|message| matches!(message, host::Down::Acknowledge { .. })));
     spawned.settled();
@@ -586,7 +603,16 @@ fn a_real_completion_stretches_the_spawned_watchdog_past_no_progress() {
     spawned.at(20);
     spawned.up(host::Up::LongDone);
     assert_eq!(spawned.seen.fault, None);
-    spawned.up(host::Up::Answer { answer: host::Answer { read: None, turns: 0, spent: 0, result: RunResult::Parked } });
+    spawned.up(host::Up::Answer {
+        answer: host::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: RunResult::Parked,
+        },
+    });
     spawned.cleanup(Some(smith_host_domain::Exit::Code(0)));
     spawned.settled();
 }

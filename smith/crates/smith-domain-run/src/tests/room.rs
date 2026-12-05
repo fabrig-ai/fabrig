@@ -75,7 +75,7 @@ fn a_sub_agent_brief_and_its_inherited_context_must_fit_the_host_part_before_any
         let mut harness = Harness::new(receiving);
         let (_, main) = harness.running_on(1, 100, agents());
         let requests = harness.step(Event::Delegated {
-            jobs: None,
+            held: None,
             name: crate::CallName { activation: 1, completion: 1, position: 0 },
             conversation: main,
             call: Token::new(7),

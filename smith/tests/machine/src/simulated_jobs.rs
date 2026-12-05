@@ -42,6 +42,7 @@ impl World {
         assert!(application.component.closed(), "machine closes after every child and pipe terminal");
         assert!(application.is_empty(), "root and IO settle after the sequence");
         let answers = application.terminals.iter().map(copy_terminal).collect();
+        self.job_ends.clone_from(&application.job_ends);
         self.trace.extend(outcome.trace.iter().map(|entry| format!("{entry:?}")));
         self.now = self.now.saturating_add(Duration::from_nanos(outcome.end.as_nanos()));
         if let Some(peaks) = outcome.peaks() {
@@ -50,6 +51,12 @@ impl World {
         drop(outcome);
         self.settle();
         answers
+    }
+
+    /// Each job's end notice and the number of call terminals already delivered.
+    #[must_use]
+    pub fn job_ends(&self) -> &[(Token, usize)] {
+        &self.job_ends
     }
 }
 

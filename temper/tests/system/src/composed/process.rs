@@ -758,7 +758,9 @@ impl Process {
             unmount(agent.disk(), around.disk, &self.mounts);
             let read = agent.turn_metadata().iter().filter_map(|(_, read, _)| *read).next_back();
             let (turns, spent, result) = result(agent.answer(), agent.now());
-            self.up.push_back(agent::Up::Answer { answer: agent::Answer { read, turns, spent, result } });
+            self.up.push_back(agent::Up::Answer {
+                answer: agent::Answer { cut_short: Box::default(), parked_budget: None, read, turns, spent, result },
+            });
             self.answered = Some((turns, spent));
         }
     }
@@ -772,7 +774,7 @@ fn result(answer: &run::Answer, now: Time) -> (u32, u64, agent::RunResult) {
             let outcome = agent::Declared::new(outcome, u64::MAX).expect("a bounded result");
             (turns, spent.units, agent::RunResult::Accepted { outcome })
         }
-        run::Answer::Parked { spent, turns } => (turns, spent.units, agent::RunResult::Parked),
+        run::Answer::Parked { spent, turns, .. } => (turns, spent.units, agent::RunResult::Parked),
         run::Answer::Failed { failure: run::RunFailure::Cancelled, spent, turns } => {
             (turns, spent.units, agent::RunResult::Failed { failure: agent::RunFailure::Cancelled })
         }

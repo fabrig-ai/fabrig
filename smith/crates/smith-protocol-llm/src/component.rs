@@ -851,6 +851,8 @@ impl Component {
                 | smith_domain::Below::HooksProbed { .. }
                 | smith_domain::Below::Checked { .. }
                 | smith_domain::Below::BuiltinResult { .. }
+                | smith_domain::Below::ProgramBackgroundEnded { .. }
+                | smith_domain::Below::JobEnded { .. }
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Aborted { .. },
             ) => {

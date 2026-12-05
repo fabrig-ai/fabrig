@@ -786,8 +786,9 @@ fn scripted_description(
     peer.component
         .send_answer(
             fixtures::NOW,
-            smith_domain_run::Answer::Parked { spent: smith_domain_run::Spend::ZERO, turns: 1 },
+            smith_domain_run::Answer::Parked { budget: None, spent: smith_domain_run::Spend::ZERO, turns: 1 },
             read,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,
@@ -849,6 +850,7 @@ fn transcript_refusal(peer: &mut AgentPeer, worker: &mut crate::Worker) {
                 turns: 0,
             },
             None,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,

@@ -1195,7 +1195,7 @@ fn change_answer() -> run::Answer {
 #[test]
 fn smith_terminals_preserve_charge_and_the_root_result_contract() {
     assert_eq!(
-        result(run::Answer::Parked { spent: spend(5), turns: 1 }, None),
+        result(run::Answer::Parked { budget: None, spent: spend(5), turns: 1 }, None),
         Ok(crate::Terminal { cumulative: 5, turns: 1, end: tasks::End::Parked })
     );
     assert_eq!(

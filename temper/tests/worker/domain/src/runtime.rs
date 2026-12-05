@@ -671,7 +671,14 @@ impl World {
     /// The run parks after `count` turns, and its agent goes.
     fn park(&mut self, count: u32) -> Result<(), String> {
         let spent = u64::from(count) * 17 + 9;
-        let answer = agent::Answer { read: None, turns: count, spent, result: agent::RunResult::Parked };
+        let answer = agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: count,
+            spent,
+            result: agent::RunResult::Parked,
+        };
         self.say(agent::Up::Answer { answer })?;
         self.gone()?;
         assert!(self.answer.is_some());

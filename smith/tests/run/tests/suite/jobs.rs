@@ -15,7 +15,7 @@ const CODE: &[u8] = b"pub fn answer() -> u32 { 43 }\n";
 const WAKE: &[u8] = b"Please read the source while checking that job.";
 const RESTART: &[u8] = b"Continue the pending read after the worker stopped.";
 const UNTIL_SETTLED: u32 = 20_000;
-const COLLECT: &[u8] = b"Cannot wait: collect job 1 with `job` first. Use `stop: true` to stop it.";
+const COLLECT: &[u8] = b"Cannot go idle: parking now would end the run and stop job 1. Wait on it with `job`, or stop it with `stop: true`.";
 const REPLY: &[u8] = b"The build is underway.";
 
 #[derive(Clone, Copy)]

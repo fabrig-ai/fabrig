@@ -252,7 +252,7 @@ pub enum Step {
     Hang,
     /// Waits through interrupts until termination.
     Deaf,
-    /// Emits one assistant message, then runs its Call, CallChecked, Builtin, Act or Bash steps in order.
+    /// Emits one assistant message, then runs its tool steps in order.
     Together(Vec<Step>),
     /// Emits one assistant message and sends every Call or CallChecked before reading replies by ID.
     AllAtOnce(Vec<Step>),
@@ -264,6 +264,10 @@ pub enum Step {
     CallChecked { tool: String, input: serde_json::Value, contains: String },
     /// Asks permission before returning this built-in tool's scripted result.
     Builtin { tool: String, input: serde_json::Value, result: String },
+    /// Asks permission for Bash and scripts its successful background result, with or without a task id.
+    BackgroundBash { input: serde_json::Value, result: String, task_id: Option<String> },
+    /// Prints a system/task_notification notice independently of a tool result.
+    TaskNotification { task_id: String, status: String },
     /// Asks permission, then performs Read, Write or Edit in the launch directory;
     /// a denial returns its message without touching the file.
     Act { tool: String, input: serde_json::Value },

@@ -323,7 +323,7 @@ fn undeclared_host_and_effect_mismatch_are_refused_before_relay() {
         (b"comment".as_slice(), crate::HostEffect::Write, crate::HostProblem::Effect),
     ] {
         let event = Event::Delegated {
-            jobs: None,
+            held: None,
             conversation,
             call: Token::new(101),
             name: crate::CallName { activation: 1, completion: 1, position: 0 },

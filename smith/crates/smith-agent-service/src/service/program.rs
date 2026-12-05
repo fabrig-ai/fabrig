@@ -834,6 +834,8 @@ fn answer_head(service: &Stages) -> bool {
             | domain::Request::WithdrawHost { .. }
             | domain::Request::Admitted { .. }
             | domain::Request::Long { .. }
+            | domain::Request::Background { .. }
+            | domain::Request::BackgroundEnded { .. }
             | domain::Request::LongDone { .. }
             | domain::Request::Save { .. }
             | domain::Request::Deliver { .. }

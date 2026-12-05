@@ -36,7 +36,7 @@ pub struct AnswerMeta {
 #[must_use]
 pub fn answer_record(meta: AnswerMeta, answer: &run::Answer, capture: Capture) -> RunCompleted {
     let (status, failure, result, turns, spent) = match answer {
-        run::Answer::Parked { spent, turns } => (Status::Parked, None, None, *turns, *spent),
+        run::Answer::Parked { spent, turns, .. } => (Status::Parked, None, None, *turns, *spent),
         run::Answer::Refused(refusal) => (Status::Refused, Some(refusal_record(refusal)), None, 0, run::Spend::ZERO),
         run::Answer::Accepted { outcome, spent, turns } => {
             (Status::Accepted, None, Some(accepted(outcome, capture)), *turns, *spent)

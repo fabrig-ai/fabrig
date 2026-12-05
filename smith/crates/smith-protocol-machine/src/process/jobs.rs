@@ -88,6 +88,19 @@ impl Process {
         }
     }
 
+    pub(crate) fn notice_job_end(&mut self) -> bool {
+        if self.job_end_told || (self.exit.is_none() && !self.ready()) {
+            return false;
+        }
+        match self.response {
+            Response::Held { .. } | Response::Read { .. } => {
+                self.job_end_told = true;
+                true
+            }
+            Response::Final | Response::Yield { .. } | Response::Closing => false,
+        }
+    }
+
     pub(crate) fn advance(&mut self, now: Time, owner: Token) -> Advance {
         match self.response {
             Response::Final => {

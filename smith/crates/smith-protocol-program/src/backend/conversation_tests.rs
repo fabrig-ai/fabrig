@@ -248,6 +248,7 @@ fn finished_reply(up: &Queue<ToDomain>) -> &llm::Completion {
         match event {
             ToDomain::Completed { completion, .. } => return completion,
             ToDomain::BuiltinResult { .. }
+            | ToDomain::ProgramBackgroundEnded { .. }
             | ToDomain::ReadVersion { .. }
             | ToDomain::Usage { .. }
             | ToDomain::Failed { .. }
@@ -428,7 +429,7 @@ fn unknown_top_level_records_preserve_the_active_turn() {
         &mut harness.up,
         &mut harness.below,
     );
-    let Some(ToDomain::BuiltinResult { owner, id, text, error }) = harness.up.pop() else {
+    let Some(ToDomain::BuiltinResult { owner, id, text, error, .. }) = harness.up.pop() else {
         panic!("paired built-in result")
     };
     assert_eq!(owner, COMPLETION);
@@ -559,6 +560,7 @@ fn advisor_finish(up: &Queue<ToDomain>) {
             }
             ToDomain::Text { .. } => {}
             ToDomain::BuiltinResult { .. }
+            | ToDomain::ProgramBackgroundEnded { .. }
             | ToDomain::ReadVersion { .. }
             | ToDomain::Usage { .. }
             | ToDomain::Failed { .. }

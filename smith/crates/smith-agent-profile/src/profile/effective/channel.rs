@@ -58,6 +58,9 @@ pub(super) fn bodies(inventory: &mut Inventory, limits: &smith_channel::Limits) 
         part_body,
         kept_part_body,
         accepted_result,
+        background_description_some,
+        answer_cut_short,
+        answer_cut_short_item,
         live_call_id,
         live_call_tool,
         live_bytes,
@@ -119,6 +122,9 @@ pub(super) fn bodies(inventory: &mut Inventory, limits: &smith_channel::Limits) 
     inventory.value("part_body", Value::Bytes(u64::from(part_body)))?;
     inventory.value("kept_part_body", Value::Bytes(u64::from(kept_part_body)))?;
     inventory.value("accepted_result", Value::Bytes(u64::from(accepted_result)))?;
+    inventory.value("background_description_some", Value::Bytes(u64::from(background_description_some)))?;
+    inventory.value("answer_cut_short", Value::Count(u64::from(answer_cut_short)))?;
+    inventory.value("answer_cut_short_item", Value::Bytes(u64::from(answer_cut_short_item)))?;
     inventory.value("live_call_id", Value::Bytes(u64::from(live_call_id)))?;
     inventory.value("live_call_tool", Value::Bytes(u64::from(live_call_tool)))?;
     inventory.value("live_bytes", Value::Bytes(u64::from(live_bytes)))?;
