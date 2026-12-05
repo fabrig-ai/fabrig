@@ -43,6 +43,15 @@ Client controls cover exact/one-over escaped text, refusal and tool metadata.
 Replay metadata and reasoning have separate caps (`wire.md`, section 1.2): a large
 reasoning item never widens what a text block's metadata may hold.
 
+A bounded accessor reads display summaries from a decoded replay envelope.
+Only OpenAI objects whose type is `reasoning` contribute, from their
+nonempty `summary_text` entries. Visit one object or an ordered array of
+objects in replay order and join the entries with line breaks within the
+caller's UTF-8 byte limit. An unreadable envelope or an unrecognized form
+supplies no display text. A read copy can clear the lists without changing
+the other fields, object order or provider. Neither operation exposes
+encrypted content as display text or alters the archive it reads.
+
 `Json`, `DocumentLimits` and `DocumentError` expose bounded document admission
 without naming a wire dialect. `Json` is a compact document (../data/json.md,
 section 5.2). `document_error` retains receiving overflow as

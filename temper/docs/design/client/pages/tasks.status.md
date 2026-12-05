@@ -7,3 +7,4 @@
 - **Design departs:** 2 and 3: a kind that never appeared in a received summary has no known mark; draw a neutral dot. The job worker spec and opaque success result are not in the task document. Show the facts the client can verify, not an inferred hook path, a task's budget deadline misidentified as the worker's, or an invented result.
 
 - **Not yet:** 1: the Raw mode in the typed detail address and replacement navigation [in flight: change 33997]
+- **Not yet:** 3–4: compact runs and Raw chip with the whole-turn drawing [in flight: change 33999]
