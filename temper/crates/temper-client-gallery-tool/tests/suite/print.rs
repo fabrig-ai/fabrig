@@ -109,7 +109,6 @@ fn print_writes_every_page_and_the_bundle() {
         assert_eq!(page.contains("open class=\"temper-goal-landed-fold\""), name == "goal-landed-open");
     }
     for (name, parts) in [
-        ("needs-list", ["class=\"temper-needs-bar\"", "1 of 3"]),
         ("ask-chat", ["class=\"temper-tabbar temper-tabbar-ask\"", ">Ask</span"]),
         ("rail-new-change", ["aria-label=\"Needs\"", ">Needs</span"]),
     ] {
@@ -118,6 +117,27 @@ fn print_writes_every_page_and_the_bundle() {
             assert!(page.contains(part), "{name}: {part}");
         }
     }
+    let needs = fs::read_to_string(out.join("needs-list.html")).expect("needs list print");
+    assert!(
+        needs.split("<a ").skip(1).any(|tag| {
+            tag.split_once('>').is_some_and(|(attrs, _)| {
+                attrs.contains("class=\"temper-need-row\"") && attrs.contains("href=\"/needs/1?at=question-1\"")
+            })
+        }),
+        "the list prints a linked need row"
+    );
+    let detail = fs::read_to_string(out.join("needs-list-second.html")).expect("need detail print");
+    let (_, main) = detail.split_once("<main ").expect("need detail main");
+    let (main, _) = main.split_once('>').expect("need detail main attributes");
+    assert!(main.contains("temper-need-detail") && !detail.contains("<dialog"), "the detail is not an overlay");
+    let saw = fs::read_to_string(out.join("needs-saw-open.html")).expect("saw disclosure print");
+    assert!(
+        saw.split("<details ").skip(1).any(|tag| {
+            tag.split_once('>')
+                .is_some_and(|(attrs, _)| attrs.contains(" open") && attrs.contains("class=\"temper-ask-saw\""))
+        }),
+        "the named saw disclosure opens in the print"
+    );
     let signin = fs::read_to_string(out.join("connect-model-signing-in.html")).expect("sign-in page");
     assert!(signin.contains("href=\"https://issuer.example/visit/gallery-sign-in\""), "external sign-in href");
     let closing = fs::read_to_string(out.join("chat-closing.html")).expect("confirmation page");

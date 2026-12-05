@@ -222,7 +222,7 @@ fn times_read_against_each_mockup_worlds_fixed_now() {
     for (name, expected) in [
         ("chats-solo", "1 h 28 min"),
         ("chats-reference", "50 min"),
-        ("inbox-solo", "a proposal"),
+        ("inbox-solo", "proposal"),
         ("inbox-solo", "12 min"),
         ("chat-solo-T10", "waiting 12 min"),
         ("chat-reference-T1", "Today · Thursday 22 October"),
@@ -866,21 +866,20 @@ fn finding_gallery_cards_keep_facts_forms_and_responsive_hooks() {
         assert_eq!(temper_client_domain::pages::parts::needs_facts(&root, worlds::now(samples::World::Solo)).open, 1);
         let (mut view, _, _) = built_root(&sample, ViewInputs::new(), &root);
         for (role, name) in [
-            (Role::Text, "Finding"),
+            (Role::Text, "finding"),
             (Role::Paragraph, "feedback · high · no area"),
-            (Role::Paragraph, "Reached you as fabrig’s owner: findings that no area owns come to you."),
+            (Role::Text, "Why you"),
             (Role::Paragraph, "Handed on by task 55: “Your area owns the view”"),
             (Role::Button, "Backlog"),
         ] {
             find(view.tree(), role, name, sample.name);
         }
-        assert!(view.tree().nodes().iter().any(|node| {
-            node.name
-                .as_deref()
-                .is_some_and(|name| name.starts_with("fabrig › 1/7 The phone card is clipped".as_bytes()))
-        }));
-        // The browser's single tree carries both the laptop list and the phone's one-card bar.
-        for style in [look::ASK, look::ASK_CHOICES, look::NEEDS_BAR, look::NEEDS_HEAD] {
+        assert!(temper_client_view_kit::readers::has_text_run(
+            view.tree(),
+            "you own fabrig; findings that no area owns come to you"
+        ));
+        assert!(!view.tree().nodes().iter().any(|node| node.role == Role::Dialog));
+        for style in [look::NEED_DETAIL, look::NEED_BOX, look::TASKS_DETAIL_FACTS, look::ASK_CHOICES] {
             assert!(
                 view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&style)),
                 "{}: responsive hook {style:?}",
@@ -923,7 +922,9 @@ fn finding_gallery_cards_keep_facts_forms_and_responsive_hooks() {
         }
         if sample.name == "needs-finding-refused" {
             find(view.tree(), Role::Paragraph, "not a live goal of the project", sample.name);
-            assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::ANSWERED)));
+            assert!(
+                root.pages().needs().answered(sample.now(), skein_lib::Duration::from_secs(600), Some(1)).is_empty()
+            );
         }
         finding_home(&mut root);
         let (mut home, _, _) = built_root(&sample, ViewInputs::new(), &root);
@@ -942,12 +943,15 @@ fn finding_gallery_cards_keep_facts_forms_and_responsive_hooks() {
                 sample.name
             );
         }
-        let more = find(home.tree(), Role::Button, "More", sample.name);
-        assert_eq!(
-            temper_client_view::act(&mut home, more, skein_ui::Act::Press),
-            Some(Action::Pages(Act::Finding(F::Open { id: ID })))
-        );
-        find(home.tree(), Role::Link, "The phone card is clipped", sample.name);
+        for name in ["More", "The phone card is clipped"] {
+            let link = find(home.tree(), Role::Link, name, sample.name);
+            assert_eq!(
+                temper_client_view::href(&mut home, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/needs/finding/1/7".as_slice()),
+                "{}: {name} opens the finding from All Home",
+                sample.name
+            );
+        }
         if sample.name == "needs-finding-hand" {
             find(home.tree(), Role::TextField, "Why hand it on", sample.name);
         }

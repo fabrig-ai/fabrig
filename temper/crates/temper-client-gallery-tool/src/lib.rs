@@ -294,9 +294,6 @@ fn page_with(
             html = html.replacen(&attribute, &format!("{attribute} autofocus"), 1);
         }
     }
-    if sample.name == "needs-saw-open" {
-        html = html.replace("class=\"temper-ask-saw\"", "open class=\"temper-ask-saw\"");
-    }
     if sample.name == "goal-landed-open" {
         html = html.replace("class=\"temper-goal-landed-fold\"", "open class=\"temper-goal-landed-fold\"");
     }
