@@ -987,19 +987,20 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
         property_values("button.temper-flight-tag[aria-expanded=true]", "box-shadow"),
         ["inset 0 0 0 1px currentColor"]
     );
+    // A line in flight (temper/docs/design/client/pages/work.md, 1).
     for (tag, bg, ink, night_bg, night_ink) in [
-        ("2", "#f3f0ff", "#5b34c9", "rgba(167, 139, 250, .17)", "#cbbdfd"),
-        ("1", "#eff6ff", "#1e40af", "rgba(96, 165, 250, .16)", "#a9c8ff"),
-        ("3", "#f1f5f9", "#334155", "rgba(148, 163, 184, .16)", "#cbd5e1"),
-        ("4", "#f0fdfa", "#0f766e", "rgba(45, 212, 191, .14)", "#99f6e4"),
-        ("5", "#fffbeb", "#92400e", "rgba(251, 191, 36, .14)", "#fcd34d"),
-        ("6", "#fdf2f8", "#9d174d", "rgba(244, 114, 182, .14)", "#f9a8d4"),
+        ("1", "#e3e9f3", "#2c4a86", "rgba(120, 150, 220, .2)", "#bccbec"),
+        ("2", "#e9e4f3", "#583d96", "rgba(160, 135, 230, .2)", "#d1c4f2"),
+        ("3", "#e8e8e4", "#3f3f46", "rgba(160, 160, 170, .18)", "#d4d4d8"),
+        ("4", "#ddece8", "#1e665c", "rgba(80, 190, 170, .17)", "#a9e0d6"),
+        ("5", "#f1e7d3", "#83560f", "rgba(220, 170, 80, .18)", "#eed3a0"),
+        ("6", "#f1e2e8", "#8a3456", "rgba(220, 120, 160, .17)", "#efbad0"),
     ] {
         let day = format!(".temper-flight-way-{tag}");
         let night = format!(":root[data-night] {day}");
         for (selector, bg, ink) in [(&day, bg, ink), (&night, night_bg, night_ink)] {
-            assert_eq!(property_values(selector, "background"), [bg]);
-            assert_eq!(property_values(selector, "color"), [ink]);
+            assert_eq!(property_values(selector, "background"), [bg], "{selector}: background");
+            assert_eq!(property_values(selector, "color"), [ink], "{selector}: color");
         }
     }
     assert_eq!(property_values(".temper-flight-way-other", "box-shadow"), ["inset 0 0 0 1px var(--gf-line-2)"]);
