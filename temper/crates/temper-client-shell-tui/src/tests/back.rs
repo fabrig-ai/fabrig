@@ -64,9 +64,26 @@ fn answered_home() -> (Host, u64, u64, Duties) {
     let (mut host, left_off, duties) = observed_home(&home_tasks(false), false, true);
     let limits = host.env.limits.forge;
     let window = host.root.pages().inbox().unwrap().window;
-    let needs = watch(&duties, &inbox_subject(window, Some(PROJECT)));
-    let roles = all_openings(&duties)
-        .into_iter()
+    let openings = all_openings(&duties);
+    let needs = openings
+        .iter()
+        .rev()
+        .find(|open| {
+            open.subject.owner == w::Owner::Jig
+                && matches!(
+                    w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
+                    w::Subject::Inbox(inbox) if inbox.window == window && inbox.project == Some(PROJECT)
+                        && inbox.parts.as_slice() == [w::PartAsk {
+                            owner: w::Family { number: wire::FORGE },
+                            version: wire::CLIENT_VERSION,
+                            kind: wire::NEED_PART,
+                        }],
+                )
+        })
+        .expect("project needs watch")
+        .watch;
+    let roles = openings
+        .iter()
         .find(|open| {
             open.subject.owner == w::Owner::Jig
                 && matches!(
@@ -76,8 +93,8 @@ fn answered_home() -> (Host, u64, u64, Duties) {
         })
         .expect("standing roles")
         .watch;
-    let goals = all_openings(&duties)
-        .into_iter()
+    let goals = openings
+        .iter()
         .find(|open| open.subject.owner == w::Owner::Jig && matches!(
             w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
             w::Subject::Tasks(tasks) if tasks.query.project == Some(PROJECT) && tasks.query.tracked == Some(true)
