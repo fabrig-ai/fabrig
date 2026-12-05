@@ -430,7 +430,8 @@ repository, and the tours are copied from its read (`../forge/family.md`, 7.1):
   target is ringed only where the ordinary page shows that work; nothing
   unrelated is ringed and no page opens just to show a target.
 - **The playground's start,** on `NewChat`, at the head of its thread
-  (`README.md`; the first run's first step): the status "Ready"; while its start is
+  (`README.md`; the first run's first step): no status once it runs,
+  the tag saying it is the playground; while its start is
   out or its read answers starting (`../forge/family.md`, 7), the status "Starting" and its
   suggestions disabled; once the start failed, the status "Not
   started"; the context line; once the start failed, under it "The
