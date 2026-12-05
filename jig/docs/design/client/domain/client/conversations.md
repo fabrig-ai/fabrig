@@ -60,6 +60,15 @@ for any presentation of a chat or of any agent task's activity.
   ceiling for that system message. Version-6 turns remain readable with
   their system context unavailable, never rebuilt from task settings.
   Neither the application nor the helpers link smith.
+- **Withheld archive copies.** A withheld activity turn and a named
+  withheld turn use the same archive encoder. Before encoding, remove
+  readable reasoning summaries from replay, keeping the other native
+  fields and the positions of the turn's blocks. If a replay envelope
+  cannot be read or scrubbed, drop the envelope, never pass it through.
+  This is in addition to the turn's existing private brief and tool
+  projection. A summary can repeat a private result from an earlier
+  turn, so the rule does not depend on which private blocks this turn
+  contains. Withholding never changes the stored turn.
 - **What the conversation last ran on.** `Thread.latest_llm` is the `llm`
   of the newest decoded turn that names a model, taken when the window
   reaches the end where live rows are added; reading older pages leaves it
