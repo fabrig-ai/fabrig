@@ -1,5 +1,5 @@
 //! task pages against B2's real engine, including terminal watch/read order.
-use jig_client_kit::harness::{ClientId, Until, World};
+use jig_client_kit::harness::{ClientId, Settings, Until, World};
 use skein_fake_person::{Find, Step, Target};
 use skein_ui::Role;
 use temper_client_domain::Address;
@@ -149,6 +149,66 @@ fn fresh_ended_goal_reload_keeps_its_result_and_counts() {
         let client = world.client(f::PARTY, f::task_page(plan.goal));
         follow(&mut world, client, ended_goal());
     }
+}
+
+// task-output.md, 6 and 8: the ended plan still leads to the job and its kept output.
+#[test]
+fn a_close_jobs_output_opens_from_the_ended_goal_and_by_address() {
+    const CLOSE: &[u8] = b"Close: settle the branch before it lands";
+    let (front, goal, change, job) = Joint::ended_goal_with_close_output(f::SEED, &f::domain_limits());
+    let mut world = Pages::new(Settings { seed: f::SEED, words: f::decision_words(), ..Settings::default() }, front);
+    let reader = world.client(f::PARTY, f::task_page(goal));
+    let closer_title = b"Close your requester: nothing more will come.";
+    let change_title = format!("Settle goal {goal}'s status.");
+    follow(
+        &mut world,
+        reader,
+        vec![
+            see(Find::exactly_named(Role::Link, closer_title)),
+            Step::Press { find: Find::exactly_named(Role::Link, closer_title) },
+            see(Find::exactly_named(Role::Heading { level: 1 }, closer_title)),
+            see(in_task_row(change, Find::text(change_title.as_bytes()))),
+            Step::Press { find: in_task_row(change, task_link(change)) },
+            see(Find::exactly_named(Role::Heading { level: 1 }, change_title.as_bytes())),
+            see(in_task_row(job, Find::text(CLOSE))),
+            Step::Press { find: in_task_row(job, task_link(job)) },
+        ],
+    );
+    let reopened = world.client(f::PARTY, f::task_page(job));
+    for client in [reader, reopened] {
+        let log =
+            Target::ExactRole { role: Role::Log, name: b"Output of hook `.temper/hooks/close`".as_slice().into() };
+        follow(
+            &mut world,
+            client,
+            vec![
+                see(Find::exactly_named(Role::Heading { level: 1 }, CLOSE)),
+                see(Find::exactly_named(Role::Region, b"Output")),
+                see(Find::named(Role::Button, "hook `.temper/hooks/close` · exit 0".as_bytes())),
+                see(Find::text(b"checked").within(Box::new([log.clone()]))),
+                see(Find::text(b"warning").within(Box::new([log]))),
+            ],
+        );
+        let marked: Vec<_> = world
+            .tree(client)
+            .nodes()
+            .iter()
+            .filter(|node| node.styles.as_slice().contains(&temper_client_view::look::OUTPUT_STDERR))
+            .flat_map(|node| node.text.iter().map(|run| run.text.as_ref()))
+            .collect();
+        assert_eq!(marked, [b"warning".as_slice()]);
+    }
+}
+
+fn task_link(task: u64) -> Find {
+    Find::exactly_named(Role::Link, format!("Task {task}").as_bytes())
+}
+
+fn in_task_row(task: u64, find: Find) -> Find {
+    find.within(Box::new([
+        Target::ExactRole { role: Role::Region, name: b"Its tasks".as_slice().into() },
+        Target::ExactRole { role: Role::TreeItem, name: format!("Task {task}").into_bytes().into() },
+    ]))
 }
 
 fn ended_goal() -> Vec<Step<Address>> {

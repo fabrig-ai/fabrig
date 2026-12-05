@@ -286,6 +286,7 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["documents", "versions", "41", "--page", "2"],
     &["documents", "change", "41", "0123456789ab"],
     &["task", "text", "1"],
+    &["task", "output", "1", "--process", "1.1", "--after", "01", "--from", "2"],
     &["push", "list"],
     &["push", "add", "subscription.json"],
     &["push", "remove", "1"],

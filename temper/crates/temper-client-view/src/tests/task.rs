@@ -127,6 +127,32 @@ fn a_jobs_page_titles_its_heading_and_bar() {
     }
 }
 
+#[test]
+fn a_done_jobs_page_shows_completion_without_an_empty_report() {
+    let (mut root, watch) = unread_task();
+    let mut document = f::document();
+    document.priority = None;
+    document.chip.task = TASK;
+    job_chip(&mut document.chip, CLOSE_JOB);
+    f::phase(&mut document, c::ChipPhase::Ended);
+    let ending = c::ChipEnding::Done(c::ResultValue::Report(document_text(b"")));
+    document.chip.details.details.ending = Some(ending.clone());
+    document.result = Some(c::TaskResult::Ending(Box::new(ending)));
+    end_task_read(
+        &mut root,
+        watch,
+        jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))),
+    );
+    for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+        let tree = view.tree();
+        let header = subtree(tree, styled(tree, look::TASK_HEADING));
+        assert!(named(header, Role::Heading { level: 1 }, CLOSE_TITLE));
+        assert!(named(header, Role::Status, b"Completed"));
+        assert!(fixtures::find(tree, Role::Region, b"Result").is_none());
+        assert!(fixtures::find(tree, Role::Region, b"Report").is_none());
+    }
+}
+
 fn job_chip(chip: &mut c::Chip, kind: u32) {
     chip.executor = c::ChipExecutor::Job { kind };
     chip.title = document_text(b"");

@@ -267,6 +267,7 @@ pub const TASK: Tool = Tool {
         switch(b"tree", b"Add its live tree of delegates"),
         flag(b"activity", b"COUNT", Kind::Count, Optional, b"Add its latest COUNT lines of activity"),
         switch(b"run", b"Add its live run"),
+        switch(b"output", b"Add its processes and the first page of their kept output"),
         flag(b"since", b"DIGEST", Kind::Digest, Optional, b"Wait until it differs from the read that printed DIGEST"),
         flag(b"until", b"CONDITION", Kind::Condition, Optional, b"Wait until it holds: ended, waiting-on-me, held, replied, offered, phase:PHASE, or changed. PHASE is a live phase in any case: waiting, idle, due, preparing, claimed, running, backing-off (or BackingOff), active, closing or held"),
         flag(b"timeout", b"DURATION", Kind::Duration, Optional, b"How long a wait lasts; 300 seconds when absent, at most 3600"),
@@ -330,6 +331,23 @@ pub const TURN: Tool = Tool {
     keyed: Keyed::Never,
     area: 1,
     notes: b"Read task activity TASK to find the attempt and turn as A.T, then\ntask turn TASK A.T. Archived turn text includes the brief supplied to the run,\nwith the selected charter-part instructions, charter document sections and\ntheir recorded commits. These are the retained supplied words. Older turns\nthat did not retain system text have that context unavailable; task text\nand current settings cannot recover it.\nA part prints at most 65536 bytes at a time. A turn past ctl's\nbound prints its size and `past the limit; report it`, and one it\ncannot decode `unreadable; report it`, both with exit 0: report\neither as a finding.\n",
+};
+pub const TASK_OUTPUT_AT: u8 = 140;
+pub const TASK_OUTPUT: Tool = Tool {
+    name: b"task output",
+    line: b"Read a task's processes and a page of their kept output",
+    prints:
+        b"Process labels, endings and durations, then kept stdout and stderr in order; a call to read on, or `no more`",
+    result: b"task-output",
+    forms: &[&[
+        positional(b"task", b"TASK", Kind::Number, Required, b"The task's number"),
+        flag(b"process", b"A.P", Kind::Process, Optional, b"Start with this attempt and process"),
+        flag(b"after", b"CURSOR", Kind::Cursor, Optional, b"The output cursor a page printed, to read on"),
+        flag(b"from", b"OFFSET", Kind::Number, Optional, b"The byte offset printed by the previous page"),
+    ]],
+    keyed: Keyed::Never,
+    area: 1,
+    notes: b"Follow the printed call until no more. Kept output is dropped with the task's turns.\n",
 };
 pub const RUN: Tool = Tool {
     name: b"task run",

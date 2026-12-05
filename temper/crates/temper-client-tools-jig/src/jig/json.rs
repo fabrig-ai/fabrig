@@ -218,6 +218,7 @@ fn decode_value(table: &[&Tool], doc: &Document, at: u32, spec: &Argument, limit
         | Kind::Condition
         | Kind::Project { .. }
         | Kind::Turn
+        | Kind::Process
         | Kind::Cursor
         | Kind::Group
         | Kind::Order
@@ -382,6 +383,7 @@ fn kind_word(kind: Kind) -> &'static [u8] {
         Kind::Condition => b"condition",
         Kind::Project { .. } => b"project",
         Kind::Turn => b"turn",
+        Kind::Process => b"process",
         Kind::Cursor => b"cursor",
         Kind::Group => b"group",
         Kind::Order => b"order",
@@ -498,6 +500,7 @@ fn encode_argument(spec: &Argument, limits: &Limits, out: &mut Encoder) {
         | Kind::Condition
         | Kind::Project { .. }
         | Kind::Turn
+        | Kind::Process
         | Kind::Cursor
         | Kind::Group
         | Kind::Order

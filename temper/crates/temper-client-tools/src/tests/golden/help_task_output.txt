@@ -1,0 +1,10 @@
+task output TASK [--process A.P] [--after CURSOR] [--from OFFSET]
+  TASK (task): a number; required. The task's number
+  --process A.P: an attempt and a process, A.P; optional. Start with this attempt and process
+  --after CURSOR: a cursor, as a read prints it; optional. The output cursor a page printed, to read on
+  --from OFFSET: a number; optional. The byte offset printed by the previous page
+Read a task's processes and a page of their kept output
+Prints: Process labels, endings and durations, then kept stdout and stderr in order; a call to read on, or `no more`
+--json: the record task-output.
+Key: none.
+Follow the printed call until no more. Kept output is dropped with the task's turns.

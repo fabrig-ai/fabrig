@@ -127,7 +127,7 @@ jig-client                        jig_client::Client: the domain and the link, c
   It knows no HTTP.
 - **`jig-client`** composes the two into `jig_client::Client`, one step
   machine, and holds jig's helpers as modules: `shapes`, `facts`,
-  `thread` and `words` (`helpers.md`). It depends on `skein-ui` for its
+  `thread`, `words` and `output` (`helpers.md`). It depends on `skein-ui` for its
   `words` module alone, whose phrases are skein-ui's phrasebook types;
   it builds no tree, so the client stays presentation-agnostic.
 - **Internal hand-offs are uncapped.** The domain's and link's output

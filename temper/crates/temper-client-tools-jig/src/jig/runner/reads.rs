@@ -1,4 +1,6 @@
 //! One call's bounded read set, with watches closed at their first delivery.
+#[doc(hidden)]
+pub mod output;
 use super::{Called, Out, Printed, Runner, inbox};
 use crate::jig::{
     Limits,
@@ -40,6 +42,7 @@ pub struct Reading {
     pub parts: &'static dyn render::Parts,
     pub application: super::application::Reading,
     pub provider_defaults: BTreeSet<u32>,
+    pub output: Option<output::Output>,
 }
 impl Reading {
     fn new(called: Called, parts: &'static dyn render::Parts) -> Self {
@@ -67,8 +70,14 @@ impl Reading {
             inbox: inbox::Inbox::new(),
             application: super::application::Reading::new(),
             provider_defaults: BTreeSet::new(),
+            output: None,
             parts,
         }
+    }
+
+    pub(crate) fn output_page(&self) -> Option<&render::output::Page> {
+        let output = self.output.as_ref()?;
+        Some(output.page())
     }
 
     /// The retained activity reaches its oldest edge (the backwards page's `before`).
@@ -293,7 +302,7 @@ fn start_detail(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut rea
             };
             read(runner, &mut reading, 1, what, out);
         }
-        rows::MILESTONE_SHOW_AT | rows::ROLE_SHOW_AT | rows::GOAL_SHOW_AT => {
+        rows::MILESTONE_SHOW_AT | rows::ROLE_SHOW_AT | rows::GOAL_SHOW_AT | rows::TASK_OUTPUT_AT => {
             read(runner, &mut reading, 1, c::Read::Task { task }, out);
         }
         rows::DEPLOYMENT_CENSUS_AT | rows::WORKER_LIST_AT | rows::WORKER_PAUSE_AT..=rows::WORKER_RESUME_AT => {
@@ -451,6 +460,27 @@ pub(super) fn page(
     }
     // Joined setting reads share the last bit; inbox question details use slot 6.
     reading.pending &= !1u8.checked_shl(local.min(7)).expect("fixed read slot");
+    if local == output::SLOT
+        && let Some(output) = &mut reading.output
+    {
+        match output.accept(page) {
+            output::Advance::Read(next) => {
+                read(runner, &mut reading, local, next, out);
+                runner.active.insert(prefix, reading);
+            }
+            output::Advance::Done => complete(runner, client, env, reading, out),
+            output::Advance::Refused(page) => {
+                let printed = render::read(&page, client, runner.me(), reading.called.json, &env.limits, reading.parts);
+                finish(reading, printed, out);
+            }
+            output::Advance::Unexpected => {
+                let printed =
+                    render::failure(b"tools' bug; unexpected document; report it as a finding", reading.called.json, 1);
+                finish(reading, printed, out);
+            }
+        }
+        return;
+    }
     if reading.called.call.tool == rows::TASK_AT && local == TASK_DETAILS {
         keep_task_details(&mut reading, page);
         complete(runner, client, env, reading, out);
@@ -858,6 +888,10 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         super::accounts::resolved(runner, client, env, reading, out);
         return;
     }
+    if output::wanted(&reading.called.call) {
+        complete_output(runner, client, env, reading, out);
+        return;
+    }
     let printed = if let Some(reply) = &reading.talk {
         render::roles::reply(reply, reading.called.json, &env.limits)
     } else if reading.called.call.tool == rows::ROLE_SHOW_AT {
@@ -874,6 +908,58 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
         render::roles::show(task, &reading, super::acts::me(runner, client), &env.limits)
     } else {
         render::reads(&reading, client, runner.me(), &env.limits, runner.parts.expect("host vocabulary"), env.wall)
+    };
+    finish(reading, printed, out);
+}
+
+fn complete_output(
+    runner: &mut Runner,
+    client: &Client,
+    env: &Env<Limits>,
+    mut reading: Reading,
+    out: &mut Queue<Out>,
+) {
+    let show = reading.called.call.tool == rows::TASK_AT;
+    let json = reading.called.json;
+    let Some(output) = reading.output.take() else {
+        if let Some(Readout::Jig(c::ReadResult::Value(value))) = reading.pages.get(&1)
+            && let Some((task, ended)) = render::read_task(value)
+        {
+            let live = ended.is_none() && task.chip.phase.class() != c::PhaseClass::Ended;
+            let base = if show {
+                let mut limits = env.limits;
+                limits.text = limits.text.saturating_sub(render::output::FOOTER);
+                reading.called.json = false;
+                let base = render::reads(&reading, client, runner.me(), &limits, reading.parts, env.wall);
+                reading.called.json = json;
+                if base.status != 0 {
+                    let printed = if json {
+                        render::reads(&reading, client, runner.me(), &env.limits, reading.parts, env.wall)
+                    } else {
+                        base
+                    };
+                    finish(reading, printed, out);
+                    return;
+                }
+                Some(base)
+            } else {
+                None
+            };
+            let (output, next) = output::Output::start(&reading.called.call, live, &env.limits, base);
+            reading.output = Some(output);
+            read(runner, &mut reading, output::SLOT, next, out);
+            runner.active.insert(reading.called.call_number, reading);
+            return;
+        }
+        let printed = render::reads(&reading, client, runner.me(), &env.limits, reading.parts, env.wall);
+        finish(reading, printed, out);
+        return;
+    };
+    let printed = if show && json {
+        reading.output = Some(output);
+        render::reads(&reading, client, runner.me(), &env.limits, reading.parts, env.wall)
+    } else {
+        output.print(json, &env.limits)
     };
     finish(reading, printed, out);
 }

@@ -15,7 +15,7 @@ watch's subject, its digest (4). It needs no key.
 | `waits --project PROJECT [--kind party\|question\|dependency\|resource\|account\|host\|delegate\|news\|step\|room\|turn\|sign-off] [--party PARTY] [--due DURATION] [--after CURSOR]` | every live wait in the project, a line each: its task, its kind and object, *since*, bound and what happens at it, and who hears; overdue first, then by bound, then by task, a page and its cursor (`results.md`, 1, *`waits`*); `--kind` takes a kind as `task show` prints it, PARTY a party's number, DURATION a duration as `--timeout` takes one, at most 30 days | `waits{project, kind, party, due}` (jig's `client/domain/contract/reads.md`, 1.2) |
 | `project show PROJECT` | the project: its name, whether it is public and, if so, its public page's path, and its homes, its roles, each with its parties and its spend per period, and its policy's spend per period; its open period, its number, start and next start (`../../domain/routing.md`, 7), its budget and what is reserved, spent and left of it; and each party's pool in it, with the same numbers. A deleted project, its read answered gone (jig's `client/domain/contract/reads.md`, section 1), prints `project 3 was deleted` on stderr, exit 2, where one unknown prints `unknown` | a project, and its spend's first page |
 | `task list --project PROJECT [--parent TASK] [--label chat\|goal] [--tracked] [--mine] [--ended] [--order activity\|priority] [--after CURSOR]` | task lines of one group: the live tasks, or with `--ended` the ended; with `--parent`, that task's delegates alone | `tasks{query}` (jig's `client/domain/contract/reads.md`, 1.1, its parent key) |
-| `task show TASK [--tree] [--activity COUNT] [--run]` | a task's document, with its acts, its text saying under `next run:` why a run that can't start waits and what to run; with its live tree, its COUNT latest activity lines, its live run, in one answer; for a copy's holder, then its copy, its offer, its change and its asks, and its state (`../../domain/copies/README.md`, 6; `../../domain/copies/offers.md`, 2 and 7) | `task{n}`, `tree{root}`, `activity{n}`, `run{n}`; the forge family's copy read |
+| `task show TASK [--tree] [--activity COUNT] [--run] [--output]` | a task's document, with its acts, its text saying under `next run:` why a run that can't start waits and what to run; with its live tree, its COUNT latest activity lines, its live run, in one answer; for a copy's holder, then its copy, its offer, its change and its asks, and its state (`../../domain/copies/README.md`, 6; `../../domain/copies/offers.md`, 2 and 7); with `--output`, last, its processes and their kept output as `task output TASK` prints its first page, within what the result's text leaves, a cut ending with `task output`'s read-on line | `task{n}`, `tree{root}`, `activity{n}`, `run{n}`, `processes{n, after}`, `output{n, attempt, process, from}`; the forge family's copy read |
 | `role list --project PROJECT [--after CURSOR]` | the project's live standing roles, label 3 (`../../domain/agent/standing.md`, section 6), a line each: its number, its charter, its state, what its period's budget has left, and its Now's first line, or `no Now yet` | `tasks{query}` by label, and the notes read of each role's scope by the description `now` (jig's `client/domain/contract/reads.md`, section 1) |
 | `role show TASK [--report]` | a standing role: its task's document, as `task show` prints it, then, while a talk is open, `talking with PARTY since TIME` (jig's `domain/tasks/standing.md`, 5.6), then its Now whole, its note's name, revision and when it was written, or `no Now yet`; with `--report`, its weekly report whole in the Now's place, the note described `report` read and printed as the Now is, or `no report yet` (`../../domain/agent/standing.md`, section 8) | `task{n}`, and the notes read of its scope by the description `now`, or `report` |
 | `landing show LANDING` | a landing: its members, each candidate with its base, each gate's key with its receipt or run, the proof's state, the turn, its stale proofs and faults (`../../domain/landing.md`, section 14) | the forge's family |
@@ -31,6 +31,7 @@ watch's subject, its digest (4). It needs no key.
 | `chat show TASK [--before CURSOR]` | a conversation: its asked words where the page holds its start, then turns, words and, where the run's host gives it, provisional text, in order, a page from its end | `activity{n}`, `run{n}`, through `thread`; `task{n}` and its specification's text for the asked words |
 | `task activity TASK [--before CURSOR] [--limit COUNT]` | a task's activity, a page from its end | `activity{n}` |
 | `task turn TASK TURN [--part PART] [--from OFFSET]` | one turn of the task, TURN as `A.T`, attempt A, turn T, whole: its text, each call and its result | `turn{n, attempt, turn}` (jig's `client/domain/contract/reads.md`, section 1) |
+| `task output TASK [--process A.P] [--after CURSOR] [--from OFFSET]` | the processes a task's jobs ran, each with its label (a hook's names the hook), how it ended and how long it took, then their kept stdout and stderr in stream order, a page, from the first process's start or from PROCESS, CURSOR and OFFSET as a page's read-on line gives them (*`task output`* below) | `task{n}`, `processes{n, after}`, `output{n, attempt, process, from}` (jig's `client/domain/contract/output.md`, 3 and 4) |
 | `task notes TASK --project PROJECT [--after CURSOR]` | a page of the notes of the task's own scope, each whole, as a chat's document pane reads them: number, revision, description, body | `notes{project, task}` (jig's `client/domain/contract/reads.md`, section 1) |
 | `task text TASK [--field specification\|instructions\|result] [--from OFFSET]` | one bounded UTF-8 chunk from the stored specification words (default), effective instructions or kept report, joining sequential backend pages within the tools’ window, with total bytes and continuation | `task_text{n, field, from}` |
 | `task tree TASK` | a task's live tree: its root and each row its window holds, a chip a line, and what it folds (`results.md`, 1) | `tree{root}` |
@@ -160,6 +161,58 @@ watch's subject, its digest (4). It needs no key.
   turn past the engine's bound on one read, or the client's limit for
   one document, is answered with its size and that it is past the limit,
   exit 0; the agent reports it as a finding (`bounds.md`, section 1).
+- **`task output`** prints what a job's page shows of its processes
+  (`../pages/task-output.md`) by the same reads, so with their access
+  and retention: a party with a role in the task's project, live or
+  ended, its output until its turns' horizon (jig's
+  `client/domain/contract/output.md`, 4). It reads the task's document
+  too, to know whether it lives.
+  - *Its processes,* on a call without `--process`, first: each that
+    `processes{n}` lists, from its first page on until a page gives no
+    `after`, at most 256, a line each, `process A.P: LABEL · ENDING ·
+    DURATION`, the ending and duration in `../pages/task-output.md`,
+    2's words (`exit 0`, `signal 9`, `running since TIME` with TIME as
+    the tools print one, `no end kept`), no duration where no end is
+    kept; past 256, `more processes are not shown`.
+  - *Their output,* each process in that order, under `process A.P
+    output:`, or `process A.P output from byte OFFSET:` where the page
+    starts inside it, read forwards, from `Start` and on from each
+    page's `after`, until a page holds its end or answers empty, the
+    records it reads decoded as one stream by jig's `output` helper
+    (jig's `client/domain/client/helpers.md`, 7). A line prints `out|
+    TEXT` or `err| TEXT` by its first run's pipe, and each later run on
+    the other pipe on a line of its own, `out+ TEXT` or `err+ TEXT`,
+    continuing the line above; a gap prints `N bytes not kept here.`
+    and the end `Ended: ENDING after DURATION.`
+    (`../pages/task-output.md`, 5).
+  - *A page* holds whole lines within the result's text less 512 bytes
+    (`bounds.md`, section 1; `task show --output` within what its other
+    parts leave). The first line that doesn't fit ends it with `read on
+    with: task output TASK --process A.P [--after CURSOR] --from
+    OFFSET`: the line's process, the cursor the page holding its start
+    was read from, its start being the first byte its first character
+    needs, which a pipe's character cut across pages can put on an
+    earlier page than its offset, none for a process's first page, and
+    the line's offset, so the call that reads on decodes from that
+    page and prints from that line, its
+    process's later lines and the processes after it. A line longer
+    than a page's whole room prints cut at a character, then `rest of
+    the line not shown`, and its page reads on from the next line.
+    While the task lives, a process with no end kept holds back its
+    last line where no line feed ends it, which the read-on line names;
+    otherwise the last page ends with `no more`.
+  - *Its refusals:* a task the party may not see, a PROCESS the task has
+    not, or a CURSOR not that process's, as jig answers them, unknown or
+    malformed (`results.md`, 3); a page saying gone, the processes
+    listed, then `its output was dropped with its turns` and `no more`;
+    no process, `no output yet` while the task lives and `no output was
+    kept` once it has ended.
+  - *Its JSON* (`results.md`, 2): `task`; `processes`, each as jig's
+    `OutputProcess`; `output`, a process each, its `attempt`, `process`,
+    `from` and `lines`, a line `{"at", "runs": [{"pipe", "text"}]}`,
+    `{"at", "gap": BYTES}` or `{"at", "end": ENDING}`; `dropped`; and
+    `read_on`, the call, null on the last page. `task show --output`
+    holds the same object as `output`.
 - **The forge's changes are read on the forge,** with whatever the agent
   chooses, its API, `git` or a command line of the forge's, as a person
   reads them there: temper is agnostic about how (the user, 10-26). The

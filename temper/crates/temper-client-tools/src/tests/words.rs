@@ -86,7 +86,7 @@ fn argv_takes_a_group_and_a_verb() {
         (
             &["task", "show", "41"],
             jig::rows::TASK_AT,
-            &[Some(Values::One(Value::Number(41))), None, None, None, None, None, None],
+            &[Some(Values::One(Value::Number(41))), None, None, None, None, None, None, None],
         ),
         (&["forge", "setup", "3", "--key", "k"], 35, &[Some(Values::One(Value::Number(3))), None, None, None, None]),
         (&["me"], jig::rows::ME_AT, &[None, None, None]),

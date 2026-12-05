@@ -211,6 +211,7 @@ pub const TOOLS: &[&Tool] = &[
     &rows::DEPLOYMENT_BUDGETS,
     &crate::dial::SHOW,
     &crate::dial::SET,
+    &rows::TASK_OUTPUT,
 ];
 
 #[cfg(test)]

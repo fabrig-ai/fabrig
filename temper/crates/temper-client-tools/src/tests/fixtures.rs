@@ -443,6 +443,7 @@ impl Harness {
                 | crate::jig::rows::REVISIONS_AT
                 | crate::jig::rows::PROPOSAL_AT
                 | crate::jig::rows::TASK_TEXT_AT
+                | crate::jig::rows::TASK_OUTPUT_AT
                 | crate::jig::rows::TASK_NOTES_AT
                 | crate::jig::rows::DEPLOYMENT_CENSUS_AT
                 | crate::jig::rows::WORKER_LIST_AT..=crate::jig::rows::WORKER_REMOVE_AT

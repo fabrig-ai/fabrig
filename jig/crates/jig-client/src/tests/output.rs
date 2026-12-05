@@ -1,6 +1,6 @@
-use crate::output::{Line, Run, lines};
-use jig_client::contract as c;
-use jig_client::contract::OutputPipe::{Stderr, Stdout};
+use crate::contract as c;
+use crate::contract::OutputPipe::{Stderr, Stdout};
+use crate::output::{Line, LocatedLine, Run, lines, located_lines};
 use skein_lib::{List, Wall};
 
 const LOST_BYTES: u64 = 1_048_576; // One MiB in the gap fixture.
@@ -150,4 +150,26 @@ fn drawn<const N: usize>(parts: [c::OutputPart; N]) -> Box<[Line]> {
         record
     });
     lines(&records)
+}
+
+#[test]
+fn a_line_crossing_pages_keeps_the_offset_where_it_began() {
+    let first_page = c::OutputRecord { at: 0, part: chunk(&[(Stdout, b"one\nbu")]) };
+    let second_page = c::OutputRecord { at: 6, part: chunk(&[(Stdout, b"ilt\n")]) };
+    assert_eq!(
+        located_lines(&[first_page, second_page]).as_ref(),
+        &[
+            LocatedLine { at: 0, line: text(&[(Stdout, "one")], Some(Stdout)) },
+            LocatedLine { at: 4, line: text(&[(Stdout, "built")], Some(Stdout)) },
+        ]
+    );
+}
+
+#[test]
+fn a_line_already_in_progress_starts_at_the_first_records_offset() {
+    let record = c::OutputRecord { at: 6, part: chunk(&[(Stdout, b"ilt\n")]) };
+    assert_eq!(
+        located_lines(&[record]).as_ref(),
+        &[LocatedLine { at: 6, line: text(&[(Stdout, "ilt")], Some(Stdout)) }]
+    );
 }

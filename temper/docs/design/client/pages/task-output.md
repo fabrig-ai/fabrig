@@ -118,17 +118,14 @@ of it, in the browser and, from the same view, in the terminal.
 
 ## 5. As text
 
-- **One stream per pipe:** a chunk's runs say which pipe each of its
-  bytes came from. The window's bytes of each pipe are decoded as one
-  UTF-8 stream across chunks and across the other pipe's runs, so a
-  character split by them is drawn whole where its last byte falls. A
-  sequence that is invalid, or cut by a gap or by the window's edge, is
-  drawn as U+FFFD.
-- **Its control characters:** every character of Unicode's category Cc
-  but line feed and tab is drawn escaped as `\u{H}`, its code in
-  lower-case hexadecimal with no padding, as Rust's `escape_unicode`
-  writes it: an escape `\u{1b}`, a carriage return `\u{d}`. Colours are
-  later (`../../draft/hook-output.md`, 9).
+- **Decoded by jig's `output` helper** (jig's
+  `client/domain/client/helpers.md`, 7), the window's records as one
+  stream: each pipe's bytes one UTF-8 stream across chunks and the other
+  pipe's runs, a sequence invalid or cut by a gap or the window's edge
+  drawn as U+FFFD, control characters but line feed and tab escaped as
+  `\u{H}`. Colours are later (`../../draft/hook-output.md`, 9). The
+  terminal's command line decodes with it too (`../ctl/tools-reads.md`,
+  1, *`task output`*).
 - **Lines:** a line feed ends a line, whichever pipe it came from. A
   line holds its runs in the order read, each stderr run marked apart.
 - **A gap** is a line of its own where it fell: "N bytes not kept
@@ -147,7 +144,16 @@ of it, in the browser and, from the same view, in the terminal.
   among that change's "Its tasks", which is among the closer's under
   the goal's plan. Its row names it by its kind's title
   (`shared-behaviour.md`, 1, *A task's title on a line*) and links its
-  page.
+  page. These stay after its goal has ended: the goal's page leads to
+  its closer, the closer's to its change, the change's to its job.
+- **By its address,** live or ended, the same page: an ended job reads
+  as any ended task (jig's `client/domain/contract/documents.md`, 7),
+  its processes and their output until its turns' horizon, and its
+  document until its record's (jig's `protocol/store/retention.md`, 2
+  and 7), each read with the access it had while it ran. In the
+  terminal, `task show` reads it by its number as it reads any task,
+  and `task show --output` and `task output` print its processes and
+  their output by the same reads (`../ctl/tools-reads.md`, 1).
 - **From its hold:** a job held for its failures keeps 128 bytes of the
   last on its hold (`../../domain/worker/jobs.md`, 4). A held job's card
   ends with the link "Its output" to its task's page, where its latest
@@ -193,9 +199,19 @@ Focused unless named fuzzy; `../../draft/hook-output.md`, 8, part 6.
   refusal's words; a job's title on its heading and a plan's rows;
   "Its output" on a held job's card in each place of 6 and on no other
   held card.
+- **A goal's close job across its end,** on the real engine (6): the
+  engine's domain world reads it by its number, its processes and their
+  output while it runs, then again once it, its change, its closer and
+  its goal have ended, each of those listed among its requester's ended
+  delegates. `task show` and `task list --ended --parent` print them,
+  `task show --output` and `task output` its processes and output,
+  and a party with no role in its project is refused, as while it ran.
+  The client world opens its page from the ended goal's page, through
+  the closer's and the change's, and by its address.
 - **A browser story,** the nineteenth of `../web/testing.md`, 6: a job's page opened
-  while its hook prints, following its output to its end; written and
-  compiled, run after landing.
+  while its hook prints, following its output to its end, then, its
+  goal ended, reached from the goal's page and reopened by its address;
+  written and compiled, run after landing.
 
 ## 9. Open questions
 
