@@ -167,11 +167,13 @@ pub enum Op {
     },
     Note {
         entry: notes::New,
+        headline: Option<Box<[u8]>>,
         recalled: Option<u32>,
         records: Box<[u64]>,
     },
     NoteLines {
         entry: notes::New,
+        headline: Option<Box<[u8]>>,
         recalled: u32,
         range: notes::LineRange,
         records: Box<[u64]>,

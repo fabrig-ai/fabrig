@@ -25,8 +25,8 @@ fn supplied_profiles_have_valid_domain_limits() {
         limits.store.orphan_erases,
     )
     .expect("profile store bounds");
-    assert_eq!(sizes.value, 101_292_247, "stock's derived value requirement");
-    assert_eq!(limits.store.store.value - sizes.value, 2_357_293, "room in the unchanged shipped envelope");
+    assert_eq!(sizes.value, 122_116_311, "stock's derived value requirement");
+    assert_eq!(limits.store.store.value, sizes.value);
     let writes = jig_domain_core_vocabulary::settings::writes_bound(&limits.core).expect("profile settings writes");
     assert!(writes <= limits.journal.writes, "stock journal");
     let mut problems = crate::Problems::empty();
@@ -108,9 +108,9 @@ fn configured_read_room_is_smaller_than_the_maximum_frame() {
     // The frame bound is TurnRecord::encoded_bound + 12, including
     // version, optional read, transcript length, checksum and both lengths.
     const MAX_FRAME: u64 = 33_554_496;
-    // The map page holds the largest settings revision and its key;
+    // The map page holds the largest stored value and its key;
     // direct read room is the separately configured resume bound.
-    let (request, page) = (262_144, 103_651_619);
+    let (request, page) = (262_144, 122_118_390);
     let configured = crate::stock();
     let codec = jig_protocol_store::codec::limits(&configured.core).expect("profile codec");
     assert_eq!(u64::from(configured.core.resume_bytes), request);
@@ -195,7 +195,7 @@ fn standard_holds_fabrig_scale() {
     assert_eq!(limits.core.people.operations, 81);
     assert_eq!(limits.core.people.inbox_tasks, tasks.tasks * 2);
     assert_eq!(limits.core.people.inbox_recipients, 176);
-    assert_eq!(limits.core.people.words, 8_192);
+    assert_eq!(limits.core.people.words, tasks.message_bytes);
     assert_eq!(limits.core.authority.grants, 16);
     assert_eq!(limits.core.authority.segments, 8);
     assert_eq!(limits.core.authority.batch, 32);
@@ -206,10 +206,26 @@ fn standard_holds_fabrig_scale() {
     assert_eq!(limits.core.documents.segments, profile::name_segments(&tasks, &limits.core.authority));
     assert_eq!(limits.hub.inbox, 82);
     let store = limits.store.store;
-    assert_eq!(store.value, 103_649_540);
+    assert_eq!(store.value, 122_116_311);
     let frame = jig_protocol_store::sizes::frame(&limits.core, 33_554_432).expect("smith's largest turn frame");
     assert_eq!(store.page.bytes, store.key.checked_add(store.value).unwrap().max(frame));
     assert_eq!(Some(store.chunk), skein_kv::chunk_bytes(store.key, store.value));
+}
+
+#[test]
+fn people_words_follows_the_effective_message_bound_unless_named() {
+    let path = crate::Path::root().member(b"limits");
+    let document_limits = crate::DocumentLimits { bytes: 1024, tokens: 128, depth: 8 };
+    for (input, expected) in [
+        (br#"{"overrides":{"tasks.message_bytes":63738,"tasks.result_bytes":63738}}"#.as_slice(), 63_738),
+        (br#"{"overrides":{"people.words":512,"tasks.result_bytes":63738,"tasks.message_bytes":63738}}"#, 512),
+    ] {
+        let document = crate::document(input, &document_limits).unwrap();
+        let parsed = crate::overrides::parse(&document, 0, &path);
+        assert!(parsed.problems.is_empty(), "{:?}", parsed.problems);
+        assert_eq!(parsed.limits.core.tasks.message_bytes, 63_738);
+        assert_eq!(parsed.limits.core.people.words, expected);
+    }
 }
 
 // The core refuses new party work at its fill mark; a map whose budget is under

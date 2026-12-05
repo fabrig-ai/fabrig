@@ -212,9 +212,10 @@ fn a_restore_ask_round_trips_through_the_wire_and_the_kept_table() {
     }
     let long = w::Restore { revision: 3, reason: skein_lib::bytes::zeroed(65536) };
     asks::restore_ask_restore(&long, &limits).expect_err("the client text bound applies to restored reasons");
-    w::Restore { revision: 3, reason: skein_lib::bytes::zeroed(65537) }
-        .encode(limits.wire())
-        .expect_err("the wire reason ceiling applies");
+    let at_ceiling = w::Restore { revision: 3, reason: skein_lib::bytes::zeroed(262_144) };
+    at_ceiling.measure(limits.wire()).expect("the wire accepts the full reason ceiling");
+    let past_ceiling = w::Restore { revision: 3, reason: skein_lib::bytes::zeroed(262_145) };
+    assert!(past_ceiling.encode(limits.wire()).is_err(), "the wire reason ceiling applies");
 }
 #[test]
 fn restored_outcomes_and_forgotten_refusals_reach_the_contract() {

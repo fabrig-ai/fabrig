@@ -271,7 +271,8 @@ clients (the browser tier's bundle may name less, with its window: `web/testing.
 a chat's document's section is read within the view's `text_bytes`, which prices one.
 
 A line of a conversation holds words the store took, and they are `long_text` too:
-a person's message or reply, up to `people.words` (8,192 on `temper-box init`'s box),
+a person's message or reply, up to `people.words` (106,462 on `temper-box init`'s box,
+its message bound, which it follows: jig's `protocol/limits.md`, 9, *A person's words*),
 and an agent's message, question or answer and a result, up to
 `tasks.message_bytes` and `tasks.result_bytes` (106,462 on it). Each draws whole in
 the browser and the terminal, never cut (jig's `client/domain/client/README.md`, section
@@ -560,7 +561,7 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   models reaches it. Default: so; or `long_text` and `document_bytes` grow with such
   a profile, or the engine stops a page at a client's bound.
 - **A new chat's first words** (4): the engine takes a task's spec up to
-  `tasks.spec_bytes`, 131,072, and its composer stops at `words_bytes`, 8,192, which
+  `tasks.spec_bytes`, 131,072, and its composer stops at `words_bytes`, 106,462 on a box, which
   jig's `client/domain/contract/documents.md`, 1 gives for a spec, a message and an answer
   alike. Default: one bound for every composer.
 - **An edit past `long_text`** (4): the client keeps its prefix and a count of

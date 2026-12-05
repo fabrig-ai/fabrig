@@ -2788,7 +2788,7 @@ const PHRASES: u32 = 3318;
 // Project name refusals add seven literal segments.
 const SEGMENTS: u32 = 6183;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76724;
+const ENGLISH_BYTES: u32 = 76740;
 const ALL: [Word; 2554] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -10295,7 +10295,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ModelApiKey => (&[b"your API key"], &[]),
         Word::ModelEffort | Word::UpdateTime => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
         Word::WaitRefused => (&[b"Next run refused \xc2\xb7 ", b""], &[Name]),
-        Word::NowWritten => (&[b"Wrote its Now: "], &[]),
+        Word::NowWritten => (&[b"Updated its status: "], &[]),
         Word::TalkOpened => (&[b"Talk opened by party "], &[Number]),
         Word::TalkEnded => (&[b"Talk ended"], &[]),
         Word::TalkLapsed => (&[b"Talk lapsed"], &[]),
@@ -10969,7 +10969,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamAreasFrom => (&[b"These areas come from .temper/areas.toml at ", b": a landing changes them."], &[Name]),
         Word::TeamArea => (&[b"Area"], &[]),
         Word::TeamCovers => (&[b"What it covers"], &[]),
-        Word::TeamTheirNow => (&[b"Their Now"], &[]),
+        Word::TeamTheirNow => (&[b"Their status"], &[]),
         Word::TeamThisWeek => (&[b"This week"], &[]),
         Word::TeamAnythingElse => (&[b"Anything else"], &[]),
         Word::TeamFitsNone => (&[b"What fits none of these"], &[]),
@@ -10997,8 +10997,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamRolesCut => (&[b"Only the first 16 are shown."], &[]),
         Word::TeamSpend => (&[b"", b" of ", b""], &[Number, Number]),
         Word::TeamSince => (&[b"A standing role \xc2\xb7 since ", b" \xc2\xb7 started by ", b""], &[Name, Name]),
-        Word::TeamNowAt => (&[b"Its Now \xc2\xb7 written at ", b""], &[Name]),
-        Word::TeamNow => (&[b"Its Now"], &[]),
+        Word::TeamNowAt => (&[b"Status \xc2\xb7 updated at ", b""], &[Name]),
+        Word::TeamNow => (&[b"Status"], &[]),
         Word::TeamReportAt => (&[b"Its weekly report \xc2\xb7 written ", b""], &[Name]),
         Word::TeamReport => (&[b"Its weekly report"], &[]),
         Word::TeamFollows => (&[b"Follows"], &[]),
@@ -11010,7 +11010,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamStartedDeployment => (&[b"deployment ", b""], &[Number]),
         Word::TeamSessions => (&[b"Sessions this week"], &[]),
         Word::TeamSessionLine => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
-        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now."], &[]),
+        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its status and what woke it, and ends by updating its status."], &[]),
         Word::TeamSessionRunning => (&[b"running"], &[]),
 
         Word::TeamKicker => (&[b"", b" \xc2\xb7 Team"], &[Name]),
@@ -11354,7 +11354,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TalkNote => (&[b"Talk with ", b" \xc2\xb7 it answers here, and the talk stays open until you leave or 30 minutes pass with nothing said."], &[Name]),
         Word::TalkTerminal => (&[b"Or in a terminal: temper ctl DIR role talk ", b" TEXT --key KEY"], &[Number]),
         Word::LeaveTalk => (&[b"Leave"], &[]),
-        Word::LeftTalk => (&[b"Left: its next session starts fresh from its Now."], &[]),
+        Word::LeftTalk => (&[b"Left: its next session starts fresh from its status."], &[]),
         Word::SteerNote => (&[b"Steer this task \xc2\xb7 words reach its live run at the next turn."], &[]),
         Word::Amend => (&[b"Amend"], &[]),
         Word::AmendTask => (&[b"Amend task ", b""], &[Number]),

@@ -358,6 +358,7 @@ fn note_rows(world: &mut World) {
                 author: notes::Author::Task { task, attempt },
             },
             recalled: None,
+            headline: None,
             records: Box::new([]),
         },
         None,

@@ -468,6 +468,20 @@ which a frame's text doesn't show.
     from its start, and no more. So does a role's talk (`talk.md`), the same chat
     page: it reads back to its thread's start within the window, and
     draws the lines after its opening alone.
+  - *Its place kept* (the user's report of 2026-12-05: "when returning
+    to a chat, the transcript jumps a bit around"): nothing drawn moves
+    unless the person pages or new lines arrive at the end. The
+    conversation's lines are drawn once its opening's reads have ended
+    (above), so a chat or a talk opens at its end in one frame, never
+    page by page as earlier pages land above, nor a talk's lines
+    dropped once its opening is read; its head, and the box, stand
+    meanwhile. Once drawn, each entry is a keyed item (skein's
+    `ui/tree.md`, 1.4), keyed by its first line's position in the
+    thread, and while the person reads back skein's screen keeps the
+    entry at the body's top row on that row as rows above it are
+    added, grow or shrink (skein's `ui/screen.md`, 5.2, *A place read
+    back*): a later page read, the head's status read again. A
+    document that arrives again unchanged draws the same frame.
   - *Past its window,* a chat of more than its window (1,048,576
     bytes; no box's chat reaches it, `../../view.md`, 4), or one whose
     earlier read lastingly fails, opens at its latest lines without its

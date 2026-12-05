@@ -508,6 +508,7 @@ section.temper-accounts button:hover { text-decoration: underline; }
 .temper-agent-page .temper-marker::after { content: ''; height: 1px; flex: 1; background: var(--temper-line); }
 .temper-agent-page .temper-marker > * { margin: 0; }
 .temper-agent-page .temper-turn:not(.temper-marker) > :not(.temper-message):not(.temper-work):not(.temper-task-card), .temper-agent-page .temper-says > [role=status] { margin: 0 0 21px 152.83px; color: var(--temper-muted); font-size: 12.83px; }
+.temper-role-status-update { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .temper-agent-page .temper-says > [role=status] { margin: 0; }
 /* .terminal-proposal and .terminal-proposal-actions. */
 .temper-agent-page .temper-cards { flex: none; max-height: none; overflow: visible; width: 100%; margin: 0; padding: 0 max(37.33px, calc((100% - 1213.33px) / 2)); list-style: none; }

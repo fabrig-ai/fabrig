@@ -2,7 +2,7 @@
 
 Kind: reference
 
-Standing roles: start, list, read their Now or report, and talk.
+Standing roles: start, list, read their status or report, and talk.
 
 ## role start
 
@@ -35,12 +35,12 @@ only ci, up_to_date or approvals. A value can be named only once.
 role list --project PROJECT [--after CURSOR]
   --project PROJECT: a project's name or number; required. The project
   --after CURSOR: a cursor, as a read prints it; optional. The cursor a page printed, to read on
-List a project's live standing roles and their Now headlines
-Prints: A line per role: its number, charter, state, budget left and Now's first line, or `no Now yet`; then a continuation or `no more`
+List a project's live standing roles and their status lines
+Prints: A line per role: its number, charter, state, budget left and the first line of its status, or `no status yet`; then a continuation or `no more`
 --json: the record roles.
 Key: none.
-Reads live tasks labelled 3 and the note described now in each
-role's own scope. The lowest-numbered matching note is its Now.
+Reads live tasks labelled 3 and the note described `now` in each
+role's own scope. The lowest-numbered matching note is its status.
 ```
 
 ## role show
@@ -48,13 +48,13 @@ role's own scope. The lowest-numbered matching note is its Now.
 ```
 role show TASK [--report]
   TASK (task): a number; required. The role's task number
-  --report: a switch. Read its weekly report instead of its Now
-Read a standing role's task document and its Now or weekly report whole
-Prints: The task document, its open talk, then its whole Now or report with note number, revision and time, or `no Now yet` / `no report yet`
+  --report: a switch. Read its weekly report instead of its status
+Read a standing role's task document and its status or weekly report whole
+Prints: The task document, its open talk, then its whole status or report with note number, revision and time, or `no status yet` / `no report yet`
 --json: the record role.
 Key: none.
-The Now or report is the lowest-numbered note described now or
-report in the role's own task scope. A supplied cut body is marked.
+The status or report is the lowest-numbered note described `now` or
+`report` in the role's own task scope. A supplied cut body is marked.
 ```
 
 ## role talk

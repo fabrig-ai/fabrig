@@ -23,12 +23,12 @@ fn role_chip() -> w::Chip {
     records::chip_from_rows(&rows)
 }
 pub(super) fn roles_host() -> Host {
-    let (mut host, _) = roles_fixture();
+    let (mut host, _) = roles_fixture(launchpad_me(true));
     finish_launchpad_wait(&mut host);
     host
 }
-fn roles_fixture() -> (Host, Duties) {
-    let (mut host, _, mut duties) = signed_host(true);
+fn roles_fixture(me: w::Me) -> (Host, Duties) {
+    let (mut host, _, mut duties) = signed_host_with(me, None, false, Wall::EPOCH, None);
     let mut watched = None;
     for _ in 0..host.env.limits.client.domain.watches {
         for open in all_openings(&duties) {
@@ -84,7 +84,16 @@ fn talk_fixture(open: bool, cost: bool, choices: bool, proposed: bool) -> Host {
 }
 #[expect(clippy::fn_params_excessive_bools, reason = "fixture flags independently supply talk facts")]
 fn talk_setup(open: bool, cost: bool, choices: bool, proposed: bool) -> (Host, Duties) {
-    let (mut host, mut history) = roles_fixture();
+    talk_setup_with(launchpad_me(true), open, cost, choices, proposed)
+}
+pub(super) fn talk_host_with_words(words_bytes: u32) -> Host {
+    let mut me = launchpad_me(true);
+    me.words_bytes = words_bytes;
+    talk_setup_with(me, true, false, false, false).0
+}
+#[expect(clippy::fn_params_excessive_bools, reason = "fixture flags independently supply talk facts")]
+fn talk_setup_with(me: w::Me, open: bool, cost: bool, choices: bool, proposed: bool) -> (Host, Duties) {
+    let (mut host, mut history) = roles_fixture(me);
     typed(&mut host, b"/talk");
     give(&mut host, Event::Send);
     assert!(host.state().talk_list());
@@ -235,8 +244,8 @@ fn a_talk_restores_unsent_words_when_chosen_again() {
 #[test]
 fn leaving_a_talk_notices_its_minutes_and_known_cost_then_goes_home() {
     for (open, cost, exit, notice) in [
-        (true, true, false, Some("Left Porter after 9 min · 42. It writes its Now.")),
-        (true, false, true, Some("Left Porter after 9 min. It writes its Now.")),
+        (true, true, false, Some("Left Porter after 9 min · 42. It updates its status.")),
+        (true, false, true, Some("Left Porter after 9 min. It updates its status.")),
         (false, false, false, None),
     ] {
         let mut host = talk_host(open, cost);

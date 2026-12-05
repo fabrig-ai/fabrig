@@ -748,6 +748,7 @@ fn write_goal_report(
                 author: notes::Author::Task { task: run.task, attempt: run.attempt },
             },
             recalled,
+            headline: None,
             records: Box::new([]),
         },
     );

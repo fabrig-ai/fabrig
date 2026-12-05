@@ -103,10 +103,11 @@ fn note(name: u64, recalled: Option<u32>, records: Box<[u64]>, lines: bool) -> o
             entry,
             recalled: recalled.expect("line edit names a revision"),
             range: notes::LineRange { first: 1, remove: 1, join: false },
+            headline: None,
             records,
         }
     } else {
-        ops::Op::Note { entry, recalled, records }
+        ops::Op::Note { entry, recalled, headline: None, records }
     }
 }
 
