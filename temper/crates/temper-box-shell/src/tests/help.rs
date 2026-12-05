@@ -11,7 +11,7 @@ fn tui_help_explains_closing_and_ending_the_sign_in() {
     for required in [
         "`/quit` (`/exit` works too) or Ctrl+C closes the TUI and keeps the sign-in",
         "On the sign-in screen, use Ctrl+C",
-        "`q` types a character on every screen",
+        "`q` does not quit",
         "The TUI has no sign-out action",
         "Close the TUI",
         "`temper-box open DIR http://HOST:PORT`",
@@ -28,7 +28,7 @@ fn tui_help_explains_closing_and_ending_the_sign_in() {
     assert!(search.lines().any(|line| line.starts_with("tui:")), "sign out must discover the TUI page: {search}");
     let commands = temper_client_shell::CLIENT.commands.first().expect("bare form").notes;
     assert!(commands.contains("`/exit` or Ctrl+C closes it without signing out"));
-    assert!(commands.contains("`q` types a character on every screen"));
+    assert!(commands.contains("`q` does not quit"));
 }
 
 #[test]
