@@ -1,7 +1,7 @@
 //! The store: repositories and what they hold (skein/docs/design/testing/fakes/forge.md, 2.2).
 //!
 //! A repository has its users' permissions, its labels, its items (issues and
-//! pull requests, numbered together from one), its branches and the commits
+//! pull requests on one numbering), its branches and the commits
 //! it has, the statuses on those commits, and its wiki. Every container is
 //! bounded by the limits, and one more of anything is refused as full.
 
@@ -382,6 +382,29 @@ impl Repository {
 }
 
 impl Item {
+    /// A newly opened issue, before it is given its number.
+    pub(crate) fn issue(
+        limits: &Limits,
+        title: Box<[u8]>,
+        body: Box<[u8]>,
+        author: u64,
+        labels: Set<Box<[u8]>>,
+        at: Time,
+    ) -> Item {
+        Item {
+            title,
+            body,
+            author,
+            state: State::Open,
+            labels,
+            comments: Map::with_capacity(limits.comments),
+            dependencies: Set::with_capacity(limits.dependencies),
+            created: at,
+            updated: at,
+            pull: None,
+        }
+    }
+
     pub(crate) fn kind(&self) -> Kind {
         match self.pull {
             Some(_) => Kind::Pull,

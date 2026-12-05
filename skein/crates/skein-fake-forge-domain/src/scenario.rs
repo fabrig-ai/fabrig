@@ -11,10 +11,10 @@ use alloc::boxed::Box;
 use skein_lib::bytes::copy_of;
 use skein_lib::{Duration, Env, usize_of};
 
-use crate::api::{Cue, Error, File, Permission, Setup, What};
+use crate::api::{Cue, Error, File, IssueSeed, Permission, Setup, What};
 use crate::domain::{Config, Domain};
 use crate::git::{self, Object};
-use crate::store::{Repository, fit_names, fit_numbers, fits};
+use crate::store::{Item, Repository, fit_names, fit_numbers, fits};
 
 /// A lagging pull-request view (testing/fakes/forge.md, 2.3).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -139,6 +139,45 @@ pub fn unborn_repository(domain: &mut Domain, config: &Config, setup: Setup) {
     repository.has.remove(&first);
     drop(domain.commits.remove(&first));
     domain.made = made;
+}
+
+/// Seeds a fresh repository with ordinary open issues starting at `first`.
+/// Setup schedules no hooks, records no writes and grants no permissions.
+///
+/// # Panics
+/// The repository must exist and have issued no item numbers. The caller
+/// must supply a positive `first`, room for the next number after the seed,
+/// and issues that fit the count and text limits, with nonempty titles.
+pub fn seed_issues(
+    domain: &mut Domain,
+    config: &Config,
+    repository: &[u8],
+    first: u64,
+    author: u64,
+    issues: Box<[IssueSeed]>,
+) {
+    let limits = &config.limits;
+    let id = domain.id(repository);
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    assert_eq!(repository.numbered, 0, "issues are seeded before any item is numbered");
+    let count = u32::try_from(issues.len()).expect("bounded seed count");
+    assert!(count <= limits.items.min(repository.items.capacity()), "seed issues fit");
+    let before = first.checked_sub(1).expect("the first issue number is positive");
+    first.checked_add(u64::from(count)).expect("the next item number fits");
+    for issue in &issues {
+        assert!(!issue.title.is_empty(), "a seed issue has a title");
+        fits(&issue.title, limits.title_bytes).expect("a seed title within the limits");
+        fits(&issue.body, limits.body_bytes).expect("a seed body within the limits");
+    }
+    if issues.is_empty() {
+        return;
+    }
+    repository.numbered = before;
+    for IssueSeed { title, body } in issues {
+        let labels = skein_lib::Set::with_capacity(limits.labels);
+        let item = Item::issue(limits, title, body, author, labels, domain.clock);
+        repository.number(item);
+    }
 }
 
 /// Marks a commit's path as a symbolic link for contents listings.

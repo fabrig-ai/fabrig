@@ -982,6 +982,13 @@ pub struct Ended {
 
 // A scenario: what a world sets the forge up with.
 
+/// The text of one open issue to seed in a fresh repository.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct IssueSeed {
+    pub title: Box<[u8]>,
+    pub body: Box<[u8]>,
+}
+
 /// A repository to add: its name, its default branch at a first commit of
 /// `tree`, its labels, its CI, its protected branch, and whether a subscriber
 /// hears of its changes.
