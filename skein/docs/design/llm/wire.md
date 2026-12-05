@@ -184,7 +184,11 @@ refuses the configuration and names the relationship:
   reasoning limit; of `response`, its status, the known usage fields,
   its `service_tier`, error and incomplete details. It never keeps `response.output`,
   `instructions`, `tools` or per-item usage attribution, which echo what
-  it already has or does not read.
+  it already has or does not read. A completed reasoning item's typed
+  summary entries can be kept for display. Summary delta and summary-only
+  progress events yield no output and consume none of the answer,
+  reasoning, or retained-value allowance. The stream still has to frame
+  and parse as the dialect requires.
 - **Of an error,** each dialect keeps its type, code, message, the field
   it names (`param`) and the reset it gives, and of the response head
   the route's request id and limit fields; the report (`vocabulary.md`, section 1.5) is
@@ -207,7 +211,10 @@ refuses the configuration and names the relationship:
   item under the opt-in of section 1.8, which becomes a dropped block.
 - **Memory is one event's retained values,** the tokenizer's text buffer
   and depth stack, and the reader's chunk: never an event's wire bytes.
-  The size of what a provider echoes changes no bound.
+  The size of what a provider echoes changes no bound. Keep optional
+  summary data in bounded space, independently of mandatory fields.
+  Exhausting a summary's space scans past its excess instead of failing
+  the event or crowding out encrypted replay, words or calls.
 - **Arguments stay text.** Responses' arguments are a string holding JSON;
   the decoder keeps the string's text and never parses it. The caller
   does.

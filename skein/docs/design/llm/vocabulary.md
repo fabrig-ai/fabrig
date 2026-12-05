@@ -69,14 +69,19 @@ completed blocks in provider order, its stop reason, token usage and
 the speed that served it (1.3).
 Delta indexes are the provider's output/content indexes, not the order in
 which completed blocks are delivered. A part's index within an item, a
-message's content part or a reasoning summary's part, is not an output
-item: parts are streamed as deltas and their bytes are within the answer,
-so no count bounds them, and a reasoning summary has as many parts as the
-model writes. A run of consecutive reasoning items is one block: Responses
+message's content part, is not an output item: parts are streamed as
+answer deltas under the answer bound. Responses summary deltas are not
+output. One completion can keep at most 16 KiB of decoded UTF-8 summary
+text from completed items, in order, cutting at a character boundary.
+Admit the original completion and its encrypted replay first. Retain the
+summary only in spare room for its encoding; where it will not fit, drop
+it, not a mandatory field or block. There is no separate retained block
+or schema field: summaries ride in the existing reasoning objects. A run
+of consecutive reasoning items is one block: Responses
 writes a reasoning item for each segment of its reasoning, many before one
 call, and Anthropic may write thinking blocks back to back. The block
-holds the run's items in order, each as it came, and replays them as they
-came, so a completion's blocks follow its calls and texts, not its
+holds the run's items in order, and replays them with the display lists
+empty (`wire.md`, 1.8), so a completion's blocks follow its calls and texts, not its
 reasoning's segments. Each item is within the reasoning limit; the run's
 items together are within the completion's share of reasoning, output
 items × reasoning, which the receiving reservation already holds, and
