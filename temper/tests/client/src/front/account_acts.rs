@@ -1047,6 +1047,7 @@ pub(super) fn playground_answer(running: bool) -> temper_client_protocol_wire::v
     let mut cues = skein_lib::List::with_capacity(1);
     cues.push(b"Change the title".as_slice().into()).expect("one cue");
     w::PlaygroundAnswer {
+        tours: skein_lib::List::with_capacity(0),
         project: Some(1),
         forge: 2,
         provider: PROVIDER,

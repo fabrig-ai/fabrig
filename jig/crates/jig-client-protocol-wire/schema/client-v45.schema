@@ -68,7 +68,7 @@ enum ApprovalDecided { approved: ApprovalApproved, refused, used, expired, unkno
 record ApprovalSignIn { secret: secret 64 grant: option secret 32 }
 record ApprovalFull { sign_ins: u32 earliest: u64 until: u64 }
 enum ApprovalSignInAnswer { signed_in: SignedIn, waiting, refused, expired, used, unknown, not_ready, busy, full: ApprovalFull, not_granted }
-record DocumentText { bytes: text 65536 cut: bool }
+record DocumentText { bytes: text 262144 cut: bool }
 record ChipExecutorAgent { charter: u32 scope: option text 32 = none }
 record ChipExecutorProcedure { connector: u16 kind: u32 }
 record ExecutorParty { party: u64 }
@@ -127,9 +127,9 @@ record ActorProjectDeployment { project: u32 }
 enum Actor { party: ActorParty, task: ActorTask, deployment, project_deployment: ActorProjectDeployment }
 enum PartyKind { person, service }
 record Party { number: u64 kind: PartyKind name: text 65536 }
-record DecisionRejected { reason: text 65536 }
+record DecisionRejected { reason: text 262144 }
 record DecisionReleased { again: option bool }
-record DecisionLeftHeld { reason: text 65536 }
+record DecisionLeftHeld { reason: text 262144 }
 enum Decision { accepted, rejected: DecisionRejected, passed_up, released: DecisionReleased, left_held: DecisionLeftHeld }
 record AttemptFailure { attempt: u64 class: FailureClass reason: text 65536 at: u64 }
 record ExecutorAgent { charter: u32 }
@@ -198,9 +198,9 @@ record ChipPhaseRow { parent: option u32 value: ChipPhaseOwnerFields }
 record ClosingFields { delegates: u32 connectors: option list 32 u16 stage: option ClosingStage ending: option u32 }
 record ClosingRow { parent: option u32 value: ClosingFields }
 record EndingTaskFields { value: u32 }
-record EndingFailedFields { reason: option text 65536 }
-record EndingCancelledFields { by: Actor reason: option text 65536 at: option u64 }
-record EndingWithdrawnFields { reason: text 65536 }
+record EndingFailedFields { reason: option text 262144 }
+record EndingCancelledFields { by: Actor reason: option text 262144 at: option u64 }
+record EndingWithdrawnFields { reason: text 262144 }
 record EndingDecidedFields { by: u64 party: option Party how: option Decision at: u64 }
 enum EndingFields { task: EndingTaskFields, done, failed: EndingFailedFields, cancelled: EndingCancelledFields, withdrawn: EndingWithdrawnFields, decided: EndingDecidedFields, deleted }
 record EndingRow { parent: option u32 value: EndingFields }
@@ -228,7 +228,7 @@ record ResultValueOwnerVerdictFields { verdict: u32 words: DocumentText fields: 
 record ResultValueVerdictFields { verdict: u32 words: DocumentText fields: list 32 ResultField tasks: list 32 u32 proposal: option ProposalKey }
 record ResultValueChangeFields { kind: u16 part: Part words: DocumentText }
 record ResultValueChoiceFields { option: u32 by: Party reason: DocumentText }
-record ResultValueApprovedFields { state: bytes 65536 words: option DocumentText }
+record ResultValueApprovedFields { state: bytes 262144 words: option DocumentText }
 record ResultValueFailureFields { value: DocumentText }
 record ResultValueWordsFields { value: DocumentText }
 enum ResultValueFields { report: ResultValueReportFields, owner_verdict: ResultValueOwnerVerdictFields, verdict: ResultValueVerdictFields, change: ResultValueChangeFields, choice: ResultValueChoiceFields, approved: ResultValueApprovedFields, failure: ResultValueFailureFields, words: ResultValueWordsFields }
@@ -243,10 +243,10 @@ record HoldReason { rows: bytes 16777216 }
 record ChipDetails { rows: bytes 16777216 }
 record ChipEnding { rows: bytes 16777216 }
 record ResultValue { rows: bytes 16777216 }
-record PersonAnswerChoice { option: u32 reason: text 65536 }
-record PersonAnswerApproved { state: bytes 65536 words: option text 65536 }
-record PersonAnswerWords { value: text 65536 }
-record PersonAnswerCannot { reason: text 65536 }
+record PersonAnswerChoice { option: u32 reason: text 262144 }
+record PersonAnswerApproved { state: bytes 262144 words: option text 262144 }
+record PersonAnswerWords { value: text 262144 }
+record PersonAnswerCannot { reason: text 262144 }
 enum PersonAnswer { choice: PersonAnswerChoice, approved: PersonAnswerApproved, words: PersonAnswerWords, cannot: PersonAnswerCannot }
 record AddressChange { revision: Revision address: PersonAddress }
 record ParameterNumber { name: u32 value: u64 }
@@ -310,8 +310,8 @@ enum PolicyEdit { project_spend: PolicyEditProjectSpend, role: PolicyEditRoleVal
 record HeldRolePolicy { role: u32 }
 enum HeldRole { owner, maintainer, member, observer, policy: HeldRolePolicy }
 record Holding { party: u64 role: HeldRole }
-record Message { project: u32 task: u64 words: text 65536 }
-record AnswerQuestion { task: u64 message: u64 words: text 65536 }
+record Message { project: u32 task: u64 words: text 262144 }
+record AnswerQuestion { task: u64 message: u64 words: text 262144 }
 record AnswerPerson { task: u64 revision: Revision answer: PersonAnswer }
 enum AnswerOn { question: AnswerQuestion, person: AnswerPerson }
 record Answer { project: u32 on: AnswerOn }
@@ -324,20 +324,20 @@ enum DecideOn { proposal: DecideProposal, escalation: DecideEscalation }
 record Decide { project: u32 on: DecideOn }
 record Release { project: u32 task: u64 revision: Revision again: option bool }
 record Measure { project: u32 task: u64 revision: Revision }
-record Amend { project: u32 task: u64 revision: option Revision change: Amendment reason: text 65536 }
-record Stop { project: u32 task: u64 reason: text 65536 = "" }
+record Amend { project: u32 task: u64 revision: option Revision change: Amendment reason: text 262144 }
+record Stop { project: u32 task: u64 reason: text 262144 = "" }
 record Leave { project: u32 task: u64 }
 record Conclude { project: u32 task: u64 }
 record Concluded { by: u64 at: u64 }
 record RefusalConcluded { at: u64 }
-record Cancel { project: u32 task: u64 reason: text 65536 grace: option duration }
-record Move { project: u32 task: u64 reason: text 65536 }
+record Cancel { project: u32 task: u64 reason: text 262144 grace: option duration }
+record Move { project: u32 task: u64 reason: text 262144 }
 record Seen { through: SeenThrough }
 record EditNote { project: u32 note: u64 scope: NoteScope revision: Revision description: text 65536 body: text 65536 references: list 32 u64 }
 record DeleteNote { project: u32 note: u64 scope: NoteScope revision: Revision }
 record ChangePolicy { project: u32 edit: PolicyEdit }
 record SetRoles { project: u32 holdings: list 32 Holding }
-record MakeService { project: u32 name: text 65536 role: HeldRole }
+record MakeService { project: u32 name: text 262144 role: HeldRole }
 record SetPool { project: u32 party: u64 budget: u64 }
 enum Operation { message: Message, amend: boxed Amend, cancel: Cancel, release: Release, stop: Stop, move_task: Move }
 record Compound { project: u32 operations: bytes 1048576 }
@@ -367,7 +367,7 @@ record ProposeAmendment { task: u64 revision: Revision change: Amendment }
 # items is a list of length-prefixed SettingItem records, at most 128, as ChangeSettings' items are.
 record ProposeSettings { against: u32 items: bytes 1114240 }
 enum ProposeAction { batch: ProposeBatch, amendment: boxed ProposeAmendment, settings: ProposeSettings }
-record Propose { project: u32 action: ProposeAction reason: text 65536 }
+record Propose { project: u32 action: ProposeAction reason: text 262144 }
 record Withdraw { project: u32 proposal: u64 }
 enum AskAccountHolder { own, deployment }
 record AskSignIn { holder: AskAccountHolder provider: u32 }
@@ -513,7 +513,7 @@ record SpendPage { rows: list 32 FundingRecord before: option Cursor after: opti
 enum MessageProposalKind { batch, effect, amend, widen, release, settings }
 enum NoticeState { held, done, failed, cancelled, unreadable }
 enum NewsClass { wakes, kept, dropped }
-record WordResultApproved { state: text 65536 words_present: bool }
+record WordResultApproved { state: text 262144 words_present: bool }
 record WordResultVerdict { code: u32 fields: list 32 ResultField }
 record WordResultChange { connector: u16 kind: u16 resource: u64 }
 enum WordResult { approved: WordResultApproved, report, verdict: WordResultVerdict, change: WordResultChange, failed, cancelled, job }
@@ -548,7 +548,11 @@ record ActivityHeard { value: Word }
 record ActivityNotified { recipient: Requester word: Word }
 enum RunFresh { moved, closed, cut, limit, session }
 record ActivityRunBegan { attempt: u64 why: RunWhy resumed: bool fresh: option RunFresh }
-record ActivityRunEnded { attempt: u64 end: RunEnd spent: u64 }
+record RunBoundTurns { value: u32 }
+record RunBoundTime { value: duration }
+record RunBoundSpend { value: u64 }
+enum RunBound { turns: RunBoundTurns, time: RunBoundTime, spend: RunBoundSpend }
+record ActivityRunEnded { attempt: u64 end: RunEnd spent: u64 bound: option RunBound = none cut: list 16 text 256 = [] }
 record ActivityTurn { reply: u64 attempt: u64 turn: u32 read: option u64 }
 record ActivityDecidedProposal { number: u64 made: bool }
 record ActivityDecided { revision: u64 proposal: option ActivityDecidedProposal }
@@ -799,7 +803,8 @@ enum LiveCall { decoded: LiveCallDecoded, raw: LiveCallRaw }
 record ProvisionalTurnName { attempt: u64 number: u32 retry: u32 }
 record WritingCall { id: text 256 tool: text 64 from: u32 through: u32 input: text 65536 cut: bool }
 record RunText { attempt: u64 began: option u64 turn: ProvisionalTurnName from: u32 through: u32 text: text 65536 cut: bool call: option LiveCall writing: option WritingCall }
-record RunState { task: u64 attempt: option u64 committed_turn: u32 writing: option RunText call: option CurrentCall }
+record Background { description: option text 256 began: u64 }
+record RunState { task: u64 attempt: option u64 committed_turn: u32 writing: option RunText call: option CurrentCall background: list 16 Background = [] }
 record ProposalActionBatch { value: bytes 16777216 }
 record ProposalActionEffect { part: Part authority: AuthorityDocument attempt: u64 completion: u32 position: u32 purpose: u64 }
 record ProposalActionProcedureEffect { part: Part authority: AuthorityDocument step: u64 purpose: u64 }
@@ -841,13 +846,13 @@ enum GoalHolding { write: GoalHoldingWrite, slot: GoalHoldingSlot }
 record PersonProposalGoal { number: u64 project: u32 executor: Executor spec: Specification contract: TaskContractDocument authority: Authority numbers: Numbers funder: Funder dependencies: list 32 u64 holdings: bytes 16777216 wake: WakePolicy tracked: option u32 }
 record PersonProposalStatePending { since: u64 }
 record PersonProposalStateAccepted { by: Requester }
-record PersonProposalStateRejected { by: Requester reason: text 65536 message: u64 at: u64 }
+record PersonProposalStateRejected { by: Requester reason: text 262144 message: u64 at: u64 }
 enum PersonProposalState { pending: PersonProposalStatePending, accepted: PersonProposalStateAccepted, rejected: PersonProposalStateRejected }
 record PersonProposal { number: u64 proposer: u64 project: u32 goal: PersonProposalGoal state: PersonProposalState }
 record ProposalDecisionCreated { first: u64 last: u64 }
 record ProposalDecision { project: u32 proposer: Proposer proposal: u64 kind: MessageProposalKind by: u64 at: u64 choice: ProposalChoice created: option ProposalDecisionCreated }
 record EndedValuePersonProposal { proposal: PersonProposal decision: option ProposalDecision }
-record EscalationDecisionReject { reason: text 65536 }
+record EscalationDecisionReject { reason: text 262144 }
 enum EscalationDecision { release, reject: EscalationDecisionReject, pass }
 record EscalationDecisionRecord { project: u32 requester: u64 task: u64 revision: u64 by: u64 at: u64 decision: EscalationDecision }
 record EndedValueEscalation { task: Task decision: EscalationDecisionRecord hold: option HoldLine }
@@ -1152,7 +1157,7 @@ record OutcomeAccount { answer: AccountAnswer }
 enum Outcome { document: OutcomeDocument, made: OutcomeMade, settings_changed: OutcomeSettingsChanged, moved_to_newest: OutcomeMovedToNewest, restored: OutcomeRestored, account: OutcomeAccount, worker_pause_asked: OutcomeWorkerPauseAsked, budgets_set: OutcomeBudgetsSet }
 enum Malformed { project_mismatch, two_as_allowed, conversation_not_agent, cycle, proposed_as_allowed, ended_by, name: MalformedName, settings: MalformedSettings, settings_unchanged, running }
 record RefusalRecipe { words: text 256 }
-record RefusalJudged { at: u32 setting: Setting why: text 65536 }
+record RefusalJudged { at: u32 setting: Setting why: text 262144 }
 record RefusalMalformed { at: u32 why: Malformed }
 record RefusalForgotten { oldest: u32 }
 record AnswererNumber { number: u64 }
@@ -1200,7 +1205,7 @@ record EntranceRefusal { refusal: Refusal }
 record SetBudgets { budgets: Budgets }
 record MoveToNewest { revision: u32 }
 record Lift { hold: u64 revision: u64 with_tasks: bool }
-record Restore { revision: u32 reason: text 65536 }
+record Restore { revision: u32 reason: text 262144 }
 record ReadLists { provider: u32 }
 record ReissueService { party: u64 }
 enum Ask { message: Message, answer: Answer, take: Take, hand_back: HandBack, decide: Decide, release: Release, amend: boxed Amend, stop: Stop, cancel: Cancel, move_task: Move, seen: Seen, edit_note: EditNote, delete_note: DeleteNote, change_policy: ChangePolicy, set_roles: SetRoles, make_service: MakeService, set_pool: SetPool, compound: Compound, create: Create, propose: Propose, withdraw: Withdraw, sign_in: AskSignIn, sign_out: AskSignOut, account_change: AskAccountChange, rename: Rename, make_project: MakeProject, change_settings: ChangeSettings, move_to_newest: MoveToNewest, lift: Lift, remove_project: RemoveProject, restore: Restore, set_visibility: SetVisibility, change_model: ChangeModel, read_lists: ReadLists, talk: Message, leave: Leave, conclude: Conclude, delegate: Delegate, pause_worker: PauseWorker, reissue_service: ReissueService, measure: Measure, set_budgets: SetBudgets }

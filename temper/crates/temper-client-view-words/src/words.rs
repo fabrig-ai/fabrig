@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod cards;
 pub mod forge;
+pub mod run_end;
 mod run_wait;
 pub mod terminal;
 mod waits;
@@ -373,6 +374,8 @@ pub enum Word {
     ViewFailed,
     ViewPath,
     ViewRepositoryPath,
+    ViewWayCurrent,
+    ViewWayUnlanded,
     ViewBefore,
     ViewAfter,
     NightMode,
@@ -932,11 +935,8 @@ pub enum Word {
     WorkChangesFilter,
     WorkChatsFilter,
     WorkFlightSection,
-    WorkLandedSection,
-    WorkDayCount,
     WorkDaySection,
     WorkDayMore,
-    WorkDayNow,
     WorkNewest,
     WorkGoalTag,
     WorkChangeTag,
@@ -1341,8 +1341,6 @@ pub enum Word {
     HomeProgressDone,
     HomeGrouped,
     HomeBeingGrouped,
-    HomeLatest,
-    HomeLatestStarted,
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
@@ -1922,6 +1920,19 @@ pub enum Word {
     RunBeganSession,
 
     RunEnded,
+    RunParked,
+    RunRefused,
+    RunCancelled,
+    RunLost,
+    RunFailed,
+    RunPausedAt,
+    RunBudgetSpent,
+    RunLimitHours,
+    RunLimitMinutes,
+    RunLimitTurns,
+    RunCutNamed,
+    RunCutMore,
+    RunCutUnnamed,
     RunSuspendedStopped,
     RunSuspendedRestarted,
     WaitReturningWorker,
@@ -1980,6 +1991,7 @@ pub enum Word {
     ChatWorking,
     /// A model writing its answer, on the shared running line (client/tui/pages/README.md).
     RunningWork,
+    RunningUntooled,
     ConnectForge,
     ChatTitle,
     PlaygroundModelName,
@@ -2607,10 +2619,11 @@ pub enum Word {
     CatalogueRestore,
     CatalogueLastExit,
     CatalogueChange,
-    CatalogueAsk,
+    CatalogueChangePrompt,
     CatalogueYourOwn,
     CatalogueDescribeLine,
     CatalogueDescribe,
+    CatalogueDescribePrompt,
     CatalogueGallery,
     CatalogueGalleryLine,
     CatalogueDefaults,
@@ -2655,6 +2668,18 @@ pub enum Word {
     BeginSettingsKicker,
     BeginSettingsHeading,
     BeginSettingsLede,
+    PlaygroundTag,
+    PlaygroundProgress,
+    PlaygroundGuide,
+    PlaygroundIntro,
+    PlaygroundTours,
+    PlaygroundStart,
+    PlaygroundTerminal,
+    PlaygroundStartOver,
+    PlaygroundGotIt,
+    PlaygroundLookAround,
+    PlaygroundTourRefused,
+    PlaygroundCloseGuide,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -2745,7 +2770,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3317;
+const PHRASES: u32 = 3341;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2785,10 +2810,10 @@ const PHRASES: u32 = 3317;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6180;
+const SEGMENTS: u32 = 6242;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76645;
-const ALL: [Word; 2553] = [
+const ENGLISH_BYTES: u32 = 77387;
+const ALL: [Word; 2577] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3110,6 +3135,8 @@ const ALL: [Word; 2553] = [
     Word::ViewFailed,
     Word::ViewPath,
     Word::ViewRepositoryPath,
+    Word::ViewWayCurrent,
+    Word::ViewWayUnlanded,
     Word::ViewBefore,
     Word::ViewAfter,
     Word::NightMode,
@@ -3661,11 +3688,8 @@ const ALL: [Word; 2553] = [
     Word::WorkChangesFilter,
     Word::WorkChatsFilter,
     Word::WorkFlightSection,
-    Word::WorkLandedSection,
-    Word::WorkDayCount,
     Word::WorkDaySection,
     Word::WorkDayMore,
-    Word::WorkDayNow,
     Word::WorkNewest,
     Word::WorkGoalTag,
     Word::WorkChangeTag,
@@ -4064,8 +4088,6 @@ const ALL: [Word; 2553] = [
     Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeBeingGrouped,
-    Word::HomeLatest,
-    Word::HomeLatestStarted,
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
@@ -4626,6 +4648,19 @@ const ALL: [Word; 2553] = [
     Word::RunBeganLimit,
     Word::RunBeganSession,
     Word::RunEnded,
+    Word::RunParked,
+    Word::RunRefused,
+    Word::RunCancelled,
+    Word::RunLost,
+    Word::RunFailed,
+    Word::RunPausedAt,
+    Word::RunBudgetSpent,
+    Word::RunLimitHours,
+    Word::RunLimitMinutes,
+    Word::RunLimitTurns,
+    Word::RunCutNamed,
+    Word::RunCutMore,
+    Word::RunCutUnnamed,
     Word::RunSuspendedStopped,
     Word::RunSuspendedRestarted,
     Word::WaitReturningWorker,
@@ -4681,6 +4716,7 @@ const ALL: [Word; 2553] = [
     Word::ChatSendResumes,
     Word::ChatWorking,
     Word::RunningWork,
+    Word::RunningUntooled,
     Word::ConnectForge,
     Word::ChatTitle,
     Word::PlaygroundModelName,
@@ -5294,10 +5330,11 @@ const ALL: [Word; 2553] = [
     Word::CatalogueRestore,
     Word::CatalogueLastExit,
     Word::CatalogueChange,
-    Word::CatalogueAsk,
+    Word::CatalogueChangePrompt,
     Word::CatalogueYourOwn,
     Word::CatalogueDescribeLine,
     Word::CatalogueDescribe,
+    Word::CatalogueDescribePrompt,
     Word::CatalogueGallery,
     Word::CatalogueGalleryLine,
     Word::CatalogueDefaults,
@@ -5342,6 +5379,18 @@ const ALL: [Word; 2553] = [
     Word::BeginSettingsKicker,
     Word::BeginSettingsHeading,
     Word::BeginSettingsLede,
+    Word::PlaygroundTag,
+    Word::PlaygroundProgress,
+    Word::PlaygroundGuide,
+    Word::PlaygroundIntro,
+    Word::PlaygroundTours,
+    Word::PlaygroundStart,
+    Word::PlaygroundTerminal,
+    Word::PlaygroundStartOver,
+    Word::PlaygroundGotIt,
+    Word::PlaygroundLookAround,
+    Word::PlaygroundTourRefused,
+    Word::PlaygroundCloseGuide,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -5351,6 +5400,8 @@ impl Word {
             Self::ViewFailed => 4251,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
+            Self::ViewWayCurrent => 11470,
+            Self::ViewWayUnlanded => 11471,
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
@@ -6137,11 +6188,8 @@ impl Word {
             Self::WorkChangesFilter => 4662,
             Self::WorkChatsFilter => 4663,
             Self::WorkFlightSection => 4664,
-            Self::WorkLandedSection => 4666,
-            Self::WorkDayCount => 10416,
             Self::WorkDaySection => 10417,
             Self::WorkDayMore => 10418,
-            Self::WorkDayNow => 10419,
             Self::WorkNewest => 4667,
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
@@ -6668,8 +6716,6 @@ impl Word {
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeBeingGrouped => 10260,
-            Self::HomeLatest => 10218,
-            Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
@@ -7312,6 +7358,19 @@ impl Word {
             Self::RunBeganSession => 4494,
 
             Self::RunEnded => 151,
+            Self::RunParked => 4495,
+            Self::RunRefused => 4496,
+            Self::RunCancelled => 4497,
+            Self::RunLost => 4498,
+            Self::RunFailed => 4499,
+            Self::RunPausedAt => 4500,
+            Self::RunBudgetSpent => 4501,
+            Self::RunLimitHours => 4502,
+            Self::RunLimitMinutes => 4503,
+            Self::RunLimitTurns => 4504,
+            Self::RunCutNamed => 4505,
+            Self::RunCutMore => 4506,
+            Self::RunCutUnnamed => 4507,
             Self::RunSuspendedStopped => 4361,
             Self::RunSuspendedRestarted => 4362,
             Self::WaitReturningWorker => 4363,
@@ -7359,6 +7418,7 @@ impl Word {
             Self::ChatSendResumes => 3871,
             Self::ChatWorking => 3287,
             Self::RunningWork => 3885,
+            Self::RunningUntooled => 4026,
             Self::ConnectForge => 275,
             Self::ChatTitle => 276,
             Self::PlaygroundModelName => 277,
@@ -7892,10 +7952,11 @@ impl Word {
             Self::CatalogueRestore => 4573,
             Self::CatalogueLastExit => 4574,
             Self::CatalogueChange => 4575,
-            Self::CatalogueAsk => 4576,
+            Self::CatalogueChangePrompt => 4576,
             Self::CatalogueYourOwn => 4577,
             Self::CatalogueDescribeLine => 4578,
             Self::CatalogueDescribe => 4579,
+            Self::CatalogueDescribePrompt => 11460,
             Self::CatalogueGallery => 4580,
             Self::CatalogueGalleryLine => 4581,
             Self::CatalogueDefaults => 4582,
@@ -7940,6 +8001,18 @@ impl Word {
             Self::BeginSettingsKicker => 11315,
             Self::BeginSettingsHeading => 11316,
             Self::BeginSettingsLede => 11317,
+            Self::PlaygroundTag => 11346,
+            Self::PlaygroundProgress => 11347,
+            Self::PlaygroundGuide => 11348,
+            Self::PlaygroundIntro => 11349,
+            Self::PlaygroundTours => 11350,
+            Self::PlaygroundStart => 11351,
+            Self::PlaygroundTerminal => 11352,
+            Self::PlaygroundStartOver => 11353,
+            Self::PlaygroundGotIt => 11354,
+            Self::PlaygroundLookAround => 11355,
+            Self::PlaygroundTourRefused => 11356,
+            Self::PlaygroundCloseGuide => 11357,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -8014,6 +8087,12 @@ pub const NEED_PATH_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS
 
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    if kind == HoleKind::Name && (word == Word::PlaygroundProgress || word == Word::PlaygroundStart) {
+        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    }
+    if kind == HoleKind::Name && word == Word::PlaygroundTerminal {
+        return Ok(6); // temper
+    }
     if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
     }
@@ -8046,6 +8125,14 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
     if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
         return Ok(128);
+    }
+    if kind == HoleKind::Name {
+        if word == Word::RunPausedAt {
+            return Ok(run_end::LIMIT_LABEL_BYTES);
+        }
+        if word == Word::RunCutNamed || word == Word::RunCutMore {
+            return Ok(run_end::DESCRIPTION_BYTES);
+        }
     }
     // A forge hold's cause can carry the panel's full authority reason.
     if word == Word::AttentionHeld && kind == HoleKind::Name && last {
@@ -8644,6 +8731,12 @@ impl Words {
     pub const fn book(&self) -> &Phrasebook {
         &self.book
     }
+    /// The status after a way view's name, shared by the browser and the TUI.
+    #[must_use]
+    pub fn way_suffix(&self, current: bool) -> Box<[u8]> {
+        self.say(if current { Word::ViewWayCurrent } else { Word::ViewWayUnlanded }, &[])
+    }
+
     #[must_use]
     pub fn say(&self, word: Word, holes: &[Hole]) -> Box<[u8]> {
         self.book().say(self.language, word.id(self.connector), holes).expect("checked forge phrase").text
@@ -8777,6 +8870,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]
         ),
+        Word::ViewWayCurrent => (&[b" \xc2\xb7 as it runs now"], &[]),
+        Word::ViewWayUnlanded => (&[b" \xc2\xb7 not landed yet"], &[]),
         Word::ViewBefore => (&[b"Before"], &[]),
         Word::ViewAfter => (&[b"After"], &[]),
         Word::NightMode => (&[b"Night mode"], &[]),
@@ -9091,11 +9186,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChangesFilter => (&[b"Changes \xc2\xb7 ", b""], &[Number]),
         Word::WorkChatsFilter => (&[b"Chats \xc2\xb7 ", b""], &[Number]),
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
-        Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
-        Word::WorkDayCount => (&[b"", b" landed in the last 24 hours"], &[Name]),
         Word::WorkDaySection => (&[b"Landed, last 24 h \xc2\xb7 ", b""], &[Number]),
         Word::WorkDayMore => (&[b"", b" more in the last 24 hours"], &[Number]),
-        Word::WorkDayNow => (&[b"now"], &[]),
         Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
@@ -9301,6 +9393,18 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChangesNine => (&[b"Nine"], &[]),
 
         Word::PlaygroundBanner => (&[b"This is the playground: a scripted model and in-memory forge. Use the wizard to"], &[]),
+        Word::PlaygroundTag => (&[b"Playground \xc2\xb7 scripted model, in-memory forge"], &[]),
+        Word::PlaygroundProgress => (&[b"Playground \xc2\xb7 ", b", ", b" of ", b""], &[Name, Number, Number]),
+        Word::PlaygroundGuide => (&[b"This is the playground"], &[]),
+        Word::PlaygroundIntro => (&[b"A scripted model and an in-memory forge are playing whiteboard. Nothing here is real work."], &[]),
+        Word::PlaygroundTours => (&[b"Tours"], &[]),
+        Word::PlaygroundStart => (&[b"Start ", b""], &[Name]),
+        Word::PlaygroundTerminal => (&[b"All of this is in your terminal too: run ", b"."], &[Name]),
+        Word::PlaygroundStartOver => (&[b"Start over"], &[]),
+        Word::PlaygroundGotIt => (&[b"Got it"], &[]),
+        Word::PlaygroundLookAround => (&[b"Look around"], &[]),
+        Word::PlaygroundTourRefused => (&[b"That tour couldn\xe2\x80\x99t be started. You can still look around."], &[]),
+        Word::PlaygroundCloseGuide => (&[b"Close playground guide"], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
@@ -9562,10 +9666,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::CatalogueRestore => (&[b"Put back"], &[]),
         Word::CatalogueLastExit => (&[b"A chat needs at least one way to offer"], &[]),
         Word::CatalogueChange => (&[b"Change"], &[]),
-        Word::CatalogueAsk => (&[b"Help me change the ", b" way. Show its whole edited file in this chat's document and propose a change of its own."], &[Name]),
+        Word::CatalogueChangePrompt => (&[b"Help me change the ", b" way in .temper/. Show it to me as it runs now and as you change it."], &[Name]),
         Word::CatalogueYourOwn => (&[b"Your own"], &[]),
-        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. Ask temper knows every part a way is made of, and proposes its file."], &[]),
+        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. A chat in its own copy of ", b"/", b" writes its files, shows you the way, and offers the change for you to land."], &[Name, Name]),
         Word::CatalogueDescribe => (&[b"Describe a way"], &[]),
+        Word::CatalogueDescribePrompt => (&[b"Help me add a way of working to .temper/, and show it to me before it lands. Here is how I want work to run: "], &[]),
         Word::CatalogueGallery => (&[b"From the gallery"], &[]),
         Word::CatalogueGalleryLine => (&[b"ways shipped with temper; each can be changed after"], &[]),
         Word::CatalogueDefaults => (&[b"sets defaults"], &[]),
@@ -9887,8 +9992,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
-        Word::HomeLatest => (&[b"Latest"], &[]),
-        Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),
@@ -10292,7 +10395,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ModelApiKey => (&[b"your API key"], &[]),
         Word::ModelEffort | Word::UpdateTime => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
         Word::WaitRefused => (&[b"Next run refused \xc2\xb7 ", b""], &[Name]),
-        Word::NowWritten => (&[b"Wrote its Now: "], &[]),
+        Word::NowWritten => (&[b"Updated its status: "], &[]),
         Word::TalkOpened => (&[b"Talk opened by party "], &[Number]),
         Word::TalkEnded => (&[b"Talk ended"], &[]),
         Word::TalkLapsed => (&[b"Talk lapsed"], &[]),
@@ -10641,6 +10744,19 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::RunBeganSession => (&[b"Run ", b" began fresh: its session had ended"], &[Number]),
 
         Word::RunEnded => (&[b"Run ", b" ended"], &[Number]),
+        Word::RunParked => (&[b"Run ", b" parked"], &[Number]),
+        Word::RunRefused => (&[b"Run ", b" couldn't start"], &[Number]),
+        Word::RunCancelled => (&[b"Run ", b" was stopped"], &[Number]),
+        Word::RunLost => (&[b"Run ", b" was lost"], &[Number]),
+        Word::RunFailed => (&[b"Run ", b" failed"], &[Number]),
+        Word::RunPausedAt => (&[b"Run ", b" paused at its ", b" limit"], &[Number, Name]),
+        Word::RunBudgetSpent => (&[b"Run ", b" paused: its budget is spent"], &[Number]),
+        Word::RunLimitHours => (&[b"", b" hour"], &[Number]),
+        Word::RunLimitMinutes => (&[b"", b" minute"], &[Number]),
+        Word::RunLimitTurns => (&[b"", b" turn"], &[Number]),
+        Word::RunCutNamed => (&[b", cutting short \"", b"\""], &[Name]),
+        Word::RunCutMore => (&[b", cutting short \"", b"\" and ", b" more"], &[Name, Number]),
+        Word::RunCutUnnamed => (&[b", cutting short a command"], &[]),
         Word::RunSuspendedStopped => (&[b"Run ", b" suspended: ", b" stopped"], &[Number, Name]),
         Word::RunSuspendedRestarted => (&[b"Run ", b" suspended: ", b" restarted without it"], &[Number, Name]),
         Word::WaitReturningWorker => (&[b"Waiting for ", b" to return, until ", b""], &[Name, Name]),
@@ -10966,7 +11082,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamAreasFrom => (&[b"These areas come from .temper/areas.toml at ", b": a landing changes them."], &[Name]),
         Word::TeamArea => (&[b"Area"], &[]),
         Word::TeamCovers => (&[b"What it covers"], &[]),
-        Word::TeamTheirNow => (&[b"Their Now"], &[]),
+        Word::TeamTheirNow => (&[b"Their status"], &[]),
         Word::TeamThisWeek => (&[b"This week"], &[]),
         Word::TeamAnythingElse => (&[b"Anything else"], &[]),
         Word::TeamFitsNone => (&[b"What fits none of these"], &[]),
@@ -10994,8 +11110,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamRolesCut => (&[b"Only the first 16 are shown."], &[]),
         Word::TeamSpend => (&[b"", b" of ", b""], &[Number, Number]),
         Word::TeamSince => (&[b"A standing role \xc2\xb7 since ", b" \xc2\xb7 started by ", b""], &[Name, Name]),
-        Word::TeamNowAt => (&[b"Its Now \xc2\xb7 written at ", b""], &[Name]),
-        Word::TeamNow => (&[b"Its Now"], &[]),
+        Word::TeamNowAt => (&[b"Status \xc2\xb7 updated at ", b""], &[Name]),
+        Word::TeamNow => (&[b"Status"], &[]),
         Word::TeamReportAt => (&[b"Its weekly report \xc2\xb7 written ", b""], &[Name]),
         Word::TeamReport => (&[b"Its weekly report"], &[]),
         Word::TeamFollows => (&[b"Follows"], &[]),
@@ -11007,7 +11123,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TeamStartedDeployment => (&[b"deployment ", b""], &[Number]),
         Word::TeamSessions => (&[b"Sessions this week"], &[]),
         Word::TeamSessionLine => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
-        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now."], &[]),
+        Word::TeamSessionClosing => (&[b"Each session starts fresh from its rules, its status and what woke it, and ends by updating its status."], &[]),
         Word::TeamSessionRunning => (&[b"running"], &[]),
 
         Word::TeamKicker => (&[b"", b" \xc2\xb7 Team"], &[Name]),
@@ -11105,6 +11221,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ChatDelegates => (&[b"", b" delegates"], &[Number]),
         Word::ChatWorking => (&[b"Writing"], &[]),
         Word::RunningWork => (&[b"Working"], &[]),
+        Word::RunningUntooled => (
+            &[b"Program started without its tools on worker ", b". Check the program login to retry."],
+            &[Number],
+        ),
         Word::ChatPaused => (&[b"Paused"], &[]),
         Word::ChatSendResumes => (&[b"Sending resumes this chat."], &[]),
         Word::ChatSendHint => (&[b"Enter sends \xc2\xb7 Shift+Enter for a new line"], &[]),
@@ -11347,7 +11467,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::TalkNote => (&[b"Talk with ", b" \xc2\xb7 it answers here, and the talk stays open until you leave or 30 minutes pass with nothing said."], &[Name]),
         Word::TalkTerminal => (&[b"Or in a terminal: temper ctl DIR role talk ", b" TEXT --key KEY"], &[Number]),
         Word::LeaveTalk => (&[b"Leave"], &[]),
-        Word::LeftTalk => (&[b"Left: its next session starts fresh from its Now."], &[]),
+        Word::LeftTalk => (&[b"Left: its next session starts fresh from its status."], &[]),
         Word::SteerNote => (&[b"Steer this task \xc2\xb7 words reach its live run at the next turn."], &[]),
         Word::Amend => (&[b"Amend"], &[]),
         Word::AmendTask => (&[b"Amend task ", b""], &[Number]),

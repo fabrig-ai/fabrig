@@ -20,6 +20,29 @@ fn words(zone: i32) -> Words {
 }
 
 #[test]
+fn the_browser_names_a_roles_now_as_its_status() {
+    use crate::words::Word;
+    use skein_ui::phrases::Hole;
+    let words = fixtures::browser_words();
+    for (word, expected) in [
+        (Word::NowWritten, "Updated its status: "),
+        (Word::TeamTheirNow, "Their status"),
+        (Word::TeamNow, "Status"),
+        (
+            Word::TeamSessionClosing,
+            "Each session starts fresh from its rules, its status and what woke it, and ends by updating its status.",
+        ),
+        (Word::LeftTalk, "Left: its next session starts fresh from its status."),
+    ] {
+        assert_eq!(words.say(word, &[]).as_ref(), expected.as_bytes());
+    }
+    assert_eq!(
+        words.say(Word::TeamNowAt, &[Hole::Name(b"14:35".as_slice().into())]).as_ref(),
+        "Status · updated at 14:35".as_bytes()
+    );
+}
+
+#[test]
 fn a_clock_reads_in_the_zone() {
     for (zone, said) in [(120_i32, b"14:00"), (-300_i32, b"07:00")] {
         let words = words(zone);

@@ -3,23 +3,29 @@ use super::*;
 use temper_client_protocol_wire::{self as wire, v1 as f};
 use temper_client_view_kit::engine::{owned, streamed};
 
-fn projects(case: impl Fn(&Address, &mut Project, &mut Page)) {
-    for address in [
-        home::address(),
-        Address::Work { project: PROJECT, filter: WorkFilter::All },
-        Address::Goals { project: PROJECT, filter: GoalsFilter::All },
-        Address::Goals { project: PROJECT, filter: GoalsFilter::Needs },
-        Address::Changes { project: PROJECT },
+fn projects(case: impl Fn(&Address, bool, &mut Project, &mut Page)) {
+    for (address, dashboard) in [
+        (home::address(), false),
+        (home::address(), true),
+        (Address::Goals { project: PROJECT, filter: GoalsFilter::All }, false),
+        (Address::Goals { project: PROJECT, filter: GoalsFilter::Needs }, false),
+        (Address::Changes { project: PROJECT }, false),
     ] {
         for bounded in [false, true] {
-            let mut project = if address == home::address() { home::project(bounded) } else { Project::new(bounded) };
+            let mut project =
+                if address == home::address() && !dashboard { home::project(bounded) } else { Project::new(bounded) };
             project.full_rail = true;
             let mut page = if address == home::address() {
                 home::cold(&project, List::with_capacity(0), false).1
             } else {
                 drive_work(address.clone(), &project, List::with_capacity(0)).1
             };
-            case(&address, &mut project, &mut page);
+            if dashboard {
+                home::open_dashboard(&mut page);
+                quiet(&mut page, "opening Dashboard in Home");
+                page.draw();
+            }
+            case(&address, dashboard, &mut project, &mut page);
         }
     }
 }
@@ -81,13 +87,13 @@ fn quiet(page: &mut Page, context: impl core::fmt::Debug) {
 
 #[test]
 fn equal_deliveries_on_open_pages_send_nothing() {
-    projects(|address, project, page| {
+    projects(|address, _, project, page| {
         let before = kit::text(page.view.tree());
         let rail = inbox(page, None);
         let opens = watches(page).cloned().collect::<Vec<_>>();
         assert!(opens.contains(&rail));
         assert!(opens.iter().any(is_changes), "the page receives equal changes deliveries");
-        if let Address::Home { .. } | Address::Work { .. } = address {
+        if let Address::Home { .. } = address {
             assert!(opens.iter().any(is_status), "the page receives equal status deliveries");
         } else {
             assert!(!opens.iter().any(is_status), "Goals and Changes do not open status");
@@ -124,7 +130,7 @@ fn exchange_at_most_one(page: &mut Page, project: &Project) -> u32 {
 
 #[test]
 fn changed_list_rows_draw_with_at_most_one_exchange() {
-    projects(|address, project, page| {
+    projects(|address, dashboard, project, page| {
         let fresh = "The replacement row";
         let open = if let Address::Changes { .. } = address {
             project.changes.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().title = fresh.as_bytes().into();
@@ -137,11 +143,7 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
             watches(page)
                 .find(|open| {
                     if let Some(w::Subject::Tasks(tasks)) = subject(open) {
-                        if let Address::Work { .. } = address {
-                            tasks.query.work_roots
-                        } else {
-                            tasks.query.label == Some(fixture::GOALS)
-                        }
+                        if dashboard { tasks.query.work_roots } else { tasks.query.label == Some(fixture::GOALS) }
                     } else {
                         false
                     }
@@ -152,7 +154,7 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
         deliver(page, project, &open);
         let cost = exchange_at_most_one(page, project);
         page.draw();
-        if let Address::Home { .. } = address {
+        if *address == home::address() && !dashboard {
             home::assert_progress_piece(page.view.tree(), fresh.as_bytes());
         } else {
             let main = kit::main_text(page.view.tree());
@@ -165,8 +167,8 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
     });
 }
 
-fn goal_needs(tree: &skein_ui::Tree, address: &Address, shown: bool) {
-    let (title, style) = if let Address::Work { .. } = address {
+fn goal_needs(tree: &skein_ui::Tree, address: &Address, dashboard: bool, shown: bool) {
+    let (title, style) = if dashboard {
         (b"Live milestone 0".as_slice(), temper_client_view::look::FLIGHT_LINE)
     } else {
         (b"Live goal 1".as_slice(), temper_client_view::look::GOALS_ROW)
@@ -188,14 +190,14 @@ fn goal_needs(tree: &skein_ui::Tree, address: &Address, shown: bool) {
 
 #[test]
 fn added_and_replaced_needs_come_from_the_project_watch() {
-    projects(|address, project, page| {
+    projects(|address, dashboard, project, page| {
         let rail = inbox(page, None);
         let feed = inbox(page, Some(PROJECT));
         let before = kit::main_text(page.view.tree());
         let window = usize::try_from(fixture::limits().client.domain.rows).unwrap();
         let added = u64::try_from(window).unwrap() + 1;
         let replacement = added + 1;
-        let goal = if let Address::Work { .. } = address { project.milestones[0].chip.task } else { 101 };
+        let goal = if dashboard { project.milestones[0].chip.task } else { 101 };
         assert!(project.needs.iter().all(|(_, selected)| *selected != goal));
         project.needs.insert(0, (added, goal));
         if project.needs.len() > window {
@@ -211,16 +213,16 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         assert_eq!(project.answer(&rail.subject, true), rail_value);
         match address {
             // Home and Changes hold the shared selection even without a needs view in main.
-            Address::Home { .. } | Address::Changes { .. } => {
+            Address::Home { .. } | Address::Changes { .. } if !dashboard => {
                 assert!(page.root.pages().goals().unwrap().needs_person(goal));
             }
-            _ => goal_needs(page.view.tree(), address, true),
+            _ => goal_needs(page.view.tree(), address, dashboard, true),
         }
         deliver(page, project, &feed);
         quiet(page, (address, "need replaced past the rail window"));
         page.draw();
         match address {
-            Address::Home { .. } | Address::Changes { .. } => {
+            Address::Home { .. } | Address::Changes { .. } if !dashboard => {
                 let goals = page.root.pages().goals().unwrap();
                 assert!(goals.needs_person(100));
                 assert!(!goals.needs_person(goal));
@@ -228,7 +230,7 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
                     assert_eq!(kit::main_text(page.view.tree()), before);
                 }
             }
-            _ => goal_needs(page.view.tree(), address, false),
+            _ => goal_needs(page.view.tree(), address, dashboard, false),
         }
     });
 }

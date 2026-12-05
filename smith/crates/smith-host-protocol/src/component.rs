@@ -513,7 +513,14 @@ mod tests {
     fn accepted_body(payload: Box<[u8]>) -> Box<[u8]> {
         let result = smith_channel::Accepted { result: payload };
         let result = smith_channel::RunResult::Accepted(result);
-        let record = smith_channel::Answer { turns: 0, spent: 0, last_read: None, result };
+        let record = smith_channel::Answer {
+            turns: 0,
+            spent: 0,
+            last_read: None,
+            result,
+            cut_short: skein_lib::List::with_capacity(0),
+            parked_budget: None,
+        };
         record.encode(&smith_channel::CEILINGS).expect("bounded body")
     }
 

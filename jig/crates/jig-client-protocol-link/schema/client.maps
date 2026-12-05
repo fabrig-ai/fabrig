@@ -425,6 +425,10 @@ enum SuspendWhy = c::SuspendWhy
 record RunEndSuspended
 enum RunEnd = c::RunEnd
 enum RunFresh = c::RunFresh
+record RunBoundTurns stands for value
+record RunBoundTime stands for value
+record RunBoundSpend stands for value
+enum RunBound = c::RunBound { turns tuple, time tuple, spend tuple }
 enum SessionEnd = c::SessionEnd
 enum Activity by hand
 record ActivityLine = c::ActivityLine { at via s::wall }
@@ -643,6 +647,7 @@ enum LiveCall = c::LiveCall { decoded tuple, raw tuple }
 record ProvisionalTurnName = c::ProvisionalTurnName both ways
 record WritingCall by hand
 record RunText by hand
+record Background = c::Background { began via s::wall }
 record RunState = c::RunState
 record SettingsReview by hand
 record ProposalActionSettings by hand

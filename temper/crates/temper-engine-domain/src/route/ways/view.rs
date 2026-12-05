@@ -1,5 +1,6 @@
 //! Views read stored settings in a project's scope (temper/docs/design/client/pages/chat/conversation.md, 3;
 //! temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/draft/ask-temper.status.md, Design departs).
+use super::copy_ways::{self, Ask, Asker, Reader};
 use crate::{Decision, Domain, ForgeReadAnswer, Limits, ways};
 use alloc::boxed::Box;
 use jig_domain_core::{documents, reads};
@@ -30,12 +31,12 @@ pub(crate) fn read(
             return;
         }
     };
-    read_as(domain, env, decision, reply, project, line, frame.party, frame.kind);
+    read_as(domain, env, decision, reply, project, line, sign_in, Reader { party: frame.party, kind: frame.kind });
 }
 
 #[expect(
     clippy::too_many_arguments,
-    reason = "the page read carries a project, its address, and the admitted identity"
+    reason = "the page read carries the admitted identity and the sign-in for a later task read"
 )]
 pub(crate) fn read_as(
     domain: &mut Domain,
@@ -44,9 +45,10 @@ pub(crate) fn read_as(
     reply: ReplyTo,
     project: u32,
     line: Box<[u8]>,
-    party: u64,
-    kind: jig_domain_core_vocabulary::people::Kind,
+    sign_in: u64,
+    reader: Reader,
 ) {
+    let Reader { party, kind } = reader;
     let Some(facts) = super::page_reads::project(domain, env, decision, party, project) else {
         super::super::emit(
             decision,
@@ -63,8 +65,13 @@ pub(crate) fn read_as(
         &facts,
         kind,
         &line,
+        domain.work_settings.project_name(project),
     ) {
         ViewRead::Drawn(view) => deliver(env, decision, reply, view),
+        ViewRead::CopyWay { task, name } => {
+            let ask = Ask { project, task, asker: Asker::View { name, reader } };
+            copy_ways::start(domain, env, decision, reply, sign_in, ask);
+        }
         ViewRead::Proposal { proposer, number } => {
             let right = reply.into_token();
             let token = domain.fresh_part();
@@ -150,7 +157,7 @@ fn proposal_view(
     way_pages::draw_proposal(&domain.forge, &facts, flight, items.as_slice())
 }
 
-fn deliver(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, view: ways::View) {
+pub(super) fn deliver(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, view: ways::View) {
     super::super::emit(
         decision,
         &env.limits,

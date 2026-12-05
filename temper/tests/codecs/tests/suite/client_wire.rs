@@ -95,7 +95,7 @@ fn setup_and_every_first_repository_state_round_trip_at_current_version() {
         };
         let mut rows = skein_lib::List::with_capacity(1);
         rows.push(row).expect("one row capacity");
-        let rows = v1::Forges { forges: rows, full: List::with_capacity(0), linked: false };
+        let rows = v1::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false };
         assert_eq!(wire::decode_forges(&wire::forges(&rows), &v1::CEILINGS), Some(rows));
     }
 }

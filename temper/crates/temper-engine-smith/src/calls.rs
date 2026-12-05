@@ -193,7 +193,7 @@ const MESSAGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"target":{"type"
 
 const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Kept };
 
-pub(crate) const SPECS: [Spec; 36] = [
+pub(crate) const SPECS: [Spec; 37] = [
     crate::finding::SPEC,
     crate::red::SPEC,
     crate::follow::SPEC,
@@ -215,7 +215,7 @@ pub(crate) const SPECS: [Spec; 36] = [
     Spec { name: b"decide_escalation", description: b"Decide a held descendant's escalation: release it, reject it with a reason, or pass it up to the holder above.", schema: br#"{"type":"object","properties":{"task":{"type":"integer","description":"The held task's number.","minimum":1},"revision":{"type":"integer","description":"Its hold's revision, as you last read it.","minimum":1},"decision":{"type":"string","description":"release, reject or pass.","enum":["release","reject","pass"]},"reason":{"type":"string","description":"Why; required to reject."}},"required":["task","revision","decision"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.decide) },
     Spec { name: b"propose", description: b"Ask holder beyond authority.", schema: br#"{"type":"object","properties":{"action":{"type":"string","description":"Act.","enum":["batch","effect","amend","widen","release"]},"task":{"type":"integer","description":"amend/widen/release: task.","minimum":1},"revision":{"type":"integer","description":"amend: spec; release: hold.","minimum":0},"hold":{"type":"integer","minimum":1,"description":"release: party's hold; await its owner."},"batch":{"type":"array","description":"delegate's batch.","items":{"type":"object"}},"amendment":{"type":"object","description":"amend's amendment."},"authority":{"type":"object","description":"Whole authority."},"reason":{"type":"string","description":"Why."},"as_holder":{"type":"boolean","description":"batch: accepter holds them."},"repository":{"type":"object","description":"effect: effect_forge.repository."},"resource":{"type":"object","description":"effect: effect_forge.resource."},"write":{"type":"object","description":"effect: effect_forge.write."}},"required":["action","reason"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.propose) },
     Spec { name: b"withdraw", description: b"Withdraw one of your pending proposals.", schema: br#"{"type":"object","properties":{"proposal":{"type":"integer","description":"The proposal's number, as propose answered it.","minimum":1}},"required":["proposal"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.decide) },
-    Spec { name: b"note", description: b"Write or revise a note, whole or by lines; read_docs host-tools.", schema: br#"{"type":"object","properties":{"scope":{"type":"object"},"description":{"type":"string"},"body":{"type":"string"},"records":{"type":"array","items":{"type":"integer","minimum":1}},"references":{"type":"array","items":{"type":"integer","minimum":1}},"name":{"type":"integer"},"recalled":{"type":"integer"},"first":{"type":"integer"},"remove":{"type":"integer"},"join":{"type":"boolean"}},"required":["scope","description","body"]}"#, effect: run::HostEffect::Write, whole: Some(br#"{"type":"object","properties":{"scope":{"type":"object","description":"{kind}: deployment; project:+project; goal:+project,goal; resources:+project,connector,pattern."},"description":{"type":"string","description":"What a search reads."},"body":{"type":"string","description":"New text or range replacement."},"records":{"type":"array","description":"Words recorded once written: message numbers.","items":{"type":"integer","minimum":1}},"references":{"type":"array","description":"Task numbers.","items":{"type":"integer","minimum":1}},"name":{"type":"integer","description":"Revise: name; omit: new.","minimum":1},"recalled":{"type":"integer","description":"Revision read.","minimum":1},"first":{"type":"integer","description":"With name,recalled,remove: first line (1-based); remove=0 past end appends.","minimum":1},"remove":{"type":"integer","description":"With first: lines removed; 0 inserts.","minimum":0},"join":{"type":"boolean","description":"With first,remove: join preceding line without newline."}},"required":["scope","description","body"]}"#), offer: Offer::Family(FAMILIES.note) },
+    Spec { name: b"note", description: b"Write or revise a note; headline required only for your Now (one line, at most 80 characters).", schema: br#"{"type":"object","properties":{"scope":{"type":"object"},"description":{"type":"string"},"headline":{"type":"string","maxLength":80},"body":{"type":"string"},"records":{"type":"array","items":{"type":"integer","minimum":1}},"references":{"type":"array","items":{"type":"integer","minimum":1}},"name":{"type":"integer"},"recalled":{"type":"integer"},"first":{"type":"integer"},"remove":{"type":"integer"},"join":{"type":"boolean"}},"required":["scope","description","body"]}"#, effect: run::HostEffect::Write, whole: Some(br#"{"type":"object","properties":{"scope":{"type":"object","description":"{kind}: deployment; project:+project; goal:+project,goal; resources:+project,connector,pattern."},"description":{"type":"string","description":"What a search reads."},"headline":{"type":"string","maxLength":80,"description":"Your Now only (required): status in one line of at most 80 characters."},"body":{"type":"string","description":"New text or range replacement; for a Now, the rest after its headline."},"records":{"type":"array","description":"Words recorded once written: message numbers.","items":{"type":"integer","minimum":1}},"references":{"type":"array","description":"Task numbers.","items":{"type":"integer","minimum":1}},"name":{"type":"integer","description":"Revise: name; omit: new.","minimum":1},"recalled":{"type":"integer","description":"Revision read.","minimum":1},"first":{"type":"integer","description":"With name,recalled,remove: first line (1-based); remove=0 past end appends.","minimum":1},"remove":{"type":"integer","description":"With first: lines removed; 0 inserts.","minimum":0},"join":{"type":"boolean","description":"With first,remove: join preceding line without newline."}},"required":["scope","description","body"]}"#), offer: Offer::Family(FAMILIES.note) },
     Spec { name: b"recall", description: b"Recall a note by its name, or search the descriptions of the notes in some scopes, a page at a time.", schema: br#"{"type":"object","properties":{"kind":{"type":"string","description":"name, by its name; search, by words in scopes.","enum":["name","search"]},"name":{"type":"integer","description":"For name: the note's name.","minimum":1},"scopes":{"type":"array","description":"For search: the scopes, each as note's scope.","items":{"type":"object"}},"query":{"type":"string","description":"For search: the words."},"page":{"type":"integer","description":"The page, from 0; 0 when absent.","minimum":0}},"required":["kind"]}"#, effect: run::HostEffect::Read, whole: None, offer: Offer::Family(FAMILIES.recall) },
     Spec { name: b"subscribe_forge", description: b"Hear forge news: landings on a branch, CI on heads, pull request state, or comments and reviews on an issue or pull request.", schema: br#"{"type":"object","properties":{"topic":{"type":"object","description":"{kind,repository?}: owner/name|{forge,repository}, else sole readable; landings+branch,ci+head,pull/participation+number"},"own_change":{"type":"integer","description":"For landings: your change task's number; its own landing does not wake you.","minimum":1},"paths":{"type":"array","description":"For landings: a landing wakes you when it changes one of these paths, or a file below one.","items":{"type":"string"}}},"required":["topic"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.subscribe) },
     Spec { name: b"effect_forge", description: b"Make one write on an adopted repository through the forge's connector: an issue, a comment or a status, among the forge's writes.", schema: br#"{"type":"object","properties":{"repository":{"type":"object","description":"The repository, as {forge, repository}: the forge's number and the repository's."},"resource":{"type":"object","description":"What it writes on: {kind: repository}, {kind: pull, number}, {kind: issue, number} or {kind: branch, segments}."},"write":{"type":"object","description":"{kind: create_issue, key, title, body}, {kind: post, number, key, body} or {kind: status, commit, context, check}."}},"required":["repository","resource","write"]}"#, effect: run::HostEffect::Write, whole: None, offer: Offer::Family(FAMILIES.effect) },
@@ -248,6 +248,14 @@ pub(crate) const SPECS: [Spec; 36] = [
     READ_FORGE_SPEC,
     READ_ISSUES_SPEC,
     READ_CI_SPEC,
+    Spec {
+        name: b"read_ways",
+        description: b"How work runs: what=ways now, copy judges your copy's saved head, take gives a stock way's or charter's files it lacks; from=next.",
+        schema: br#"{"type":"object","properties":{"what":{"enum":["ways","copy","take"]},"name":{"type":"string"},"from":{"type":"integer"}},"required":["what"]}"#,
+        effect: run::HostEffect::Read,
+        whole: Some(br#"{"type":"object","properties":{"what":{"type":"string","enum":["ways","copy","take"],"description":"ways: how work runs now; copy: your copy's saved head judged; take: name's files your copy lacks."},"name":{"type":"string","description":"For take: a gallery way's name, or a deployment charter's."},"from":{"type":"integer","description":"Byte offset after next:; default 0.","minimum":0}},"required":["what"]}"#),
+        offer: Offer::Family(FAMILIES.read),
+    },
     Spec { name: b"read_docs", description: b"Read pages: {topic,from} gives text then next: OFFSET or end; {search} finds sections holding every word.", schema: br#"{"type":"object","properties":{"topic":{"type":"string","description":"Page, e.g. index."},"from":{"type":"integer","description":"Offset after next:; default 0.","minimum":0},"search":{"type":"string","description":"Up to 8 words, all required."}}}"#, effect: run::HostEffect::Read, whole: None, offer: Offer::Every },
     SEE,
     DOCUMENT,
@@ -474,6 +482,7 @@ pub fn call_in(
                 None => 0,
             },
         },
+        b"read_ways" => crate::ways::decode(&value)?,
         b"settings" => crate::settings::read(&value, input.bytes())?,
         b"read_docs" => {
             let answer = match docs::read(&value)? {
@@ -651,6 +660,10 @@ pub fn call_in(
         }
         b"note" => {
             let (entry, recalled, range) = notes::new(&value)?;
+            let headline = match value.field(b"headline")? {
+                Some(value) => Some(value.text(b"headline")?),
+                None => None,
+            };
             let records = match value.field(b"records")? {
                 Some(value) => notes::numbers(value, b"records")?.into_boxed(),
                 None => Box::new([]),
@@ -658,11 +671,12 @@ pub fn call_in(
             match range {
                 Some(range) => engine::Tool::NoteLines {
                     entry,
+                    headline,
                     recalled: recalled.expect("range names its revision"),
                     range,
                     records,
                 },
-                None => engine::Tool::Note { entry, recalled, records },
+                None => engine::Tool::Note { entry, headline, recalled, records },
             }
         }
         b"recall" => {

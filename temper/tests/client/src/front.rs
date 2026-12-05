@@ -870,6 +870,24 @@ impl Joint {
     }
 
     pub(crate) fn offer_printed_link_with(&mut self, limits: client::Limits, config: &engine::Config) {
+        self.offer_printed_link_as(
+            limits,
+            config,
+            jig_domain_people::Identity {
+                key: temper_engine_domain_forge::user_key(1, 7_u64),
+                login: b"person".as_slice().into(),
+                name: b"Person".as_slice().into(),
+            },
+        );
+    }
+
+    /// Use a named person's printed link without replacing the engine.
+    pub fn offer_printed_link_as(
+        &mut self,
+        limits: client::Limits,
+        config: &engine::Config,
+        identity: jig_domain_people::Identity,
+    ) {
         for who in self.transport.clients() {
             if let Some(sign_in) = self.transport.sign_in(who) {
                 self.component.sign_out(who, sign_in);
@@ -885,11 +903,7 @@ impl Joint {
         self.component = crate::component::Composition::with_printed_link(
             config,
             limits.client.domain,
-            jig_domain_people::Identity {
-                key: temper_engine_domain_forge::user_key(1, 7_u64),
-                login: b"person".as_slice().into(),
-                name: b"Person".as_slice().into(),
-            },
+            identity,
             skein_lib::Secret::new(Box::new(PRINTED)),
         );
         self.pump_component();
@@ -2738,7 +2752,12 @@ impl Joint {
                 ended_stop: None,
             })
             .expect("playground row fits");
-        *bytes = wire::forges(&w::Forges { forges, full: skein_lib::List::with_capacity(0), linked });
+        *bytes = wire::forges(&w::Forges {
+            playground_revision: 0,
+            forges,
+            full: skein_lib::List::with_capacity(0),
+            linked,
+        });
     }
     // Runtime records have no host-supplied version or password until the setup host reports them.
     fn host_forges(event: &mut RootEvent) {
@@ -2763,7 +2782,12 @@ impl Joint {
             }
             forges.push(parts).expect("bounded forge rows");
         }
-        record.bytes = wire::forges(&w::Forges { forges, full: skein_lib::List::with_capacity(0), linked });
+        record.bytes = wire::forges(&w::Forges {
+            playground_revision: 0,
+            forges,
+            full: skein_lib::List::with_capacity(0),
+            linked,
+        });
     }
     fn callback(&mut self, client: ClientId, mut event: RootEvent) {
         Self::host_forges(&mut event);

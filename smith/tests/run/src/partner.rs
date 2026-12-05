@@ -477,7 +477,7 @@ impl Partner {
                     let talk = self.talks.get_mut(&peer).expect("a waiting main");
                     talk.phase = Phase::Yielded;
                     out.push(Out::Event(Event::Yielded {
-                        jobs: None,
+                        held: None,
                         conversation: talk.conversation,
                         stop: Stop::EndTurn,
                         text: b"Waiting for a message."[..].into(),
@@ -548,7 +548,7 @@ impl Partner {
             self.tell(peer, false, out);
             self.talks.get_mut(&peer).expect("final answer is still live").phase = Phase::Yielded;
             out.push(Out::Event(Event::Yielded {
-                jobs: None,
+                held: None,
                 conversation,
                 stop: Stop::Budget,
                 text: b"Here is what I found before my share ended.".as_slice().into(),
@@ -609,7 +609,7 @@ impl Partner {
             talk.phase = Phase::Yielded;
             let (conversation, expires) = (talk.conversation, talk.expires);
             out.push(Out::Event(Event::Yielded {
-                jobs: None,
+                held: None,
                 conversation,
                 stop,
                 text: b"I have looked into it."[..].into(),
@@ -747,7 +747,7 @@ impl Partner {
             let (conversation, deadline) = (talk.conversation, talk.expires);
             self.calls.insert(call, peer);
             out.push(Out::Event(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call,
                 ask,

@@ -17,7 +17,8 @@ document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
 landing are `offers.md`; following its work is `following.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
-and their diff, read for the pane, are `changes.md`. The forge child keeps
+and their diff, read for the pane, are `changes.md`; the ways its copy
+holds, judged as they would land and drawn as views, are `ways.md`. The forge child keeps
 a copy's records, as it keeps a change's. The chats today's pages start,
 from templates, hold no copy and run as before (`../agent/agents.md`).
 
@@ -183,12 +184,36 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   another of temper's things; your repairs come to you
   while your person keeps you open; `finish` parks you, and only your
   person closes you.
+- **Its words on how work runs,** a paragraph of their own
+  (`../../draft/describe-a-way.md`, 4): how work runs here is files in
+  the project's `.temper/`, and `read_ways` with `ways` says how it runs
+  now (`../agent/tools-ways.md`, 2); to add or change a way, read
+  `way-file` and `way-gallery` with `read_docs`
+  (`../../protocol/way-gallery.md`, 3), write the files in your copy,
+  `save`, then call `read_ways` with `copy` and mend what it finds,
+  saving before each call, since it judges what was saved, `take`
+  giving a stock way's or charter's file the copy needs
+  (`../agent/tools-ways.md`, 3 and 4); show your person each way you add
+  or change as a `view` block, `way NAME tN`, N your task, beside `way
+  NAME` for how it runs now where the project offers a way of that name
+  (`../../client/pages/chat/conversation.md`, 3); then suggest the
+  project's landing exit, through which it lands as any chat's work, by
+  the check before landing and the owners' sign-off
+  (`../forge/temper-dir.md`, 4 and 5). Like the rest of the charter, it
+  names no command and calls nothing a proposal. A project's own chat
+  charter keeps its words, and its run learns how to show a way from
+  the line `copy`'s answer closes with (`../agent/tools-ways.md`, 3).
 - **Its exits in its brief:** each turn's brief holds a section,
   *Exits*, from the project's newest revision (`offers.md`, 2): a line
   per exit, in `offer`'s order, its name, kind, headline and line, and
   how to deliver for it; or one line saying the project offers none, so
   nothing delivered can be offered. The exits' words come from the ways'
-  files, never from the charter (`../../draft/one-door.md`, 3.1).
+  files, never from the charter (`../../draft/one-door.md`, 3.1). A
+  delegate exit taking `diff` says what it does from the way, never
+  from its line: ``Accepting it lands what you made through `land`
+  first, then starts the work.``, naming the project's landing exit
+  (`../../protocol/way-file.md`, 4.4), before how to deliver for it. A
+  way's line describes the way for a person and an agent alike.
 - **The host pushes to its copy and offer alone** (2), and the agent
   holds no forge credential, as an implementer holds none
   (`../forge/writes.md`, 2).
@@ -369,6 +394,10 @@ Focused, with fuzzy where it says; a story in temper's world.
   home; a `--way` refused; a `--template` starting today's chat.
 - **Its brief:** the *Exits* section, with the stock `land`, a
   project's landing exit, and none.
+- **Its words:** the stock charter's, in the stock's own tests: each
+  part 4 gives it, the paragraph on how work runs among them, naming
+  no command and one proposal, where it says an offer is none, and
+  within the stock's bounds as `temper-service`'s step tests hold them.
 - **Closing keeps its work:** `task cancel` and `chat close` of a chat
   with a live hand-over and a live milestone, each moved to the person
   in one decision with their open questions, the chat cancelled and its

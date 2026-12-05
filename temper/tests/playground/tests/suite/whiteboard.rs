@@ -6,10 +6,7 @@ use skein_fake_person::{Face, Find, Found, Person, Step, TreeFace};
 use skein_lib::Wall;
 use skein_ui::{Act, Role};
 use skein_ui_web::{bridge, log};
-use temper_client_domain::{
-    Address, ChatsFilter,
-    address::{Filter, WorkFilter},
-};
+use temper_client_domain::{Address, ChatsFilter, address::Filter};
 use temper_client_walk_world::web::{Page, Walked};
 use temper_engine_domain::Domain;
 use temper_engine_domain_forge::{PlaygroundState, settings::AreaOwner};
@@ -20,6 +17,9 @@ use temper_playground::{
     stories::WHITEBOARD,
     story,
 };
+
+#[path = "whiteboard_tours.rs"]
+pub(super) mod tours;
 
 type World<H> = skein_sim_world::World<Process<H>, Machine>;
 const PROJECT: u32 = 1; // First project in this fresh deployment.
@@ -183,21 +183,36 @@ fn see(page: &mut Page<()>, text: &[u8]) {
         .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(text)));
 }
 
+fn press(page: &mut Page<()>, role: Role, name: &[u8]) {
+    let target = page
+        .wait(&Find::exactly_named(role, name), Some(&Act::Press), BOUND)
+        .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(name)));
+    page.act(target, Act::Press).expect("press the visible control");
+}
+
 pub(super) fn read_home(page: &mut Page<()>) {
-    go(page, Address::Home { project: PROJECT });
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, BOUND)
+        .expect("the welcome action opens the guide");
     see(page, BRIEF);
+    // The native page draws the host's route without following browser history.
+    assert!(
+        page.tree().nodes().iter().any(|row| row.role == Role::Link
+            && row.name.as_deref() == Some(b"Home")
+            && row.states.as_slice().contains(&skein_ui::State::Current)),
+        "the welcome action selects project Home before a manual navigation"
+    );
     assert_eq!(TreeFace::new(page.tree()).find(&Find::text(b"To begin")), Found::Absent);
     see(page, REPOSITORY);
 }
 
 pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
-    go(page, Address::Work { project: PROJECT, filter: WorkFilter::All });
+    press(page, Role::Button, b"Dashboard");
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
         see(page, title);
     }
     see(page, b"3 / 5");
-    // Work groups those individual landings by piece and labels copy transfers by provenance.
+    // Dashboard groups those individual landings by piece and labels copy transfers by provenance.
     see(page, b"Landed, last 24 h");
     see(page, b"Export a board as SVG");
 
@@ -219,17 +234,22 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
     go(page, Address::Team { project: PROJECT, role: Some(arrival.role) });
     see(page, b"started the cursor jitter fix");
 
-    go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
-    see(page, QUESTION);
-    let question =
-        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
-    page.act(question, Act::Press).expect("open the question's page");
+    open_arrival_question(page);
     for choice in [LAST, BOTH] {
         page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).expect("question choice");
     }
 }
 
+fn open_arrival_question(page: &mut Page<()>) {
+    go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
+    see(page, QUESTION);
+    let question =
+        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
+    page.act(question, Act::Press).expect("open the question's page");
+}
+
 pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
+    open_arrival_question(page);
     let choice =
         page.wait(&Find::exactly_named(Role::Button, LAST), Some(&Act::Press), BOUND).expect("Keep the last move");
     page.act(choice, Act::Press).expect("answer the question");
@@ -246,8 +266,8 @@ pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
     });
 }
 
-pub(super) fn check_log(page: &Page<()>) -> Box<[u8]> {
-    let bytes = page.log();
+pub(super) fn finish_arrival_recording(page: &mut Page<()>) -> Box<[u8]> {
+    let bytes = page.finish_recording();
     let read = log::read(&bytes).expect("the page's session log");
     assert_eq!(read.seed, SEED);
     assert_eq!(read.start, Wall::EPOCH);

@@ -172,6 +172,12 @@ impl Watches {
         }
     }
 
+    pub(crate) fn mark_run(&mut self, task: u64) {
+        if let Some(name) = self.named_subject(&Subject::Run { task }) {
+            self.mark_subject(name);
+        }
+    }
+
     pub(crate) fn mark_subject(&mut self, name: Id<WatchedSubject>) {
         let _new = self.changed_views.insert(name).expect("bounded watched subject marks");
     }

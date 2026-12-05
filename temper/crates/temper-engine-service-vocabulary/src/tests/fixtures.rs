@@ -64,6 +64,7 @@ pub fn engine() -> settings::Engine {
         },
         files: settings::Files { entries: skein_lib::List::with_capacity(0) },
         demo: None,
+        welcome_without_box: false,
         program_environment: Box::new([]),
         host_part: temper_engine_domain::room::HostPart {
             allowance: u64::MAX,

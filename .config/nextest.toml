@@ -45,6 +45,8 @@ temper-sign-in-callback = { max-threads = 1 }
 # process proofs (temper/docs/design/testing/process-tier.md).
 # Four worlds are left out of the focused suite for now, to cut its wall (the user, 12-01):
 # temper's engine-domain, one-process and client worlds, and jig's core world.
+# Whiteboard's two tour orders run outside the gate to stay within its wall
+# (.config/gate/walls.toml; the user, 2026-12-05). The arrival walk stays in.
 default-filter = """
 (
   (package(/^skein-/) | package(=forgejo-conformance) | package(=github-conformance))
@@ -70,6 +72,7 @@ default-filter = """
     | test(=operations::naming_a_parked_chat_records_history_but_says_nothing_to_the_agent)
     | test(=parties::a_widening_cannot_take_a_task_name_to_a_proposal)
     | test(=retention::a_cancelled_chats_name_stays_on_its_ended_and_summary_chips)
+    | test(=runs::a_holder_check_resumes_a_saved_chat_after_both_workers_refuse_as_untooled)
   ))
 ) | (
   package(/^temper(-|$)/)
@@ -83,11 +86,16 @@ default-filter = """
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(/^roots::/)
       | test(/^playground::arrival::/)
+      | test(/^playground::tours::/)
       | test(/^configuring::drafter_notes::/)
       | test(=forge_routes::fabrig_ways::fabrigs_home_ways_start_work_and_offer_chat_exits)
+      | test(/^forge_routes::work::copies::way_views::/)
       | test(=forge_routes::turn_and_tier_worlds_keep_their_project_charters)
       | test(=stock_retired::stock_refuses_a_stale_design_session_without_making_a_task)
       | test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
+      | test(=ways::a_chat_reads_the_same_ways_as_ask_temper)
+      | test(=ways::a_goals_delegate_reads_ways_for_the_goals_requester)
+      | test(=ways::the_copy_form_refuses_a_goal_without_a_copy)
       | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
@@ -104,6 +112,10 @@ default-filter = """
     ))
     | binary_id(=temper-one-process-world::suite)
     | (binary_id(=temper-client-world::suite) & not test(=asking_chat::a_wide_charter_proposal_keeps_project_work_and_needs_live))
+    | (binary_id(=temper-playground-world::suite) & (
+      test(=walk::whiteboard_walks_the_pair_tour_then_the_milestone)
+      | test(=walk::whiteboard_walks_the_milestone_then_the_pair_tour)
+    ))
   )
 ) | (
   package(/^hearth(-|$)/) & not (kind(test) & test(/^fuzzy::/))

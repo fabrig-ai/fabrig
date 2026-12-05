@@ -80,13 +80,19 @@ fn run_ended() -> w::DecodedActivityLine {
             task: CHAT,
             position: FINISHED,
             at: RUN_END,
-            line: w::Activity::RunEnded(w::ActivityRunEnded { attempt: ATTEMPT, end: w::RunEnd::Parked, spent: 0 }),
+            line: w::Activity::RunEnded(w::ActivityRunEnded {
+                attempt: ATTEMPT,
+                end: w::RunEnd::Parked,
+                spent: 0,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            }),
         },
         decoded: None,
     }
 }
 
-fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine]) {
+pub(super) fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine]) {
     let mut page = records::activity_rows(rows);
     page.after = None;
     page.cut = false;
@@ -238,9 +244,12 @@ fn paging_back_holds_position_until_paging_to_the_end() {
     host.frame();
     let appended = reply_line(3, 2, APPENDED);
     append_reply(&mut host, watch, run_ended(), appended.clone());
-    assert_eq!(host.frame().scroll(), READING_BACK, "growth while paged up");
+    let reading_back = text(&mut host);
+    assert_eq!(host.focus.scroll, READING_BACK, "growth while paged up");
     host.report(Report::Key(Key::Control(b't')));
-    assert_eq!(host.frame().scroll(), READING_BACK, "opening calls while paged up");
+    let expanded = text(&mut host);
+    assert!(host.focus.scroll > READING_BACK, "expanded calls add rows above the reply");
+    assert!(expanded.lines().take(2).eq(reading_back.lines().take(2)), "the prompt and top reply row stay put");
 
     for _ in 0..PAGES_TO_END {
         host.report(Report::Key(Key::PageDown));

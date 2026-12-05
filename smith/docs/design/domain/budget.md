@@ -5,6 +5,15 @@
   turns. It is checked at the entrance against the agent's `Limits`; a
   run that asks for more is refused, naming what was too large and the
   most the agent admits.
+- **Turns or time of none,** zero on the charter's wire, set no bound
+  of the charter's own on that part (jig's
+  `jig/docs/design/domain/hosts/charters.md`, 3, a chat's run, as
+  Claude Code and Codex run until the agent finishes or its person
+  stops it): the run takes the most the agent admits for it, its
+  `Limits`' ceiling, at the entrance, so that every run stays bounded by
+  what its host carries; its reserve, which must lie under that
+  ceiling, and the wind-down apply there, and its brief says that
+  ceiling as its budget. Spend has no none.
 - **Each part has a role.** Time bounds how long the work takes and spend
   what it costs: those are what a run plans by, and what its model is
   told (2). Turns are a loop guard, set generously, never the unit of

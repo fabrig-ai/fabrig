@@ -55,6 +55,8 @@ pub struct Ended {
     pub answer: Answer,
     /// The protocol's reading of a result or ending. Otherwise the engine reads it.
     pub end: Option<tasks::End>,
+    /// The bound reached and background work cut short, where the host reports them.
+    pub stopped: tasks::RunStop,
     pub saved: Option<Box<[tasks::SavedResource]>>,
     pub invalid_saved: bool,
     /// The application's parts exceeded their bounds.

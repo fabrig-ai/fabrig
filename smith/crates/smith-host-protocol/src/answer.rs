@@ -26,6 +26,15 @@ pub(crate) fn decode_answer(record: &wire::Answer, limits: &smith_charter::v5::L
         wire::RunResult::Parked => host::RunResult::Parked,
         wire::RunResult::Failed(failed) => host::RunResult::Failed { failure: failure(&failed.reason)? },
     };
+    let parked_budget = match &record.parked_budget {
+        Some(record) => match &result {
+            host::RunResult::Parked => Some(budget(record)?),
+            host::RunResult::Refused { .. } | host::RunResult::Accepted { .. } | host::RunResult::Failed { .. } => {
+                return Err(Error::InvalidAnswer);
+            }
+        },
+        None => None,
+    };
     Ok(host::Answer {
         read: match &record.last_read {
             Some(name) => Some(skein_lib::Token::new(*name)),
@@ -34,6 +43,8 @@ pub(crate) fn decode_answer(record: &wire::Answer, limits: &smith_charter::v5::L
         turns: record.turns,
         spent: record.spent,
         result,
+        cut_short: record.cut_short.clone().into_boxed(),
+        parked_budget,
     })
 }
 
@@ -44,20 +55,8 @@ fn failure(source: &wire::RunFailure) -> Result<host::RunFailure, Error> {
         }
         wire::RunFailure::Model(record) => host::RunFailure::Model(model_fault(record)?),
         wire::RunFailure::Budget(record) => {
-            let exhausted = channel::budget_failure_to_domain(record.value.clone());
-            match exhausted {
-                host::Exhausted::Turns | host::Exhausted::Spend | host::Exhausted::Time => {
-                    if record.used.is_none() || record.bound.is_none() {
-                        return Err(Error::InvalidAnswer);
-                    }
-                }
-                host::Exhausted::Tokens(_) | host::Exhausted::Overflow(_) => {
-                    if record.used.is_some() || record.bound.is_some() {
-                        return Err(Error::InvalidAnswer);
-                    }
-                }
-            }
-            host::RunFailure::Budget { exhausted, used: record.used, bound: record.bound }
+            let smith_domain::run::ParkedBudget { exhausted, used, bound } = budget(record)?;
+            host::RunFailure::Budget { exhausted, used, bound }
         }
         wire::RunFailure::Policy(record) => {
             host::RunFailure::Policy(host::Policy::Unfinished { nudges: record.nudges, rejected: record.rejected })
@@ -66,6 +65,23 @@ fn failure(source: &wire::RunFailure) -> Result<host::RunFailure, Error> {
         wire::RunFailure::Stale => host::RunFailure::Stale,
     };
     Ok(result)
+}
+
+fn budget(record: &wire::BudgetFailureValue) -> Result<smith_domain::run::ParkedBudget, Error> {
+    let exhausted = channel::budget_failure_to_domain(record.value.clone());
+    match exhausted {
+        host::Exhausted::Turns | host::Exhausted::Spend | host::Exhausted::Time => {
+            if record.used.is_none() || record.bound.is_none() {
+                return Err(Error::InvalidAnswer);
+            }
+        }
+        host::Exhausted::Tokens(_) | host::Exhausted::Overflow(_) => {
+            if record.used.is_some() || record.bound.is_some() {
+                return Err(Error::InvalidAnswer);
+            }
+        }
+    }
+    Ok(smith_domain::run::ParkedBudget { exhausted, used: record.used, bound: record.bound })
 }
 
 fn model_fault(record: &wire::ModelFaultValue) -> Result<host::ModelFault, Error> {

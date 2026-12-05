@@ -2,9 +2,12 @@ walk 2
 web see "Try the playground"
 web mark
 web press button "Try the playground"
-web see "This is the playground: a scripted model and in-memory forge. Use the wizard to"
-web see "New chat"
+web see "This is the playground"
+web see "Demo is ready."
 web mark
+web press button "Close playground guide"
+web press button "New chat"
+web press link "Chat in the browser instead"
 web press button "Add CSV export to widget"
 web see "Change \xc2\xb7 Export widget's table as CSV"
 web press button "Accept"

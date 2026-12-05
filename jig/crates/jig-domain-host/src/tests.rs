@@ -471,6 +471,8 @@ fn messages_held_during_a_failed_prepare_are_returned_by_name() {
             run,
             attempt,
             answer: crate::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::from([Refused { name, reason: MessageRefusal::Ending }]),
                 turns: 0,
@@ -559,7 +561,14 @@ mod fixtures {
     }
 
     pub fn finished(owner: Token, finish: Finish) -> Event {
-        Event::Agent(crate::FromAgent::Finished { read: None, owner, turns: 0, spent: 0, finish })
+        Event::Agent(crate::FromAgent::Finished {
+            stopped: jig_domain_link::RunStop::empty(),
+            read: None,
+            owner,
+            turns: 0,
+            spent: 0,
+            finish,
+        })
     }
     pub fn deliver(title: Box<[u8]>) -> Ask {
         Ask::Deliver { title, body: Box::new([]), context: None }
@@ -805,6 +814,8 @@ fn an_assignment_is_refused_by_its_run_and_attempt() {
             run: Token::new(9),
             attempt: Token::new(1009),
             answer: crate::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::new([]),
                 turns: 0,
@@ -849,6 +860,8 @@ fn a_refused_start_answers_invalid_or_busy_and_frees_its_slot() {
                     run: Token::new(1),
                     attempt: Token::new(1001),
                     answer: crate::RunAnswer {
+                        bound: None,
+                        cut: Box::new([]),
                         turns: 0,
                         spent: 0,
                         read: None,
@@ -906,6 +919,8 @@ fn gone_while_starting_still_answers_an_unstarted_agent_failure() {
                 run: Token::new(1),
                 attempt: Token::new(1001),
                 answer: crate::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     turns: 0,
                     spent: 0,
                     read: None,

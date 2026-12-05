@@ -27,7 +27,9 @@ skein-fake-person.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+jig-client.workspace = true
 jig-domain-core.workspace = true
+temper-client-view-words.workspace = true
 temper-engine-domain.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true

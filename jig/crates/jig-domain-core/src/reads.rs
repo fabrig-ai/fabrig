@@ -586,7 +586,7 @@ fn recall(
         call_decision(core, &mut out, to, key, part);
         return out;
     }
-    let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]) });
+    let owner = core.begin_note_route(NoteRoute::Call { to, key, records: Box::new([]), is_now: false });
     work.push(Work::Notes(jig_domain_notes::Event::Recall { owner, by, page }));
     out
 }

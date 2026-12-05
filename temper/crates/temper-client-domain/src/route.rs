@@ -82,12 +82,9 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
                 root.authorization_revision = root.authorization_revision.checked_add(1).expect("revision fits");
                 pages(root, env, crate::pages::Event::Act { act: crate::pages::Act::SignOut }, out);
             }
-            Action::Pages(crate::pages::Act::RetryPlayground) => {
-                if root.forge.playground_failure().is_some() {
-                    forge(root, env, forge::Event::Act { act: forge::Act::StartPlayground }, out);
-                }
-            }
-            Action::Pages(crate::pages::Act::Playground) => playground(root, env, out),
+            Action::Pages(crate::pages::Act::RetryPlayground) => crate::playground::start(root, env, true, out),
+            Action::Pages(crate::pages::Act::Playground) => crate::playground::start(root, env, false, out),
+            Action::Playground(act) => crate::playground::act(root, env, act, out),
             Action::Pages(crate::pages::Act::Suggest { cue }) => suggest(root, env, cue, out),
             Action::Pages(crate::pages::Act::HandArea(act)) => {
                 crate::pages::team::hand::act(&mut Routed { root, out }, env, act);
@@ -118,29 +115,35 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
     match place {
         Place::Address(address) => went_address(root, env, address, returned, out),
         Place::Named { name, page } => {
-            if let Some(me) = crate::pages::accounts::current_me(&root.client) {
-                let address = crate::pages::resolve_name(me, &name, page);
-                went_address(root, env, address.clone(), returned, out);
-                out.push(Request::Show { address, replace: true });
-            } else {
-                pages(root, env, crate::pages::Event::Named { name, page }, out);
-                forge(root, env, forge::Event::Left, out);
-            }
+            crate::playground::page(root, true);
+            pages(root, env, crate::pages::Event::Named { name, page, returning: returned }, out);
+            crate::playground::navigated(root);
+            went_forge(root, env, out);
         }
         Place::Root | Place::Missing => {
+            crate::playground::page(root, true);
             pages(root, env, crate::pages::Event::Root, out);
+            crate::playground::navigated(root);
             forge(root, env, forge::Event::Left, out);
         }
         Place::Approve { .. } | Place::Authorize { .. } | Place::AuthorizeMalformed | Place::Public(_) => {
+            crate::playground::page(root, false);
             pages(root, env, crate::pages::Event::Left, out);
             forge(root, env, forge::Event::Left, out);
         }
     }
 }
 fn went_address(root: &mut Domain, env: &Env<Limits>, address: Address, returned: bool, out: &mut Queue<Request>) {
+    crate::playground::page(root, true);
+    crate::playground::navigating(root, &address);
     let event =
         if returned { crate::pages::Event::Returned { address } } else { crate::pages::Event::Went { address } };
     pages(root, env, event, out);
+    crate::playground::navigated(root);
+    went_forge(root, env, out);
+}
+
+fn went_forge(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if let Address::Adopt { project } = *root.pages.address() {
         forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
     } else {
@@ -181,9 +184,15 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         false
     };
     let resolving_link = if let crate::pages::Event::Link { .. } = &event { root.pages.root_pending() } else { false };
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+    let opening_dashboard = if let crate::pages::Event::Act { act: crate::pages::Act::OpenDashboard { .. } } = &event {
+        true
+    } else {
+        false
+    };
     let adopting = if let Address::Adopt { project } = root.pages.address() { Some(*project) } else { None };
     crate::pages::routed_step(&mut Routed { root, out }, env, event, &mut child);
-    if me_changed || resolving_link {
+    if me_changed || resolving_link || opening_dashboard {
         if let Address::Adopt { project } = *root.pages.address() {
             if adopting != Some(project) {
                 forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
@@ -264,8 +273,14 @@ fn page_request(root: &mut Domain, env: &Env<Limits>, request: crate::pages::Req
             out.push(Request::Tab { tab: crate::Tab::Open { opening: crate::Opening::SignIn { provider } } });
         }
         crate::pages::Request::Client(event) => client(root, env, event, out),
-        crate::pages::Request::Replace { address } => out.push(Request::Show { address, replace: true }),
-        crate::pages::Request::Show { address } => out.push(Request::Show { address, replace: false }),
+        crate::pages::Request::Replace { address } => {
+            crate::playground::navigating(root, &address);
+            out.push(Request::Show { address, replace: true });
+        }
+        crate::pages::Request::Show { address } => {
+            crate::playground::navigating(root, &address);
+            out.push(Request::Show { address, replace: false });
+        }
     }
 }
 
@@ -315,7 +330,6 @@ pub(crate) fn route_forge(
                     | Address::Role { .. }
                     | Address::Rule { .. }
                     | Address::Repositories { .. }
-                    | Address::Work { .. }
                     | Address::Goals { .. }
                     | Address::Waits { .. }
                     | Address::Tasks { .. }
@@ -349,13 +363,7 @@ pub(crate) fn route_forge(
             forge::Request::GitHubEnded { forge } => {
                 crate::pages::forge_ended(&mut Routed { root, out }, env, forge);
             }
-            forge::Request::PlaygroundReset => {
-                root.pages.playground_choice = crate::pages::PlaygroundChoice::Idle;
-                out.push(Request::Show {
-                    address: Address::Welcome { step: crate::Step::Forge { forge: None } },
-                    replace: false,
-                });
-            }
+            forge::Request::PlaygroundReset => crate::playground::reset(root, env, out),
             forge::Request::Show { address } => {
                 let forge::Address::Adopt { project } = address;
                 out.push(Request::Show { address: Address::Adopt { project }, replace: false });
@@ -529,6 +537,7 @@ fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Tol
         told
     };
     let consumed = forge::deployment::told(&mut root.forge, told, env.limits.forge, &mut child)
+        || crate::playground::told(root, env, told, out)
         || forge::playground::told(&mut root.forge, told, env.limits.forge, &mut child);
     route_forge(root, env, &mut child, out);
     // A playground answer can arrive after the page and account watch. Way resolution
@@ -537,38 +546,17 @@ fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Tol
     consumed
 }
 fn suggest(root: &mut Domain, env: &Env<Limits>, cue: u8, out: &mut Queue<Request>) {
-    if root.forge.playground_starting() || root.forge.playground_failure().is_some() {
+    if !crate::playground::in_project(root)
+        || root.forge.playground_starting()
+        || root.forge.playground_failure().is_some()
+    {
         return;
     }
     let Some(playground) = root.forge.playground() else { return };
-    if root.pages.project() != playground.project {
-        return;
-    }
-    let Some(words) = playground.cues.get(usize::from(cue)) else { return };
-    let words = words.clone();
+    let Some(words) = playground.suggestion(usize::from(cue)) else { return };
     let mut child = Queue::uncapped();
-    root.pages.suggest(env, &root.client, &words, &mut child);
-    while let Some(request) = child.pop() {
-        match request {
-            crate::pages::Request::Push(duty) => out.push(Request::Push(duty)),
-            crate::pages::Request::Screen { on } => out.push(Request::Screen { on }),
-            crate::pages::Request::KeepLook { look } => out.push(Request::KeepLook { look }),
-            crate::pages::Request::OpenTab { .. } => unreachable!("a suggestion asks no sign-in"),
-            crate::pages::Request::Client(event) => client(root, env, event, out),
-            crate::pages::Request::Replace { address } => out.push(Request::Show { address, replace: true }),
-            crate::pages::Request::Show { address } => out.push(Request::Show { address, replace: false }),
-        }
-    }
-}
-
-fn playground(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    if crate::pages::welcome::playground_offered(root) != Some(true) {
-        return;
-    }
-    root.pages.playground_choice = crate::pages::PlaygroundChoice::Waiting;
-    forge(root, env, forge::Event::Act { act: forge::Act::StartPlayground }, out);
-    playground_facts(root);
-    out.push(Request::Show { address: Address::NewChat, replace: false });
+    root.pages.suggest(env, &root.client, words, &mut child);
+    route_pages(root, env, &mut child, out);
 }
 
 fn forge_forges(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Told, out: &mut Queue<Request>) -> bool {
@@ -613,12 +601,6 @@ fn playground_facts(root: &mut Domain) {
     root.pages.welcome_copies = forge::making::copies(root.forges(), playground);
     root.pages.welcome_ready = crate::pages::welcome::ready(root);
     root.pages.playground_provider = root.forge.playground_provider();
-    crate::pages::project_changed(&mut root.pages, &root.client);
-    let project = match root.forge.playground() {
-        Some(playground) => playground.project,
-        None => None,
-    };
-    crate::pages::playground_project(&mut root.pages, &root.client, project);
     root.pages.playground_model = match root.forge.playground() {
         Some(playground) => playground.state == forge::PlaygroundState::Running,
         None => false,
@@ -632,6 +614,7 @@ pub(crate) fn playground_progress(root: &mut Domain, env: &Env<Limits>, out: &mu
     forge::model::progress(&mut root.forge, &root.client, page_needs_model, &mut child);
     route_forge(root, env, &mut child, out);
     playground_facts(root);
+    crate::playground::progress(root, &env.limits, out);
 }
 
 /// The model line's readers, including the no-project screen's setup destination
@@ -648,8 +631,7 @@ fn page_needs_model(root: &Domain) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -711,8 +693,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
     let mut child = Queue::uncapped();
     let on_tab = match root.pages.address() {
         Address::Settings { .. } => true,
-        Address::Work { .. }
-        | Address::Goals { .. }
+        Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -922,7 +903,6 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::Talk { .. }
         | Address::Task { .. }
         | Address::Home { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

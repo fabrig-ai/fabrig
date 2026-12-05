@@ -468,7 +468,7 @@ pub static PAGES: [Page; 85] = [
         name: "ctl-role",
         kind: Kind::Reference,
         title: "temper ctl role",
-        summary: "Standing roles: start, list, read their Now or report, and talk.",
+        summary: "Standing roles: start, list, read their status or report, and talk.",
         text: include_str!("../help/reference/ctl-role.md"),
     },
     Page {
@@ -636,7 +636,7 @@ pub static PAGES: [Page; 85] = [
         name: "host-tools",
         kind: Kind::Reference,
         title: "Host tools",
-        summary: "Every tool temper adds to its runs' own: what it does, as a run reads it, whether it reads or writes, and the members of its input.",
+        summary: "Temper's host tools: uses, effects, offers, and whole inputs.",
         text: include_str!("../help/reference/host-tools.md"),
     },
     Page {

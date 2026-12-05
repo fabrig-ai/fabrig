@@ -143,7 +143,12 @@ This document holds the terminal inbox, split from [`needs-you.md`](needs-you.md
     another page, or its entry left unopened, stays unread.
 
   A position only moves forward, with one `Seen` in flight for each;
-  one refused or failed is sent again at the next move. What is read
+  one refused or failed is sent again at the next move, a newer turn
+  shown, never for the same turn again as other documents arrive (the
+  user's report of 2026-12-05, a talk asking it every second or two).
+  A chat whose position the engine keeps for its requester alone, a
+  role's talk with a person who did not request the role among them,
+  is sent none once its page knows its requester is another. What is read
   leaves the inbox's updates, and a task forgotten once read is erased
   then (jig's `domain/people/README.md`, section 5). The pages draw no mark of
   their own for what is unread, beyond the inbox's counts of it

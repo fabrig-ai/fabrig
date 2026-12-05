@@ -197,6 +197,7 @@ forge, temper adds:
   - `domain/after-landing-storage.md`: after-landing effects, reads and durable records.
   - `domain/agent/tools.md`: the agent's tool families and call contracts.
   - `domain/agent/tools-forge.md`: the agent's forge reads.
+  - `domain/agent/tools-ways.md`: the agent's ways read, how work runs and a copy judged.
   - `domain/agent/tools-change.md`: a change in the run's words.
   - `domain/agent/tools-goal.md`: a goal in the run's words.
   - `domain/agent/tools-start.md`: a start in the run's words, a standing role's and running work's, and what their briefs list.

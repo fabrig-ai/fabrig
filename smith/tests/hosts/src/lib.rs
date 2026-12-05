@@ -484,6 +484,8 @@ impl HostService {
                 | host::parent::Request::Signalled { .. }
                 | host::parent::Request::Long { .. }
                 | host::parent::Request::LongDone { .. }
+                | host::parent::Request::Background { .. }
+                | host::parent::Request::BackgroundEnded { .. }
                 | host::parent::Request::Unread { .. }
                 | host::parent::Request::Withdrawn { .. }
                 | host::parent::Request::Unauthorized { .. }

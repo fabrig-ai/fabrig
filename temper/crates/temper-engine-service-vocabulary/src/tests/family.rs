@@ -170,6 +170,36 @@ fn chat_start_wire_reaches_the_chat_application_with_its_values() {
 }
 
 #[test]
+fn a_tour_start_carries_the_key_and_has_two_terminal_family_outcomes() {
+    use forge::playground_story::TourStart;
+    const PROJECT: u32 = 17;
+    let name: Box<[u8]> = Box::new([b'p'; 64]);
+    let event = forge_request(&w::Requesting {
+        request: w::Request::StartTour(w::StartTour { project: PROJECT, name: name.clone() }),
+    });
+    let root::Event::Party(root::PartyInput::Application {
+        reply_to,
+        sign_in,
+        key,
+        digest,
+        request: root::Application::StartTour { project, name: decoded },
+        ..
+    }) = event
+    else {
+        panic!("the keyed tour request")
+    };
+    assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
+    assert_eq!((project, decoded), (PROJECT, name));
+    let jig = jig_protocol_config_fixtures::small().clients.wire;
+    for (outcome, expected) in
+        [(TourStart::Started, w::Outcome::TourStarted), (TourStart::Refused, w::Outcome::TourRefused)]
+    {
+        let answer = family::answer(Some(root::ApplicationAnswer::StartTour(outcome)), &w::CEILINGS, &jig).unwrap();
+        assert_eq!(w::Answer::decode(&w::CEILINGS, &mut Reader::new(&answer)).unwrap().outcome, expected);
+    }
+}
+
+#[test]
 fn ways_wire_reports_the_start_executor_and_its_inputs() {
     let value = root::WorkWays {
         state: root::WorkWaysState::Stock,
@@ -350,7 +380,7 @@ fn forge_list_encodes_the_repository_resource_host() {
         false,
     )
     .unwrap();
-    let bytes = family::forges(domain.forges(), false, &w::CEILINGS).unwrap();
+    let bytes = family::forges(domain.forges(), false, 0, &w::CEILINGS).unwrap();
     let rows = wire::decode_forges(&bytes, &w::CEILINGS).expect("forge rows");
     assert_eq!(rows.forges.get(0).unwrap().host.as_ref(), b"git.example:3000", "resource host missing from wire");
     assert_eq!(rows.forges.get(0).unwrap().host.as_ref(), family::host(b"https://git.example:3000/git").as_ref());
@@ -1383,8 +1413,8 @@ fn a_row_s_fetched_reaches_the_wire() {
             forge::Offer::Offered,
         );
         row.fetched = Some(forge::SetUpFetched { binary, done: 10, total });
-        let bytes =
-            family::forges(forge::Forges { full: Box::new([]), rows: Box::new([row]) }, false, &w::CEILINGS).unwrap();
+        let bytes = family::forges(forge::Forges { full: Box::new([]), rows: Box::new([row]) }, false, 0, &w::CEILINGS)
+            .unwrap();
         let rows = wire::decode_forges(&bytes, &w::CEILINGS).unwrap();
         let w::Connection::SettingUp(setup) = &rows.forges.get(0).unwrap().connection else { panic!("setting up") };
         assert_eq!(&setup.step, &Some(w::SetUpStep::Fetch));
@@ -1405,13 +1435,13 @@ fn forges_encode_the_domains_rows_without_settings() {
         let mut failure = value.clone();
         failure.rows[0].connection = forge::Connection::SetUpFailed { why: b"stopped".as_slice().into() };
         failure.rows[0].failed = failed;
-        let bytes = family::forges(failure, false, &w::CEILINGS).unwrap();
+        let bytes = family::forges(failure, false, 0, &w::CEILINGS).unwrap();
         let rows = wire::decode_forges(&bytes, &w::CEILINGS).unwrap().forges;
         let w::Connection::SetUpFailed(failure) = &rows.get(0).unwrap().connection else { panic!("setup failure") };
         assert_eq!(&failure.at, &expected);
         assert_eq!(failure.why.as_ref(), b"stopped");
     }
-    let bytes = family::forges(value, false, &w::CEILINGS).unwrap();
+    let bytes = family::forges(value, false, 0, &w::CEILINGS).unwrap();
     let rows = temper_client_protocol_wire::decode_forges(&bytes, &w::CEILINGS).unwrap().forges;
     let expected = [
         (
@@ -1564,7 +1594,7 @@ fn setup_and_first_repository_states_translate_without_losing_fields() {
         );
         row.first = Some(first);
         let value = forge::Forges { full: Box::new([]), rows: Box::new([row]) };
-        let bytes = family::forges(value, false, &w::CEILINGS).unwrap();
+        let bytes = family::forges(value, false, 0, &w::CEILINGS).unwrap();
         let rows = wire::decode_forges(&bytes, &w::CEILINGS).unwrap().forges;
         let first = rows.get(0).unwrap().first.as_ref().unwrap();
         assert_eq!((first.org.as_ref(), first.repository.as_ref()), (b"team".as_slice(), b"widget".as_slice()));
@@ -1707,6 +1737,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         root::Application::Checkpoint
                         | root::Application::StartWork(_)
                         | root::Application::StartChat(_)
+                        | root::Application::StartTour { .. }
                         | root::Application::MoveWork { .. }
                         | root::Application::WriteWays(_)
                         | root::Application::Attend(_)
@@ -1813,6 +1844,7 @@ fn installations_and_the_last_connect_end_encode_unchanged() {
             }]),
         },
         false,
+        0,
         &w::CEILINGS,
     )
     .unwrap();
@@ -1885,7 +1917,7 @@ fn owned_details_fit_their_bounds_and_an_overlong_field_drops_only_the_details()
                 ended_stop: None,
             }]),
         };
-        let bytes = family::forges(value, false, &w::CEILINGS).expect("the row is still available");
+        let bytes = family::forges(value, false, 0, &w::CEILINGS).expect("the row is still available");
         let rows = temper_client_protocol_wire::decode_forges(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(rows.forges.len(), 1);
         let owned = &rows.forges.as_slice()[0].owned;
@@ -3092,8 +3124,8 @@ fn forge_rows_encode_the_makings_and_all_their_states() {
             copying: true,
             state,
         }]);
-        let bytes =
-            family::forges(forge::Forges { full: Box::new([]), rows: Box::new([row]) }, false, &w::CEILINGS).unwrap();
+        let bytes = family::forges(forge::Forges { full: Box::new([]), rows: Box::new([row]) }, false, 0, &w::CEILINGS)
+            .unwrap();
         let forges = wire::decode_forges(&bytes, &w::CEILINGS).unwrap();
         let making = forges.forges.get(0).unwrap().makings.get(0).unwrap();
         assert_eq!((making.org.as_ref(), making.name.as_ref()), (b"work".as_slice(), b"copied".as_slice()));
@@ -3232,8 +3264,8 @@ fn catching_up_translates_all_counts_and_its_end_on_both_documents() {
             forge::Offer::NotOffered,
         );
         row.catching_up = catching_up;
-        let bytes =
-            family::forges(forge::Forges { rows: Box::new([row]), full: Box::new([]) }, false, &w::CEILINGS).unwrap();
+        let bytes = family::forges(forge::Forges { rows: Box::new([row]), full: Box::new([]) }, false, 0, &w::CEILINGS)
+            .unwrap();
         let decoded = wire::decode_forges(&bytes, &w::CEILINGS).unwrap();
         assert_eq!(decoded.forges.get(0).unwrap().catching_up, expected);
         let view = forge::ChangesView {
@@ -3565,6 +3597,22 @@ fn a_recipe_stop_encodes_without_a_client_capability() {
     let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
     let producer = panel.own.stops.iter().find(|stop| stop.step == w::PathStep::Produce).expect("producer stop");
     assert_eq!(producer.opens, w::Opens::Nothing);
+}
+
+#[test]
+fn way_view_answers_preserve_each_field_on_the_wire() {
+    const NAME: &[u8] = b"change";
+    const LINE: &[u8] = b"Describe a change.";
+    let (path, expected) = ways_path();
+    for current in [false, true] {
+        let view = ways::View::Way(ways::WayView { name: NAME.into(), line: LINE.into(), path: path.clone(), current });
+        let record = family::forge_read(root::ForgeReadAnswer::View(Box::new(view)), &[], &w::CEILINGS)
+            .expect("encode the way view");
+        assert_eq!(
+            wire::decode_view_answer(&record, &w::CEILINGS).expect("decode the way view").view,
+            w::View::Way(w::WayView { name: NAME.into(), line: LINE.into(), path: expected.clone(), current })
+        );
+    }
 }
 
 #[test]
@@ -5909,7 +5957,7 @@ fn full_tables_reach_the_client_wire_with_their_wall_and_words() {
             words: b"2 of 2, held by pull 12 of work/hello, a write of work/hello".as_slice().into(),
         },
     ]);
-    let bytes = family::forges(forge::Forges { rows: Box::new([]), full }, true, &w::CEILINGS).unwrap();
+    let bytes = family::forges(forge::Forges { rows: Box::new([]), full }, true, 0, &w::CEILINGS).unwrap();
     let document = wire::decode_forges(&bytes, &w::CEILINGS).unwrap();
     assert!(document.linked);
     assert_eq!(

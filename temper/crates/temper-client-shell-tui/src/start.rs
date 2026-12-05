@@ -396,7 +396,7 @@ fn start(
         select(given, saved.clone(), link_path(environment, working), &|path| link_file::read(path, user));
     let engine = engine(&origin, environment, &|name, port| (name, port).to_socket_addrs().map(Iterator::collect))?;
     let (origin_directory, made) = deployment::prepare(&directory, &origin, user)?;
-    let theme = deployment::theme(&directory, &origin, saved.as_ref(), user, made);
+    let preferences = deployment::preferences(&directory, &origin, saved.as_ref(), user, made);
     let note = read_note(&origin_directory, &origin, user);
     let project = read_project(&origin_directory, user);
     let link_file = front.as_ref().map_or(link_file, |front| front.link.clone());
@@ -439,7 +439,7 @@ fn start(
             front,
             engine,
             directory: Path::new("tui").join(deployment::relative(&origin)).as_os_str().as_bytes().into(),
-            theme,
+            preferences,
             address: origin,
             scheme,
             plain: plain(environment),
@@ -560,7 +560,7 @@ fn prepare_handed(
     let (destination, made) = deployment::open(directory, origin, user)?;
     Ok(PreparedOrigin {
         directory: Path::new("tui").join(deployment::relative(origin)).as_os_str().as_bytes().into(),
-        theme: deployment::theme(directory, origin, saved, user, made),
+        preferences: deployment::preferences(directory, origin, saved, user, made),
         note: read_note(&destination, origin, user),
         project: read_project(&destination, user),
     })

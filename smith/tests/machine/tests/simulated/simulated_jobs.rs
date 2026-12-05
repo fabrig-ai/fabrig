@@ -12,7 +12,7 @@ const OVERFLOW_KEEP_BYTES: u32 = 4;
 const OWNER: Token = Token::new(10);
 const READ_WAIT: Duration = Duration::from_secs(1);
 
-fn run(seed: u64, requests: &[FromDomain], delays: &[Duration]) -> (Vec<ToDomain>, Time) {
+fn run(seed: u64, requests: &[FromDomain], delays: &[Duration]) -> (Vec<ToDomain>, Time, Vec<(Token, usize)>) {
     let mut first = World::new(seed, &[]);
     first.check_memory();
     let replies = first.simulated_jobs(requests, delays);
@@ -22,7 +22,8 @@ fn run(seed: u64, requests: &[FromDomain], delays: &[Duration]) -> (Vec<ToDomain
     assert_eq!(replies, repeated, "seed {seed} replays every terminal");
     assert_eq!(first.trace(), replay.trace(), "seed {seed} replays the complete kernel trace");
     assert_eq!(first.now(), replay.now(), "seed {seed} replays settlement time");
-    (replies, first.now())
+    assert_eq!(first.job_ends(), replay.job_ends(), "seed {seed} replays background notices");
+    (replies, first.now(), first.job_ends().to_vec())
 }
 
 fn job(end: tools::JobEnd) -> tools::Done {
@@ -31,7 +32,7 @@ fn job(end: tools::JobEnd) -> tools::Done {
 #[test]
 fn a_yielded_command_is_read_to_its_end() {
     let root = World::ROOT;
-    let (replies, _) = run(
+    let (replies, _, _) = run(
         71,
         &[
             spawn(root, b"printf one; sleep 0.08; printf two", KEEP_BYTES, KEEP_BYTES, far()),
@@ -58,7 +59,7 @@ fn held_output_is_partitioned_and_counted_only_once() {
     // Three alphabets contain 78 bytes: four head, four tail, 70 dropped.
     const DROPPED_BYTES: u64 = 70;
     let root = World::ROOT;
-    let (replies, _) = run(
+    let (replies, _, _) = run(
         72,
         &[
             spawn(
@@ -91,7 +92,7 @@ fn held_output_is_partitioned_and_counted_only_once() {
 #[test]
 fn a_stopped_job_settles_and_answers_stopped() {
     let root = World::ROOT;
-    let (replies, _) = run(
+    let (replies, _, _) = run(
         73,
         &[
             spawn(root, b"sleep 5", KEEP_BYTES, KEEP_BYTES, far()),
@@ -106,7 +107,7 @@ fn the_original_deadline_ends_a_held_job() {
     // The original fixture yields at 30 ms and expires at 60 ms.
     const DEADLINE: Time = Time::from_nanos(60_000_000);
     let root = World::ROOT;
-    let (replies, now) = run(
+    let (replies, now, _) = run(
         74,
         &[spawn(root, b"sleep 5", KEEP_BYTES, KEEP_BYTES, DEADLINE), read(KEEP_BYTES, KEEP_BYTES, READ_WAIT)],
         &[],
@@ -115,31 +116,34 @@ fn the_original_deadline_ends_a_held_job() {
     assert!(now >= DEADLINE, "the run reaches its original deadline");
 }
 
-fn cancel(seed: u64, command: &[u8], delay: Duration) -> tools::Done {
+fn cancel(seed: u64, command: &[u8], delay: Duration) -> (tools::Done, Vec<(Token, usize)>) {
     let root = World::new(seed, &[]).root();
-    let (replies, _) = run(
+    let (replies, _, ends) = run(
         seed,
         &[spawn(root, command, KEEP_BYTES, KEEP_BYTES, far()), FromDomain::Cancel { owner: OWNER }],
         &[delay],
     );
-    done(&replies[1])
+    (done(&replies[1]), ends)
 }
 #[test]
 fn cancelling_a_running_held_job_answers_cancelled() {
-    assert_eq!(cancel(76, b"sleep 5", Duration::ZERO), job(tools::JobEnd::Cancelled));
+    let (answer, _) = cancel(76, b"sleep 5", Duration::ZERO);
+    assert_eq!(answer, job(tools::JobEnd::Cancelled));
 }
 #[test]
 fn cancelling_a_finished_job_preserves_its_successful_exit() {
     // The counterpart cancels 80 ms after the 30 ms yield of a 60 ms command.
     const CANCEL_DELAY: Duration = Duration::from_millis(80);
-    assert_eq!(cancel(77, b"sleep 0.06", CANCEL_DELAY), job(tools::JobEnd::Ended(tools::Exit::Code { code: 0 })));
+    let (answer, ends) = cancel(77, b"sleep 0.06", CANCEL_DELAY);
+    assert_eq!(answer, job(tools::JobEnd::Ended(tools::Exit::Code { code: 0 })));
+    assert_eq!(ends, [(OWNER, 1)], "the end was told before the collection terminal");
 }
 #[test]
 fn a_hastened_read_finishes_before_its_virtual_wait() {
     // The real counterpart must settle before 500 ms of its one-second wait.
     const BEFORE_END: Time = Time::from_nanos(500_000_000);
     let root = World::ROOT;
-    let (replies, now) = run(
+    let (replies, now, _) = run(
         78,
         &[
             spawn(root, b"sleep 1", KEEP_BYTES, KEEP_BYTES, far()),

@@ -36,7 +36,7 @@ fn work(name: &[u8], way: &[u8], words: &[u8]) -> Act {
 }
 
 #[track_caller]
-fn assignment(d: &Driver, which: impl Fn(&engine::Assignment) -> bool) -> engine::Assignment {
+pub(super) fn assignment(d: &Driver, which: impl Fn(&engine::Assignment) -> bool) -> engine::Assignment {
     d.delivered
         .iter()
         .rev()
@@ -73,7 +73,7 @@ fn finish_run(d: &mut Driver, run: &engine::Assignment, result: tasks::TaskResul
 fn save_now(d: &mut Driver, project: u32, role: u64) {
     let run = assignment(d, |a| a.task == role);
     let body = format!(
-        r#"{{"scope":{{"kind":"goal","project":{project},"goal":{role}}},"description":"now","body":"{NOW}"}}"#
+        r#"{{"scope":{{"kind":"goal","project":{project},"goal":{role}}},"description":"now","headline":"{NOW}","body":""}}"#
     );
     let (answer, error) = host_tool(d, &run, 1, b"note", body.as_bytes());
     assert!(!error, "Now: {}", String::from_utf8_lossy(&answer));
@@ -114,9 +114,14 @@ pub(super) fn produce(d: &mut Driver, change: u64, title: &[u8], check: api::Che
         panic!("pushed branch")
     };
     publish_ci(d, repo.provider, head, check);
+    finish_patch(d, &run, title);
+}
+
+pub(super) fn finish_patch(d: &mut Driver, run: &engine::Assignment, title: &[u8]) {
+    let repo = &run.workspace.repositories[0];
     finish_run(
         d,
-        &run,
+        run,
         tasks::TaskResult::Change {
             title: tasks::ChangeTitle::new(title.into()),
             connector: 1,
@@ -187,6 +192,16 @@ fn a_saved_now_releases_only_the_live_playground_attempt() {
         let (mut d, sign_in, project, role) = awaiting_now(wait);
         assert_eq!(row(&d).expect("playground row").state, before);
         save_now(&mut d, project, role);
+        let run = assignment(&d, |a| a.task == role);
+        assert!(
+            d.store.rows.values().any(|record| matches!(record,
+                engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(activity)))
+                    if activity.task == role && matches!(&activity.line,
+                        tasks::Line::NowWritten { attempt, line }
+                            if *attempt == run.attempt && line.as_ref() == NOW.as_bytes())
+            )),
+            "a decoded note headline is the durable NowWritten line"
+        );
         assert_eq!(row(&d).expect("playground row").state, forge::PlaygroundState::Running);
         assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
         assert!(d.root.forge().playground_request().is_none(), "the early answer also retires exactly once");
@@ -230,6 +245,7 @@ fn now_store_reply(d: &mut Driver, project: u32, role: u64) -> engine::Event {
                     author: Author::Task { task: role, attempt: run.attempt },
                 },
                 recalled: None,
+                headline: Some(NOW.as_bytes().into()),
                 records: Box::new([]),
             },
         },
@@ -290,7 +306,7 @@ fn arrival_waits_for_the_owners_saved_home_brief() {
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
     save_now(&mut d, project, role);
-    let question = held_question(&mut d, goal, milestone, chat);
+    let question = held_question(&mut d, goal, milestone, chat, QUESTION);
     d.fire_at(Duration::from_secs(1));
     d.settle();
     produce(&mut d, change, BOARD, api::Check::Passed);
@@ -301,7 +317,7 @@ fn arrival_waits_for_the_owners_saved_home_brief() {
             .any(|out| matches!(out, Delivery::Assigned { assignment, .. } if assignment.charter == STATUS)),
         "main and Now alone do not open a brief while the question is held"
     );
-    pass_question(&mut d, chat, question);
+    pass_question(&mut d, chat, question, QUESTION);
     let run = assignment(&d, |a| a.charter == STATUS);
     let task = d.task(run.task).expect("status run's task");
     let tasks::Party::Task(procedure) = task.requester else { panic!("ordinary status procedure") };
@@ -328,9 +344,9 @@ fn receipt(d: &Driver, name: &[u8]) -> u64 {
     d.root.test_playground_receipt(name).expect("bound arrival receipt")
 }
 
-fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64) -> u64 {
+pub(super) fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64, words: &str) -> u64 {
     let run = assignment(d, |a| a.task == goal);
-    let input = serde_json::json!({"target": requester, "form": "question", "words": QUESTION});
+    let input = serde_json::json!({"target": requester, "form": "question", "words": words});
     let (answer, error) = host_tool(d, &run, 1, b"message", input.to_string().as_bytes());
     assert!(!error, "goal asks its requester: {}", String::from_utf8_lossy(&answer));
     d.settle();
@@ -343,10 +359,10 @@ fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64) -> u64 {
         .message
 }
 
-fn pass_question(d: &mut Driver, chat: u64, question: u64) {
+pub(super) fn pass_question(d: &mut Driver, chat: u64, question: u64, words: &str) {
     let run = assignment(d, |a| a.task == chat);
     let input = serde_json::json!({
-        "question": QUESTION, "why": "Concurrent offline edits", "options": ["Keep both", "Latest wins"],
+        "question": words, "why": "Concurrent offline edits", "options": ["Keep both", "Latest wins"],
         "took": 0, "kind": "implementation", "answers": question,
     });
     let (answer, error) = host_tool(d, &run, 2, b"decided", input.to_string().as_bytes());
@@ -398,15 +414,15 @@ fn a_held_question_is_not_a_visible_arrival_need() {
     let chat = open_milestone(&mut d, project, SLOTS);
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
-    let question = held_question(&mut d, goal, milestone, chat);
+    let question = held_question(&mut d, goal, milestone, chat, QUESTION);
     starting(&d);
 
-    pass_question(&mut d, chat, question);
+    pass_question(&mut d, chat, question, QUESTION);
     assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
     end(&mut d, sign_in);
 }
 
-fn start_change(d: &mut Driver, requester: u64, call: u32, kind: &str, title: &[u8]) -> u64 {
+pub(super) fn start_change(d: &mut Driver, requester: u64, call: u32, kind: &str, title: &[u8]) -> u64 {
     let run = assignment(d, |a| a.task == requester);
     let input = serde_json::json!({kind: "change", "words": std::str::from_utf8(title).expect("title")});
     let (answer, error) = host_tool(d, &run, call, b"start", input.to_string().as_bytes());

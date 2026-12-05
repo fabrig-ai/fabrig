@@ -146,11 +146,12 @@
   | Region | Place | Arranged | Border | Padding | Holds |
   |---|---|---|---|---|---|
   | `tui-header` | top | lines | none | 1 | the header: a blank row, its mark and two lines, a blank row under it (`pages/README.md`, 3) |
-  | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
+  | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines |
   | `tui-tabs` | top | lines | none | 1 | the launchpad's tab row and the rule under its open tab (`pages/launchpad.md`, 1, *The tab row*) |
   | `tui-sections` | body | lines | none | 1 | the launchpad's open tab and notes |
   | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1), or a chat in a copy's changes (`pages/copy.md`, 10) |
   | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/chat.md`, 1, *The working row*) |
+  | `tui-waits-on` | bottom | lines | none | 0 | a chat's waiting row, or its list of what it waits on, just above the box's rule (`pages/waiting.md`, 1 and 2) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
   | `tui-bottom` | bottom | spread | none | 1 | signing in's bottom row; the quiet line |
@@ -167,32 +168,34 @@
   |---|---|---|---|
   | `tui-strong` | bold, no colour | | a strong run |
   | `tui-emphasis` | italic, no colour | | an emphasis run |
-  | `tui-title` | accent, bold | | "temper" in a title, signing in's and a talk's |
+  | `tui-title` | accent, bold | | "temper" in signing in's title |
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegate's start and end words and its ended state in a chat, and the waiting row's "◷", words, state, time and hint, and its list's states, times and tags with no way (`pages/waiting.md`); "talking with " in a talk's rule; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | alarm | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
-  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
-  | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
+  | `tui-faint` | faint | | " · " in a title and the header, and before a delegate's state on its end line, its waiting row and its list; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
+  | `tui-address` | dim | aligned to the end | the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
   | `tui-headline` | bold | | Brief's headline on the launchpad (`pages/launchpad.md`, 3) |
   | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of Brief's points, each an item |
-  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on Brief |
+  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on Brief; a delegate's tag on a chat's list of what it waits on (`pages/waiting.md`, 2) |
   | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
   | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
   | `tui-said` | the band | a band; the mark `❯`, accent, bold; pinned (skein's `ui/screen.md`, 3), so that the last prompt above the window holds the conversation's top row (`pages/chat.md`, 1, *The prompt pinned*) | the person's words |
-  | `tui-agent` | none | the mark `✦`, accent | the agent's texts, a delegate's words, a card |
+  | `tui-agent` | none | the mark `✦`, accent | the agent's texts, a delegate's words, its start and end lines, a proposal's card |
   | `tui-run` | dim | the mark `▸`, dim | a run's line and its call under way; a shown call and its result |
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
   | `tui-run-failed` | alarm | | a failed run's description; a shown failed call's result |
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-running` | dim | | the working row's "Working" and its time, and a chat's waiting words, after the row's mark and a space |
+  | `tui-thinking` | faint, italic | | a turn's thinking in the conversation, after its "∴" (`pages/thinking.md`, 1) |
+  | `tui-warn` | amber | | a run end's line while its runs can't start, "⚠ Couldn't start its run · trying again …" (`pages/run-end.md`, 1) |
   | `tui-end` | reverse | | the end of the words being written |
   | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area, and a chat's name renamed on its launchpad row (`pages/keys.md`, 4) |
   | `tui-list-head` | bold | | a list's head |
@@ -207,7 +210,7 @@
   | `tui-tab-open` | accent, bold | | the open tab's name and count, and the rule `─` under them |
   | `tui-tab-count` | accent | | Needs you's count on the tab row, open or not |
   | `tui-tab-overdue` | alarm | | Needs you's count while a need of it is overdue |
-  | `tui-chat-waiting` | accent | | a chat's or a piece's state "waiting on you" on the launchpad (`pages/launchpad.md`, 4) |
+  | `tui-chat-waiting` | accent | | a chat's or a piece's state "waiting on you" on the launchpad (`pages/launchpad.md`, 4), and a delegate's on a chat's waiting row and list (`pages/waiting.md`, 3) |
   | `tui-chat-working` | good | | a chat's or a piece's state at work, "Working", and the moving star before it |
   | `tui-chat-idle` | dim | | a chat's or a piece's other state on the launchpad |
   | `tui-chat-closed` | faint | | a closed chat's row on the launchpad: its title, state and time |

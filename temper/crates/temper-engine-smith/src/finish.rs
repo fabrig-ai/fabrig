@@ -27,6 +27,8 @@ pub struct Terminal {
     pub cumulative: u64,
     pub turns: u32,
     pub end: tasks::End,
+    pub bound: Option<tasks::RunBound>,
+    pub cut: tasks::CutDescriptions,
 }
 
 /// Translate a Smith turn envelope, keeping its concrete record opaque to
@@ -51,6 +53,8 @@ pub fn turn(request: smith::Request, transcript: Box<[u8]>) -> Result<host::Turn
         | smith::Request::MessageRefused { .. }
         | smith::Request::Long { .. }
         | smith::Request::LongDone { .. }
+        | smith::Request::Background { .. }
+        | smith::Request::BackgroundEnded { .. }
         | smith::Request::Save { .. }
         | smith::Request::Deliver { .. }
         | smith::Request::Unauthorized { .. }
@@ -61,19 +65,19 @@ pub fn turn(request: smith::Request, transcript: Box<[u8]>) -> Result<host::Turn
     }
 }
 
+fn terminal(cumulative: u64, turns: u32, end: tasks::End) -> Terminal {
+    Terminal { cumulative, turns, end, bound: None, cut: Box::new([]) }
+}
+
 /// Translate Smith's terminal after its turns. A successful change also
 /// needs the resource the worker and forge route settled, not a guess from
 /// the LLM's fields.
 pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Terminal, Problem> {
     match answer {
-        run::Answer::Parked { spent, turns } => {
-            Ok(Terminal { cumulative: spent.units, turns, end: tasks::End::Parked })
-        }
+        run::Answer::Parked { spent, turns, .. } => Ok(terminal(spent.units, turns, tasks::End::Parked)),
         run::Answer::Refused(refusal) => match refusal {
-            run::Refusal::Busy => Ok(Terminal { cumulative: 0, turns: 0, end: tasks::End::Refused }),
-            run::Refusal::Invalid(_) => {
-                Ok(Terminal { cumulative: 0, turns: 0, end: tasks::End::Failed(tasks::Class::Permanent) })
-            }
+            run::Refusal::Busy => Ok(terminal(0, 0, tasks::End::Refused)),
+            run::Refusal::Invalid(_) => Ok(terminal(0, 0, tasks::End::Failed(tasks::Class::Permanent))),
         },
         run::Answer::Failed { failure, spent, turns } => {
             let class = match failure {
@@ -83,7 +87,7 @@ pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Ter
                 }
                 run::RunFailure::Cancelled => tasks::Class::Agent,
             };
-            Ok(Terminal { cumulative: spent.units, turns, end: tasks::End::Failed(class) })
+            Ok(terminal(spent.units, turns, tasks::End::Failed(class)))
         }
         run::Answer::Accepted { outcome, spent, turns } => {
             let result = match outcome {
@@ -116,11 +120,7 @@ pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Ter
                 }
                 run::outcome::Declared::Change(declared) => change_result(declared, change)?,
             };
-            Ok(Terminal {
-                cumulative: spent.units,
-                turns,
-                end: tasks::End::Finished { result, cancel_delegates: false },
-            })
+            Ok(terminal(spent.units, turns, tasks::End::Finished { result, cancel_delegates: false }))
         }
     }
 }

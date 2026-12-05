@@ -132,7 +132,10 @@ impl Domain {
                 Some((task, _)) => Some(task),
                 None => None,
             },
-            ci: self.observed_ci(row),
+            ci: match self.observed_ci(row) {
+                Some(ci) => ci.status,
+                None => change::Status::Unknown,
+            },
             ci_required: repository.ci && self.change_requires(row, repository, self.touched_at(row)).ci,
             gates: panel_gates(row, head),
             approvals: self.panel_approvals(row),
@@ -198,11 +201,17 @@ impl Domain {
             None => Box::new([]),
         }
     }
-    fn observed_ci(&self, row: &ChangeRow) -> change::Status {
+    /// The CI observation at the change's current head, as used by its panel.
+    #[must_use]
+    pub fn change_ci(&self, task: u64) -> Option<change::Ci> {
+        self.observed_ci(self.change(task)?)
+    }
+
+    fn observed_ci(&self, row: &ChangeRow) -> Option<change::Ci> {
         let read = if row.terminal() { row.ci.as_ref() } else { self.panel_ci.get(&row.task) };
         match read {
-            Some(read) if Some(read.head) == row.change.last_head => read.status,
-            Some(_) | None => change::Status::Unknown,
+            Some(read) if Some(read.head) == row.change.last_head => Some(*read),
+            Some(_) | None => None,
         }
     }
 }

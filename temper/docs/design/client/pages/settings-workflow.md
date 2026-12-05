@@ -11,7 +11,9 @@ section 5.
 
 Ask temper is reached from the rail and the phone's tab bar
 (`../view-navigation.md`, 1). The ways offer "Describe a way" and "Change"
-where Ask temper is available.
+where the project has a home repository: each opens a new chat in its own
+copy of it, which writes the way's files and offers their change
+(*Your own*, below; `../../draft/describe-a-way.md`).
 
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
@@ -33,18 +35,22 @@ where Ask temper is available.
     the home's own catalogue, N its offered count. Before the watch
     answers only the head stands. An ended watch or an unread catalogue
     instead says "The ways can't be read now.".
-  - *The rows* show `offered`'s headlines in offer order. The selected
-    way's `line`, not reworded, is beside them with its `path` and key
+  - *The rows* show `offered`'s headlines in offer order. On the web
+    they are horizontal tabs above the selected way's pane. The pane
+    shows the way's `line`, not reworded, with its `path` and key
     (`chat/conversation.md`, 3; `../web/look-settings.md`, 1). A way
-    without a path shows only its line and available acts. Select a row
-    in place; Up, Down, Home and End select and focus within the vertical
-    tab list. Keep selection by way, not its position after an edit.
+    without a path shows only its line and available acts. Select a way
+    in place; Left and Right cycle through the tabs, and Home and End
+    jump to the first and last, selecting and focusing the destination.
+    Keep selection by way, not its position after an edit.
   - *Edits* are available only with `may_change` and a known
     `written_default` (`../forge/records.md`, 13). "Move earlier" (named
-    "Move NAME earlier") is absent on the first offered row. "Change"
-    opens Ask temper's composer with words naming the way and asking
-    for its whole edited file in the document and a change of its own;
-    it does not send the prompt or submit this batch. "Remove" leaves
+    "Move NAME earlier") is absent on the first offered row. "Change",
+    offered where the project has a home repository too (*Your own*),
+    opens `NewChat` with "Help me change the NAME way in .temper/. Show
+    it to me as it runs now and as you change it.", NAME the way's name,
+    held as *Your own* says; it does not send them or submit this
+    batch. "Remove" leaves
     the row, pill "removed", and fades the pane; "Put back" restores
     it. Where removal would leave no chat exit, disable it with "A
     chat needs at least one way to offer". Take exits from the last
@@ -52,10 +58,23 @@ where Ask temper is available.
     never guess at an unanswered batch. Removing the way the catalogue
     names as default clears the key; putting it back restores that key.
     No effective default is copied in its place.
-  - *Your own:* "Describe how you want a kind of work to run. Ask
-    temper knows every part a way is made of, and proposes its file."
-    "Describe a way" opens Ask temper. Where Ask temper isn't
-    available, neither this act nor Change is offered.
+  - *Your own,* where the project has a home repository, as `NewChat`
+    reads it (`chat/README.md`, 2): "Describe how you want a kind of
+    work to run. A chat in its own copy of REPOSITORY writes its files,
+    shows you the way, and offers the change for you to land.",
+    REPOSITORY its OWNER/NAME as `NewChat` names it. "Describe a way"
+    opens `NewChat` with its composer holding "Help me add a way of
+    working to .temper/, and show it to me before it lands. Here is how
+    I want work to run: ", the caret at its end; the person finishes the
+    words and sends them. The words and the project are held until
+    `NewChat` opens for that project, then written into its composer,
+    replacing what it held, and nothing is sent; another page opening
+    first drops them (`chat/README.md`, 2, *Words from How work runs*).
+    With no home repository, or one not read yet, the section isn't
+    drawn and Change isn't offered: nothing can start a chat there.
+    Ask temper's template in `me` decides neither act, and Ask temper
+    has none here. Once the chat's change lands, the `ways` watch moves
+    and the way is listed as any other.
   - *From the gallery:* "ways shipped with temper; each can be changed
     after". Show `gallery` in its order excluding already offered
     entries. Name and line come from the row. A built way has "Add",
@@ -91,11 +110,11 @@ where Ask temper is available.
     the `ways` document's `classes` (`../forge/records.md`), in words
     (`../../draft/surfaces.md`, section 7; `../../draft/autonomy-dial.md`,
     6; `../../domain/forge/attention.md`, 6), read only, with the
-    person's dial (*Its rows,* below). "Limits", on a filtered Needs you's
-    Decided for you (`home-decisions.md`, 1), opens How work runs with this
-    section's heading focused, so a browser brings it into view:
-    `Address` holds no anchor, and the page takes the request from
-    `Pages` once. A section "What reaches you", at its head's
+    person's dial (*Its rows,* below). "What reaches you", on a project's
+    Needs you under Decided for you (`home-decisions.md`, 1), opens How work
+    runs with this section's heading focused. The browser brings the heading
+    into view instead of scrolling to the top on that navigation. `Address`
+    holds no anchor, and the page takes the request from `Pages` once. A section "What reaches you", at its head's
     right, small and muted, "on PROJECT", or "on PROJECT; each project has
     its own" while `me` lists two projects or more. Under its head, once
     the `ways` document gives the classes, its columns side by side, a
@@ -141,7 +160,7 @@ where Ask temper is available.
     its rows alone. Then its rows (*Its rows,* below): "Questions a goal
     can answer from its plan", kind 6, and "Your dial". The section has
     no control of the classes: they change by a change to `.temper/`,
-    reviewed as code, as Ask temper makes one (`ask-temper.md`, 1). The
+    reviewed as code, as a chat in its own copy makes one (*Your own*). The
     columns draw the table as it is written, never shifted by the dial:
     the dial is its own row.
   - *Rules by path,* while the `ways` read gives a row of them
@@ -344,20 +363,22 @@ where Ask temper is available.
   words, `full` and a person who is no owner too, the control back at its
   value. A `stale` refusal is sent once more against the revision it names.
   Answered, the client takes the value at once and reads it again.
-- **The line client:** each way's row and line, then the switches as checks, the selects as selects, a disabled
+- **The line client:** each way's row and line, with "Change" and "Describe a
+  way" as the page's other acts, then the switches as checks, the selects as selects, a disabled
   one marked so; What reaches you's columns one after another, each its chip's
   words, its lines and its small line; What follows a landing's boxes one
   after another, each its title, its words, its lines and its chips'
   words; it all prints.
 - **What `.temper/` changes:** its classes change What reaches you's
   columns through the `ways` document, and its catalogue gives the ways above.
-  Home's "Show goals", "See the settings" and "Limits" open the tab,
-  `Address` having no anchors.
+  Home's "Show goals" and "See the settings" and Needs you's "What reaches
+  you" open the tab, `Address` having no anchors.
 
 ## 2. Open questions
 
-- **Editing a way's text in the batch:** Change goes to Ask temper and
-  its own change. Text in the pending batch waits for a later design.
+- **Editing a way's text in the batch:** Change goes to a chat in its own
+  copy, which writes the way's file and offers its own change. Text in
+  the pending batch waits for a later design.
 
 - **What reaches you after landing** (`settings.md`, 2, *What reaches you*): temper/ui compares main with the section of the whole story's
   `web/whole-story/how.html`, `pair/how.html` and `team/how.html`, through
@@ -365,8 +386,8 @@ where Ask temper is available.
   `how-approve`, at 1440, 1000 and 390 px, by day and by night, the
   agent's star and the person's ring on the chips; and walks on a box a
   landing that changes `.temper/ways.toml`'s classes, its subject moving
-  from "Asks you" to "Agents decide, then tell you", and "Limits"
-  bringing the section into view; the dial's select, which no mockup
+  from "Asks you" to "Agents decide, then tell you", and the "What reaches
+  you" link bringing the section into view; the dial's select, which no mockup
   draws (`../../draft/autonomy-dial.md`, 6), drawn as the page's other
   selects. Owner: temper/ui. Default: each difference a finding filed
   back as a repair.

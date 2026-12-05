@@ -69,7 +69,7 @@ fn record_first_on(number: u16, connection: w::Connection, first: Option<w::Firs
     client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,
-        bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+        bytes: wire::forges(&w::Forges { playground_revision: 0, forges, full: List::with_capacity(0), linked: false }),
     }
 }
 fn deliver(root: &mut f::Harness, record: client::Family) {
@@ -857,7 +857,12 @@ fn settled_wait_with_installations(count: u32) {
         client::Family {
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
-            bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+            bytes: wire::forges(&w::Forges {
+                playground_revision: 0,
+                forges,
+                full: List::with_capacity(0),
+                linked: false,
+            }),
         },
     );
     let printed = root.answer(call).expect("settled wait completes");
@@ -999,7 +1004,12 @@ fn human_forges_bounds_the_wire_maximum_installations_with_longest_logins() {
         let record = client::Family {
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
-            bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
+            bytes: wire::forges(&w::Forges {
+                playground_revision: 0,
+                forges: rows,
+                full: List::with_capacity(0),
+                linked: false,
+            }),
         };
         let mut domain_limits = limits.domain.forge;
         domain_limits.field_bytes = bounds.account_login;
@@ -1380,6 +1390,7 @@ fn lifecycle_answers(words: &[&str], answers: &[(w::Outcome, &[u8], &[u8], u8)])
                 | w::Request::AcceptOffer(_)
                 | w::Request::StartWork(_)
                 | w::Request::StartChat(_)
+                | w::Request::StartTour(_)
                 | w::Request::MoveWork(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)
@@ -1508,7 +1519,7 @@ fn sixteen_forges_with_sixteen_copy_addresses_fit_the_client_document() {
         row.starts_with = w::StartsWith::Copies(copies.clone());
         rows.push(row).unwrap();
     }
-    let forges = w::Forges { forges: rows, full: List::with_capacity(0), linked: false };
+    let forges = w::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false };
     let encoded = wire::forges(&forges);
     assert!(w::Forges::decoded_bound(&bounds).is_some());
     let request = w::Requesting::encoded_bound(&bounds).unwrap();

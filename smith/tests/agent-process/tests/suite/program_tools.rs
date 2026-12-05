@@ -223,7 +223,7 @@ fn an_ungranted_built_in_in_init_fails_the_start() {
     let RunResult::Failed(failed) = &answer.result else { panic!("program failure: {answer:?}") };
     let RunFailure::Model(model) = &failed.reason else { panic!("model failure") };
     assert!(
-        matches!( &model.value, ModelFault::Program(fault) if fault.exit.is_none() && fault.detail.as_ref() == b"smith: the program offers a built-in tool the run did not grant: WebFetch")
+        matches!( &model.value, ModelFault::Program(fault) if fault.exit.is_none() && fault.detail.as_ref() == b"smith: the program offers a built-in tool the run did not grant")
     );
 }
 
@@ -605,4 +605,73 @@ fn a_program_without_modify_has_no_remove_tool() {
     assert_eq!(inventories.len(), 1);
     assert!(!inventories[0].iter().any(|name| name == "remove"));
     assert!(run.workspace_empty_directory);
+}
+
+#[test]
+fn a_program_wait_and_reply_do_not_park_over_background_bash() {
+    use smith_channel::kind::{BACKGROUND, BACKGROUND_ENDED, WAITING};
+    const WORDS: &str = "Run the brief's exit tests";
+    const INSTRUCTION: &str = "Cannot go idle: parking now would end the run and stop background command: Run the brief's exit tests. Wait on it with a foreground `Bash` call that returns once it has ended, or stop it first if no longer needed.";
+    let charter = smith_agent_process_world::wire::edit_charter(&charter_mode(smith_charter::Mode::Open), |parts| {
+        parts.waiting = skein_lib::Duration::ZERO;
+        parts.brief = List::from_boxed(Box::new([smith_charter::Section {
+            title: Box::from(*b"Task"),
+            body: Box::from(*b"Run the tests and park."),
+        }]));
+    });
+    let wait = || Step::Call { tool: "wait".into(), input: json!({}) };
+    let notice = |id: &str| Step::TaskNotification { task_id: id.into(), status: "completed".into() };
+    for reply in [false, true] {
+        let mut steps = vec![
+            Step::BackgroundBash {
+                input: json!({"command":"cargo test", "run_in_background":true, "description":WORDS}),
+                result: "Command running in background".into(),
+                task_id: Some("b1".into()),
+            },
+            notice("unrelated"),
+        ];
+        let turns = if reply {
+            steps.push(Step::Text("Tests are running.".into()));
+            vec![Turn::new(steps), Turn::new(vec![notice("b1"), Step::Text("Tests ended.".into())])]
+        } else {
+            steps.push(Step::CallChecked { tool: "wait".into(), input: json!({}), contains: INSTRUCTION.into() });
+            steps.extend([notice("b1"), notice("b1"), wait()]);
+            vec![Turn::new(steps)]
+        };
+        let run = program_world::run(
+            Case::Tools,
+            &Story { turns, ..Story::default() },
+            Some(b"claude.ai"),
+            &charter,
+            &program(b"source"),
+            None,
+        );
+        let answer = run.answer().expect("final answer");
+        assert_eq!(answer.result, RunResult::Parked, "{:?}", run.errors);
+        assert!(answer.cut_short.is_empty());
+        let notices: Vec<_> =
+            run.frames.iter().filter(|frame| matches!(frame.kind, BACKGROUND | BACKGROUND_ENDED | WAITING)).collect();
+        assert_eq!(
+            notices.iter().map(|frame| frame.kind).collect::<Vec<_>>(),
+            [BACKGROUND, BACKGROUND_ENDED, WAITING],
+            "seen={:?}, received={:?}",
+            run.seen,
+            run.received
+        );
+        let started = smith_channel::Background::decode(&smith_channel::CEILINGS, &mut Reader::new(&notices[0].body))
+            .expect("background start");
+        assert_eq!((started.number, started.description.as_deref()), (1, Some(WORDS.as_bytes())));
+        let ended =
+            smith_channel::BackgroundEnded::decode(&smith_channel::CEILINGS, &mut Reader::new(&notices[1].body))
+                .expect("background end");
+        assert_eq!(ended.number, started.number);
+        if reply {
+            let input = run.received.last().expect("continued after reply");
+            assert!(format!("{input:?}").contains(INSTRUCTION));
+            assert_eq!(answer.turns, 3, "Bash result, real first reply and final reply");
+        } else {
+            assert!(run.seen.contains(&Seen::Called { tool: "wait".into(), error: true }));
+            assert!(!run.seen.contains(&Seen::ReplyMismatch { tool: "wait".into() }));
+        }
+    }
 }

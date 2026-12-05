@@ -8,7 +8,9 @@ use jig_domain_people as people;
 use skein_lib::{ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput, ways};
 use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, kinds, store::Store};
+use temper_engine_domain_world::{
+    direct::Driver, fixtures, forge_stand::ForgeStand, host_tool::host_tool, kinds, store::Store,
+};
 
 #[path = "ways/roles.rs"]
 mod roles;
@@ -292,6 +294,25 @@ const VIEW_MAIN: &[&str] =
 const VIEW_OTHER: &[&str] =
     &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "other"];
 const VIEW_AFTER: &[&str] = &["you ask", "produce", "you approve", "merge", "verify", "main"];
+const VIEW_WAY_LINE: &str = "Hand in a change.";
+const VIEW_WAY_FILES: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['ship']\n"),
+    (
+        b".temper/ways/ship.toml",
+        br"headline = 'Land it'
+line = 'Hand in a change.'
+start = 'land'
+takes = ['diff']
+[tasks.land]
+executor = 'change'
+producer = 'handed'
+into = 'base'
+",
+    ),
+];
+const ADOPT_VIEW_HOME: u8 = 30;
+const UNKNOWN_VIEW_ADDRESSES: &str =
+    "views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.";
 
 fn view_driver() -> (Driver, engine::Assignment) {
     let (mut config, mut limits) = configuration();
@@ -358,16 +379,7 @@ fn view_driver() -> (Driver, engine::Assignment) {
     driver.sign_in();
     driver.settle();
     let run = view_agent(&mut driver);
-    driver.send(Event::Party(PartyInput::Application {
-        scope: people::ApplicationScope::Project(PROJECT),
-        reply_to: ReplyTo::new(Token::new(30)),
-        sign_in: driver.session(),
-        key: [30; 16],
-        digest: [30; 32],
-        carried: None,
-        request: engine::Application::Forge(forge::Ask::Adopt(fixtures::adoption(FORGE))),
-    }));
-    driver.settle();
+    driver.adopt_way_home(ADOPT_VIEW_HOME, VIEW_WAY_FILES, &[]);
     // A second revision lets @revision 1 exercise the newest-only contract.
     change(
         &mut driver,
@@ -459,7 +471,6 @@ fn view_agent(driver: &mut Driver) -> engine::Assignment {
 }
 
 fn view_proposal(driver: &mut Driver, run: &engine::Assignment) -> (u64, u64) {
-    use temper_engine_domain_world::host_tool::host_tool;
     let value = serde_json::json!({
         "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
         "enforce":true,"ci":false,"up_to_date":false,"gates":[],
@@ -478,6 +489,7 @@ fn words(path: &ways::Path) -> Vec<&str> {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Picture {
+    Way { name: String, line: String, repository: Option<String>, branch: String, current: bool },
     Path { repository: Option<String>, branch: String, words: Vec<String> },
     Proposal { before: Vec<String>, after: Vec<String> },
     Charter { number: u32, who: String, name: String, facts: Vec<(String, String)> },
@@ -491,6 +503,13 @@ fn strings(words: &[&str]) -> Vec<String> {
 fn drawn(view: ways::View) -> Picture {
     let text = |bytes: Box<[u8]>| String::from_utf8(bytes.into()).expect("view text");
     match view {
+        ways::View::Way(way) => Picture::Way {
+            name: text(way.name),
+            line: text(way.line),
+            repository: way.path.repository.map(text),
+            branch: text(way.path.branch),
+            current: way.current,
+        },
         ways::View::Path(path) => Picture::Path {
             words: strings(&words(&path)),
             repository: path.repository.map(text),
@@ -537,16 +556,17 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         (format!("path org/repo @revision {newest}"), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("rule 2/1".to_owned(), owner, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Asks".into(), "CI, up to date".into()), ("Gates".into(), "the reviewer, blocking, at a clean head".into())] }),
         ("rule 1/1".to_owned(), owner, false, Picture::NotDrawn("no rule 1/1.".into())),
-        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn("no view rule 3/1; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/0; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/1 @revision 2; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 3/1; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 2/0; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 2/1 @revision 2; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("path org/missing".to_owned(), owner, false, Picture::NotDrawn("no repository org/missing in this project.".into())),
         ("proposal p99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal p99/1.".into())),
         ("proposal t99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal t99/1.".into())),
-        ("path malformed".to_owned(), owner, false, Picture::NotDrawn("no view path malformed; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("path malformed".to_owned(), owner, false, Picture::NotDrawn(format!("no view path malformed; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("charter 99".to_owned(), owner, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), owner, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER) }),
-        ("way You approve".to_owned(), owner, false, Picture::NotDrawn("no view way You approve; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("way You approve".to_owned(), owner, false, Picture::NotDrawn(format!("no view way You approve; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("way ship".to_owned(), owner, false, Picture::Way { name: "ship".into(), line: VIEW_WAY_LINE.into(), repository: Some("org/repo".into()), branch: "main".into(), current: true }),
         ("charter 99".to_owned(), member, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), member, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(&["you ask", "produce", "an owner approves", "merge", "verify", "main"]) }),
         (proposal_address.clone(), owner, true, Picture::NotDrawn(format!("proposal t{task}/{proposal} is decided; a decided proposal's paths aren't drawn yet."))),
@@ -896,32 +916,124 @@ fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String
     text
 }
 
-#[test]
-fn see_ways_follows_the_project_path_after_a_rule_changes() {
-    let mut driver = path_driver(true);
-    driver.hello(Token::new(7));
+fn ask_about_ways(driver: &mut Driver) -> engine::Assignment {
+    const WORKER: Token = Token::new(7);
+    const CHAT: u8 = 31;
+    driver.hello(WORKER);
     driver.settle();
+    let intent = driver.chat_ask(PROJECT, b"How do we work?");
     driver.send(Event::Party(PartyInput::Act {
-        act: Box::new({
-            let intent = driver.chat_ask(PROJECT, b"How do we work?");
-            jig_domain_contract::ops::Act {
-                by: jig_domain_contract::ops::Actor::Party {
-                    reply: ReplyTo::new(Token::new(1001)),
-                    sign_in: driver.session(),
-                    key: [31; 16],
-                },
-                scope: intent.scope,
-                ops: intent.ops,
-                compound: intent.compound,
-            }
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(u64::from(CHAT))),
+                sign_in: driver.session(),
+                key: [CHAT; 16],
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
         }),
         carrying: None,
         models: Box::new([]),
         kinds: Box::new([]),
     }));
     driver.settle();
+    driver.last_assignment()
+}
+
+const READ_WAYS: &[u8] = b"read_ways";
+const WAYS: &[u8] = br#"{"what":"ways"}"#;
+const FIRST_CALL: u32 = 1;
+
+#[test]
+fn a_chat_reads_the_same_ways_as_ask_temper() {
+    let mut driver = path_driver(false);
+    let chat = ask_about_ways(&mut driver);
+    let ask = see(&mut driver, FIRST_CALL, b"ways", false);
+    let footer = ask.rfind("\nsee: ").expect("see ways footer");
+    let ways = &ask[..=footer];
+    let applied = driver.store.applied;
+    let (body, error) = host_tool(&mut driver, &chat, FIRST_CALL + 1, READ_WAYS, WAYS);
+    assert!(!error, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(body.as_ref().strip_suffix(b"end\n"), Some(ways.as_bytes()));
+    assert_eq!(driver.store.applied, applied, "the ways read keeps no call record");
+}
+
+fn owner_goal() -> (Driver, engine::Assignment) {
+    use temper_engine_domain_world::{budget, starting, walking};
+    const ADOPT: u8 = 79;
+    const START: u8 = 80;
+    const ALLOTMENT: u64 = 50;
+    const GOAL_WORDS: u32 = 32; // The walking fixture's goal report size.
+    const GOAL_AND_DELEGATE_DEPTH: u32 = 2;
+    let mut limits = kinds::limits();
+    limits.tasks.spec_bytes = 512; // The report way's task carries its work binding.
+    limits.tasks.parameters = 4;
+    limits.tasks.inbox_bytes = 512; // The goal reserves the delegate's report and its terminal words.
+    limits.tasks.depth = GOAL_AND_DELEGATE_DEPTH;
+    limits.fleet.slots = 2; // The goal and its reader run together.
+    let mut config = walking::config(kinds::SEED);
+    config.core.defaults.rules.ceiling.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    let policy = &mut config.core.seed_projects[0].policy.policy;
+    policy.ceiling.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    policy.roles[0].authority.delegation.depth = GOAL_AND_DELEGATE_DEPTH;
+    fixtures::way_shapes(&mut config);
+    starting::scripted_goal_settings(&mut config, GOAL_WORDS);
+    let configs = [temper_engine_domain_world::oracle::config::copy(&config), config];
+    let mut driver = Driver::configured(Store::with_limits(&limits), configs, &limits);
+    driver.send(temper_engine_domain_world::protocol::hello_slots(budget::CHANNEL, limits.fleet.slots, Box::new([])));
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    let delegate = b"delegates = { report = {} }\n[tasks.report]\nexecutor = { agent = 'goal' }\n";
+    let [offer, charter, recipe] = starting::REPORT_GOAL else { unreachable!("report goal fixture") };
+    let way = skein_lib::bytes::concat(&[recipe.1, delegate]);
+    driver.adopt_way_home(ADOPT, &[*offer, *charter, (recipe.0, &way)], &[]);
+    let task = driver.start_work(
+        START,
+        starting::goal_call(
+            b"goal",
+            PROJECT,
+            b"Learn how the project works",
+            jig_test_profile::fixtures::Goal { budget: ALLOTMENT, priority: 1, deadline: None },
+        ),
+    );
+    let goal = budget::latest(&driver, task);
+    (driver, goal)
+}
+
+#[test]
+fn a_goals_delegate_reads_ways_for_the_goals_requester() {
+    const DELEGATION: u64 = 81;
+    let (mut driver, goal) = owner_goal();
+    let mut member = fixtures::report_delegate(b"Read the ways", Box::new([]));
+    member.authority.tools = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0);
+    let member = driver.recipe_member(goal.task, b"report", member);
+    fixtures::tool_call(&mut driver, &goal, DELEGATION, engine::Tool::Delegate { batch: Box::new([member]) });
+    let Some(engine::CallAnswer::Delegated(tasks)) = driver.answered(DELEGATION) else {
+        panic!("the goal's delegate: {:?}", driver.answered(DELEGATION))
+    };
+    let run = temper_engine_domain_world::budget::latest(&driver, tasks[0].task);
+    let (body, error) = host_tool(&mut driver, &run, FIRST_CALL, READ_WAYS, WAYS);
+    let body = std::str::from_utf8(&body).expect("UTF-8 ways");
+    assert!(!error, "{body}");
+    assert!(body.contains("you ask (a person)"), "{body}");
+}
+
+#[test]
+fn the_copy_form_refuses_a_goal_without_a_copy() {
+    let (mut driver, goal) = owner_goal();
+    let (body, error) = host_tool(&mut driver, &goal, FIRST_CALL, READ_WAYS, br#"{"what":"copy"}"#);
+    assert_eq!((body.as_ref(), error), (b"read_ways: this task holds no copy".as_slice(), true));
+}
+
+#[test]
+fn see_ways_follows_the_project_path_after_a_rule_changes() {
+    const PATH_START: &str = "The way a change goes\n- you ask (a person)\n- produce (an agent)\n";
+    let mut driver = path_driver(true);
+    ask_about_ways(&mut driver);
     let text = see(&mut driver, 1, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → check (code)"), "{text}");
+    assert_eq!(text.strip_prefix(PATH_START).and_then(|path| path.lines().next()), Some("- check (code)"), "{text}");
     assert!(!text.contains("Agents review"), "{text}");
     ack(&mut driver);
     let mut own = rule();
@@ -932,7 +1044,11 @@ fn see_ways_follows_the_project_path_after_a_rule_changes() {
     let document = documents(&driver).last().copied().expect("changed ways");
     assert!(!document.own.stops.iter().any(|stop| stop.words.as_ref() == b"check"));
     let text = see(&mut driver, 2, b"ways", false);
-    assert!(text.starts_with("Yours · now\nyou ask (a person) → produce (an agent) → review (an agent)"), "{text}");
+    assert_eq!(
+        text.strip_prefix(PATH_START).and_then(|path| path.lines().next()),
+        Some("- review (an agent)"),
+        "{text}"
+    );
     let text = see(&mut driver, 3, b"way \"You approve\"", true);
     assert_eq!(text, format!("see: no address way \"You approve\"; addresses: {}", temper_engine_smith::ADDRESSES));
 }

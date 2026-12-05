@@ -92,7 +92,11 @@ pub const WAY_3: Style = Style { owner: OWNER, token: 69 };
 pub const WAY_4: Style = Style { owner: OWNER, token: 70 };
 pub const WAY_5: Style = Style { owner: OWNER, token: 71 };
 pub const WAY_6: Style = Style { owner: OWNER, token: 72 };
+pub const WARN: Style = Style { owner: OWNER, token: 73 };
+pub const THINKING: Style = Style { owner: OWNER, token: 74 };
+pub(crate) const THINKING_MARK: Style = Style { owner: OWNER, token: 75 };
 pub(crate) const POINT_INSET: Region = Region { owner: OWNER, number: 12 };
+pub const WAITS_ON: Region = Region { owner: OWNER, number: 13 };
 /// The points' inset inside `tui-sections`, in addition to the list mark and its gap.
 pub(crate) const POINT_PAD: u16 = 1;
 pub const NAMES: Names<'static> = Names {
@@ -172,6 +176,9 @@ pub const NAMES: Names<'static> = Names {
         b"tui-way-4",
         b"tui-way-5",
         b"tui-way-6",
+        b"tui-warn",
+        b"tui-thinking",
+        b"tui-thinking-mark",
     ],
     regions: &[
         b"tui-top",
@@ -187,6 +194,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-box-row",
         b"tui-tabs",
         b"tui-point-inset",
+        b"tui-waits-on",
     ],
 };
 /// The link field's binding token under OWNER.

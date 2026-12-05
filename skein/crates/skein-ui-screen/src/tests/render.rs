@@ -1463,6 +1463,65 @@ fn body_scroll_follows_end_requests_growth_and_visible_focus() {
     assert!(failures.is_empty(), "{failures}");
 }
 
+fn keyed_body(before: &[&[u8]], held: bool) -> Tree {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Log);
+    for line in before {
+        b.open(Role::Paragraph);
+        b.text(skein_ui::Run::Plain, line);
+        b.close();
+    }
+    if held {
+        b.open(Role::Item);
+        b.key(skein_ui::Key { owner: fixtures::SAID.owner, kind: 1, a: 2, b: 0 });
+        b.text(skein_ui::Run::Plain, b"First\nMiddle\nLast");
+        b.close();
+    }
+    for line in [b"Tail 1", b"Tail 2", b"Tail 3", b"Tail 4", b"Tail 5"] {
+        b.open(Role::Paragraph);
+        b.text(skein_ui::Run::Plain, line);
+        b.close();
+    }
+    b.close();
+    b.close();
+    b.finish()
+}
+
+#[test]
+fn reading_back_keeps_the_keyed_item_and_its_row() {
+    const SIZE: Size = Size { columns: 12, rows: 3 };
+    let theme = fixtures::theme();
+    let mut focus = Focus { scroll: 2, ..Focus::default() };
+    let mut frame = Frame::new(SIZE);
+    let original = keyed_body(&[b"Before"], true);
+    render(&original, &theme, SIZE, &mut focus, &mut frame);
+    let shown = frame.text();
+    assert_eq!(shown.as_ref(), b"  Middle\n  Last\nTail 1\n");
+    for (before, scroll) in [
+        (&[b"Added".as_slice(), b"Before"][..], 3),
+        (&[b"Added".as_slice(), b"Before enough words to add rows"][..], 5),
+        (&[b"Added".as_slice(), b"Before"][..], 3),
+        (&[][..], 1),
+    ] {
+        let tree = keyed_body(before, true);
+        render(&tree, &theme, SIZE, &mut focus, &mut frame);
+        assert_eq!((frame.scroll(), frame.text()), (scroll, shown.clone()));
+        render(&tree, &theme, SIZE, &mut focus, &mut frame);
+        assert_eq!((frame.scroll(), frame.text()), (scroll, shown.clone()));
+    }
+
+    let gone = keyed_body(&[], false);
+    render(&gone, &theme, SIZE, &mut focus, &mut frame);
+    assert_eq!((frame.scroll(), first_line(&frame.text())), (1, b"Tail 2".as_slice()));
+
+    focus.scroll = 2;
+    render(&gone, &theme, SIZE, &mut focus, &mut frame);
+    assert!(focus.follow);
+    render(&original, &theme, SIZE, &mut focus, &mut frame);
+    assert_eq!(frame.text().as_ref(), b"Tail 3\nTail 4\nTail 5\n");
+}
+
 // A said item has ten text cells after its mark and gap: each prompt wraps to two rows.
 const PIN_BODY: Size = Size { columns: 12, rows: 3 };
 

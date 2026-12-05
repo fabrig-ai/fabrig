@@ -254,10 +254,11 @@ pub(super) fn install(
             }
             program.mounts = mounts.into_boxed();
             program.backend.mounts(program.mounts.clone());
-            program.turns = start.charter.budget.turns;
-            program.time = start.charter.budget.time;
-            program.backend.turn_limit(start.charter.budget.turns);
-            program.backend.run_time(start.charter.budget.time);
+            let budget = start.charter.budget.with_ceiling_defaults(&service.domain_env.limits.run.budget);
+            program.turns = budget.turns;
+            program.time = budget.time;
+            program.backend.turn_limit(budget.turns);
+            program.backend.run_time(budget.time);
             program.backend.grant(backend::Grant { name, source: source.clone(), lapses }).or(Err(()))?;
             program.grant = Some(backend::Grant { name, source: source.clone(), lapses });
             Ok(())
@@ -834,6 +835,8 @@ fn answer_head(service: &Stages) -> bool {
             | domain::Request::WithdrawHost { .. }
             | domain::Request::Admitted { .. }
             | domain::Request::Long { .. }
+            | domain::Request::Background { .. }
+            | domain::Request::BackgroundEnded { .. }
             | domain::Request::LongDone { .. }
             | domain::Request::Save { .. }
             | domain::Request::Deliver { .. }

@@ -36,6 +36,10 @@ pub enum Body {
     Long(v14::Long),
     /// The `LongDone` wire body.
     LongDone(v14::LongDone),
+    /// A command running beside the run's turns.
+    Background(v14::Background),
+    /// A background command ended before the run answered.
+    BackgroundEnded(v14::BackgroundEnded),
     /// The `Unauthorized` wire body.
     Unauthorized(v14::Unauthorized),
     /// The `Limited` wire body.
@@ -84,6 +88,10 @@ pub fn frame(body: Body) -> Result<Frame, FrameError> {
         Body::Waiting(record) => (kind::WAITING, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?),
         Body::Long(record) => (kind::LONG, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?),
         Body::LongDone(record) => (kind::LONG_DONE, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?),
+        Body::Background(record) => (kind::BACKGROUND, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?),
+        Body::BackgroundEnded(record) => {
+            (kind::BACKGROUND_ENDED, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?)
+        }
         Body::Unauthorized(record) => {
             (kind::UNAUTHORIZED, record.measure(&v14::CEILINGS).or(Err(FrameError::TooLarge))?)
         }
@@ -120,6 +128,8 @@ pub fn frame(body: Body) -> Result<Frame, FrameError> {
         Body::Waiting(record) => record.write(&v14::CEILINGS, &mut writer),
         Body::Long(record) => record.write(&v14::CEILINGS, &mut writer),
         Body::LongDone(record) => record.write(&v14::CEILINGS, &mut writer),
+        Body::Background(record) => record.write(&v14::CEILINGS, &mut writer),
+        Body::BackgroundEnded(record) => record.write(&v14::CEILINGS, &mut writer),
         Body::Unauthorized(record) => record.write(&v14::CEILINGS, &mut writer),
         Body::Limited(record) => record.write(&v14::CEILINGS, &mut writer),
         Body::Usage(record) => record.write(&v14::CEILINGS, &mut writer),

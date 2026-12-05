@@ -2,14 +2,17 @@
 //! (temper/docs/design/domain/forge/change/branch-path.md, 1; temper/docs/design/domain/forge/change/written.md, 7).
 use super::{Decision, Domain, Env, Limits, page_reads};
 use crate::ways;
+use alloc::boxed::Box;
 use jig_domain_contract::{Up, ops::RunContext, requests};
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_core_vocabulary::{people::Kind, tasks};
+use jig_domain_core_vocabulary::people::Kind;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_reporting::way_pages::{run_reader, written};
 use temper_engine_domain_translate::project_ways;
 
 pub(crate) mod batch;
+pub(crate) mod copy_ways;
 pub(crate) mod view;
 
 pub(crate) fn inputs(
@@ -26,45 +29,13 @@ pub(crate) fn inputs(
 
 pub(crate) fn document(domain: &Domain, project: u32, facts: &ProjectFacts, kind: Kind) -> ways::WaysDocument {
     let mut document = project_ways::document(facts, &domain.forge, project, kind);
-    document.writing = writing(domain, project);
+    document.writing = written::writing(&domain.forge, domain.config.forge_connector, project);
     document
-}
-
-fn writing(domain: &Domain, project: u32) -> Option<ways::WaysWriting> {
-    // The forge already keeps the core's live procedure snapshots in task number order.
-    let mut newest = None;
-    let contexts = domain.forge.procedure_contexts();
-    for context in &contexts {
-        if context.project == project
-            && let Some(title) = written_title(domain.config.forge_connector, context)
-        {
-            newest = Some((context.task, title));
-        }
-    }
-    let (task, title) = newest?;
-    Some(ways::WaysWriting { task, title: forge::text::fit(title, 256, "…".as_bytes()) })
-}
-
-fn written_title(connector: u16, context: &RunContext) -> Option<&[u8]> {
-    let change = tasks::Executor::Procedure { connector, code: temper_engine_domain_translate::CHANGE_CODE };
-    if context.executor != change {
-        return None;
-    }
-    let mut written = false;
-    let mut title = forge::DEFAULT_CHANGE_TITLE;
-    for parameter in &context.spec.parameters {
-        match parameter {
-            tasks::Parameter::Bytes { name: forge::routing::WRITTEN_FILES, .. } => written = true,
-            tasks::Parameter::Bytes { name: 10, value } if !value.is_empty() => title = value,
-            tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } | tasks::Parameter::Number { .. } => {}
-        }
-    }
-    if written { Some(title) } else { None }
 }
 
 /// The core's Made and Ended notices bring the spec, including the write marker.
 pub(super) fn written_changed(domain: &mut Domain, context: &RunContext) {
-    if written_title(domain.config.forge_connector, context).is_some() {
+    if written::written_title(domain.config.forge_connector, context).is_some() {
         mark(domain, context.project);
     }
 }
@@ -79,6 +50,69 @@ pub(super) fn read_document(
     let frame = page_reads::frame_for(domain, env, decision, party)?;
     let facts = page_reads::project(domain, env, decision, party, project)?;
     Some(document(domain, project, &facts, frame.kind))
+}
+
+const NO_COPY: &[u8] = b"read_ways: this task holds no copy";
+const NO_READER: &[u8] = b"read_ways: no person this run serves can read the project's ways";
+
+pub(super) fn read_call(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: skein_lib::ReplyTo,
+    caller: &requests::Caller,
+    read: crate::WaysRead,
+    from: u32,
+) {
+    use crate::{WaysAnswer, WaysRead};
+    let answer = match read {
+        WaysRead::Ways => {
+            let project = caller.delegation.project;
+            let document = if let Some(person) = run_reader(caller) {
+                read_document(domain, env, decision, project, person)
+            } else {
+                None
+            };
+            match document {
+                Some(document) => WaysAnswer::Ways(Box::new(document)),
+                None => WaysAnswer::Refused(NO_READER.into()),
+            }
+        }
+        WaysRead::Copy => return copy_ways::read_run(domain, env, decision, to, caller, from),
+        WaysRead::Take { name } => {
+            let ask = copy_ways::Ask {
+                project: caller.delegation.project,
+                task: caller.context.task,
+                asker: copy_ways::Asker::Take { name, from },
+            };
+            return copy_ways::read_visible(domain, env, decision, to, ask, true);
+        }
+    };
+    deliver(domain, env, decision, to, from, answer);
+}
+
+fn deliver(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: skein_lib::ReplyTo,
+    from: u32,
+    answer: crate::WaysAnswer,
+) {
+    use super::{Delivery, emit};
+    use crate::HostDelivery;
+    use skein_lib::ReplyTo;
+    let right = to.into_token();
+    let limits = &env.limits;
+    // An in-flight tree read can outlast the host call waiting for it.
+    let Some(flight) = domain.host_calls.render_mut(&right) else { return };
+    flight.render = super::host_route::FlightRender::RunRead;
+    // The core counts the tool name beside the rendered answer.
+    let name_bytes = u32::try_from(b"read_ways".len()).expect("fixed tool name fits u32");
+    let room = temper_engine_domain_limits::task_read_room(limits, flight.reply_bound)
+        .min(limits.call_answer_bytes.saturating_sub(name_bytes));
+    let delivery = HostDelivery::Ways { to: ReplyTo::new(right), from, room, answer };
+    emit(decision, limits, Delivery::Host(Box::new(delivery)));
 }
 
 pub(crate) fn mark(domain: &mut Domain, project: u32) {

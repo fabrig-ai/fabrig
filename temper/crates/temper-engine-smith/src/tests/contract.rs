@@ -292,10 +292,8 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 24);
     for version in wire::FLOOR..wire::VERSION {
-        // No older declaration has v24's `under` wording.
-        assert!(!CONTRACT.unchanged(version, b"decided"), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), version >= 24, "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -354,6 +352,15 @@ fn read_models_starts_at_contract_twenty_one() {
         assert_eq!(call.tool, engine::Tool::ReadModels { from });
     }
     assert_eq!(decode(&CONTRACT, 21, TOOL, br#"{"from":4294967296}"#).unwrap_err(), Problem::Range(b"from"));
+}
+
+#[test]
+fn read_ways_starts_at_contract_twenty_six() {
+    const TOOL: &[u8] = b"read_ways";
+    let input = br#"{"what":"ways"}"#;
+    assert_eq!(decode(&CONTRACT, 25, TOOL, input).unwrap_err(), Problem::UnknownTool);
+    let Decoded::Call(call) = decode(&CONTRACT, 26, TOOL, input).unwrap() else { panic!("ways read") };
+    assert_eq!(call.tool, engine::Tool::ReadWays { read: engine::WaysRead::Ways, from: 0 });
 }
 
 #[test]

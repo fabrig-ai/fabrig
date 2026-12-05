@@ -349,6 +349,7 @@ pub struct Domain {
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
     pub(crate) copies: Map<u64, crate::CopyRecord>,
+    pub(crate) copy_trees: skein_lib::Lru<crate::CopyTree, temper_protocol_temper_dir::Reading>,
     pub(crate) milestone_keys: Map<(u64, [u8; 16]), (u64, u32)>,
     attendance: copy_attention::Attendance,
     pub(crate) documents: Map<u64, crate::Documents>,
@@ -1338,6 +1339,7 @@ impl Domain {
             application: adoption::State::new(l),
             capabilities: Map::with_capacity(l.repositories),
             workflows: crate::workflows::State::new(l),
+            copy_trees: skein_lib::Lru::with_capacity(crate::copy_tree::KEPT),
             temper_revisions: crate::temper_revision::State::new(l),
             repository_revisions: crate::repository_revision::State::new(l),
             goal_plans: crate::goal_plan::State::new(l.tasks),
@@ -7882,6 +7884,19 @@ fn decide_step(
             env.limits.client.answer_bytes,
         );
         take_ci_repair(&mut row, &effect_prior, &facts, heard.delegate, env.limits.client.answer_bytes);
+        // A successful CI repair can return to checking or end on an already-green head.
+        if ci_repair(&effect_prior.state)
+            && heard.delegate == change::Status::Passed
+            && let Some(from) = facts.repair_head.or(effect_prior.last_head)
+            && let Some(head) = row.change.last_head
+            && (stepped.decision == change::Decision::None
+                || stepped.decision == (change::Decision::RepairEnded { head }))
+            && Some(head) == facts.branch
+            && row.change.state != effect_prior.state
+            && from != head
+        {
+            emit(out, Request::CiRepairHead { task: row.task, from, head });
+        }
         if stepped.decision == change::Decision::Hold(change::Cause::RedStands) {
             row.producer_failure = if change::held_on_ci(&row.change.state) {
                 match (row.change.last_head, row.repair_tasks.last()) {

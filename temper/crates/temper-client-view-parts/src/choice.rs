@@ -78,7 +78,6 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::Role { .. }
             | Address::Rule { .. }
             | Address::Repositories { .. }
-            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }

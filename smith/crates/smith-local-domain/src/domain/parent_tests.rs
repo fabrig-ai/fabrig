@@ -306,7 +306,14 @@ fn the_parent_answer_keeps_its_host_spend_until_gone() {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 3, spent: 29, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 3,
+                spent: 29,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,
@@ -398,6 +405,8 @@ fn a_message_refused_after_the_last_word_keeps_the_single_transcript_reload() {
         parent::Request::Answered {
             client: Token::new(1),
             answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
                 read: None,
                 turns: 0,
                 spent: 0,
@@ -576,7 +585,14 @@ fn answer_with_a_late_state_save(gone_first: bool) {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 0, spent: 0, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,
@@ -621,7 +637,14 @@ fn gone_after_a_late_turn_save_shows_the_answer_once() {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 1, spent: 0, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 1,
+                spent: 0,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,
@@ -650,7 +673,8 @@ fn a_run_refused_for_its_effort_shows_the_effort_and_the_choices() {
     config.efforts[0] = Box::new([effort.into()]);
     let (mut domain, env, mut out) = running(config);
     let result = host::RunResult::Refused { refusal: host::Refusal::Invalid(host::RunInvalid::Effort) };
-    let answer = host::Answer { read: None, turns: 0, spent: 0, result };
+    let answer =
+        host::Answer { cut_short: Box::default(), parked_budget: None, read: None, turns: 0, spent: 0, result };
     let request = parent::Request::Answered { client: Token::new(1), answer, detail: Box::default() };
     parent_request(&mut domain, &env, request, &mut out);
     parent_request(&mut domain, &env, crate::fixture::gone(host::End::Settled, Box::default()), &mut out);
@@ -760,7 +784,14 @@ fn after_an_answered_agents_forced_exit(result: host::RunResult) -> Queue<Reques
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 0, spent: 0, result },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result,
+            },
             detail: Box::new([]),
         },
         &mut out,
@@ -813,7 +844,14 @@ fn the_host_answer_clock_precedes_teardown_and_durable_saves() {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 3, spent: 29, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 3,
+                spent: 29,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,
@@ -886,7 +924,14 @@ fn a_late_metadata_save_cannot_show_an_answer_before_its_turn_is_durable() {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 1, spent: 0, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 1,
+                spent: 0,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,
@@ -960,7 +1005,14 @@ fn an_unknown_delivery_settles_at_the_next_load_of_the_same_invocation() {
         &env,
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 0, spent: 0, result: host::RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result: host::RunResult::Parked,
+            },
             detail: Box::default(),
         },
         &mut out,

@@ -835,10 +835,10 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// The chat's default matches the implementer; inherited fields are
-// also assembled from the current charter at setting reads (stock.md, 3).
+// The chat inherits the implementer's capabilities at setting reads, not
+// its run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(17, WORK_TURNS, WORK_TIME, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
+    let mut value = charter(17, 0, Duration::ZERO, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);
     value
 }
@@ -1140,7 +1140,7 @@ pub fn forge(_limits: &temper_engine_domain::Limits) -> Box<[temper_engine_domai
         (
             9,
             13,
-            settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its Now")),
+            settings::Value::CharterWords(bytes::copy_of(b"owns its work for the project's life and keeps its status")),
         ),
         (9, 14, settings::Value::CharterWords(bytes::copy_of(b"Routes what comes in to its area's owner, and triages what fits no area."))),
         (
@@ -1187,7 +1187,7 @@ fn review_rule() -> temper_engine_domain_forge::settings::LandingRule {
     }
 }
 
-/// The welcome's default comes from the box flag at each start
+/// Supply the welcome's configured default at each start
 /// (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 #[must_use]
 pub fn with_welcome(

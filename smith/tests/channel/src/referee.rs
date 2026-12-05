@@ -214,6 +214,8 @@ pub fn review(observations: &[Observation], credential: Box<[u8]>) -> Referee<Me
             | Observation::HostWaiting { .. }
             | Observation::HostLong { .. }
             | Observation::HostLongDone
+            | Observation::HostBackground { .. }
+            | Observation::HostBackgroundEnded { .. }
             | Observation::HostPrepared { .. }
             | Observation::HostFact { .. }
             | Observation::HostUnauthorized { .. }

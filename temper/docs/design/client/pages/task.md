@@ -124,8 +124,8 @@ acts on it as its document offers (4).
   - links and the lineage name a task "Task N", the mockup's "T12"
     (`shared-behaviour.md`, 1, "Links are by number"); the executor is "Agent", where the
     mockup names the charter (`README.md`);
-  - the playground's banner stays where the frame draws it, before the page,
-    where the mockup draws it under the taskbar (`../view.md`, 1);
+  - the playground's tag and guide are the frame's, not part of the taskbar
+    as the mockup's banner is (`../view.md`, 1);
   - its calls in runs, as a chat's (`README.md`), where the mockup folds them
     by message ("7 tool calls", then "read ×6 · recall"), and its results
     its rows' outcomes;
@@ -417,10 +417,14 @@ Its rules on an agent's task's page:
   (`../ctl/tools-acts.md`, 1). While the document's `talk` names the person
   reading, "Leave" stands among the taskbar's acts, before "Pause":
   `Ask::Leave { project, task }` at once, no confirmation, its toast "Left:
-  its next session starts fresh from its Now."; a refusal of either says
+  its next session starts fresh from its status."; a refusal of either says
   why in jig's words, as Message's does. The talk's lines, "talk opened"
   and "talk ended", and each Now written are the conversation's activity
-  rows (2), as they are today. Team's "Talk to it" opens this page
+  rows (2), as they are today; a Now written is the quiet row "Updated
+  its status: " and its `NowWritten` line, the headline, on one line cut
+  at a word with "…", in an activity row's looks and never as the
+  role's words (`../../domain/agent/standing.md`, 4, *People read it as
+  its status*). Team's "Talk to it" opens this page
   (`team.md`, 1).
 - **Pause and Resume** are a chat's (`chat/README.md`, 1, *A person's pause*): `Ask::Stop` at once,
   and on the person's own pause "Resume", `Ask::Release` naming the hold's revision,

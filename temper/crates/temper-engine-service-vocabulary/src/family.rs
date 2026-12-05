@@ -124,6 +124,17 @@ pub fn to_root(
                         request: root::Application::StartChat(Box::new(work::chat(value))),
                     }));
                 }
+                w::Request::StartTour(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::StartTour { project: value.project, name: value.name },
+                    }));
+                }
                 w::Request::MoveWork(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -298,6 +309,7 @@ pub fn to_root(
                         | w::Request::Attend(_)
                         | w::Request::StartWork(_)
                         | w::Request::StartChat(_)
+                        | w::Request::StartTour(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)
@@ -604,12 +616,16 @@ pub fn to_root(
                         answer = Some(deployment_answer(deployment, limits));
                         None
                     }
-                    w::Read::Playground => {
-                        if let (Some(row), Some(demo)) = (playground, demo) {
-                            answer = Some(playground_answer(row, demo, limits));
+                    w::Read::Playground => match demo {
+                        Some(demo) if !demo.story.tours.is_empty() => Some(root::ForgeRead::Playground),
+                        Some(demo) => {
+                            if let Some(row) = playground {
+                                answer = playground_answer(row, demo, &[], limits);
+                            }
+                            None
                         }
-                        None
-                    }
+                        None => None,
+                    },
                     w::Read::History(read) => {
                         if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::History(read))
@@ -1141,6 +1157,10 @@ pub fn answer(
         ) => w::Outcome::ConnectRefused(w::ConnectRefused { why: maps::forge_refusal_to_record(&why) }),
         Some(root::ApplicationAnswer::LinkAccount(answer)) => link_answer(answer),
         Some(root::ApplicationAnswer::StartPlayground(answer)) => start_answer(answer, limits)?,
+        Some(root::ApplicationAnswer::StartTour(answer)) => match answer {
+            forge::playground_story::TourStart::Started => w::Outcome::TourStarted,
+            forge::playground_story::TourStart::Refused => w::Outcome::TourRefused,
+        },
         Some(root::ApplicationAnswer::RemoveForge(forge::RemoveAnswer::Removed)) => w::Outcome::Removed,
         Some(root::ApplicationAnswer::RemoveForge(forge::RemoveAnswer::Refused(why))) => {
             w::Outcome::RemoveRefused(w::RemoveRefused { why: maps::forge_refusal_to_record(&why) })
@@ -1215,7 +1235,7 @@ pub(crate) fn reached_to_record(row: &forge::Reached) -> w::Reached {
 
 /// Encode the connector's whole document without adding policy from settings.
 #[must_use]
-pub fn forges(value: forge::Forges, linked: bool, limits: &w::Limits) -> Option<Box<[u8]>> {
+pub fn forges(value: forge::Forges, linked: bool, playground_revision: u32, limits: &w::Limits) -> Option<Box<[u8]>> {
     let mut forges = List::with_capacity(limits.forges_forges);
     for row in value.rows {
         forges.push(forge_row(row, limits)?).ok()?;
@@ -1224,7 +1244,7 @@ pub fn forges(value: forge::Forges, linked: bool, limits: &w::Limits) -> Option<
     for row in value.full {
         full.push(maps::full_table_to_record(&row)).ok()?;
     }
-    (w::Forges { forges, full, linked }).encode(limits).ok()
+    (w::Forges { forges, full, linked, playground_revision }).encode(limits).ok()
 }
 
 fn forge_row(row: forge::Row, limits: &w::Limits) -> Option<w::ForgeRow> {
@@ -1658,11 +1678,43 @@ fn deployment_answer(deployment: &Deployment, limits: &w::Limits) -> Box<[u8]> {
 }
 
 /// The kept row supplies progress and ids; settings supply the scripted model's public view.
-/// temper/docs/design/protocol/setup/playground.md.
-fn playground_answer(row: &forge::Playground, demo: &crate::settings::Demo, limits: &w::Limits) -> Box<[u8]> {
-    let mut cues = List::with_capacity(u32::try_from(demo.cues.len()).expect("bounded playground cues"));
-    for cue in &demo.cues {
-        cues.push(cue.clone()).expect("bounded playground cues");
+/// temper/docs/design/client/forge/family.md, 7.1.
+#[must_use]
+pub fn playground_answer(
+    row: &forge::Playground,
+    demo: &crate::settings::Demo,
+    progress: &[forge::playground_story::TourProgress],
+    limits: &w::Limits,
+) -> Option<Box<[u8]>> {
+    let mut cues = List::with_capacity(limits.playground_answer_cues);
+    let mut tours = List::with_capacity(limits.playground_answer_tours);
+    if demo.story.tours.is_empty() {
+        for cue in &demo.cues {
+            cues.push(cue.clone()).ok()?;
+        }
+    } else {
+        assert_eq!(demo.story.tours.len(), progress.len(), "one progress value per story tour");
+        for (tour, progress) in demo.story.tours.iter().zip(progress) {
+            let mut steps = List::with_capacity(limits.playground_tour_steps);
+            for step in &tour.steps {
+                steps.push(maps::tour_step_to_record(step)).ok()?;
+            }
+            let reached = match &progress.reached {
+                Some(reached) => Some(maps::tour_reached_to_record(reached).ok()?),
+                None => None,
+            };
+            tours
+                .push(w::PlaygroundTour {
+                    name: tour.name.clone(),
+                    title: tour.title.clone(),
+                    length: tour.length.clone(),
+                    request: tour.request.clone(),
+                    steps,
+                    started: progress.started,
+                    reached,
+                })
+                .ok()?;
+        }
     }
     let answer = w::PlaygroundAnswer {
         state: match row.state {
@@ -1676,8 +1728,9 @@ fn playground_answer(row: &forge::Playground, demo: &crate::settings::Demo, limi
         owner: demo.story.owner.clone(),
         name: demo.story.name.clone(),
         cues,
+        tours,
     };
-    answer.encode(limits).expect("playground checked at startup")
+    answer.encode(limits).ok()
 }
 
 /// Encode a typed forge read answer (temper/docs/design/client/forge/records.md).
@@ -1686,7 +1739,8 @@ fn playground_answer(row: &forge::Playground, demo: &crate::settings::Demo, limi
 pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], limits: &w::Limits) -> Option<Box<[u8]>> {
     use forge::settings::Edit;
     match answer {
-        root::ForgeReadAnswer::Limits { .. } => None, // The composing service owns the settings and names tables.
+        // The composing service owns these settings.
+        root::ForgeReadAnswer::Limits { .. } | root::ForgeReadAnswer::Playground { .. } => None,
         root::ForgeReadAnswer::LimitHolds { rows, next } => {
             let mut encoded = List::with_capacity(limits.limit_holds_answer_rows);
             for row in rows {

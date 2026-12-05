@@ -178,8 +178,8 @@ start and stop are this section's own.
   ▄█▀▀   temper 0.0.0 (b948f40d6df1)
  ▄█▄█▄█  temper box · a whole deployment on this machine
 
- This is the playground: a scripted model and in-memory forge. Set
- temper up in your browser when you're ready to leave it.
+ This is the playground: whiteboard, on a scripted model and an
+ in-memory forge. Try a tour: /tour pair, /tour milestone.
 ...
 ────────────────────────────────────────────────────────────────────────────────
 ❯ Ask temper
@@ -191,27 +191,45 @@ start and stop are this section's own.
   chat's, is the running playground's (`../forge/family.md`, 7: its read's `project` while
   it runs), in front of a box or not. The TUI works in it as in any
   project.
-- **The headline,** on the launchpad (`pages/launchpad.md`, 3): in the
-  place of Home's brief and headline, which are not drawn while the
-  playground runs, the TUI's "This is the playground: a scripted model
-  and in-memory forge. Set temper up in your browser when you're ready
-  to leave it.": the browser's banner (`../pages/welcome.md`, 2), whose
-  way out is the browser's. Its project is a demonstration, and the
-  banner is what the person needs of it. "Connecting", out of date and
-  a sign-in not kept are drawn as on any launchpad, and the sections
-  below as on any project. The header names no playground
+- **Brief** (`pages/launchpad.md`, 3) shows the line above in place of
+  Home's brief and headline while Whiteboard runs. A playground without
+  tours describes the scripted model and in-memory forge and points to
+  setting up in the browser, without listing tour commands. Other tabs,
+  work in flight, Connecting, out of date and a sign-in not kept are
+  drawn as on any launchpad. The header names no playground
   (`pages/README.md`, 3): the quiet line does.
+- **`/tour NAME`** is sent from the launchpad box in the running
+  playground's project. It uses the same keyed `StartTour` as the
+  browser (`../forge/family.md`, 7.1). On success, the still-current
+  launchpad box takes the request from the read, typed but not sent;
+  Enter sends it as ordinary launchpad words. A late answer does not
+  navigate or replace newer input. A missing, unknown, already started
+  or refused tour, or the command on an unavailable screen, never
+  sends a chat; the terminal says why no tour started.
+- **The tour note** below the launchpad's tabs (`pages/launchpad.md`, 7)
+  and in its chat shows the latest reached step of the running project's
+  tours, as the browser reads it: "Pair on a change, 2 of 4: Accept the
+  offer", followed by the step's words and where to act or look.
+  Send the request and follow the chat in the terminal; use its
+  **Needs you** tab to answer the question (`pages/launchpad.md`, 5).
+  Accept the offer in the browser, and use it for Work's lines, a
+  milestone's goals and checks. The directions follow the kind of step,
+  not its title. The question's directions name the tab, not `/needs`.
+  Before a step is reached there is no note; a later step replaces it.
 - **The quiet line,** on the launchpad and a chat: " · " and
   "playground" (`tui-hint`) after the box's state, if any, and before
   the needs' count (`pages/README.md`, 1, *The quiet line*). A chat's top line is as on
   any chat.
-- **Read again:** a playground another client started reaches the TUI
-  through the forge's side, which reads the playground again whenever
-  the `forges` watch gains or loses the playground's fake row (`../forge/family.md`, 7);
-  `me` then names its project, and the host goes to its launchpad
-  (`host.md`, 1, *Its pages*). Reset from the browser, `me` names the project no
-  more: the host goes back to the start's address, and in front the
-  welcome stands again, at its step.
+- **Read again:** the forge's side reads the playground on a change
+  of its fake row or tour revision in `forges` (`../forge/family.md`, 7).
+  A step reached after a start on another client appears the same way
+  as one reached after `/tour`; reading it never fills the box. When
+  another client starts the playground, `me` names its project and the
+  host goes to its launchpad (`host.md`, 1, *Its pages*). Reset from the
+  browser removes the old project's tour note and unsent tour request;
+  when `me` no longer names that project, the host goes back to the
+  start's address, and in front the welcome stands again, at its step.
+  Start over creates a fresh playground with no reached step.
 
 ## 7. Quitting
 
@@ -464,8 +482,8 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   may read, a chat's start and then its wait with nothing read between:
   an Ask temper chat waiting on its person's words, never drawn
   "Working", Ctrl+C then stopping the box at once, and a chat in its own
-  copy waiting on its live delegate, drawn "waiting on 1
-  delegate", each Ctrl+C read after it asking (section 7); of the run, with fakes for its children and pipes,
+  copy waiting on its live delegate, drawn with its waiting row
+  ("◷ Waiting on", `pages/waiting.md`, 1), each Ctrl+C read after it asking (section 7); of the run, with fakes for its children and pipes,
   for the configuration directory absent, empty and with an entry, the
   fetch's lines, `found` and its failure, the box's spawn and its
   descriptors, the link read and refused, the lines read, the life pipe
@@ -485,8 +503,8 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   and, its delegate never ending, every key read after the chat was
   first read working asking; and that life with each of its passing
   facts (writing, working, a tool's call) left unread by a seeded
-  choice, as a watch delivers its latest document: the chat drawn
-  "waiting on 1 delegate" once its wait is read, whatever was left
+  choice, as a watch delivers its latest document: the chat drawn with
+  its waiting row once its wait is read, whatever was left
   unread, and every key read after that drawing asking. The process tier, written
   and compiled, run after landing: `temper box` on a pseudo-terminal
   with a `temper-box` beside it, the local link on its pipe signing the
@@ -505,7 +523,7 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   working. Accepted, the hand-over's change is made and checked and
   then waits, ready to land, and the chat waits on its live delegate
   until the box stops. Ctrl+C is
-  sent once the chat is drawn "waiting on 1 delegate", and meets the
+  sent once the chat is drawn with its waiting row, and meets the
   question on every run: that drawing stays while the delegate lives,
   and `work_runs` reads the chat as working at every read from the one
   that drew it. A story waits on a state that stays drawn, never on one

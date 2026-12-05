@@ -401,7 +401,7 @@ fn tell_keeps_the_page_left_with_its_title_but_not_its_entry_pages() {
         go(&mut root, address);
         assert_eq!(root.pages().was_on(), Some(&expected));
     }
-    let work = Address::Work { project: 1, filter: crate::WorkFilter::All };
+    let work = Address::Changes { project: 1 };
     go(&mut root, work.clone());
     go(&mut root, Address::Tell { project: 1 });
     assert_eq!(root.pages().was_on(), Some(&About { address: work, title: None }));
@@ -429,7 +429,7 @@ fn tell_skips_an_ask_temper_chat_but_keeps_other_chats_and_talks() {
         template.executor = c::TemplateExecutor::Charter(14);
         me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
         let mut root = setup_with_me(me);
-        let work = Address::Work { project: 1, filter: crate::WorkFilter::All };
+        let work = Address::Changes { project: 1 };
         go(&mut root, work.clone());
         let out = go(&mut root, address.clone());
         let mut task = prover();
@@ -477,7 +477,7 @@ fn tell_watches_its_findings_and_releases_them_when_left() {
         },
     );
     assert!(pages::tell::goes(&root, 1, None).is_some());
-    let out = go(&mut root, Address::Work { project: 1, filter: crate::WorkFilter::All });
+    let out = go(&mut root, Address::Changes { project: 1 });
     let mut closed = false;
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch: token } } } =

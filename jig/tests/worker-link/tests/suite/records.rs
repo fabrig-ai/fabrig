@@ -145,6 +145,8 @@ fn a_transcript_piece_that_does_not_split_is_refused_as_invalid() {
                 run: Token::new(7),
                 attempt: Token::new(2),
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,
@@ -300,6 +302,8 @@ fn a_failed_answers_named_model_call_crosses_both_translations_unchanged() {
             run: Token::new(7),
             attempt: Token::new(2),
             answer: host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 turns: 1,
                 spent: 3,
                 read: Some(Token::new(5)),

@@ -34,6 +34,7 @@ skein-ui.workspace = true
 skein-ui-web.workspace = true
 skein-playground.workspace = true
 skein-fake-person.workspace = true
+skein-fake-peers.workspace = true
 temper-fake.workspace = true
 skein-fake-machine.workspace = true
 temper-service.workspace = true
@@ -41,6 +42,7 @@ temper-forge-setup.workspace = true
 jig-protocol-config.workspace = true
 
 [dev-dependencies]
+skein-fake-forge-domain.workspace = true
 skein-scratch.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2

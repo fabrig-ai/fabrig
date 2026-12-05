@@ -116,8 +116,8 @@ impl Driver {
                         self.handed.push(owner);
                         self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
                     }
-                    Request::Fact { owner, body } => {
-                        self.immediate.push_back(Event::Activity { owner, activity: protocol::activity(&body) });
+                    Request::Fact { owner, fact } => {
+                        self.immediate.push_back(protocol::fact(owner, fact));
                     }
                     Request::Process(process) => self.process(&process),
                     request @ Request::Link(host::LinkUp::Turn { .. }) => {

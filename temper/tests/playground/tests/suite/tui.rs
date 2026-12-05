@@ -35,7 +35,8 @@ fn playground(page: &mut Page) {
         .wait(&Find::exactly_named(Role::Button, b"Try the playground"), Some(&Act::Press), WITHIN)
         .expect("welcome");
     page.act(playground, Act::Press).expect("make playground project");
-    page.wait(&Find::text_box(b"What do you want done?"), None, WITHIN).expect("playground ready");
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, WITHIN)
+        .expect("browser playground ready at Home");
 }
 fn type_words(page: &mut Page, words: &str) {
     for key in words.chars().map(Key::Char) {

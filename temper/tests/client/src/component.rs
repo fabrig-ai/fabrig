@@ -292,10 +292,11 @@ impl Composition {
                 self.reply(transport, to, reply);
                 return;
             }
-            root::PartyRequest::Deliver(root::Delivery::Forges { watcher, forges }) => {
+            root::PartyRequest::Deliver(root::Delivery::Forges { watcher, forges, playground_revision }) => {
                 let mut record = temper_engine_service_vocabulary::family::forges(
                     forges,
                     self.linked,
+                    playground_revision,
                     &temper_client_protocol_wire::v1::CEILINGS,
                 )
                 .expect("forge document");

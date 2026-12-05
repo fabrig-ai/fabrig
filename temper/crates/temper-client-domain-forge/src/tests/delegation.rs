@@ -1,9 +1,58 @@
 use super::fixtures::{self, chat as f};
-use crate::delegation::{self, Facts, Kind, Said, State};
+use crate::delegation::{self, Facts, Kind, Said, State, Tag};
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
 const MERGE: &[u8] = b"abcdef0123456789abcdef0123456789abcdef0123";
-const TASKS: u32 = 2;
+const TASKS: u32 = 2; // The two task numbers in a call's acknowledgement.
+const ANSWERER: u64 = 9;
+const GOAL: &[u8] = b"goal";
+const FIRST_STARTED: u64 = 7;
+const SECOND_STARTED: u64 = 8;
+
+#[test]
+fn a_work_root_is_named_for_its_way_first() {
+    let mut task = f::change();
+    let mut line = f::line();
+    for executor in [task.chip.executor.clone(), c::ChipExecutor::Party { party: ANSWERER }] {
+        task.chip.executor = executor.clone();
+        line.chip.executor = executor;
+        let recipes = c::WorkRecipes {
+            name: Box::from(GOAL),
+            source: Box::from(*b"project"),
+            revision: 1,
+            shown: Box::from(*b"Goal"),
+        };
+        task.recipes = Some(recipes.clone());
+        line.recipes = Some(recipes);
+        assert_eq!(delegation::tag(&task), Tag::Way(GOAL));
+        assert_eq!(delegation::line_tag(&line), Tag::Way(GOAL));
+    }
+}
+
+#[test]
+fn a_persons_task_without_a_way_is_a_question() {
+    let mut task = f::change();
+    let mut line = f::line();
+    task.chip.executor = c::ChipExecutor::Party { party: ANSWERER };
+    line.chip.executor = task.chip.executor.clone();
+    assert_eq!(delegation::tag(&task), Tag::Question { party: ANSWERER });
+    assert_eq!(delegation::line_tag(&line), Tag::Question { party: ANSWERER });
+}
+
+#[test]
+fn a_document_falls_back_to_its_contract_kind() {
+    let mut task = f::change();
+    task.result_contract = c::TaskContractDocument::Report { words: 64 };
+    task.recipe = Some(Box::from(*b"review"));
+    assert_eq!(delegation::tag(&task), Tag::Contract(Kind::Report));
+}
+
+#[test]
+fn a_line_without_a_way_or_person_is_a_task() {
+    let mut line = f::line();
+    line.recipe = Some(Box::from(*b"review"));
+    assert_eq!(delegation::line_tag(&line), Tag::Task);
+}
 
 #[test]
 fn a_result_names_its_tasks_by_temper_words() {
@@ -62,6 +111,48 @@ fn another_tool_names_no_task() {
     delegation::delegated(&call, &mut tasks);
     assert!(tasks.is_empty());
 }
+fn start_call() -> c::Call {
+    let mut call = f::delegate_call(FIRST_STARTED);
+    call.tool = fixtures::acts::text(b"start");
+    call.outcome = Some(fixtures::acts::text(b"Delegated tasks: 7, 8"));
+    call
+}
+
+#[test]
+fn a_start_call_reads_its_acknowledgement_without_task_objects() {
+    let mut call = start_call();
+    call.objects.clear();
+    let mut tasks = List::with_capacity(TASKS);
+    delegation::started(&call, &mut tasks);
+    assert_eq!(tasks.as_slice(), [FIRST_STARTED, SECOND_STARTED]);
+}
+
+#[test]
+fn a_failed_start_call_names_no_task() {
+    let mut call = start_call();
+    call.failed = true;
+    let mut tasks = List::with_capacity(TASKS);
+    delegation::started(&call, &mut tasks);
+    assert!(tasks.is_empty());
+}
+
+#[test]
+fn a_delegate_call_is_not_a_start_call() {
+    let call = f::delegate_call(FIRST_STARTED);
+    let mut tasks = List::with_capacity(TASKS);
+    delegation::started(&call, &mut tasks);
+    assert!(tasks.is_empty());
+    delegation::delegated(&call, &mut tasks);
+    assert_eq!(tasks.as_slice(), [FIRST_STARTED]);
+}
+
+#[test]
+fn a_start_call_is_not_a_delegate_card_anchor() {
+    let mut tasks = List::with_capacity(TASKS);
+    delegation::delegated(&start_call(), &mut tasks);
+    assert!(tasks.is_empty());
+}
+
 #[test]
 fn a_delegates_bad_acknowledgement_numbers_are_skipped() {
     let mut call = f::delegate_call(2);

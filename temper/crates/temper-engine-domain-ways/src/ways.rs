@@ -28,6 +28,20 @@ pub struct WayRow {
     pub faults: Box<[Box<[u8]>]>,
 }
 
+/// The judgement and the offered paths at the copy's head
+/// (temper/docs/design/domain/copies/ways.md, 3).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct CopyWays {
+    pub commit: skein_forge::api::Commit,
+    pub read: bool,
+    pub ways: Box<[WayRow]>,
+    pub omitted: Box<[Box<[u8]>]>,
+    pub faults: Box<[Box<[u8]>]>,
+    pub past: u32,
+    pub exits: Box<[temper_engine_domain_forge_vocabulary::CopyExitView]>,
+    pub composed: Box<[Box<[u8]>]>,
+}
+
 /// One gallery entry over this project (temper/docs/design/client/forge/records.md, 13).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct GalleryRow {
@@ -98,12 +112,22 @@ pub enum FileState {
 /// A view's answer (client/pages/chat/conversation.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum View {
+    Way(WayView),
     Path(Path),
     Proposal { before: Path, after: Path },
     Charter { charter: u32, card: Card },
     Rule { kind: u32, number: u32, card: Card },
     Roles(Box<[(u32, Card)]>),
     NotDrawn(Box<[u8]>), // one line, at most 512 bytes
+}
+
+/// One way drawn for the reader (temper/docs/design/domain/copies/ways.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WayView {
+    pub name: Box<[u8]>,
+    pub line: Box<[u8]>,
+    pub path: Path,
+    pub current: bool,
 }
 
 use skein_lib::{List, Map};

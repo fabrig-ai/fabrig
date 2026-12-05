@@ -110,6 +110,8 @@ pub(super) fn host_callbacks(
                     run: Token::new(1),
                     attempt: Token::new(1),
                     answer: port::Answer::Run(Box::new(link::RunAnswer {
+                        bound: None,
+                        cut: Box::new([]),
                         read: None,
                         refused: Box::new([]),
                         turns,
@@ -121,6 +123,7 @@ pub(super) fn host_callbacks(
                     invalid_saved: false,
                     invalid: false,
                     part: None,
+                    stopped: tasks::RunStop::empty(),
                 })),
             ),
         );

@@ -15,7 +15,7 @@ mod reach;
 mod refusal;
 pub use reach::{allowed, allowed_value, object, path, why, why_fact, why_words};
 mod words;
-pub use cards::{DelegationLine, delegation_line, proposal_line, proposal_title};
+pub use cards::{DelegationLine, delegation_line, delegation_state, proposal_line, proposal_title};
 pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, models, speeds};
 pub use needs::{NeedAct, NeedMark, NeedPrompt, need_prompts};
 pub use question::{Question, QuestionChoice, question};

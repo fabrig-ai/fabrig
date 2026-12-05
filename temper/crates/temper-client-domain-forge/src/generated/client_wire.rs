@@ -604,8 +604,143 @@ pub fn playground_state_to_domain(record: temper_client_protocol_wire::v1::Playg
 }
 
 #[must_use]
+pub fn tour_point_to_domain(record: temper_client_protocol_wire::v1::TourPoint) -> crate::forge::TourPoint {
+    match record {
+        temper_client_protocol_wire::v1::TourPoint::Offer => crate::forge::TourPoint::Offer,
+        temper_client_protocol_wire::v1::TourPoint::ChatWork => crate::forge::TourPoint::ChatWork,
+        temper_client_protocol_wire::v1::TourPoint::Work => crate::forge::TourPoint::Work,
+        temper_client_protocol_wire::v1::TourPoint::Need => crate::forge::TourPoint::Need,
+        temper_client_protocol_wire::v1::TourPoint::FailedCheck => crate::forge::TourPoint::FailedCheck,
+    }
+}
+
+#[must_use]
+pub fn tour_when_to_domain(record: temper_client_protocol_wire::v1::TourWhen) -> crate::forge::TourWhen {
+    match record {
+        temper_client_protocol_wire::v1::TourWhen::Request => crate::forge::TourWhen::Request,
+        temper_client_protocol_wire::v1::TourWhen::Offer => crate::forge::TourWhen::Offer,
+        temper_client_protocol_wire::v1::TourWhen::Accepted => crate::forge::TourWhen::Accepted,
+        temper_client_protocol_wire::v1::TourWhen::ConcurrentGoals => crate::forge::TourWhen::ConcurrentGoals,
+        temper_client_protocol_wire::v1::TourWhen::CiFailed => crate::forge::TourWhen::CiFailed,
+        temper_client_protocol_wire::v1::TourWhen::CiPassedAgain => crate::forge::TourWhen::CiPassedAgain,
+        temper_client_protocol_wire::v1::TourWhen::Question => crate::forge::TourWhen::Question,
+        temper_client_protocol_wire::v1::TourWhen::Landed => crate::forge::TourWhen::Landed,
+        temper_client_protocol_wire::v1::TourWhen::MilestoneEnded => crate::forge::TourWhen::MilestoneEnded,
+    }
+}
+
+#[must_use]
+pub fn tour_step_to_domain(record: temper_client_protocol_wire::v1::TourStep) -> crate::forge::TourStep {
+    let temper_client_protocol_wire::v1::TourStep { title: field_000000, words: field_000001, points_at: field_000002, when: field_000003 } = record;
+    crate::forge::TourStep {
+        title: field_000000,
+        words: field_000001,
+        points_at: match field_000002 {
+            Some(item) => {
+                let converted = tour_point_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        when: tour_when_to_domain(field_000003)
+    }
+}
+
+#[must_use]
+pub fn tour_focus_to_domain(record: temper_client_protocol_wire::v1::TourFocus) -> crate::forge::TourFocus {
+    match record {
+        temper_client_protocol_wire::v1::TourFocus::Offer(held) => {
+            let temper_client_protocol_wire::v1::TourOffer { chat: field_000000, offer: field_000001 } = held;
+            crate::forge::TourFocus::Offer {
+                chat: field_000000,
+                offer: field_000001
+            }
+        },
+        temper_client_protocol_wire::v1::TourFocus::ChatWork(held) => {
+            let temper_client_protocol_wire::v1::TourChatWork { task: field_000000 } = held;
+            crate::forge::TourFocus::ChatWork {
+                task: field_000000
+            }
+        },
+        temper_client_protocol_wire::v1::TourFocus::Work(held) => {
+            let temper_client_protocol_wire::v1::TourWork { tasks: field_000000 } = held;
+            crate::forge::TourFocus::Work {
+                tasks: {
+                    let source = field_000000;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = item;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                }
+            }
+        },
+        temper_client_protocol_wire::v1::TourFocus::Need(held) => {
+            let temper_client_protocol_wire::v1::TourNeed { task: field_000000, message: field_000001 } = held;
+            crate::forge::TourFocus::Need {
+                task: field_000000,
+                message: field_000001
+            }
+        },
+        temper_client_protocol_wire::v1::TourFocus::FailedCheck(held) => {
+            let temper_client_protocol_wire::v1::TourFailedCheck { task: field_000000 } = held;
+            crate::forge::TourFocus::FailedCheck {
+                task: field_000000
+            }
+        },
+    }
+}
+
+#[must_use]
+pub fn tour_reached_to_domain(record: temper_client_protocol_wire::v1::TourReached) -> crate::forge::TourReached {
+    let temper_client_protocol_wire::v1::TourReached { step: field_000000, revision: field_000001, focus: field_000002 } = record;
+    crate::forge::TourReached {
+        step: field_000000,
+        revision: field_000001,
+        focus: match field_000002 {
+            Some(item) => {
+                let converted = tour_focus_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn playground_tour_to_domain(record: temper_client_protocol_wire::v1::PlaygroundTour) -> crate::forge::PlaygroundTour {
+    let temper_client_protocol_wire::v1::PlaygroundTour { name: field_000000, title: field_000001, length: field_000002, request: field_000003, steps: field_000004, started: field_000005, reached: field_000006 } = record;
+    crate::forge::PlaygroundTour {
+        name: field_000000,
+        title: field_000001,
+        length: field_000002,
+        request: field_000003,
+        steps: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = tour_step_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        started: field_000005,
+        reached: match field_000006 {
+            Some(item) => {
+                let converted = tour_reached_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn playground_answer_to_domain(record: temper_client_protocol_wire::v1::PlaygroundAnswer) -> crate::forge::Playground {
-    let temper_client_protocol_wire::v1::PlaygroundAnswer { forge: field_000000, project: field_000001, provider: field_000002, owner: field_000003, name: field_000004, state: field_000005, cues: field_000006 } = record;
+    let temper_client_protocol_wire::v1::PlaygroundAnswer { forge: field_000000, project: field_000001, provider: field_000002, owner: field_000003, name: field_000004, state: field_000005, cues: field_000006, tours: field_000007 } = record;
     crate::forge::Playground {
         forge: field_000000,
         project: match field_000001 {
@@ -625,6 +760,16 @@ pub fn playground_answer_to_domain(record: temper_client_protocol_wire::v1::Play
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
                 let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        tours: {
+            let source = field_000007;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = playground_tour_to_domain(item);
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)

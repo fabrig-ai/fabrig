@@ -109,6 +109,8 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
     assert!(w.records.values().any(|row| matches!(row, Stored::Activity(row)
     if row.task == TASK && row.line == Line::RunEnded {
         attempt: NEXT, end: EndKind::Failed { class: Class::Run, invalid_result: None, unreadable: None }, spent: SPENT,
+        bound: None,
+        cut: Box::new([]),
     })));
     past_backoff(&mut w);
     assert_eq!(w.record(TASK).phase, HELD);
@@ -172,6 +174,7 @@ fn a_bound_hold_keeps_the_terminals_saved_resources() {
         cause: Cause::Priced { cumulative: SPENT },
         end: End::Exceeded(BOUND),
         saved: Some(saved.clone()),
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     assert_eq!(w.replies[&call], Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(TASK).phase, HELD);

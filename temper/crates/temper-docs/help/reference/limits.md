@@ -79,7 +79,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `root.brief.budgets.plan` | bytes | 128 | next start | Bounds plan section bytes in a gathered brief. |
 | `root.brief.budgets.notes` | bytes | 64 | next start | Bounds note section bytes in a gathered brief. |
 | `root.brief.budgets.preferences` | bytes | 2,048 | next start | Bounds whole requester preferences in a gathered brief. |
-| `root.brief.budgets.now` | bytes | 4,096 | next start | Bounds a standing task's Now body in a gathered brief. |
+| `root.brief.budgets.now` | bytes | 4,096 | next start | Bounds a standing role's status note in a gathered brief. |
 
 ## forge
 

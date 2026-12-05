@@ -93,6 +93,138 @@ fn task_line(project: u32) -> c::TaskLine {
     line
 }
 
+const WAITING_CHAT: u64 = 20;
+const OTHER_WAITING_CHAT: u64 = 21;
+const QUIET_CHAT: u64 = 22;
+const BUSY_CHAT: u64 = 23;
+const DELEGATE: u64 = 30;
+const ONE_DELEGATE: u32 = 1;
+const SEVERAL_DELEGATES: u32 = 3;
+const AT: Wall = Wall::from_nanos(0);
+const DELEGATE_WINDOW: u32 = 1; // Only the first live delegate is read.
+
+fn chat_with_delegates(task: u64, count: u32, at: Wall) -> c::TaskLine {
+    let mut row = task_line(FIRST);
+    row.chip.task = task;
+    row.chip.details.details.live_delegates = count;
+    row.last_activity = at;
+    row
+}
+
+fn delegate_subject(chat: u64) -> Watchable {
+    Watchable::Jig(c::Subject::Tasks {
+        query: c::TaskQuery {
+            project: Some(FIRST),
+            requester: Some(c::Requester::Task(chat)),
+            root: None,
+            parent: None,
+            label: None,
+            phase: None,
+            executor: None,
+            tracked: None,
+            work_roots: false,
+            order: c::QueryOrder::Activity,
+            parts: List::with_capacity(0),
+        },
+        window: DELEGATE_WINDOW,
+    })
+}
+
+fn delegate_opens(out: &Queue<Request>) -> Box<[Watchable]> {
+    let mut opened = List::uncapped();
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { subject: subject @ Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
+                },
+        } = request
+            && let Some(c::Requester::Task(_)) = query.requester
+        {
+            opened.push(subject.clone()).unwrap();
+        }
+    }
+    opened.into_boxed()
+}
+
+#[test]
+fn only_launchpad_chats_with_one_delegate_open_watches() {
+    let expected_watches = [WAITING_CHAT, OTHER_WAITING_CHAT].map(delegate_subject);
+    for (enabled, expected) in [(true, expected_watches.as_slice()), (false, &[][..])] {
+        let (mut fixture, _) = picker_home(&[FIRST], enabled);
+        let watch = fixture.watch(task_subject(&fixture, FIRST, None, true));
+        let rows = List::from_boxed(Box::new([
+            chat_with_delegates(QUIET_CHAT, 0, AT),
+            chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT),
+            chat_with_delegates(BUSY_CHAT, SEVERAL_DELEGATES, AT),
+            chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, AT),
+        ]));
+        let out = fixture.up(tasks_frame(watch, rows, false));
+        assert_eq!(delegate_opens(&out).as_ref(), expected, "launchpad={enabled}");
+    }
+}
+
+fn watch_lone_delegate() -> (Across, Token, Token) {
+    let (mut fixture, _) = picker_home(&[FIRST], true);
+    let chats = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let row = chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, AT);
+    fixture.up(tasks_frame(chats, List::from_boxed(Box::new([row])), false));
+    let watch = fixture.watch(delegate_subject(WAITING_CHAT));
+    fixture.up(Up::Watched { watch, event: c::WatchEvent::Opened });
+    (fixture, chats, watch)
+}
+
+#[test]
+fn launchpad_releases_a_watch_when_the_count_changes() {
+    let (mut fixture, chats, watch) = watch_lone_delegate();
+    let row = chat_with_delegates(WAITING_CHAT, SEVERAL_DELEGATES, AT);
+    let out = fixture.up(tasks_frame(chats, List::from_boxed(Box::new([row])), false));
+    assert!(closes(&out).contains(&watch));
+}
+
+#[test]
+fn launchpad_releases_a_watch_when_the_chat_disappears() {
+    let (mut fixture, chats, watch) = watch_lone_delegate();
+    let out = fixture.up(tasks_frame(chats, List::with_capacity(0), false));
+    assert!(closes(&out).contains(&watch));
+}
+
+#[test]
+fn leaving_the_launchpad_releases_its_lone_delegate_watch() {
+    let (mut fixture, _, watch) = watch_lone_delegate();
+    let out = fixture.go(Address::Chat { task: WAITING_CHAT });
+    assert!(closes(&out).contains(&watch));
+}
+
+#[test]
+fn launchpad_watches_newest_chats_up_to_the_read_bound() {
+    const READS: u32 = 2; // Hold two watches; the third candidate must not open.
+    let mut fixture = Across::new(&[FIRST], Address::Accounts);
+    fixture.limits.client.domain.reads = READS;
+    fixture.event(Event::Launchpad);
+    fixture.go(Address::Home { project: FIRST });
+    let watch = fixture.watch(task_subject(&fixture, FIRST, None, true));
+    let older = Wall::from_nanos(1);
+    let newest = Wall::from_nanos(2);
+    let rows = List::from_boxed(Box::new([
+        chat_with_delegates(OTHER_WAITING_CHAT, ONE_DELEGATE, older),
+        chat_with_delegates(BUSY_CHAT, ONE_DELEGATE, newest),
+        chat_with_delegates(WAITING_CHAT, ONE_DELEGATE, older),
+    ]));
+    let out = fixture.up(tasks_frame(watch, rows, false));
+    assert_eq!(delegate_opens(&out).as_ref(), [BUSY_CHAT, WAITING_CHAT].map(delegate_subject));
+}
+
+#[test]
+fn launchpad_reads_the_first_live_delegate_from_its_watch() {
+    let (mut fixture, _, watch) = watch_lone_delegate();
+    let mut delegate = task_line(FIRST);
+    delegate.chip.task = DELEGATE;
+    delegate.requester = c::Requester::Task(WAITING_CHAT);
+    fixture.up(tasks_frame(watch, List::from_boxed(Box::new([delegate.clone()])), false));
+    assert_eq!(fixture.root.pages().lone_delegate(fixture.root.client(), WAITING_CHAT), Some(&delegate));
+}
+
 #[test]
 fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
     for enabled in [false, true] {
@@ -994,7 +1126,7 @@ fn launchpad_reads_roles_nows_one_at_a_time_even_away() {
             });
             let reads = now_reads(&out);
             let (task, pending) = *reads.first().expect("refresh Now");
-            fixture.go(Address::Work { project: FIRST, filter: crate::WorkFilter::All });
+            fixture.go(Address::Changes { project: FIRST });
             let out = now_answer(&mut fixture, pending, task, b"Late Now");
             let [(task, read)] = *now_reads(&out) else { panic!("the second role's Now opens while away") };
             now_answer(&mut fixture, read, task, b"New second Now");

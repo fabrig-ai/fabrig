@@ -107,6 +107,7 @@ fn machine_up(service: &mut Stages, framed: bool) {
     for _ in 0..service.limits.queue {
         let Some(event) = service.machine_events.pop() else { break };
         let event = match event {
+            machine::ToDomain::JobEnded { owner } => domain::Below::JobEnded { owner },
             machine::ToDomain::Done { owner, done } => domain::Below::Done { owner, done },
             machine::ToDomain::Read { owner, read } => domain::Below::Read { owner, read },
             machine::ToDomain::HooksProbed { owner, hooks } => domain::Below::HooksProbed { owner, hooks },
@@ -292,8 +293,15 @@ fn llm_events_up(service: &mut Stages, mut frame: Option<&mut Frame>) {
             llm::ToDomain::ReadVersion { owner, place, version } => {
                 lower_event(service, frame.is_some(), domain::Below::ReadVersion { owner, place, version });
             }
-            llm::ToDomain::BuiltinResult { owner, id, text, error } => {
-                lower_event(service, frame.is_some(), domain::Below::BuiltinResult { owner, id, text, error });
+            llm::ToDomain::BuiltinResult { owner, id, text, error, background } => {
+                lower_event(
+                    service,
+                    frame.is_some(),
+                    domain::Below::BuiltinResult { owner, id, text, error, background },
+                );
+            }
+            llm::ToDomain::ProgramBackgroundEnded { owner, task_id } => {
+                lower_event(service, frame.is_some(), domain::Below::ProgramBackgroundEnded { owner, task_id });
             }
             llm::ToDomain::Completed { owner, completion } => {
                 if let Some(events) = &mut service.events {
@@ -519,6 +527,8 @@ fn observe_messages(service: &mut Stages, event: &domain::Event) {
             | smith_domain::Below::HooksProbed { .. }
             | smith_domain::Below::Checked { .. }
             | smith_domain::Below::BuiltinResult { .. }
+            | smith_domain::Below::ProgramBackgroundEnded { .. }
+            | smith_domain::Below::JobEnded { .. }
             | smith_domain::Below::ReadVersion { .. }
             | smith_domain::Below::Aborted { .. },
         ) => {}

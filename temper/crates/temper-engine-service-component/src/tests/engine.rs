@@ -263,6 +263,8 @@ fn oversized_answer_parts_skip_the_result_codec_at_arrival() {
                 run: Token::new(run.task),
                 attempt: Token::new(run.attempt),
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,
@@ -317,6 +319,8 @@ fn a_completion_passes_new_work_held_at_the_watermark() {
                 run: Token::new(run.task),
                 attempt: Token::new(9999),
                 answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
                     read: None,
                     refused: Box::new([]),
                     turns: 0,

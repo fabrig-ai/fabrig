@@ -79,7 +79,8 @@ pub(crate) fn delete(
         call_decision(core, &mut out, call.to, call.key, part);
         return out;
     }
-    let owner = core.begin_note_route(NoteRoute::Call { to: call.to, key: call.key, records: Box::new([]) });
+    let owner =
+        core.begin_note_route(NoteRoute::Call { to: call.to, key: call.key, records: Box::new([]), is_now: false });
     work.push(Work::Notes(notes::Event::Edit {
         owner,
         party,

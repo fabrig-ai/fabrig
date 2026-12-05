@@ -446,7 +446,7 @@ pub(crate) fn spec(verdicts: Box<[VerdictRule]>) -> OutcomeSpec {
 }
 
 pub(crate) fn end_turn(conversation: Token) -> Event {
-    Event::Yielded { jobs: None, conversation, stop: Stop::EndTurn, text: bytes(b"done, I think") }
+    Event::Yielded { held: None, conversation, stop: Stop::EndTurn, text: bytes(b"done, I think") }
 }
 
 // Finishing.
@@ -463,7 +463,7 @@ pub(crate) fn finish(conversation: Token, call: u64, outcome: Declared) -> Event
 /// The same, with the call due by `deadline`.
 pub(crate) fn finish_by(conversation: Token, call: u64, outcome: Declared, deadline: Time) -> Event {
     Event::Delegated {
-        jobs: None,
+        held: None,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
         conversation,
         call: Token::new(call),
@@ -596,7 +596,7 @@ pub(crate) fn ask(
         share: share.unwrap_or(crate::Share::UNASKED),
     };
     Event::Delegated {
-        jobs: None,
+        held: None,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
         conversation,
         call: Token::new(call),
@@ -615,7 +615,7 @@ pub(crate) fn ask_by(conversation: Token, call: u64, deadline: Time) -> Event {
         share: crate::Share::UNASKED,
     };
     Event::Delegated {
-        jobs: None,
+        held: None,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
         conversation,
         call: Token::new(call),
@@ -705,7 +705,7 @@ pub(crate) fn mid_running_policy(harness: &mut Harness, policy: Charter) -> (Tok
 
 pub(crate) fn mid_ask(conversation: Token, completion: u32) -> Event {
     Event::Delegated {
-        jobs: None,
+        held: None,
         conversation,
         call: Token::new(50),
         name: crate::CallName { activation: 1, completion, position: 2 },
@@ -731,7 +731,7 @@ pub(crate) fn report() -> Declared {
 
 pub(crate) fn host_ask(conversation: Token, call: u64, deadline: Time) -> Event {
     Event::Delegated {
-        jobs: None,
+        held: None,
         conversation,
         call: Token::new(call),
         name: crate::CallName { activation: 1, completion: 7, position: 3 },

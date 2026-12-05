@@ -599,11 +599,11 @@ fn the_navigation_marks_only_the_current_page() {
     for (address, current) in [
         (Address::Inbox { filter: Filter::ALL }, Some(b"Needs you".as_slice())),
         (Address::Inbox { filter: Filter { goal: Some(9), ..Filter::ALL } }, Some(b"Needs you".as_slice())),
-        (Address::Chats { filter: ChatsFilter::All }, Some(b"Work".as_slice())),
+        (Address::Chats { filter: ChatsFilter::All }, None),
         (Address::Adopt { project: fixtures::PROJECT }, Some(b"How work runs".as_slice())),
         (Address::Accounts, Some(b"Deployment".as_slice())),
-        (Address::Chat { task: 9 }, Some(b"Work".as_slice())),
-        (Address::Task { task: 9 }, Some(b"Work".as_slice())),
+        (Address::Chat { task: 9 }, None),
+        (Address::Task { task: 9 }, None),
     ] {
         let root = fixtures::root_at(address, &fixtures::domain_limits()).0;
         let view = fixtures::page_view(&root);
@@ -718,11 +718,11 @@ fn the_rail_holds_projects_navigation_and_foot_in_order() {
 fn home_and_needs_stay_across_projects_in_the_rail_and_phone_tabs() {
     use jig_client::contract as c;
     use skein_lib::List;
-    use temper_client_domain::{Address, Event, Place, WorkFilter, address::Filter};
+    use temper_client_domain::{Address, Event, Place, address::Filter};
     let project = fixtures::SECOND_PROJECT;
     // Across/project navigation is compared with the full rail, after To begin was skipped.
     let (mut root, me_watch, _, _, _, _, inbox_watch) = fixtures::root_at_with_dismissals_and_needs(
-        Address::Work { project, filter: WorkFilter::All },
+        Address::Goals { project, filter: temper_client_domain::GoalsFilter::All },
         &fixtures::domain_limits(),
         b"Shop",
         None,
@@ -760,11 +760,10 @@ fn home_and_needs_stay_across_projects_in_the_rail_and_phone_tabs() {
     for (address, across, home_current, needs_current) in [
         (Address::AllHome, true, true, false),
         (Address::Inbox { filter: Filter::ALL }, true, false, true),
-        (Address::Work { project, filter: WorkFilter::All }, false, false, false),
+        (Address::Changes { project }, false, false, false),
         (Address::Home { project }, false, true, false),
         (Address::Inbox { filter: Filter { project: Some(project), ..Filter::ALL } }, false, false, true),
     ] {
-        let work_current = address == Address::Work { project, filter: WorkFilter::All };
         fixtures::root_event(&mut root, Event::Went { place: Place::Address(address) });
         for browser in [false, true] {
             let mut view = if browser { fixtures::browser_page_view(&root) } else { fixtures::page_view(&root) };
@@ -778,12 +777,6 @@ fn home_and_needs_stay_across_projects_in_the_rail_and_phone_tabs() {
                 (b"Home".as_slice(), home, home_current, if browser { 2 } else { 1 }),
                 (rail_name, needs.clone(), needs_current, 1),
                 (tab_name, needs, needs_current, u32::from(browser)),
-                (
-                    b"Work".as_slice(),
-                    Address::Work { project, filter: WorkFilter::All },
-                    work_current,
-                    if browser { 2 } else { 1 },
-                ),
                 (b"How work runs".as_slice(), Address::Settings { project }, false, 1),
             ];
             for (name, target, current, expected) in links {
@@ -1429,7 +1422,7 @@ fn the_brand_links_by_shell_with_its_accessible_label() {
 }
 
 #[test]
-fn the_banner_is_one_line_with_its_set_up_link() {
+fn the_terminal_banner_is_one_line_with_its_set_up_link() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Step};
     for address in [
@@ -1478,7 +1471,7 @@ fn the_banner_is_one_line_with_its_set_up_link() {
     }
 }
 #[test]
-fn the_link_sends_end_playground_and_shows_leaving() {
+fn the_terminal_banner_link_sends_end_playground_and_shows_leaving() {
     use super::fixtures as f;
     use temper_client_domain::{Address, Event, forge};
     let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);
@@ -1930,7 +1923,7 @@ fn goals_opens_in_its_projects_frame() {
                     assert!(node.styles.as_slice().contains(&crate::look::WORK_HEADLINE));
                 }
             }
-            assert!(fixtures::find(view.tree(), Role::Link, b"Work").is_some(), "goals page keeps Work in the rail");
+            assert!(fixtures::find(view.tree(), Role::Link, b"Work").is_none(), "there is no Work rail entry");
             assert_eq!(skein_ui::outline::check(view.tree()), None);
             for node in view.tree().nodes() {
                 if node.role == Role::Main {
@@ -2158,7 +2151,7 @@ fn opening_rename_takes_focus_from_a_task_composer() {
 }
 
 #[test]
-fn opening_rename_takes_focus_from_the_limits_heading() {
+fn rename_does_not_repeat_the_reaches_heading_request() {
     use temper_client_domain::{Address, Event, Place};
     let (mut root, watch, _) =
         fixtures::root_at(Address::Home { project: fixtures::PROJECT }, &fixtures::domain_limits());
@@ -2175,17 +2168,19 @@ fn opening_rename_takes_focus_from_the_limits_heading() {
         &mut root,
         Event::Went { place: Place::Address(Address::Settings { project: fixtures::PROJECT }) },
     );
-    for renaming in [false, true, false] {
+    let mut views = [fixtures::words(), fixtures::browser_words()].map(|words| {
+        let limits = crate::Limits::of(&fixtures::domain_limits(), &words).unwrap();
+        crate::View::new(&limits, &fixtures::domain_limits(), words, fixtures::FORGE)
+    });
+    for (renaming, focus) in [(false, Some(1)), (true, None), (false, None)] {
         let act = if renaming { pages::switcher::Act::Rename } else { pages::switcher::Act::Cancel };
         fixtures::root_event(&mut root, Event::Act { action: Action::Pages(pages::Act::Switcher(act)) });
-        for words in [fixtures::words(), fixtures::browser_words()] {
-            let limits = crate::Limits::of(&fixtures::domain_limits(), &words).unwrap();
-            let mut view = crate::View::new(&limits, &fixtures::domain_limits(), words, fixtures::FORGE);
-            fixtures::build(&mut view, &root);
-            let heading = switcher_node(&view, Role::Heading { level: 2 }, "What reaches you".as_bytes());
-            assert_eq!(heading.focus, if renaming { None } else { Some(1) });
+        for view in &mut views {
+            fixtures::build(view, &root);
+            let heading = switcher_node(view, Role::Heading { level: 2 }, b"What reaches you");
+            assert_eq!(heading.focus, focus);
             if renaming {
-                assert_eq!(switcher_node(&view, Role::TextField, b"Rename").focus, Some(0));
+                assert_eq!(switcher_node(view, Role::TextField, b"Rename").focus, Some(0));
             }
         }
     }

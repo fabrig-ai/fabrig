@@ -2,11 +2,12 @@
 //! Uses the bounded call ledger: a result waits for its call's Completed owner.
 
 use super::Complete;
-use super::{Backend, Below, Bound, Rejection, policy, stream};
+use super::{Backend, Below, Bound, Rejection, State, policy, stream};
 use crate::mcp::{self, json};
 use alloc::boxed::Box;
+use core::ops::Range;
 use skein_json::{Document, Kind};
-use skein_lib::{Env, List, Queue, Token};
+use skein_lib::{Env, List, Queue, Time, Token};
 use smith_domain::{llm, tools::Grants};
 use smith_protocol_llm::{self as protocol, ToDomain};
 
@@ -31,68 +32,54 @@ impl Backend {
         }
     }
 
-    pub(super) fn admit_init(
+    pub(super) fn init_record(
         &mut self,
         env: &Env<protocol::ComponentLimits>,
+        document: Document,
         bytes: &[u8],
         up: &mut Queue<ToDomain>,
         below: &mut Queue<Below>,
     ) {
+        let problem = self.init_problem(&document);
+        drop(document);
         if let Some(given) = &mut self.given {
             given.push(super::Given::Init(skein_lib::bytes::concat(&[bytes, b"\n"])));
         }
-        if let Some((failure, detail)) = self.init_problem(bytes) {
+        if let Some((failure, detail)) = problem {
             self.fail(env, failure, &detail, up, below);
             return;
         }
-        self.startup.initialized(&mut self.server_up, below);
-        if !self.compaction() {
-            self.remember_session(below);
-        }
-        self.completion_deadline(env, true, up);
-    }
-
-    pub(super) fn later_init(
-        &mut self,
-        env: &Env<protocol::ComponentLimits>,
-        bytes: &[u8],
-        up: &mut Queue<ToDomain>,
-        below: &mut Queue<Below>,
-    ) {
-        if let Some(given) = &mut self.given {
-            given.push(super::Given::Init(skein_lib::bytes::concat(&[bytes, b"\n"])));
-        }
-        if let Some((failure, detail)) = self.init_problem(bytes) {
-            self.fail(env, failure, &detail, up, below);
+        if self.startup.phase() == State::Starting {
+            self.startup.initialized(&mut self.server_up, below);
+            if !self.compaction() {
+                self.remember_session(below);
+            }
+            self.completion_deadline(env, true, up);
         }
     }
 
-    fn init_problem(&self, bytes: &[u8]) -> Option<(llm::Failure, Box<[u8]>)> {
-        let depth = self.settings.translation.client.depth;
-        let tokens = self.settings.stream_tokens;
+    fn init_problem(&self, document: &Document) -> Option<(llm::Failure, Box<[u8]>)> {
+        let program = llm::Failure::Program { exit: None };
+        let Some(inventory) = stream::inventory(document) else {
+            return Some((program, b"smith: the program sent a malformed system/init inventory".as_slice().into()));
+        };
         if self.compaction() {
-            if super::compact::checked_init(bytes, depth, tokens).is_some() {
+            if inventory.tools.is_empty() && inventory.servers.is_empty() {
                 return None;
             }
-            return Some((
-                llm::Failure::Program { exit: None },
-                b"smith: summary program offered tools".as_slice().into(),
-            ));
+            return Some((program, b"smith: summary program offered tools".as_slice().into()));
         }
-        let result_contract = self.result_contract();
         let grants = if self.settings.workspace.is_none() {
             Grants { inspect: false, modify: false, shell: false }
         } else {
             self.grants()
         };
-        let error = init_error(bytes, grants, result_contract, depth, tokens);
-        if error.is_none() && stream::checked_init(bytes, &self.tools(), depth, tokens).is_some() {
-            None
-        } else {
-            Some(match error {
-                Some(detail) => (llm::Failure::Program { exit: None }, detail),
-                None => (llm::Failure::Untooled, b"smith: the program started without smith's tools".as_slice().into()),
-            })
+        if let Some(detail) = init_error(document, inventory.tools.clone(), grants, self.result_contract()) {
+            return Some((program, detail));
+        }
+        match stream::checked_init(document, &inventory, &self.tools()) {
+            Ok(()) => None,
+            Err(problem) => Some((llm::Failure::Untooled, problem.detail())),
         }
     }
 
@@ -136,7 +123,11 @@ impl Backend {
                     None => continue,
                 };
                 call.answered = true;
-                let result = ToDomain::BuiltinResult { owner, id: call.id.clone(), text, error };
+                let background = call.background.take();
+                if background.is_some() {
+                    self.background_owner = Some(owner);
+                }
+                let result = ToDomain::BuiltinResult { owner, id: call.id.clone(), text, error, background };
                 match self.native_writes.remove(&call.id) {
                     Some(place) => {
                         self.begin_snapshot(owner, place, super::native::After::Result(result));
@@ -148,12 +139,18 @@ impl Backend {
         }
     }
 
-    pub(super) fn builtin_results(&mut self, document: &Document, up: &mut Queue<ToDomain>) -> Result<(), Rejection> {
+    pub(super) fn builtin_results(
+        &mut self,
+        now: Time,
+        document: &Document,
+        up: &mut Queue<ToDomain>,
+    ) -> Result<(), Rejection> {
         let message = json::field(document, 0, b"message").ok_or(Rejection::Malformed)?;
         let content = json::field(document, message, b"content").ok_or(Rejection::Malformed)?;
         if document.token(content).ok_or(Rejection::Malformed)?.kind != Kind::ArrayStart {
             return Ok(());
         }
+        let mut task_id = super::background::result_id(document);
         let mut index = content.checked_add(1).ok_or(Rejection::Malformed)?;
         for _ in 0..document.len() {
             if document.token(index).ok_or(Rejection::Malformed)?.kind == Kind::ArrayEnd {
@@ -175,8 +172,13 @@ impl Backend {
                             None => false,
                         };
                         self.reply_bytes(skein_lib::len_u64(text.len()))?;
-                        self.ledger.get_mut(slot).ok_or(Rejection::Malformed)?.answer =
-                            Some(if error { mcp::Answer::Error(text) } else { mcp::Answer::Text(text) });
+                        let call = self.ledger.get_mut(slot).ok_or(Rejection::Malformed)?;
+                        if let Some(input) = call.background_input.take()
+                            && !error
+                        {
+                            call.background = Some(input.started(now, task_id.take()));
+                        }
+                        call.answer = Some(if error { mcp::Answer::Error(text) } else { mcp::Answer::Text(text) });
                     }
                 }
             }
@@ -220,44 +222,42 @@ impl Backend {
 }
 
 pub(super) fn init_error(
-    bytes: &[u8],
+    document: &Document,
+    listed: Range<u32>,
     grants: Grants,
     result_contract: bool,
-    depth: u32,
-    tokens: u32,
 ) -> Option<Box<[u8]>> {
-    let document = stream::collect(bytes, depth, tokens)?;
-    let listed = json::field(&document, 0, b"tools")?;
+    const UNGRANTED: &[u8] = b"smith: the program offers a built-in tool the run did not grant";
     let mut seen = [false; 6];
     let mut structured_output = false;
-    let mut index = listed.checked_add(1)?;
-    for _ in 0..document.len() {
-        if document.token(index)?.kind == Kind::ArrayEnd {
-            break;
+    for index in listed {
+        let name = json::text(document, index).expect("validated tool name");
+        if name.starts_with(b"mcp__") {
+            continue;
         }
-        let name = json::text(&document, index)?;
-        if !name.starts_with(b"mcp__") {
-            let mut granted = false;
-            // --json-schema adds the program's own result tool, independently
-            // of --tools. Versions that omit it from init remain admissible.
-            if name == b"StructuredOutput" && result_contract && !structured_output {
-                structured_output = true;
-                granted = true;
+        // --json-schema adds the program's own result tool, independently
+        // of --tools. Versions that omit it from init remain admissible.
+        if name == b"StructuredOutput" {
+            if !result_contract || structured_output {
+                return Some(skein_lib::bytes::concat(&[UNGRANTED, b": StructuredOutput"]));
             }
-            for (slot, tool) in policy::BUILTINS.iter().enumerate() {
-                if tool.name() == name && tool.granted(grants) && !seen.get(slot).expect("six built-ins") {
-                    *seen.get_mut(slot).expect("six built-ins") = true;
-                    granted = true;
+            structured_output = true;
+            continue;
+        }
+        let mut granted = false;
+        for (slot, tool) in policy::BUILTINS.iter().enumerate() {
+            if tool.name() == name {
+                if !tool.granted(grants) || *seen.get(slot).expect("six built-ins") {
+                    return Some(skein_lib::bytes::concat(&[UNGRANTED, b": ", tool.name()]));
                 }
-            }
-            if !granted {
-                return Some(skein_lib::bytes::concat(&[
-                    b"smith: the program offers a built-in tool the run did not grant: ",
-                    name,
-                ]));
+                *seen.get_mut(slot).expect("six built-ins") = true;
+                granted = true;
+                break;
             }
         }
-        index = json::after(&document, index)?;
+        if !granted {
+            return Some(UNGRANTED.into());
+        }
     }
     for (slot, tool) in policy::BUILTINS.iter().enumerate() {
         if tool.granted(grants) && !seen.get(slot).expect("six built-ins") {

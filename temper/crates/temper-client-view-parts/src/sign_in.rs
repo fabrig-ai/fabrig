@@ -103,16 +103,7 @@ fn front(
                 out.put(query).expect("sized path");
                 out.finish()
             }
-            None => {
-                if root.pages().root_pending() {
-                    Box::from(b"/".as_slice())
-                } else {
-                    match temper_client_domain::address::print(root.pages().address(), root.pages().me(root.client())) {
-                        Some(path) => path,
-                        None => b"/".as_slice().into(),
-                    }
-                }
-            }
+            None => return_path(root),
         };
         b.open(Role::Link);
         b.style(crate::look::OUTSIDE_PRIMARY);
@@ -137,6 +128,16 @@ fn front(
         b.close();
     }
     b.close();
+}
+
+fn return_path(root: &temper_client_domain::Domain) -> Box<[u8]> {
+    let pages = root.pages();
+    let path = if pages.root_pending() {
+        pages.pending_inbox_path()
+    } else {
+        temper_client_domain::address::print(pages.address(), pages.me(root.client()))
+    };
+    if let Some(path) = path { path } else { b"/".as_slice().into() }
 }
 
 fn forge_name(forges: &Forges, query: &[u8], words: &Words) -> Box<[u8]> {

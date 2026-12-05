@@ -29,6 +29,141 @@ fn opening_a_chat_watches_task_and_reads_its_first_activity_page() {
     );
     assert!(out.is_empty());
 }
+mod waiting_reads {
+    use super::{EMPTY, f, fixtures};
+    use crate::{
+        Address, Request,
+        tests::pages::all_home::{Across, ROWS, closes},
+    };
+    use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
+    use skein_lib::{List, Queue, Token};
+
+    fn ended_query() -> c::TaskQuery {
+        c::TaskQuery {
+            project: Some(fixtures::PROJECT),
+            requester: Some(c::Requester::Task(f::TASK)),
+            phase: Some(c::PhaseClass::Ended),
+            order: c::QueryOrder::Ended,
+            root: None,
+            parent: None,
+            label: None,
+            executor: None,
+            tracked: None,
+            work_roots: false,
+            parts: List::with_capacity(EMPTY),
+        }
+    }
+
+    fn ended_subject() -> Watchable {
+        Watchable::Jig(c::Subject::Tasks { query: ended_query(), window: ROWS })
+    }
+
+    fn ways_subject() -> Watchable {
+        crate::pages::project_ways::watch(fixtures::PROJECT, &fixtures::limits().forge).unwrap()
+    }
+
+    fn waiting_reads(terminal: bool) -> Across {
+        let mut fixture = Across::new(&[fixtures::PROJECT], Address::Told);
+        if terminal {
+            fixture.event(crate::Event::Launchpad);
+        }
+        fixture.go(Address::Chat { task: f::TASK });
+        let watch = fixture.watch(Watchable::Jig(c::Subject::Task { task: f::TASK }));
+        fixture.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(f::task()))) });
+        fixture
+    }
+
+    #[test]
+    fn only_the_terminal_chat_watches_ended_delegates_and_ways() {
+        for (terminal, count) in [(true, 1), (false, 0)] {
+            let fixture = waiting_reads(terminal);
+            assert_eq!(fixture.watches(ended_subject()), count);
+            assert_eq!(fixture.watches(ways_subject()), count);
+            assert_eq!(fixture.root.pages().project_ways().is_some(), terminal);
+        }
+    }
+
+    #[test]
+    fn leaving_chat_closes_its_ended_delegate_and_ways_watches() {
+        let mut fixture = waiting_reads(true);
+        let watches = [fixture.watch(ended_subject()), fixture.watch(ways_subject())];
+        fixture.ack();
+        let out = fixture.go(Address::Told);
+        let closed = closes(&out);
+        for watch in watches {
+            assert!(closed.contains(&watch));
+        }
+    }
+
+    fn ended_mark(fixture: &mut Across, mark: u64) -> Queue<Request> {
+        fixture.up(Up::Watched {
+            watch: fixture.watch(ended_subject()),
+            event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                rows: List::with_capacity(EMPTY),
+                more: false,
+                ended_mark: mark,
+                live_tail: None,
+            }))),
+        })
+    }
+
+    fn ended_page_read(out: &Queue<Request>) -> Option<Token> {
+        for request in out {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, live, ended }) },
+                    },
+            } = request
+                && *query == ended_query()
+            {
+                assert_eq!((live, ended), (&None, &None), "always the first page");
+                return Some(*read);
+            }
+        }
+        None
+    }
+
+    fn ended_page(fixture: &mut Across, read: Token, mark: u64, rows: &[c::TaskLine]) -> Queue<Request> {
+        fixture.up(Up::ReadDone {
+            read,
+            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+                live: List::with_capacity(EMPTY),
+                live_after: None,
+                ended_mark: mark,
+                ended: c::EndedGroup::Rows { rows: List::from_boxed(rows.into()), after: None, cut: false },
+            })))),
+        })
+    }
+
+    const FIRST_ENDED_MARK: u64 = 10;
+    const NEXT_ENDED_MARK: u64 = 11;
+
+    #[test]
+    fn the_ended_page_exposes_the_rows_its_watch_requested() {
+        let mut fixture = waiting_reads(true);
+        let read = ended_page_read(&ended_mark(&mut fixture, FIRST_ENDED_MARK)).unwrap();
+        let mut row = crate::tests::pages::chats::chat_line();
+        row.chip.task = f::DELEGATE;
+        row.requester = c::Requester::Task(f::TASK);
+        row.ended_at = Some(fixtures::NOW);
+        let rows = [row];
+        ended_page(&mut fixture, read, FIRST_ENDED_MARK, &rows);
+        let root = &fixture.root;
+        assert_eq!(root.pages().chat().unwrap().ended_delegates(root.client()), Some(rows.as_slice()));
+    }
+
+    #[test]
+    fn an_ended_mark_during_a_read_refreshes_an_older_answer() {
+        let mut fixture = waiting_reads(true);
+        let read = ended_page_read(&ended_mark(&mut fixture, FIRST_ENDED_MARK)).unwrap();
+        let during = ended_mark(&mut fixture, NEXT_ENDED_MARK);
+        let after = ended_page(&mut fixture, read, FIRST_ENDED_MARK, &[]);
+        assert_eq!(ended_page_read(&during), None);
+        assert!(ended_page_read(&after).is_some());
+    }
+}
+
 #[test]
 fn a_chat_opens_to_its_opening_or_a_screen_and_a_half() {
     use jig_client::thread::window::{Edge, Edges, End};
@@ -197,7 +332,16 @@ fn completed_activity(before: Option<c::Cursor>, words: &[u8]) -> c::ActivityPag
     let turn = page.rows.swap_remove(0).unwrap();
     page.rows = skein_lib::List::with_capacity(2);
     page.rows
-        .push(owner_activity(3, c::Activity::RunEnded { attempt: f::ATTEMPT, end: c::RunEnd::Parked, spent: 0 }))
+        .push(owner_activity(
+            3,
+            c::Activity::RunEnded {
+                attempt: f::ATTEMPT,
+                end: c::RunEnd::Parked,
+                spent: 0,
+                bound: None,
+                cut: skein_lib::List::with_capacity(0),
+            },
+        ))
         .unwrap();
     page.rows.push(turn).unwrap();
     page.before = before;
@@ -357,6 +501,7 @@ fn run_state(writing: Option<c::RunText>) -> c::Delivery {
         task: f::TASK,
         attempt: Some(f::ATTEMPT),
         committed_turn: 0,
+        background: skein_lib::List::with_capacity(0),
         writing,
         call: None,
     }))
@@ -506,13 +651,16 @@ fn stop_sends_one_stop_and_shows_it_pending_until_answered() {
     assert_eq!(f.chat.outcome, Some(jig_client::Outcome::Unknown));
 }
 fn chat_pages() -> (crate::pages::Pages, jig_client::Client) {
+    chat_pages_at(crate::Address::Chat { task: f::TASK })
+}
+fn chat_pages_at(address: crate::Address) -> (crate::pages::Pages, jig_client::Client) {
     let mut pages = crate::pages::Pages::new();
     let client = fixtures::acts::live_client();
     crate::pages::step(
         &mut pages,
         &fixtures::env(&fixtures::limits()),
         &client,
-        crate::pages::Event::Went { address: crate::Address::Chat { task: f::TASK } },
+        crate::pages::Event::Went { address },
         &mut Queue::with_capacity(OUTPUTS),
     );
     (pages, client)
@@ -556,17 +704,30 @@ fn chat_activity(
     position: u64,
     rows: skein_lib::List<c::DecodedActivityLine>,
 ) -> Queue<Request> {
-    let mut task = f::task();
+    let mut task = seen_task();
     task.activity = position;
-    let document = pages.chat().unwrap().document;
+    let mut out = chat_document(pages, client, task);
+    let mut activity = chat_activity_page(pages, client, rows);
+    while let Some(request) = activity.pop() {
+        out.push(request);
+    }
+    out
+}
+fn chat_document(pages: &mut crate::pages::Pages, client: &jig_client::Client, task: c::Task) -> Queue<Request> {
     chat_told(
         pages,
         client,
         Told::Page {
-            handle: document,
+            handle: pages.chat().unwrap().document,
             page: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))),
         },
-    );
+    )
+}
+fn chat_activity_page(
+    pages: &mut crate::pages::Pages,
+    client: &jig_client::Client,
+    rows: skein_lib::List<c::DecodedActivityLine>,
+) -> Queue<Request> {
     chat_told(
         pages,
         client,
@@ -589,10 +750,22 @@ fn seen_key(pages: &crate::pages::Pages) -> jig_client::Key {
     }
     panic!("automatic Seen pending")
 }
+fn seen_task() -> c::Task {
+    let mut task = f::task();
+    task.flags.conversation = true;
+    task.requester = c::Requester::Person(fixtures::PARTY);
+    task
+}
 fn seen_answer() -> jig_client::Outcome {
     jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
-        c::DocumentOutcome::Amended { task: 9 },
+        c::DocumentOutcome::MarkedSeen { seen: c::SeenThrough::Conversation { task: f::TASK, through: REPLY } },
     ))))
+}
+fn seen_refused() -> jig_client::Outcome {
+    jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused {
+        refusal: c::Refusal::NotOffered,
+        at: None,
+    }))
 }
 fn seen_ask(through: u64) -> c::Ask {
     c::Ask::Seen { through: c::SeenThrough::Conversation { task: f::TASK, through } }
@@ -618,43 +791,48 @@ fn turns_arriving_while_a_chat_is_open_are_seen_through_the_newest() {
 }
 #[test]
 fn a_chat_waits_for_the_pending_seen_before_sending_the_newest_reply() {
-    let (mut pages, client) = chat_pages();
-    chat_move(&mut pages, &client, f::POSITION, REPLY);
-    let key = seen_key(&pages);
-    assert!(fixtures::acts::sent(&mut chat_move(&mut pages, &client, f::POSITION + 1, REPLY + 1)).is_empty());
-    let mut out = chat_told(&mut pages, &client, Told::Answered { key, outcome: seen_answer() });
-    assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(REPLY + 1)]);
-    assert_ne!(seen_key(&pages), key);
-}
-#[test]
-fn a_refused_or_failed_chat_seen_is_resent_at_the_next_move() {
-    for outcome in [
-        jig_client::Outcome::Unknown,
-        jig_client::Outcome::Unsent,
-        jig_client::Outcome::Lost,
-        jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Refused {
-            refusal: c::Refusal::NotOffered,
-            at: None,
-        })),
-    ] {
+    for outcome in [seen_answer(), seen_refused()] {
         let (mut pages, client) = chat_pages();
         chat_move(&mut pages, &client, f::POSITION, REPLY);
         let key = seen_key(&pages);
-        assert!(fixtures::acts::sent(&mut chat_told(&mut pages, &client, Told::Answered { key, outcome })).is_empty());
-        assert_eq!(pages.chat().unwrap().seen, 0);
-        // A fresh page delivery is a move even when it repeats the current tail.
-        let handle = pages.chat().unwrap().document;
-        let mut out = chat_told(
-            &mut pages,
-            &client,
-            Told::Page {
-                handle,
-                page: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(f::task())))),
-            },
-        );
-        assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(REPLY)]);
+        assert!(fixtures::acts::sent(&mut chat_move(&mut pages, &client, f::POSITION + 1, REPLY + 1)).is_empty());
+        let mut out = chat_told(&mut pages, &client, Told::Answered { key, outcome });
+        assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(REPLY + 1)]);
         assert_ne!(seen_key(&pages), key);
     }
+}
+#[test]
+fn a_refused_or_failed_chat_seen_waits_for_a_newer_reply() {
+    for outcome in
+        [jig_client::Outcome::Unknown, jig_client::Outcome::Unsent, jig_client::Outcome::Lost, seen_refused()]
+    {
+        let (mut pages, client) = chat_pages();
+        assert_eq!(
+            fixtures::acts::sent(&mut chat_move(&mut pages, &client, f::POSITION, REPLY)).as_ref(),
+            [seen_ask(REPLY)]
+        );
+        let key = seen_key(&pages);
+        assert!(fixtures::acts::sent(&mut chat_told(&mut pages, &client, Told::Answered { key, outcome })).is_empty());
+        assert_eq!(pages.chat().unwrap().seen, REPLY);
+        assert!(fixtures::acts::sent(&mut chat_move(&mut pages, &client, f::POSITION, REPLY)).is_empty());
+        assert!(pages.chat().unwrap().pending.is_empty());
+        let mut out = chat_move(&mut pages, &client, f::POSITION + 1, REPLY + 1);
+        assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(REPLY + 1)]);
+        assert_ne!(seen_key(&pages), key);
+    }
+}
+#[test]
+fn a_talk_with_another_persons_role_sends_no_seen() {
+    const REQUESTER: u64 = fixtures::PARTY + 1;
+    let (mut pages, client) = chat_pages_at(crate::Address::Talk { project: fixtures::PROJECT, task: f::TASK });
+    let mut task = seen_task();
+    task.requester = c::Requester::Person(REQUESTER);
+    task.flags.ended_by = c::EndedBy::Standing;
+    assert!(fixtures::acts::sent(&mut chat_document(&mut pages, &client, task)).is_empty());
+    let mut rows = skein_lib::List::with_capacity(1);
+    rows.push(owner_turn(f::POSITION, REPLY)).unwrap();
+    assert!(fixtures::acts::sent(&mut chat_activity_page(&mut pages, &client, rows)).is_empty());
+    assert!(pages.chat().unwrap().pending.is_empty());
 }
 #[test]
 fn a_chat_sends_no_seen_without_a_new_loaded_reply() {
@@ -686,8 +864,17 @@ fn a_chat_sees_reply_numbers_instead_of_activity_positions() {
     ))
     .unwrap();
     rows.push(owner_turn(3, 1)).unwrap();
-    rows.push(owner_activity(4, c::Activity::RunEnded { attempt: f::ATTEMPT, end: c::RunEnd::Parked, spent: 0 }))
-        .unwrap();
+    rows.push(owner_activity(
+        4,
+        c::Activity::RunEnded {
+            attempt: f::ATTEMPT,
+            end: c::RunEnd::Parked,
+            spent: 0,
+            bound: None,
+            cut: skein_lib::List::with_capacity(0),
+        },
+    ))
+    .unwrap();
     let mut out = chat_activity(&mut pages, &client, 4, rows);
     assert_eq!(pages.chat().unwrap().thread.loaded, 4);
     assert_eq!(fixtures::acts::sent(&mut out).as_ref(), [seen_ask(1)]);
@@ -729,6 +916,10 @@ fn a_chat_with_activity_but_no_numbered_owner_turn_sends_no_seen() {
 #[test]
 fn automatic_seen_preserves_the_last_acts_outcome_on_send_and_answer() {
     let mut f = f::opened();
+    f::confirm_me(&mut f);
+    let mut task = seen_task();
+    task.acts = fixtures::acts::offered(c::ActKind::Stop, c::Admission::Allowed);
+    f::deliver(&mut f.client, f.watch, task);
     let mut serial = SERIAL;
     f.chat.act(&fixtures::env(&fixtures::limits()), &f.client, Act::Stop, &mut serial, &mut f.out);
     let key = f.chat.pending.as_slice()[0].0;
@@ -749,7 +940,7 @@ fn automatic_seen_preserves_the_last_acts_outcome_on_send_and_answer() {
         },
         &mut f.out,
     );
-    f.chat.see(&mut serial, &mut f.out);
+    f.chat.see(&f.client, &mut serial, &mut f.out);
     assert_eq!(f.chat.outcome, Some(jig_client::Outcome::Unknown));
     assert_eq!(f.chat.outcome_kind, Some(Sending::Stop));
     let key = f.chat.pending.as_slice()[0].0;
@@ -783,7 +974,7 @@ fn chat_with_loaded_turn() -> (crate::Domain, Queue<crate::Request>) {
             watch = Some(token);
         }
     }
-    let mut task = f::task();
+    let mut task = seen_task();
     task.acts = fixtures::acts::offered(c::ActKind::Message, c::Admission::Allowed);
     root_event(
         &mut root,
@@ -1128,6 +1319,18 @@ fn a_chat_watches_each_delegated_task_as_its_call_arrives() {
     assert_eq!(f.chat.delegation(&f.client, DELEGATED), Some(&task));
     assert!(f.out.is_empty(), "a document refresh leaves its watch alone");
     assert!(f.chat.delegation(&f.client, 999).is_none(), "only held delegations are exposed");
+}
+#[test]
+fn a_chat_watches_the_task_a_start_call_made() {
+    let mut f = f::opened();
+    let mut call = f::delegate_call(DELEGATED);
+    call.tool = fixtures::acts::text(b"start");
+    let blocks = skein_lib::List::from_boxed(Box::new([c::Block::Call(call)]));
+    let handle = jig_client::Handle { asker: crate::owner::Owner::Pages.asker(), number: f.chat.next };
+    f::activity_blocks(&mut f, c::Speaker::Assistant, blocks, f::POSITION);
+    assert_eq!(watches(&mut f.out).as_ref(), [(handle, DELEGATED)]);
+    let entry = f.chat.delegations.get(0).expect("first watched delegate");
+    assert_eq!((entry.handle, entry.task), (handle, DELEGATED));
 }
 #[test]
 fn a_delegation_requested_by_another_owner_is_not_this_chats() {

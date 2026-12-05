@@ -80,19 +80,8 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
 
 #[test]
 fn the_own_commands_have_their_names() {
-    let names = [
-        b"/talk".as_slice(),
-        b"/ask",
-        b"/project",
-        b"/brief",
-        b"/needs",
-        b"/open",
-        b"/rename",
-        b"/close",
-        b"/web",
-        b"/tell",
-        b"/theme",
-    ];
+    let names =
+        [b"/talk".as_slice(), b"/ask", b"/project", b"/waiting", b"/open", b"/rename", b"/close", b"/web", b"/theme"];
     assert_eq!(names.len(), crate::Own::ALL.len());
     for (command, name) in crate::Own::ALL.into_iter().zip(names) {
         assert_eq!(command.name(), name, "{command:?}");

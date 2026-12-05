@@ -1,6 +1,6 @@
 //! Work's opened rows (temper/docs/design/client/pages/work.md, 1, Opening a line).
+use crate::Address;
 use crate::pages::{Pages, Request, ended::EndedRead, goal, handle, unwatch};
-use crate::{Address, WorkFilter};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, Link, Readable, Readout, Told, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
@@ -230,7 +230,7 @@ pub(in crate::pages) fn toggle(
     window: u32,
     out: &mut Queue<Request>,
 ) -> bool {
-    if project_of(&pages.address) != Some(project) || !in_project(pages, client, project) {
+    if visible_project(pages) != Some(project) || !in_project(pages, client, project) {
         return false;
     }
     if let Some(open) = pages.work_rows.remove(&task) {
@@ -248,8 +248,15 @@ pub(in crate::pages) fn toggle(
     false
 }
 
-pub(in crate::pages) const fn project_of(address: &Address) -> Option<u32> {
-    if let Address::Work { project, filter: WorkFilter::All } = address { Some(*project) } else { None }
+fn visible_project(pages: &Pages) -> Option<u32> {
+    if let Address::Home { project } = pages.address {
+        let home = pages.home.as_ref()?;
+        if !home.launchpad && home.mode() == super::super::home::Mode::Dashboard {
+            return Some(project);
+        }
+        return None;
+    }
+    None
 }
 
 fn in_project(pages: &Pages, client: &Client, project: u32) -> bool {
@@ -274,7 +281,7 @@ pub(in crate::pages) fn reconcile(pages: &mut Pages, client: &Client, out: &mut 
     if pages.work_rows.is_empty() {
         return;
     }
-    let Some(project) = project_of(&pages.address) else { return leave(pages, out) };
+    let Some(project) = visible_project(pages) else { return leave(pages, out) };
     if !in_project(pages, client, project) {
         return leave(pages, out);
     }

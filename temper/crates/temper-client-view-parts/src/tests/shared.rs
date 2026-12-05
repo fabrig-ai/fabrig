@@ -11,6 +11,21 @@ use skein_lib::{List, Wall};
 use temper_client_domain::{self as d, Event, pages::Act};
 use temper_protocol_reaches::{Class, Classes, Dial, Item, Kind, Reach, Reason, Subject};
 
+#[test]
+fn the_terminal_names_the_worker_that_started_without_tools() {
+    let mut task = f::terminal::state_task(1);
+    task.run_wait = Some(c::TaskRunWait::Account {
+        account: Some(4),
+        source: Some(7),
+        why: c::TaskWaitWhy::Untooled { worker: 2 },
+    });
+    let root = f::chat_helpers::asking_task_root(task, true, 1);
+    assert_eq!(
+        shared::running(&root, &f::browser_words()).as_deref(),
+        Some(b"Program started without its tools on worker 2. Check the program login to retry.".as_slice()),
+    );
+}
+
 pub(crate) fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: d::Action::Pages(act) });
 }
@@ -530,9 +545,9 @@ fn delegation_headings_and_shared_lines_cut_titles_in_both_shells() {
                 let mut b = Builder::new(&f::tree_limits());
                 let mut bindings = crate::bindings::Bindings::new(f::tree_limits().bindings);
                 if terminal {
-                    crate::cards::delegation::terminal_card(&mut b, &task, &words, &mut bindings);
+                    crate::cards::delegation::terminal_card(&mut b, &task, &words, &mut bindings, false);
                 } else {
-                    crate::cards::delegation::card(&mut b, &task, &words, &mut bindings);
+                    crate::cards::delegation::card(&mut b, &task, &words, &mut bindings, false);
                 }
                 let tree = b.finish();
                 let heading = tree.nodes().iter().find(|node| node.role == Role::Heading { level: 3 }).unwrap();

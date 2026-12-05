@@ -154,6 +154,7 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
             end,
             saved: Some(Box::new([])),
             cause: Cause::Priced { cumulative: 30 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         });
         assert!(world.staged_requests().iter().any(|request| matches!(
             request,
@@ -182,7 +183,7 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
             .collect::<Vec<_>>();
         assert_eq!(stood, [(1, words.as_slice())]);
         assert!(world.records.values().any(|row| matches!(row,
-            Stored::Activity(row) if row.task == 1 && row.line == Line::RunEnded { attempt: 1, end: EndKind::Parked, spent: 30 }
+            Stored::Activity(row) if row.task == 1 && row.line == Line::RunEnded { attempt: 1, end: EndKind::Parked, spent: 30, bound: None, cut: Box::new([]) }
         )));
         world.restart();
         wake(&mut world);

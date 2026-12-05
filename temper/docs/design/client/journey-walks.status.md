@@ -1,6 +1,7 @@
 # journey-walks: status
 
-2026-11-21. Where temper's code lags or departs from [journey-walks.md](journey-walks.md).
+2026-12-05. Where temper's code lags or departs from [journey-walks.md](journey-walks.md).
+
 
 - **Not yet:**
   - 5.2: `pages` leaves directories without a version-2 `walk`

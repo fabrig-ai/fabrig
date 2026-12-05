@@ -1923,6 +1923,15 @@ pub fn run_fresh_to_record(value: &jig_domain_core_vocabulary::tasks::Fresh) -> 
 }
 
 #[must_use]
+pub fn run_bound_to_record(value: &jig_domain_core_vocabulary::tasks::RunBound) -> jig_client_protocol_wire::v44::RunBound {
+    match value {
+        jig_domain_core_vocabulary::tasks::RunBound::Turns(held) => jig_client_protocol_wire::v44::RunBound::Turns(jig_client_protocol_wire::v44::RunBoundTurns { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Time(held) => jig_client_protocol_wire::v44::RunBound::Time(jig_client_protocol_wire::v44::RunBoundTime { value: *held }),
+        jig_domain_core_vocabulary::tasks::RunBound::Spend(held) => jig_client_protocol_wire::v44::RunBound::Spend(jig_client_protocol_wire::v44::RunBoundSpend { value: *held }),
+    }
+}
+
+#[must_use]
 pub fn activity_decided_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::DecidedProposal) -> jig_client_protocol_wire::v44::ActivityDecidedProposal {
     let jig_domain_core_vocabulary::tasks::DecidedProposal { number: field_000000, made: field_000001 } = value;
     jig_client_protocol_wire::v44::ActivityDecidedProposal {
@@ -3235,8 +3244,23 @@ pub fn provisional_turn_name_to_domain(record: jig_client_protocol_wire::v44::Pr
     }
 }
 
+#[must_use]
+pub fn background_to_record(value: &jig_domain_core_vocabulary::views::Background) -> jig_client_protocol_wire::v44::Background {
+    let jig_domain_core_vocabulary::views::Background { description: field_000000, began: field_000001 } = value;
+    jig_client_protocol_wire::v44::Background {
+        description: match field_000000 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        began: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
 pub fn run_state_to_record(value: &jig_domain_core_vocabulary::documents::Run) -> Result<jig_client_protocol_wire::v44::RunState, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_core_vocabulary::documents::Run { task: field_000000, attempt: field_000001, committed_turn: field_000002, writing: field_000003, call: field_000004 } = value;
+    let jig_domain_core_vocabulary::documents::Run { task: field_000000, attempt: field_000001, committed_turn: field_000002, writing: field_000003, call: field_000004, background: field_000005 } = value;
     Ok(jig_client_protocol_wire::v44::RunState {
         task: *field_000000,
         attempt: match field_000001 {
@@ -3260,6 +3284,16 @@ pub fn run_state_to_record(value: &jig_domain_core_vocabulary::documents::Run) -
                 Some(converted)
             }
             None => None,
+        },
+        background: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source {
+                let converted = background_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }

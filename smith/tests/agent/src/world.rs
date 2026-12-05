@@ -1247,7 +1247,7 @@ impl<B: Backend> World<B> {
                 assert!(self.admitted.replace(run).is_none(), "a start is admitted at most once");
                 self.messages_seen.push((self.now, crate::messages_referee::Seen::Admitted));
             }
-            Request::Answer { to, answer, read, detail } => {
+            Request::Answer { to, answer, read, detail, .. } => {
                 if let Some(observations) = &mut self.fault_runs {
                     observations.ended(self.now, &answer);
                 }
@@ -1286,6 +1286,9 @@ impl<B: Backend> World<B> {
                     | smith_domain::Operation::Command
                     | smith_domain::Operation::Grant => {}
                 }
+            }
+            Request::Background { host_run, .. } | Request::BackgroundEnded { host_run, .. } => {
+                assert_eq!(host_run, self.host_run);
             }
             Request::LongDone { host_run } => {
                 self.long_notices.push((self.now, None, None));
@@ -1912,6 +1915,8 @@ impl<B: Backend> World<B> {
             | Event::Below(
                 smith_domain::Below::Usage { .. }
                 | smith_domain::Below::BuiltinResult { .. }
+                | smith_domain::Below::JobEnded { .. }
+                | smith_domain::Below::ProgramBackgroundEnded { .. }
                 | smith_domain::Below::Classified { .. }
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Done { .. }
@@ -1995,6 +2000,8 @@ impl<B: Backend> World<B> {
             | Event::Below(
                 smith_domain::Below::Usage { .. }
                 | smith_domain::Below::BuiltinResult { .. }
+                | smith_domain::Below::JobEnded { .. }
+                | smith_domain::Below::ProgramBackgroundEnded { .. }
                 | smith_domain::Below::Classified { .. }
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Done { .. }
@@ -2026,6 +2033,8 @@ impl<B: Backend> World<B> {
             | Event::Below(
                 smith_domain::Below::Usage { .. }
                 | smith_domain::Below::BuiltinResult { .. }
+                | smith_domain::Below::JobEnded { .. }
+                | smith_domain::Below::ProgramBackgroundEnded { .. }
                 | smith_domain::Below::Classified { .. }
                 | smith_domain::Below::ReadVersion { .. }
                 | smith_domain::Below::Read { .. }
@@ -2419,7 +2428,9 @@ fn copy_answer(answer: &run::Answer) -> run::Answer {
     use run::outcome::Declared;
     match answer {
         run::Answer::Refused(refusal) => run::Answer::Refused(refusal.clone()),
-        run::Answer::Parked { spent, turns } => run::Answer::Parked { spent: *spent, turns: *turns },
+        run::Answer::Parked { budget, spent, turns } => {
+            run::Answer::Parked { budget: *budget, spent: *spent, turns: *turns }
+        }
         run::Answer::Failed { failure, spent, turns } => {
             run::Answer::Failed { failure: failure.clone(), spent: *spent, turns: *turns }
         }

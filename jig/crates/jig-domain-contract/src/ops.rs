@@ -611,6 +611,8 @@ pub enum TaskResult {
     },
 }
 
+pub use jig_domain_link::{CutDescriptions, RunBound, RunStop, cut_bytes};
+
 /// Root-to-tasks activation terminal, fenced by task/attempt; a terminal may park or retry without
 /// ending the task. (domain/tasks/lifecycle.md, section 2, and domain/tasks/lifecycle-holds.md, section 1, and domain/tasks/lifecycle.md, section 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

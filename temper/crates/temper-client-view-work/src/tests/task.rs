@@ -4,7 +4,7 @@ use super::fixtures::{self, task as f};
 
 use jig_client::contract as c;
 
-use skein_lib::List;
+use skein_lib::{Duration, List};
 
 use skein_ui::{Builder, Role};
 
@@ -478,6 +478,33 @@ fn the_chats_owner_activity_draws_no_link() {
     let tree = builder.finish();
     assert_no_activity_link(&tree);
     assert_eq!(fixtures::text(&tree).as_ref(), HEARD_WORDS);
+}
+
+#[test]
+fn a_status_update_is_a_plain_activity_row_with_a_word_cut() {
+    let headline = "Waiting for CI before handing the fix back to the area owner";
+    let legacy = "waiting ".repeat(64);
+    for (line, expected) in [
+        (headline, "Updated its status: Waiting for CI before handing the fix back to the area owner"),
+        (legacy.as_str(), "Updated its status: waiting waiting waiting waiting waiting waiting waiting…"),
+    ] {
+        let mut builder = Builder::new(&fixtures::tree_limits());
+        crate::pages::task::owner_activity(
+            &mut builder,
+            &c::Activity::NowWritten { attempt: 1, line: c::Text::new(line.as_bytes().into(), 512).unwrap() },
+            &fixtures::browser_words(),
+            None,
+        );
+        let tree = builder.finish();
+        assert_eq!(fixtures::text(&tree).as_ref(), expected.as_bytes());
+        let mut paragraph = None;
+        for row in tree.nodes() {
+            if row.role == Role::Paragraph {
+                assert!(paragraph.replace(row).is_none());
+            }
+        }
+        assert_eq!(paragraph.unwrap().styles.as_slice(), &[look::ROLE_STATUS_UPDATE]);
+    }
 }
 
 #[test]
@@ -1281,15 +1308,88 @@ fn invalid_run_ends_draw_their_reason() {
             b"Run 3 ended: its result couldn't be read: a change result carries text",
         ),
         (Class::Invalid, Some(Reason::UnreadableResult), Some(full_reason.into_boxed_str()), full_line.as_ref()),
-        (Class::Lost, None, None, b"Run 3 ended"),
     ] {
         let end = c::RunEnd::Failed { class, invalid_reason, unreadable };
-        let event = c::Activity::RunEnded { attempt: 3, end, spent: 0 };
+        let event = c::Activity::RunEnded { attempt: 3, end, spent: 0, bound: None, cut: List::with_capacity(0) };
         for words in [fixtures::words(), fixtures::browser_words()] {
             let mut builder = Builder::new(&fixtures::tree_limits());
             crate::pages::task::owner_activity(&mut builder, &event, &words, None);
             assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{invalid_reason:?}");
         }
+    }
+}
+
+#[test]
+fn the_run_log_names_each_ordinary_ending() {
+    for (end, expected) in [
+        (c::RunEnd::Parked, b"Run 3 parked".as_slice()),
+        (c::RunEnd::Refused, b"Run 3 couldn't start"),
+        (c::RunEnd::Cancelled, b"Run 3 was stopped"),
+        (c::RunEnd::Failed { class: c::HoldFailure::Lost, invalid_reason: None, unreadable: None }, b"Run 3 was lost"),
+        (c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None }, b"Run 3 failed"),
+        (c::RunEnd::Finished, b"Run 3 ended"),
+    ] {
+        assert_eq!(browser_run_end(end, None, &[]).as_ref(), expected);
+    }
+}
+
+fn browser_run_end(end: c::RunEnd, bound: Option<c::RunBound>, commands: &[&[u8]]) -> Box<[u8]> {
+    const ATTEMPT: u64 = 3;
+    let mut cut = List::with_capacity(u32::try_from(commands.len()).unwrap());
+    for description in commands {
+        cut.push(fixtures::first_run::text(description)).unwrap();
+    }
+    let event = c::Activity::RunEnded { attempt: ATTEMPT, end, spent: 0, bound, cut };
+    let mut builder = Builder::new(&fixtures::tree_limits());
+    crate::pages::task::owner_activity(&mut builder, &event, &fixtures::browser_words(), None);
+    fixtures::text(&builder.finish())
+}
+
+const CUT_COMMAND: &[u8] = b"Run the brief's exit tests";
+const FAILED_RUN: c::RunEnd = c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None };
+
+#[test]
+fn the_run_log_names_the_limit_that_stopped_it() {
+    // The time and turn limits in run-end.md, 1 and 3, and a spent budget.
+    const ONE_HOUR: c::RunBound = c::RunBound::Time(Duration::from_secs(3_600));
+    const TURN_LIMIT: c::RunBound = c::RunBound::Turns(64);
+    const SPEND_LIMIT: c::RunBound = c::RunBound::Spend(1_000_000);
+    for (end, bound, cut, expected) in [
+        (c::RunEnd::Parked, ONE_HOUR, [].as_slice(), b"Run 3 paused at its 1 hour limit".as_slice()),
+        (
+            FAILED_RUN,
+            TURN_LIMIT,
+            &[CUT_COMMAND],
+            b"Run 3 paused at its 64 turn limit, cutting short \"Run the brief's exit tests\"",
+        ),
+        (c::RunEnd::Parked, SPEND_LIMIT, &[], b"Run 3 paused: its budget is spent"),
+    ] {
+        assert_eq!(browser_run_end(end, Some(bound), cut).as_ref(), expected, "{bound:?}");
+    }
+}
+
+#[test]
+fn the_run_log_names_commands_the_run_cut_short() {
+    // The item ceiling of ActivityRunEnded.cut (jig/docs/design/protocol/client/wire.md, 1).
+    const DESCRIPTION_MAX: usize = 256;
+    let full_words = [b'x'; DESCRIPTION_MAX];
+    let full_line = skein_lib::bytes::concat(&[b"Run 3 parked, cutting short \"", &full_words, b"\""]);
+    for (end, cut, expected) in [
+        (
+            c::RunEnd::Parked,
+            [CUT_COMMAND].as_slice(),
+            b"Run 3 parked, cutting short \"Run the brief's exit tests\"".as_slice(),
+        ),
+        (
+            FAILED_RUN,
+            &[b"", CUT_COMMAND, b"Check the fixture"],
+            b"Run 3 failed, cutting short \"Run the brief's exit tests\" and 2 more",
+        ),
+        (c::RunEnd::Parked, &[b""], b"Run 3 parked, cutting short a command"),
+        (FAILED_RUN, &[b"", b""], b"Run 3 failed, cutting short a command"),
+        (c::RunEnd::Parked, &[full_words.as_slice()], full_line.as_ref()),
+    ] {
+        assert_eq!(browser_run_end(end, None, cut).as_ref(), expected, "{cut:?}");
     }
 }
 
@@ -1326,7 +1426,13 @@ fn suspended_run_ends_draw_the_worker_and_cause_instead_of_ended() {
             let mut builder = Builder::new(&fixtures::tree_limits());
             crate::pages::task::owner_activity(
                 &mut builder,
-                &c::Activity::RunEnded { attempt: 4, end: c::RunEnd::Suspended { worker: 2, why }, spent: 0 },
+                &c::Activity::RunEnded {
+                    attempt: 4,
+                    end: c::RunEnd::Suspended { worker: 2, why },
+                    spent: 0,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                },
                 &words,
                 None,
             );

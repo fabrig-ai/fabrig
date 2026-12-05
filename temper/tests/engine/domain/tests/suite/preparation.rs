@@ -996,7 +996,15 @@ fn failed_preparation(run: &engine::Assignment, preparation: engine::Preparation
         work: host::Work { left: None, saved: None },
         model: None,
     };
-    let answer = host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 1, ending };
+    let answer = host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 1,
+        ending,
+    };
     let parts = engine::Parts {
         documents: None,
         copy: None,

@@ -109,6 +109,8 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
         | domain::Request::MessageRefused { .. }
         | domain::Request::Admitted { .. }
         | domain::Request::Long { .. }
+        | domain::Request::Background { .. }
+        | domain::Request::BackgroundEnded { .. }
         | domain::Request::LongDone { .. }
         | domain::Request::Save { .. }
         | domain::Request::Deliver { .. }
@@ -178,7 +180,7 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
             service.admission.admit(run);
             frame.channel.send_admitted(token, &mut service.channel_events, &mut service.channel_below)
         }
-        domain::Request::Answer { to, answer, read, detail } => {
+        domain::Request::Answer { to, answer, read, detail, cut_short } => {
             answered = true;
             crate::terminal::remember(service, &answer, detail, service.domain_env.now);
             assert!(to.into_token() == super::START_REPLY, "one Start reply right per process");
@@ -189,6 +191,7 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
                 service.domain_env.now,
                 answer,
                 read,
+                cut_short,
                 token,
                 &mut service.channel_events,
                 &mut service.channel_below,
@@ -197,6 +200,16 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
         domain::Request::Long { host_run: _, operation, until } => {
             let span = until.saturating_since(service.domain_env.now);
             frame.channel.send_long(operation, span, token, &mut service.channel_events, &mut service.channel_below)
+        }
+        domain::Request::Background { host_run: _, number, description } => frame.channel.send_background(
+            number,
+            description,
+            token,
+            &mut service.channel_events,
+            &mut service.channel_below,
+        ),
+        domain::Request::BackgroundEnded { host_run: _, number } => {
+            frame.channel.send_background_ended(number, token, &mut service.channel_events, &mut service.channel_below)
         }
         domain::Request::LongDone { host_run: _ } => {
             frame.channel.send_long_done(token, &mut service.channel_events, &mut service.channel_below)

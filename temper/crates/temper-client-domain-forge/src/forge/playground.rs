@@ -13,6 +13,7 @@ pub(super) struct State {
     pub pending: Option<Handle>,
     pub live: bool,
     pub answered: bool,
+    pub forges_revision: u32,
     pub start: Option<Starting>,
     pub failure: Option<StartFailure>,
     pub end: Option<Token>,
@@ -30,6 +31,7 @@ impl State {
             pending: None,
             live: false,
             answered: false,
+            forges_revision: 0,
             start: None,
             failure: None,
             end: None,
@@ -204,6 +206,25 @@ pub(crate) fn start(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     out.push(Request::Send { request, name: None, ask });
     side.changed();
 }
+/// Send the keyed tour arm; the root owns its browser-local continuation.
+#[must_use]
+pub fn start_tour(
+    side: &mut Side,
+    limits: Limits,
+    project: u32,
+    name: Box<[u8]>,
+    out: &mut Queue<Request>,
+) -> Option<Token> {
+    if side.party.is_none() || side.served == super::Served::OutOfDate || side.playground.leaving {
+        return None;
+    }
+    let ask = family::scoped_request(c::Scope::Own, w::Request::StartTour(w::StartTour { project, name }), &limits)?;
+    side.serial = side.serial.checked_add(1).expect("forge request serial fits");
+    let request = Token::new(side.serial);
+    out.push(Request::Send { request, name: None, ask });
+    Some(request)
+}
+
 pub(crate) fn end(side: &mut Side, limits: Limits, out: &mut Queue<Request>) {
     if side.party.is_none()
         || side.served == super::Served::OutOfDate
@@ -298,6 +319,8 @@ fn end_answer(outcome: &jig_client::Outcome, limits: Limits) -> Option<EndAnswer
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)
@@ -392,6 +415,8 @@ pub fn answer(value: &jig_client::Answered, limits: &Limits) -> Option<StartAnsw
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)

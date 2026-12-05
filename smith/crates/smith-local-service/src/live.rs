@@ -215,6 +215,8 @@ impl Timing {
                 | host::Up::Fact { .. }
                 | host::Up::Prepared { .. }
                 | host::Up::Long { .. }
+                | host::Up::Background { .. }
+                | host::Up::BackgroundEnded { .. }
                 | host::Up::LongDone
                 | host::Up::Unauthorized { .. }
                 | host::Up::Usage { .. }

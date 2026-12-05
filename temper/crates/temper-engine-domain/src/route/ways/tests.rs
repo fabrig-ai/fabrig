@@ -289,6 +289,129 @@ fn repositories(domain: &mut Domain, env: &Env<Limits>, home: bool) {
     ));
 }
 
+const WAY_CATALOGUE: &[u8] = b".temper/ways.toml";
+const WAY_LINE: &[u8] = b"Hand in a change.";
+const LANDING_WAY: &[u8] = b"headline = 'Land it'\nline = 'Hand in a change.'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n";
+const QUIET_WAY: &[u8] = b"headline = 'Land it'\nstart = 'land'\ntakes = ['diff']\n[tasks.land]\nexecutor = 'change'\nproducer = 'handed'\ninto = 'base'\n";
+const PERSON_WAY: &[u8] = b"headline = 'Decide it'\nstart = 'decide'\n[tasks.decide]\nexecutor = 'person'\n";
+const PROJECT_WAYS: &[(&[u8], &[u8])] = &[
+    (WAY_CATALOGUE, b"offer = ['ship', 'quiet', 'decide']\n"),
+    (b".temper/ways/ship.toml", LANDING_WAY),
+    (b".temper/ways/quiet.toml", QUIET_WAY),
+    (b".temper/ways/decide.toml", PERSON_WAY),
+];
+
+fn way_view_fixture(files: Option<&[(&[u8], &[u8])]>) -> (Domain, Env<Limits>) {
+    const HOME: u32 = 1;
+    const REVISION: u64 = 3;
+    let (mut domain, env) = file_root();
+    domain.forge.restore_begin(env.wall);
+    let home = repository(true, HOME, b"home");
+    let provider = home.provider;
+    let mut out = Queue::uncapped();
+    let forge_env = env.with(env.limits.forge);
+    forge::step(
+        &mut domain.forge,
+        &forge_env,
+        forge::Event::Restore { record: forge::Stored::Repository(home) },
+        &mut out,
+    );
+    if let Some(files) = files {
+        let mut stored = List::uncapped();
+        for (path, bytes) in files {
+            stored.push(forge::DotTemperFile { path: (*path).into(), bytes: (*bytes).into() }).expect("fixture file");
+        }
+        let row = forge::DotTemperRevision {
+            project: PROJECT,
+            home: provider,
+            number: REVISION,
+            commit: Some([0xab; 32]),
+            method: true,
+            delivery_hook: false,
+            files: stored.into_boxed(),
+            observed: REVISION,
+            refused: None,
+        };
+        forge::step(
+            &mut domain.forge,
+            &forge_env,
+            forge::Event::Restore { record: forge::Stored::DotTemperRevision(row) },
+            &mut out,
+        );
+    }
+    (domain, env)
+}
+
+fn read_way_view(domain: &mut Domain, env: &Env<Limits>, address: &[u8]) -> ways::View {
+    const REPLY: Token = Token::new(71);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    view::read_as(
+        domain,
+        env,
+        &mut decision,
+        skein_lib::ReplyTo::new(REPLY),
+        PROJECT,
+        address.into(),
+        0,
+        copy_ways::Reader { party: READER, kind: Kind::Person },
+    );
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
+    let mut released = Queue::uncapped();
+    crate::resume(&mut domain.journal, &mut released);
+    let Some(crate::JournalOutput::Deliver(crate::Delivery::ForgeRead {
+        answer: crate::ForgeReadAnswer::View(view),
+        ..
+    })) = released.pop()
+    else {
+        panic!("way view answer")
+    };
+    *view
+}
+
+#[test]
+fn a_current_way_draws_the_readers_offered_path() {
+    const STOCK_LINE: &[u8] = b"Describe a change. One agent writes it, another reviews it, and temper lands it.";
+    for (files, address, name, line) in [
+        (PROJECT_WAYS, b"way ship".as_slice(), b"ship".as_slice(), WAY_LINE),
+        (PROJECT_WAYS, b"way quiet", b"quiet", b""),
+        (&[][..], b"way change", b"change", STOCK_LINE),
+    ] {
+        let (mut domain, env) = way_view_fixture(Some(files));
+        let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("reader's ways document");
+        let mut offered_path = None;
+        for row in &panel.offered {
+            if row.name.as_ref() == name {
+                offered_path = row.path.as_ref();
+                break;
+            }
+        }
+        let ways::View::Way(view) = read_way_view(&mut domain, &env, address) else {
+            panic!("expected a drawn way: {address:?}")
+        };
+        assert_eq!((view.name.as_ref(), view.line.as_ref(), view.current), (name, line, true));
+        assert_eq!(Some(&view.path), offered_path);
+    }
+}
+
+#[test]
+fn a_way_not_drawn_says_why_in_one_line() {
+    for (files, address, words) in [
+        (Some(PROJECT_WAYS), b"way change".as_slice(), b"project-1 offers no way change".as_slice()),
+        (None, b"way change", b".temper/: the home's tree isn't read yet"),
+        (Some(PROJECT_WAYS), b"way decide", b"way decide lands nothing; it has no path"),
+        (Some(PROJECT_WAYS), b"way ship t0", "no view way ship t0; views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes()),
+    ] {
+        let (mut domain, env) = way_view_fixture(files);
+        // This step fixture has no declared settings kind to receive a revision notice.
+        let mut settings = crate::tests::settings_facts(&domain);
+        for project in &mut settings.projects {
+            project.name = Some("project-1".into());
+        }
+        domain.work_settings.revision(&settings);
+        assert_eq!(read_way_view(&mut domain, &env, address), ways::View::NotDrawn(words.into()));
+    }
+}
+
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table checks the project inputs and the roles those inputs run")]
 fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {

@@ -647,6 +647,8 @@ fn the_roots_facts_are_drained_and_counted_after_each_step() {
         run: Token::new(run.task),
         attempt: Token::new(run.attempt),
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,
@@ -1071,7 +1073,15 @@ fn diagnostic_answer(
             up: host::LinkUp::Answer {
                 run: Token::new(run.task),
                 attempt: Token::new(run.attempt),
-                answer: host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent, ending },
+                answer: host::RunAnswer {
+                    bound: None,
+                    cut: Box::new([]),
+                    read: None,
+                    refused: Box::new([]),
+                    turns: 0,
+                    spent,
+                    ending,
+                },
             },
             parts: root::Parts::none(),
         },

@@ -29,6 +29,7 @@ still open is listed in `README.md`, section 8.
 - **The host tools are temper's** (`tools.md`): jig's core's tools under temper's
   own names, and the forge's reads, effect and topics.
   - `tools-forge.md`: the agent's forge reads.
+  - `tools-ways.md`: the agent's ways read, how work runs and a copy judged.
   - `tools-change.md`: a change in the run's words.
   - `tools-goal.md`: a goal in the run's words.
   - `tools-start.md`: a start in the run's words, a standing role's and running work's, and what their briefs list.

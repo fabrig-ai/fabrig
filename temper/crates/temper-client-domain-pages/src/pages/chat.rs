@@ -5,8 +5,11 @@ pub(super) use copy::attend;
 pub use copy::{ACCEPTS, Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
+mod ended;
 mod request;
 mod talking;
+#[cfg(test)]
+mod tests;
 mod views;
 use super::{Act, Request, activity::Asking, delegation};
 use crate::pages::Root;
@@ -86,6 +89,7 @@ pub struct Chat {
     goal_read: Handle,
     request: request::Reader,
     copy: Option<copy::Watching>,
+    ended: Option<ended::Ended>,
     goal_watched: Option<u64>,
     goal_task: GoalRead,
     draft_asking: Asking,
@@ -108,6 +112,7 @@ pub struct Chat {
     to_end: u64,
     initial_pages: u32,
     opening: Opening,
+    opening_history: bool,
     pub words: Box<[u8]>,
     pub beyond: u64,
     pub composer_focus: u64,
@@ -116,9 +121,8 @@ pub struct Chat {
     pub pending: List<(Key, Sending)>,
     pub outcome: Option<jig_client::Outcome>,
     pub outcome_kind: Option<Sending>,
-    /// Newest reply number marked seen from the retained window.
+    /// Highest reply number this page has asked to mark seen, even if refused.
     pub seen: u64,
-    seen_before: u64,
     pub cards: List<super::inbox::Card>,
     card_reads: List<CardRead>,
     views: views::Views,
@@ -150,23 +154,50 @@ impl Chat {
         self.to_end
     }
 
+    /// Whether a whole opening still has history reads to settle.
+    #[must_use]
+    pub fn opening_history(&self) -> bool {
+        self.opening_history
+    }
+
     /// The supplied call under way (temper/docs/design/client/pages/README.md).
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
         self.current_call.as_deref()
     }
 
+    /// The run state's commands, unchanged by provisional text deliveries.
+    #[must_use]
+    pub fn background_commands(&self) -> &[c::Background] {
+        match &self.current_run {
+            Some(run) => run.background.as_slice(),
+            None => &[],
+        }
+    }
+
     pub fn new(task: u64, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
+        Self::conversation(task, first, limits, false, out)
+    }
+
+    pub(super) fn conversation(
+        task: u64,
+        first: u64,
+        limits: &Limits,
+        thinking: bool,
+        out: &mut Queue<Request>,
+    ) -> Self {
         let document = handle(first);
         let activity = handle(first.checked_add(1).expect("chat handles fit"));
         let mut thread = Thread::new(task, &thread_limits(limits));
-        thread.reading = Some(jig_client::thread::Reading::Latest { known: 0 });
+        if thinking {
+            thread = thread.with_thinking();
+        }
         out.push(Request::Client(jig_client::Event::Watch {
             handle: document,
             subject: Watchable::Jig(c::Subject::Task { task }),
         }));
         let mut asking = Asking::new();
-        asking.ask(activity, c::Read::Activity { task, before: None, thinking: false }, out);
+        ask_activity(&mut asking, activity, thread.latest(), out);
         Self {
             mode: Mode::Chat,
             talking: None,
@@ -188,6 +219,7 @@ impl Chat {
             goal_read: handle(first.checked_add(3).expect("chat handles fit")),
             request: request::Reader::new(limits.client.domain.long_text),
             copy: None,
+            ended: None,
             goal_watched: None,
             goal_task: GoalRead::Unasked,
             draft_asking: Asking::new(),
@@ -206,6 +238,7 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
+            opening_history: limits.opening == Opening::Whole,
             thread,
             to_end: 0,
             words: Box::default(),
@@ -216,7 +249,6 @@ impl Chat {
             outcome: None,
             outcome_kind: None,
             seen: 0,
-            seen_before: 0,
             cards: List::with_capacity(limits.client.domain.reads),
             card_reads: List::with_capacity(limits.client.domain.reads),
             views: views::Views::new(limits.forge),
@@ -264,6 +296,9 @@ impl Chat {
         }
         self.request.leave(out);
         self.leave_copy(out);
+        if let Some(ended) = &self.ended {
+            ended.leave(out);
+        }
         self.views.leave(out);
         for (handle, _) in &self.decisions {
             unwatch(*handle, out);
@@ -404,6 +439,12 @@ impl Chat {
     }
     #[expect(clippy::too_many_lines, reason = "one dispatch routes the chat's independent read handles")]
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+        let told = if let Some(ended) = &mut self.ended {
+            let Some(told) = ended.told(client, told, out) else { return true };
+            told
+        } else {
+            told
+        };
         if let Some(talk) = &mut self.talking
             && talk.told(&told, out)
         {
@@ -690,17 +731,14 @@ impl Chat {
             && client.link().state == jig_client::Link::Starting
             && super::awaits_first_read(&self.thread)
         {
-            ask_activity(
-                &mut self.asking,
-                self.activity,
-                Some(c::Read::Activity { task: self.task, before: None, thinking: false }),
-                out,
-            );
+            let read = self.asking.asked().cloned();
+            ask_activity(&mut self.asking, self.activity, read, out);
         } else if why.transient() {
             self.asking.ended(now);
         } else {
             self.asking.answered();
             self.initial_pages = 0;
+            self.opening_history = false;
             self.thread.failed();
         }
     }
@@ -712,12 +750,13 @@ impl Chat {
             if let Some(jig_client::thread::Reading::Older) = self.thread.reading {
                 let mut weight = 0_u64;
                 for row in self.thread.lines.rows.iter().chain(page.rows.iter()) {
-                    weight = weight.saturating_add(row.weight());
+                    weight = weight.saturating_add(self.thread.activity_weight(row));
                 }
                 if weight > self.thread.limits.bytes
                     || self.thread.lines.rows.len().saturating_add(page.rows.len()) > self.thread.limits.lines
                 {
                     self.initial_pages = 0;
+                    self.opening_history = false;
                     self.thread.reading = None;
                     return self.thread.moved(self.thread.committed);
                 }
@@ -734,7 +773,7 @@ impl Chat {
         }
         let mut weight = 0_u64;
         for row in &self.thread.lines.rows {
-            weight = weight.saturating_add(row.weight());
+            weight = weight.saturating_add(self.thread.activity_weight(row));
         }
         let more = match &self.thread.lines.edges.after {
             Edge::More(_) => true,
@@ -754,6 +793,7 @@ impl Chat {
         {
             return self.thread.older();
         }
+        self.opening_history = false;
         // An empty chat keeps its remaining initial budget for its first committed history.
         if !empty || self.thread.loaded > 0 {
             self.initial_pages = 0;
@@ -789,6 +829,7 @@ impl Chat {
                     task: run.task,
                     attempt: run.attempt,
                     committed_turn: run.committed_turn,
+                    background: run.background.clone(),
                     writing: None,
                     call: None,
                 }));
@@ -799,6 +840,7 @@ impl Chat {
                     task: self.task,
                     attempt: Some(text.attempt),
                     committed_turn: 0,
+                    background: List::with_capacity(0),
                     writing: None,
                     call: None,
                 };
@@ -820,9 +862,6 @@ impl Chat {
                 }
             }
             self.pending = kept;
-            if !super::seen_answered(&outcome) {
-                self.seen = self.seen_before;
-            }
             return;
         }
         if let jig_client::Outcome::Answered(jig_client::Answered::Jig(answer)) = &outcome {
@@ -961,7 +1000,10 @@ impl Chat {
                 for block in message.blocks.iter().rev() {
                     called.clear();
                     match block {
-                        c::Block::Call(call) => delegation::delegated(call, &mut called),
+                        c::Block::Call(call) => {
+                            delegation::delegated(call, &mut called);
+                            delegation::started(call, &mut called);
+                        }
                         c::Block::Result { summary, .. } => delegation::results(summary.bytes(), &mut called),
                         c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } => continue,
                     }
@@ -1494,6 +1536,7 @@ impl Chat {
             | Act::CopyOffered
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
+            | Act::OpenDashboard { .. }
             | Act::Project { .. }
             | Act::SignOut
             | Act::AskLine { .. }
@@ -1549,19 +1592,27 @@ impl Chat {
         }
         self.doing_changed(env.now);
     }
-    pub fn see(&mut self, serial: &mut u64, out: &mut Queue<Request>) {
-        let mut newest = 0;
+    pub fn see(&mut self, client: &Client, serial: &mut u64, out: &mut Queue<Request>) {
+        if self.sending(Sending::Seen) {
+            return;
+        }
+        let Some(party) = client.link().party else { return };
+        if let Some(task) = self.task(client)
+            && (!task.flags.conversation || task.requester != c::Requester::Person(party))
+        {
+            return;
+        }
+        let mut newest = self.seen;
         for row in &self.thread.lines.rows {
             if let c::Activity::Turn { reply, .. } = row.source.line {
                 newest = newest.max(reply);
             }
         }
-        if newest <= self.seen || self.sending(Sending::Seen) {
+        if newest == self.seen {
             return;
         }
         *serial = serial.checked_add(1).expect("chat keys fit");
         let key = Key { asker: Owner::Pages.asker(), number: *serial };
-        self.seen_before = self.seen;
         self.seen = newest;
         self.pending.push((key, Sending::Seen)).expect("one seen fits");
         out.push(Request::Client(jig_client::Event::Send {

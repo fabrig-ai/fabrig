@@ -1165,6 +1165,11 @@ fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), 
                     b""
                 }
                 notes::Refusal::RevisionExhausted => b"revision exhausted",
+                notes::Refusal::Headline => {
+                    text.add(b"write the note again; for your own Now only, give headline as one line of at most ")?;
+                    text.number(u64::from(tasks::NOW_HEADLINE))?;
+                    b" characters, with at least one non-space character; omit headline for other notes"
+                }
             };
             text.add(ending)
         }
@@ -2710,6 +2715,10 @@ mod tests {
     #[test]
     fn note_refusals_say_what_to_do_next() {
         for (why, expected) in [
+            (
+                notes::Refusal::Headline,
+                "Note refused: write the note again; for your own Now only, give headline as one line of at most 80 characters, with at least one non-space character; omit headline for other notes",
+            ),
             (notes::Refusal::Moved { revision: 7 }, "Note refused: revision moved, now 7"),
             (notes::Refusal::PastEnd { lines: 64 }, "Note refused: range past the end, 64 lines"),
             (

@@ -755,3 +755,43 @@ fn written_entries_require_spoken_text_with_a_unique_declaration_and_layout() {
         assert_eq!(Plans::with_written(&[APP], &List::uncapped(), &entries).is_ok(), valid);
     }
 }
+
+#[test]
+fn a_worker_answer_in_the_previous_layout_defaults_its_stop() {
+    use skein_codec::layout::{Plan, Workspace};
+
+    const STOP_FIELDS: &str = "    bound: option RunBound = none\n    cut: list 16 text 256 = []\n";
+    const DEFAULT_BYTES: usize = 1 + 4; // Absent option discriminant and zero list count.
+    let answer = v22::Answer {
+        task: 1,
+        attempt: 2,
+        turns: 0,
+        spent: 0,
+        read: None,
+        refused: List::with_capacity(0),
+        ending: v22::Ending::Parked(v22::Parked { work: v22::Work { left: None, saved: None } }),
+        bound: None,
+        cut: List::with_capacity(0),
+    };
+    let before = parse(&replace(crate::SCHEMA, STOP_FIELDS, ""));
+    let after = parse(crate::SCHEMA);
+    let plan = Plan::between(
+        Mode::Read,
+        &before,
+        before.root(b"Answer", None).unwrap(),
+        &[],
+        &after,
+        after.root(b"Answer", None).unwrap(),
+        &[],
+    )
+    .unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let encoded = answer.encode(&crate::CEILINGS).unwrap();
+    let old = encoded.get(..encoded.len() - DEFAULT_BYTES).unwrap();
+    let mut converted = Buffer::with_capacity(u32::try_from(encoded.len()).unwrap());
+    plan.convert(old, &mut converted, &mut work).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    assert_eq!(v22::Answer::decode(&crate::CEILINGS, &mut reader).unwrap(), answer);
+    assert!(reader.is_empty());
+}

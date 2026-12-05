@@ -301,6 +301,7 @@ fn a_retry_discards_the_unfinished_message() {
             }
             ToDomain::Text { .. } => {}
             event @ (ToDomain::BuiltinResult { .. }
+            | ToDomain::ProgramBackgroundEnded { .. }
             | ToDomain::ReadVersion { .. }
             | ToDomain::Usage { .. }
             | ToDomain::Failed { .. }

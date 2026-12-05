@@ -573,8 +573,10 @@ impl AskingChat {
             } else {
                 text.extend_from_slice(page.as_bytes().get(..end).unwrap());
                 let text = ::core::str::from_utf8(&text).unwrap();
-                let (_, object) = text.split_once('\n').unwrap();
-                return serde_json::from_str(object.trim()).unwrap();
+                let (_, value) = text.split_once('\n').expect("setting heading");
+                let (object, details) = value.trim().split_once('\n').expect("JSON and the charter's bound summary");
+                assert_eq!(details, "turns: none\ntime: none");
+                return serde_json::from_str(object).expect("whole charter JSON");
             }
         }
         panic!("the scripted charter read reaches its end");
@@ -786,8 +788,9 @@ fn scripted_description(
     peer.component
         .send_answer(
             fixtures::NOW,
-            smith_domain_run::Answer::Parked { spent: smith_domain_run::Spend::ZERO, turns: 1 },
+            smith_domain_run::Answer::Parked { budget: None, spent: smith_domain_run::Spend::ZERO, turns: 1 },
             read,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,
@@ -849,6 +852,7 @@ fn transcript_refusal(peer: &mut AgentPeer, worker: &mut crate::Worker) {
                 turns: 0,
             },
             None,
+            Box::default(),
             peer.owner,
             &mut peer.events,
             &mut peer.out,

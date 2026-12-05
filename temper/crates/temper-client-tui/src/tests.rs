@@ -17,6 +17,7 @@ mod note;
 mod origin;
 mod paste;
 mod place;
+mod playground;
 mod printed;
 mod refused;
 mod screens;
@@ -27,3 +28,4 @@ mod welcome;
 mod work;
 
 mod talk;
+mod waiting;

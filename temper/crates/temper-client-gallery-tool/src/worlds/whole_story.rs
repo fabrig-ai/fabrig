@@ -412,6 +412,7 @@ fn forges(name: &str) -> Box<[u8]> {
         }
     }
     wire::forges(&w::Forges {
+        playground_revision: 0,
         forges: List::from_boxed(Box::new([forge])),
         full: List::with_capacity(0),
         linked: false,

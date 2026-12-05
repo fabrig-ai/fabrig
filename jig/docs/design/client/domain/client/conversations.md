@@ -69,13 +69,15 @@ for any presentation of a chat or of any agent task's activity.
   projection. A summary can repeat a private result from an earlier
   turn, so the rule does not depend on which private blocks this turn
   contains. Withholding never changes the stored turn.
-- **An opt-in display summary.** Only the Tasks transcript and the
-  `temper ctl task activity --json` read opt in, including their continued
+- **An opt-in display summary.** Only the Tasks transcript, the
+  `temper ctl task activity --json` read and a terminal's conversation,
+  temper's TUI's chat and talk, which shows it as its person chooses,
+  opt in, including their continued
   activity pages. The link keeps the selection on the local read; the
   client wire is unchanged. The projection gathers a turn's readable
   Responses summary entries in replay order and gives them one thinking
   block before the turn's assistant content. No archived turn view,
-  Chat, brief, `see`, or agent answer opts in. Do not count this block in
+  the browser's Chat, brief, `see`, or agent answer opts in. Do not count this block in
   the source-to-projected passes: finish the ordinary projection first
   and admit the extra block from spare display room. Taking it away does
   not alter the other blocks, their call pairing, or the turn's cut flag.

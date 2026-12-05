@@ -132,6 +132,8 @@ pub fn answer(record: &jig_client::Family, limits: &w::Limits, link: &link::Limi
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)
@@ -231,6 +233,8 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
         | w::Outcome::OpenRefused(_)
         | w::Outcome::WaysRefused(_)
         | w::Outcome::WaysPushed(_)
+        | w::Outcome::TourStarted
+        | w::Outcome::TourRefused
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)
@@ -253,7 +257,7 @@ pub fn set_up_answer(record: &jig_client::Family, limits: &w::Limits) -> Option<
 }
 #[must_use]
 pub fn forges(bytes: &[u8], limits: &w::Limits) -> Option<Box<[forge::forges::Row]>> {
-    let (rows, _, _) = forges_document(bytes, limits)?;
+    let (rows, _, _, _) = forges_document(bytes, limits)?;
     Some(rows)
 }
 /// The forge rows and whether the printed link signed in (client/forge/records.md).
@@ -316,7 +320,7 @@ pub fn forges_document(bytes: &[u8], limits: &w::Limits) -> Option<forge::forges
         })
         .ok()?;
     }
-    Some((rows.into_boxed(), record.linked, record.full.into_boxed()))
+    Some((rows.into_boxed(), record.linked, record.full.into_boxed(), record.playground_revision))
 }
 
 fn installations_from(values: List<w::Installation>) -> Option<Box<[forge::forges::Installation]>> {

@@ -28,6 +28,7 @@ pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limit
             | Tool::Goal { .. }
             | Tool::ReadTask { .. }
             | Tool::ReadModels { .. }
+            | Tool::ReadWays { .. }
             | Tool::See { .. }
             | Tool::Document { .. }
             | Tool::Remember { .. }
@@ -75,6 +76,7 @@ fn note_shape(tool: &Tool, limits: &notes::Limits) -> Option<notes::Refusal> {
         | Tool::Goal { .. }
         | Tool::ReadTask { .. }
         | Tool::ReadModels { .. }
+        | Tool::ReadWays { .. }
         | Tool::See { .. }
         | Tool::Document { .. }
         | Tool::Remember { .. }
@@ -141,6 +143,7 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
         | Tool::Goal { .. }
         | Tool::ReadTask { .. }
         | Tool::ReadModels { .. }
+        | Tool::ReadWays { .. }
         | Tool::See { .. }
         | Tool::Document { .. }
         | Tool::Remember { .. }
@@ -325,9 +328,11 @@ pub fn tool_kind(tool: &Tool) -> Option<jig_domain_core::ToolKind> {
             jig_domain_core::ToolKind::Note { scope: entry.scope.clone() }
         }
         Tool::Recall { by, .. } => jig_domain_core::ToolKind::Recall { by: by.clone() },
-        Tool::ReadTask { .. } | Tool::ReadBranchFile { .. } | Tool::ReadNamed { .. } | Tool::ReadForge { .. } => {
-            jig_domain_core::ToolKind::Read
-        }
+        Tool::ReadTask { .. }
+        | Tool::ReadWays { .. }
+        | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamed { .. }
+        | Tool::ReadForge { .. } => jig_domain_core::ToolKind::Read,
         Tool::ReadModels { .. }
         | Tool::Unavailable
         | Tool::Rejected(_)
@@ -360,7 +365,11 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
             | crate::FindingCall::Triage { .. }
             | crate::FindingCall::Defer { .. } => (false, false),
         },
-        Tool::ReadTask { .. } | Tool::ReadModels { .. } | Tool::See { .. } | Tool::Settings { .. } => (false, true),
+        Tool::ReadTask { .. }
+        | Tool::ReadModels { .. }
+        | Tool::ReadWays { .. }
+        | Tool::See { .. }
+        | Tool::Settings { .. } => (false, true),
         Tool::Goal { agree, .. } => (*agree, false),
         Tool::Delegate { batch } => {
             for member in batch {

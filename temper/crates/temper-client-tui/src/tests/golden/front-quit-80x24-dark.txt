@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  temper box · a whole deployment on this machine
 
- Chats 1   Needs you   Team   Brief                                Tab switches
+ Chats 1   Needs you   Team   Brief   Config                       Tab switches
  ───────
  Open
    csv-export                                            ✦ Working  today 00:00
@@ -27,7 +27,7 @@ Stop the box? csv-export's running task stops with it.
 ..abbb...cccccc.................................................................
 .aadddd..cccccccccceeeffffffffffffffffffffffffffffffffff........................
 ................................................................................
-.ggggggg...fffffffff...ffff...fffff................................ffffffffffff.
+.ggggggg...fffffffff...ffff...fffff...ffffff.......................ffffffffffff.
 .ggggggg........................................................................
 .cccc...........................................................................
 .........................................................hhhhhhhhhhhfffffffffff.

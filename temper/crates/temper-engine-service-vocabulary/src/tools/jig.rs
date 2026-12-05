@@ -58,8 +58,10 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         }
         Tool::Subscribe { kind } => Op::Subscribe { kind },
         Tool::Unsubscribe { subscription } => Op::Unsubscribe { subscription },
-        Tool::Note { entry, recalled, records } => Op::Note { entry, recalled, records },
-        Tool::NoteLines { entry, recalled, range, records } => Op::NoteLines { entry, recalled, range, records },
+        Tool::Note { entry, headline, recalled, records } => Op::Note { entry, headline, recalled, records },
+        Tool::NoteLines { entry, headline, recalled, range, records } => {
+            Op::NoteLines { entry, headline, recalled, range, records }
+        }
         tool @ (Tool::Amend { .. }
         | Tool::Start { .. }
         | Tool::Change { .. }
@@ -76,6 +78,7 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         | Tool::ReadBranchFile { .. }
         | Tool::ReadForge { .. }
         | Tool::ReadNamed { .. }
+        | Tool::ReadWays { .. }
         | Tool::Red(_)
         | Tool::Rejected(_)
         | Tool::RejectedControl(_)

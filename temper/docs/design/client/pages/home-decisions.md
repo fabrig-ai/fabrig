@@ -24,10 +24,12 @@ This document holds decided for you, split from [`home.md`](home.md).
     page draws nothing of this; nothing of it is drawn while To begin shows.
   - *The region,* named by Work's section heading "Decided for you · N",
     every showing row counted, "N+" where a document is cut or not all
-    projects are watched. On Needs you its right-side "Limits" link goes
-    to the filtered project's Settings (at Limits), or the deployment's
-    Limits for All projects. The list shows at most seven, the newest
-    kept, oldest first. Home on All projects uses the same browser rows.
+    projects are watched. On a project's Needs you the right-side act
+    "What reaches you" opens that project's How work runs at the section
+    of that name (`settings-workflow.md`, 1). It is a link in the browser
+    and an act in the terminal. All projects shows no such act. The list
+    shows at most seven, the newest kept, oldest first. Home on All
+    projects uses the same browser rows.
   - *A row* is a link to the decision's page, keeping the list's filter
     (`../web/addresses.md`, 1). Like Work's Landed row (`work.md`, 1), it
     starts with 72 px for time (muted 12 px mono; "00:12" today, "Fri
@@ -73,9 +75,8 @@ This document holds decided for you, split from [`home.md`](home.md).
     set" where it carries none. A reach that
     does not decode draws no sentence.
   - *On a project's Home* (`home.md`, 1, *Home on any project*): none.
-    Its rows stay on Needs you and on Home on All projects, and a row
-    that started a goal is one of Latest's starts (`home.md`, 1,
-    *Latest*). Brief's top line and headline are `home.md`'s alone: Home
+    Its rows stay on Needs you and on Home on All projects. Brief's top
+    line and headline are `home.md`'s alone: Home
     has no form for a spell away, since the dial has none
     (`../../draft/autonomy-dial.md`, 6).
   - *On Needs you,* after Answered and Only you, before Tell temper

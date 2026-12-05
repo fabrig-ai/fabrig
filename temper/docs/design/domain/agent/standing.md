@@ -118,6 +118,19 @@ the triager first, are charters 14 to 16
   project's people read: Team's card and `role show` read it with jig's
   notes read of the role's scope (jig's
   `client/domain/contract/reads.md`, section 1).
+- **People read it as its status** (the user's word of 2026-12-05: "I
+  think the concept of 'Now' was a bit accidental in the code base and
+  in its wording, it's fine if we keep it there behind the scenes, but
+  probably we shouldn't surface it with that term"). "Now" stays the
+  name in code, in the design and in the words to agents (charters,
+  briefs, tool descriptions); every word a person reads of it, in the
+  terminal, the browser, `temper ctl`'s output and help, the help
+  pages and Ask temper's reads, says "status": "Updated its status: "
+  for a `NowWritten`, "Status, 14:35: " before its headline, "updates
+  its status" where it writes one, and "no status yet" where none is
+  written. Its headline (jig's `domain/tasks/standing.md`, 6, *Its
+  headline*) is the status's line: in a talk's head, a Team row and a
+  session's row.
 
 ## 5. What it may do
 
@@ -230,10 +243,16 @@ From `../../draft/standing-roles.md`, section 7.
   which run: the note's `changed` and author, and the task's session
   record on its document (jig's `domain/tasks/standing.md`, 7), say
   whether the session open now wrote it.
-- **Each session's line of what it did:** charter 13's runs open their
-  Now with one line saying what the session has done so far and where it
-  stands, so the session's last `NowWritten` line in its activity says
-  what it did (jig's `domain/tasks/standing.md`, section 6). With the
+- **Each session's line of what it did:** charter 13's runs write their
+  Now with its headline, one line of at most 80 characters saying what
+  the session has done so far and where it stands, which the note tool
+  requires and makes the Now's first line, so the session's last
+  `NowWritten` line in its activity says what it did (jig's
+  `domain/tasks/standing.md`, section 6, *Its headline*). The stock's
+  charters that keep a Now (13, the triager's, the porter's and the
+  prover's) say so, and the note tool's description names `headline`.
+  fabrig's own `.temper/charters/` holds no standing role's charter: its
+  roles take the stock's. With the
   session's times and its runs' spend, which the activity holds, Team
   draws its sessions this week a line each (`../../draft/surfaces.md`,
   6).

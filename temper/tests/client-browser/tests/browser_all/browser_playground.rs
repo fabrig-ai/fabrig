@@ -1,10 +1,13 @@
-//! The built playground, its frame's figures and a downloaded log replayed natively
+//! Whiteboard's pair tour in Chromium, its figures and its downloaded log replayed natively
 //! (temper/docs/design/client/web/testing.md, 6, item 12; temper/docs/design/playground.md, 9).
-use skein_fake_person::{Face, Find, Found, Next, Step as PersonStep, Why};
+use skein_browser::boundary::Key;
+use skein_fake_person::{Face, Find, Found, Next, Step as PersonStep, Target};
 use skein_fake_person_browser::{BrowserFace, Outcome, Play, Script, Step};
 use skein_lib::Time;
 use skein_ui::Role;
+use skein_ui_web::log;
 use std::{
+    collections::VecDeque,
     fs,
     path::{Path, PathBuf},
     process::{Child, Command},
@@ -12,85 +15,329 @@ use std::{
 use temper_client_browser_world::{WITHIN, playground_setup};
 use temper_playground::{programs, story};
 
+const HOME: &[u8] = b"/whiteboard";
+const BRIEF: &[u8] = b"7 landed today, Offline mode is three fifths done, and one question waits for you.";
+const ARRIVAL: &[u8] = b"This is the playground";
+const TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
+const PAIR: &[u8] = b"Pair on a change";
+const PAIR_LANDED: &[u8] = "Playground · Pair on a change, 4 of 4".as_bytes();
+const PAIR_REQUEST: &[u8] = b"Snap shapes to a grid while dragging";
+const PAIR_OFFER: &[u8] = b"Snap dragged shapes to the grid";
+const START_PAIR: &[u8] = b"Start Pair on a change";
+const START_MILESTONE: &[u8] = b"Start Run a milestone";
+const DOWNLOAD: &[u8] = b"Download the session log";
+const PHONE: u32 = 420;
+
+// A script hands back to the same person for reads that need more than a name or role.
 struct Walk {
-    script: Script,
-    figures: Vec<String>,
-    download: Option<PathBuf>,
+    parts: VecDeque<Part>,
+    done: u32,
     until: Option<Time>,
+    tag_right: i64,
+    memory: String,
+    slice: String,
+    pair_log: Option<log::Read>,
+}
+
+enum Part {
+    Script(Box<Script>),
+    Read(Readout),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Readout {
+    TagBox,
+    NightBox,
+    Draft,
+    Memory,
+    Slice,
+    PairLog,
+    FreshLog,
+}
+
+impl Readout {
+    fn find(self) -> Option<Find> {
+        Some(match self {
+            Self::TagBox => button(TAG),
+            Self::NightBox => button(b"Night mode"),
+            Self::Draft => Find::exactly_named(Role::TextArea, b"What do you want done?"),
+            Self::Memory => Find::text(b"Memory high water"),
+            Self::Slice => Find::text(b"Longest slice"),
+            Self::PairLog | Self::FreshLog => return None,
+        })
+    }
+
+    fn download_index(self) -> usize {
+        match self {
+            Self::PairLog => 0,
+            Self::FreshLog => 1,
+            _ => unreachable!("only log reads wait on downloads"),
+        }
+    }
 }
 
 impl Walk {
-    fn output_words(&self) -> &'static [u8] {
-        match self.figures.len() {
-            0 => b"Memory high water",
-            1 => b"Longest slice",
-            _ => b"Download the session log",
-        }
-    }
-
-    fn wait_for_output(&mut self, face: &mut BrowserFace<'_>, now: Time, until: Time) -> Next<Box<[u8]>> {
-        let words = self.output_words();
-        if self.figures.len() < 2 {
-            if let Found::Node(node) = face.find(&Find::text(words)) {
-                self.figures.push(
-                    String::from_utf8(face.seen(node).expect("frame text").name.to_vec()).expect("UTF-8 figures"),
-                );
-            }
-        } else if let Some(download) = face.downloads().first() {
+    fn read(&mut self, face: &mut BrowserFace<'_>, read: Readout) -> bool {
+        let Some(find) = read.find() else {
+            let Some(download) = face.downloads().get(read.download_index()) else { return false };
             assert_eq!(download.name.as_ref(), b"temper-playground.log");
-            self.download = Some(download.path.clone());
-            return Next::Done;
+            let bytes = fs::read(&download.path).expect("completed session log download");
+            let log = log::read(&bytes).expect("session log");
+            if matches!(read, Readout::PairLog) {
+                assert!(matches!(log.end, log::End::At { .. }), "the complete pair fits the log");
+                self.pair_log = Some(log);
+            } else {
+                let pair = self.pair_log.as_ref().expect("pair log kept before Start over");
+                assert_ne!((log.start, log.seed), (pair.start, pair.seed), "Start over starts a different worker life");
+            }
+            return true;
+        };
+        let found =
+            if matches!(read, Readout::TagBox | Readout::NightBox) { face.find_boxed(&find) } else { face.find(&find) };
+        let Found::Node(node) = found else { return false };
+        let seen = face.seen(node).expect("observed browser node");
+        match read {
+            Readout::TagBox | Readout::NightBox => {
+                let rect = seen.rect.expect("phone control box");
+                let right = rect.x + i64::try_from(rect.width).expect("box width");
+                assert!(
+                    rect.width > 0 && rect.height > 0 && rect.x >= 0 && right <= i64::from(PHONE),
+                    "{read:?} at {rect:?}"
+                );
+                if matches!(read, Readout::TagBox) {
+                    self.tag_right = right;
+                } else {
+                    assert!(self.tag_right <= rect.x, "playground tag and Night mode overlap at {PHONE}px");
+                }
+            }
+            Readout::Draft => {
+                assert_eq!(seen.value.as_ref(), PAIR_REQUEST, "the rendered composer holds the unsent draft");
+            }
+            Readout::Memory => self.memory = String::from_utf8_lossy(&seen.name).into_owned(),
+            Readout::Slice => self.slice = String::from_utf8_lossy(&seen.name).into_owned(),
+            Readout::PairLog | Readout::FreshLog => unreachable!("log reads have no node"),
         }
-        if now >= until {
-            face.expire(WITHIN, format!("{:?}", Why::Missing { find: Find::text(words) }));
-            return Next::Wait { until: None };
-        }
-        Next::Wait { until: Some(until) }
+        true
     }
 }
 
 impl Play for Walk {
     fn next(&mut self, face: &mut BrowserFace<'_>, now: Time) -> Next<Box<[u8]>> {
-        if self.until.is_none() {
-            let next = self.script.next(face, now);
-            if next != Next::Done {
-                return next;
+        match self.parts.front_mut() {
+            None => return Next::Done,
+            Some(Part::Script(script)) => match script.next(face, now) {
+                Next::Done => self.done += script.at(),
+                Next::Failed { step, why } => return Next::Failed { step: self.done + step, why },
+                next => return next,
+            },
+            Some(Part::Read(read)) => {
+                let read = *read;
+                let until = *self.until.get_or_insert(now.saturating_add(WITHIN));
+                if !self.read(face, read) {
+                    return Next::Wait { until: Some(until) };
+                }
+                self.until = None;
+                self.done += 1;
             }
         }
-        let until = *self.until.get_or_insert(now.saturating_add(WITHIN));
-        self.wait_for_output(face, now, until)
+        self.parts.pop_front();
+        if self.parts.is_empty() { Next::Done } else { Next::Wait { until: None } }
     }
 
     fn next_wake(&self, face: &BrowserFace<'_>, now: Time, runnable: bool) -> Option<Time> {
-        let Some(until) = self.until else { return self.script.next_wake(face, now, runnable) };
-        let work = if runnable && self.figures.len() < 2 {
-            face.look_again_at(&Find::text(self.output_words())).unwrap_or(now)
-        } else if runnable && !face.downloads().is_empty() {
-            now
-        } else {
-            // An outstanding find or download wakes us with its browser event.
-            until
-        };
-        Some(work.min(until))
+        match self.parts.front()? {
+            Part::Script(script) => script.next_wake(face, now, runnable),
+            Part::Read(read) => {
+                let until = self.until.unwrap_or(now);
+                let work = if !runnable {
+                    until
+                } else if let Some(find) = read.find() {
+                    face.look_again_at(&find).unwrap_or(now)
+                } else if face.downloads().get(read.download_index()).is_some() {
+                    now
+                } else {
+                    // A completed download wakes the person, or the deadline reports it missing.
+                    until
+                };
+                Some(work.min(until))
+            }
+        }
     }
 
     fn check_deadline(&mut self, face: &mut BrowserFace<'_>, now: Time) {
-        if let Some(until) = self.until {
-            if now >= until {
-                self.wait_for_output(face, now, until);
+        match self.parts.front_mut() {
+            Some(Part::Script(script)) => script.check_deadline(face, now),
+            Some(Part::Read(read)) if self.until.is_some_and(|until| now >= until) => {
+                face.expire(WITHIN, format!("playground observation did not arrive: {read:?}"));
             }
-        } else {
-            self.script.check_deadline(face, now);
+            _ => {}
         }
     }
 
     fn at(&self) -> u32 {
-        self.script.at()
+        self.done
+            + match self.parts.front() {
+                Some(Part::Script(script)) => script.at(),
+                _ => 0,
+            }
     }
+}
 
-    fn expected(&self) -> Vec<Box<[u8]>> {
-        self.script.expected()
-    }
+fn button(name: &[u8]) -> Find {
+    Find::exactly_named(Role::Button, name)
+}
+
+fn dialog(name: &[u8]) -> Find {
+    Find::exactly_named(Role::Dialog, name)
+}
+
+fn within(find: Find, role: Role, name: &[u8]) -> Find {
+    find.within(Box::new([Target::ExactRole { role, name: name.into() }]))
+}
+
+fn chats_link() -> Find {
+    within(Find::exactly_named(Role::Link, b"Chats"), Role::Navigation, b"Where")
+}
+
+fn your_chats(find: Find) -> Find {
+    within(find, Role::List, b"Your chats")
+}
+
+fn see(find: Find) -> Step {
+    Step::Person(PersonStep::See { find, within: WITHIN })
+}
+
+fn gone(find: Find) -> Step {
+    Step::Person(PersonStep::Gone { find, within: WITHIN })
+}
+
+fn press(find: Find) -> Step {
+    Step::Person(PersonStep::Press { find })
+}
+
+fn address(path: &[u8]) -> Step {
+    Step::Address(path.into())
+}
+
+fn script(steps: Vec<Step>) -> Part {
+    Part::Script(Box::new(Script::new(steps.into_boxed_slice())))
+}
+
+fn arrival() -> Part {
+    let loading = || Find::text("Loading the playground…".as_bytes());
+    script(vec![
+        see(loading()),
+        see(Find::text(b"temper's playground: a scripted model and forge, running in your browser")),
+        see(button(b"Try the playground")),
+        gone(loading()),
+        press(button("10×".as_bytes())),
+        press(button(b"Try the playground")),
+        see(dialog(ARRIVAL)),
+        address(HOME),
+        Step::Keep {
+            selector: b"dialog:modal".as_slice().into(),
+            attribute: Some(b"open".as_slice().into()),
+            name: b"native playground modal".as_slice().into(),
+        },
+        Step::Key(Key::Escape),
+        gone(dialog(ARRIVAL)),
+        see(Find::text(BRIEF)),
+        press(button(b"Dashboard")),
+        // The region's accessible name does not depend on the heading's CSS capitalization.
+        see(Find::named(Role::Region, b"Landed, last 24 h")),
+        see(Find::named(Role::Link, b"Offline mode")),
+        press(button(b"Brief")),
+        see(Find::text(BRIEF)),
+        Step::Viewport { width: PHONE, height: 900 },
+    ])
+}
+
+fn open_draft() -> Part {
+    script(vec![
+        // This press also hit-tests the tag at phone width, beside Night mode.
+        press(button(TAG)),
+        see(dialog(ARRIVAL)),
+        Step::Viewport { width: 1280, height: 800 },
+        press(within(button(START_PAIR), Role::Dialog, ARRIVAL)),
+        gone(dialog(ARRIVAL)),
+        see(Find::text(b"playground/whiteboard")),
+        see(button(b"Send")),
+        address(b"/chats/new"),
+        gone(Find::exactly_named(Role::Log, b"Conversation")),
+        gone(Find::exactly_named(Role::Region, b"Offers")),
+    ])
+}
+
+fn pair_steps() -> Part {
+    // Only the current step's paragraph is shown; the list headings are there from step one.
+    let step = |words| within(Find::paragraph_text(words), Role::Dialog, PAIR);
+    let close = |name| press(within(button(name), Role::Dialog, PAIR));
+    let conversation = |find| within(find, Role::Log, b"Conversation");
+    let offers = |find| within(find, Role::Region, b"Offers");
+    let ask = b"Send the request in the chat and follow the file reads.";
+    let watch = b"Follow the change's card, or watch Home's Dashboard or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.";
+    script(vec![
+        // Read and dismiss the first step before the paced model can reach the offer.
+        press(button("1×".as_bytes())),
+        press(button(b"Send")),
+        see(step(ask)),
+        close(b"Got it"),
+        gone(step(ask)),
+        see(step(b"Accept the change offer on the chat's page.")),
+        close(b"Got it"),
+        gone(dialog(PAIR)),
+        see(conversation(Find::text(PAIR_REQUEST))),
+        see(offers(Find::text(PAIR_OFFER))),
+        press(button("10×".as_bytes())),
+        press(offers(button(b"Accept"))),
+        see(step(watch)),
+        close(b"Got it"),
+        gone(step(watch)),
+        see(step(b"The change is in main. Look around or run a milestone next.")),
+        close(b"Look around"),
+        gone(dialog(PAIR)),
+        see(conversation(Find::text("CI passed. Landed · merge commit".as_bytes()))),
+        press(chats_link()),
+        see(your_chats(Find::text(PAIR_REQUEST))),
+        press(button(DOWNLOAD)),
+    ])
+}
+
+fn start_over() -> Part {
+    let new_change = || Find::exactly_named(Role::Link, b"New change");
+    script(vec![
+        press(button(PAIR_LANDED)),
+        see(dialog(PAIR)),
+        press(within(button(b"Start over"), Role::Dialog, PAIR)),
+        see(dialog(ARRIVAL)),
+        address(HOME),
+        see(within(button(START_PAIR), Role::Dialog, ARRIVAL)),
+        see(within(button(START_MILESTONE), Role::Dialog, ARRIVAL)),
+        Step::Key(Key::Escape),
+        gone(dialog(ARRIVAL)),
+        press(button("10×".as_bytes())),
+        see(new_change()),
+        press(new_change()),
+        see(chats_link()),
+        press(chats_link()),
+        see(your_chats(Find::paragraph_text(b"Add Japanese translations"))),
+        address(b"/chats"),
+        gone(your_chats(Find::text(PAIR_REQUEST))),
+        press(button(DOWNLOAD)),
+    ])
+}
+
+fn set_up_temper() -> Part {
+    script(vec![
+        press(Find::exactly_named(Role::Link, b"Home")),
+        see(button(TAG)),
+        press(button(TAG)),
+        see(dialog(ARRIVAL)),
+        press(within(button(b"Set up temper"), Role::Dialog, ARRIVAL)),
+        see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
+        address(b"/welcome?at=forge"),
+        gone(button(TAG)),
+    ])
 }
 
 fn start_download_measurement(directory: &Path, compressed: &Path) -> (u64, Option<Child>) {
@@ -126,7 +373,7 @@ fn download_files(directory: &Path, files: &mut Vec<PathBuf>) -> u64 {
 
 #[test]
 #[expect(clippy::result_large_err, reason = "the replay wrapper preserves the complete mismatch diagnostic")]
-fn whiteboard_arrives_on_the_built_playground() {
+fn whiteboard_walks_the_pair_tour_in_the_built_playground() {
     let out =
         PathBuf::from(temper_test_env::value(&temper_test_env::PLAYGROUND).expect("run temper/scripts/browser.sh"))
             .canonicalize()
@@ -135,40 +382,41 @@ fn whiteboard_arrives_on_the_built_playground() {
     let downloads = scratch.path().join("downloads");
     fs::create_dir(&downloads).expect("downloads directory");
     let setup = playground_setup(&out, downloads);
-    let see = |find| Step::Person(PersonStep::See { find, within: WITHIN });
-    let mut steps = vec![
-        see(Find::text("Loading the playground…".as_bytes())),
-        see(Find::text(b"temper's playground: a scripted model and forge, running in your browser")),
-        see(Find::exactly_named(Role::Button, b"Try the playground")),
-        Step::Person(PersonStep::Gone { find: Find::text("Loading the playground…".as_bytes()), within: WITHIN }),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, "10×".as_bytes()) }),
-    ];
-    steps.extend([
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Try the playground") }),
-        see(Find::text(b"playground/whiteboard")),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Work") }),
-        // Work's visible heading is uppercased by the browser stylesheet.
-        see(Find::text(b"LANDED, LAST 24 H")),
-        see(Find::text(b"Offline mode")),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Home") }),
-        see(Find::text(b"7 landed today, Offline mode is three fifths done, and one question waits for you.")),
-    ]);
-    steps
-        .push(Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Download the session log") }));
-    let mut walk = Walk { script: Script::new(steps.into_boxed_slice()), figures: vec![], download: None, until: None };
+    let mut walk = Walk {
+        parts: [
+            arrival(),
+            Part::Read(Readout::TagBox),
+            Part::Read(Readout::NightBox),
+            open_draft(),
+            Part::Read(Readout::Draft),
+            pair_steps(),
+            Part::Read(Readout::Memory),
+            Part::Read(Readout::Slice),
+            Part::Read(Readout::PairLog),
+            start_over(),
+            Part::Read(Readout::FreshLog),
+            set_up_temper(),
+        ]
+        .into(),
+        done: 0,
+        until: None,
+        tag_right: 0,
+        memory: String::new(),
+        slice: String::new(),
+        pair_log: None,
+    };
     let compressed = scratch.path().join("bundle.gz");
     let (raw, gzip) = start_download_measurement(&out, &compressed);
     // Empty expected trouble means the harness rejects every CSP violation and exception.
     assert_eq!(temper_client_browser_world::harness(setup).run(&mut [&mut walk]), Outcome::Done);
-    let bytes = fs::read(walk.download.expect("completed session log download")).expect("downloaded log");
-    let read = skein_ui_web::log::read(&bytes).expect("session log");
-    assert!(matches!(read.end, skein_ui_web::log::End::At { .. }), "the complete story fits the log");
+    let read = walk.pair_log.expect("old worker's log kept before Start over");
     let world = temper_playground::world(temper_playground::stories::WHITEBOARD.start(read.seed, read.start));
     let parameters = story::parameters(&world);
     programs::with(parameters, || skein_playground::replay::replay(world, story::reach(), &read, &mut ()))
         .unwrap_or_else(|differs| panic!("{differs:#?}"));
 
-    let memory = walk.figures[0]
+    let memory = walk
+        .memory
         .strip_prefix("Memory high water ")
         .expect("memory label")
         .strip_suffix(" MiB")
@@ -177,7 +425,7 @@ fn whiteboard_arrives_on_the_built_playground() {
     let memory =
         (whole.parse::<u64>().expect("whole MiB") * 10 + tenth.parse::<u64>().expect("tenth MiB")) * 1024 * 1024 / 10;
     let slice =
-        walk.figures[1].strip_prefix("Longest slice ").expect("slice label").strip_suffix(" ms").expect("slice unit");
+        walk.slice.strip_prefix("Longest slice ").expect("slice label").strip_suffix(" ms").expect("slice unit");
     let _: f64 = slice.parse().expect("slice milliseconds");
     let gzip = gzip.map_or(0, |mut gzip| {
         assert!(gzip.wait().expect("gzip exit").success(), "gzip failed");

@@ -1,17 +1,23 @@
-//! The screens' and chat page's bound (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
+//! The screens' bound (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
+//! Delegate lines and the waiting band: temper/docs/design/client/tui/pages/chat.md, 1,
+//! and temper/docs/design/client/tui/pages/waiting.md, 1–3.
 use crate::words::Word;
 use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
-// Twenty commands and eight keys.
-pub(crate) const HELP_LINES: u32 = 28;
+// Up to twenty-two commands (including /waiting) and nine keys.
+pub(crate) const HELP_LINES: u32 = 31;
+// One heading, the screenplay's words, and a direction where needed.
+pub(crate) const TOUR_NOTE_LINES: u32 = 3;
 pub const STEP: u32 = 64;
 pub const STARTING: u32 = 4;
 pub const WALK: u32 = 64;
 pub const CLOSED_CHATS: u32 = 16;
 pub const KEPT: u32 = 32;
 pub const PASTES: u32 = 16;
+// The jig client wire's document_text_bytes ceiling, including titles and results.
+const DELEGATE_DOCUMENT_TEXT: u32 = 65_536;
 /// The wall-clock period of one phase of a live call's mark.
 pub const BLINK: skein_lib::Duration = skein_lib::Duration::from_millis(600);
 /// The wall-clock period of one frame of the working row's mark.
@@ -90,7 +96,11 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(point).max(need).max(other_needs);
+    let tour_heading = Word::TourPosition
+        .capacity(domain)?
+        .checked_add(forge.playground_tour_title)?
+        .checked_add(forge.tour_step_title)?;
+    line = line.max(point).max(need).max(other_needs).max(tour_heading).max(forge.tour_step_words);
     let tasks = domain.client.domain.rows;
     let needs = tasks.checked_add(forge.approvals_rows)?.checked_add(forge.approvals_follows)?;
     let entries = tasks.checked_mul(2)?.max(needs).checked_add(1)?;
@@ -121,9 +131,10 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     let project_text = projects.checked_mul(project_item)?;
     // A question path adds one line to the walk's prompt.
     let path = temper_client_view_words::words::NEED_PATH_BYTES;
-    let foot_nodes = 69_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
-    // Up to eight help notes, and the TUI's unknown-command note.
-    let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
+    // The command menu can include /waiting as well as the other commands.
+    let foot_nodes = 70_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
+    // Up to eight help notes, the unknown-command note and one reached tour step.
+    let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?.checked_add(TOUR_NOTE_LINES)?;
     // The shelf of brief points is a region and list, with an item and text for each point.
     let point_nodes = forge.status_brief_points.checked_mul(2)?.checked_add(2)?;
     let nodes = foot_nodes
@@ -141,6 +152,7 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .checked_add(project_text)?
         .checked_add(path)?;
     let copy = copy_room(domain, &forge, u32::from(columns))?;
+    let delegates = delegate_room(domain, u32::from(columns))?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -152,21 +164,37 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        bindings: 14_u32.max(choices).max(projects),
+        // /waiting adds one command binding; the waiting list itself is unbound.
+        bindings: 15_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {
-        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?.checked_add(copy.nodes)?,
+        nodes: screens
+            .nodes
+            .max(view.nodes)
+            .checked_add(front_nodes)?
+            .checked_add(copy.nodes)?
+            .checked_add(delegates.nodes)?,
         depth: screens.depth.max(view.depth),
-        text_per_node: screens.text_per_node.max(view.text_per_node).max(copy.text_per_node),
-        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?.checked_add(copy.text_bytes)?,
+        text_per_node: screens
+            .text_per_node
+            .max(view.text_per_node)
+            .max(copy.text_per_node)
+            .max(delegates.text_per_node),
+        text_bytes: screens
+            .text_bytes
+            .max(view.text_bytes)
+            .checked_add(front_text)?
+            .checked_add(copy.text_bytes)?
+            .checked_add(delegates.text_bytes)?,
         drawing_bytes: screens.drawing_bytes.max(view.drawing_bytes),
         styles_per_node: screens.styles_per_node.max(view.styles_per_node),
         patches: screens
             .patches
             .max(view.patches)
             .checked_add(front_nodes.checked_mul(4)?)?
-            .checked_add(copy.patches)?,
+            .checked_add(copy.patches)?
+            .checked_add(delegates.patches)?,
         bindings: screens.bindings.max(view.bindings).checked_add(1)?,
         slots: screens.slots.max(view.slots),
         markdown_depth: screens.markdown_depth.max(view.markdown_depth),
@@ -174,6 +202,36 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         scene_bytes: screens.scene_bytes.max(view.scene_bytes),
     };
     if skein_ui::valid(&limits) { Some(limits) } else { None }
+}
+
+fn delegate_room(domain: &Domain, columns: u32) -> Option<skein_ui::Limits> {
+    // Each watched delegate can draw one start (item, paragraph, two spans)
+    // and one end (item, paragraph, four spans), even if it is no longer live.
+    let watched = temper_client_domain::pages::delegation::bound(domain);
+    let anchors = watched.checked_mul(4 + 6)?;
+    // Both lines have a whole title; the tag (32 way bytes, replaced),
+    // prefix, state and separator of either line fit in another 192 bytes.
+    let record = u32::try_from(domain.client.domain.document_bytes).ok()?;
+    let words = record.min(DELEGATE_DOCUMENT_TEXT).checked_add(192)?;
+    let anchor_text = watched.checked_mul(2)?.checked_mul(words)?;
+    // The waiting band draws either the waiting row or the list. Price one
+    // page of ended rows and the chat task's bounded set of live delegates.
+    let rows = domain.client.domain.rows.checked_add(domain.client.domain.delegates)?;
+    // A row item and up to ten spans with their text, plus the region,
+    // two lists, the head and its hint, and the other headings and hints.
+    let nodes = anchors.checked_add(18)?.checked_add(rows.checked_mul(21)?)?;
+    // The title and any result are two document texts in one record. Columns
+    // bound spacing, not the source words. Only the main heading is padded.
+    let band_words = record.min(DELEGATE_DOCUMENT_TEXT.checked_mul(2)?).checked_add(192)?;
+    let padding = columns.max(80);
+    let band_text = padding.checked_add(192)?.checked_add(rows.checked_mul(padding.checked_add(band_words)?)?)?;
+    Some(skein_ui::Limits {
+        nodes,
+        text_per_node: padding.max(words),
+        text_bytes: anchor_text.checked_add(band_text)?,
+        patches: nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
 }
 
 fn copy_room(
@@ -191,12 +249,15 @@ fn copy_room(
         .checked_add(forge.adoption_landing_some)?
         .checked_add(64)?
         .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
-    // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
+    // The copy's close confirmation draws one unbound line per live delegate.
+    // The opening paragraph and quiet line part take two nodes each.
     let delegates = domain.client.domain.delegates;
     let pane = copy_pane_room(forge, columns)?;
     let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?.checked_add(pane.nodes)?;
-    let close_line = domain.client.domain.long_text.checked_add(64)?;
-    // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
+    // A whole title from the task or a delegate's document, plus its state.
+    let close_line =
+        u32::try_from(domain.client.domain.document_bytes).ok()?.min(DELEGATE_DOCUMENT_TEXT).checked_add(64)?;
+    // The close confirmation's work lines, head and numbered choices, and the change hint.
     let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
     // Each answered accept is one node, with the longer of the two line forms.
     let accepted = temper_client_view_parts::words::copy_accept_bytes(forge)?.checked_add(4)?;

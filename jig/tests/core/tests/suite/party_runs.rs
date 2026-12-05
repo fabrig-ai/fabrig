@@ -91,6 +91,7 @@ fn note(scope: &notes::Scope, name: u64, description: &[u8], body: &[u8], recall
             author: notes::Author::Party { party: support::OWNER },
         },
         recalled,
+        headline: None,
         records: Box::new([]),
     }
 }
@@ -239,6 +240,7 @@ fn preferences(world: &mut World, scope: &notes::Scope) {
                 },
                 recalled: 1,
                 range: notes::LineRange { first: 1, remove: 0, join: false },
+                headline: None,
                 records: Box::new([]),
             },
             notes::Refusal::PastBound { bytes: 0, bound: 0 },

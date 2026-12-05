@@ -446,6 +446,22 @@ section 3):
   rules. Nothing of it is stored, and the client's wire carries it in
   its form as it is (`RunState.call`): `began` now says when the call
   began to run.
+- **The commands a run left running** (temper's request of 2026-12-05,
+  so that a chat says when its agent waits on work it started): the
+  run's background commands its host tells, each from its `background`
+  report to its `background ended` (smith's
+  `smith/docs/design/protocol/channel.md`, 4, *A background command*),
+  kept per live run being watched as its call slot is: its number, as
+  the host named it, its description, where its call gave one, and
+  `began`, the engine's wall as the views take its start, in the order
+  they started, at most 16, a later one past them dropped. Its end
+  removes it; the run's end, a new attempt, or the host's loss clears
+  them all. A host that tells none leaves the list empty. Each change
+  marks the run's document changed, as the call slot's does, and
+  nothing of it is stored. The client's wire carries the list in the
+  run's state, `RunState.background`, each `record Background {
+  description: option text 256 began: u64 }` in that order, added with
+  an empty default (`../../client/domain/contract/watches.md`, 1.3).
 
 ## 7. A project's summary
 

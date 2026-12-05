@@ -61,6 +61,31 @@ fn model_read_offer_depends_on_more_and_excludes_asking() {
 }
 
 #[test]
+fn ways_read_requires_read_in_charter_and_authority_and_excludes_asking() {
+    use jig_domain_tasks::Tools;
+    const DESCRIPTION: &[u8] = b"How work runs: what=ways now, copy judges your copy's saved head, take gives a stock way's or charter's files it lacks; from=next.";
+    const SCHEMA: &[u8] = br#"{"type":"object","properties":{"what":{"enum":["ways","copy","take"]},"name":{"type":"string"},"from":{"type":"integer"}},"required":["what"]}"#;
+    let families = jig_domain_core::ToolFamilies::JIG;
+    let read = families.read.0;
+    for (charter, authority, expected) in [
+        (read, read, Some((smith_domain_run::HostEffect::Read, DESCRIPTION, SCHEMA))),
+        (read, 0, None),
+        (0, read, None),
+        (families.ask.0, families.ask.0 | read, None),
+    ] {
+        let tools = super::tools_for(
+            Duration::from_secs(1),
+            Tools(charter),
+            Tools(authority),
+            crate::calls::WorkTools::None,
+            false,
+        );
+        let tool = tools.iter().find(|tool| tool.name.as_ref() == b"read_ways");
+        assert_eq!(tool.map(|tool| (tool.effect, tool.description.as_ref(), tool.schema.as_ref())), expected);
+    }
+}
+
+#[test]
 fn only_standing_runs_are_offered_role_start_members() {
     for plan in [false, true] {
         for standing in [false, true] {
@@ -87,6 +112,7 @@ fn only_standing_runs_are_offered_role_start_members() {
 #[expect(clippy::print_stderr, reason = "report the stock roles' declared UTF-8 byte totals")]
 fn stock_roles_offers_are_exact_and_within_their_bounds() {
     use jig_domain_tasks::Tools;
+    const RECIPE_GOAL_TOOLS: u32 = 24; // declarations.md, 1: the goal's tools plus start.
     let stock = crate::tests::room::stock_defaults();
     let authority = Tools(stock.policies.get(&1).unwrap().policy.ceiling.tools.0);
     assert_eq!(authority, Tools(4_007));
@@ -116,15 +142,26 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
         "read_forge",
         "read_issues",
         "read_ci",
+        "read_ways",
     ];
-    let mut recipe_goal = List::with_capacity(23);
+    let mut recipe_goal = List::with_capacity(RECIPE_GOAL_TOOLS);
     recipe_goal.push("start").unwrap();
     for name in goal {
         recipe_goal.push(name).unwrap();
     }
-    assert_eq!(recipe_goal.len(), 23);
-    let coder = ["mark_read", "message", "introduce", "read_task", "read_docs", "read_forge", "read_issues", "read_ci"];
-    let reviewer = ["read_task", "read_docs", "read_forge", "read_issues", "read_ci"];
+    assert_eq!(recipe_goal.len(), RECIPE_GOAL_TOOLS);
+    let coder = [
+        "mark_read",
+        "message",
+        "introduce",
+        "read_task",
+        "read_docs",
+        "read_forge",
+        "read_issues",
+        "read_ci",
+        "read_ways",
+    ];
+    let reviewer = ["read_task", "read_docs", "read_forge", "read_issues", "read_ci", "read_ways"];
     for (number, families, authority, names, bound, work) in [
         (5, Tools(1_023), authority, goal.as_slice(), 14_336, crate::calls::WorkTools::None),
         (5, Tools(1_023), authority, recipe_goal.as_slice(), 14_336, crate::calls::WorkTools::Recipe),
@@ -159,6 +196,21 @@ fn every_declared_form_projects_its_whole_form() {
         let name = core::str::from_utf8(spec.name).unwrap();
         let whole = json::parse(spec.whole()).unwrap();
         root_projection(spec.schema, &whole, name, &[]);
+        if spec.name == b"note" {
+            let declared = json::parse(spec.schema).unwrap();
+            for schema in [&declared, &whole] {
+                let headline = schema.required(b"properties").unwrap().required(b"headline").unwrap();
+                assert_eq!(headline.required(b"type").unwrap().text(b"type").unwrap().as_ref(), b"string");
+                assert_eq!(headline.required(b"maxLength").unwrap().small(b"maxLength"), Ok(80));
+                assert!(
+                    schema.required(b"required").unwrap().array(b"required").unwrap().iter().all(|member| member
+                        .text(b"required")
+                        .unwrap()
+                        .as_ref()
+                        != b"headline")
+                );
+            }
+        }
         if spec.name == b"goal" {
             let tool = super::declaration(spec, Duration::from_secs(1), false, false);
             root_projection(&tool.schema, &whole, "non-standing goal", &ROLE_START_MEMBERS);

@@ -68,7 +68,12 @@ fn deliver(root: &mut Domain, watch: Token, delivered: &[w::ForgeRow]) {
                     record: jig_client::Family {
                         family: wire::FORGE,
                         version: wire::CLIENT_VERSION,
-                        bytes: wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false }),
+                        bytes: wire::forges(&w::Forges {
+                            playground_revision: 0,
+                            forges: rows,
+                            full: List::with_capacity(0),
+                            linked: false,
+                        }),
                     },
                     digest: [0; 32],
                 },

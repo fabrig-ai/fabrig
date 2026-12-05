@@ -97,6 +97,12 @@ fn decode(
     temper_engine_smith::call_for_contract(contract, name, tool, &input, models, catalogue, repositories)
 }
 
+/// Render one `read_ways` page for the waiting host call.
+#[must_use]
+pub fn render_ways(to: ReplyTo, answer: &engine::WaysAnswer, from: u32, room: u32) -> engine::Event {
+    rendered(to, temper_engine_smith::ways_answer(answer, from, room))
+}
+
 /// Keep a protocol answer within the same bound as a rendered call terminal.
 #[must_use]
 pub fn bounded_answer(tool: &[u8], answer_bytes: u32, body: Box<[u8]>, error: bool) -> core::SettledAnswer {
@@ -360,6 +366,7 @@ pub fn send_host(delivery: Box<engine::HostDelivery>) -> Result<(Token, host::Li
         engine::HostDelivery::Asked { .. }
         | engine::HostDelivery::Render { .. }
         | engine::HostDelivery::See { .. }
+        | engine::HostDelivery::Ways { .. }
         | engine::HostDelivery::Settings { .. } => Err(delivery),
     }
 }

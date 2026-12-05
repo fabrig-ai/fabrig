@@ -117,6 +117,8 @@ fn guides() -> Box<[tasks::Guide]> {
 
 fn result(root: &mut Domain, env: &Env<Limits>, task: u64) -> Option<tasks::AttemptRow> {
     let answer = jig_domain_core::engine::host::Answer::Run(Box::new(host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
         read: None,
         refused: Box::new([]),
         turns: 0,

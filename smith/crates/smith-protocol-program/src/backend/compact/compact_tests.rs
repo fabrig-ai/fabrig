@@ -5,12 +5,10 @@
     reason = "ordinary Rust fixtures, programming-model.md 10.2"
 )]
 
-use super::super::Settings;
-use super::checked_init;
+use super::super::{State, fixtures};
 use serde_json::{Value, json};
-
-const LINE_BYTES: u32 = 4096;
-const DEPTH: u32 = 32;
+use smith_domain::llm;
+use smith_protocol_llm::ToDomain;
 
 fn init() -> Value {
     let mut init: Value =
@@ -19,10 +17,20 @@ fn init() -> Value {
     init
 }
 
+fn admit(init: &Value) -> fixtures::Harness {
+    let mut harness = fixtures::Harness::new(fixtures::starting());
+    harness.backend.current.request_mut().expect("summary request").prompt.purpose =
+        llm::Purpose::Compaction { room: 1000 };
+    let line = serde_json::to_vec(init).expect("summary init JSON");
+    harness.backend.line(&fixtures::env(0), &line, &mut harness.up, &mut harness.below);
+    harness
+}
+
 #[test]
 fn a_summary_init_with_no_tools_and_no_servers_passes() {
-    let line = serde_json::to_vec(&init()).expect("summary init JSON");
-    assert_eq!(checked_init(&line, DEPTH, Settings::stream_tokens(LINE_BYTES)), Some(()));
+    let fixtures::Harness { backend, up, .. } = admit(&init());
+    assert!(up.is_empty());
+    assert_eq!(backend.startup.phase(), State::Running);
 }
 
 #[test]
@@ -35,13 +43,12 @@ fn a_summary_init_with_a_tool_or_a_server_fails() {
         let mut init = init();
         init["tools"] = tools;
         init["mcp_servers"] = servers;
-        let line = serde_json::to_vec(&init).expect("summary init JSON");
-        assert_eq!(
-            checked_init(&line, DEPTH, Settings::stream_tokens(LINE_BYTES)),
-            None,
-            "summary init tools={}, mcp_servers={}",
-            init["tools"],
-            init["mcp_servers"]
-        );
+        let fixtures::Harness { backend, mut up, .. } = admit(&init);
+        let Some(ToDomain::Failed { failure, detail, .. }) = up.pop() else {
+            panic!("summary init tools={}, mcp_servers={}", init["tools"], init["mcp_servers"]);
+        };
+        assert_eq!(failure, llm::Failure::Program { exit: None });
+        assert_eq!(detail.as_ref(), b"smith: summary program offered tools");
+        assert_eq!(backend.startup.phase(), State::Ending);
     }
 }

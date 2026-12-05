@@ -2,7 +2,7 @@ AcceptedProposal: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AccountWhy: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Activation: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Active: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-ActivityLine: ceilings encoded=1573231 decoded=1573064; at_most(3) encoded=189 decoded=24
+ActivityLine: ceilings encoded=1573231 decoded=1573064; at_most(3) encoded=189 decoded=60
 ActivityWords: ceilings encoded=1572895 decoded=1572864; at_most(3) encoded=50 decoded=6
 Added: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
 AddressChange: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
@@ -107,7 +107,7 @@ EndRefusedWithReason: ceilings encoded=132 decoded=128; at_most(3) encoded=7 dec
 EndedBy: ceilings encoded=7 decoded=0; at_most(3) encoded=7 decoded=0
 EndedByParty: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 EndedByProject: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
-EndedLine: ceilings encoded=153 decoded=128; at_most(3) encoded=28 decoded=3
+EndedLine: ceilings encoded=4327 decoded=4480; at_most(3) encoded=63 decoded=60
 Ending: ceilings encoded=2097188 decoded=2097152; at_most(3) encoded=53 decoded=9
 Endings: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 Escalation: ceilings encoded=524310 decoded=524288; at_most(3) encoded=115 decoded=3
@@ -159,7 +159,7 @@ JobSpec: ceilings encoded=262159 decoded=262144; at_most(3) encoded=18 decoded=3
 KeptLine: ceilings encoded=533 decoded=512; at_most(3) encoded=45 decoded=24
 KeptWorkRecipes: ceilings encoded=429 decoded=464; at_most(3) encoded=30 decoded=65
 Last: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
-Line: ceilings encoded=1573207 decoded=1573064; at_most(3) encoded=165 decoded=24
+Line: ceilings encoded=1573207 decoded=1573064; at_most(3) encoded=165 decoded=60
 LiveCold: ceilings encoded=69339046 decoded=69340160; at_most(3) encoded=216 decoded=171
 LiveHot: ceilings encoded=353575084 decoded=353760352; at_most(3) encoded=4333 decoded=5815
 LiveRoom: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
@@ -300,6 +300,10 @@ RoomWait: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 RoutingEscalation: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Row: ceilings encoded=688189624 decoded=688231800; at_most(3) encoded=4549 decoded=6037
 Run: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
+RunBound: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+RunBoundSpend: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTime: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+RunBoundTurns: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 RunSources: ceilings encoded=52633 decoded=55104; at_most(3) encoded=205 decoded=297
 SavedEffort: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
 SavedResource: ceilings encoded=65542 decoded=65536; at_most(3) encoded=9 decoded=3

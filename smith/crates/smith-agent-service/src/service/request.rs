@@ -148,6 +148,8 @@ pub(super) fn domain_request(service: &mut Stages, mut frame: Option<&mut Frame>
         | domain::Request::Admitted { .. }
         | domain::Request::Answer { .. }
         | domain::Request::Long { .. }
+        | domain::Request::Background { .. }
+        | domain::Request::BackgroundEnded { .. }
         | domain::Request::LongDone { .. }
         | domain::Request::Save { .. }
         | domain::Request::Deliver { .. }

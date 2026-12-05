@@ -592,7 +592,7 @@ impl ActivityPhrase {
             Self::LostTries => b"Lost failures: ",
             Self::InvalidTries => b"Invalid failures: ",
             Self::InfrastructureTries => b"Infrastructure failures: ",
-            Self::NowWritten => b"Wrote its Now:",
+            Self::NowWritten => b"Updated its status:",
             Self::TalkOpened => b"Talk opened by",
             Self::TalkEnded => b"Talk ended",
             Self::TalkLapsed => b"Talk lapsed",

@@ -51,12 +51,12 @@ pub(crate) fn route(agent: &mut Domain, env: &Env<Limits>, id: Id<Slot>, out: &m
                 slot.inbox.fence(read);
                 out.push(Output::Parent(parent::Request::Waiting { client, read }));
             }
-            smith::Request::Answer { to, answer, read, detail } => {
+            smith::Request::Answer { to, answer, read, detail, cut_short } => {
                 assert_eq!(to.into_token(), client, "root output preserves its scoped identity and single right");
                 slot.inbox.fence(read);
                 out.push(Output::Parent(parent::Request::Answered {
                     client,
-                    answer: crate::translate::answer(answer, read, env.now),
+                    answer: crate::translate::answer(answer, read, cut_short, env.now),
                     detail,
                 }));
                 if let Some(names) = slot.inbox.report() {
@@ -157,6 +157,14 @@ pub(crate) fn route(agent: &mut Domain, env: &Env<Limits>, id: Id<Slot>, out: &m
                     operation,
                     span: until.saturating_since(env.now),
                 }));
+            }
+            smith::Request::Background { host_run, number, description } => {
+                assert_eq!(slot.logical_run, host_run, "root background notices preserve logical scope");
+                out.push(Output::Parent(parent::Request::Background { client, number, description }));
+            }
+            smith::Request::BackgroundEnded { host_run, number } => {
+                assert_eq!(slot.logical_run, host_run, "root background notices preserve logical scope");
+                out.push(Output::Parent(parent::Request::BackgroundEnded { client, number }));
             }
             smith::Request::LongDone { host_run } => {
                 assert_eq!(slot.logical_run, host_run, "root workspace requests preserve logical scope");

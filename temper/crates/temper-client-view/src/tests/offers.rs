@@ -31,7 +31,13 @@ fn family(bytes: Box<[u8]>) -> Family {
 }
 
 fn chat() -> (Domain, Token) {
-    let (mut root, me_watch, _) = f::root_at(Address::NewChat, &f::domain_limits());
+    let (root, watch, _) = chat_with_forges();
+    (root, watch)
+}
+
+fn chat_with_forges() -> (Domain, Token, Token) {
+    let (mut root, me_watch, _, _, _, forges) =
+        f::root_at_with_forges(Address::NewChat, &f::domain_limits(), b"Shop", None, None, None);
     let me = f::chat::messaging_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, me_watch, me);
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
@@ -61,7 +67,7 @@ fn chat() -> (Domain, Token) {
         task_watch.expect("task watch"),
         c::Delivery::Task(Box::new(f::chat::messaging_task(true))),
     );
-    (root, copy.expect("copy watch without a launchpad"))
+    (root, copy.expect("copy watch without a launchpad"), forges.expect("Forges watch"))
 }
 
 fn deliver(root: &mut Domain, watch: Token, copy: Option<&w::CopyAnswer>) {
@@ -257,4 +263,68 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
             }
         }
     }
+}
+
+#[test]
+fn the_pair_offer_rings_only_after_got_it_and_only_for_its_chat_and_offer() {
+    let (mut root, watch, forges) = chat_with_forges();
+    deliver(&mut root, watch, Some(&copy()));
+    let reached = w::TourReached {
+        step: 2,
+        revision: 2,
+        focus: Some(w::TourFocus::Offer(w::TourOffer { chat: f::chat::TASK, offer: 2 })),
+    };
+    let initial = f::playground::answer(None, false);
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 1, &initial);
+    let mut view = f::browser_page_view(&root);
+    let close = f::find(view.tree(), Role::Button, b"Close playground guide").unwrap();
+    let action = crate::act(&mut view, close, Press::Press).unwrap();
+    step(&mut root, d::Event::Act { action });
+    f::build(&mut view, &root);
+    assert_rings(&view, &[]);
+
+    let answer = f::playground::answer(Some(reached.clone()), false);
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
+    f::build(&mut view, &root);
+    assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_some());
+    assert!(f::find(view.tree(), Role::Paragraph, f::playground::OFFER_WORDS).is_some());
+    assert!(f::find(view.tree(), Role::Button, "Playground · Pair on a change, 2 of 3".as_bytes()).is_some());
+    assert_rings(&view, &[]);
+
+    let got_it = f::find(view.tree(), Role::Button, b"Got it").expect("current step completion");
+    let action = crate::act(&mut view, got_it, Press::Press).unwrap();
+    assert_eq!(action, d::Action::Playground(d::PlaygroundAct::CloseGuide));
+    step(&mut root, d::Event::Act { action });
+    f::build(&mut view, &root);
+    assert_rings(&view, &[2]);
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 3, &answer);
+    f::build(&mut view, &root);
+    assert!(f::find(view.tree(), Role::Dialog, f::playground::PAIR_TITLE).is_none());
+    assert_rings(&view, &[2]);
+
+    let different_chat = w::TourReached {
+        focus: Some(w::TourFocus::Offer(w::TourOffer { chat: f::chat::TASK + 1, offer: 2 })),
+        ..reached
+    };
+    f::playground::refresh(
+        &mut root,
+        &f::domain_limits(),
+        forges,
+        4,
+        &f::playground::answer(Some(different_chat), false),
+    );
+    f::build(&mut view, &root);
+    assert_rings(&view, &[]);
+}
+
+fn assert_rings(view: &crate::View, numbers: &[u64]) {
+    let mut rings = List::with_capacity(2);
+    for node in view.tree().nodes() {
+        if node.styles.as_slice().contains(&crate::look::PLAYGROUND_RING) {
+            assert_eq!(node.role, Role::Item);
+            assert!(node.styles.as_slice().contains(&crate::look::CARD));
+            rings.push(node.key.unwrap().a).unwrap();
+        }
+    }
+    assert_eq!(rings.as_slice(), numbers);
 }

@@ -1093,6 +1093,7 @@ mod tests {
                 end: tasks::End::Finished { result, cancel_delegates: false },
                 saved: None,
                 cause: tasks::Cause::Unpriced,
+                stopped: tasks::RunStop::empty(),
             },
             tasks::Event::EffectsSettled { task },
             tasks::Event::Settled { task },

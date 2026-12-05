@@ -199,6 +199,7 @@ impl Domain {
                         host::LinkUp::UsageRead { .. }
                         | host::LinkUp::ListRead { .. }
                         | host::LinkUp::Piece { .. }
+                        | host::LinkUp::Background { .. }
                         // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
                         | host::LinkUp::Guides { .. }
                         | host::LinkUp::Paused { .. }

@@ -600,7 +600,14 @@ fn whole_run_state_keeps_call_only_and_postcommit_facts_without_a_synthetic_turn
         cut: true,
         began: Some(Wall::from_nanos(71)),
     };
-    let mut state = RunState { task: 9, attempt: Some(1), committed_turn: 0, writing: None, call: Some(call.clone()) };
+    let mut state = RunState {
+        task: 9,
+        attempt: Some(1),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: Some(call.clone()),
+    };
     feed_run(&mut c, run, jig_client::contract::Delivery::RunState(Box::new(state.clone())));
     assert_eq!(c.conversation().current_run.cloned(), Some(state.clone()));
     assert!(c.conversation().live.is_empty());
@@ -643,7 +650,14 @@ fn whole_run_state_keeps_call_only_and_postcommit_facts_without_a_synthetic_turn
     feed_run(&mut c, run, jig_client::contract::Delivery::RunState(Box::new(state)));
     assert!(!fold_current(&mut c, identity, Fold::Open));
     assert!(c.ui.conversation.current_opened.is_empty());
-    let ended = RunState { task: 9, attempt: None, committed_turn: 1, writing: None, call: None };
+    let ended = RunState {
+        task: 9,
+        attempt: None,
+        committed_turn: 1,
+        background: List::with_capacity(0),
+        writing: None,
+        call: None,
+    };
     feed_run(&mut c, run, jig_client::contract::Delivery::RunState(Box::new(ended.clone())));
     assert_eq!(c.conversation().current_run.cloned(), Some(ended), "an absent attempt ends provisional state");
     assert_eq!(c.first_turn(), None);
@@ -664,7 +678,14 @@ fn whole_current_call_replacement_copies_each_supplied_current_clock_without_a_h
         cut: false,
         began: Some(Wall::from_nanos(3)),
     };
-    let mut value = RunState { task: 9, attempt: Some(1), committed_turn: 0, writing: None, call: Some(a.clone()) };
+    let mut value = RunState {
+        task: 9,
+        attempt: Some(1),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: Some(a.clone()),
+    };
     feed_run(&mut c, run, jig_client::contract::Delivery::RunState(Box::new(value.clone())));
     assert!(fold_current(&mut c, a.identity.clone(), Fold::Open));
     value.call.as_mut().unwrap().input = text(b"replacement");
@@ -677,7 +698,14 @@ fn whole_current_call_replacement_copies_each_supplied_current_clock_without_a_h
     assert_eq!(c.conversation().current_run.cloned(), Some(value));
     assert_eq!(c.ui.conversation.current_fold(&a.identity), Fold::Folded);
     let returned = CurrentCall { began: Some(Wall::from_nanos(9)), ..a.clone() };
-    let value = RunState { task: 9, attempt: Some(1), committed_turn: 0, writing: None, call: Some(returned) };
+    let value = RunState {
+        task: 9,
+        attempt: Some(1),
+        committed_turn: 0,
+        background: List::with_capacity(0),
+        writing: None,
+        call: Some(returned),
+    };
     feed_run(&mut c, run, jig_client::contract::Delivery::RunState(Box::new(value.clone())));
     assert_eq!(
         c.conversation().current_run.cloned(),

@@ -7,9 +7,23 @@ use jig_protocol_worker_agents::route;
 use skein_lib::{List, Reader, Token};
 use smith_host_domain as smith;
 use temper_protocol_worker_wire::v1::Record;
-use temper_worker_domain::{Encodable, Encoded};
+use temper_worker_domain::{AgentFact, Encodable, Encoded, ReportedFact};
 
-pub use route::activity;
+#[must_use]
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+pub fn fact(owner: Token, fact: AgentFact, limits: &smith_host_protocol::Limits) -> temper_worker_domain::Event {
+    let activity = match fact {
+        AgentFact::Count(body) => match route::activity(&body, limits) {
+            Some(activity) => Some(ReportedFact::Activity(activity)),
+            None => None,
+        },
+        AgentFact::Background { number, description } => {
+            Some(ReportedFact::Background(route::background_begun(number, description)))
+        }
+        AgentFact::BackgroundEnded { number } => Some(ReportedFact::Background(route::background_ended(number))),
+    };
+    temper_worker_domain::Event::Activity { owner, activity }
+}
 
 #[must_use]
 pub fn encode(value: Encodable, agent: &crate::settings::Agent) -> Encoded {

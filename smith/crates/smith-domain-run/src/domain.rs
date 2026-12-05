@@ -183,8 +183,8 @@ fn take(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Re
         Event::PartKept { run, number } => run::part_kept(domain, run, number),
         Event::Started { conversation, peer } => run::started(domain, conversation, peer, out),
         Event::JobsCancelled { conversation } => run::jobs_cancelled(domain, env, conversation, out),
-        Event::Yielded { conversation, stop, text, jobs } => {
-            run::yielded(domain, env, conversation, stop, &text, jobs, out);
+        Event::Yielded { conversation, stop, text, held } => {
+            run::yielded(domain, env, conversation, stop, &text, held, out);
         }
         Event::Priced { conversation, own_spent, subtree_spent } => {
             run::priced(domain, conversation, own_spent, subtree_spent, out);
@@ -193,8 +193,8 @@ fn take(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Re
         Event::Ended { conversation, end, spend, detail } => run::ended(domain, conversation, end, spend, detail, out),
         Event::Read { owner, read } => run::read(domain, env, owner, read, out),
         Event::HooksProbed { owner, hooks } => run::hooks_probed(domain, env, owner, hooks, out),
-        Event::Delegated { conversation, call, name, ask, deadline, jobs } => {
-            run::delegated(domain, env, conversation, call, name, ask, deadline, jobs, out);
+        Event::Delegated { conversation, call, name, ask, deadline, held } => {
+            run::delegated(domain, env, conversation, call, name, ask, deadline, held, out);
         }
         Event::Withdraw { conversation, call } => run::withdraw(domain, conversation, call, out),
         Event::Checked { owner, ran } => run::checked(domain, env, owner, ran, out),

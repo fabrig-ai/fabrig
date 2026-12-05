@@ -6,7 +6,7 @@ fn opaque_fifo_wakes_waiting_and_read_advances_only_on_main_turn() {
     let (run, conversation) = harness.running(1, 9);
     let call = Token::new(20);
     let wait = Event::Delegated {
-        jobs: None,
+        held: None,
         conversation,
         call,
         name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -59,7 +59,7 @@ fn opaque_fifo_wakes_waiting_and_read_advances_only_on_main_turn() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call,
                 name: crate::CallName { activation: 1, completion: 3, position: 0 },
@@ -74,7 +74,7 @@ fn opaque_fifo_wakes_waiting_and_read_advances_only_on_main_turn() {
     harness.step(Event::Turn { conversation, record: Token::new(52), sequence: 3, opens_window: false });
     assert_eq!(
         answered(harness.step(ended(conversation, End::Closed, Spend::ZERO))),
-        (1, Answer::Parked { spent: Spend::ZERO, turns: 3 })
+        (1, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 3 })
     );
     harness.domain.reclaim();
     assert_eq!((harness.domain.runs(), harness.domain.conversations(), harness.domain.calls()), (0, 0, 0));
@@ -93,7 +93,7 @@ fn zero_waiting_time_parks_with_its_wait_result_withheld() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call: Token::new(72),
                 name: crate::CallName { activation: 1, completion: 1, position: 0 },
@@ -110,7 +110,7 @@ fn zero_waiting_time_parks_with_its_wait_result_withheld() {
     harness.step(Event::Turn { conversation, record: Token::new(73), sequence: 1, opens_window: true });
     assert_eq!(
         answered(harness.step(ended(conversation, End::Closed, Spend::ZERO))),
-        (70, Answer::Parked { spent: Spend::ZERO, turns: 1 })
+        (70, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 1 })
     );
 }
 
@@ -138,7 +138,7 @@ fn bounded_message_and_input_at_idle_deadline_preserve_existing_fifo() {
     assert_eq!(
         harness
             .step(Event::Delegated {
-                jobs: None,
+                held: None,
                 conversation,
                 call: Token::new(20),
                 name: crate::CallName { activation: 1, completion: 2, position: 0 },
@@ -576,13 +576,13 @@ fn awaiting_idle_wall_and_zero_waiting_deadlines_park_without_usage_or_session()
             else {
                 panic!("immediate awaiting park: {requests:?}")
             };
-            assert_eq!(*answer, Answer::Parked { spent: Spend::ZERO, turns: 0 });
+            assert_eq!(*answer, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 });
         } else {
             let [Request::Admitted { .. }, Request::Waiting { read: None, .. }] = requests.as_ref() else {
                 panic!("awaiting")
             };
             harness.after(Duration::from_secs(waiting.min(time)));
-            assert_eq!(answered(harness.fire()), (85, Answer::Parked { spent: Spend::ZERO, turns: 0 }));
+            assert_eq!(answered(harness.fire()), (85, Answer::Parked { budget: None, spent: Spend::ZERO, turns: 0 }));
         }
         assert_eq!(harness.domain.next_deadline(), None);
         harness.domain.reclaim();

@@ -111,7 +111,7 @@ pub(crate) const GROUPS: &[Group] = &[
         form: "ways",
         rows: &[Address {
             form: "ways",
-            line: "The project's path and rules by path; whether you may change settings.",
+            line: "How work runs: the path, offered ways, exits, the gallery and rules by path; whether you may change settings.",
             next: "settings rules · settings landing · settings charter-words N · help settings",
         }],
     },

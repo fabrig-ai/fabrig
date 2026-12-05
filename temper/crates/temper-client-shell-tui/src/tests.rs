@@ -13,9 +13,6 @@ mod copy_start;
 #[path = "tests/talk.rs"]
 mod talk;
 
-#[path = "tests/tell.rs"]
-mod tell;
-
 #[path = "tests/own.rs"]
 mod own;
 
@@ -1873,6 +1870,7 @@ fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
 fn milestone_host() -> Host {
     const PROJECT: u32 = 3;
     let (mut host, _, _, _) = back::answered_home();
+    host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
@@ -1895,6 +1893,7 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     assert_no_goals_watch(&initial, PROJECT);
     assert!(host.root.pages().launchpad_brief().is_none());
 
+    host.report(Report::Key(Key::BackTab));
     let opened = host.report(Report::Key(Key::BackTab));
     assert_eq!(host.brief_events, [true]);
     assert_eq!(host.view.tab(), Some(Tab::Brief));
@@ -1921,7 +1920,7 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     assert_eq!(host.brief_events, [true], "deliveries did not change visibility");
 
     let hidden = host.report(Report::Key(Key::Tab));
-    assert_eq!(host.view.tab(), Some(Tab::Chats));
+    assert_eq!(host.view.tab(), Some(Tab::Config));
     assert_eq!(host.brief_events, [true, false]);
     let shown = host.report(Report::Key(Key::BackTab));
     assert_eq!(host.brief_events, [true, false, true]);
@@ -1970,6 +1969,7 @@ fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
         if destination == "project" {
             let status = root::forge::status::watch(5, &host.env.limits.forge).unwrap();
             assert!(host.root.pages().launchpad_brief().is_none());
+            host.report(Report::Key(Key::BackTab));
             let opened = host.report(Report::Key(Key::BackTab));
             let opened = admit(&mut host, opened);
             assert!(back::maybe_family_watch(&opened, &status).is_some());
@@ -2037,6 +2037,38 @@ fn launchpad_selection_clears_after_command_composition() {
     }
 }
 
+fn start_with_kept(host: &mut Host, kept: Vec<jig_client::Record>, scheme: Option<Scheme>) {
+    host.start(
+        Start {
+            set_up: false,
+            box_log: Box::default(),
+            site: Box::default(),
+            front: false,
+            size: Size { columns: 80, rows: 24 },
+            scheme,
+            background: None,
+            plain: false,
+            version: Box::default(),
+            boxed: false,
+            address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
+            local: false,
+            note: None,
+            project: None,
+            kept,
+            credential: None,
+        },
+        &mut Duties::default(),
+    );
+    // Only the other record reaches jig's store reader, which drops its invalid bytes.
+    let mut dropped = 0;
+    while let Some(request) = host.out.pop() {
+        if let root::Request::Dropped { count } = request {
+            dropped += count;
+        }
+    }
+    assert_eq!(dropped, 1, "only the other record reaches the root's store reader");
+}
+
 #[test]
 fn a_kept_theme_starts_the_next_host_in_it() {
     use temper_client_tui::theme::{THEME_KEY, ThemeChoice};
@@ -2052,35 +2084,7 @@ fn a_kept_theme_starts_the_next_host_in_it() {
             kept.push(jig_client::Record { key: THEME_KEY.into(), bytes: b"dark".as_slice().into() });
             kept.push(jig_client::Record { key: THEME_KEY.into(), bytes: bytes.into() });
         }
-        host.start(
-            Start {
-                set_up: false,
-                box_log: Box::default(),
-                site: Box::default(),
-                front: false,
-                size: Size { columns: 80, rows: 24 },
-                scheme,
-                background: None,
-                plain: false,
-                version: Box::default(),
-                boxed: false,
-                address: temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture socket")),
-                local: false,
-                note: None,
-                project: None,
-                kept,
-                credential: None,
-            },
-            &mut Duties::default(),
-        );
-        // Only the other record reaches jig's store reader, which drops its invalid bytes.
-        let mut dropped = 0;
-        while let Some(request) = host.out.pop() {
-            if let root::Request::Dropped { count } = request {
-                dropped += count;
-            }
-        }
-        assert_eq!(dropped, 1, "every theme record is taken before the root's Start");
+        start_with_kept(&mut host, kept, scheme);
         host.report(Report::Due);
         assert_eq!(
             host.root.pages().look().theme,
@@ -2094,6 +2098,26 @@ fn a_kept_theme_starts_the_next_host_in_it() {
         assert_eq!(host.choice, expected_choice);
         assert_eq!(host.state().theme_choice(), expected_choice);
         assert_eq!(host.state().terminal_scheme(), scheme);
+    }
+}
+
+#[test]
+fn a_kept_thinking_preference_starts_the_next_host_in_it() {
+    use temper_client_tui::THINKING_KEY;
+    let mut hosts = Hosts::new();
+    for (bytes, shown) in [
+        (Some(b"shown".as_slice()), true),
+        (Some(b"hidden".as_slice()), false),
+        (Some(b"unreadable".as_slice()), false),
+        (None, false),
+    ] {
+        let host = hosts.next();
+        let mut kept = vec![jig_client::Record { key: b"other".as_slice().into(), bytes: Box::new([]) }];
+        if let Some(bytes) = bytes {
+            kept.push(jig_client::Record { key: THINKING_KEY.into(), bytes: bytes.into() });
+        }
+        start_with_kept(host, kept, None);
+        assert_eq!(host.state().thinking_shown(), shown, "{bytes:?}");
     }
 }
 
@@ -2298,6 +2322,78 @@ fn the_theme_list_takes_keeps_and_notices_a_choice() {
     assert_eq!(restarted.state().theme_choice(), ThemeChoice::Auto);
     assert_eq!(restarted.root.pages().look().theme, Theme::Dark);
     assert!(text(&mut restarted).contains("Theme: auto, dark: your terminal doesn't say."));
+}
+
+#[test]
+fn config_changes_and_saves_only_the_picked_preference() {
+    use temper_client_tui::{
+        Preference, THINKING_KEY,
+        theme::{THEME_KEY, ThemeChoice},
+    };
+    let mut host = left_off_host();
+    host.frame();
+    host.report(Report::Key(Key::Down));
+    host.report(Report::Key(Key::Char('5')));
+    assert_eq!(host.view.tab(), Some(Tab::Config));
+    assert!(!host.state().thinking_shown());
+    assert_eq!(host.state().theme_choice(), ThemeChoice::Auto);
+    let scheme = host.state().terminal_scheme().unwrap_or(Scheme::Dark);
+    for (preference, key, saved_key, bytes, shown, choice, value) in [
+        (
+            Preference::Thinking,
+            Key::Enter,
+            THINKING_KEY,
+            b"shown".as_slice(),
+            true,
+            ThemeChoice::Auto,
+            "shown in the conversation",
+        ),
+        (Preference::Thinking, Key::Right, THINKING_KEY, b"hidden", false, ThemeChoice::Auto, "hidden"),
+        (
+            Preference::Thinking,
+            Key::Char(' '),
+            THINKING_KEY,
+            b"shown",
+            true,
+            ThemeChoice::Auto,
+            "shown in the conversation",
+        ),
+        (Preference::Theme, Key::Enter, THEME_KEY, b"light", true, ThemeChoice::Light, "light"),
+        (Preference::Theme, Key::Right, THEME_KEY, b"dark", true, ThemeChoice::Dark, "dark"),
+        (Preference::Theme, Key::Char(' '), THEME_KEY, b"auto", true, ThemeChoice::Auto, "auto"),
+    ] {
+        if preference == Preference::Theme && choice == ThemeChoice::Light {
+            empty(&host.report(Report::Key(Key::Down)));
+        }
+        let row = Some((Row::Preference { preference }, true));
+        assert_eq!(host.view.picked(), row);
+        empty(&host.report(Report::Key(Key::Char('o'))));
+        assert_eq!(host.state().notice(), None, "o has no action on a preference");
+        let duties = host.report(Report::Key(key));
+        let [Request::Save { records }] = duties.asked.as_slice() else {
+            panic!("one preference saved: {:?}", duties.asked);
+        };
+        assert_eq!(records.as_slice(), [jig_client::Record { key: saved_key.into(), bytes: bytes.into() }]);
+        assert_eq!(host.state().thinking_shown(), shown);
+        assert_eq!(host.state().theme_choice(), choice);
+        let now = choice.scheme(Some(scheme));
+        assert_eq!(host.root.pages().look().theme, if now == Scheme::Light { Theme::Light } else { Theme::Dark });
+        assert_eq!(host.theme, temper_client_tui::theme(now, None));
+        assert_eq!(host.state().notice(), None);
+        assert_eq!(host.view.picked(), row);
+        let name = match preference {
+            Preference::Thinking => "Thinking",
+            Preference::Theme => "Theme",
+        };
+        let frame = text(&mut host);
+        assert!(
+            frame
+                .lines()
+                .any(|line| line.split_once(name).is_some_and(|(_, tail)| tail.trim_start().starts_with(value))),
+            "{frame}"
+        );
+        empty(&host.report(Report::Heard(jig_client::Event::Stored)));
+    }
 }
 
 fn person_chat(host: &mut Host) {
@@ -2538,25 +2634,25 @@ fn no_project_composer_accepts_commands() {
 fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
     for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
         let mut host = left_off_host();
-        key_words(&mut host, "/c");
+        key_words(&mut host, "/o");
         for key in keys {
             empty(&host.report(Report::Key(key.clone())));
-            assert_command_focus(&mut host, "/chats");
+            assert_command_focus(&mut host, "/open");
         }
         empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), b"/chats");
+        assert_eq!(host.words(), b"/open");
     }
     let mut host = left_off_host();
-    key_words(&mut host, "/c");
-    assert_command_focus(&mut host, "/chats");
-    empty(&host.report(Report::Key(Key::Enter)));
-    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
+    key_words(&mut host, "/o");
+    assert_command_focus(&mut host, "/open");
+    assert!(host.report(Report::Key(Key::Enter)).open.is_some());
+    assert_eq!(host.root.pages().listing(), None);
     assert_eq!(host.words(), b"");
 }
 
 fn assert_command_focus(host: &mut Host, command: &str) {
     let frame = text(host);
-    assert!(frame.lines().any(|line| line == "❯ /c"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line == "❯ /o"), "the composer keeps focus\n{frame}");
     assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
 }
 
@@ -2897,9 +2993,6 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"");
     give(&mut host, Event::Send);
     assert_eq!(host.state().notice(), Some(&first), "a send leaves the notice");
-    typed(&mut host, b"/new");
-    give(&mut host, Event::Send);
-    assert_eq!(host.state().notice(), Some(&first), "/new leaves the notice");
     let replaced = started.saturating_add(Duration::from_secs(3));
     host.clocks(replaced, Wall::from_nanos(replaced.as_nanos()));
     host.report(Report::Due);
@@ -3194,8 +3287,6 @@ fn the_welcome_and_sign_in_do_not_visit_projects() {
 enum LaunchAt {
     Home,
     Aside,
-    AsideFromRow,
-    Need,
     NewChat,
 }
 
@@ -3205,15 +3296,11 @@ enum LaunchWant {
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
     Unknown,
-    Brief,
     Reply,
-    Walk,
     Opened,
-    New,
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
         (b"/draft Plan raft".as_slice(), LaunchAt::Home, LaunchWant::Unknown),
@@ -3221,10 +3308,7 @@ fn the_launchpad_takes_its_own_words() {
         (b"/d", LaunchAt::Home, LaunchWant::Unknown),
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
         (b"/a", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
-        (b"/n", LaunchAt::Need, LaunchWant::New),
-        (b"/needs", LaunchAt::Need, LaunchWant::Walk),
         (b"/open", LaunchAt::Home, LaunchWant::Opened),
         (
             b"/ask Please help",
@@ -3238,17 +3322,12 @@ fn the_launchpad_takes_its_own_words() {
         ),
         (b"/chats 1", LaunchAt::Home, LaunchWant::Copy),
         (b"/chats 9", LaunchAt::Home, LaunchWant::Copy),
-        (b"/new 1", LaunchAt::Home, LaunchWant::Copy),
-        (b"/br", LaunchAt::Home, LaunchWant::Brief),
+        (b"/new hello", LaunchAt::Home, LaunchWant::Copy),
+        (b"/tell The export button is grey", LaunchAt::Home, LaunchWant::Copy),
         (b"Use a comma", LaunchAt::Aside, LaunchWant::Reply),
-        (b"Use a comma", LaunchAt::AsideFromRow, LaunchWant::Reply),
     ] {
-        let aside = matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow);
-        let mut host = if matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow | LaunchAt::Need) {
-            waiting_at(false)
-        } else {
-            one_chat_host()
-        };
+        let aside = matches!(at, LaunchAt::Aside);
+        let mut host = if aside { waiting_at(false) } else { one_chat_host() };
         if matches!(at, LaunchAt::NewChat) {
             host.went(Address::NewChat);
             let duties = host.report(Report::Due);
@@ -3256,7 +3335,7 @@ fn the_launchpad_takes_its_own_words() {
         }
         let object = aside.then(|| shared_question(&host));
         if let Some(object) = object {
-            host.tell(Told::Walk { first: matches!(at, LaunchAt::AsideFromRow).then_some(object) });
+            host.tell(Told::Walk { first: object });
             give(&mut host, Event::Aside { object });
         }
         typed(&mut host, words);
@@ -3298,21 +3377,9 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!(host.state().place(), None);
                 assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
             }
-            LaunchWant::Brief => {
-                assert_eq!(host.view.tab(), Some(Tab::Brief), "{words:?}");
-                assert!(text(&mut host).contains("Reading Project's brief…"));
-            }
-            LaunchWant::Walk => {
-                assert!(host.state().walk().is_some_and(|walk| walk.first().is_none()), "{words:?}");
-                assert_eq!((host.words()).len(), 0);
-            }
             LaunchWant::Opened => {
                 assert_eq!(duties.open.as_deref(), Some(b"http://127.0.0.1:8367/Project".as_slice()));
                 assert_eq!((host.words()).len(), 0);
-            }
-            LaunchWant::New => {
-                assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
-                assert!(host.state().walk().is_none(), "/n runs /new before /needs");
             }
             LaunchWant::Reply => {
                 let object = object.expect("aside question");
@@ -4374,15 +4441,6 @@ fn start_gives_the_look_then_launchpad_once_but_a_theme_only_gives_the_look() {
     host.events.clear();
     host.keep_theme(temper_client_tui::theme::ThemeChoice::Light, &mut Duties::default());
     assert_eq!(host.events, [discriminant(&root::Event::LookKept { look })]);
-}
-
-#[test]
-fn bare_chats_opens_the_project_chat_list() {
-    let mut host = left_off_host();
-    typed(&mut host, b"/chats");
-    host.frame();
-    host.report(Report::Key(Key::Enter));
-    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
 }
 
 #[test]

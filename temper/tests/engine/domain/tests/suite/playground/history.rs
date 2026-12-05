@@ -189,11 +189,20 @@ pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
 }
 
 pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u32) {
+    connect_worker(d, slots);
+    milestone_offer(d, chat, [(b"First goal", first_words), (b"Second goal", b"Finish the draft.")]);
+}
+
+pub(super) fn milestone_offer(
+    d: &mut Driver,
+    chat: u64,
+    [(first, first_words), (second, second_words)]: [(&[u8], &[u8]); 2],
+) {
     use temper_protocol_worker_wire::v1 as w;
     let goals = [
         w::Goal {
             name: b"one".as_slice().into(),
-            title: b"First goal".as_slice().into(),
+            title: first.into(),
             after: skein_lib::List::with_capacity(0),
             budget: Some(20),
             words: first_words.into(),
@@ -202,10 +211,10 @@ pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u
         },
         w::Goal {
             name: b"two".as_slice().into(),
-            title: b"Second goal".as_slice().into(),
+            title: second.into(),
             after: skein_lib::List::with_capacity(0),
             budget: Some(20),
-            words: b"Finish the draft.".as_slice().into(),
+            words: second_words.into(),
             line: 8,
             budget_line: Some(9),
         },
@@ -213,7 +222,6 @@ pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u
     commit_offer(
         d,
         chat,
-        slots,
         w::OfferFacts {
             way: Some(b"milestone".as_slice().into()),
             title: b"The offered milestone".as_slice().into(),
@@ -228,10 +236,10 @@ pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u
 
 pub(super) fn land_offer(d: &mut Driver, chat: u64, title: &[u8], check: skein_forge::api::Check) {
     use temper_protocol_worker_wire::v1 as w;
+    connect_worker(d, 1);
     commit_offer(
         d,
         chat,
-        1,
         w::OfferFacts {
             way: Some(b"land".as_slice().into()),
             title: title.into(),
@@ -244,16 +252,15 @@ pub(super) fn land_offer(d: &mut Driver, chat: u64, title: &[u8], check: skein_f
     );
 }
 
-fn commit_offer(
+pub(super) fn commit_offer(
     d: &mut Driver,
     chat: u64,
-    slots: u32,
     facts: temper_protocol_worker_wire::v1::OfferFacts,
     check: Option<skein_forge::api::Check>,
 ) {
     use skein_forge::api::{Answer, Read};
     use temper_protocol_worker_wire::v1::{self as w, Record};
-    connect_worker(d, slots);
+    let before = started(d, 81).len();
     let run = d
         .delivered
         .iter()
@@ -261,7 +268,20 @@ fn commit_offer(
             Delivery::Assigned { assignment, .. } if assignment.task == chat => Some(assignment.clone()),
             _ => None,
         })
-        .expect("copy assigned under the fixture's git credential grant");
+        .unwrap_or_else(|| {
+            let runs: Vec<_> = d
+                .delivered
+                .iter()
+                .filter_map(|out| match out {
+                    Delivery::Assigned { assignment, .. } => Some(assignment.task),
+                    _ => None,
+                })
+                .collect();
+            panic!(
+                "copy {chat} needs an assignment: phase {:?}, assigned {runs:?}",
+                d.task(chat).map(|row| &row.phase)
+            );
+        });
     let item = &run.workspace.repositories[0];
     let branch = &item.copy.as_ref().expect("copy offer ref").offer;
     let Answer::Commit(base) =
@@ -306,7 +326,7 @@ fn commit_offer(
     });
     assert!(matches!(answer, Some(w::Answer::Offered(w::Offered { standing: false, .. }))), "{answer:?}");
     assert!(d.root.forge().copy(chat).and_then(|copy| copy.offer(1)).is_none());
-    assert_eq!(started(d, 81), [] as [&forge::StartAnswer; 0], "an admitted push is not a standing offer");
+    assert_eq!(started(d, 81).len(), before, "an admitted push is not a standing offer");
 
     // The worker confirms the offer at its unchanged base; readback makes it standing.
     let left = w::Left {

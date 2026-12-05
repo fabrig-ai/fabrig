@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+ Chats 12   Needs you 4+   Team 4   Brief   Config                 Tab switches
                            ──────
    Prover    tests    NOW LINE
    Triager   triage   NOW LINE
@@ -21,13 +21,13 @@
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                   4+ need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                      4+ need you · Tab
 --
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.eeeeeeee...eeeeeeeeefff...gggggg...eeeee..........................eeeeeeeeeeee.
+.eeeeeeee...eeeeeeeeefff...gggggg...eeeee...eeeeee.................eeeeeeeeeeee.
 ...........................gggggg...............................................
 ...cccccccccceeeeeeeeeeeeeeeee..................................................
 ...cccccccccceeeeeeeeeeeeeeeee..................................................
@@ -46,7 +46,7 @@
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
 iihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..............................
 hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-.jjjjjjhhheeeeehhheeeeeeeeeeeeeeeeeeeeee...................iiiiiiiiiiihhheeeeee.
+.jjjjjjhhheeeeehhheeeeeeeeeeeeeeeeeeeeee......................iiiiiiiiiiihhheee.
 --
 a: fore #1B76FD
 b: fore #00C4FE

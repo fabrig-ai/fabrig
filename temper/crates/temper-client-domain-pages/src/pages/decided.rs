@@ -459,7 +459,6 @@ fn watch_projects(root: &dyn Root, decisions: bool) -> List<u32> {
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Ask { .. }
-        | Address::Work { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -625,10 +624,10 @@ impl Pages {
     pub const fn overturn_busy(&self) -> bool {
         self.overturns.pending.is_some()
     }
-    /// The section’s focus count, raised by each Limits act.
+    /// A focus request held for this visit to the project's How work runs.
     #[must_use]
-    pub const fn limits_focus(&self) -> u64 {
-        self.limits_focus
+    pub fn reaches_focus(&self, project: u32) -> Option<u64> {
+        if self.reaches_focus_for == Some(project) { Some(self.reaches_focus_count) } else { None }
     }
 }
 
@@ -636,7 +635,9 @@ pub fn act(root: &mut dyn Routing, env: &Env<Limits>, act: Act) {
     match act {
         Act::Overturn { project, number } => overturn(root, env, project, number),
         Act::Limits { project } => {
-            root.pages_mut().limits_focus = root.pages().limits_focus.checked_add(1).expect("focus count fits");
+            let pages = root.pages_mut();
+            pages.reaches_focus_count = pages.reaches_focus_count.checked_add(1).expect("focus count fits");
+            pages.reaches_focus_for = Some(project);
             root.request(env, super::Request::Show { address: Address::Settings { project } });
         }
     }
@@ -692,7 +693,6 @@ fn overturn(root: &mut dyn Routing, env: &Env<Limits>, project: u32, number: u32
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Ask { .. }
-        | Address::Work { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members

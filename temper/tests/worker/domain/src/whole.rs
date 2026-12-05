@@ -342,8 +342,8 @@ impl World {
             Request::Encode { owner, value } => {
                 self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
             }
-            Request::Fact { owner, body } => {
-                self.owed.push_back(Event::Activity { owner, activity: protocol::activity(&body) });
+            Request::Fact { owner, fact } => {
+                self.owed.push_back(protocol::fact(owner, fact));
             }
             Request::Io { owner, op, deadline } => self.io(owner, op, deadline),
             Request::CancelIo { owner } => {
@@ -436,6 +436,7 @@ impl World {
             | host::LinkUp::Logins { .. }
             | host::LinkUp::SignedOut { .. }
             | host::LinkUp::Piece { .. }
+            | host::LinkUp::Background { .. }
             | host::LinkUp::Unauthorized { .. }
             | host::LinkUp::Usage { .. }
             | host::LinkUp::Limited { .. }
@@ -747,20 +748,41 @@ impl World {
         let declared = smith_domain_run::outcome::Declared::Change(change);
         let outcome = agent::Declared::new(declared, u64::MAX).expect("bounded change result");
         self.say(agent::Up::Answer {
-            answer: agent::Answer { read: None, turns, spent: 0, result: agent::RunResult::Accepted { outcome } },
+            answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns,
+                spent: 0,
+                result: agent::RunResult::Accepted { outcome },
+            },
         })
     }
 
     fn park(&mut self) -> Result<(), String> {
         self.say(agent::Up::Answer {
-            answer: agent::Answer { read: None, turns: 0, spent: 0, result: agent::RunResult::Parked },
+            answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result: agent::RunResult::Parked,
+            },
         })?;
         self.gone()?;
         Ok(())
     }
 
     fn finish(&mut self) -> Result<(), String> {
-        let answer = agent::Answer { read: None, turns: 0, spent: 0, result: protocol::report(b"done") };
+        let answer = agent::Answer {
+            cut_short: Box::default(),
+            parked_budget: None,
+            read: None,
+            turns: 0,
+            spent: 0,
+            result: protocol::report(b"done"),
+        };
         self.say(agent::Up::Answer { answer })?;
         Ok(())
     }
@@ -799,6 +821,8 @@ impl World {
                     self.say(agent::Up::Turn { turn: protocol::turn(1, 0, 8) })?;
                 }
                 let answer = agent::Answer {
+                    cut_short: Box::default(),
+                    parked_budget: None,
                     read: None,
                     turns: u32::from(matches!(case, Case::Drained | Case::LinkDrained)),
                     spent: 0,

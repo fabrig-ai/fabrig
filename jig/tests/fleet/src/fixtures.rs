@@ -37,6 +37,7 @@ pub fn terminal(answer: jig_domain_fleet::Answer, owner: skein_lib::Token) -> Bo
     };
     Box::new(Terminal {
         outcome: Outcome::End(end),
+        stopped: jig_domain_contract::ops::RunStop::empty(),
         cumulative: 0,
         read: None,
         refused: Box::new([]),

@@ -15,9 +15,12 @@ use temper_client_domain::pages::chat::Shown;
 use temper_client_domain::{self as d, Domain, Event};
 use temper_client_view_parts::shared;
 
+mod thinking;
+
 pub(super) use f::conversation::chat_event;
 use f::conversation::{
-    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, line, root, task, text, turn, words,
+    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, delegate, heard, line, root, task,
+    text, turn, words,
 };
 use f::note_call;
 
@@ -102,9 +105,8 @@ fn draw_into(
     foot.columns = columns;
     foot.launchpad = false;
     foot.rule = Some(foot::Rule {
-        project: None,
+        kind: foot::RuleKind::Chat { task: Some(TASK) },
         title: chat::cut(&shared::heading(request), view.words()),
-        task: Some(TASK),
         place: f::ADDRESS.authority(),
     });
     foot.closed = Some("Claude Opus 5.5 · high".as_bytes().into());
@@ -112,7 +114,7 @@ fn draw_into(
     foot.composer.as_mut().unwrap().placeholder = view.words().say(crate::words::Word::ChatReply, &[]);
     foot.composer.as_mut().unwrap().focus = 1;
     if list.is_none() {
-        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000) };
+        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000), label: None };
         foot.pause = true;
     }
     foot.list = list;
@@ -123,7 +125,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
         head: None,
         to_end: 1,
         intro: None,
-        entries,
+        entries: f::conversation::transcript(entries),
         accepted: Box::default(),
         pane: None,
         wall: f::NOW,
@@ -139,8 +141,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
 }
 struct Row {
     name: &'static str,
-    input: Option<Input>,
-    data: Option<Chat>,
+    input: Input,
     entries: &'static [(Style, &'static str)],
     end: usize,
     ordered: Option<u32>,
@@ -148,7 +149,7 @@ struct Row {
     code: usize,
 }
 fn row(name: &'static str, input: Input, entries: &'static [(Style, &'static str)]) -> Row {
-    Row { name, input: Some(input), data: None, entries, end: 0, ordered: None, failed: false, code: 0 }
+    Row { name, input, entries, end: 0, ordered: None, failed: false, code: 0 }
 }
 #[test]
 fn the_request_title_is_cut_at_word_boundaries() {
@@ -306,19 +307,19 @@ fn the_chat_draws_each_entry() {
             },
             &[(look::RUN, "note")],
         ),
-        Row {
-            name: "card lines",
-            input: None,
-            data: Some(data(Box::new([
-                Entry::Delegation { title: b"csv-export".as_slice().into(), state: b"Landed".as_slice().into() },
-                Entry::Proposal(b"Change the settings".as_slice().into()),
-            ]))),
-            entries: &[(look::AGENT, "csv-export · Landed"), (look::AGENT, "Proposal Change the settings")],
-            end: 0,
-            ordered: None,
-            failed: false,
-            code: 0,
-        },
+        row(
+            "delegation lines and proposal card",
+            landed_change_with_proposal(),
+            &[
+                (look::SAID, "What landed overnight?"),
+                (look::AGENT, "Started a change: csv-export"),
+                (look::AGENT, "I sent the change."),
+                (look::RUN, "Read task 7"),
+                (look::AGENT, "The change ended: csv-export · Landed"),
+                (look::AGENT, "I saw it land."),
+                (look::AGENT, "Proposal Use plain conditions"),
+            ],
+        ),
         row(
             "requester cancellation is hidden",
             Input {
@@ -348,18 +349,15 @@ fn the_chat_draws_each_entry() {
     let mut view = view();
     let foot_root = f::live(Some(f::me(&[b"Hello"]))).0;
     let mut failures = List::uncapped();
-    for mut row in rows {
-        let part = if let Some(input) = row.input {
-            let root = root(&input);
-            let tui = Tui::new(f::ADDRESS);
-            chat::read(&root, &tui, view.words(), f::NOW)
-        } else {
-            row.data.take().unwrap()
-        };
+    for row in rows {
+        let root = root(&row.input);
+        let part = chat::read(&root, &Tui::new(f::ADDRESS), view.words(), f::NOW);
         draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
         let tree = view.tree();
-        if row.name == "card lines" {
+        if row.name == "delegation lines and proposal card" {
             for (bytes, styles) in [
+                (b"Started a change: ".as_slice(), &[look::HINT][..]),
+                (b"The change ended: ".as_slice(), &[look::HINT][..]),
                 (b"csv-export".as_slice(), &[][..]),
                 (" · ".as_bytes(), &[look::FAINT][..]),
                 (b"Landed".as_slice(), &[look::HINT][..]),
@@ -401,6 +399,37 @@ fn the_chat_draws_each_entry() {
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
 }
 
+fn landed_change_with_proposal() -> Input {
+    let mut change = delegate(DELEGATE, b"csv-export");
+    change.result_contract = c::TaskContractDocument::Change { connector: 1, kind: 1, words: 64 };
+    change.chip.details.phase = c::ChipPhase::Ended;
+    change.chip.phase = c::Phase::Done;
+    change.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Change {
+        kind: 1,
+        part: c::Part { connector: 1, kind: c::PartKind::Result, key: c::PartKey::Number(DELEGATE) },
+        words: c::DocumentText::complete(text(b"abcde0123")),
+    }))));
+    Input {
+        proposal: true,
+        delegates: Box::new([change]),
+        rows: Box::new([
+            turn(&[
+                f::delegation_call(),
+                c::Block::Text(text(b"I sent the change.")),
+                call(2, b"see", br#"{"address":"task 7"}"#, false),
+                result(2, "Result from task 7:\nabcde0123", false),
+                c::Block::Text(text(b"I saw it land.")),
+            ]),
+            heard(2, DELEGATE, b"abcde0123"),
+            line(
+                3,
+                c::Activity::Decided { revision: 1, proposal: Some(c::DecidedProposal { number: 13, made: true }) },
+            ),
+        ]),
+        ..Input::empty()
+    }
+}
+
 /// A chat of two activity pages: an older one from its start with a run and its first words
 /// line, and a newest one that weighs a screen and a half, where an opening by weight stops.
 fn two_pages() -> Input {
@@ -424,9 +453,41 @@ fn two_pages() -> Input {
     Input { rows: Box::new([newest]), earlier: Box::new([run, said]), ..Input::empty() }
 }
 
+#[test]
+fn a_chat_draws_its_history_only_after_the_whole_opening() {
+    use f::conversation::{activity_read, reply_activity, root_watching};
+    const OLDER: &[u8] = b"older";
+    const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 8 };
+    let input = Input { hold_activity: true, ..two_pages() };
+    let (mut root, watches) = root_watching(&input, f::conversation::chat_limits());
+    let mut view = view();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: SHORT.columns });
+    let waiting = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
+    assert!(skein_lib::bytes::find(&waiting, b"Reply").is_some(), "the box stands while reading");
+    let out = reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(OLDER));
+    assert_eq!(run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text(), waiting);
+
+    reply_activity(&mut root, activity_read(out, OLDER), input.earlier, None);
+    let end = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
+    assert!(skein_lib::bytes::find(&end, b"The answer").is_some());
+    assert!(skein_lib::bytes::find(&end, b"Later words").is_some());
+    let whole = run_frame(&mut view, &tui, &root, f::NOW).text();
+    let request = skein_lib::bytes::find(&whole, REQUEST).unwrap();
+    let words = skein_lib::bytes::find(&whole, b"Later words").unwrap();
+    let answer = skein_lib::bytes::find(&whole, b"The answer").unwrap();
+    assert!(request < words && words < answer);
+}
+
 fn card_entries() -> Box<[Entry]> {
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
+    let chat = root(&Input {
+        rows: Box::new([turn(&[f::delegation_call()])]),
+        delegates: Box::new([delegate(DELEGATE, CARD_TITLE)]),
+        ..Input::empty()
+    });
+    let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let [_, start] =
+        *Box::<[chat::TranscriptEntry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
     let mut page = temper_client_view_kit::cards::batch_proposal();
     let c::ReadValue::Proposal(proposal) = &mut page else { unreachable!() };
     let c::ProposalAction::Batch(tasks) = &mut proposal.action else { unreachable!() };
@@ -436,23 +497,18 @@ fn card_entries() -> Box<[Entry]> {
     ])));
     let root = temper_client_view_kit::chat::proposal_root_with_document(None, Some(page));
     let card = root.pages().chat().unwrap().cards.as_slice().first().unwrap();
-    Box::new([chat::read::delegated(&task, &f::words()), chat::read::proposal(card).unwrap()])
+    Box::new([start.entry, chat::read::proposal(card).unwrap()])
 }
 
 #[test]
 fn the_chat_reads_card_titles_whole() {
     assert_eq!(CARD_TITLE.len(), 100);
-    let words = f::words();
-    let mut task = task();
-    task.chip.title = c::DocumentText::complete(text(CARD_TITLE));
-    let expected = shared::delegation_line(&task, words.view()).state;
-    assert_eq!(expected.as_ref(), b"Running");
     let entries = card_entries();
-    let Entry::Delegation { title, state } = &entries[0] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
-    assert_eq!(state, &expected);
-    let Entry::Proposal(title) = &entries[1] else { unreachable!() };
-    assert_eq!(title.as_ref(), CARD_TITLE);
+    let [Entry::DelegateStarted { title: start, .. }, Entry::Proposal(proposal)] = entries.as_ref() else {
+        unreachable!()
+    };
+    assert_eq!(start.as_ref(), CARD_TITLE);
+    assert_eq!(proposal.as_ref(), CARD_TITLE);
 }
 
 #[test]
@@ -1180,7 +1236,7 @@ fn drawings_stay_in_the_conversation_not_the_pane() {
             let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Size { columns: 80 });
             let mut part = chat::read(&root, &tui, view.words(), f::NOW);
-            part.entries = Box::new([Entry::Agent { words: body.into(), growing: false }]);
+            part.entries = f::conversation::transcript(Box::new([Entry::Agent { words: body.into(), growing: false }]));
             draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
             let tree = view.tree();
             assert_eq!(tree.nodes().iter().filter(|n| n.role == Role::Drawing).count(), drawings, "{mode:?}");
@@ -1260,7 +1316,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns });
     let mut part = chat::read(&root, &tui, &f::words(), f::NOW);
-    part.entries = Box::new([
+    part.entries = f::conversation::transcript(Box::new([
         Entry::Said(PANE_REQUEST.into()),
         Entry::Agent { words: PANE_ANSWER.into(), growing: false },
         Entry::Run(shared::RunLine {
@@ -1274,7 +1330,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
             calls: Box::default(),
         }),
         Entry::Agent { words: PANE_QUESTION.into(), growing: false },
-    ]);
+    ]));
     let mut foot = foot::read(&root, &tui, &f::words(), f::NOW);
     foot.project = Some(b"cowsql".as_slice().into());
     foot.closed = Some("Opus 5.5 · xhigh".as_bytes().into());
@@ -1651,7 +1707,7 @@ fn working_task() -> c::Task {
 
 fn working_rows(ended: bool) -> Box<[c::DecodedActivityLine]> {
     let said = timed_words(1, SAID_MS, b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
-    if ended { Box::new([said, run_end(2, ENDED_MS)]) } else { Box::new([said]) }
+    if ended { Box::new([said, timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Finished)]) } else { Box::new([said]) }
 }
 
 fn timed_words(position: u64, millis: u64, bytes: &[u8]) -> c::DecodedActivityLine {
@@ -1676,9 +1732,35 @@ fn timed_reply(position: u64, millis: u64, number: u32, blocks: &[c::Block]) -> 
 }
 
 fn run_end(position: u64, millis: u64) -> c::DecodedActivityLine {
-    let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
+    timed_end(position, millis, ATTEMPT, c::RunEnd::Parked)
+}
+
+fn timed_end(position: u64, millis: u64, attempt: u64, end: c::RunEnd) -> c::DecodedActivityLine {
+    timed_end_with_facts(position, millis, attempt, end, None, &[])
+}
+
+fn timed_end_with_facts(
+    position: u64,
+    millis: u64,
+    attempt: u64,
+    end: c::RunEnd,
+    bound: Option<c::RunBound>,
+    descriptions: &[&[u8]],
+) -> c::DecodedActivityLine {
+    let mut cut = List::with_capacity(u32::try_from(descriptions.len()).unwrap());
+    for description in descriptions {
+        cut.push(text(description)).unwrap();
+    }
+    let mut end = line(position, c::Activity::RunEnded { attempt, end, spent: 0, bound, cut });
     end.source.at = wall_ms(millis);
     end
+}
+
+fn timed_begin(position: u64, millis: u64, attempt: u64) -> c::DecodedActivityLine {
+    let mut began =
+        line(position, c::Activity::RunBegan { attempt, why: c::RunWhy::Ready, resumed: false, fresh: None });
+    began.source.at = wall_ms(millis);
+    began
 }
 
 fn active_at_words() -> Domain {
@@ -1764,20 +1846,32 @@ fn first_turn_uses_the_chat_requests_time() {
     const END_MS: u64 = MADE_MS + 18_000;
     let mut chat = working_task();
     chat.made = wall_ms(MADE_MS);
-    let root = root(&Input { task: Some(Box::new(chat)), rows: Box::new([run_end(1, END_MS)]), ..Input::empty() });
+    let root = root(&Input {
+        task: Some(Box::new(chat)),
+        rows: Box::new([
+            timed_reply(1, END_MS, 1, &[c::Block::Text(text(b"Three changes landed."))]),
+            run_end(2, END_MS),
+        ]),
+        ..Input::empty()
+    });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
-    assert!(foot_rows(&frame).0.contains("❯ What landed overnight?\n\nWorked for 18 s · 00:02"));
+    assert!(
+        foot_rows(&frame).0.contains("❯ What landed overnight?\n\n✦ Three changes landed.\n\nWorked for 18 s · 00:02")
+    );
 }
 
 #[test]
 fn a_delegate_wake_uses_its_recorded_run_beginning() {
     const BEGIN_MS: u64 = 120_000;
     const END_MS: u64 = BEGIN_MS + 18_000;
-    let mut began =
-        line(3, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Ready, resumed: false, fresh: None });
-    began.source.at = wall_ms(BEGIN_MS);
+    const NEXT_ATTEMPT: u64 = ATTEMPT + 1;
     let root = root(&Input {
-        rows: Box::new([timed_words(1, SAID_MS, b"Ask a delegate."), run_end(2, ENDED_MS), began, run_end(4, END_MS)]),
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Ask a delegate."),
+            timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Finished),
+            timed_begin(3, BEGIN_MS, NEXT_ATTEMPT),
+            timed_end(4, END_MS, NEXT_ATTEMPT, c::RunEnd::Finished),
+        ]),
         ..Input::empty()
     });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(END_MS)).text();
@@ -1791,6 +1885,363 @@ fn a_run_end_without_its_start_adds_no_line() {
         root(&Input { rows: Box::new([run_end(2, ENDED_MS), run_end(3, ENDED_MS)]), older: true, ..Input::empty() });
     let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
     assert!(!foot_rows(&frame).0.contains("Worked for"));
+}
+
+const PARKED: &str = "⏸ Stopped without replying. Send anything to carry on.";
+const CARRY_ON: &str = "❯ Send anything to carry on, or ← to leave.";
+const CUT_COMMAND: &[u8] = b"Run the brief's exit tests";
+
+fn parked_mid_work(working: bool, cut: &[&[u8]]) -> Domain {
+    let mut chat = task();
+    chat.chip.title = c::DocumentText::complete(text(b"ways description"));
+    root(&Input {
+        task: Some(Box::new(chat)),
+        working,
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Only your own fixture."),
+            timed_reply(
+                2,
+                WORKING_AT_MS,
+                1,
+                &[
+                    c::Block::Text(text(
+                        b"Only my own fixture. I'll make it neutral so nobody reads it as the project's wording:",
+                    )),
+                    call(1, b"Edit", b"{}", false),
+                ],
+            ),
+            timed_reply(3, ENDED_MS, 2, &[call(2, b"wait", b"{}", false)]),
+            timed_end_with_facts(4, ENDED_MS, ATTEMPT, c::RunEnd::Parked, None, cut),
+        ]),
+        ..Input::empty()
+    })
+}
+
+#[test]
+fn parking_mid_work_draws_the_end_after_calls() {
+    let root = parked_mid_work(false, &[]);
+    let mut view = view();
+    let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    let (body, ..) = foot_rows(&shown);
+    let (work, ending) = body.split_once(PARKED).unwrap();
+    assert!(work.ends_with("▸ Edited 1 file, wait  1 min\n\n"), "{body}");
+    assert!(ending.trim_end().is_empty(), "{body}");
+    assert!(!work.contains("Worked for"), "{body}");
+    assert_eq!(f::find(view.tree(), Role::Paragraph, PARKED.as_bytes()).styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the frame embeds its generated golden")]
+fn a_chat_parked_mid_work_is_its_golden() {
+    const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 100, rows: 24 };
+    let root = parked_mid_work(false, &[CUT_COMMAND]);
+    let mut view = view();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: SIZE.columns });
+    crate::build(&mut view, &tui, &root, wall_ms(ENDED_MS), &mut Queue::uncapped());
+    goldens::check(&[goldens::Golden {
+        name: "chat-parked-mid-work-100x24-dark",
+        tree: view.tree(),
+        scheme: Scheme::Dark,
+        size: SIZE,
+        background: None,
+        focus: skein_ui_screen::Focus { follow: true, ..skein_ui_screen::Focus::default() },
+        want: include_bytes!("golden/chat-parked-mid-work-100x24-dark.txt"),
+    }]);
+}
+
+#[test]
+fn the_box_prompts_to_carry_on_until_work_restarts() {
+    for (working, expected) in [(false, CARRY_ON), (true, "❯ Reply, or ← to leave.")] {
+        let root = parked_mid_work(working, &[]);
+        let shown = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&shown, "or ← to leave.").1, expected);
+    }
+}
+
+fn assert_run_end_line(root: &Domain, expected: &[u8]) {
+    let mut view = view();
+    crate::build(&mut view, &run_tui(), root, wall_ms(ENDED_MS), &mut Queue::uncapped());
+    let line = f::find(view.tree(), Role::Paragraph, expected);
+    assert_eq!(line.styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+fn a_silent_park_names_the_commands_it_cut_short() {
+    // ActivityRunEnded.cut and its item ceiling (jig/docs/design/protocol/client/wire.md, 1).
+    const CUT_MAX: usize = 16;
+    const DESCRIPTION_MAX: usize = 256;
+    let full_words = [b'x'; DESCRIPTION_MAX];
+    let full_cut = [full_words.as_slice(); CUT_MAX];
+    let full_line = skein_lib::bytes::concat(&[
+        "⏸ Stopped without replying, and its commands \"".as_bytes(),
+        &full_words,
+        b"\" and 15 more were cut short. Send anything to carry on.",
+    ]);
+    let named_more = "⏸ Stopped without replying, and its commands \"Run the brief's exit tests\" and 1 more were cut short. Send anything to carry on.";
+    for (descriptions, expected) in [
+        ([CUT_COMMAND, b"Check the fixture"].as_slice(), named_more.as_bytes()),
+        (&[b"", CUT_COMMAND], named_more.as_bytes()),
+        (
+            &[b""],
+            "⏸ Stopped without replying, and a command it started was cut short. Send anything to carry on.".as_bytes(),
+        ),
+        (
+            &[b"", b""],
+            "⏸ Stopped without replying, and 2 commands it started were cut short. Send anything to carry on."
+                .as_bytes(),
+        ),
+        (&full_cut, full_line.as_ref()),
+    ] {
+        assert_run_end_line(&parked_mid_work(false, descriptions), expected);
+    }
+}
+
+// The measured bounds in run-end.md, 1, plus the spend example's budget.
+const ONE_HOUR: c::RunBound = c::RunBound::Time(Duration::from_secs(3_600));
+const EIGHT_HOURS: c::RunBound = c::RunBound::Time(Duration::from_secs(8 * 3_600));
+const FORTY_FIVE_MINUTES: c::RunBound = c::RunBound::Time(Duration::from_secs(45 * 60));
+const TURN_LIMIT: c::RunBound = c::RunBound::Turns(64);
+const SPEND_LIMIT: c::RunBound = c::RunBound::Spend(1_000_000);
+const PAUSED_AT_AN_HOUR: &str = "⏸ Paused at its 1 hour limit. Its work is saved; send anything to carry on.";
+
+fn bounded_chat(end: c::RunEnd, bound: c::RunBound, blocks: &[c::Block], cut: &[&[u8]]) -> Domain {
+    root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"What landed?"),
+            timed_reply(2, ENDED_MS, 1, blocks),
+            timed_end_with_facts(3, ENDED_MS, ATTEMPT, end, Some(bound), cut),
+        ]),
+        ..Input::empty()
+    })
+}
+
+#[test]
+fn a_bounded_end_names_what_ran_out() {
+    let wait = [call(1, b"wait", b"{}", false)];
+    for (end, bound, expected) in [
+        (c::RunEnd::Parked, ONE_HOUR, PAUSED_AT_AN_HOUR),
+        (
+            c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None },
+            TURN_LIMIT,
+            "⏸ Paused at its 64 turn limit. Its work is saved; send anything to carry on.",
+        ),
+        (c::RunEnd::Parked, EIGHT_HOURS, "⏸ Paused at its 8 hour limit. Its work is saved; send anything to carry on."),
+        (
+            c::RunEnd::Parked,
+            FORTY_FIVE_MINUTES,
+            "⏸ Paused at its 45 minute limit. Its work is saved; send anything to carry on.",
+        ),
+        (c::RunEnd::Parked, SPEND_LIMIT, "⏸ Paused: its budget is spent. Its work is saved."),
+    ] {
+        assert_run_end_line(&bounded_chat(end, bound, &wait, &[CUT_COMMAND]), expected.as_bytes());
+    }
+}
+
+#[test]
+fn a_measured_bound_replaces_the_time_after_a_reply() {
+    let root = bounded_chat(c::RunEnd::Parked, ONE_HOUR, &[c::Block::Text(text(b"Here is my reply."))], &[]);
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+    let (body, ..) = foot_rows(&frame);
+    assert!(body.contains("✦ Here is my reply.\n\n⏸ Paused at its 1 hour limit."), "{body}");
+    assert!(!body.contains("Worked for"), "{body}");
+}
+
+#[test]
+fn the_composer_follows_a_bounds_invitation() {
+    let reply = [c::Block::Text(text(b"Here is my reply."))];
+    for (bound, expected) in [(ONE_HOUR, CARRY_ON), (SPEND_LIMIT, "❯ Reply, or ← to leave.")] {
+        let root = bounded_chat(c::RunEnd::Parked, bound, &reply, &[]);
+        let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&frame, "or ← to leave.").1, expected);
+    }
+}
+
+#[test]
+fn a_last_turn_with_reply_words_keeps_its_time() {
+    let reply = c::Block::Text(text(b"Here is my reply."));
+    // The conversation decoder keeps accepted finish words as assistant text, not a call.
+    let finished = c::Block::Text(text(b"Here is the completed work."));
+    let words_only = [reply.clone()];
+    for blocks in [words_only.as_slice(), &[call(2, b"wait", b"{}", false), reply], &[finished]] {
+        let root = root(&Input {
+            rows: Box::new([
+                timed_words(1, SAID_MS, b"What landed?"),
+                timed_reply(2, ENDED_MS, 1, blocks),
+                run_end(3, ENDED_MS),
+            ]),
+            ..Input::empty()
+        });
+        let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+        let Some(chat::TranscriptEntry { entry: Entry::Worked { .. }, .. }) = part.entries.last() else {
+            unreachable!("reply did not keep its time: {:?}", part.entries);
+        };
+    }
+}
+
+#[test]
+fn a_delivered_offer_keeps_its_time_after_waiting() {
+    const DELIVER: u64 = 1;
+    let root = root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Make me an offer."),
+            timed_reply(2, WORKING_AT_MS, 1, &[
+                call(DELIVER, b"deliver", b"{}", false),
+                c::Block::Result {
+                    call: DELIVER,
+                    summary: text(b"delivered\nreceipt directory=0 text=offer 4, at a123; your checkout stays detached, as expected"),
+                    failed: false,
+                },
+            ]),
+            timed_reply(3, ENDED_MS, 2, &[call(2, b"wait", b"{}", false)]),
+            run_end(4, ENDED_MS),
+        ]),
+        ..Input::empty()
+    });
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(ENDED_MS));
+    let Some(chat::TranscriptEntry { entry: Entry::Worked { .. }, .. }) = part.entries.last() else {
+        unreachable!("offer did not keep its time: {:?}", part.entries);
+    };
+}
+
+#[test]
+fn a_silent_delegate_wake_leaves_no_second_end_line() {
+    const NEXT_ATTEMPT: u64 = ATTEMPT + 1;
+    const BEGAN: u64 = 120_000;
+    const END: u64 = 125_000;
+    let root = root(&Input {
+        rows: Box::new([
+            timed_words(1, SAID_MS, b"Ask a delegate."),
+            timed_reply(2, ENDED_MS, 1, &[c::Block::Text(text(b"I asked a delegate."))]),
+            run_end(3, ENDED_MS),
+            heard(4, DELEGATE, b"The records are checked."),
+            timed_begin(5, BEGAN, NEXT_ATTEMPT),
+            timed_end(6, END, NEXT_ATTEMPT, c::RunEnd::Parked),
+        ]),
+        ..Input::empty()
+    });
+    let part = chat::read(&root, &run_tui(), &f::words(), wall_ms(END));
+    let [
+        chat::TranscriptEntry { entry: Entry::Said(_), .. },
+        chat::TranscriptEntry { entry: Entry::Said(_), .. },
+        chat::TranscriptEntry { entry: Entry::Agent { .. }, .. },
+        chat::TranscriptEntry { entry: Entry::Worked { .. }, .. },
+    ] = part.entries.as_ref()
+    else {
+        unreachable!("a silent delegate wake added an end line: {:?}", part.entries);
+    };
+}
+
+fn backing_off() -> c::Task {
+    let mut retrying = task();
+    retrying.chip.details.phase = c::ChipPhase::Active(c::RunStage::BackingOff { until: wall_ms(390_000) });
+    retrying
+}
+
+fn refused_rows(tries: usize, next: bool) -> Box<[c::DecodedActivityLine]> {
+    const MINUTE: u64 = 60_000;
+    // The fourth end is at five minutes, and the fifth end and next start at six.
+    const RUNS: [(u64, u64, u64); 5] = [
+        (ATTEMPT, 0, MINUTE),
+        (ATTEMPT + 1, 2 * MINUTE, 3 * MINUTE),
+        (ATTEMPT + 2, 3 * MINUTE, 4 * MINUTE),
+        (ATTEMPT + 3, 4 * MINUTE, 5 * MINUTE),
+        (ATTEMPT + 4, 5 * MINUTE, 6 * MINUTE),
+    ];
+    let mut rows = List::uncapped();
+    rows.push(timed_words(1, 0, b"I don't see your offer")).unwrap();
+    for &(attempt, began, ended) in RUNS.get(..tries).unwrap() {
+        let position = u64::from(rows.len()).checked_add(1).unwrap();
+        rows.push(timed_begin(position, began, attempt)).unwrap();
+        rows.push(timed_end(position.checked_add(1).unwrap(), ended, attempt, c::RunEnd::Refused)).unwrap();
+        if attempt == ATTEMPT {
+            // Another line between the ends makes the place of the folded line observable.
+            rows.push(timed_words(4, ended, b"Still waiting for the offer.")).unwrap();
+        }
+    }
+    if next {
+        let position = u64::from(rows.len()).checked_add(1).unwrap();
+        rows.push(timed_begin(position, 6 * MINUTE, ATTEMPT + 5)).unwrap();
+    }
+    rows.into_boxed()
+}
+
+#[test]
+fn a_refusal_streak_updates_in_the_first_ends_place() {
+    for (tries, next, task, expected, paint) in [
+        (4, false, backing_off(), "⚠ Couldn't start its run · trying again (4 tries, 5 min)", look::WARN),
+        (5, false, backing_off(), "⚠ Couldn't start its run · trying again (5 tries, 6 min)", look::WARN),
+        (5, true, task(), "⚠ Couldn't start its run for 6 min", look::HINT),
+    ] {
+        let root = root(&Input {
+            rows: refused_rows(tries, next),
+            task: Some(Box::new(task)),
+            working: true,
+            ..Input::empty()
+        });
+        let mut view = view();
+        let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(360_000)).text();
+        let part = chat::read(&root, &run_tui(), view.words(), wall_ms(360_000));
+        let [
+            chat::TranscriptEntry { entry: Entry::Said(_), .. },
+            chat::TranscriptEntry { entry: Entry::Said(_), .. },
+            chat::TranscriptEntry { entry: Entry::RunEnd(_), .. },
+            chat::TranscriptEntry { entry: Entry::Said(_), .. },
+        ] = part.entries.as_ref()
+        else {
+            unreachable!("refusal streak isn't one line at its first end: {:?}", part.entries);
+        };
+        let (row, line) = frame_row(&shown, "Couldn't start its run");
+        assert_eq!(line, expected);
+        assert!(row < frame_row(&shown, "Still waiting for the offer.").0);
+        assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[paint]);
+    }
+}
+
+#[test]
+fn a_final_refusal_asks_only_open_chats_to_retry() {
+    for (task, expected, placeholder) in [
+        (task(), "⚠ Couldn't start its run, and stopped trying. Send anything to try again.", CARRY_ON),
+        (cancelled_task(), "⚠ Couldn't start its run.", "❯ /new starts another chat, or ← to leave."),
+    ] {
+        let root = root(&Input {
+            rows: Box::new([timed_begin(1, SAID_MS, ATTEMPT), timed_end(2, ENDED_MS, ATTEMPT, c::RunEnd::Refused)]),
+            task: Some(Box::new(task)),
+            ..Input::empty()
+        });
+        let shown = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        assert_eq!(frame_row(&shown, "Couldn't start its run").1, expected);
+        assert_eq!(frame_row(&shown, "or ← to leave.").1, placeholder);
+    }
+}
+
+#[test]
+fn an_interrupted_run_says_why_and_whether_it_retries() {
+    let lost = c::RunEnd::Failed { class: c::HoldFailure::Lost, invalid_reason: None, unreadable: None };
+    let failed = c::RunEnd::Failed { class: c::HoldFailure::Run, invalid_reason: None, unreadable: None };
+    let suspended = c::RunEnd::Suspended { worker: 2, why: c::SuspendWhy::Restarted };
+    for (end, working, expected) in [
+        (c::RunEnd::Cancelled, false, "⏸ Stopped. Send anything to carry on."),
+        (suspended.clone(), false, "⏸ Its run stopped with its worker. Send anything to carry on."),
+        (suspended, true, "⏸ Its run stopped with its worker. Trying again."),
+        (lost.clone(), false, "⏸ Its run was lost. Send anything to carry on."),
+        (lost, true, "⏸ Its run was lost. Trying again."),
+        (failed.clone(), false, "⚠ Its run failed. Send anything to carry on."),
+        (failed, true, "⚠ Its run failed. Trying again."),
+    ] {
+        let root = root(&Input {
+            rows: Box::new([timed_end(1, ENDED_MS, ATTEMPT, end)]),
+            task: Some(Box::new(backing_off())),
+            working,
+            ..Input::empty()
+        });
+        let mut view = view();
+        let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
+        let (body, ..) = foot_rows(&shown);
+        assert!(body.trim_end().ends_with(expected), "{body}");
+        assert!(!body.contains("Worked for"), "{body}");
+        assert_eq!(f::find(view.tree(), Role::Paragraph, expected.as_bytes()).styles.as_slice(), &[look::HINT]);
+    }
 }
 
 #[test]
@@ -1867,10 +2318,13 @@ fn the_first_seen_clock_restarts_after_the_agent_stops() {
 fn only_the_working_row_shows_work_before_a_reply() {
     let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
     let talk = talk_root("working before a reply");
-    for (root, said, at, expected) in [
-        (&chat, REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
+    let head = "Porter · a standing role · owns vsr-rs · this week 49 of 60\
+                Status, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
+    for (root, head, said, at, expected) in [
+        (&chat, "", REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
         (
             &talk,
+            head,
             b"Fine. From now on, port likely() and unlikely() as plain conditions.".as_slice(),
             5_000,
             "✶ Working · 5 s",
@@ -1879,15 +2333,19 @@ fn only_the_working_row_shows_work_before_a_reply() {
         let mut view = view();
         let frame = run_frame(&mut view, &run_tui(), root, wall_ms(at));
         let tree = view.tree();
-        // Match the whole log, not just its first entry, so even an unstyled ellipsis fails.
-        let log = f::find(tree, Role::Log, said);
+        // The talk's head precedes the request but is not a conversation item.
+        // Match the whole log so even an unstyled ellipsis fails.
+        let log = f::find(tree, Role::Log, &skein_lib::bytes::concat(&[head.as_bytes(), said]));
         let start = f::index(tree, log.id);
         let end = start.checked_add(usize::try_from(log.size).unwrap()).unwrap();
         let mut items = 0_usize;
         for node in &tree.nodes()[start..end] {
             if node.role == Role::Item {
                 assert_eq!(node.styles.as_slice(), &[look::SAID]);
+                assert_eq!(f::text(tree, node).as_ref(), said);
                 items = items.checked_add(1).unwrap();
+            } else {
+                assert!(!node.styles.as_slice().contains(&look::SAID));
             }
         }
         assert_eq!(items, 1);
@@ -1978,12 +2436,21 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
     let mut delegate = task();
     delegate.chip.details.details.live_delegates = 1;
     let delegate = root(&Input { task: Some(Box::new(delegate)), rows: working_rows(true), ..Input::empty() });
-    let mut account = task();
-    account.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
-    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
-    let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
+    let account = account_wait(None, None, c::TaskWaitWhy::Empty);
+    let unsigned = account_wait(Some(4), Some(7), c::TaskWaitWhy::Host);
+    let untooled = account_wait(Some(4), Some(7), c::TaskWaitWhy::Untooled { worker: 2 });
     let tui = run_tui();
-    for (root, expected) in [(&delegate, "✦ waiting on 1 delegate"), (&account, "✦ Waiting for an account")] {
+    let mut waiting = view();
+    let frame = run_frame_at(&mut waiting, &tui, &delegate, wall_ms(ENDED_MS), FULL_BODY).text();
+    let (_, _, last) = foot_rows(&frame);
+    assert_eq!((last, waiting.tick()), ("", None));
+    assert!(skein_lib::bytes::find(&frame, b"waiting on 1 delegate").is_none());
+
+    for (root, expected) in [
+        (&account, "✦ Waiting for an account"),
+        (&unsigned, "✦ Waiting for an account"),
+        (&untooled, "✦ Program started without its tools on worker 2. Check the program login to retry."),
+    ] {
         for millis in [ENDED_MS, ENDED_MS + 150] {
             let mut view = view();
             let frame = run_frame_at(&mut view, &tui, root, wall_ms(millis), FULL_BODY).text();
@@ -1993,6 +2460,13 @@ fn waiting_keeps_a_still_star_and_has_no_tick() {
             assert_eq!(f::find(view.tree(), Role::Text, label.as_bytes()).styles.as_slice(), &[look::RUNNING]);
         }
     }
+}
+
+fn account_wait(account: Option<u32>, source: Option<u32>, why: c::TaskWaitWhy) -> Domain {
+    let mut task = task();
+    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    task.run_wait = Some(c::TaskRunWait::Account { account, source, why });
+    root(&Input { task: Some(Box::new(task)), rows: working_rows(true), ..Input::empty() })
 }
 
 #[test]
@@ -2505,8 +2979,209 @@ fn shown_calls_leave_an_accepted_finish_as_the_reply() {
     }
 }
 
+const QUESTION_TITLE: &[u8] = b"Does this test question look right on the Needs you page?";
+const LOOKS_RIGHT: &[u8] = b"Looks right";
+const QUESTION_STARTED: &str = "✦ Started a question: Does this test question look right on the Needs you page?";
+const QUESTION_ENDED: &str =
+    "✦ The question ended: Does this test question look right on the Needs you page? · Completed";
+
+fn question_delegate(number: u64) -> c::Task {
+    let mut task = delegate(number, QUESTION_TITLE);
+    task.chip.executor = c::ChipExecutor::Party { party: 73 };
+    task
+}
+
+fn completed_question(number: u64) -> c::Task {
+    let mut task = question_delegate(number);
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.phase = c::Phase::Done;
+    task.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Done(c::ResultValue::Words(
+        c::DocumentText::complete(text(LOOKS_RIGHT)),
+    )))));
+    task
+}
+
 #[test]
-fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
+fn a_completed_question_does_not_follow_newer_chat_turns() {
+    let mut rows = List::uncapped();
+    rows.push(turn(&[f::delegation_call(), c::Block::Text(text(b"I asked you to check."))])).unwrap();
+    rows.push(heard(2, DELEGATE, LOOKS_RIGHT)).unwrap();
+    rows.push(timed_words(3, 10_000, b"You can move on.")).unwrap();
+    let newer = [result(1, "Result from task 7:\nLooks right", false), c::Block::Text(text(b"Thanks for checking."))];
+    let newest = [c::Block::Text(text(b"On to the next thing."))];
+    for (position, millis, number, blocks, reply) in [
+        (4, 18_000, 2, newer.as_slice(), "Thanks for checking."),
+        (5, 24_000, 3, newest.as_slice(), "On to the next thing."),
+    ] {
+        rows.push(timed_reply(position, millis, number, blocks)).unwrap();
+        let root = root(&Input {
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(DELEGATE)]),
+            ..Input::empty()
+        });
+        assert!(root.pages().chat().unwrap().delegation(root.client(), DELEGATE).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert_eq!(skein_lib::bytes::count(&printed, QUESTION_TITLE, 3), 2);
+        let (start_row, start) = frame_row(&printed, "Started a question:");
+        let (end_row, end) = frame_row(&printed, "The question ended:");
+        assert_eq!((start, end), (QUESTION_STARTED, QUESTION_ENDED));
+        assert!(start_row < frame_row(&printed, "I asked you to check.").0);
+        assert!(frame_row(&printed, "I asked you to check.").0 < end_row);
+        assert!(end_row < frame_row(&printed, "You can move on.").0);
+        assert!(frame_row(&printed, "You can move on.").0 < frame_row(&printed, "Thanks for checking.").0);
+        let last_reply = skein_lib::bytes::find(&printed, reply.as_bytes()).unwrap();
+        assert_eq!(skein_lib::bytes::find(printed.get(last_reply..).unwrap(), QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn a_talk_does_not_show_a_question_from_before_it_opened() {
+    const OLD_QUESTION: u64 = 34849;
+    let mut role = task();
+    role.chip.title = c::DocumentText::complete(text(b"Triager"));
+    role.chip.executor = c::ChipExecutor::Role { project: 1, role: 1 };
+    role.talk = Some(c::Talk { party: 73, opened: wall_ms(18_000), last: wall_ms(18_000) });
+    let mut opening = line(3, c::Activity::TalkOpened { party: 73 });
+    opening.source.at = wall_ms(18_000);
+    let mut rows = List::from_boxed(Box::new([
+        turn(&[f::delegate_call(1, &[OLD_QUESTION])]),
+        heard(2, OLD_QUESTION, LOOKS_RIGHT),
+        opening,
+    ]));
+    rows.raise(6);
+    for (position, millis, number, reply) in
+        [(4, 24_000, 2, b"Let's triage.".as_slice()), (5, 30_000, 3, b"Two items left."), (6, 36_000, 4, b"All clear.")]
+    {
+        rows.push(timed_reply(position, millis, number, &[c::Block::Text(text(reply))])).unwrap();
+        let root = root(&Input {
+            talk: true,
+            task: Some(Box::new(role.clone())),
+            rows: rows.as_slice().into(),
+            delegates: Box::new([completed_question(OLD_QUESTION)]),
+            ..Input::empty()
+        });
+        let chat = root.pages().chat().unwrap();
+        assert_eq!(chat.talk().unwrap().from(), Some(3));
+        assert!(chat.delegation(root.client(), OLD_QUESTION).is_some());
+        let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+        assert!(skein_lib::bytes::find(&printed, reply).is_some());
+        assert_eq!(skein_lib::bytes::find(&printed, QUESTION_TITLE), None);
+    }
+}
+
+#[test]
+fn live_delegates_take_their_calls_place_in_order() {
+    const REPORT: u64 = 8;
+    let mut report = delegate(REPORT, b"Check the records");
+    report.result_contract = c::TaskContractDocument::Report { words: 64 };
+    let root = root(&Input {
+        delegates: Box::new([question_delegate(DELEGATE), report]),
+        rows: Box::new([turn(&[
+            call(1, b"see", br#"{"address":"task 4"}"#, false),
+            f::delegate_call(2, &[REPORT, DELEGATE]),
+            f::delegate_call(3, &[REPORT]),
+            call(4, b"see", br#"{"address":"task 5"}"#, false),
+            c::Block::Text(text(b"I'll wait for both.")),
+        ])]),
+        ..Input::empty()
+    });
+    let mut view = view();
+    let printed = run_frame(&mut view, &run_tui(), &root, RUN_BEGAN).text();
+    frame_rows(
+        &printed,
+        "Read task 4",
+        &[
+            "▸ Read task 4",
+            "",
+            "✦ Started a report: Check the records",
+            "",
+            QUESTION_STARTED,
+            "",
+            "▸ Read task 5",
+            "",
+            "✦ I'll wait for both.",
+        ],
+    );
+    for prefix in [b"Started a report: ".as_slice(), b"Started a question: "] {
+        assert_eq!(f::find(view.tree(), Role::Text, prefix).styles.as_slice(), &[look::HINT]);
+    }
+    assert_eq!(skein_lib::bytes::count(&printed, b"Started ", 3), 2);
+    assert_eq!(skein_lib::bytes::find(&printed, b" ended: "), None);
+}
+
+#[test]
+fn a_ways_start_call_names_its_goal() {
+    let mut goal = delegate(DELEGATE, b"Get the after-landing test suite green");
+    goal.recipes = Some(c::WorkRecipes {
+        name: Box::from(*b"goal"),
+        source: Box::from(*b"project"),
+        revision: 1,
+        shown: Box::from(*b"Goal"),
+    });
+    let root = root(&Input {
+        delegates: Box::new([goal]),
+        rows: Box::new([turn(&[note_call(b"start", b"Delegated tasks: 7", false)])]),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&printed, "Started").1, "✦ Started a goal: Get the after-landing test suite green");
+}
+
+#[test]
+fn a_heard_result_waits_for_the_delegates_ended_document() {
+    let (mut root, watches) = f::conversation::root_watching(
+        &Input {
+            delegates: Box::new([question_delegate(DELEGATE)]),
+            rows: Box::new([turn(&[f::delegation_call()]), heard(2, DELEGATE, LOOKS_RIGHT)]),
+            ..Input::empty()
+        },
+        f::conversation::chat_limits(),
+    );
+    let mut view = view();
+    let tui = run_tui();
+    let before = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&before, "Started").1, QUESTION_STARTED);
+    assert_eq!(skein_lib::bytes::find(&before, b"The question ended:"), None);
+    chat_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: watches.delegate.unwrap(),
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(completed_question(DELEGATE)))),
+                },
+            },
+        },
+    );
+    let after = run_frame(&mut view, &tui, &root, RUN_BEGAN).text();
+    assert_eq!(frame_row(&after, "The question ended:").1, QUESTION_ENDED);
+}
+
+#[test]
+fn an_unread_delegate_call_stays_in_the_run() {
+    const NOT_ARRIVED: u64 = 8;
+    let root = root(&Input {
+        rows: Box::new([turn(&[f::delegate_call(1, &[NOT_ARRIVED]), c::Block::Text(text(b"I'll wait."))])]),
+        ..Input::empty()
+    });
+    let chat = root.pages().chat().unwrap();
+    assert!(chat.delegation(root.client(), NOT_ARRIVED).is_none());
+    let mut tui = run_tui();
+    tui.step(Told::Calls);
+    let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN);
+    let [
+        chat::TranscriptEntry { entry: Entry::Said(_), .. },
+        chat::TranscriptEntry { entry: Entry::Call(call), .. },
+        chat::TranscriptEntry { entry: Entry::Agent { .. }, .. },
+    ] = read.entries.as_ref()
+    else {
+        panic!("expected a call between the request and reply: {:?}", read.entries);
+    };
+    assert_eq!(call.tool.as_ref(), b"delegate");
+}
+
+#[test]
+fn showing_calls_keeps_delegate_lines_cards_and_text_but_not_their_calls_or_document_writes() {
     let key = c::ProposalKey { proposer: c::Proposer::Task(TASK), number: 13 };
     let mut proposed = call(2, b"propose", br#"{"reason":"Use plain conditions"}"#, false);
     if let c::Block::Call(call) = &mut proposed {

@@ -82,6 +82,12 @@ pub const PART_KEPT: u16 = 0x0119;
 /// A run's guide report, sent up once at preparation.
 pub const GUIDES: u16 = 0x011a;
 
+/// A command running in the background, sent up.
+pub const BACKGROUND: u16 = 0x011b;
+
+/// The end of a background command, sent up.
+pub const BACKGROUND_ENDED: u16 = 0x011c;
+
 /// The supported channel version.
 pub const VERSION: u16 = crate::wire::VERSION;
 

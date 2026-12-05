@@ -30,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter, executor delegation and agent figures release");
+            allowed.push("the stock charter, charter words, executor delegation and agent figures release");
             continue;
         }
         if registry.contains(key) {
@@ -192,10 +192,11 @@ fn stock_release(
         (COORDINATOR, true, &[QUESTION_PART]), // The goal's shared and question-wake instructions change.
         (STATUS, true, &[]),
         (11, true, &[]), // Ask temper points to .temper/ways.toml for what reaches a person.
-        (13, true, &[1]),
-        (14, true, &[0, 1]), // Triager also gains the holding lines on the first wake.
-        (15, true, &[1]),
-        (16, true, &[1]),
+        // The standing roles' shared words describe status and its headline.
+        (13, true, &[]),
+        (14, true, &[]),
+        (15, true, &[]),
+        (16, true, &[]),
         (CHAT, true, &[]),
     ];
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
@@ -233,6 +234,7 @@ fn stock_release(
             let stock = stock.charters.iter().find(|c| c.number == number).expect("stock charter");
             old.policy.instructions != stock.policy.instructions
                 || old.policy.tools != stock.policy.tools.0
+                || (number == CHAT && (old.policy.turns != stock.policy.turns || old.policy.time != stock.policy.time))
                 || old.parts.iter().map(|p| &p.instructions).ne(stock.parts.iter().map(|p| &p.instructions))
         })
         .collect();
@@ -273,7 +275,7 @@ fn stock_release(
     assert_eq!(recorded_settings, expected_settings, "only the source's named stock changes are released");
     let (charter_items, delegation_items) = recorded.items.split_at(charters.len());
     let mut changed = std::collections::BTreeSet::from([held]);
-    release_agents(source, target, newest, &recorded.applications, &mut changed);
+    release_application(source, target, newest, &recorded.applications, &mut changed);
     let models = if charters.is_empty() { Vec::new() } else { source_models(before, source, &limits.settings, &names) };
     for ((number, shared_changes, parts), item) in charters.into_iter().zip(charter_items) {
         let setting = settings::Setting::Charter(number);
@@ -292,6 +294,11 @@ fn stock_release(
             assert_eq!(charter.policy.tools, 0);
             assert_eq!(stock.policy.tools.0, jig_domain_core::ToolFamilies::JIG.ask.0);
             charter.policy.tools = stock.policy.tools.0;
+        }
+        if number == CHAT {
+            // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.
+            charter.policy.turns = 0;
+            charter.policy.time = skein_lib::Duration::ZERO;
         }
         expected.revision = newest;
         assert!(
@@ -323,6 +330,10 @@ fn stock_release(
         }
         if number == STATUS {
             old.policy.tools = stock.policy.tools;
+        }
+        if number == CHAT {
+            old.policy.turns = 0;
+            old.policy.time = skein_lib::Duration::ZERO;
         }
         for &index in parts {
             old.parts[index].instructions.clone_from(&stock.parts[index].instructions);
@@ -361,10 +372,10 @@ fn stock_release(
     changed
 }
 
-// Only deployments following the stock default take the new agent figures
-// (temper/docs/design/protocol/configuration/stock.md, 8). The byte comparison
-// still guards all overrides, alongside the other stored rows.
-fn release_agents(
+// Only deployments following stock take the new defaults
+// (temper/docs/design/protocol/configuration/stock.md, 8). All other rows are
+// still compared byte for byte.
+fn release_application(
     source: &mut MapReader<'_>,
     target: &mut MapReader<'_>,
     newest: u32,
@@ -373,44 +384,8 @@ fn release_agents(
 ) {
     use jig_domain_core::settings::application::{Replaced, RevisionRecorded, SizedEdit};
     use temper_engine_domain_forge::{self as forge, settings as own};
-    let kind = own::Kind::Agents.number();
-    let key = |slot| {
-        let key = forge::Key::Setting(own::SettingKey { kind, scope: 0, number: 1, slot });
-        let key = temper_protocol_store::keys::encode(&key, 64).expect("agent figures key");
-        keys::application(&key, 64).expect("application key").into_vec()
-    };
-    let default = key(own::SettingSlot::Default);
-    let bounds = temper_protocol_store::bounds(
-        &temper_limits_fixtures::small().forge,
-        jig_protocol_config_fixtures::small().core.tasks.spec_bytes,
-    )
-    .expect("application codec bounds");
-    let read = |map: &mut MapReader<'_>, key: &[u8]| {
-        let bytes = map.serving(key).expect("stored agent figures");
-        let forge::Stored::Setting(row) =
-            temper_protocol_store::records::decode(&bytes, &bounds).expect("agent figures")
-        else {
-            panic!("agent figures setting row");
-        };
-        row.edit
-    };
     let stock = temper_engine_service::stock::agents();
-    let value = own::Value::AgentFigures(stock.clone());
-    let size = temper_engine_smith::kinds::size(&value);
-    let expected = own::Edit::Set(own::SizedValue { size, value });
-    assert_eq!(read(target, &default), expected, "the released default is the stock agent");
-    let before = read(source, &default);
-    if before == expected {
-        assert!(applications.is_empty(), "no application overrides change");
-        return;
-    }
-
-    assert_eq!(
-        applications,
-        [RevisionRecorded { kind, scope: 0, number: 1, edit: SizedEdit::Set { size }, replaced: Replaced::Default }]
-    );
-
-    let mut previous = stock;
+    let mut previous = stock.clone();
     previous.fallback.output = 48_000;
     for endpoint in previous.endpoints.iter_mut() {
         endpoint.limits.output = 48_000;
@@ -421,12 +396,80 @@ fn release_agents(
         .find(|row| row.name.as_ref() == b"declared.tool_payload")
         .expect("payload figure")
         .value = 63_740;
-    let value = own::Value::AgentFigures(previous);
-    let size = temper_engine_smith::kinds::size(&value);
-    assert_eq!(before, own::Edit::Set(own::SizedValue { size, value }), "only output and payload change");
-    let archive = key(own::SettingSlot::Replaced(u64::from(newest)));
-    assert_eq!(read(target, &archive), before, "the prior agent default is kept whole");
-    changed.extend([default, archive]);
+    let edits = [
+        (
+            own::Kind::CharterWords,
+            13,
+            own::Value::CharterWords(b"owns its work for the project's life and keeps its status".as_slice().into()),
+            own::Value::CharterWords(b"owns its work for the project's life and keeps its Now".as_slice().into()),
+        ),
+        (own::Kind::Agents, 1, own::Value::AgentFigures(stock), own::Value::AgentFigures(previous)),
+    ];
+    let bounds = temper_protocol_store::bounds(
+        &temper_limits_fixtures::small().forge,
+        jig_protocol_config_fixtures::small().core.tasks.spec_bytes,
+    )
+    .expect("application codec bounds");
+    let read = |map: &mut MapReader<'_>, key: &[u8]| {
+        let bytes = map.serving(key).expect("stored application setting");
+        let forge::Stored::Setting(row) =
+            temper_protocol_store::records::decode(&bytes, &bounds).expect("application setting")
+        else {
+            panic!("application setting row");
+        };
+        row.edit
+    };
+    let mut expected = Vec::new();
+    for (setting, number, value, previous) in edits {
+        let kind = setting.number();
+        let key = |slot| {
+            let key = forge::Key::Setting(own::SettingKey { kind, scope: 0, number, slot });
+            let key = temper_protocol_store::keys::encode(&key, 64).expect("setting key");
+            keys::application(&key, 64).expect("application key").into_vec()
+        };
+        let default = key(own::SettingSlot::Default);
+        let size = temper_engine_smith::kinds::size(&value);
+        let current = own::Edit::Set(own::SizedValue { size, value });
+        assert_eq!(read(target, &default), current, "{setting:?} is the released stock default");
+        let before = read(source, &default);
+        if before == current {
+            continue;
+        }
+        expected.push(RevisionRecorded {
+            kind,
+            scope: 0,
+            number,
+            edit: SizedEdit::Set { size },
+            replaced: Replaced::Default,
+        });
+        let previous_size = temper_engine_smith::kinds::size(&previous);
+        assert_eq!(
+            before,
+            own::Edit::Set(own::SizedValue { size: previous_size, value: previous }),
+            "the prior {setting:?} default"
+        );
+        let archive = key(own::SettingSlot::Replaced(u64::from(newest)));
+        assert_eq!(read(target, &archive), before, "the prior {setting:?} default is kept whole");
+        changed.extend([default, archive]);
+        if size != previous_size {
+            use jig_domain_core::{CoreKey, settings};
+            use jig_protocol_store::settings_v3 as wire;
+            let setting = settings::Setting::Application { kind, scope: 0, number };
+            let key = keys::encode(&Key::Core(CoreKey::Settings(settings::Key::Changed(setting))), 64)
+                .expect("application state key");
+            let read = |map: &mut MapReader<'_>| {
+                let bytes = map.serving(&key).expect("application state row");
+                wire::ApplicationState::decode(&wire::CEILINGS, &mut Reader::new(&bytes)).expect("application state")
+            };
+            let mut state = read(source);
+            assert_eq!(state.follows, wire::Follows::Default);
+            assert_eq!(state.size, previous_size);
+            state.size = size;
+            assert_eq!(read(target), state, "only the following default's size changes");
+            changed.insert(key.into_vec());
+        }
+    }
+    assert_eq!(applications, expected, "only the named application defaults are released");
 }
 
 fn project_executors(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {

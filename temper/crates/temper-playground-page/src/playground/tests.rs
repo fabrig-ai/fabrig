@@ -103,6 +103,20 @@ fn each_frame_control_has_its_report() {
 }
 
 #[test]
+fn only_the_guide_replays_and_it_keeps_the_story() {
+    assert_eq!(restart(Control::Replay, DEFAULT_STORY), Some((DEFAULT_STORY, PlaygroundEntry::Replay)));
+    for id in [RESET, START_OVER, STORY] {
+        let control = control(id, DEFAULT_STORY).expect("ordinary frame control");
+        assert_eq!(
+            restart(control, DEFAULT_STORY),
+            Some((DEFAULT_STORY, PlaygroundEntry::Welcome)),
+            "{id} opens the welcome"
+        );
+    }
+    assert_eq!(restart(Control::Story("chosen"), DEFAULT_STORY), Some(("chosen", PlaygroundEntry::Welcome)));
+}
+
+#[test]
 fn only_whiteboard_is_offered_with_its_own_description() {
     assert_eq!(DEFAULT_STORY, "whiteboard");
     let [("whiteboard", description)] = STORIES else { panic!("the frame only offers Whiteboard") };

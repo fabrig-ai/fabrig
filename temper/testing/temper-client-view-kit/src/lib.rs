@@ -37,6 +37,7 @@ pub mod limits_helpers;
 pub mod milestones;
 pub mod needs;
 pub mod panel;
+pub mod playground;
 pub mod public_records;
 pub mod rail;
 pub mod readers;

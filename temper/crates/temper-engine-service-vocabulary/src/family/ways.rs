@@ -49,9 +49,14 @@ pub(crate) fn opens_to_record(opens: &ways::Opens) -> w::Opens {
     }
 }
 
-// Only the wire retains the old preset view variant.
 fn view_to_record(view: &ways::View, context: &Context<'_>) -> Result<w::View, w::Problem> {
     Ok(match view {
+        ways::View::Way(way) => w::View::Way(w::WayView {
+            name: way.name.clone(),
+            line: way.line.clone(),
+            path: maps::branch_path_to_record(&way.path)?,
+            current: way.current,
+        }),
         ways::View::Path(path) => w::View::Path(maps::branch_path_to_record(path)?),
         ways::View::Proposal { before, after } => w::View::Proposal(w::ProposalView {
             before: maps::branch_path_to_record(before)?,

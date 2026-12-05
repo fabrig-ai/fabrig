@@ -44,10 +44,11 @@ pub(crate) fn enter() -> Vec<Step<Address>> {
         Step::Go { address: Address::Welcome { step: temper_client_domain::Step::Welcome } },
         see(Find::named(Role::Button, b"Try the playground")),
         press(Role::Button, b"Try the playground"),
-        // Try the playground opens NewChat and selects the Demo project.
-        see(Find::named(Role::Heading { level: 1 }, b"New chat")),
+        // The running playground opens its guide at the project's Home.
+        see(Find::exactly_named(Role::Dialog, b"This is the playground")),
+        press(Role::Button, b"Close playground guide"),
+        see(Find::exactly_named(Role::Heading { level: 1 }, b"Demo is ready.")),
         see(Find::text(REPOSITORY)),
-        see(Find::exactly_named(Role::Status, b"Ready")),
     ]
 }
 
@@ -81,6 +82,8 @@ fn person_for(only: Option<&str>) -> (Vec<Step<Address>>, Vec<u32>) {
     let scripts = scripts();
     let mut replies = Vec::new();
     let mut steps = enter();
+    steps.push(Step::Go { address: Address::NewChat });
+    steps.push(see(Find::exactly_named(Role::Heading { level: 1 }, b"New chat")));
     for (index, script) in scripts["asked"].as_array().expect("three suggested requests").iter().enumerate() {
         let cue = script["cue"].as_str().expect("suggestion");
         if only.is_some_and(|wanted| wanted != cue) {

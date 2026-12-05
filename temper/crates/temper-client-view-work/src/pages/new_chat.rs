@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{Act, home::Repository},
+    pages::{Act, home},
 };
 
 /// Enter and Send share the model, playground and in-flight start readiness.
@@ -87,14 +87,18 @@ pub fn main(
     b.open(Role::Slot);
     b.style(look::THREAD);
     let playground = playground_start(root);
-    let show_start =
-        playground.is_some() || (root.forge().playground().is_none() && root.forge().playground_starting());
+    let show_start = !root.forge().leaving()
+        && (playground.is_some() || root.forge().playground().is_none())
+        && (root.forge().playground_starting()
+            || (playground.is_some() && root.forge().playground_failure().is_some()));
     if show_start {
         b.open(Role::Slot);
         b.style(look::STARTER);
         playground_status(b, root, w);
-        if let Some(playground) = playground {
-            context(b, root, w);
+    }
+    if let Some(playground) = playground {
+        context(b, root, w);
+        if show_start {
             failure(b, root, playground, w, bindings);
         }
     }
@@ -118,31 +122,19 @@ pub fn main(
 }
 
 fn repository_line(root: &Domain, project: Option<u32>, w: &Words) -> Box<[u8]> {
-    let repository = match project {
-        Some(project) => temper_client_domain::pages::home::repository(root, project),
-        None => Repository::None,
-    };
-    match repository {
-        Repository::In { owner, name } => w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]),
-        Repository::Unknown
-        | Repository::Copying { .. }
-        | Repository::CopiesIn { .. }
-        | Repository::CopyOffer { .. }
-        | Repository::Add { .. }
-        | Repository::Adopting(_)
-        | Repository::Offer { .. }
-        | Repository::GitHub { .. }
-        | Repository::None => {
-            let name = match project {
-                Some(project) => match super::project_name(root.pages().me(root.client()), project) {
-                    Some(name) => name,
-                    None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
-                },
-                None => w.say(Word::ProjectPane, &[]),
-            };
-            w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
-        }
+    if let Some(project) = project
+        && let Some((owner, name)) = home::chat_repository(root, project)
+    {
+        return w.say(Word::NewChatIn, &[Hole::Name(owner), Hole::Name(name)]);
     }
+    let name = match project {
+        Some(project) => match super::project_name(root.pages().me(root.client()), project) {
+            Some(name) => name,
+            None => w.say(Word::Project, &[Hole::Number(u64::from(project))]),
+        },
+        None => w.say(Word::ProjectPane, &[]),
+    };
+    w.say(Word::NewChatNoRepository, &[Hole::Name(name)])
 }
 
 fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, text_limit: u32) {
@@ -212,13 +204,8 @@ fn text(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
 }
 
 fn playground_status(b: &mut Builder, root: &Domain, words: &Words) {
-    let status = if root.forge().playground_failure().is_some() {
-        Word::PlaygroundNotStarted
-    } else if root.forge().playground_starting() {
-        Word::PlaygroundStarting
-    } else {
-        Word::Ready
-    };
+    let status =
+        if root.forge().playground_failure().is_some() { Word::PlaygroundNotStarted } else { Word::PlaygroundStarting };
     let status = words.say(status, &[]);
     b.open(Role::Status);
     b.style(look::STATUS_QUIET);
@@ -262,7 +249,10 @@ pub(crate) fn playground_start(root: &Domain) -> Option<&temper_client_domain::f
         Some(project) => root.pages().project() == Some(project),
         None => true,
     };
-    if playground.state != temper_client_domain::forge::PlaygroundState::Resetting && selected {
+    if !root.forge().leaving()
+        && playground.state != temper_client_domain::forge::PlaygroundState::Resetting
+        && selected
+    {
         Some(playground)
     } else {
         None
@@ -314,7 +304,8 @@ fn suggestions(
     b.open(Role::List);
     b.style(look::STARTERS);
     b.name(&words.say(Word::SuggestedRequests, &[]));
-    for (cue, value) in playground.cues.iter().enumerate() {
+    for cue in 0..playground.suggestion_count() {
+        let value = playground.suggestion(cue).expect("bounded suggestion index");
         b.open(Role::Item);
         b.open(Role::Button);
         b.name(value);

@@ -715,7 +715,7 @@ fn a_notes_load_refuses_full_room_once_and_a_project_drop_retries_after_the_wind
     core.runs.seed_proof(key.task, proof);
     assert!(core.calls.reserve_call(key, crate::CallHolder::Routed));
     let to = ReplyTo::new(owner);
-    let call = core.begin_note_route(crate::routing::NoteRoute::Call { to, key, records: Box::new([]) });
+    let call = core.begin_note_route(crate::routing::NoteRoute::Call { to, key, records: Box::new([]), is_now: false });
     let mut seen = false;
     for output in &notes_request(&mut engine, &env, recall(call)) {
         no_store_request(output);

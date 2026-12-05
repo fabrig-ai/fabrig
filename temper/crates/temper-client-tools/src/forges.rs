@@ -702,6 +702,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::RemoveDevice(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
         | temper_client_protocol_wire::v1::Request::StartChat(_)
+        | temper_client_protocol_wire::v1::Request::StartTour(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
         | temper_client_protocol_wire::v1::Request::Install(_)
         | temper_client_protocol_wire::v1::Request::LinkClient(_)
@@ -772,7 +773,7 @@ fn changed(state: &mut Forges, client: &Client, env: &Env<Limits>, handle: Handl
     if doc.state != State::Live {
         return;
     }
-    let Some((rows, _, full)) = document(client, handle, &env.limits) else {
+    let Some((rows, _, full, _)) = document(client, handle, &env.limits) else {
         let watch = state.watches.remove(&handle).expect("active watch");
         out.push(Out::Client { event: Event::Unwatch { handle } });
         let printed = render::failure(b"forges document decoding failed", watch.called.json, 1);
@@ -838,7 +839,7 @@ pub(crate) fn fire(state: &mut Forges, client: &Client, env: &Env<Limits>, out: 
         {
             let document = document(client, handle, &env.limits);
             let (rows, full) = match &document {
-                Some((rows, _, full)) => (Some(rows.as_ref()), full.as_ref()),
+                Some((rows, _, full, _)) => (Some(rows.as_ref()), full.as_ref()),
                 None => (None, [].as_slice()),
             };
             let printed = print_document(rows, full, env.wall, watch.called.json, Some(false), &env.limits);

@@ -54,6 +54,15 @@ pub enum Links {
 /// files, then every handover its deployment names
 /// (temper/docs/design/playground.md, 4).
 pub fn prepare(disk: &mut skein_fake_machine::Machine, deployment: &documents::Configuration, seed: u64) {
+    prepare_disk(disk, deployment, seed, true);
+}
+
+fn prepare_disk(
+    disk: &mut skein_fake_machine::Machine,
+    deployment: &documents::Configuration,
+    seed: u64,
+    standing_forge: bool,
+) {
     machine::setup(disk);
     let document = deployment;
     if let Some(setup) = document["setup"].as_array() {
@@ -63,7 +72,7 @@ pub fn prepare(disk: &mut skein_fake_machine::Machine, deployment: &documents::C
             }
         }
     }
-    if document["world_settings"]["playground"] == true {
+    if standing_forge && document["world_settings"]["playground"] == true {
         use temper_engine_domain_forge::playground_story::Story;
         let widget;
         let story = if let Some(demo) = &deployment.demo {
@@ -117,9 +126,19 @@ pub fn world_metered<N: Meter>(start: Start, meter: N) -> World<Process<()>, Mac
 /// Make the composition with the caller's harness, preserving process order.
 #[must_use]
 pub fn world_with<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process<H>, Machine, N> {
+    compose::<H, N>(start, meter, true)
+}
+
+/// The hosted box, not the composition, starts the numbered fake and lays its handover.
+#[must_use]
+pub fn world_with_box_forge<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process<H>, Machine, N> {
+    compose::<H, N>(start, meter, false)
+}
+
+fn compose<H: Harness, N: Meter>(start: Start, meter: N, standing_forge: bool) -> World<Process<H>, Machine, N> {
     let Start { seed, wall, deployment, fakes, links } = start;
     let mut disk = machine::fresh();
-    prepare(&mut disk, &deployment, seed);
+    prepare_disk(&mut disk, &deployment, seed, standing_forge);
     H::prepare(&mut disk, &deployment, seed);
     let document = deployment.clone();
     let machine = Machine::new(disk);
@@ -149,11 +168,13 @@ pub fn world_with<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process
     world.spawn_signals(|signal| {
         programs::llm_peer(fakes.llm, &Inherited { signal, pipes: vec![], roots: vec![], appends: vec![] })
     });
-    world.spawn_signals(|signal| {
-        programs::fake_forge(fakes.peer, &Inherited { signal, pipes: vec![], roots: vec![], appends: vec![] })
-    });
+    if standing_forge {
+        world.spawn_signals(|signal| {
+            programs::fake_forge(fakes.peer, &Inherited { signal, pipes: vec![], roots: vec![], appends: vec![] })
+        });
+    }
     let at = world.spawn(|| Process::Visitor(Box::new(Visitor::new(&documents::visitor(&document)))));
-    assert_eq!(at, VISITOR, "the visitor follows the service and its two fake peers");
+    assert_eq!(at, if standing_forge { VISITOR } else { VISITOR - 1 });
     if let Some(document) = fakes.issuer {
         world.spawn_signals(|signal| {
             Process::Issuer(Box::new(crate::machine::SignalHost::new(

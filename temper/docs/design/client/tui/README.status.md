@@ -44,7 +44,7 @@ words into Home's composer; and while `landing` holds Enter keeps
 words that name no command offered then, sends nothing and gives the
 notice "Still signing in". The notice: `Notice`'s `Unknown`, `SigningIn` and
 `Theme` stand alone in the quiet line's right half (`tui-signal`) over
-the box's state, "playground", "paused", the count and "/needs", and
+the box's state, "playground", "paused", the count and its hint, and
 first, at the row's start, where the row is too narrow; the sign-in
 screen draws none; the host keeps its end, `limits::NOTICE` from the
 report that gave it, among `Host::deadline`'s times, and a due at or
@@ -87,17 +87,17 @@ terminal has shown any of it: the check, emacs vterm among them, is
 launchpad as drawn and views printed (`../../draft/surfaces.md`, 11.1,
 11.4 and 11.5, less T2's and T3's parts), by the plan `tui-whole-t1`:
 the TUI's events `Own`, `Open`, `Walk` and `EndWalk`; the header's
-brief sentence, byline and " · /brief", else Home's headline; *Where
+brief sentence and byline, else Home's headline; *Where
 you left off*'s rows, each its project, what it is, when and its state,
 the person's newest goal among them; Needs
 you's rows marked "?", "$", "✓" or "•" by the view's
-`shared::need_prompts`, and "/needs walks them"; Start's
+`shared::need_prompts`; Start's
 `/ask`; the box's "What do you want to do in PROJECT?  / for commands"
-and the quiet line's count with "/needs"; the walk by `/needs` or
+and the quiet line's count; the walk
 from a need's row, a question's choices, "Tell it something else" and "Next", a
 sign-off's "Review on FORGE ↗" and another kind's "Open it on the
 web", ending in "Nothing else needs you."; the TUI's own commands in
-the list and in `/help`'s note, `/ask WORDS`, `/brief`, and `/open` handing
+the list and in `/help`'s note, `/ask WORDS`, and `/open` handing
 the opener the page's address alone, else noting it; and a reply's
 `view` blocks printed by `view::printed`, a stop a line after its
 actor's mark, code's stops and a branch's bar four columns in, a way's

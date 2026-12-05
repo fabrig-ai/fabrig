@@ -287,6 +287,7 @@ fn a_refused_main_completion_names_its_cause_in_the_run_end_and_channel_answer()
         Time::ZERO,
         run::Answer::Failed { failure: run::RunFailure::Model(fault.clone()), spent: *spent, turns: *turns },
         None,
+        Box::default(),
         &smith_channel::CEILINGS,
         &smith_charter::CEILINGS,
     )

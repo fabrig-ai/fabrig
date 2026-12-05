@@ -48,7 +48,6 @@ impl Roles {
             | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
-            | Address::Work { .. }
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -184,7 +183,6 @@ fn view_address(address: &Address) -> Box<[u8]> {
         | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
-        | Address::Work { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members

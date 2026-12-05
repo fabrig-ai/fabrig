@@ -562,6 +562,7 @@ impl World {
             smith_protocol_machine::ToDomain::HooksProbed { owner, hooks } => Below::HooksProbed { owner, hooks },
             smith_protocol_machine::ToDomain::Checked { owner, ran } => Below::Checked { owner, ran },
             smith_protocol_machine::ToDomain::Aborted { owner } => Below::Aborted { owner },
+            smith_protocol_machine::ToDomain::JobEnded { owner } => Below::JobEnded { owner },
         };
         self.minted += 1;
         let callback = Token::new(self.minted);
@@ -698,6 +699,8 @@ fn parent_client(request: &parent::Request) -> Token {
         | parent::Request::Turn { client, .. }
         | parent::Request::Waiting { client, .. }
         | parent::Request::Long { client, .. }
+        | parent::Request::Background { client, .. }
+        | parent::Request::BackgroundEnded { client, .. }
         | parent::Request::LongDone { client }
         | parent::Request::Unread { client, .. }
         | parent::Request::Unauthorized { client, .. }

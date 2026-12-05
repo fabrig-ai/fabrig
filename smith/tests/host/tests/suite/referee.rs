@@ -30,7 +30,14 @@ fn the_common_parent_referee_rejects_two_run_answers() {
     seen.observe_parent(
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: None, turns: 0, spent: 0, result: RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result: RunResult::Parked,
+            },
             detail: Box::default(),
         },
         true,
@@ -42,7 +49,14 @@ fn the_common_parent_referee_rejects_two_run_answers() {
     let finding = seen.observe_parent(
         parent::Request::Answered {
             client: Token::new(1),
-            answer: host::Answer { read: Some(Token::new(2)), turns: 1, spent: 1, result: RunResult::Parked },
+            answer: host::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: Some(Token::new(2)),
+                turns: 1,
+                spent: 1,
+                result: RunResult::Parked,
+            },
             detail: Box::default(),
         },
         true,

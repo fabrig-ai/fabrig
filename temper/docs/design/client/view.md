@@ -69,15 +69,11 @@
     model runs (`forge/family.md`, 7): a region named "LLM account", its words and three buttons
     (`pages/accounts-words.md`, 1), on every page but the accounts page, `ConnectModel` and
     `Welcome`;
-  - *the playground's banner:* a region named "Playground", one line,
-    its words and its link "set up temper" (`pages/welcome.md`, 2); on `Chats` and
-    `NewChat`, while the playground runs or is leaving
-    (`forge/family.md`, 7); on every other page, `Welcome`, the accounts and the forges
-    pages and a chat's page among them, while it is leaving alone;
-    above the main, after the accounts' banner where both show,
-    the rail's "Set up temper" being the way out while
-    it runs (the user, 2026-11-03); while the link is signed out or out
-    of date, none;
+  - *the playground's tag and guide:* on the web, at the edge of the
+    playground project's pages, out of the main's flow, while the link
+    is live (`pages/welcome.md`, 2; `forge/family.md`, 7). The leaving
+    tag can remain until reset answers; there is no guide while leaving.
+    The rail's "Set up temper" remains the way out;
   - *the main:* the page at the address (`pages/README.md`), its title its level-1
     heading, but `Home`'s, whose headline changes with what it says:
     "Home". Under the top bar the main is *the column* (`web/look.md`
@@ -90,7 +86,7 @@
   - *at the approval place* (`pages/shared-behaviour.md`, 1, *The approval page*), in the browser
     alone: the top bar, as at the `Authorize` place, then the page's
     column as the main, whatever the link's state; no rail, tab bar,
-    accounts' or playground's banner, and no paragraph of the pages
+    accounts' banner or playground guide, and no paragraph of the pages
     not about the work (below), whose words the column's own states
     take.
 
@@ -271,7 +267,8 @@ clients (the browser tier's bundle may name less, with its window: `web/testing.
 a chat's document's section is read within the view's `text_bytes`, which prices one.
 
 A line of a conversation holds words the store took, and they are `long_text` too:
-a person's message or reply, up to `people.words` (8,192 on `temper-box init`'s box),
+a person's message or reply, up to `people.words` (106,462 on `temper-box init`'s box,
+its message bound, which it follows: jig's `protocol/limits.md`, 9, *A person's words*),
 and an agent's message, question or answer and a result, up to
 `tasks.message_bytes` and `tasks.result_bytes` (106,462 on it). Each draws whole in
 the browser and the terminal, never cut (jig's `client/domain/client/README.md`, section
@@ -464,6 +461,18 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   (its task and its handle), and a pure function of the domain derives
   a card's facts from a task's document: its kind, state, title, words
   and steps ticked. The view lays them out with the phrasebook's words.
+- **In the terminal** the TUI draws no card for a delegate
+  (`tui/pages/chat.md`, 1, *a delegate's start and end*;
+  `tui/pages/waiting.md`): a line where it started, at its call, a way's
+  `start` among them (`delegation::started`), and a line where it ended,
+  at its result or heard result, each drawn once; while it lives, a row
+  above the box says what the chat waits on, and a list opened from the
+  box says all of it, ended ones too. Nothing of a delegate follows the
+  window's last line there, so the terminal departs from *Where it
+  shows*'s last anchor and from *Its parts*. The page watches the tasks a
+  `start` call names as it watches a delegate call's, for the terminal's
+  lines; the browser draws no card at a `start` call, and its cards stay
+  where this section places them.
 - **The first run:** the chat is task 1 and the change it delegates
   task 2, so the person reads "T2 · CHANGE", Running, then Landed
   (`../draft/archive/first-run.md`, 2.1), and after the card the chat's next
@@ -548,7 +557,7 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
   models reaches it. Default: so; or `long_text` and `document_bytes` grow with such
   a profile, or the engine stops a page at a client's bound.
 - **A new chat's first words** (4): the engine takes a task's spec up to
-  `tasks.spec_bytes`, 131,072, and its composer stops at `words_bytes`, 8,192, which
+  `tasks.spec_bytes`, 131,072, and its composer stops at `words_bytes`, 106,462 on a box, which
   jig's `client/domain/contract/documents.md`, 1 gives for a spec, a message and an answer
   alike. Default: one bound for every composer.
 - **An edit past `long_text`** (4): the client keeps its prefix and a count of

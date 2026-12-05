@@ -62,7 +62,9 @@ holding words:
   - *Esc* puts it on the tab's first row, or on the row words beginning
     with "/" keep picked (*The object in focus*, below).
   - *Ctrl-g* does the same, the box empty or not: no editing key of
-    Emacs or of a shell's line takes it, nor did temper.
+    Emacs or of a shell's line takes it, nor did temper. On a chat and a
+    talk it means the same, into the chat's list of what it waits on,
+    and out of it again (`waiting.md`, 2).
   - *Left on an empty box* does the same, as Claude Code and Codex
     open their agent lists; with words in the box Left is the caret's,
     at their start too.
@@ -106,9 +108,10 @@ row in focus, and none types: the box's words never change from there.
   first row and its last. PgUp and PgDn scroll: the pick moves by as
   many rows as the window shows, at most to the first row or the last,
   never out of the list.
-- **Tabs:** Tab opens the next tab, Brief's next being Chats, and
-  Shift-Tab the one before, Chats' being Brief; `1`, `2`, `3` and `4`
-  open Chats, Needs you, Team and Brief. The focus goes to the opened
+- **Tabs:** Tab opens the next tab, Config's next being Chats, and
+  Shift-Tab the one before, Chats' being Config; `1`, `2`, `3`, `4`
+  and `5` open Chats, Needs you, Team, Brief and Config (`config.md`).
+  The focus goes to the opened
   tab's first row, or to the box where it has none; the open tab's own
   number leaves the pick where it is. In the box, while no list stands
   under it, Tab and Shift-Tab open the next and the one before the same
@@ -161,11 +164,15 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
 - **A piece's row** (Brief, `launchpad.md`, 3, *Your work in flight*):
   a milestone's, a goal's, a change's or a land's, whatever its way:
   Enter, Right and `o` open its page on the web.
+- **A preference's row** (Config, `config.md`): Enter, Right and Space
+  change it to its next value (`config.md`, 2); it has no page, so `o`
+  does nothing.
 - **Its page on the web,** opened as `/open` opens a page (`README.md`,
   2, *`/open`*), which opens the same page for the row picked: a
   chat's, `/chats/T`; a piece's, `/tasks/T`; a need's, Needs you for
-  the project, `/needs?project=P`, whatever its kind, the page the
-  walk's "Open it on the web" opens (`launchpad.md`, 6); a role's, Team
+  the project, `/<project>/needs` (`../../web/addresses.md`, 1), whatever
+  its kind, the page the walk's "Open it on the web" opens
+  (`launchpad.md`, 6); a role's, Team
   with the role open, `Team { project, role: Some(task) }`, as a talk
   with it opens (`README.md`, 2, *`/open`*). Opening a page leaves the
   launchpad as it stands: the row stays picked, the list holding the
@@ -215,7 +222,7 @@ Each row takes Enter or Right, `o`, and the keys of its kind:
   - *"Close"* sends the close, and the TUI keeps the chat as closed by
     the person until the root's answer, as on a chat (`chat.md`, 1,
     *Closing*). Answered done, the notice "Closed TN · TITLE" (TITLE as
-    `/chats` lists the chat), Chats leaves it out of its open rows from
+    `shared::chats` gives it), Chats leaves it out of its open rows from
     that frame, and the pick moves on: to the row that followed it in
     the list, else the one before it, the list holding the focus, so
     that `d` again closes the next; with no row left, the focus is in
@@ -281,7 +288,7 @@ The row's title the field, its caret at the end:
 ## 5. The quiet line's keys
 
 The quiet line's right half (`README.md`, 1, *The quiet line*), in
-`tui-hint`, stands in place of the count and "/needs" while the focus
+`tui-hint`, stands in place of the count and "Tab" while the focus
 is off the box or the keys stand:
 
 - *the list holding the focus:* the keys of the row in focus, short,
@@ -316,7 +323,8 @@ row*).
 
  Tabs
  Tab ⇧Tab   next, back
- 1 2 3 4    Chats … Brief
+ 1 2 3 4 5  Chats … Config
+ Enter ␣    change, on Config
 
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands

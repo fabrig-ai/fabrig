@@ -56,8 +56,10 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::StartChat(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::Adopt(_)) => scope,
-        // Checkpoint and tier controls check ownership after authenticating the party.
-        Application::Checkpoint
+        // These acts check their own scope after authenticating the party. A retired project
+        // must get the same tour refusal as an unavailable tour.
+        Application::StartTour { .. }
+        | Application::Checkpoint
         | Application::MoveWork { .. }
         | Application::Tier(_)
         | Application::Try { .. }
@@ -84,7 +86,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
     };
     let carried = match &request {
-        Application::Try { .. } | Application::Attend(_) => {
+        Application::Try { .. } | Application::Attend(_) | Application::StartTour { .. } => {
             return_unused(domain, carried);
             None
         }
@@ -140,6 +142,7 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         Application::TriageFinding(call) => super::findings::named_for(domain, call.project, &call.act),
         Application::Checkpoint
         | Application::StartChat(_)
+        | Application::StartTour { .. }
         | Application::WriteWays(_)
         | Application::Tier(_)
         | Application::Follow { .. }
@@ -209,6 +212,15 @@ pub(super) fn admitted(
         Application::StartChat(call) => {
             let admission = super::work::Admission { request, token, retention };
             super::work::chat_admitted(domain, env, decision, admission, person, *call, &facts);
+        }
+        Application::StartTour { project, name } => {
+            use forge::playground_story::TourStart;
+            let answer = if facts.kind == PartyKind::Person && project_role(&facts, project).is_some() {
+                super::playground::tours::arm(domain, project, person, &name)
+            } else {
+                TourStart::Refused
+            };
+            answer_application(domain, env, decision, request, token, forge::Answered::StartTour(answer));
         }
         Application::MoveWork { task } => {
             let admission = super::work::Admission { request, token, retention };
@@ -449,6 +461,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::RemoveForge(answer)) => Some(ApplicationAnswer::RemoveForge(answer)),
         Some(forge::Answered::StartPlayground(answer)) => Some(ApplicationAnswer::StartPlayground(answer)),
         Some(forge::Answered::EndPlayground(answer)) => Some(ApplicationAnswer::EndPlayground(answer)),
+        Some(forge::Answered::StartTour(answer)) => Some(ApplicationAnswer::StartTour(answer)),
         Some(forge::Answered::Connect(answer)) => Some(ApplicationAnswer::Connect(answer)),
         Some(forge::Answered::Reachable(answer)) => Some(ApplicationAnswer::Reachable(answer)),
         Some(forge::Answered::Accept(answer)) => Some(ApplicationAnswer::Accept(answer)),

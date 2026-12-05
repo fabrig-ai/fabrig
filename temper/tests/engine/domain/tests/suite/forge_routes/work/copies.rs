@@ -33,6 +33,8 @@ pub(crate) use multiple::seeded_multiple_exits;
 
 #[path = "copies/watch.rs"]
 mod watch;
+#[path = "copies/ways.rs"]
+mod way_views;
 
 const CHANNEL: Token = Token::new(7);
 const REPO_PATH: &[u8] = b"org/repo";
@@ -144,6 +146,11 @@ fn send_reply(world: &mut World, run: &engine::Assignment, words: &[u8], end: ta
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
     let commit = world.run_push_edit(run, branch, b"chat.txt", text, 1);
+    keep_saved(world, run, commit);
+    commit
+}
+
+fn keep_saved(world: &mut World, run: &engine::Assignment, commit: u64) {
     let tag = run.workspace.repositories[0].tag;
     let commit_id = translate::commit(commit);
     let saved = wire::Saved {
@@ -169,7 +176,6 @@ fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]
     assert!(matches!(copy(world, run.task).saved, Some(forge_top::CopySave {
         outcome: forge_top::CopyLanding::Landed { commit }, ..
     }) if commit == commit_id));
-    commit
 }
 
 fn deliver_saved(world: &mut World, run: &engine::Assignment, commit: u64) -> wire::Landing {
@@ -1442,16 +1448,7 @@ fn assert_opened_offer(world: &World, task: u64, change: u64, offered: &forge_to
         name: 19,
         value: [offer_branch, b":", &forge_top::commit_text(&head)].concat().into_boxed_slice(),
     }));
-    assert_eq!(
-        change_task.spec.words.as_ref(),
-        [
-            format!("Landed by person 1 from offer 2 of task {task} at ").as_bytes(),
-            &forge_top::commit_text(&head),
-            b" into main.\n\nChecked changes",
-        ]
-        .concat()
-        .as_slice()
-    );
+    assert_eq!(change_task.spec.words.as_ref(), b"The chat's edit\n\nChecked changes");
 }
 
 fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit: u64) {

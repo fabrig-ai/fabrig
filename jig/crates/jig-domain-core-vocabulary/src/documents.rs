@@ -420,6 +420,7 @@ pub struct Run {
     pub writing: Option<jig_domain_views::Writing>,
     /// Current content call, independently of committed or absent main writing.
     pub call: Option<jig_domain_views::Call>,
+    pub background: List<jig_domain_views::Background>,
 }
 
 /// One whole typed document, within its configured limits.

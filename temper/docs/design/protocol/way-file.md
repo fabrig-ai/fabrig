@@ -67,7 +67,11 @@ TOML read by `skein-toml` (`skein/docs/design/data/toml.md`), within
 - **`line` fills two lines at most:** it is shown over the way's path
   in a box that always holds two lines, so that switching ways moves
   nothing, and 160 bytes fill two at that pane's measure, 560 px of 14
-  px IBM Plex Sans at line height 1.55 (draft-11's request, 2026-12-01).
+  px IBM Plex Sans at line height 1.55 (draft-11's request, 2026-12-01);
+  a narrower pane cuts it at two with an ellipsis
+  (`../client/web/look-settings.md`, 1). It describes the way, for a
+  person and a chat alike: what a chat must do for an exit its brief
+  says from the way itself (`../domain/copies/README.md`, 4).
   An empty line, or one holding a control character, is a fault
   wherever it stands, ``FILE:LINE: `line`: 1 to 160 bytes of text with
   no control character``. One past 160 bytes is a fault only in a way's
@@ -585,7 +589,7 @@ each a whole line from its first byte:
   later build's keeps its own refusal and is no row until a build reads
   it.
 - **Rendered** as the reference page `way-file` (`documentation.md`, 8),
-  from which Ask temper proposes a way (`way-gallery.md`, 3).
+  from which a chat writes a way (`way-gallery.md`, 3).
 
 ## 8. The stock ways
 

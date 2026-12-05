@@ -179,6 +179,7 @@ pub struct World {
     pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
     pub chats_reads: Vec<(ReplyTo, forge_top::Chats)>,
+    pub view_reads: Vec<(ReplyTo, Box<engine::ways::View>)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
     broken: bool,
@@ -2108,6 +2109,7 @@ impl World {
             finding_reads: Vec::new(),
             copy_reads: Vec::new(),
             chats_reads: Vec::new(),
+            view_reads: Vec::new(),
             documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
@@ -3585,6 +3587,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::View(view) } => {
+                        self.view_reads.push((reply, view));
+                    }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Chats(chats) } => {
                         self.chats_reads.push((reply, chats));
                     }
@@ -3632,7 +3637,7 @@ impl World {
                             ends.push((watcher, why));
                         }
                     }
-                    Delivery::Forges { watcher, forges } => self.forges_documents.push((watcher, forges)),
+                    Delivery::Forges { watcher, forges, .. } => self.forges_documents.push((watcher, forges)),
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },
                         ..

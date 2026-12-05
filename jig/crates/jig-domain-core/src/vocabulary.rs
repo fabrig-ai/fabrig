@@ -156,6 +156,13 @@ pub enum CoreEvent {
         attempt: Token,
         call: views::Call,
     },
+    /// A best-effort report from the current host about a background command.
+    RunBackground {
+        channel: Token,
+        run: Token,
+        attempt: Token,
+        change: jig_domain_link::BackgroundChange,
+    },
     /// A main completion's current tool input, before its turn commits.
     RunInput {
         run: Token,
@@ -229,6 +236,7 @@ impl CoreEvent {
             | Self::Connector(..)
             | Self::PublicResume { .. }
             | Self::RunCall { .. }
+            | Self::RunBackground { .. }
             | Self::RunInput { .. }
             | Self::RunText { .. } => false,
         }
@@ -481,6 +489,7 @@ mod admission_tests {
             (notes::Event::Write { owner, entry: entry.clone(), recalled: None }, true),
             (
                 notes::Event::WriteLines {
+                    first_line: None,
                     owner,
                     entry,
                     recalled: REVISION,

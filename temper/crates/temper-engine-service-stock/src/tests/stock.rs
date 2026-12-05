@@ -96,7 +96,9 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     assert_eq!(chat.name.as_deref(), Some(b"chat".as_slice()));
     assert_eq!(chat.policy.tools, Tools(514));
     assert!(!chat.policy.shell);
-    assert_eq!(chat.policy.waiting, skein_lib::Duration::from_millis(0));
+    assert_eq!(chat.policy.waiting, skein_lib::Duration::ZERO);
+    assert_eq!(chat.policy.turns, 0);
+    assert_eq!(chat.policy.time, skein_lib::Duration::ZERO);
     assert!(chat.policy.resume);
     assert_eq!(chat.wake, WakePolicy::DEFAULT);
     let mut overlay = Overlay::empty();
@@ -113,6 +115,8 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     assert_eq!(overlaid_chat.hosts, implementer.hosts);
     assert_eq!(overlaid_chat.policy.tools, implementer.policy.tools);
     assert_eq!(overlaid_chat.policy.waiting, chat.policy.waiting);
+    assert_eq!(overlaid_chat.policy.turns, chat.policy.turns);
+    assert_eq!(overlaid_chat.policy.time, chat.policy.time);
     assert_eq!(overlaid_chat.policy.resume, chat.policy.resume);
     assert_eq!(overlaid_chat.policy.instructions, chat.policy.instructions);
     assert_eq!(overlaid_chat.wake, chat.wake);
@@ -505,6 +509,7 @@ fn stock_agent_values_are_preserved_for_each_charter() {
         (14, 0, true, 800, 28_800, 300, 2047),
         (15, 0, true, 800, 28_800, 300, 2047),
         (16, 0, true, 800, 28_800, 300, 2047),
+        (17, 0, true, 0, 0, 300, 514),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
         assert_eq!(charter.hosts, jig_domain_core::fleet::Kinds::Workers, "charter {number}: hosts");
@@ -545,7 +550,7 @@ fn ask_temper_is_charter_11_and_template_5() {
     }
     let (_, configuring) = words.split_once("## Configuring\n\n").expect("Configuring part");
     let (configuring, _) = configuring.split_once("## Showing").expect("Showing follows Configuring");
-    assert!(configuring.lines().any(|line| line == "A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. Propose a way as its files whole, in the document; nothing you do writes them."));
+    assert!(configuring.lines().any(|line| line == r#"A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. A chat in its own copy writes a way; nothing you do writes those files. Send a person who wants a way to How work runs' "Describe a way" or a way's "Change". In the terminal, send them to a chat in its own copy."#));
     assert!(configuring.contains("A new template, charter or policy takes the lowest number from 33 that the settings don't hold and a name of its own that no item of its kind has, never a stock item's; a stock item keeps its name. A model you add takes the highest free number."));
     assert!(configuring.contains("With it, write charter-words for each charter, saying in their terms what it does. A way's headline and line belong in its file."));
     assert!(configuring.contains("Draw in it what it describes, as Showing says: the project's path from its view, never as a list of steps, and a proposal that waits from its own view until it is decided."));
@@ -844,8 +849,9 @@ fn the_standing_role_talks_keeps_a_session_line_and_sets_its_weekly_report() {
     assert!(shared.contains("an owner of the deployment accepts it, and name the proposal"));
     assert!(shared.contains("An instruction for the work at hand goes in your Now"));
     assert!(shared.contains("A decision becomes a record"));
-    assert!(shared.contains("Open your Now with one line saying what this session has done so far"));
-    assert!(shared.contains("session's line on Team"));
+    assert!(shared.contains("Give `headline` in plain words: one line of at most 80 characters"));
+    assert!(shared.contains("first line and your status on Team and in a talk"));
+    assert!(shared.contains("Give the rest in `body`"));
     assert!(shared.contains("write the note described `report` in your own task scope, whole, replacing last week's"));
     assert!(shared.contains("what you spent, from your brief's period line"));
     let first = core::str::from_utf8(&charter.parts[0].instructions).unwrap();
@@ -1295,7 +1301,7 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
         let stock = crate::stock::checked_with(models, engine.limits.core.tasks.result_bytes).expect("world stock");
         assert_eq!(stock.rules.minimum_run_spend, 2 * c, "{row}");
         assert_eq!(stock.rules.maximum_run_spend, k, "{row}");
-        for (number, turns, seconds) in [(11, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300)] {
+        for (number, turns, seconds) in [(11, 64, 3600), (2, 800, 28_800), (5, 800, 28_800), (9, 4, 300), (17, 0, 0)] {
             let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
             assert_eq!(charter.policy.turns, turns, "{row}: charter {}", charter.number);
             assert_eq!(charter.policy.time, skein_lib::Duration::from_secs(seconds), "{row}");

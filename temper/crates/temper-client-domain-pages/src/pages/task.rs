@@ -484,6 +484,7 @@ impl Task {
             | Act::CopyOffered
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
+            | Act::OpenDashboard { .. }
             | Act::Project { .. }
             | Act::Switcher(_)
             | Act::ChatName(_)
@@ -639,6 +640,7 @@ impl Task {
             | Act::CopyOffered
             | Act::DefaultName { .. }
             | Act::OpenProject { .. }
+            | Act::OpenDashboard { .. }
             | Act::Project { .. }
             | Act::Switcher(_)
             | Act::ChatName(_)

@@ -179,6 +179,7 @@ fn idle_controlled_agent() -> Harness {
         end: End::Parked,
         saved: None,
         cause: Cause::Unpriced,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(test.domain.task(CONTROLLED).expect("controlled task live").phase, Phase::Active(Active::Idle));
     test

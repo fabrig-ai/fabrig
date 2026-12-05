@@ -15,6 +15,8 @@ mod closing;
 mod hidden;
 #[path = "host_tests_reload.rs"]
 mod reload;
+#[path = "host_tests_replay.rs"]
+mod replay;
 #[path = "host_tests_tab.rs"]
 mod tab;
 #[path = "host_tests_tasks.rs"]
@@ -618,7 +620,12 @@ fn the_github_rows_external_web_link_has_its_address_and_noopener() {
                 ended_stop: None,
             })
             .expect("one forge");
-        let mut host = fixture_forges(Some(&w::Forges { forges, full: List::with_capacity(0), linked: false }));
+        let mut host = fixture_forges(Some(&w::Forges {
+            playground_revision: 0,
+            forges,
+            full: List::with_capacity(0),
+            linked: false,
+        }));
         host.went(b"/forges");
         let mut page = skein_ui_web::page::Page::new(
             skein_ui_web::Look {
@@ -870,10 +877,10 @@ fn named_me(host: &mut Host, name: &[u8]) {
 
 #[test]
 fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
-    let work = Address::Work { project: 1, filter: root::WorkFilter::All };
+    let goals = Address::Goals { project: 1, filter: root::GoalsFilter::All };
     let home = Address::Home { project: 1 };
     for (start, name, address, canonical) in [
-        (b"/Fabrig/work".as_slice(), b"fabrig".as_slice(), &work, b"/fabrig/work".as_slice()),
+        (b"/Fabrig/goals".as_slice(), b"fabrig".as_slice(), &goals, b"/fabrig/goals".as_slice()),
         (b"/nobody", b"fabrig", &home, b"/fabrig"),
         (b"/fabrig/work", b"renamed", &home, b"/renamed"),
         (b"/projects/1", b"fabrig", &home, b"/fabrig"),
@@ -888,9 +895,209 @@ fn named_starts_replace_with_the_resolved_page_or_the_roots_home() {
     }
 }
 
+fn named_status_watch(host: &Host, project: u32) -> Token {
+    let subject = root::forge::status::watch(project, &host.env.limits.forge).expect("status subject");
+    host.out
+        .iter()
+        .find_map(|request| {
+            let Request::Unlinked {
+                request:
+                    jig_client::UnlinkedRequest::Down { down: jig_client::Down::Open { watch, subject: opened, .. } },
+            } = request
+            else {
+                return None;
+            };
+            (opened == &subject).then_some(*watch)
+        })
+        .expect("the named entry watches Home status")
+}
+
+fn deliver_named_status(host: &mut Host, watch: Token, project: u32) {
+    use temper_client_protocol_wire as wire;
+    host.client(jig_client::Event::Up {
+        up: jig_client::Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::project_status(&hidden::status(project)),
+            },
+            digest: [0; 32],
+        },
+    });
+}
+
+#[test]
+fn named_home_entries_replace_the_path_before_status_and_keep_their_choice() {
+    use root::pages::home::{Mode, Status, facts};
+    const PROJECT: u32 = 1;
+    let address = Address::Home { project: PROJECT };
+    let me = temper_client_view_kit::fixture_me(b"fabrig");
+    let href = root::address::print_dashboard(PROJECT, Some(&me)).expect("member's Dashboard href");
+    for (path, mode) in [
+        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
+        (href.as_ref(), Mode::Dashboard),
+        (b"/Fabrig", Mode::Brief),
+        (b"/nonmember?view=dashboard", Mode::Brief),
+    ] {
+        let mut host = named_start(path);
+        assert_eq!(host.report(Report::Start).show, None, "no path before me");
+        named_me(&mut host, b"fabrig");
+        let watch = named_status_watch(&host, PROJECT);
+        let canonical = Some((b"/fabrig".as_slice().into(), true));
+        assert_eq!(host.report(Report::Start).show, canonical, "{path:?}");
+        assert_eq!(host.root.pages().address(), &address);
+        assert_eq!(facts(&host.root, PROJECT, Wall::EPOCH).mode, mode);
+        deliver_named_status(&mut host, watch, PROJECT);
+        let delivered = facts(&host.root, PROJECT, Wall::EPOCH);
+        assert_eq!(delivered.mode, mode, "unread status does not undo a Dashboard entry");
+        let Status::Shown(status) = delivered.status else { panic!("the first status was delivered") };
+        assert!(status.brief.is_some() && status.read.is_none());
+        assert_eq!(host.report(Report::Start).show, None, "no further address change on delivery");
+
+        let returned = host.report(Report::Returned { path: path.into() });
+        assert_eq!(returned.show, canonical, "replace even when the typed address is unchanged");
+        assert_eq!(host.root.pages().address(), &address);
+        let entry = facts(&host.root, PROJECT, Wall::EPOCH);
+        assert_eq!(entry.mode, mode, "return with me already held");
+        assert!(matches!(entry.status, Status::Unknown), "return starts a fresh status watch");
+
+        let bare = host.report(Report::Returned { path: b"/fabrig".as_slice().into() });
+        assert_eq!(bare.show, None, "the bare path is already canonical");
+        assert_eq!(facts(&host.root, PROJECT, Wall::EPOCH).mode, Mode::Brief, "the hint is not kept on the bare path");
+    }
+}
+
+#[test]
+fn all_from_goals_and_changes_opens_fabrig_dashboard_and_back_restores_the_page() {
+    use root::pages::home::{Mode, Status, facts};
+    const PROJECT: u32 = 1;
+    for (from, address) in [
+        (
+            b"/fabrig/goals?state=ended".as_slice(),
+            Address::Goals { project: PROJECT, filter: root::GoalsFilter::Ended },
+        ),
+        (b"/fabrig/changes".as_slice(), Address::Changes { project: PROJECT }),
+    ] {
+        let mut host = named_start(from);
+        named_me(&mut host, b"fabrig");
+        assert_eq!(host.report(Report::Start).show, None);
+        assert_eq!(host.root.pages().address(), &address);
+        build(&mut host);
+        let tree = host.tree();
+        let at = tree
+            .nodes()
+            .iter()
+            .position(|node| node.styles.as_slice().contains(&view::look::WORK_FILTERS))
+            .expect("the shared filters");
+        let end = at + usize::try_from(tree.nodes()[at].size).unwrap();
+        let all = tree.nodes()[at..end]
+            .iter()
+            .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"All"))
+            .expect("the shared All link");
+        assert!(!all.states.as_slice().contains(&skein_ui::State::Current));
+        let id = all.id;
+        assert_eq!(host.href(id).as_deref(), Some(b"/fabrig?view=dashboard".as_slice()));
+        host.act(id, Act::Press);
+        let watch = named_status_watch(&host, PROJECT);
+        let opened = host.report(Report::Start);
+        assert_eq!(opened.show, Some((b"/fabrig".as_slice().into(), false)), "push canonical Home");
+        assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+        deliver_named_status(&mut host, watch, PROJECT);
+        let home = facts(&host.root, PROJECT, Wall::EPOCH);
+        assert_eq!(home.mode, Mode::Dashboard);
+        let Status::Shown(status) = home.status else { panic!("the unread brief arrived") };
+        assert!(status.brief.is_some() && status.read.is_none());
+        build(&mut host);
+        let dashboard = node(&host, Role::Button, b"Dashboard");
+        assert!(host.tree().find(dashboard).unwrap().states.as_slice().contains(&skein_ui::State::Pressed));
+
+        let back = host.report(Report::Place { path: from.into() });
+        assert_eq!(back.show, None, "no new entry when going back");
+        assert_eq!(back.viewport, Some(Viewport::Restore));
+        assert_eq!(host.root.pages().address(), &address);
+    }
+}
+
+#[test]
+fn scoped_needs_startup_replaces_the_entry_without_changing_the_destination() {
+    use root::address::{InboxDetail, Kind, NeedKey, TaskNeed};
+    type Startup<'a> = (&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>, &'a Address);
+    let filter = Filter { project: Some(1), kind: Some(Kind::Question), goal: Some(9) };
+    let list = Address::Inbox { filter };
+    let detail = Address::InboxDetail {
+        filter,
+        detail: InboxDetail::Need(NeedKey::Task { task: 42, at: Some(TaskNeed::Question(8)) }),
+    };
+    let unknown = Address::Inbox { filter: Filter { project: Some(99), ..filter } };
+    let home = Address::Home { project: 1 };
+    let cases: &[Startup<'_>] = &[
+        (b"/SHOP/needs?project=99&goal=9&kind=question", None, Some(b"/shop/needs?kind=question&goal=9"), &list),
+        (b"/shop/needs/42?kind=question&goal=9&at=question-8", None, None, &detail),
+        (
+            b"/needs/42?project=1&kind=question&goal=9&at=question-8",
+            None,
+            Some(b"/shop/needs/42?kind=question&goal=9&at=question-8"),
+            &detail,
+        ),
+        (
+            b"/?project=1&kind=question&goal=9",
+            Some(b"/needs?project=1&kind=question&goal=9"),
+            Some(b"/shop/needs?kind=question&goal=9"),
+            &list,
+        ),
+        (b"/needs?project=99&kind=question&goal=9", None, None, &unknown),
+        (b"/unlisted/needs", None, Some(b"/shop"), &home),
+        (b"/shop/needs/decided/8?in=99", None, Some(b"/shop"), &home),
+    ];
+    for &(path, starting, canonical, address) in cases {
+        let mut host = named_start(path);
+        assert_eq!(host.report(Report::Start).show, starting.map(|path| (path.into(), true)), "{path:?}");
+        named_me(&mut host, b"shop");
+        assert_eq!(host.report(Report::Start).show, canonical.map(|path| (path.into(), true)), "{path:?}");
+        assert_eq!(host.root.pages().address(), address);
+        assert_eq!(host.path(address), host.path, "the entry is at the same scope as its page");
+        assert_eq!(host.report(Report::Start).show, None);
+    }
+}
+
+#[test]
+fn signed_out_needs_links_return_to_the_same_scope_and_card() {
+    let paths = [
+        (
+            b"/shop/needs/42?kind=question&at=question-8".as_slice(),
+            b"https://temper.example/sign-in/google?then=/shop/needs/42%3Fkind%3Dquestion%26at%3Dquestion-8".as_slice(),
+        ),
+        (
+            b"/needs/42?project=1&kind=question&at=question-8",
+            b"https://temper.example/sign-in/google?then=/needs/42%3Fproject%3D1%26kind%3Dquestion%26at%3Dquestion-8",
+        ),
+    ];
+    for (path, expected) in paths {
+        let ways = view::sign_in::Ways::parse("google", b"https://temper.example");
+        let mut host = Host::new(limits::client(), 11, Time::ZERO, Wall::EPOCH, 0, ways);
+        host.root = root::unlinked(&host.env.limits, 11);
+        host.start(path, Vec::new(), None);
+        host.client(jig_client::Event::StartUnlinked { kept: List::uncapped() });
+        host.client(jig_client::Event::Up { up: jig_client::Up::SignedOut });
+        build(&mut host);
+        let google = node(&host, Role::Link, b"Continue with Google");
+        assert_eq!(host.href(google).as_deref(), Some(expected), "{path:?}");
+    }
+}
+
 #[test]
 fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
-    let mut host = named_start(b"/fabrig/work");
+    for (path, renamed) in [
+        (b"/fabrig/goals".as_slice(), b"/renamed/goals".as_slice()),
+        (b"/fabrig/needs/42?at=question-8", b"/renamed/needs/42?at=question-8"),
+    ] {
+        check_renamed_path(path, renamed);
+    }
+}
+
+fn check_renamed_path(path: &[u8], renamed: &[u8]) {
+    let mut host = named_start(path);
     named_me(&mut host, b"fabrig");
     assert_eq!(host.report(Report::Start).show, None, "already canonical");
     let mut page = page(&host.bounds.tree, Primary::Control);
@@ -900,7 +1107,7 @@ fn renaming_replaces_the_address_and_resolves_links_in_the_next_view() {
     let revision = host.view.revision();
     let address = host.root.pages().address().clone();
     named_me(&mut host, b"renamed");
-    assert_eq!(host.report(Report::Start).show, Some((b"/renamed/work".as_slice().into(), true)));
+    assert_eq!(host.report(Report::Start).show, Some((renamed.into(), true)));
     assert_eq!(host.root.pages().address(), &address, "the open page is not reopened");
     let mut ops = Vec::new();
     host.draw(&mut page, &mut ops);
@@ -1185,6 +1392,7 @@ fn playground_read(read: w::Owned) -> w::ReadAnswer {
         let reading = Reading::decode(&wire::v1::CEILINGS, &mut Reader::new(&request.record)).expect("forge read");
         if reading.read == wire::v1::Read::Playground {
             let answer = wire::v1::PlaygroundAnswer {
+                tours: skein_lib::List::with_capacity(0),
                 forge: 1,
                 project: Some(PLAYGROUND_PROJECT),
                 provider: 1,

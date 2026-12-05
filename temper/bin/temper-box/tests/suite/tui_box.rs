@@ -261,11 +261,11 @@ impl Referee<Root> for Judge {
                     if terminal.screen.has("Change · Snap dragged shapes to the grid".as_bytes())
                         && !terminal.writing =>
                 {
-                    terminal.screen.watch(b"waiting on 1 delegate");
+                    terminal.screen.watch(b"Waiting on");
                     terminal.keys(b"\r");
                     self.phase = Phase::Chat;
                 }
-                Phase::Chat if terminal.screen.seen(b"waiting on 1 delegate") && !terminal.writing => {
+                Phase::Chat if terminal.screen.seen(b"Waiting on") && !terminal.writing => {
                     terminal.keys(b"\x03");
                     self.phase = Phase::Question;
                 }

@@ -2,7 +2,7 @@
 use super::{
     copy, foot, pane,
     printed::{self, Printed},
-    text, too_large, working,
+    text, thinking, too_large, working,
 };
 use crate::{
     Tui,
@@ -12,7 +12,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer};
-use skein_ui::{Builder, Role, Run as TextRun, Style, phrases::Hole};
+use skein_ui::{Builder, Key, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::document::Mode};
 use temper_client_view_parts::{
     cards::{CardWords as _, P},
@@ -21,13 +21,14 @@ use temper_client_view_parts::{
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
+mod run_end;
 
 #[derive(Debug)]
 pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
     pub intro: Option<Box<[u8]>>,
-    pub entries: Box<[Entry]>,
+    pub entries: Box<[TranscriptEntry]>,
     pub accepted: Box<[Box<[u8]>]>,
     pub notes: foot::Notes,
     pub pane: Option<pane::Pane>,
@@ -37,15 +38,19 @@ impl Chat {
     /// Whether the entries hold a folded run, even while the draft covers the conversation.
     pub(super) fn has_run(&self) -> bool {
         for entry in &self.entries {
-            match entry {
+            match &entry.entry {
                 Entry::Run(_) => return true,
                 Entry::Said(_)
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
+                | Entry::RunEnd(_)
+                | Entry::Status(_)
                 | Entry::Call(_)
-                | Entry::Delegation { .. }
+                | Entry::DelegateStarted { .. }
+                | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => {}
             }
@@ -58,20 +63,46 @@ impl Chat {
         if pane.mode == Mode::Draft { Some(pane) } else { None }
     }
 
+    pub(super) fn carry_on(&self, root: &Domain, active: bool) -> bool {
+        if active || self.all().is_some() || !self.accepted.is_empty() {
+            return false;
+        }
+        if let Some(TranscriptEntry { entry: Entry::RunEnd(line), .. }) = self.entries.last()
+            && let Some(chat) = root.pages().chat()
+        {
+            return line.carry_on() && run_end::Status::read(root, chat, active) == run_end::Status::Quiet;
+        }
+        false
+    }
+
+    fn split(&self) -> Option<&pane::Pane> {
+        let pane = self.pane.as_ref()?;
+        if pane.mode == Mode::Split { Some(pane) } else { None }
+    }
+
+    fn conversation_columns(&self, columns: u16) -> u32 {
+        let columns = if columns == 0 { 80 } else { u32::from(columns) };
+        if self.split().is_some() { pane::conversation_columns(columns) } else { columns }
+    }
+
     pub(super) fn tick(&self) -> Option<Wall> {
         if self.all().is_some() {
             return None;
         }
         for entry in &self.entries {
-            let blinking = match entry {
+            let blinking = match &entry.entry {
                 Entry::Run(line) => line.running,
                 Entry::Call(call) => call.under_way,
                 Entry::Said(_)
                 | Entry::Delegate { .. }
                 | Entry::Agent { .. }
                 | Entry::Viewed(_)
+                | Entry::Thinking { .. }
                 | Entry::Worked { .. }
-                | Entry::Delegation { .. }
+                | Entry::RunEnd(_)
+                | Entry::Status(_)
+                | Entry::DelegateStarted { .. }
+                | Entry::DelegateEnded { .. }
                 | Entry::Proposal(_)
                 | Entry::LiveRefusal(_) => false,
             };
@@ -85,15 +116,25 @@ impl Chat {
     }
 }
 #[derive(Debug)]
+pub(crate) struct TranscriptEntry {
+    pub key: Key,
+    pub entry: Entry,
+}
+
+#[derive(Debug)]
 pub(crate) enum Entry {
     Said(Box<[u8]>),
     Delegate { task: u64, words: Box<[u8]> },
     Agent { words: Box<[u8]>, growing: bool },
     Viewed(Box<[Piece]>),
+    Thinking { summary: Box<str>, whole: bool },
     Run(RunLine),
     Call(RunCall),
     Worked { since: Wall, at: Wall },
-    Delegation { title: Box<[u8]>, state: Box<[u8]> },
+    RunEnd(run_end::Line),
+    Status(Box<[u8]>),
+    DelegateStarted { tag: Box<[u8]>, title: Box<[u8]> },
+    DelegateEnded { tag: Box<[u8]>, title: Box<[u8]>, state: Box<[u8]> },
     Proposal(Box<[u8]>),
     LiveRefusal(jig_client::TooLarge),
 }
@@ -104,7 +145,7 @@ pub(crate) enum Piece {
 }
 pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat {
     let mut part = Chat {
-        head: super::talk::read(root, tui, words),
+        head: super::talk::read(root, words),
         to_end: 0,
         intro: None,
         entries: Box::default(),
@@ -117,7 +158,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         part.to_end = chat.to_end();
         part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
-        part.entries = read::entries(root, tui.calls_shown(), words);
+        if chat.opening_history() {
+            return part;
+        }
+        part.entries = read::entries(root, chat, tui, words, part.conversation_columns(tui.columns()));
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
             if let Some(line) = copy::accepted(accept, words) {
@@ -285,12 +329,37 @@ fn open_agent_blocks(b: &mut Builder) {
     b.style(look::BULLETS);
     b.style(look::SPACED);
 }
+fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]>, words: &Words) {
+    b.style(look::AGENT);
+    b.open(Role::Paragraph);
+    text(b, Role::Text, lead, Some(look::HINT));
+    text(b, Role::Text, title, None);
+    if let Some(state) = state {
+        text(b, Role::Text, &words.say(Word::Separator, &[]), Some(look::FAINT));
+        text(b, Role::Text, state, Some(look::HINT));
+    }
+    b.close();
+}
 /// Draw an entry and say whether its last block has the growing end mark.
-fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
+fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall, columns: u32) -> bool {
     let mut growing_end = false;
-    // A paragraph shares the list's spacing without taking an item's mark.
-    b.open(if let Entry::Worked { .. } = entry { Role::Paragraph } else { Role::Item });
-    match entry {
+    // A quiet row takes no item's mark, but holds its place like an item.
+    b.open(match &item.entry {
+        Entry::Worked { .. } | Entry::RunEnd(_) | Entry::Status(_) => Role::Slot,
+        Entry::Said(_)
+        | Entry::Delegate { .. }
+        | Entry::Agent { .. }
+        | Entry::Viewed(_)
+        | Entry::Thinking { .. }
+        | Entry::Run(_)
+        | Entry::Call(_)
+        | Entry::DelegateStarted { .. }
+        | Entry::DelegateEnded { .. }
+        | Entry::Proposal(_)
+        | Entry::LiveRefusal(_) => Role::Item,
+    });
+    b.key(item.key);
+    match &item.entry {
         Entry::Said(bytes) => {
             b.style(look::SAID);
             paragraphs(b, bytes, b"");
@@ -328,6 +397,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             }
             b.close();
         }
+        Entry::Thinking { summary, whole } => thinking::draw(b, summary, *whole, columns),
         Entry::Run(line) => run_line(b, line, words, wall),
         Entry::Call(call) => shown_call(b, call, words, wall),
         Entry::Worked { since, at } => {
@@ -335,17 +405,18 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             let worked = words.say(Word::WorkedFor, &[Hole::Name(elapsed)]);
             let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
-            b.style(look::HINT);
-            b.text(TextRun::Plain, &line);
+            text(b, Role::Paragraph, &line, Some(look::HINT));
         }
-        Entry::Delegation { title, state } => {
-            b.style(look::AGENT);
-            let separator = words.say(Word::Separator, &[]);
-            b.open(Role::Paragraph);
-            text(b, Role::Text, title, None);
-            text(b, Role::Text, &separator, Some(look::FAINT));
-            text(b, Role::Text, state, Some(look::HINT));
-            b.close();
+        Entry::RunEnd(line) => {
+            let (line, style) = line.words(words);
+            text(b, Role::Paragraph, &line, Some(style));
+        }
+        Entry::Status(line) => text(b, Role::Paragraph, line, Some(look::HINT)),
+        Entry::DelegateStarted { tag, title } => {
+            delegate_line(b, &join(&[b"Started ", tag, b": "]), title, None, words);
+        }
+        Entry::DelegateEnded { tag, title, state } => {
+            delegate_line(b, &join(&[b"The ", tag, b" ended: "]), title, Some(state), words);
         }
         Entry::LiveRefusal(refused) => too_large(b, words, &words.view().say_card(P::ConversationLog, &[]), *refused),
         Entry::Proposal(title) => {
@@ -369,30 +440,29 @@ pub(super) fn draw(
     escape: Option<working::Escape>,
     words: &Words,
 ) -> Option<Wall> {
+    let body_columns = part.conversation_columns(columns);
     let columns = if columns == 0 { 80 } else { u32::from(columns) };
     let active = row.active();
-    if let Some(head) = &part.head {
-        super::talk::draw(b, head, words);
-    }
     if let Some(pane) = part.all() {
         pane::draw(b, pane, root, columns, active, words);
         working::draw(b, row, columns, escape, true, words);
         return row.tick();
     }
+    let split = part.split();
     b.open(Role::Log);
     b.end_request(part.to_end);
     if let Some(intro) = &part.intro {
         b.style(look::SPACED);
         text(b, Role::Paragraph, intro, Some(look::HINT));
     }
-    if part.head.is_some() {
-        text(b, Role::Paragraph, b"", None);
-    }
     b.open(Role::List);
     b.style(look::SPACED);
+    if let Some(head) = &part.head {
+        super::talk::draw(b, head, body_columns, words);
+    }
     let mut growing_end = false;
     for item in &part.entries {
-        growing_end = entry(b, item, words, part.wall);
+        growing_end = entry(b, item, words, part.wall, body_columns);
     }
     b.close();
     for line in &part.accepted {
@@ -400,16 +470,11 @@ pub(super) fn draw(
     }
     b.close();
     foot::draw_notes(b, &part.notes, words);
-    let columns = if let Some(pane) = &part.pane
-        && pane.mode == Mode::Split
-    {
+    if let Some(pane) = split {
         pane::draw(b, pane, root, columns, active, words);
-        pane::conversation_columns(columns)
-    } else {
-        columns
-    };
+    }
     // The growing end block is the sign of life until another entry follows it.
     let row = if growing_end && let working::Row::Active { .. } = row { &working::Row::Empty } else { row };
-    working::draw(b, row, columns, escape, false, words);
+    working::draw(b, row, body_columns, escape, false, words);
     row.tick()
 }

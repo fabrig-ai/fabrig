@@ -112,6 +112,15 @@ pub enum Observation {
     },
     /// The host received the end of the long operation.
     HostLongDone,
+    /// A reported command started in this activation.
+    HostBackground {
+        number: u32,
+        description: Option<Box<[u8]>>,
+    },
+    /// A reported command ended before the activation did.
+    HostBackgroundEnded {
+        number: u32,
+    },
     /// The agent left a termination signal to its host.
     HostSignalled {
         signal: smith_host_domain::parent::Signal,
@@ -457,6 +466,12 @@ impl Peer {
                 }
                 host::Received::Message { message: smith_host_domain::Up::Signalled { signal, from } } => {
                     output.push(Observation::HostSignalled { signal, from });
+                }
+                host::Received::Message { message: smith_host_domain::Up::Background { number, description } } => {
+                    output.push(Observation::HostBackground { number, description });
+                }
+                host::Received::Message { message: smith_host_domain::Up::BackgroundEnded { number } } => {
+                    output.push(Observation::HostBackgroundEnded { number });
                 }
                 host::Received::Message { message: smith_host_domain::Up::LongDone } => {
                     output.push(Observation::HostLongDone);
@@ -957,8 +972,9 @@ impl World {
             agent
                 .send_answer(
                     skein_lib::Time::ZERO,
-                    smith_domain::run::Answer::Parked { spent: smith_domain::run::Spend::ZERO, turns: 0 },
+                    smith_domain::run::Answer::Parked { budget: None, spent: smith_domain::run::Spend::ZERO, turns: 0 },
                     None,
+                    Box::default(),
                     skein_lib::Token::new(4),
                     &mut self.agent.agent_events,
                     &mut self.agent.below,
@@ -969,7 +985,11 @@ impl World {
 
     /// Have the admitted scripted domain park after its effects settle.
     pub fn agent_parks(&mut self) {
-        self.agent_answers(smith_domain::run::Answer::Parked { spent: smith_domain::run::Spend::ZERO, turns: 0 });
+        self.agent_answers(smith_domain::run::Answer::Parked {
+            budget: None,
+            spent: smith_domain::run::Spend::ZERO,
+            turns: 0,
+        });
     }
 
     /// Send one observed typed domain answer through the agent half.
@@ -979,12 +999,23 @@ impl World {
 
     /// Send the final fence with its one observed domain terminal.
     pub fn agent_answers_with_fence(&mut self, answer: smith_domain::run::Answer, read: Option<Token>) {
+        self.agent_answers_with_work(answer, read, Box::default());
+    }
+
+    /// Send the final answer with the commands its end cut short.
+    pub fn agent_answers_with_work(
+        &mut self,
+        answer: smith_domain::run::Answer,
+        read: Option<Token>,
+        cut_short: Box<[Box<[u8]>]>,
+    ) {
         if let Half::Agent(agent) = &mut self.agent.half {
             agent
                 .send_answer(
                     skein_lib::Time::ZERO,
                     answer,
                     read,
+                    cut_short,
                     skein_lib::Token::new(33),
                     &mut self.agent.agent_events,
                     &mut self.agent.below,
@@ -1046,6 +1077,30 @@ impl World {
                 .is_ok();
         }
         false
+    }
+
+    /// Tell the host that one command runs on beside main.
+    pub fn agent_background(&mut self, number: u32, description: Option<Box<[u8]>>) {
+        if let Half::Agent(agent) = &mut self.agent.half {
+            agent
+                .send_background(
+                    number,
+                    description,
+                    Token::new(34),
+                    &mut self.agent.agent_events,
+                    &mut self.agent.below,
+                )
+                .expect("bounded background notice");
+        }
+    }
+
+    /// Tell the host that a background command ended.
+    pub fn agent_background_ended(&mut self, number: u32) {
+        if let Half::Agent(agent) = &mut self.agent.half {
+            agent
+                .send_background_ended(number, Token::new(35), &mut self.agent.agent_events, &mut self.agent.below)
+                .expect("bounded background end notice");
+        }
     }
 
     /// Tell the host that checks begin with this progress extension.

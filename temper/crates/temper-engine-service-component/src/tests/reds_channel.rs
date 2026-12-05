@@ -9,6 +9,8 @@ use skein_lib::{Duration, Env, Intake, Queue, Secret, Time, Token, Wall, stream}
 use temper_engine_domain as root;
 use temper_protocol_worker_wire::{self as payload, v1};
 
+mod run_facts;
+
 const CONNECTION: Token = Token::new(1);
 
 struct Channel {
@@ -178,6 +180,8 @@ impl Channel {
                         assert!(parts.is_empty());
                         self.down.push(down);
                     }
+                    // The scripted process does not make model requests.
+                    worker::Request::Value { .. } => {}
                     other @ (worker::Request::Lower { .. }
                     | worker::Request::Refused { .. }
                     | worker::Request::RelayCancelled { .. }
@@ -188,7 +192,6 @@ impl Channel {
                     | worker::Request::Restarting { .. }
                     | worker::Request::GracePassed
                     | worker::Request::Closed
-                    | worker::Request::Value { .. }
                     | worker::Request::Close { .. }
                     | worker::Request::Abort { .. }
                     | worker::Request::Figures { .. }

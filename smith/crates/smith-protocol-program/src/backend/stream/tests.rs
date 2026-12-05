@@ -41,16 +41,22 @@ fn tools() -> [mcp::Tool; 2] {
 const LINE_BYTES: u32 = 4096;
 const DEPTH: u32 = 32;
 
+fn admitted(line: &[u8]) -> bool {
+    let document = collect(line, DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)).expect("decoded init");
+    let inventory = inventory(&document).expect("well-formed init inventory");
+    checked_init(&document, &inventory, &tools()).is_ok()
+}
+
 #[test]
 fn the_real_init_hides_the_callable_prompt_tool() {
     let line = init_line(&["mcp__smith__finish", "mcp__smith__echo"]);
-    assert_eq!(checked_init(&line, &tools(), DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)), Some(()));
+    assert!(admitted(&line));
 }
 
 #[test]
 fn an_init_may_list_the_prompt_tool_once() {
     let line = init_line(&["mcp__smith__finish", "mcp__smith__echo", "mcp__smith__permission_prompt"]);
-    assert_eq!(checked_init(&line, &tools(), DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)), Some(()));
+    assert!(admitted(&line));
 }
 
 #[test]
@@ -65,11 +71,7 @@ fn an_init_refuses_missing_repeated_and_foreign_tools() {
     ];
     for listed in cases {
         let line = init_line(listed);
-        assert_eq!(
-            checked_init(&line, &tools(), DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)),
-            None,
-            "{listed:?}"
-        );
+        assert!(!admitted(&line), "{listed:?}");
     }
 }
 
@@ -79,8 +81,8 @@ fn a_2_1_312_init_names_its_server_source() {
         serde_json::from_slice(&init_line(&["mcp__smith__finish", "mcp__smith__echo"])).expect("init JSON");
     init["mcp_servers"] = json!([{"name":"smith","status":"connected","source":"dynamic"}]);
     let line = serde_json::to_vec(&init).expect("init JSON");
-    assert_eq!(checked_init(&line, &tools(), DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)), Some(()));
+    assert!(admitted(&line));
     init["mcp_servers"].as_array_mut().expect("servers").push(json!({"name":"other","status":"connected"}));
     let line = serde_json::to_vec(&init).expect("init JSON");
-    assert_eq!(checked_init(&line, &tools(), DEPTH, super::super::Settings::stream_tokens(LINE_BYTES)), None);
+    assert!(!admitted(&line));
 }

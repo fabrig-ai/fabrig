@@ -3,7 +3,7 @@
 //! is supplied metadata. Turns here are archive references, never decoded content.
 use super::{FailureTries, HoldFailure, Requester, ResultField, Text};
 use alloc::boxed::Box;
-use skein_lib::{List, Wall};
+use skein_lib::{Duration, List, Wall};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ActivityLine {
@@ -20,7 +20,7 @@ pub enum Activity {
     Heard(Word),
     Notified { recipient: Requester, word: Word },
     RunBegan { attempt: u64, why: RunWhy, resumed: bool, fresh: Option<RunFresh> },
-    RunEnded { attempt: u64, end: RunEnd, spent: u64 },
+    RunEnded { attempt: u64, end: RunEnd, spent: u64, bound: Option<RunBound>, cut: List<Text> },
     Turn { reply: u64, attempt: u64, turn: u32, read: Option<u64> },
     Decided { revision: u64, proposal: Option<DecidedProposal> },
     Milestone { position: u64 },
@@ -77,6 +77,13 @@ pub enum RunEnd {
         worker: u32,
         why: SuspendWhy,
     },
+}
+/// The limit that stopped the run, reported without looking up its charter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RunBound {
+    Turns(u32),
+    Time(Duration),
+    Spend(u64),
 }
 /// Why the attempt was suspended (domain/engine/executors.md, 6.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

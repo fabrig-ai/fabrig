@@ -111,33 +111,50 @@ fn the_engine_cap_for_one_slot_is_the_hand_summed_bytes() {
     assert_eq!(engine_cap(&SIZES_ONE_SLOT, u32::MAX), Some(Cap { bytes: 10_064_434 + 448, frames: 19 + 16 }));
 }
 
+// Answer's bound: option tag, variant tag, u64. Cut: count and sixteen length-prefixed descriptions.
+const ANSWER_STOPPED: u32 = (1 + 1 + 8) + (4 + 16 * (4 + 256));
+// Hello399 (114 + fresh1 + endpoint count4 + 64 * 4 + jobs count4 + bound20),
+// Turn71, Answer259 (including ModelFailure.refusal) plus stopped fields, Model168
+// (larger than Call87), Unauthorized28, Limited29, AccountRefused60, and seven headers.
+// Then Logins678, two SignedOut66, ListRead96021 (read8 + tag1 + count4 + 256 rows375 + header8),
+// two application asks (each task/attempt/name24 + length4 + bytes16 + header8), Draining8,
+// Usage87, and UsageRead493 (read8 + tag1 + count4 + 8 windows59 + header8).
+// Job output adds 1,000 bytes of room plus its largest frame (begin: 32+1+4+256+8+8=309).
+const WORKER_WITHOUT_FACTS: u32 = 399
+    + 71
+    + 259
+    + ANSWER_STOPPED
+    + 168
+    + 28
+    + 29
+    + 60
+    + 7 * 8
+    + 678
+    + 2 * 66
+    + 96_021
+    + 2 * (24 + 4 + 16 + 8)
+    + 8
+    + 87
+    + 493
+    + 1_000
+    + 309;
+
 #[test]
 fn the_worker_cap_for_one_slot_is_the_hand_summed_bytes() {
-    // Hello399 (114 + fresh1 + endpoint count4 + 64 * 4 + jobs count4 + bound20) + turn71 + answer259 + call87 + unauthorized28 + limited29
-    // + account refused60; seven headers56. Sources add Logins678 + two SignedOut66.
-    // ListRead (read8 + tag1 + count4 + 256 rows375 + header8) adds96021.
-    // ModelFailure.refusal adds an option tag1 + length4 + bytes24 to Answer.
-    // Draining8 + mandatory97924 + reserve390 =98322; reserve fits fifteen shortest facts25.
-    // Two application asks: 2 * (24 + length4 + bytes16 + header8) =104.
-    // Usage adds87; UsageRead (read8 + tag1 + count4 + 8 windows59 + header8) adds493, two frames.
-    // Model prices the shared call slot at 168 + header8 instead of 87 + header8.
-    // A job's 1,000-byte room, plus its largest frame (begin: 32+1+4+256+8+8=309), adds 16 frames.
+    // The facts reserve fits fifteen shortest facts of 25 bytes each; job output adds 16 frames.
     assert_eq!(
         worker_cap(&SIZES_ONE_SLOT),
-        Some(WorkerCap { cap: Cap { bytes: 98_983 + 1_000 + 309, frames: 31 + 16 }, facts: 390 })
+        Some(WorkerCap { cap: Cap { bytes: WORKER_WITHOUT_FACTS + 390, frames: 31 + 16 }, facts: 390 })
     );
 }
 
 #[test]
 fn the_worker_cap_reserves_the_facts_share_last() {
     let sizes = Sizes { facts: 75, ..SIZES_ONE_SLOT };
-    // Draining8 + mandatory frames97924 bytes + reserve75 =98007; three shortest facts25 each.
-    // The mandatory frames include two application asks.
-    // Usage and UsageRead add580 bytes and two frames; Model adds81 bytes to the shared call slot.
-    // Job output adds 1,000 + 309 bytes and 16 frames, none spent from the facts reserve.
+    // Three shortest facts of 25 bytes each; none of the reserve goes toward job output.
     assert_eq!(
         worker_cap(&sizes),
-        Some(WorkerCap { cap: Cap { bytes: 98_668 + 1_000 + 309, frames: 19 + 16 }, facts: 75 })
+        Some(WorkerCap { cap: Cap { bytes: WORKER_WITHOUT_FACTS + 75, frames: 19 + 16 }, facts: 75 })
     );
 }
 

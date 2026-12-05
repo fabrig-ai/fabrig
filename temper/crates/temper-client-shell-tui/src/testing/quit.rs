@@ -48,6 +48,7 @@ impl Hosts {
 }
 
 pub const CHAT: u64 = 9;
+pub const DELEGATE: u64 = 10;
 pub const PROJECT: u32 = 3;
 const TITLE: &[u8] = b"csv-export";
 
@@ -68,7 +69,16 @@ pub enum Read {
 
 impl Read {
     #[must_use]
-    pub fn facts(self, mut details: w::ChipDetailsRow) -> ([w::Fact; 3], w::WaitsOn) {
+    pub fn facts(self, details: w::ChipDetailsRow) -> ([w::Fact; 3], w::WaitsOn) {
+        self.facts_of(CHAT, TITLE, details)
+    }
+
+    #[must_use]
+    pub const fn has_delegate(self) -> bool {
+        matches!(self, Self::Delegating | Self::WaitingOnDelegate | Self::ParkedOnDelegate)
+    }
+
+    fn facts_of(self, number: u64, title: &[u8], mut details: w::ChipDetailsRow) -> ([w::Fact; 3], w::WaitsOn) {
         let (phase, stage, work) = match self {
             Self::Starting => (w::Phase::Due, w::RunStage::Due, None),
             Self::Working => running(1, w::ChipWork::Active),
@@ -91,8 +101,7 @@ impl Read {
             .then_some(w::RetryNotice::Refused(w::RetryNoticeRefused { count: 1, reason: None }));
         details.value.observation =
             work.map(|work| w::ChipObservation { work, channel: 1, since: 7, reported_at: 7, started: Some(7) });
-        details.value.live_delegates =
-            u32::from(matches!(self, Self::Delegating | Self::WaitingOnDelegate | Self::ParkedOnDelegate));
+        details.value.live_delegates = u32::from(self.has_delegate());
         let waits_on = match self {
             Self::WaitingForWords => w::WaitsOn::News,
             Self::WaitingOnDelegate | Self::ParkedOnDelegate => w::WaitsOn::Delegates,
@@ -110,8 +119,8 @@ impl Read {
                 parent: None,
                 value: w::ChipFields {
                     name: None,
-                    task: CHAT,
-                    title: w::DocumentText { bytes: TITLE.into(), cut: false },
+                    task: number,
+                    title: w::DocumentText { bytes: title.into(), cut: false },
                     executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),
                     phase,
                     details: 1,
@@ -128,6 +137,20 @@ impl Read {
         ];
         (rows, waits_on)
     }
+}
+
+#[must_use]
+pub fn delegate_facts(details: w::ChipDetailsRow) -> [w::Fact; 3] {
+    Read::Working.facts_of(DELEGATE, b"Export the rows", details).0
+}
+
+/// The independently watched document of the chat's live delegate.
+#[must_use]
+pub fn delegate_document(mut task: w::Task, chip: w::Chip) -> w::Task {
+    task.project = PROJECT;
+    task.chip = chip;
+    task.requester = w::Requester::Task(w::RequesterTask { value: CHAT });
+    task
 }
 
 fn running(attempt: u64, work: w::ChipWork) -> (w::Phase, w::RunStage, Option<w::ChipWork>) {

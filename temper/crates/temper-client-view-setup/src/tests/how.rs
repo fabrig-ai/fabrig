@@ -183,7 +183,8 @@ fn repositories_refusal_replaces_only_the_forge_repositories() {
             named(tree.nodes(), Role::Link, node.name.as_deref().unwrap());
         }
     }
-    let bytes = wire::forges(&w::Forges { forges: rows, full: List::with_capacity(0), linked: false });
+    let bytes =
+        wire::forges(&w::Forges { playground_revision: 0, forges: rows, full: List::with_capacity(0), linked: false });
     let up = jig_client::Up::FamilyDelivered {
         watch,
         record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },

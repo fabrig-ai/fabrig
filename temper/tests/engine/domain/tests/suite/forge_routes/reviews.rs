@@ -577,7 +577,7 @@ fn ask_read(
 }
 
 /// Cause the fake's terminals, filling the client's logical call slab before a tool arrives.
-fn occupy_read_capacity(world: &mut World) -> Vec<engine::Event> {
+pub(super) fn occupy_read_capacity(world: &mut World) -> Vec<engine::Event> {
     for serial in 0..world.env.limits.forge.client.pending {
         world.send(engine::Event::Forge(Box::new(forge_top::Event::Client(skein_forge_client::Event::Read {
             owner: Token::new(10_000 + u64::from(serial)),

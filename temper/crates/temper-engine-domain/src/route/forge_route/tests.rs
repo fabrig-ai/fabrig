@@ -1242,6 +1242,8 @@ fn a_parked_answers_checked_push_reaches_the_change_before_lost_writer_reads() {
         Token::new(41),
         Token::new(1),
         port::Answer::Run(Box::new(host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,

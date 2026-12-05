@@ -79,6 +79,29 @@ fn print_writes_every_page_and_the_bundle() {
         }
         assert_eq!(night_root, night, "{}: night attribute", sample.name);
         assert_eq!(day_root, !night, "{}: day root", sample.name);
+        match sample.name {
+            "work" | "night-work" => dashboard(
+                &page,
+                sample.name,
+                "/vsr",
+                Some(["Witness rejoin test", "Fuzz harness: ignore a short read at end of input"]),
+            ),
+            "work-pair" => dashboard(
+                &page,
+                sample.name,
+                "/pocket",
+                Some(["Export a year as CSV", "CSV import keeps the last row"]),
+            ),
+            "work-empty" => dashboard(&page, sample.name, "/vsr", None),
+            _ => {}
+        }
+        if matches!(sample.name, "work" | "night-work" | "work-pair" | "work-empty" | "rail-new-change") {
+            assert!(
+                index[at..].starts_with(&format!("href=\"{link}\">{}</a></li>\n", sample.name)),
+                "{}: no standalone Work mockup",
+                sample.name
+            );
+        }
         if matches!(sample.address, temper_client_domain::Address::Welcome { .. }) {
             assert!(page.contains("class=\"temper-top\""), "welcome has a top bar");
             assert!(!page.contains("temper-menu"), "welcome has no menu");
@@ -146,4 +169,43 @@ fn print_writes_every_page_and_the_bundle() {
     assert!(chats.contains("<title>Talk to an agent about robin/tally. · temper</title>"), "shell heading title");
     let signed_out = fs::read_to_string(out.join("signed-out.html")).expect("signed-out page");
     assert!(signed_out.contains("<title>Signed out · temper</title>"), "shell heading title");
+}
+
+fn dashboard(page: &str, name: &str, home: &str, rows: Option<[&str; 2]>) {
+    let home = format!("href=\"{home}\"");
+    assert!(
+        page.split("<a ").skip(1).any(|tag| {
+            tag.split_once('>')
+                .is_some_and(|(attrs, _)| attrs.contains("aria-current=\"page\"") && attrs.contains(&home))
+        }),
+        "{name}: canonical Home is current"
+    );
+    let (_, main) = page.split_once("<main ").expect("main element");
+    let (main, _) = main.split_once("</main>").expect("main closes");
+    assert!(
+        main.split("<button ").skip(1).any(|tag| {
+            tag.split_once('>').is_some_and(|(attrs, body)| {
+                attrs.contains("aria-pressed=\"true\"") && body.starts_with("Dashboard</button>")
+            })
+        }),
+        "{name}: Dashboard pressed"
+    );
+    assert_eq!(main.matches("class=\"temper-home-tile-label\"").count(), 4, "{name}: tiles print");
+    assert_eq!(main.matches("class=\"temper-home-tile-hour\"").count(), 24, "{name}: hourly chart prints once");
+    assert!(!main.contains("Latest") && !main.contains("temper-work-intro"), "{name}: neither Latest nor Work intro");
+    if let Some([flight, landed]) = rows {
+        let (_, flight_section) = main.split_once("aria-label=\"In flight · ").expect("In flight section");
+        let (flight_section, after) = flight_section.split_once("</section>").expect("In flight section closes");
+        let (_, landed_section) =
+            after.split_once("aria-label=\"Landed, last 24 h · ").expect("Landed section follows flight");
+        let (landed_section, _) = landed_section.split_once("</section>").expect("Landed section closes");
+        assert!(
+            flight_section.contains(flight) && landed_section.contains(landed),
+            "{name}: rows print in their sections"
+        );
+        assert!(main.contains("checks running 4 min"), "{name}: landing queue time");
+    } else {
+        assert!(!main.contains("temper-work-section"), "{name}: no empty Work sections");
+        assert!(main.contains("nothing queued"), "{name}: empty landing queue");
+    }
 }

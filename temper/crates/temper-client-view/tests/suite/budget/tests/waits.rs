@@ -5,7 +5,7 @@ use jig_client_protocol_wire::Record as _;
 use jig_client_test_records as records;
 use skein_lib::{List, Queue, Reader};
 use skein_ui::{Act, Role, State};
-use temper_client_domain::{self as domain, Address, Event, Place, Request, WaitsFilter, WorkFilter};
+use temper_client_domain::{self as domain, Address, Event, Place, Request, WaitsFilter};
 use temper_client_view::{self as view, View, look, words::Words};
 use temper_client_view_kit::engine::owned;
 
@@ -320,14 +320,15 @@ fn waits_filter_links_send_the_address_filters() {
 }
 
 #[test]
-fn work_links_to_waits_even_before_its_rows_answer() {
-    let mut page = Page::start(Address::Work { project: PROJECT, filter: WorkFilter::All }, kit::browser_words());
+fn dashboard_does_not_read_waits_before_visiting_them() {
+    let mut page = Page::start(Address::Home { project: PROJECT }, kit::browser_words());
     page.stream();
+    page.event(Event::Act { action: domain::Action::Pages(domain::pages::Act::OpenDashboard { project: PROJECT }) });
     let tree = page.view.tree();
-    assert!(tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::WORK_KICKER)));
+    assert!(kit::find(tree, Role::Button, b"Dashboard").is_some());
     assert!(kit::find(tree, Role::Navigation, b"Work's filters").is_none());
     let sent = page.answer(&waits(&[], false));
-    assert!(wait_reads(&sent).is_empty(), "Work's own batch reads no waits");
+    assert!(wait_reads(&sent).is_empty(), "Dashboard's batch reads no waits");
     assert!(kit::find(page.view.tree(), Role::Navigation, b"Work's filters").is_none());
 
     page.event(Event::Went { place: Place::Address(address(WaitsFilter::ALL)) });

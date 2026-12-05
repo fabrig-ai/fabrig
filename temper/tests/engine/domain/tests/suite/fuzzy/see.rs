@@ -133,6 +133,9 @@ fn seeded_addresses_stay_bounded_framed_and_in_their_project() {
         assert!(body.len() <= usize::try_from(allowance).unwrap(), "seed {seed}: {line:?}: answer allowance");
         assert!(!text.contains("ELSEWHERE"), "seed {seed}: {line:?}: other project: {text}");
         assert_eq!(person.world.driver.store.rows, before, "seed {seed}: {line:?}: reads commit nothing");
+        if line == "ways" {
+            assert!(!error && text.starts_with("The way a change goes\n"), "seed {seed}: {line:?}: {text}");
+        }
         if error { None } else { frame(text, next) }
     };
 

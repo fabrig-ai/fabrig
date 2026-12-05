@@ -33,21 +33,21 @@ pub(crate) fn render(specs: &[Spec], out: &mut Writer) -> Result<(), Overflow> {
 
 Kind: reference
 
-Every tool temper adds to its runs' own: what it does, as a run reads it,
-whether it reads or writes, and the members of its input.
+Temper's host tools: uses, effects, offers, and whole inputs.
 
-Use only tools in your run's list. Optional unless required; bounds inclusive.
+Use only your run's list.
+Optional unless required; bounds inclusive. Names in parentheses: Shared forms.
 
-File, pull-file and compare replies fit the smaller of `core.call_answer_bytes`
-less tool name and agents' `declared.tool_payload`. Oversized compares refuse.
-Refusals give the bound (unnamed for unknown checks, forge if figureless), exact
-size or bytes read so far, and recovery.
+File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
+agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound
+(unknown checks unnamed; forge if figureless), exact size or bytes read,
+and recovery.
 
-File cuts keep `[file truncated]`, size and recovery if room. `max_bytes`: raw
-prefix, no offset. Cuts are incomplete. Shorten paths or raise limits if
-metadata won't fit. Oversized pull-file pages keep paths if room, marking
-omitted vs absent contents. List head/base dirs for missing paths. Read at
-head/base commits; resolve base separately. Page for more files.
+`max_bytes`: raw prefix, no offset. Cuts incomplete; keep `[file truncated]`,
+size and recovery if room. Metadata too large: shorten paths or raise limits.
+Oversize pull-file pages keep paths if room; mark omitted vs absent contents.
+List head/base dirs for missing paths. Read at head/base commits (resolve base
+separately). Page for more files.
 ",
     )?;
     for (spec, schema) in specs.iter().zip(&schemas) {
@@ -124,9 +124,9 @@ fn description(schema: &Value, out: &mut Writer) -> Result<(), Overflow> {
 }
 
 fn link(form: &Form, out: &mut Writer) -> Result<(), Overflow> {
-    out.put(b" Shared form: `")?;
+    out.put(b" (`")?;
     out.put(&form.name)?;
-    out.put(b"`.")
+    out.put(b"`).")
 }
 
 fn carried<'a>(schema: &Value, forms: &'a [Form]) -> Option<&'a Form> {

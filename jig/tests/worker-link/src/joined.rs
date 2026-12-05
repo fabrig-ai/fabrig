@@ -471,6 +471,7 @@ impl Joined {
                     | host::LinkUp::Part { .. }
                     | host::LinkUp::Output { .. }
                     | host::LinkUp::Piece { .. }
+                    | host::LinkUp::Background { .. }
                     | host::LinkUp::Activity { .. }
                     | host::LinkUp::Unauthorized { .. }
                     | host::LinkUp::Usage { .. }

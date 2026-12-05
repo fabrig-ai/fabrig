@@ -1,6 +1,7 @@
 //! Playground acts and restart reset (temper/docs/design/protocol/setup/playground.md).
 mod arrival;
 pub(crate) mod history;
+mod tours;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;

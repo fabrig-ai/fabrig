@@ -356,7 +356,7 @@ impl Flight {
             Self::Note(route) => (
                 "note",
                 match route {
-                    NoteRoute::Call { key, .. } => Some(key.task),
+                    NoteRoute::Call { key, .. } | NoteRoute::CheckNow { key, .. } => Some(key.task),
                     NoteRoute::Brief { task } | NoteRoute::Preferences { task } | NoteRoute::Now { task } => {
                         Some(*task)
                     }

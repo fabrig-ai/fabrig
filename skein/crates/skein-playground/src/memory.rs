@@ -25,6 +25,7 @@ pub struct Memory<P, M, R> {
     page: Page,
     slices: Slices<P, M>,
     log: Log,
+    recording: bool,
     inbox: Rc<Inbox<R>>,
     fetch: fn(fetch::Report) -> R,
     heard: fn(Heard) -> R,
@@ -55,7 +56,7 @@ impl<P: Host, M: Machine, R> Memory<P, M, R> {
         let log = Log::new(None, &start, log_bound);
         let mut page = Page::new(start, Time::ZERO);
         page.ready();
-        Self { page, slices, log, inbox, fetch, heard, shown: None }
+        Self { page, slices, log, recording: true, inbox, fetch, heard, shown: None }
     }
 
     /// One slice at the test's browser instant; its posts raised in the inbox.
@@ -73,7 +74,9 @@ impl<P: Host, M: Machine, R> Memory<P, M, R> {
         let wake = self.slices.slice(browser, &mut posts);
         for message in posts {
             self.page.heard(&message, browser);
-            self.log.heard(&message);
+            if self.recording {
+                self.log.heard(&message);
+            }
             match message {
                 bridge::ToPage::Report(report) => self.inbox.raise((self.fetch)(report)),
                 bridge::ToPage::Printed(printed) => self.inbox.raise((self.heard)(Heard::Printed(printed))),
@@ -104,7 +107,14 @@ impl<P: Host, M: Machine, R> Memory<P, M, R> {
         self.log.text()
     }
 
-    /// Whether the in-memory session exceeded its recording room.
+    /// Finish the log at this boundary while leaving the test's world running.
+    #[must_use]
+    pub fn finish_recording(&mut self) -> Box<[u8]> {
+        self.recording = false;
+        self.log()
+    }
+
+    /// Whether the recording exceeded its room before its boundary.
     #[must_use]
     pub const fn log_cut(&self) -> bool {
         self.log.cut()
@@ -126,7 +136,9 @@ impl<P: Host, M: Machine, R> Memory<P, M, R> {
     }
 
     fn send_input(&mut self, input: bridge::Input) {
-        self.log.sent(&input);
+        if self.recording {
+            self.log.sent(&input);
+        }
         self.page.send(input);
     }
 }

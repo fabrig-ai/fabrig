@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+ Chats 12   Needs you 4+   Team 4   Brief   Config                 Tab switches
  ────────
  Open
    Away mode                                        waiting on you  today 08:12
@@ -15,23 +15,24 @@
    Spike: SQLite for the queue                      Parked          today 07:17
    Review workspace cleanup                         Parked          today 07:16
    Archive old meetings                             Parked          today 07:15
-   ↓ 2 more  ·  c shows closed
+   Add a heading to the report                      Parked          today 07:14
+   ↓ 1 more  ·  c shows closed
 ────────────────────────────────────────────────────────────────────────────────
 ❯ t
 ────────────────────────────────────────────────────────────────────────────────
 ❯ /talk    A role, about its area
-  /tell    Tell temper what's off
   /theme   Auto, light or dark
 --
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
 ................................................................................
-.ffffffff...eeeeeeeeeggg...eeeeee...eeeee..........................eeeeeeeeeeee.
+.ffffffff...eeeeeeeeeggg...eeeeee...eeeee...eeeeee.................eeeeeeeeeeee.
 .ffffffff.......................................................................
 .cccc...........................................................................
 ....................................................hhhhhhhhhhhhhhhheeeeeeeeeee.
 ....................................................iiiiiiiiiiiiiiiieeeeeeeeeee.
+....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
@@ -45,7 +46,6 @@ jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 hh..............................................................................
 jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
 kklllllkkkkllllllllllllllllllllllmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-ccccccccccceeeeeeeeeeeeeeeeeeeeee...............................................
 ccccccccccceeeeeeeeeeeeeeeeeee..................................................
 --
 a: fore #1B76FD
@@ -61,4 +61,4 @@ j: fore #6A655C
 k: fore #B1B9F9 back #2D2C2A bold
 l: fore #B1B9F9 back #2D2C2A
 m: back #2D2C2A bold
-cursor 19 3
+cursor 20 3

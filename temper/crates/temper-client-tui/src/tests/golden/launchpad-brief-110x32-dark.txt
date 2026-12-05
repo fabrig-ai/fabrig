@@ -2,7 +2,7 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief                                                        Tab switches
+ Chats 12   Needs you 4+   Team 4   Brief   Config                                               Tab switches
                                     ─────
  Three pieces of work landed since you last looked. One thing needs you.
 
@@ -29,13 +29,13 @@
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high                                                 4+ need you · /needs
+ ● Live · Hello · Claude Opus 5.5 · high                                                    4+ need you · Tab
 --
 ..............................................................................................................
 ..abbb...cccccc...............................................................................................
 .aadddd..eeeeeeeeeeeeee.......................................................................................
 ..............................................................................................................
-.eeeeeeee...eeeeeeeeefff...eeeeee...ggggg........................................................eeeeeeeeeeee.
+.eeeeeeee...eeeeeeeeefff...eeeeee...ggggg...eeeeee...............................................eeeeeeeeeeee.
 ....................................ggggg.....................................................................
 .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc......................................
 ..............................................................................................................
@@ -62,7 +62,7 @@
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 llmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm............................................................
 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-.jjjjjjmmmeeeeemmmeeeeeeeeeeeeeeeeeeeeee.................................................lllllllllllmmmeeeeee.
+.jjjjjjmmmeeeeemmmeeeeeeeeeeeeeeeeeeeeee....................................................lllllllllllmmmeee.
 --
 a: fore #1B76FD
 b: fore #00C4FE

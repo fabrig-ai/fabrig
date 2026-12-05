@@ -56,6 +56,8 @@ pub fn answer() -> host::LinkUp {
         run: RUN,
         attempt: ATTEMPT,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             turns: 1,
             spent: 12,
             read: Some(Token::new(7)),

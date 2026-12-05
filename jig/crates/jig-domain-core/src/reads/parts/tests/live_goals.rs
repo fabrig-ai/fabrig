@@ -79,6 +79,7 @@ fn park_goal(engine: &mut Engine, env: &Env<Limits>) {
             end: tasks::End::Parked,
             saved: None,
             cause: tasks::Cause::Priced { cumulative: 0 },
+            stopped: jig_domain_tasks::RunStop::empty(),
         },
     ] {
         send_task(&mut engine.core, &env.limits, event);

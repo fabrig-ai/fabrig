@@ -62,7 +62,9 @@ mod settings;
 mod start;
 mod start_call;
 mod start_schema;
+mod ways;
 pub mod wire;
+pub use ways::ways_answer;
 
 pub use answers::{
     ForgeReadBounds, answer, answer_bounded, answer_for_decided, answer_for_job, answer_for_page, answer_for_read,

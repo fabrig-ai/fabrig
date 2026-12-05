@@ -1,12 +1,13 @@
 //! The tabs of Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 1–7).
 mod activity;
 mod brief;
+mod config;
 mod keys;
 mod needs;
 mod team;
 pub(super) mod window;
 
-use super::{Binds, foot, front, text};
+use super::{Binds, foot, text};
 use crate::{
     Row, Tab, Tui, look,
     words::{Word, Words},
@@ -38,10 +39,10 @@ pub(crate) struct Launchpad {
     pub front: bool,
     pub plain: bool,
     pub version: Box<[u8]>,
-    pub playground: bool,
     pub before: List<Line>,
     pub after: List<Line>,
     summary: brief::Summary,
+    tour: Option<super::playground::Note>,
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
@@ -96,6 +97,7 @@ pub(crate) enum Entry {
     Activity(Activity),
     Need(NeedRow),
     Team(team::TeamRow),
+    Preference(config::PreferenceRow),
 }
 
 impl Entry {
@@ -104,6 +106,7 @@ impl Entry {
         match self {
             Self::Activity(row) => Some(row.row),
             Self::Need(row) => Some(Row::Need { object: row.object }),
+            Self::Preference(row) => Some(row.selection()),
             Self::Team(row) => match row.role {
                 Some((project, task)) => Some(Row::Role { project, task }),
                 None => None,
@@ -139,6 +142,7 @@ impl Launchpad {
             Row::Need { .. } => Word::NeedRowKeys,
             Row::Role { .. } => Word::RoleRowKeys,
             Row::Goal { .. } => Word::GoalRowKeys,
+            Row::Preference { .. } => Word::PreferenceRowKeys,
         }
     }
 
@@ -159,7 +163,19 @@ impl Launchpad {
     }
 }
 
-fn item(b: &mut Builder, picked: bool) {
+pub(super) const fn tag_paint(place: u32) -> Style {
+    match place {
+        1 => look::WAY_1,
+        2 => look::WAY_2,
+        3 => look::WAY_3,
+        4 => look::WAY_4,
+        5 => look::WAY_5,
+        6 => look::WAY_6,
+        _ => look::HINT,
+    }
+}
+
+pub(super) fn item(b: &mut Builder, picked: bool) {
     b.open(Role::Item);
     if picked {
         b.style(look::PICKED);
@@ -185,7 +201,7 @@ fn refused_lines(lines: &mut List<Line>, words: &Words, subject: &[u8], refused:
     push(lines, Role::Paragraph, &shared::too_large_details(words.view(), subject, refused), None);
 }
 
-fn add_tick(tick: &mut Option<Wall>, next: Option<Wall>) {
+pub(super) fn add_tick(tick: &mut Option<Wall>, next: Option<Wall>) {
     *tick = [*tick, next].into_iter().flatten().min();
 }
 
@@ -206,7 +222,7 @@ fn tail_row(b: &mut Builder, title: &[u8], tail: &[u8], overdue: &[u8], room: us
     }
 }
 
-fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
+pub(super) fn padded(bytes: &[u8], width: usize) -> Box<[u8]> {
     let mut spaces =
         List::with_capacity(u32::try_from(width.saturating_sub(columns(bytes))).expect("project padding fits"));
     for _column in columns(bytes)..width {
@@ -273,7 +289,6 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::Task { .. }
         | Address::Chat { .. }
         | Address::Talk { .. }
-        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
@@ -315,10 +330,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         front: tui.front(),
         plain: tui.plain(),
         version: copy_of(tui.version()),
-        playground: front::playground(root, number),
         before: List::uncapped(),
         after: List::uncapped(),
         summary: brief::Summary::new(),
+        tour: None,
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
@@ -389,7 +404,9 @@ fn row_name(part: &Launchpad, root: &Domain, tui: &Tui) -> Option<RowName> {
 
 fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u32, me: &c::Me) {
     if let Some(until) = tui.launchpad_deadline() {
-        if part.wall < until && !launchpad::answered(root, number) {
+        if part.wall >= until || launchpad::answered(root, number) {
+            part.start = Start::Ended;
+        } else if tui.tab() != Tab::Config {
             part.start = Start::Reading;
             part.chat_return_seen = false;
             part.tick = Some(until);
@@ -398,15 +415,17 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
             push(&mut part.before, Role::Paragraph, &reading, Some(look::HINT));
             return;
         }
-        part.start = Start::Ended;
     }
     part.tab = Some(tui.tab());
+    part.tour = super::playground::note(root, number, words);
     let count = launchpad::needs(root, number);
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
     team::read(part, root, me, number, words);
     if part.tab == Some(Tab::Brief) {
         brief::read(part, root, me, number, count, words);
+    } else if part.tab == Some(Tab::Config) {
+        config::read(part, tui);
     }
 }
 
@@ -421,6 +440,7 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
         (Tab::Needs, Word::NeedsYou, u64::from(part.needs_count.count), part.needs_count.cut),
         (Tab::Team, Word::TeamTab, u64::from(part.team_count), false),
         (Tab::Brief, Word::BriefTab, 0, false),
+        (Tab::Config, Word::ConfigTab, 0, false),
     ] {
         if used > 0 {
             span(b, b"   ", None);
@@ -471,6 +491,7 @@ fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
 fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
     let activity = activity::widths(&part.entries);
     let team = team::widths(&part.entries);
+    let config = if part.tab == Some(Tab::Config) { config::name_width(&part.entries, words) } else { 0 };
     let mut list = false;
     for (index, entry) in part.entries.as_slice().iter().enumerate().take(part.window.after).skip(part.window.first) {
         if part.window.closed && part.closed_head(part.window.first, part.window.after) && index == part.open_chats {
@@ -496,6 +517,7 @@ fn entries(b: &mut Builder, part: &Launchpad, words: &Words) {
             Entry::Activity(row) => activity::draw(b, row, activity, part, words),
             Entry::Need(row) => needs::draw(b, row, part, words),
             Entry::Team(row) => team::draw(b, row, team, part, words),
+            Entry::Preference(row) => config::draw(b, row, config, part, words),
         }
     }
     if list {
@@ -515,6 +537,9 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Group);
     b.style(look::SPACED);
     b.open(Role::Region);
+    if let Some(tour) = &part.tour {
+        tour.draw(b);
+    }
     part.summary.draw(b);
     if part.window.top {
         if part.window.first > 0 {

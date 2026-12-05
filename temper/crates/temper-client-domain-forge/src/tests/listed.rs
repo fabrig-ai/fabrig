@@ -110,6 +110,7 @@ fn sixteen_repositories_keep_the_home_and_fifteen_more() {
 #[test]
 fn the_playground_names_widget_without_a_delivered_watch() {
     let playground = Playground {
+        tours: Box::new([]),
         state: PlaygroundState::Running,
         forge: 3,
         project: Some(PROJECT),

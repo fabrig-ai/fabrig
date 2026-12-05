@@ -2,7 +2,7 @@
 use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, refused_lines, span};
 use crate::{
     Row, Tab, Tui, look,
-    view::working,
+    view::{waiting, working},
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -15,7 +15,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{chats, work},
+    pages::{chat as chat_page, chats, delegation, work},
 };
 use temper_client_view_parts::shared::{self, ChatState};
 use temper_client_view_words::words::TimeForm;
@@ -78,6 +78,9 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
             }
             let task = row.chip.task;
             let mut entry = chat(row, task, false, me, words, part.wall);
+            if let Some(wait) = delegate_wait(row, root, me, words) {
+                entry.state = wait;
+            }
             entry.closable = pages.closable_chat(client, task).is_some();
             part.entries.push(Entry::Activity(entry)).expect("launchpad open chats");
         }
@@ -121,10 +124,28 @@ fn chat(line: &c::TaskLine, task: u64, closed: bool, me: &c::Me, words: &Words, 
     read(line, Row::Chat { task }, shared::chat_row_title(&line.chip), closed, me, words, wall)
 }
 
+fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -> Option<Box<[u8]>> {
+    let count = line.chip.details.details.live_delegates;
+    // As on browser Home, a wait for news with live delegates means waiting on them.
+    if count == 0
+        || (line.waits_on != c::WaitsOn::Delegates && line.waits_on != c::WaitsOn::News)
+        || chat_page::paused(&line.chip, me)
+    {
+        return None;
+    }
+    if count == 1
+        && let Some(delegate) = root.pages().lone_delegate(root.client(), line.chip.task)
+    {
+        let tag = waiting::tag_words(delegation::line_tag(delegate), Some(me.party.number), waiting::Form::Row);
+        return Some(words.say(Word::ChatWaitTag, &[Hole::Name(tag)]));
+    }
+    Some(words.say(Word::ChatWaitCount, &[Hole::Number(u64::from(count))]))
+}
+
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
     let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, false, me, words, wall);
     let way = if is_utf8(&piece.way) { piece.way } else { utf8_replaced(&piece.way) };
-    entry.tag = Some(Tag { words: way, paint: tag_paint(piece.place) });
+    entry.tag = Some(Tag { words: way, paint: super::tag_paint(piece.place) });
     if line.delegates_total > 0 {
         entry.delegates = words.say(
             Word::DirectTasks,
@@ -132,18 +153,6 @@ pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &
         );
     }
     entry
-}
-
-const fn tag_paint(place: u32) -> Style {
-    match place {
-        1 => look::WAY_1,
-        2 => look::WAY_2,
-        3 => look::WAY_3,
-        4 => look::WAY_4,
-        5 => look::WAY_5,
-        6 => look::WAY_6,
-        _ => look::HINT,
-    }
 }
 
 fn read(

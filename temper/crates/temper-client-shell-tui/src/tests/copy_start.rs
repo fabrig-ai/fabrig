@@ -5,8 +5,8 @@ use temper_client_protocol_wire::{self as wire, v1 as f};
 const WORDS: &[u8] = b"Add a CSV export";
 const PROJECT: u32 = 3;
 
-pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartChat) {
-    let mut starts = Vec::new();
+pub(super) fn forge_writes(duties: &Duties) -> Vec<(skein_lib::Token, w::Scope, f::Request)> {
+    let mut writes = Vec::new();
     let owner = w::Owner::Family(w::Family { number: wire::FORGE });
     for request in &duties.asked {
         let Request::Exchange { exchange, message: Message::Request(bytes), .. } = request else { continue };
@@ -16,10 +16,18 @@ pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartChat) {
         }
         let envelope = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&keyed.request)).unwrap();
         let request = wire::decode_requesting(&envelope.record, &f::CEILINGS).unwrap();
-        if let f::Request::StartChat(work) = request.request {
-            assert_eq!(envelope.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
-            assert_eq!(keyed.version, wire::CLIENT_VERSION);
-            starts.push((*exchange, work));
+        assert_eq!(keyed.version, wire::CLIENT_VERSION);
+        writes.push((*exchange, envelope.scope, request.request));
+    }
+    writes
+}
+
+pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartChat) {
+    let mut starts = Vec::new();
+    for (exchange, scope, request) in forge_writes(duties) {
+        if let f::Request::StartChat(work) = request {
+            assert_eq!(scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
+            starts.push((exchange, work));
         }
     }
     assert!(sent_ask(duties).iter().all(|(_, ask)| !matches!(ask, w::Ask::Create(_))), "no Jig task start");

@@ -7,7 +7,13 @@ use std::{
 };
 use temper_client_walk_tool::{Answer, TUI, WEB};
 
-const W: &str = "walk 2\nweb see \"Try the playground\"\nweb mark\nweb press button \"Try the playground\"\nweb see \"New chat\"\nweb mark\n";
+const W: &str = r#"walk 2
+web see "Try the playground"
+web mark
+web press button "Try the playground"
+web see "This is the playground"
+web mark
+"#;
 const T: &str = "walk 2\ntui see \"then press Approve.\"\ntui mark\ntui approve\ntui see \"Setting temper up makes your first project\"\ntui mark\n";
 struct Fixture {
     scratch: skein_scratch::Scratch,
@@ -27,6 +33,9 @@ impl Fixture {
             "b",
             r#"walk 2
 after a
+web press button "Close playground guide"
+web press button "New chat"
+web press link "Chat in the browser instead"
 web input textbox "What do you want done?" "first question"
 web press button "Send"
 web see "Answer from a."
@@ -208,11 +217,11 @@ tui key enter
 tui see "report-format: text or table?"
 tui key paste "/new"
 tui key enter
-tui see "/needs"
+tui see "1 needs you \xc2\xb7 Tab"
 tui key tab
 tui see "Choose a report format: report-format"
 tui mark
-tui key paste "/needs"
+tui key down
 tui key enter
 tui see "Next"
 tui mark
@@ -281,10 +290,10 @@ tui mark
         ["01.html", "01.txt", "02.html", "02.txt", "03.html", "03.txt"]
     );
     let launchpad = String::from_utf8_lossy(&pages[Path::new("01.txt")]);
-    assert!(launchpad.contains("1 needs you · /needs"), "{launchpad}");
+    assert!(launchpad.contains("1 needs you · Tab"), "{launchpad}");
     let launchpad_html = String::from_utf8_lossy(&pages[Path::new("01.html")]);
     assert!(launchpad_html.contains("rel=\"next\" href=\"02.html\""), "{launchpad_html}");
-    assert!(!launchpad_html.contains("data-journey-key"), "the mark precedes typing /needs");
+    assert!(launchpad_html.contains("data-journey-key=\"down\" data-journey-next=\"02.html\""), "{launchpad_html}");
     let prompt = String::from_utf8_lossy(&pages[Path::new("02.txt")]);
     assert!(prompt.contains("report-format: text or table?"), "{prompt}");
     assert!(prompt.contains("suggests Text"), "{prompt}");
@@ -296,7 +305,7 @@ tui mark
     assert!(answered.contains("Nothing else needs you."), "{answered}");
     assert!(answered.contains("Needs you   Team"), "the tab no longer has a count: {answered}");
     assert!(answered.lines().any(|line| line.trim() == "Nothing needs you."), "the tab has no needs: {answered}");
-    assert!(!answered.contains("· /needs"), "{answered}");
+    assert!(!answered.contains("· Tab"), "{answered}");
     assert!(!String::from_utf8_lossy(&pages[Path::new("03.html")]).contains("data-journey-key"));
 }
 
@@ -405,7 +414,7 @@ fn walked_and_printed_marks_link_the_pressed_control() {
     assert!(linked.contains("Try the playground"), "{linked}");
     assert!(!first.contains("data-journey-act="));
     assert!(first.contains("Try the playground"));
-    assert!(String::from_utf8_lossy(&pages[Path::new("02.html")]).contains("New chat"));
+    assert!(String::from_utf8_lossy(&pages[Path::new("02.html")]).contains("This is the playground"));
 }
 
 #[test]
@@ -538,7 +547,7 @@ fn stopped_walks_and_unreadable_chains_do_not_stop_other_journeys() {
 #[test]
 fn ancestors_marks_are_not_printed_and_old_numbered_pages_are_removed() {
     let f = Fixture::new();
-    f.journey("p", "walk 2\nweb see \"Try the playground\"\nweb mark\nweb press button \"Try the playground\"\nweb see \"New chat\"\nweb mark\n");
+    f.journey("p", W);
     f.journey("c", "walk 2\nafter p\nweb mark\n");
     let out = f.root().join("out");
     let directory = out.join(WEB).join("c");
@@ -549,7 +558,7 @@ fn ancestors_marks_are_not_printed_and_old_numbered_pages_are_removed() {
     ok(&f.print(&out, &["c"]));
     let printed = bytes(&directory);
     assert_eq!(printed.len(), 2);
-    assert!(String::from_utf8_lossy(&printed[Path::new("01.html")]).contains("New chat"));
+    assert!(String::from_utf8_lossy(&printed[Path::new("01.html")]).contains("This is the playground"));
     assert_eq!(printed[Path::new("notes.html")], b"old");
     assert!(!out.join(WEB).join("p").exists());
     // The two-mark print replaces its own stale third page, too.
@@ -670,7 +679,20 @@ fn usage_refuses_unmoved_names_and_output_inside_either_root_even_through_links(
 #[test]
 fn submit_on_a_textbox_links_by_its_act() {
     let f = Fixture::new();
-    f.journey("s", "walk 2\nweb see \"Try the playground\"\nweb press button \"Try the playground\"\nweb see \"New chat\"\nweb input textbox \"What do you want done?\" \"Add CSV export to widget\"\nweb mark\nweb submit textbox \"What do you want done?\"\nweb mark\n");
+    f.journey(
+        "s",
+        r#"walk 2
+web see "Try the playground"
+web press button "Try the playground"
+web press button "Close playground guide"
+web press button "New chat"
+web press link "Chat in the browser instead"
+web input textbox "What do you want done?" "Add CSV export to widget"
+web mark
+web submit textbox "What do you want done?"
+web mark
+"#,
+    );
     let out = f.root().join("out");
     ok(&f.print(&out, &["s"]));
     let first = fs::read_to_string(out.join(WEB).join("s/01.html")).expect("first");

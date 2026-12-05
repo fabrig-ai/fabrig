@@ -30,8 +30,12 @@ proposal of settings an owner accepts (`agents.md`, 1).
   also holds a line on a project's own ways (`../../protocol/way-gallery.md`,
   3): they are files of its repository's `.temper/`, landed by a change;
   `help way-file` reads every part of one and `help way-gallery` the
-  ways temper ships; and a way is proposed as its files whole, in the
-  document, since no act of its writes them. The other
+  ways temper ships; and a chat in its own copy writes a way
+  (`../copies/README.md`, 4), so it sends a person who wants one to How
+  work runs' "Describe a way" or a way's "Change"
+  (`../../client/pages/settings-workflow.md`, 1), or in the terminal to
+  a chat in its own copy, since no act of its writes them
+  (`../../draft/describe-a-way.md`, 7). The other
   views and the actors' marks join with M3b, since a view or a mark not
   built yet shows as code. They name every address of `see`'s (1), and are at most 10,240
   bytes, `../../draft/ask-temper.md`, 4.1's 10 KB, which the stock's test holds.
@@ -122,7 +126,7 @@ chat's person, of the chat's project alone, through jig's run read as its person
 | `settings landing-rule N` | the deployment's landing rule N whole, at the newest revision, as `settings` gives it | the family's setting read, kind 1 | `settings landing · settings · help landing-rule` |
 | `settings landing` | the project's landing: by queue or by turn, its merge job or none, its after-landing retries and a verification's bound, and each of its repositories with how many gates and tiers it has; then that it is no setting yet, set in temper's configuration by whoever runs temper here, so that no proposal changes it | the forge's landing state, from the configuration's `landing` member (`../../protocol/configuration/engine.md`), which kinds 4 and 5 are to hold (13.2) | `settings gates OWNER/NAME · settings landing-rule N · settings landing-rule N project · help landing` |
 | `settings gates OWNER/NAME` | a repository's test gates, each with its workflow, its ignored paths and whether it blocks, and its tiers, each with its workflow, artifact and the branch it follows, and its description where it has one (`../../protocol/configuration/engine.md`); where they come from its file, `from .temper/ci.toml at COMMIT12`, else, from kind 5, the same written out as a `.temper/ci.toml` with kind 4's tries where not the stock's, for a change to propose (`../../protocol/ci-file.md`, 6; `../landing-settings.md`, 1.4); then the same line on its being no setting yet | the same state | `settings landing · file OWNER/NAME PATH` |
-| `ways` | the project's landing path and its offered ways, with their own paths; rules by path and whether the reader may change the settings | the forge's `ways` document (`../forge/change/branch-path.md`, 2.1), as the client reads it | `settings rules · settings landing · settings charter-words N · help settings` |
+| `ways` | how work runs now, printed as `tools-ways.md`, 2 says, the text `read_ways` gives too: the project's landing path, each offered way with its own path, the chat's exits and the gallery; rules by path and whether the reader may change the settings | the forge's `ways` document (`../forge/change/branch-path.md`, 2.1), as the client reads it | `settings rules · settings landing · settings charter-words N · help settings` |
 | `revisions` | the history's newest page, as `settings`' history read gives it: each revision with who decided it, when, the proposal it came from, and its items without values | the family's history read | `revision N · settings · help revision` |
 | `revision N` | one revision: who decided it, when, from which proposal, whether it moved running work, its items with their values or sizes | the family's revision read | `revisions · proposal tN/K · proposal pN/K · settings` |
 | `proposal tN/K`, `proposal pN/K` | a proposal of settings, a task's in the chat's project or a party's: its reason, its items, its review against the newest settings while waiting, its state and outcome | the family's proposal read (jig's `domain/engine/executors-tools.md`, 1), rendered compactly by `temper-settings-form` beside a revision | `revision N · revisions · help proposal` |

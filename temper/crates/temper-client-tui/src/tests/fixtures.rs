@@ -16,10 +16,16 @@ pub(super) fn ended_rows(calls: &[c::Block]) -> Box<[c::DecodedActivityLine]> {
     ])
 }
 pub(super) fn delegation_call() -> c::Block {
-    use conversation::{DELEGATE, call};
-    let mut delegated = call(1, b"delegate", br#"{"title":"Check the records"}"#, false);
+    delegate_call(1, &[conversation::DELEGATE])
+}
+
+pub(super) fn delegate_call(number: u64, tasks: &[u64]) -> c::Block {
+    let mut delegated = conversation::call(number, b"delegate", br#"{"title":"Check the records"}"#, false);
     if let c::Block::Call(call) = &mut delegated {
-        call.objects = List::from_boxed(Box::new([c::ObjectKey::Task(DELEGATE)]));
+        call.objects = List::uncapped();
+        for task in tasks {
+            call.objects.push(c::ObjectKey::Task(*task)).expect("the delegate call's tasks fit");
+        }
     }
     delegated
 }
@@ -38,7 +44,10 @@ pub(super) fn talk_root(case: &str, calls: &[c::Block]) -> Domain {
     talk_root_with_budgets(case, calls, c::Budgets::On)
 }
 pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c::Budgets) -> Domain {
-    use conversation::{ATTEMPT, Input, line, root, task, text, turn, words};
+    talk_watching(case, calls, budgets).0
+}
+pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets) -> (Domain, conversation::Watches) {
+    use conversation::{ATTEMPT, Input, line, root_watching, task, text, turn, words};
     let mut role = task();
     role.chip.title = c::DocumentText::complete(text(b"Porter"));
     role.budget.numbers.spent = 49;
@@ -50,7 +59,17 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
     }
     let mut rows = List::uncapped();
     rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
-    rows.push(line(2, c::Activity::RunEnded { attempt: ATTEMPT, spent: 0, end: c::RunEnd::Parked })).unwrap();
+    rows.push(line(
+        2,
+        c::Activity::RunEnded {
+            attempt: ATTEMPT,
+            spent: 0,
+            end: c::RunEnd::Parked,
+            bound: None,
+            cut: List::with_capacity(0),
+        },
+    ))
+    .unwrap();
     if case != "unknown cost" {
         rows.push(line(3, c::Activity::TalkOpened { party: 73 })).unwrap();
     }
@@ -59,7 +78,19 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
     said.source.position = 4;
     rows.push(said).unwrap();
     let working = case == "working before a reply";
-    if !working {
+    if case == "parked without a reply" {
+        rows.push(line(
+            5,
+            c::Activity::RunEnded {
+                attempt: ATTEMPT,
+                spent: 0,
+                end: c::RunEnd::Parked,
+                bound: None,
+                cut: List::with_capacity(0),
+            },
+        ))
+        .unwrap();
+    } else if !working {
         // The reply ends the run within the open talk.
         let mut reply_blocks = List::uncapped();
         for block in calls {
@@ -70,22 +101,34 @@ pub(super) fn talk_root_with_budgets(case: &str, calls: &[c::Block], budgets: c:
         reply.source.position = 5;
         rows.push(reply).unwrap();
         for (position, spent, seconds) in [(6, 30, 18), (7, 12, 24)] {
-            let mut end = line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked });
+            let mut end = line(
+                position,
+                c::Activity::RunEnded {
+                    attempt: ATTEMPT,
+                    spent,
+                    end: c::RunEnd::Parked,
+                    bound: None,
+                    cut: List::with_capacity(0),
+                },
+            );
             end.source.at = Wall::from_nanos(Duration::from_secs(seconds).as_nanos());
             rows.push(end).unwrap();
         }
     }
-    root(&Input {
-        proposal: case == "proposal",
-        talk: true,
-        working,
-        now: case != "no Now",
-        weekly: case != "period",
-        budgets,
-        task: Some(Box::new(role)),
-        rows: rows.into_boxed(),
-        ..Input::empty()
-    })
+    root_watching(
+        &Input {
+            proposal: case == "proposal",
+            talk: true,
+            working,
+            now: case != "no Now",
+            weekly: case != "period",
+            budgets,
+            task: Some(Box::new(role)),
+            rows: rows.into_boxed(),
+            ..Input::empty()
+        },
+        conversation::chat_limits(),
+    )
 }
 
 pub const ADDRESS: &crate::Origin =
@@ -491,6 +534,7 @@ impl GoalCase {
                 Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
                     let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                         w::Watch::Forges => wire::forges(&w::Forges {
+                            playground_revision: 0,
                             forges: goal_forges(self.repository),
                             full: List::with_capacity(0),
                             linked: false,

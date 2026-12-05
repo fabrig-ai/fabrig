@@ -150,11 +150,13 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.type_words(&mut world, "/");
     tui.run(&mut world, STEP);
     let text = tui.text();
-    for command in ["/model", "/new", "/chats", "/theme", "/help", "/quit"] {
+    for command in ["/ask", "/model", "/open", "/theme", "/help", "/quit"] {
         assert!(text.contains(command), "missing {command}: {text}");
     }
     assert!(text.lines().any(|row| row.contains("/ask ") && row.ends_with("Ask temper")), "{text}");
-    assert!(!text.contains("/font"), "{text}");
+    for command in ["/new", "/chats", "/brief", "/needs", "/tell", "/font"] {
+        assert!(!text.contains(command), "unexpected {command}: {text}");
+    }
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
     let text = tui.text();
@@ -235,7 +237,7 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
         "the question stands below the tabs: {}",
         tui.text()
     );
-    assert!(tui.status().contains("1 needs you · /needs"), "{}", tui.text());
+    assert!(tui.status().contains("1 needs you · Tab"), "{}", tui.text());
 
     tui.press(&mut world, vec![Key::Up, Key::Enter]);
     let rows = tui.rows();
@@ -305,35 +307,6 @@ fn a_copy_start_without_an_adopted_home_keeps_its_words() {
     let composer = rows.iter().position(|row| row == &format!("❯ {REQUEST}")).expect("kept launchpad words");
     assert!(rows.iter().skip(composer + 1).any(|row| row.contains(REFUSAL)), "{}", tui.text());
     assert_eq!(fixtures::chats(&world.front().engine), before, "no new chat");
-}
-
-#[test]
-fn telling_from_the_launchpad_files_feedback_in_hello() {
-    const WORDS: &str = "The export button is grey";
-    let mut world = fixtures::tui_asking_world(fixtures::SEED);
-    let mut tui = Tui::hello_launchpad(&mut world, TUI);
-    tui.type_words(&mut world, &format!("/tell {WORDS}"));
-    tui.press(&mut world, vec![Key::Enter]);
-    tui.run(&mut world, fixtures::WITHIN);
-    let front = world.front();
-    let findings: Vec<_> = front
-        .engine
-        .store
-        .rows
-        .values()
-        .filter_map(|record| {
-            let temper_engine_domain::Record::Forge { row } = record else { return None };
-            let temper_engine_domain_forge::Stored::Finding(finding) = row.as_ref() else { return None };
-            Some(finding)
-        })
-        .collect();
-    assert_eq!(findings.len(), 1, "one word files one finding");
-    let finding = findings[0];
-    assert_eq!(finding.project, 1);
-    assert_eq!(finding.kind, temper_engine_domain_forge::FindingKind::Feedback);
-    assert_eq!(finding.title.as_ref(), WORDS.as_bytes());
-    let number = finding.number;
-    assert!(tui.text().contains(&format!("Filed as finding {number} on Hello.")), "{}", tui.text());
 }
 
 const FAST_ANSWER: &str = "Hello from the local fake model.";
@@ -406,6 +379,79 @@ fn assert_provisional_reply(tui: &mut Tui, text: &str, reply: &str) {
     assert!(!text.contains(" Working"), "the Working row steps aside while the reply grows: {text}");
 }
 
+#[test]
+fn reopening_an_idle_role_talk_does_not_repeat_seen_or_documents() {
+    use jig_client_protocol_wire::{self as wire, Record as _};
+    const REPLY: &str = "The focused suite passed.";
+    const IDLE: Duration = Duration::from_secs(8);
+    let (front, task) =
+        super::person_task_tools::role_for_maintainer(temper_client_shell_tui::limits::tui().native.client);
+    let mut world: World<Temper, Joint> =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    world.randomness(0, 0, 0);
+    let mut tui = Tui::start(&mut world, TUI, None);
+    tui.press(&mut world, vec![Key::Paste(front::printed_link()), Key::Enter]);
+    tui.run(&mut world, LAUNCHPAD_WAIT);
+    choose_idle_role(&mut tui, &mut world);
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    let before = world.front().assignments.len();
+    tui.type_words(&mut world, "What passed?");
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    assert_eq!(world.front().assignments.len(), before + 1, "{}", tui.text());
+    let role = world.front().engine.task(task).expect("standing role");
+    assert_ne!(role.talk().expect("maintainer's talk").party, fixtures::PARTY);
+    super::person_task_tools::scripted_talk_reply(world.front(), task, REPLY.as_bytes());
+    tui.run(&mut world, fixtures::WITHIN);
+    let role = world.front().engine.task(task).expect("standing role");
+    assert_eq!(role.last_reply(), 1, "{}", tui.text());
+    assert!(matches!(role.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle)));
+
+    // Close the first stream without leaving the talk at the engine.
+    let now = world.now();
+    world.front().carry(TUI, now, jig_client::Request::CloseStream);
+    let mut tui = Tui::start(&mut world, SECOND_TUI, tui.credential().cloned());
+    tui.run(&mut world, LAUNCHPAD_WAIT);
+    choose_idle_role(&mut tui, &mut world);
+    tui.traffic = Some(temper_client_world::tui::Traffic::default());
+    tui.press(&mut world, vec![Key::Enter]);
+    tui.run(&mut world, fixtures::WITHIN);
+    assert!(tui.text().contains(REPLY), "{}", tui.text());
+    let opened = tui.traffic.take().expect("observed traffic while opening");
+    let limits = temper_client_shell_tui::limits::tui().native.client.client.domain;
+    let link = jig_client_protocol_link::Limits::new(limits, limits.requests.requests).expect("link limits");
+    let task_documents = opened.documents.iter().filter_map(|delivery| {
+        if delivery.document.owner != wire::Owner::Jig {
+            return None;
+        }
+        let wire::DeliveryValue::Task(document) =
+            wire::DeliveryValue::decode(&wire::CEILINGS, &mut skein_lib::Reader::new(&delivery.document.record))
+                .expect("jig document")
+        else {
+            return None;
+        };
+        let task = jig_client_protocol_link::translate::documents::task(*document, &link).expect("task document");
+        Some(task.chip.task)
+    });
+    assert_eq!(task_documents.collect::<Vec<_>>(), [task], "one task document on opening the talk");
+
+    tui.traffic = Some(temper_client_world::tui::Traffic::default());
+    tui.run(&mut world, IDLE);
+    let idle = tui.traffic.take().expect("observed traffic while idle");
+    assert_eq!(
+        (opened.seen.len(), idle.requests, idle.documents.len()),
+        (0, 0, 0),
+        "opening Seen, idle requests, idle documents for another person's role",
+    );
+}
+
+fn choose_idle_role(tui: &mut Tui, world: &mut World<Temper, Joint>) {
+    tui.type_words(world, "/talk");
+    tui.press(world, vec![Key::Enter]);
+    assert!(tui.text().contains("Owns the tests"), "{}", tui.text());
+}
+
 fn assert_said_before_answer(tui: &mut Tui, question: &str, answer: &str) {
     let text = tui.text();
     let said = text.lines().position(|line| line.trim() == format!("❯ {question}"));
@@ -466,21 +512,15 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
             "new returns to the launchpad: {text}"
         );
     }
-    tui.type_words(&mut world, "/chats");
-    tui.press(&mut world, vec![Key::Enter]);
-    tui.run(&mut world, STEP);
+    tui.press(&mut world, vec![Key::Down]);
     let text = tui.text();
-    let (_, choices) = text.split_once("\nChats\n").unwrap_or_else(|| panic!("the /chats picker is open: {text}"));
-    let title = format!(" {REOPENED}");
-    let active = choices.lines().position(|row| row.starts_with("❯ ")).expect("the picker has an active row");
-    let target = choices.lines().position(|row| row.ends_with(&title)).expect("the fourth chat is in the picker");
+    let picked = |row: &str| row.trim_start().starts_with("❯ ") && !row.contains(" / for commands");
+    let active = text.lines().position(picked).unwrap_or_else(|| panic!("Chats has a picked row: {text}"));
+    let target = text.lines().position(|row| row.contains(REOPENED)).unwrap_or_else(|| panic!("fourth chat: {text}"));
     let direction = if active > target { Key::Up } else { Key::Down };
     tui.press(&mut world, vec![direction; active.abs_diff(target)]);
     let text = tui.text();
-    assert!(
-        text.lines().any(|row| row.starts_with("❯ T") && row.ends_with(&title)),
-        "the fourth chat is picked: {text}"
-    );
+    assert!(text.lines().any(|row| picked(row) && row.contains(REOPENED)), "the fourth chat is picked: {text}");
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
     assert_said_before_answer(&mut tui, REOPENED, FAST_ANSWER);

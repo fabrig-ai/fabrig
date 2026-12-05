@@ -236,6 +236,7 @@ fn parked_at_a_wall() -> Harness {
         end: crate::End::Parked,
         cause: crate::Cause::Unpriced,
         saved: None,
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.task(1).unwrap().phase, Phase::Active(Active::Idle));
     h
@@ -314,6 +315,7 @@ fn a_tasks_deadline_moves_with_its_open_and_closed_suspensions() {
             why: crate::SuspendWhy::Stopped,
             window: Duration::from_nanos(50),
         }),
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.deadline(1, Wall::from_nanos(1105)), Some(Wall::from_nanos(1185)));
     h.env.wall = Wall::from_nanos(1040);
@@ -356,6 +358,7 @@ fn a_suspensions_window_rearms_on_restore_and_activates_once_at_its_end() {
             why: crate::SuspendWhy::Stopped,
             window: Duration::from_nanos(50),
         }),
+        stopped: crate::RunStop::empty(),
     });
     assert_eq!(h.domain.next_deadline(), Some(Time::from_nanos(150)));
     h.env.now = Time::from_nanos(120);

@@ -180,7 +180,7 @@ fn each_family_needs_both_charter_and_authority() {
         (f.effect.0, &[b"effect_forge"]),
         (f.note.0, &[b"note"]),
         (f.recall.0, &[b"recall"]),
-        (f.read.0, &[b"read_task", b"read_forge", b"read_issues", b"read_ci"]),
+        (f.read.0, &[b"read_task", b"read_forge", b"read_issues", b"read_ci", b"read_ways"]),
         (f.settings, &[b"settings", b"propose_settings"]),
     ];
     let all = engine::RunPolicy::EVERY_FAMILY;
@@ -265,7 +265,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
         crate::calls::WorkTools::None,
         false,
     );
-    assert_eq!(coder.len(), 8);
+    assert_eq!(coder.len(), 9);
     for tool in &coder {
         assert!(
             tool.name.as_ref() == b"mark_read"
@@ -719,6 +719,7 @@ fn tool_cases() -> &'static [(&'static [u8], &'static [u8], &'static [u8])] {
         (b"settings", br"{}", br#"{"from":-1}"#),
         (b"read_task", br#"{"task":23}"#, br#"{"task":0}"#),
         (b"read_models", br"{}", br#"{"from":"1"}"#),
+        (b"read_ways", br#"{"what":"ways"}"#, br#"{"what":"all"}"#),
         (b"propose_settings", br#"{"against":1,"items":[],"reason":"why"}"#, br#"{"against":0,"items":[],"reason":"why"}"#),
         (b"read_forge", br#"{"repository":"qa/pilot","what":"branch","branch":"main"}"#, br#"{"what":"branch","branch":1}"#),
         (b"read_issues", br#"{"repository":"qa/pilot","what":"item","number":7}"#, br#"{"what":"item","number":0}"#),
@@ -761,10 +762,14 @@ fn note_input(members: &str) -> Box<[u8]> {
 #[test]
 fn a_line_range_decodes_to_note_lines() {
     for join in [false, true] {
-        let input =
-            note_input(&format!(r#", "name":20,"recalled":7,"first":3,"remove":2,"references":[9],"join":{join}"#));
+        let input = note_input(&format!(
+            r#", "name":20,"recalled":7,"first":3,"remove":2,"references":[9],"join":{join},"headline":"Done""#
+        ));
         let decoded = decided(b"note", &input).expect("range decodes");
-        let engine::Tool::NoteLines { entry, recalled, range, .. } = decoded.tool else { panic!("range tool") };
+        let engine::Tool::NoteLines { entry, headline, recalled, range, .. } = decoded.tool else {
+            panic!("range tool")
+        };
+        assert_eq!(headline.as_deref(), Some(b"Done".as_slice()));
         assert_eq!(recalled, 7);
         assert_eq!(range, jig_domain_notes::LineRange { first: 3, remove: 2, join });
         assert_eq!(entry.name, 20);
@@ -806,10 +811,13 @@ fn first_zero_is_out_of_range() {
 
 #[test]
 fn a_note_without_first_decodes_as_today() {
-    for (members, name, revision) in [("", 0, None), (r#", "name":20,"recalled":7"#, 20, Some(7))] {
+    for (members, name, revision, expected_headline) in
+        [("", 0, None, None), (r#", "name":20,"recalled":7,"headline":"Done""#, 20, Some(7), Some(b"Done".as_slice()))]
+    {
         let call = decided(b"note", &note_input(members)).expect("whole note decodes");
-        let engine::Tool::Note { entry, recalled, .. } = call.tool else { panic!("whole-note tool") };
+        let engine::Tool::Note { entry, headline, recalled, .. } = call.tool else { panic!("whole-note tool") };
         assert_eq!(entry.name, name);
+        assert_eq!(headline.as_deref(), expected_headline);
         assert_eq!(recalled, revision);
         assert_eq!(&*entry.body, b"next");
     }
@@ -900,7 +908,12 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
         assert!(found, "tool declared: {name:?}");
         assert!(decoded(name, valid).is_ok(), "valid input for {name:?}");
         assert!(decoded(name, invalid).is_err(), "invalid input for {name:?}");
-        if name.starts_with(b"read_") && *name != b"read_docs" && *name != b"read_task" && *name != b"read_models" {
+        if name.starts_with(b"read_")
+            && *name != b"read_docs"
+            && *name != b"read_task"
+            && *name != b"read_models"
+            && *name != b"read_ways"
+        {
             let start = skein_lib::bytes::find(valid, b"qa/pilot").unwrap();
             let end = start.checked_add(b"qa/pilot".len()).unwrap();
             let mut input = skein_lib::Writer::new(valid.len().checked_sub(b"qa/pilot".len()).unwrap());
@@ -911,6 +924,39 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
             };
             assert_eq!(repository, None, "empty name for {name:?}");
         }
+    }
+}
+
+#[test]
+fn read_ways_accepts_all_forms_at_nonnegative_byte_offsets() {
+    const PAGE_OFFSET: u32 = 23;
+    use engine::WaysRead;
+    for (input, read, from) in [
+        (br#"{"what":"ways"}"#.as_slice(), WaysRead::Ways, 0),
+        (br#"{"what":"copy","from":0}"#, WaysRead::Copy, 0),
+        (
+            br#"{"what":"take","name":"land","from":23}"#,
+            WaysRead::Take { name: b"land".as_slice().into() },
+            PAGE_OFFSET,
+        ),
+    ] {
+        assert_eq!(decided(b"read_ways", input).unwrap().tool, engine::Tool::ReadWays { read, from });
+    }
+}
+
+#[test]
+fn read_ways_rejects_bad_names_and_offsets() {
+    let unexpected_name = || Problem::ActMember { tool: b"read_ways", member: b"name".as_slice().into() };
+    for (input, problem) in [
+        (br#"{"what":"take"}"#.as_slice(), Problem::Missing(b"name")),
+        (br#"{"what":"take","name":false}"#, Problem::Type(b"name")),
+        (br#"{"what":"ways","name":"land"}"#, unexpected_name()),
+        (br#"{"what":"copy","name":"land"}"#, unexpected_name()),
+        (br#"{"what":"ways","from":-1}"#, Problem::Range(b"from")),
+        (br#"{"what":"ways","from":4294967296}"#, Problem::Range(b"from")),
+        (br#"{"what":"ways","from":2.5}"#, Problem::Range(b"from")),
+    ] {
+        assert_eq!(decoded(b"read_ways", input).unwrap_err(), problem);
     }
 }
 
@@ -1195,8 +1241,8 @@ fn change_answer() -> run::Answer {
 #[test]
 fn smith_terminals_preserve_charge_and_the_root_result_contract() {
     assert_eq!(
-        result(run::Answer::Parked { spent: spend(5), turns: 1 }, None),
-        Ok(crate::Terminal { cumulative: 5, turns: 1, end: tasks::End::Parked })
+        result(run::Answer::Parked { budget: None, spent: spend(5), turns: 1 }, None),
+        Ok(crate::Terminal { cumulative: 5, turns: 1, end: tasks::End::Parked, bound: None, cut: Box::new([]) })
     );
     assert_eq!(
         result(
@@ -1217,6 +1263,8 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
                 result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(result(change_answer(), None), Err(Problem::Missing(b"resource")));
@@ -1235,6 +1283,8 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
                 },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
 }
@@ -1804,7 +1854,13 @@ fn account_notices_are_not_turns_and_terminal_failure_classes_stay_distinct() {
     ] {
         assert_eq!(
             result(run::Answer::Failed { failure, spent: spend(13), turns: 2 }, None),
-            Ok(crate::Terminal { cumulative: 13, turns: 2, end: tasks::End::Failed(class) })
+            Ok(crate::Terminal {
+                cumulative: 13,
+                turns: 2,
+                end: tasks::End::Failed(class),
+                bound: None,
+                cut: Box::new([])
+            })
         );
     }
 }
@@ -3176,6 +3232,8 @@ fn a_numbered_verdict_preserves_its_fields_and_cannot_claim_a_resource() {
                 },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(
@@ -3204,6 +3262,8 @@ fn a_no_change_verdict_preserves_its_explanation_and_cannot_claim_a_resource() {
                 result: tasks::TaskResult::NoChange { words: b"No widget UI exists".as_slice().into() },
                 cancel_delegates: false,
             },
+            bound: None,
+            cut: Box::new([]),
         })
     );
     assert_eq!(

@@ -636,6 +636,7 @@ fn demo_answer() -> Box<[u8]> {
         cues.push(cue.into()).expect("three demo cues");
     }
     wire::playground_answer(&w::PlaygroundAnswer {
+        tours: skein_lib::List::with_capacity(0),
         state: w::PlaygroundState::Running,
         project: Some(1),
         forge: 1,
@@ -673,7 +674,7 @@ fn demo_forges() -> Box<[u8]> {
             ended_stop: None,
         })
         .expect("one demo forge");
-    wire::forges(&w::Forges { forges, full: skein_lib::List::with_capacity(0), linked: false })
+    wire::forges(&w::Forges { playground_revision: 0, forges, full: skein_lib::List::with_capacity(0), linked: false })
 }
 
 pub fn composer_over_page(words: &[u8]) -> skein_ui::Tree {

@@ -38,6 +38,9 @@ pub(super) fn row(
     let line = Line::read(root, need, w, times);
     bindings::link(b, &line.question, bindings.insert(Act::Go { address: to }));
     b.style(look::NEED_ROW);
+    if super::question_focused(root, w, need.key()) {
+        b.style(look::PLAYGROUND_RING);
+    }
     ask::text(b, Role::Text, &w.say(line.kind, &[]), look::NEED_KIND);
     b.open(Role::Slot);
     b.style(look::NEED_ROW_WORDS);

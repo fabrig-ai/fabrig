@@ -31,6 +31,7 @@ pub enum Act {
     Add { name: Box<[u8]> },
     Remove { name: Box<[u8]> },
     Restore { name: Box<[u8]> },
+    Describe { words: Box<[u8]> },
     Change { name: Box<[u8]>, words: Box<[u8]> },
     Keep,
     Later,
@@ -69,6 +70,17 @@ pub fn watch(project: u32, limits: &Limits) -> Option<Watchable> {
         window: c::Window { rows: 0, after: None },
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: watching.encode(&bounds).ok()? },
     })
+}
+
+/// One-based position in the project's offer, or zero when absent.
+#[must_use]
+pub fn place(offered: &[w::WayRow], name: &[u8]) -> u32 {
+    for (index, row) in offered.iter().enumerate() {
+        if row.name.as_ref() == name {
+            return u32::try_from(index).expect("offered ways fit").checked_add(1).expect("offer position fits");
+        }
+    }
+    0
 }
 
 impl ProjectWays {

@@ -136,7 +136,15 @@ pub fn failed_preparation(channel: Token, task: u64, attempt: u64, preparation: 
         work: host::Work { left: None, saved: None },
         model: None,
     };
-    let answer = host::RunAnswer { read: None, refused: Box::new([]), turns: 0, spent: 1, ending };
+    let answer = host::RunAnswer {
+        bound: None,
+        cut: Box::new([]),
+        read: None,
+        refused: Box::new([]),
+        turns: 0,
+        spent: 1,
+        ending,
+    };
     let parts = engine::Parts {
         documents: None,
         copy: None,
@@ -156,6 +164,8 @@ pub fn shutdown(channel: Token, task: u64, attempt: u64, spent: u64) -> engine::
             run: Token::new(task),
             attempt: Token::new(attempt),
             answer: host::RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 read: None,
                 refused: Box::new([]),
                 turns: 0,
@@ -500,6 +510,8 @@ impl Protocol {
         let outcome: Box<[u8]> = self.serial.to_be_bytes().into();
         self.ends.insert(outcome.clone(), end);
         let answer = host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 0,
@@ -640,7 +652,11 @@ impl Protocol {
                             answer: core::SettledAnswer::Host { error: rendered.error(), body: rendered.text().into() },
                         })])
                     }
+                    engine::HostDelivery::Ways { to, from, room, answer } if self.host_calls => {
+                        Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)])
+                    }
                     other @ (engine::HostDelivery::Settings { .. }
+                    | engine::HostDelivery::Ways { .. }
                     | engine::HostDelivery::See { .. }
                     | engine::HostDelivery::Message { .. }
                     | engine::HostDelivery::Answer { .. }) => Err(Box::new(engine::Request::Worker(

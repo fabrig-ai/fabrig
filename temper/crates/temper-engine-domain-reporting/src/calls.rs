@@ -189,7 +189,8 @@ impl DocumentFlight {
                 | jig_domain_core_vocabulary::notes::Refusal::Full
                 | jig_domain_core_vocabulary::notes::Refusal::Exists
                 | jig_domain_core_vocabulary::notes::Refusal::RevisionExhausted
-                | jig_domain_core_vocabulary::notes::Refusal::PastEnd { .. } => DocumentRefusal::Note(why),
+                | jig_domain_core_vocabulary::notes::Refusal::PastEnd { .. }
+                | jig_domain_core_vocabulary::notes::Refusal::Headline => DocumentRefusal::Note(why),
             }),
             CallAnswer::ToolDenied { answer, findings } => match self.checked {
                 Some(family) => DocumentOutcome::Refused(DocumentRefusal::Denied { family, answer, findings }),

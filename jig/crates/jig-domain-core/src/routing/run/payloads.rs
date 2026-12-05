@@ -33,6 +33,7 @@ pub(crate) fn route_answer(
     }
     let jig_domain_fleet::Terminal {
         outcome,
+        stopped,
         cumulative,
         saved,
         invalid_saved,
@@ -147,6 +148,7 @@ pub(crate) fn route_answer(
         attempt: attempt.raw(),
         cause: tasks::Cause::Priced { cumulative },
         end,
+        stopped,
         saved,
     }));
     out

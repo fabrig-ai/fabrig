@@ -188,7 +188,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Role { .. }
             | temper_client_domain::Address::Rule { .. }
             | temper_client_domain::Address::Repositories { .. }
-            | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::Goals { .. }
             | temper_client_domain::Address::Waits { .. }
             | temper_client_domain::Address::Tasks { .. }
@@ -200,51 +199,12 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
                 }
             }
         }
-        match root.pages().address() {
-            temper_client_domain::Address::Chats { .. } | temper_client_domain::Address::NewChat => {
-                if !reading && root.approval().is_none() {
-                    crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
-                }
-            }
-            temper_client_domain::Address::Welcome { .. }
-            | temper_client_domain::Address::ConnectModel { .. }
-            | temper_client_domain::Address::Told
-            | temper_client_domain::Address::Remembered
-            | temper_client_domain::Address::Members
-            | temper_client_domain::Address::Limits
-            | temper_client_domain::Address::Accounts
-            | temper_client_domain::Address::Chat { .. }
-            | temper_client_domain::Address::Talk { .. }
-            | temper_client_domain::Address::Task { .. }
-            | temper_client_domain::Address::AllHome
-            | temper_client_domain::Address::Inbox { .. }
-            | temper_client_domain::Address::InboxDetail { .. }
-            | temper_client_domain::Address::Forges
-            | temper_client_domain::Address::ConnectForge { .. }
-            | temper_client_domain::Address::Home { .. }
-            | temper_client_domain::Address::Changes { .. }
-            | temper_client_domain::Address::Team { .. }
-            | temper_client_domain::Address::Settings { .. }
-            | temper_client_domain::Address::Models { .. }
-            | temper_client_domain::Address::Builders { .. }
-            | temper_client_domain::Address::Role { .. }
-            | temper_client_domain::Address::Rule { .. }
-            | temper_client_domain::Address::Repositories { .. }
-            | temper_client_domain::Address::Work { .. }
-            | temper_client_domain::Address::Goals { .. }
-            | temper_client_domain::Address::Waits { .. }
-            | temper_client_domain::Address::Tasks { .. }
-            | temper_client_domain::Address::Ask { .. }
-            | temper_client_domain::Address::Tell { .. }
-            | temper_client_domain::Address::Adopt { .. } => {
-                // Outside Chats and NewChat the line shows only while the
-                // playground is leaving; while it runs, the frame's "Set up
-                // temper" is the way out (temper/docs/design/client/view.md, 1).
-                if !reading && root.approval().is_none() && root.forge().leaving() {
-                    crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
-                }
-            }
+        if view.forge_words.shell == crate::words::Shell::Terminal && !reading && root.approval().is_none() {
+            crate::frame::playground_banner(&mut builder, root, &view.forge_words, &mut view.forge);
         }
+    }
+    if !reading && !no_project && rail_project.is_some() {
+        crate::playground::tag(&mut builder, root, &view.forge_words, &mut view.forge);
     }
     if let Some(page) = root.authorization() {
         crate::sign_in::authorize(
@@ -357,8 +317,6 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         );
     } else if let temper_client_domain::Address::Tasks { project, .. } = root.pages().address() {
         crate::pages::tasks::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &times);
-    } else if let temper_client_domain::Address::Work { project, .. } = root.pages().address() {
-        crate::pages::work::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Ask { project } = root.pages().address() {
         crate::pages::ask_page::main(
             &mut builder,
@@ -491,6 +449,9 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
     if let Some(open) = root.pages().hand_area() {
         crate::pages::team::hand_sheet(&mut builder, root, open, &view.forge_words, &mut view.pages);
     }
+    if !reading && !no_project && rail_project.is_some() {
+        crate::playground::guide(&mut builder, root, &view.forge_words, &mut view.forge);
+    }
     builder.close();
     view.next_change = [times.next, view.pages.model_times.next].into_iter().flatten().min();
     view.render.finish(builder, shown, out);
@@ -554,6 +515,9 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         Action::Pages(temper_client_domain::pages::Act::Go { address }) => {
             temper_client_domain::address::print(&address, me)
         }
+        Action::Pages(temper_client_domain::pages::Act::OpenDashboard { project }) => {
+            temper_client_domain::address::print_dashboard(project, me)
+        }
         Action::Pages(temper_client_domain::pages::Act::Decided(
             temper_client_domain::pages::decided::Act::Limits { project },
         )) => temper_client_domain::address::print(&temper_client_domain::Address::Settings { project }, me),
@@ -563,9 +527,12 @@ pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>
         Action::Forge(temper_client_domain::forge::Act::OpenGitHub { to }) => {
             Some(skein_lib::bytes::copy_of(temper_client_domain::forge::github::origin_path(&to)?))
         }
-        Action::Approve(_) | Action::Pages(_) | Action::Forge(_) | Action::Copy { .. } | Action::LoginEnded { .. } => {
-            None
-        }
+        Action::Approve(_)
+        | Action::Pages(_)
+        | Action::Forge(_)
+        | Action::Playground(_)
+        | Action::Copy { .. }
+        | Action::LoginEnded { .. } => None,
     }
 }
 /// Decode a shell act in the current tree; only a press can reload (client/view.md, 1).
@@ -595,6 +562,29 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<temper_client_domain
         forge::bindings::event(&view.forge, bound.binding.token, bound.act)
     } else {
         None
+    }
+}
+
+#[cfg(test)]
+mod dashboard_link_tests {
+    use super::*;
+
+    #[test]
+    fn dashboard_link_has_the_named_home_entry_href() {
+        use crate::tests::fixtures as f;
+        let mut view = f::view();
+        let mut builder = view.render.builder();
+        builder.open(Role::Main);
+        builder.open(Role::Link);
+        builder.name(b"Dashboard");
+        builder.bind(view.pages.insert(temper_client_domain::pages::Act::OpenDashboard { project: f::PROJECT }));
+        builder.close();
+        builder.close();
+        view.render.finish(builder, 1, &mut Queue::uncapped());
+        let link = f::find(view.tree(), Role::Link, b"Dashboard").expect("bound link");
+        let me = f::fixture_me(b"fabrig");
+        assert_eq!(href(&mut view, link, Some(&me)).as_deref(), Some(b"/fabrig?view=dashboard".as_slice()));
+        assert_eq!(href(&mut view, link, None), None);
     }
 }
 

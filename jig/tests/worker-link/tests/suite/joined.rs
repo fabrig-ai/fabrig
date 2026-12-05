@@ -597,6 +597,8 @@ fn resumed_answer() -> jig_domain_host::LinkUp {
         run: fixtures::RUN_SEVEN,
         attempt: fixtures::ATTEMPT_TWO,
         answer: host::RunAnswer {
+            bound: None,
+            cut: Box::new([]),
             read: None,
             refused: Box::new([]),
             turns: 1,

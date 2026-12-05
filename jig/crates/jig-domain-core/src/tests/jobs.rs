@@ -738,6 +738,7 @@ fn a_finished_job_without_an_application_end_keeps_its_result_bytes() {
         invalid_saved: false,
         invalid: false,
         part: None,
+        stopped: jig_domain_tasks::RunStop::empty(),
     };
     let mut out = Queue::uncapped();
     engine::step(&mut engine, &env, Event::Host(host::Channel(COVERING), host::In::Ended(Box::new(answer))), &mut out);

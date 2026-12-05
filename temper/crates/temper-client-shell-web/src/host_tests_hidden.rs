@@ -1,4 +1,4 @@
-//! Kept tabs on Home and Work (temper/docs/design/client/pages/work.md, 1, Shown again).
+//! Kept tabs on Home in either mode (temper/docs/design/client/pages/home.md, 1.1).
 use super::*;
 use jig_client_test_records as records;
 use skein_lib::Duration;
@@ -14,7 +14,7 @@ const NEED: &[u8] = b"Which label should we use?";
 
 #[test]
 fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
-    hidden_project(b"/playground-widget", |tree, shown| {
+    hidden_project(b"/playground-widget", false, |tree, shown| {
         let count = if shown { b"Needs you 1".as_slice() } else { b"Needs you".as_slice() };
         let links =
             tree.nodes().iter().filter(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(count));
@@ -24,8 +24,8 @@ fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
 }
 
 #[test]
-fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
-    hidden_project(b"/playground-widget/work", |tree, shown| {
+fn hidden_dashboard_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
+    hidden_project(b"/playground-widget/work", true, |tree, shown| {
         let title = if shown { AFTER } else { BEFORE };
         let row = tree
             .nodes()
@@ -34,14 +34,14 @@ fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
             .filter(|(_, node)| node.styles.as_slice().contains(&view::look::FLIGHT_LINE))
             .map(|(index, _)| node_text(tree, index))
             .find(|text| contains(text, title))
-            .expect("the goal's Work line");
-        assert_eq!(contains(&row, b"needs you"), shown, "Work shows the new wait after drawing");
+            .expect("the goal's Dashboard line");
+        assert_eq!(contains(&row, b"needs you"), shown, "Dashboard shows the new wait after drawing");
     });
 }
 
 #[test]
 fn web_visibility_resumes_the_keyed_home_look_without_redrawing() {
-    let (mut host, opened) = opened_project(b"/playground-widget");
+    let (mut host, opened) = opened_project(b"/playground-widget", false);
     // Settle Home's last opening fact while the browser is hidden.
     quiet(&mut host, Report::Visibility(Hidden));
     quiet(&mut host, opened.forges);
@@ -99,14 +99,13 @@ fn answer_look(host: &mut Host, saving: &Duties, outcome: f::Outcome) -> [u8; 16
     keyed.key
 }
 
-fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
-    let (mut host, OpenedProject { goal, inbox, .. }) = opened_project(path);
+fn hidden_project(path: &[u8], dashboard: bool, assert_need: impl Fn(&skein_ui::Tree, bool)) {
+    let (mut host, OpenedProject { goal, inbox, .. }) = opened_project(path, dashboard);
     let before = host.tree().nodes().to_vec();
     let main = main_text(host.tree());
     assert!(contains(&main, BEFORE) && !contains(&main, AFTER));
     assert_need(host.tree(), false);
-    let work = path.ends_with(b"/work");
-    assert_project_row(&host, work, BEFORE, false);
+    assert_project_row(&host, dashboard, BEFORE, false);
     assert!(host.draws_turn(), "the open page is shown");
     assert!(!host.needs_draw(), "its first drawing is current");
 
@@ -114,13 +113,13 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     assert!(!host.draws_turn(), "the turn taking Hidden does not draw");
     assert_eq!(host.tree().nodes(), before);
 
-    quiet(&mut host, jig_delivery(goal, &tasks(Some(AFTER), work), 2));
-    assert_project_row(&host, work, AFTER, false);
+    quiet(&mut host, jig_delivery(goal, &tasks(Some(AFTER), dashboard), 2));
+    assert_project_row(&host, dashboard, AFTER, false);
     assert!(!host.draws_turn(), "a goal delivery does not draw while hidden");
     assert_eq!(host.tree().nodes(), before);
 
     quiet(&mut host, jig_delivery(inbox, &needs(true), 2));
-    assert_project_row(&host, work, AFTER, true);
+    assert_project_row(&host, dashboard, AFTER, true);
     assert!(!host.draws_turn(), "a need delivery does not draw while hidden");
     assert_eq!(host.tree().nodes(), before);
 
@@ -133,11 +132,11 @@ fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
     assert_need(host.tree(), true);
 }
 
-fn assert_project_row(host: &Host, work: bool, title: &[u8], needed: bool) {
-    if work {
+fn assert_project_row(host: &Host, dashboard: bool, title: &[u8], needed: bool) {
+    if dashboard {
         use root::pages::work::{WorkState, flight};
-        assert!(host.root.pages().goals().is_none(), "Work has no legacy goals list");
-        let list = flight(&host.root, PLAYGROUND_PROJECT).expect("settled Work flight");
+        assert_eq!(host.root.pages().address(), &Address::Home { project: PLAYGROUND_PROJECT });
+        let list = flight(&host.root, PLAYGROUND_PROJECT).expect("settled Dashboard flight");
         assert!(list.usable);
         let [row] = list.pieces.as_slice() else { panic!("one way root") };
         assert_eq!((row.task, row.title.as_ref(), row.state == WorkState::NeedsYou), (GOAL, title, needed));
@@ -165,7 +164,7 @@ struct OpenedProject {
     forges: Report,
 }
 
-fn opened_project(path: &[u8]) -> (Host, OpenedProject) {
+fn opened_project(path: &[u8], dashboard: bool) -> (Host, OpenedProject) {
     let bounds = limits::client_for(true);
     let hello = playground_hello(&bounds.client.domain);
     let mut host = Host::new(bounds, 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
@@ -189,13 +188,13 @@ fn opened_project(path: &[u8]) -> (Host, OpenedProject) {
         })
         .expect("the hello sends the page's startup batch");
     quiet(&mut host, Report::Carried { reports: Vec::new(), writes: opened.writes });
-    let opened = answer_startup(&mut host, id, batch, path.ends_with(b"/work"));
+    let opened = answer_startup(&mut host, id, batch, dashboard);
     assert!(host.root.forge().playground_running());
     assert!(!build(&mut host).is_empty(), "draw the open page");
     (host, opened)
 }
 
-fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch, work: bool) -> OpenedProject {
+fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch, dashboard: bool) -> OpenedProject {
     quiet(host, Report::Heard(Heard::Begun { exchange, status: 200 }));
     let mut goal = None;
     let mut inbox = None;
@@ -204,7 +203,7 @@ fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch, work: bool) -
     for (place, member) in batch.members.into_boxed().into_iter().enumerate() {
         let reply = match member {
             w::Member::Open(open) => {
-                if let Some(report) = initial_document(open, work, &mut goal, &mut inbox, &mut forges) {
+                if let Some(report) = initial_document(open, dashboard, &mut goal, &mut inbox, &mut forges) {
                     deliveries.push(report);
                 }
                 w::OpenAnswer::Admitted.encode(&w::CEILINGS)
@@ -220,7 +219,7 @@ fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch, work: bool) -
         quiet(host, delivery);
     }
     OpenedProject {
-        goal: goal.expect("the page’s primary work or goals watch"),
+        goal: goal.expect("Home’s work roots or goals watch"),
         inbox: inbox.expect("project needs watch"),
         forges: forges.expect("forges watch"),
     }
@@ -247,7 +246,7 @@ fn project_read(read: w::Owned) -> w::ReadAnswer {
 )]
 fn initial_document(
     open: w::Open,
-    work: bool,
+    dashboard: bool,
     goal: &mut Option<u64>,
     inbox: &mut Option<u64>,
     forges: &mut Option<Report>,
@@ -261,7 +260,7 @@ fn initial_document(
                 let root = query.project == Some(PLAYGROUND_PROJECT) && query.work_roots;
                 let listed = query.project == Some(PLAYGROUND_PROJECT)
                     && query.parts.iter().any(|part| part.kind == wire::GOAL_PART);
-                if (work && root) || (!work && listed) {
+                if (dashboard && root) || (!dashboard && listed) {
                     assert!(goal.replace(watch).is_none());
                 }
                 Some(jig_delivery(watch, &tasks((root || listed).then_some(BEFORE), root), 1))
@@ -310,6 +309,7 @@ fn initial_document(
                 }),
                 f::Watch::Forges => {
                     let record = wire::forges(&f::Forges {
+                        playground_revision: 0,
                         forges: List::with_capacity(0),
                         full: List::with_capacity(0),
                         linked: true,
@@ -317,10 +317,10 @@ fn initial_document(
                     *forges = Some(delivery(watch, w::Owned { record, ..open.subject }, 1));
                     return None;
                 }
-                f::Watch::Status(_) => wire::project_status(&status()),
+                f::Watch::Status(_) => wire::project_status(&status(PLAYGROUND_PROJECT)),
                 f::Watch::Ways(subject) => {
                     assert_eq!(subject.project, PLAYGROUND_PROJECT);
-                    let mut panel = if work {
+                    let mut panel = if dashboard {
                         temper_fixtures::client_documents::offered_ways(subject.project, &[b"goal"])
                     } else {
                         temper_client_view_kit::home::starter_ways(false)
@@ -340,9 +340,9 @@ fn initial_document(
     }
 }
 
-fn status() -> f::ProjectStatus {
+pub(super) fn status(project: u32) -> f::ProjectStatus {
     f::ProjectStatus {
-        project: PLAYGROUND_PROJECT,
+        project,
         landed: 1,
         main: 1,
         last_landed: None,

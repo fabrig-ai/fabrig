@@ -158,7 +158,14 @@ fn park_run(world: &mut World, index: usize, kind: Kind) -> Result<(), String> {
     world.say(
         index,
         agent::Up::Answer {
-            answer: agent::Answer { read: None, turns: 0, spent: 0, result: agent::RunResult::Parked },
+            answer: agent::Answer {
+                cut_short: Box::default(),
+                parked_budget: None,
+                read: None,
+                turns: 0,
+                spent: 0,
+                result: agent::RunResult::Parked,
+            },
         },
     )?;
     world.gone(index)?;

@@ -36,7 +36,7 @@
 //! what those emitted. Requests go through uncapped queues along that chain.
 
 use alloc::boxed::Box;
-use skein_lib::{Env, Id, Map, Queue, ReplyTo, Rng, Set, Slab, Time, Token};
+use skein_lib::{Deadlines, Env, Id, Map, Queue, ReplyTo, Rng, Set, Slab, Time, Token};
 use smith_domain_run as run;
 use smith_domain_session::{self as session};
 
@@ -74,7 +74,10 @@ pub struct Domain {
     pub(crate) pending: Map<Token, route::PendingCompletion>,
     pub(crate) notices: Queue<Request>,
     /// Issued command IO tokens retain their logical run until the terminal.
-    pub(crate) commands: Map<Token, Token>,
+    pub(crate) commands: Map<Token, crate::operation::Command>,
+    /// A yielded main job's process owner, until it exits or its activation ends.
+    pub(crate) background_jobs: Map<Token, (Id<StartContext>, u32)>,
+    pub(crate) background_alarms: Deadlines<Id<StartContext>>,
     pub(crate) ready: Ready,
     /// Tickets the peers hold.
     pub(crate) tickets: u32,
@@ -96,6 +99,7 @@ pub(crate) struct StartContext {
     pub(crate) host_run: Token,
     pub(crate) run: Option<Token>,
     pub(crate) flow: crate::flow::Flow,
+    pub(crate) background: crate::background::Background,
     pub(crate) reply_to: Option<ReplyTo>,
     pub(crate) transcript: Option<session::record::Transcript>,
     pub(crate) answered: Box<[u8]>,
@@ -286,6 +290,8 @@ impl Domain {
             renewals_held: false,
             grant_waits: Map::with_capacity(limits.run.conversations),
             notices: Queue::uncapped(),
+            background_jobs: Map::uncapped(),
+            background_alarms: Deadlines::with_capacity(limits.run.runs),
             commands: Map::with_capacity(limits::commands(limits).expect("valid limits")),
             ready: Ready::with_capacity(handoffs),
             tickets: 0,
@@ -350,20 +356,17 @@ impl Domain {
     /// When the earliest alarm falls due.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
-        let session = self.session.next_deadline();
-        match self.run.next_deadline() {
-            Some(run) => match session {
-                Some(session) => Some(run.min(session)),
-                None => Some(run),
-            },
-            None => session,
-        }
+        let child = skein_lib::earliest(self.session.next_deadline(), self.run.next_deadline());
+        skein_lib::earliest(child, self.background_alarms.next())
     }
 
     /// Whether an alarm is due at `now`. The loop calls [`fire`] while one is.
     #[must_use]
     pub fn is_due(&self, now: Time) -> bool {
-        self.run.is_due(now) || self.session.is_due(now)
+        match self.next_deadline() {
+            Some(deadline) => deadline <= now,
+            None => false,
+        }
     }
 
     /// Whether something waits to go on: a session after a batch its tools
@@ -428,17 +431,19 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
     settle(domain, env, out);
 }
 
-/// Fires the earliest alarm due at `env.now`, the run's or a session's, if
-/// there is one, emitting into an uncapped queue. On a tie, the run's
-/// goes first. A stage fires its alarms after its input events, so progress
-/// that arrived in the same iteration wins over a deadline that passed while
-/// the loop waited.
+/// Fires the earliest due alarm (background, run, then session on a tie).
+/// The loop fires after inputs, so already received progress wins a tie.
 pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    let run_due = domain.run.is_due(env.now);
-    let session_due = domain.session.is_due(env.now);
-    if run_due && (!session_due || domain.run.next_deadline() <= domain.session.next_deadline()) {
+    let run = domain.run.next_deadline();
+    let session = domain.session.next_deadline();
+    if let Some(background) = domain.background_alarms.next()
+        && background <= env.now
+        && skein_lib::earliest(Some(background), skein_lib::earliest(run, session)) == Some(background)
+    {
+        crate::background::fire(domain, env.now, out);
+    } else if domain.run.is_due(env.now) && (!domain.session.is_due(env.now) || run <= session) {
         run::fire(&mut domain.run, &route::run_env(env), &mut domain.run_out);
-    } else if session_due {
+    } else if domain.session.is_due(env.now) {
         session::fire(&mut domain.session, &route::session_env(env), &mut domain.session_out);
     }
     child_facts_gathered_before_handoff(domain);

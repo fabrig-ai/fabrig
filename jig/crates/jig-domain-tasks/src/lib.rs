@@ -170,10 +170,11 @@ mod waits;
 mod wake;
 mod writers;
 pub use activity::{
-    ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
+    ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_HEADLINE, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
     lines_per_decision,
 };
 pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};
+pub use jig_domain_contract::ops::{CutDescriptions, RunBound, RunStop};
 
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;

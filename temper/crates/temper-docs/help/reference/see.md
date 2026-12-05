@@ -78,7 +78,7 @@ Next: task N · me
 
 ## ways
 
-The project's path and rules by path; whether you may change settings.
+How work runs: the path, offered ways, exits, the gallery and rules by path; whether you may change settings.
 
 Next: settings rules · settings landing · settings charter-words N · help settings
 

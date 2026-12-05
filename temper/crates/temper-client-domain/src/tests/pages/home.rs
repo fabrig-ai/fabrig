@@ -225,7 +225,12 @@ fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
             record: jig_client::Family {
                 family: wire::FORGE,
                 version: wire::CLIENT_VERSION,
-                bytes: wire::forges(&w::Forges { forges, full: List::with_capacity(0), linked: false }),
+                bytes: wire::forges(&w::Forges {
+                    playground_revision: 0,
+                    forges,
+                    full: List::with_capacity(0),
+                    linked: false,
+                }),
             },
             digest: [0; 32],
         },
@@ -273,8 +278,6 @@ fn the_three_steps_count_only_what_is_left() {
     ] {
         let facts = Facts {
             decided: None,
-            latest: home::LatestEvents::empty(),
-            landed: None,
             chat: Some(chat),
             ways: Some(ways),
             offered: 0,
@@ -593,6 +596,7 @@ fn another_persons_project_cannot_start_an_asking_chat() {
 #[test]
 fn playground_repository_comes_from_its_own_read() {
     let playground = forge::Playground {
+        tours: Box::new([]),
         state: forge::PlaygroundState::Running,
         forge: FORGE,
         project: Some(f::PROJECT),
@@ -918,10 +922,7 @@ fn a_refused_live_continuation_does_not_leave_the_chat_step_unknown() {
 
 #[test]
 fn leaving_home_releases_the_independent_chat_search() {
-    for address in [
-        Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All },
-        Address::Home { project: OTHER_PROJECT },
-    ] {
+    for address in [Address::Changes { project: f::PROJECT }, Address::Home { project: OTHER_PROJECT }] {
         let mut me = asking_me();
         me.projects =
             List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), f::project(OTHER_PROJECT, b"other")]));
@@ -2195,15 +2196,7 @@ fn decisions(f: &mut Fixture, values: &[w::Decision]) -> Queue<Request> {
         Up::FamilyDelivered { watch: f.decided, record: crate::tests::decided::record(values), digest: [0; 32] },
     )
 }
-const MINUTE: u64 = 60_000_000_000;
-const LATEST_NOW: u64 = DAY + (18 * 60 + 24) * MINUTE;
-const SETTINGS_GOAL: u64 = 812;
-const SAVE_CHANGE: u64 = 901;
-const SAVE_FOLLOWUP: u64 = 902;
-const FOOT_CHANGE: u64 = 905;
-const LINK_START: u32 = 810;
-
-fn latest_landing(task: u64, title: &[u8], at: u64, work: Option<w::WorkLanding>) -> w::ChangesLanded {
+fn dashboard_landing(task: u64, title: &[u8], at: u64, work: Option<w::WorkLanding>) -> w::ChangesLanded {
     w::ChangesLanded {
         work,
         task,
@@ -2218,7 +2211,7 @@ fn latest_landing(task: u64, title: &[u8], at: u64, work: Option<w::WorkLanding>
     }
 }
 
-fn latest_changes(f: &mut Fixture, main: &[w::ChangesLanded], other: &[w::ChangesLanded]) {
+fn dashboard_changes(f: &mut Fixture, main: &[w::ChangesLanded], other: &[w::ChangesLanded]) {
     let panel = w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
@@ -2245,114 +2238,6 @@ fn latest_changes(f: &mut Fixture, main: &[w::ChangesLanded], other: &[w::Change
             digest: [0; 32],
         },
     );
-}
-
-fn latest_start(number: u32, at: u64, title: &[u8]) -> w::Decision {
-    w::Decision { goal: Some(u64::from(number)), goal_title: Some(title.into()), ..decision(number, at) }
-}
-
-fn latest_row(kind: home::LatestKind, title: &[u8], at: u64) -> home::LatestRow {
-    home::LatestRow { kind, title: title.into(), at: Wall::from_nanos(at) }
-}
-
-#[test]
-fn latest_interleaves_starts_with_newest_landings_per_piece() {
-    use home::LatestKind::{Landed, Started};
-    const AT_1819: u64 = LATEST_NOW - 5 * MINUTE;
-    const AT_1810: u64 = LATEST_NOW - 14 * MINUTE;
-    const AT_1807: u64 = LATEST_NOW - 17 * MINUTE;
-    const AT_1805: u64 = LATEST_NOW - 19 * MINUTE;
-    const BRANCH_CHANGE: u64 = 903;
-    let mut f = fixture();
-    let settings = w::WorkLanding {
-        piece: w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() },
-        inside: None,
-    };
-    let foot = w::ChangesLanded {
-        goal: Some(settings.piece.clone()),
-        ..latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None)
-    };
-    latest_changes(
-        &mut f,
-        &[
-            latest_landing(SAVE_FOLLOWUP, b"Persist settings", AT_1819, Some(settings.clone())),
-            latest_landing(SAVE_CHANGE, b"Add settings form", AT_1810, Some(settings)),
-            foot,
-        ],
-        &[w::ChangesLanded {
-            work: None,
-            default_branch: false,
-            ..latest_landing(BRANCH_CHANGE, b"Only on its goal branch", LATEST_NOW, None)
-        }],
-    );
-    decisions(&mut f, &[latest_start(LINK_START, AT_1807, b"Sign-in by link")]);
-    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
-    assert_eq!(
-        latest.rows.as_ref(),
-        &[
-            latest_row(Landed, b"Settings saving", AT_1819),
-            latest_row(Started, b"Sign-in by link", AT_1807),
-            latest_row(Landed, b"Fix the foot", AT_1805),
-        ]
-    );
-}
-
-#[test]
-fn latest_breaks_ties_before_keeping_five_rows() {
-    use home::LatestKind::{Landed, Started};
-    const COPY_START: u32 = 811;
-    const READ_START: u32 = 809;
-    const EXPORT_START: u32 = 808;
-    let mut f = fixture();
-    latest_changes(
-        &mut f,
-        &[
-            latest_landing(FOOT_CHANGE, b"Fix the foot", LATEST_NOW, None),
-            latest_landing(SAVE_CHANGE, b"Save the form", LATEST_NOW, None),
-        ],
-        &[],
-    );
-    decisions(
-        &mut f,
-        &[
-            latest_start(COPY_START, LATEST_NOW, b"Copy a repo"),
-            latest_start(READ_START, LATEST_NOW, b"Read a brief"),
-            latest_start(LINK_START, LATEST_NOW, b"Sign-in by link"),
-            latest_start(EXPORT_START, LATEST_NOW, b"Export settings"),
-        ],
-    );
-    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
-    assert_eq!(
-        latest.rows.as_ref(),
-        &[
-            latest_row(Landed, b"Save the form", LATEST_NOW),
-            latest_row(Landed, b"Fix the foot", LATEST_NOW),
-            latest_row(Started, b"Export settings", LATEST_NOW),
-            latest_row(Started, b"Read a brief", LATEST_NOW),
-            latest_row(Started, b"Sign-in by link", LATEST_NOW),
-        ]
-    );
-}
-
-#[test]
-fn latest_filters_to_showing_starts_before_taking_rows() {
-    // More non-starts than Decided for you can draw, all newer than the two starts.
-    const NEWER_NON_STARTS: u32 = 8;
-    const EXPIRING: u32 = LINK_START;
-    const EXPIRED: u32 = 809;
-    const AT_EXPIRY: u64 = LATEST_NOW + 1;
-    let mut f = fixture();
-    let mut values = List::with_capacity(NEWER_NON_STARTS + 2);
-    for number in 1..=NEWER_NON_STARTS {
-        values.push(decision(number, LATEST_NOW)).unwrap();
-    }
-    values.push(latest_start(EXPIRING, AT_EXPIRY - DAY, b"Sign-in by link")).unwrap();
-    values.push(latest_start(EXPIRED, LATEST_NOW - DAY, b"Read a brief")).unwrap();
-    decisions(&mut f, values.as_slice());
-    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
-    assert_eq!(latest.rows.as_ref(), &[latest_row(home::LatestKind::Started, b"Sign-in by link", AT_EXPIRY - DAY)]);
-    assert_eq!(latest.expires, Some(Wall::from_nanos(AT_EXPIRY)));
-    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::from_nanos(AT_EXPIRY)).latest, home::LatestEvents::empty());
 }
 
 fn decided_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
@@ -3417,6 +3302,69 @@ fn progress_counts_only_work_pieces_read_for_this_project() {
 }
 
 #[test]
+fn named_dashboard_entries_keep_their_mode_when_an_unread_brief_arrives() {
+    use home::{Mode, Status};
+    let mut me = super::me_named(b"fabrig");
+    me.projects.get_mut(0).unwrap().project = f::PROJECT;
+    let href = crate::address::print_dashboard(f::PROJECT, Some(&me)).unwrap();
+    let address = Address::Home { project: f::PROJECT };
+    let subject = forge::status::watch(f::PROJECT, &f::limits().forge).unwrap();
+    let read = forge::status::ask_act(f::PROJECT, w::LookAct::Read, &f::limits().forge).unwrap();
+    let status = crate::tests::fixtures::status::document(6, 3, Some(6));
+    for (path, expected) in [
+        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
+        (href.as_ref(), Mode::Dashboard),
+        (b"/Fabrig", Mode::Brief),
+        (b"/nonmember?view=dashboard", Mode::Brief),
+        (b"/stale/work", Mode::Brief),
+    ] {
+        for (waiting, returning) in [(true, false), (false, false), (false, true)] {
+            let mut root = crate::unlinked(&f::limits(), f::SEED);
+            let watch = f::start(&mut root, List::uncapped());
+            if !waiting {
+                deliver(&mut root, watch, c::Delivery::Me(Box::new(me.clone())));
+            }
+            let place = crate::address::parse(path);
+            let mut out = event(&mut root, if returning { Event::Returned { place } } else { Event::Went { place } });
+            if waiting {
+                assert!(root.pages().root_pending());
+                assert_eq!(opened(&out, &subject), None, "no project opens before me");
+                for request in &out {
+                    if let Request::Show { .. } = request {
+                        panic!("a name must wait for me");
+                    }
+                }
+                out = deliver(&mut root, watch, c::Delivery::Me(Box::new(me.clone())));
+            }
+            assert_eq!(root.pages().address(), &address);
+            super::assert_replacement(&out, address.clone());
+            assert_eq!(
+                crate::address::print(&address, root.pages().me(root.client())).as_deref(),
+                Some(b"/fabrig".as_slice())
+            );
+            assert_eq!(home::facts(&root, f::PROJECT, Wall::EPOCH).mode, expected, "before status: {path:?}");
+            let watch = opened(&out, &subject).expect("Home opens status");
+            let delivered =
+                up(&mut root, Up::FamilyDelivered { watch, record: f::status::record(&status), digest: [0; 32] });
+            let facts = home::facts(&root, f::PROJECT, Wall::EPOCH);
+            assert_eq!(facts.mode, expected, "after status: {path:?}");
+            let Status::Shown(shown) = facts.status else { panic!("the first status was delivered") };
+            assert_eq!(shown.read, None, "entering does not mark the brief read");
+            for queue in [&out, &delivered] {
+                for request in queue {
+                    if let Request::Unlinked {
+                        request: jig_client::UnlinkedRequest::Down { down: Down::Send { request, .. } },
+                    } = request
+                    {
+                        assert_ne!(request, &read, "an entry cannot send Looked(Read)");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn home_mode_is_taken_on_the_first_status_of_each_entry() {
     use home::Mode::{Brief, Dashboard};
     let mode = |f: &Fixture| home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode;
@@ -3920,7 +3868,14 @@ const TILE_DAY: u64 = 24 * 60 * TILE_MINUTE;
 const TILE_NOW: u64 = 6 * TILE_DAY;
 
 fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
-    home::dashboard::facts(&f.root, f::PROJECT, home::facts(&f.root, f::PROJECT, now).landed)
+    let clock = pages::work::recent::Clock::new(now, f.root.zone_minutes());
+    let home = home::facts(&f.root, f::PROJECT, now);
+    let selected = pages::work::recent::dashboard_window(&f.root, f::PROJECT, &clock);
+    let landed = match &selected {
+        Some(window) => Some(home::dashboard::landed(window, &clock, &home.status)),
+        None => None,
+    };
+    home::dashboard::facts(&f.root, f::PROJECT, landed)
 }
 
 #[test]
@@ -4016,10 +3971,7 @@ fn dashboard_summary_follows_home_and_stays_ended_until_return() {
     }
     assert_eq!(summaries, 1);
     open_home_watches(&mut f);
-    let out = event(
-        &mut f.root,
-        Event::Went { place: Place::Address(Address::Work { project: f::PROJECT, filter: crate::WorkFilter::All }) },
-    );
+    let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Changes { project: f::PROJECT }) });
     assert!(out.iter().any(|request| {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
             request
@@ -4292,10 +4244,12 @@ fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
     for (task, at) in
         [(1, FIRST - 1), (2, FIRST), (3, READ_AT - 1), (4, READ_AT), (5, CURRENT), (6, NEXT - 1), (7, NEXT)]
     {
-        landings.push(latest_landing(task, b"Change", at, if task == 6 { Some(work.clone()) } else { None })).unwrap();
+        landings
+            .push(dashboard_landing(task, b"Change", at, if task == 6 { Some(work.clone()) } else { None }))
+            .unwrap();
     }
-    landings.push(latest_landing(8, b"Earlier change", FIRST + 1, Some(work))).unwrap();
-    latest_changes(&mut fixture, landings.as_slice(), &[]);
+    landings.push(dashboard_landing(8, b"Earlier change", FIRST + 1, Some(work))).unwrap();
+    dashboard_changes(&mut fixture, landings.as_slice(), &[]);
     for (read, [before_read, after_read]) in [
         (READ_AT, [Some(Read { hour: 9, since: 2 }), Some(Read { hour: 8, since: 3 })]),
         (FIRST - 1, [None, None]),

@@ -538,7 +538,8 @@ fn suspended_ends_and_task_gaps_read_back() {
         });
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
-        let row = activity(domain::Line::RunEnded { attempt: 3, end: end.clone(), spent: 7 });
+        let row =
+            activity(domain::Line::RunEnded { attempt: 3, end: end.clone(), spent: 7, bound: None, cut: Box::new([]) });
         assert_eq!(saved_tasks(&row), Ok(row));
         let row = domain::Stored::Attempt(domain::AttemptRow {
             sources: None,
@@ -609,6 +610,8 @@ fn an_activity_line_of_each_kind_reads_back() {
             attempt: 3,
             end: domain::EndKind::Failed { class: domain::Class::Lost, invalid_result: None, unreadable: None },
             spent: 7,
+            bound: None,
+            cut: Box::new([]),
         },
         domain::Line::Turn { reply: 37, attempt: 3, turn: 5, read: Some(5) },
         domain::Line::Decided { revision: 3, proposal: Some(domain::DecidedProposal { number: 7, made: true }) },
@@ -618,11 +621,59 @@ fn an_activity_line_of_each_kind_reads_back() {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
+#[test]
+fn older_stored_run_ends_default_to_no_bound_or_commands() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader, Writer};
+    const RECORD: &[u8] = b"EndedLine";
+    // The old parked line, with no trailing metadata fields.
+    const PREVIOUS: &[u8] = b"family jig-store-tasks 13\n\
+        enum EndKind { parked }\n\
+        record EndedLine { attempt: u64 end: EndKind spent: u64 }\n";
+    const ATTEMPT: u64 = 3;
+    const SPENT: u64 = 7;
+    const PARKED_TAG: u8 = 0;
+    // Two u64 fields with the parked tag between them.
+    const OLD_BYTES: usize = 2 * size_of::<u64>() + size_of::<u8>();
+    let old = schema::parse(PREVIOUS).expect("old line shape");
+    let new = schema::parse(jig_protocol_store_tasks::SCHEMA.as_bytes()).expect("current task family");
+    let before = old.root(RECORD, None).expect("old end line");
+    let after = new.root(RECORD, None).expect("current end line");
+    let plan = Plan::between(Mode::Read, &old, before, &[], &new, after, &[]).expect("added fields take defaults");
+    let mut previous = Writer::new(OLD_BYTES);
+    previous.put(&ATTEMPT.to_be_bytes()).expect("attempt");
+    previous.put(&[PARKED_TAG]).expect("parked tag");
+    previous.put(&SPENT.to_be_bytes()).expect("spend");
+    let previous = previous.finish();
+    let limits = tasks_limits();
+    let mut bytes = Buffer::with_capacity(
+        u32::try_from(wire::EndedLine::encoded_bound(&limits).expect("bounded line")).expect("line's bound fits"),
+    );
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(&previous, &mut bytes, &mut work).expect("old end line converts");
+    let mut reader = Reader::new(bytes.as_slice());
+    assert_eq!(
+        wire::EndedLine::decode(&limits, &mut reader),
+        Ok(wire::EndedLine {
+            attempt: ATTEMPT,
+            end: wire::EndKind::Parked,
+            spent: SPENT,
+            bound: None,
+            cut: skein_lib::List::with_capacity(0),
+        })
+    );
+    assert_eq!(reader.remaining(), 0);
+}
+
 fn each_terminal_activity_kind_reads_back() {
     for end in
         [domain::EndKind::Parked, domain::EndKind::Finished, domain::EndKind::Cancelled, domain::EndKind::Refused]
     {
-        let row = activity(domain::Line::RunEnded { attempt: 3, end, spent: 7 });
+        let row = activity(domain::Line::RunEnded { attempt: 3, end, spent: 7, bound: None, cut: Box::new([]) });
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
@@ -785,6 +836,8 @@ fn a_failed_end_reads_back_with_or_without_unreadable_words() {
             attempt: 3,
             end: domain::EndKind::Failed { class: domain::Class::Invalid, invalid_result: None, unreadable },
             spent: 7,
+            bound: None,
+            cut: Box::new([]),
         });
         assert_eq!(saved_tasks(&row), Ok(row));
     }
@@ -1165,6 +1218,8 @@ fn invalid_run_ends_keep_their_contract_kind_in_store_bytes() {
                 unreadable: None,
             },
             spent: 7,
+            bound: None,
+            cut: Box::new([]),
         });
         assert_eq!(saved_tasks(&row), Ok(row));
     }

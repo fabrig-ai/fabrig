@@ -734,6 +734,7 @@ impl World {
                 FromAgent::Decoded { .. }
                 | FromAgent::Piece { .. }
                 | FromAgent::Activity { .. }
+                | FromAgent::Background { .. }
                 | FromAgent::Unauthorized { .. }
                 | FromAgent::Usage { .. }
                 | FromAgent::Limited { .. }
@@ -862,6 +863,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }
                 | LinkUp::Unauthorized { .. }
                 | LinkUp::Usage { .. }
@@ -949,6 +951,7 @@ impl World {
                 | LinkUp::Logins { .. }
                 | LinkUp::SignedOut { .. }
                 | LinkUp::Piece { .. }
+                | LinkUp::Background { .. }
                 | LinkUp::Activity { .. }
                 | LinkUp::Unauthorized { .. }
                 | LinkUp::Usage { .. }

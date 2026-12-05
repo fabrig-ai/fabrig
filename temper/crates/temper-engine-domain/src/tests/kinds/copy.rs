@@ -6,6 +6,9 @@ use jig_domain_people::{ApplicationScope, Role};
 use jig_domain_tasks as tasks;
 use temper_engine_domain_ways::{RECIPE_CHANGE, RECIPE_OFFERS};
 
+#[path = "copy/ways.rs"]
+mod way_views;
+
 const PAIR: &[u8] = b"pair";
 const LAND: &[u8] = b"reviewed-land";
 const HEAD: [u8; 32] = [4; 32];

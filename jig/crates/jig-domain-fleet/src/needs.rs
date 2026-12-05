@@ -144,6 +144,7 @@ fn charter_shortfall(charter: &CharterNeeds, bounds: &Bounds) -> Option<AgentSho
 }
 
 fn charter_limits_shortfall(charter: &CharterNeeds, bounds: &Bounds) -> Option<AgentShortfall> {
+    // A zero charter bound requires no minimum capacity of its own.
     if bounds.turns < charter.turns {
         return Some(AgentShortfall::Turns { charter: charter.version.charter });
     }

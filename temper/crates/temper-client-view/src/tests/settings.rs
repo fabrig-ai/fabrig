@@ -1159,9 +1159,17 @@ fn reaches_columns_follow_the_project_table() {
     }
 }
 #[test]
-fn limits_focuses_the_section() {
+fn the_reaches_act_focuses_its_heading_on_each_visit() {
     let mut root = f::root_for(settings());
     for count in 1..=2 {
+        drive(
+            &mut root,
+            d::Event::Went {
+                place: d::Place::Address(Address::Inbox {
+                    filter: d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL },
+                }),
+            },
+        );
         let out = drive(
             &mut root,
             d::Event::Act {
@@ -1319,6 +1327,7 @@ fn dismissal_refusals_stay_in_the_repository_row() {
             family: f::FORGE,
             version: temper_client_protocol_wire::CLIENT_VERSION,
             bytes: temper_client_protocol_wire::forges(&w::Forges {
+                playground_revision: 0,
                 forges: rows,
                 full: List::with_capacity(0),
                 linked: false,
@@ -1585,6 +1594,7 @@ fn full_forge_tables_draw_above_rows_in_both_views_and_age_with_the_client_clock
         family: f::FORGE,
         version: temper_client_protocol_wire::CLIENT_VERSION,
         bytes: temper_client_protocol_wire::forges(&w::Forges {
+            playground_revision: 0,
             forges: making_rows(true, w::MakingState::Making),
             linked: false,
             full,

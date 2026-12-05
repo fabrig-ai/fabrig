@@ -138,9 +138,9 @@ impl Chats {
             self.read(None, out);
         }
     }
-    pub(crate) fn reconcile(&mut self, client: &Client) {
+    pub(crate) fn reconcile(&mut self, client: &Client) -> bool {
         if !self.live_list.take_reprojection() {
-            return;
+            return false;
         }
         let mut documents = Map::uncapped();
         let mut attention = Map::uncapped();
@@ -173,6 +173,7 @@ impl Chats {
         }
         self.documents = documents;
         self.attention = attention;
+        true
     }
     pub(super) fn attention(&self, task: u64) -> Option<&w::Attention> {
         self.attention.get(&task)
@@ -481,7 +482,7 @@ impl Chats {
         }
         newest
     }
-    fn active_live(&self, client: &Client) -> Option<&List<c::TaskLine>> {
+    pub(super) fn active_live(&self, client: &Client) -> Option<&List<c::TaskLine>> {
         if client.document(self.live)?.state == jig_client::State::Ended {
             return None;
         }

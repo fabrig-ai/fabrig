@@ -4,12 +4,15 @@ use super::{
 };
 use crate::pages::home::tiles::work_words;
 use skein_ui::{Fraction, State};
-use temper_client_domain::pages::{
-    Act,
-    work::{DirectTask, DirectTaskState, Piece, Progress, WorkState},
+use temper_client_domain::{
+    forge::TourFocus,
+    pages::{
+        Act,
+        work::{DirectTask, DirectTaskState, Piece, Progress, WorkState},
+    },
 };
 
-pub(super) struct Rows<'a> {
+pub(in crate::pages) struct Rows<'a> {
     pub root: &'a Domain,
     pub words: &'a Words,
     pub bindings: &'a mut Bindings,
@@ -38,6 +41,11 @@ impl Rows<'_> {
                     let open = self.root.pages().work_row_open(piece.task);
                     b.open(Role::Slot);
                     b.style(look::FLIGHT_LINE);
+                    if let Some(TourFocus::Work { tasks }) = super::super::tour_focus::shown(self.root, self.words)
+                        && tasks.contains(&piece.task)
+                    {
+                        b.style(look::PLAYGROUND_RING);
+                    }
                     self.tag(b, piece, open);
                     b.open(Role::Slot);
                     b.style(look::FLIGHT_NAME);
@@ -143,6 +151,11 @@ impl Rows<'_> {
     fn detail(&mut self, b: &mut Builder, row: Detail<'_>) {
         b.open(Role::Slot);
         b.style(look::FLIGHT_DETAIL);
+        if let Some(TourFocus::Work { tasks }) = super::super::tour_focus::shown(self.root, self.words)
+            && tasks.contains(&row.task)
+        {
+            b.style(look::PLAYGROUND_RING);
+        }
         b.open(Role::Slot);
         b.style(look::FLIGHT_NAME);
         b.open(Role::Text);

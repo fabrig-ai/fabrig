@@ -34,7 +34,7 @@ fn host_tools_contract_is_current() {
         panic!("{why}");
     }
     assert_eq!(wire::FAMILY, "temper-host-tools");
-    assert_eq!(wire::VERSION, 24);
+    assert_eq!(wire::VERSION, 26);
     assert_eq!(wire::layout(), skein_lib::sha256::digest(&kept));
 }
 

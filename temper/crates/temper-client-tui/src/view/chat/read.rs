@@ -1,81 +1,243 @@
-//! The browser terminal's conversation walk (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
-use super::{Entry, Piece, Words, printed, shared};
+//! The terminal's conversation walk (temper/docs/design/client/tui/pages/chat.md, 1).
+use super::{Entry, Piece, TranscriptEntry, Words, printed, run_end, shared};
+use crate::{
+    Tui,
+    view::{
+        thinking,
+        waiting::{Form, tag_words},
+    },
+    words::Word as TuiWord,
+};
 use alloc::boxed::Box;
 use jig_client::{
     contract as c,
-    thread::{Line, window::Edge},
+    thread::{Line, Words as WordState, window::Edge},
 };
 use skein_lib::{List, Wall, bytes::concat};
-use skein_ui::phrases::Hole;
+use skein_ui::{Key, phrases::Hole};
 use temper_client_domain::{
     Domain,
     pages::{
+        calls,
         chat::{Chat, Copy, document},
         delegation,
     },
     views::{self, Part},
 };
-use temper_client_view_words::words::Word;
+use temper_client_view_words::words::{
+    Word,
+    run_end::{Cut, parked_or_failed},
+};
+
+// Committed entries use the activity position and, within a turn, the block's place.
+const ACTIVITY: u16 = 0;
+const REQUEST: u16 = 1;
+const SENDING: u16 = 2;
+const SENT: u16 = 3;
+const LIVE: u16 = 4;
+const CALLING: u16 = 5;
+const STARTED: u16 = 6;
+const ENDED: u16 = 7;
+const PROPOSAL: u16 = 8;
+const REFUSED: u16 = 9;
+const THINKING: u16 = 10;
+
+fn key(kind: u16, a: u64, b: u64) -> Key {
+    Key { owner: crate::look::OWNER, kind, a, b }
+}
 
 struct Reading<'a> {
     run: shared::Run<'a>,
-    entries: List<Entry>,
+    calls: List<Key>,
+    entries: List<TranscriptEntry>,
     whole: bool,
+    show_thinking: bool,
+    columns: u32,
     words: &'a Words,
     started: Option<Wall>,
     began: Option<(u64, Wall)>,
+    last_end: Option<u32>,
+    request: Reply,
+    turn_replied: Option<bool>,
+    offered: bool,
+    shown_starts: List<u64>,
+    shown_ends: List<u64>,
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reply {
+    Unseen,
+    Owed,
+    Given,
+}
+
 impl Reading<'_> {
-    fn push(&mut self, entry: Entry) {
-        self.entries.push(entry).expect("conversation entries fit memory");
+    fn push(&mut self, key: Key, entry: Entry) {
+        self.entries.push(TranscriptEntry { key, entry }).expect("conversation entries fit memory");
     }
     fn flush(&mut self, current: Option<&c::CurrentCall>, running: bool) {
         if let Some(line) = self.run.line(current, running, self.whole, self.words.view()) {
+            let live = key(CALLING, 0, 0);
             if self.whole {
-                for call in line.calls {
-                    self.push(Entry::Call(call));
+                for (index, call) in line.calls.into_iter().enumerate() {
+                    let index = u32::try_from(index).expect("call index fits");
+                    let key = self.calls.get(index).copied().unwrap_or(live);
+                    self.push(key, Entry::Call(call));
                 }
             } else {
-                self.push(Entry::Run(line));
+                self.push(self.calls.get(0).copied().unwrap_or(live), Entry::Run(line));
             }
         }
+        self.calls.clear();
     }
     fn end_run(&mut self) {
         self.flush(None, false);
     }
-    fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
-        if let c::Activity::RunEnded { attempt, .. } = line.line {
-            self.end_run();
-            // Every end fences the words and beginning of the run before it.
-            let began = self.began.take();
-            let start = if let Some(start) = self.started.take() {
-                Some(start)
-            } else if let Some((began_attempt, at)) = began
-                && began_attempt == attempt
-            {
-                Some(at)
-            } else {
-                None
-            };
-            if let Some(since) = start {
-                self.push(Entry::Worked { since, at: line.at });
+    /// Whether a delegate's start line stands for the call instead of the run.
+    fn delegate_call(&mut self, root: &Domain, chat: &Chat, call: &c::Call, position: u64) -> bool {
+        let mut tasks = List::uncapped();
+        delegation::delegated(call, &mut tasks);
+        delegation::started(call, &mut tasks);
+        let mut known = false;
+        for number in &tasks {
+            let Some(task) = chat.delegation(root.client(), *number) else { continue };
+            known = true;
+            if self.shown_starts.as_slice().contains(number) {
+                continue;
             }
+            self.shown_starts.push(*number).expect("delegate starts fit memory");
+            self.end_run();
+            self.push(
+                key(STARTED, position, *number),
+                Entry::DelegateStarted {
+                    tag: tag_words(delegation::tag(task), None, Form::Line),
+                    title: delegation::facts(task).title.into(),
+                },
+            );
+        }
+        known
+    }
+    /// A result outside a run fences it even before the delegate's document has ended.
+    fn delegate_result(&mut self, task: &c::Task, fence_run: bool, position: u64) {
+        let facts = delegation::facts(task);
+        let show = facts.state != delegation::State::Running
+            && facts.state != delegation::State::Held
+            && !self.shown_ends.as_slice().contains(&facts.task);
+        if show || fence_run {
+            self.end_run();
+        }
+        if show {
+            self.shown_ends.push(facts.task).expect("delegate ends fit memory");
+            self.push(
+                key(ENDED, position, facts.task),
+                Entry::DelegateEnded {
+                    tag: tag_words(delegation::tag(task), None, Form::Bare),
+                    title: facts.title.into(),
+                    state: shared::delegation_line(task, self.words.view()).state,
+                },
+            );
+        }
+    }
+    fn person_spoke(&mut self) {
+        self.request = Reply::Owed;
+        self.turn_replied = Some(false);
+        self.offered = false;
+    }
+    fn last_end(&mut self) -> Option<&mut run_end::Line> {
+        let slot = self.last_end?;
+        let Some(TranscriptEntry { entry: Entry::RunEnd(line), .. }) = self.entries.get_mut(slot) else {
+            unreachable!("the run end's entry stays at its place in the conversation")
+        };
+        Some(line)
+    }
+    fn ended(
+        &mut self,
+        line: &c::ActivityLine,
+        attempt: u64,
+        end: &c::RunEnd,
+        bound: Option<c::RunBound>,
+        cut: &List<c::Text>,
+    ) {
+        let at = line.at;
+        let key = key(ACTIVITY, line.position, 0);
+        self.end_run();
+        // Every end fences the words and beginning of the run before it.
+        let began = if let Some((began_attempt, began)) = self.began.take()
+            && began_attempt == attempt
+        {
+            Some(began)
+        } else {
+            None
+        };
+        let since = self.started.take().or(began);
+        let turn_replied = self.turn_replied.replace(false);
+        let replied = core::mem::replace(&mut self.offered, false) || turn_replied == Some(true);
+        let silent = !replied && turn_replied == Some(false);
+        let request = self.request;
+        if replied {
+            self.request = Reply::Given;
+        }
+        let line = if let Some(bound) = bound
+            && parked_or_failed(end)
+        {
+            Some(run_end::Line::Bound(bound))
+        } else {
+            match end {
+                c::RunEnd::Refused => {
+                    if let Some(run_end::Line::Refused(streak)) = self.last_end() {
+                        streak.refused(at);
+                        return;
+                    }
+                    Some(run_end::Line::Refused(run_end::Refusal::new(began, at)))
+                }
+                c::RunEnd::Parked if silent && request == Reply::Owed => Some(run_end::Line::Parked(Cut::read(cut))),
+                c::RunEnd::Parked if silent && request == Reply::Given => {
+                    self.last_end = None;
+                    return;
+                }
+                c::RunEnd::Parked | c::RunEnd::Finished => None,
+                c::RunEnd::Cancelled => Some(run_end::Line::Cancelled),
+                c::RunEnd::Suspended { .. } => {
+                    Some(run_end::Line::Interrupted { reason: TuiWord::RunSuspended, trying: false })
+                }
+                c::RunEnd::Failed { class, .. } => {
+                    let reason = if *class == c::HoldFailure::Lost { TuiWord::RunLost } else { TuiWord::RunFailed };
+                    Some(run_end::Line::Interrupted { reason, trying: false })
+                }
+            }
+        };
+        self.last_end = None;
+        if let Some(line) = line {
+            self.last_end = Some(self.entries.len());
+            self.push(key, Entry::RunEnd(line));
+        } else if let Some(since) = since {
+            self.push(key, Entry::Worked { since, at });
+        }
+    }
+    fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
+        if let c::Activity::RunEnded { attempt, end, bound, cut, .. } = &line.line {
+            self.ended(line, *attempt, end, *bound, cut);
             return;
         }
         if let c::Activity::RunBegan { attempt, .. } = line.line {
             self.began = Some((attempt, line.at));
+            if let Some(run_end::Line::Refused(streak)) = self.last_end() {
+                streak.began(line.at);
+            }
         } else if let c::Activity::Words { by: c::Requester::Person(_) | c::Requester::Deployment { .. }, .. } =
             line.line
         {
             self.started = Some(line.at);
+            self.person_spoke();
+        } else if let c::Activity::Turn { .. } = line.line {
+            self.turn_replied = None;
         }
-        if let Some(entry) = owner(root, chat, &line.line, self.words) {
-            self.end_run();
-            self.push(entry);
-        } else if let Some(task) = delegation::heard(&line.line)
-            && chat.delegation(root.client(), task).is_some()
+        if let Some(number) = delegation::heard(&line.line)
+            && let Some(task) = chat.delegation(root.client(), number)
         {
+            self.delegate_result(task, true, line.position);
+        } else if let Some(entry) = owner(root, chat, &line.line, self.words, self.columns) {
             self.end_run();
+            self.push(key(ACTIVITY, line.position, 0), entry);
         }
     }
 }
@@ -96,16 +258,9 @@ fn document_write(call: &c::Call) -> bool {
         None => false,
     }
 }
-fn card_call(root: &Domain, chat: &Chat, call: &c::Call) -> bool {
+fn card_call(chat: &Chat, call: &c::Call) -> bool {
     for card in &chat.cards {
         if call.objects.as_slice().contains(&card.object) {
-            return true;
-        }
-    }
-    let mut tasks = List::uncapped();
-    delegation::delegated(call, &mut tasks);
-    for task in &tasks {
-        if chat.delegation(root.client(), *task).is_some() {
             return true;
         }
     }
@@ -115,45 +270,72 @@ fn committed<'a>(
     root: &Domain,
     chat: &Chat,
     turn: &'a c::Turn,
+    position: u64,
     at: Wall,
     mut since: Option<Wall>,
     reading: &mut Reading<'a>,
 ) {
+    if reading.show_thinking
+        && let Some(summary) = thinking::summary(turn)
+    {
+        reading.end_run();
+        reading.push(key(THINKING, position, 0), Entry::Thinking { summary: summary.into(), whole: reading.whole });
+    }
     let document = if let Some(task) = chat.task(root.client()) {
         temper_client_domain::pages::chat_offers_draft(root, task)
     } else {
         false
     };
+    // Conversational reads have already turned accepted finish words into assistant text.
+    reading.turn_replied = if turn.cut { None } else { Some(false) };
+    let mut next = 0_u64;
     for message in &turn.messages {
         for block in &message.blocks {
+            let key = key(ACTIVITY, position, next);
+            next = next.checked_add(1).expect("blocks fit the window");
             match block {
                 c::Block::Text(text) => {
                     if message.speaker == c::Speaker::Assistant && !text.bytes().is_empty() {
+                        reading.turn_replied = Some(true);
                         reading.end_run();
-                        reading.push(agent(text.bytes(), chat));
+                        reading.push(key, agent(text.bytes(), chat));
                     }
                 }
                 c::Block::Call(call) => {
                     if message.speaker != c::Speaker::Assistant {
                         continue;
                     }
-                    if (document && document_write(call)) || card_call(root, chat, call) {
-                        reading.end_run();
-                    } else {
-                        reading.run.call(call, at, since.take());
+                    if !reading.offered && run_end::delivered_offer(turn, call) {
+                        reading.offered = true;
+                    }
+                    if !reading.delegate_call(root, chat, call, position) {
+                        if (document && document_write(call)) || card_call(chat, call) {
+                            reading.end_run();
+                        } else {
+                            let body = if reading.whole
+                                && call.tool.bytes() == b"note"
+                                && !call.failed
+                                && let Some(talk) = chat.talk()
+                            {
+                                calls::status_note_body(call.input.bytes(), talk.project, talk.task)
+                            } else {
+                                None
+                            };
+                            reading.run.call_with_body(call, at, since.take(), body);
+                            reading.calls.push(key).expect("call keys fit memory");
+                        }
                     }
                 }
                 c::Block::Result { call, summary, .. } => {
-                    if reading.run.has_call(*call) {
+                    let in_run = reading.run.has_call(*call);
+                    if in_run {
                         reading.run.result(*call, summary);
-                    } else {
-                        let mut tasks = List::uncapped();
-                        delegation::results(summary.bytes(), &mut tasks);
-                        for task in &tasks {
-                            if chat.delegation(root.client(), *task).is_some() {
-                                reading.end_run();
-                                break;
-                            }
+                    }
+                    let mut tasks = List::uncapped();
+                    delegation::results(summary.bytes(), &mut tasks);
+                    for number in &tasks {
+                        if let Some(task) = chat.delegation(root.client(), *number) {
+                            reading.delegate_result(task, !in_run, position);
                         }
                     }
                 }
@@ -217,18 +399,13 @@ fn closed_by_requester(root: &Domain, chat: &Chat) -> bool {
     };
     by == Some(task.requester)
 }
-fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Option<Entry> {
+fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns: u32) -> Option<Entry> {
     match line {
         c::Activity::Words { by, words, .. } => Some(match by {
             c::Requester::Person(_) | c::Requester::Deployment { .. } => Entry::Said(words.bytes().into()),
             c::Requester::Task(task) => Entry::Delegate { task: *task, words: words.bytes().into() },
         }),
         c::Activity::Heard(word) | c::Activity::Notified { word, .. } => {
-            if let Some(task) = delegation::heard(line)
-                && chat.delegation(root.client(), task).is_some()
-            {
-                return None;
-            }
             let bytes = match word.kind {
                 c::MessageKind::QuestionAnswered { question } => {
                     words.view().say(Word::QuestionAnswered, &[Hole::Number(question)])
@@ -280,10 +457,11 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
             }
             Some(Entry::Agent { words: words.view().say(Word::DecisionMade, &[]), growing: false })
         }
-        c::Activity::NowWritten { line, .. } => Some(Entry::Agent {
-            words: concat(&[&words.view().say(Word::NowWritten, &[]), line.bytes()]),
-            growing: false,
-        }),
+        c::Activity::NowWritten { line, .. } => {
+            let line =
+                concat(&["↻ ".as_bytes(), &words.view().say(Word::NowWritten, &[]), calls::first_line(line.bytes())]);
+            Some(Entry::Status(super::super::launchpad::cut(&line, skein_lib::usize_of(columns), words).0))
+        }
         c::Activity::Stood { .. }
         | c::Activity::TalkOpened { .. }
         | c::Activity::TalkEnded { .. }
@@ -301,23 +479,16 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
 fn talk_lines(chat: &Chat) -> List<Line<'_>> {
     let lines = chat.thread.lines();
     let Some(talk) = chat.talk() else { return lines };
-    let mut after = talk.open().is_some() && talk.from().is_none();
     let mut kept = List::with_capacity(lines.len());
     for line in lines.into_boxed() {
-        match &line {
-            Line::Activity { line } => {
-                if Some(line.source.position) == talk.from() {
-                    after = true;
-                    continue;
-                }
-            }
-            Line::Words { .. } => {
-                kept.push(line).expect("pending words fit");
+        if let Line::Words { .. } = line {
+            kept.push(line).expect("pending words fit");
+        } else if talk.open().is_some() {
+            if let (Some(position), Some(from)) = (line.position(), talk.from())
+                && position <= from
+            {
                 continue;
             }
-            Line::Turn { .. } | Line::Undecoded { .. } | Line::Provisional { .. } => {}
-        }
-        if after {
             kept.push(line).expect("talk lines are a subset");
         }
     }
@@ -326,7 +497,10 @@ fn talk_lines(chat: &Chat) -> List<Line<'_>> {
 /// The newest committed turn's last assistant text, fenced by later words or live text.
 pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
     let chat = root.pages().chat()?;
-    if chat.thread.lines.edges.before != Edge::End || chat.thread.loaded < chat.thread.committed {
+    if chat.opening_history()
+        || chat.thread.lines.edges.before != Edge::End
+        || chat.thread.loaded < chat.thread.committed
+    {
         return None;
     }
     let mut reply = None;
@@ -375,14 +549,6 @@ pub(crate) fn last_reply(root: &Domain) -> Option<(c::TurnName, Box<[u8]>)> {
     reply
 }
 
-/// A delegated card keeps the domain title whole and the shared state's words.
-pub(crate) fn delegated(task: &c::Task, words: &Words) -> Entry {
-    Entry::Delegation {
-        title: delegation::facts(task).title.into(),
-        state: shared::delegation_line(task, words.view()).state,
-    }
-}
-
 pub(crate) fn proposal(card: &temper_client_domain::pages::inbox::Card) -> Option<Entry> {
     Some(Entry::Proposal(shared::proposal_title(card)?))
 }
@@ -411,16 +577,27 @@ pub(super) fn copy_intro(root: &Domain, chat: &Chat, words: &Words) -> Option<Bo
     Some(concat(parts.as_slice()))
 }
 
-pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]> {
-    let chat = root.pages().chat().expect("chat page");
+pub(super) fn entries(root: &Domain, chat: &Chat, tui: &Tui, words: &Words, columns: u32) -> Box<[TranscriptEntry]> {
+    let whole = tui.calls_shown();
+    let active = shared::active(root, words.view());
+    let status = run_end::Status::read(root, chat, active);
     let rows = root.client().domain_limits().rows;
     let mut reading = Reading {
         run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
+        calls: List::uncapped(),
         entries: List::uncapped(),
         whole,
+        show_thinking: tui.thinking_shown() || whole,
+        columns,
         words,
         started: None,
         began: None,
+        last_end: None,
+        request: Reply::Unseen,
+        turn_replied: Some(false),
+        offered: false,
+        shown_starts: List::uncapped(),
+        shown_ends: List::uncapped(),
     };
     if chat.thread.lines.edges.after == Edge::End {
         if chat.talk().is_none()
@@ -432,7 +609,8 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
             && let Some((request, _whole)) = chat.request(root.client())
             && !request.is_empty()
         {
-            reading.push(Entry::Said(request.into()));
+            reading.person_spoke();
+            reading.push(key(REQUEST, chat.task, 0), Entry::Said(request.into()));
         }
     }
     let lines = talk_lines(chat);
@@ -443,23 +621,41 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
             before = Some(at);
         }
         match line {
-            Line::Turn { turn, at, .. } => committed(root, chat, turn, at, since, &mut reading),
-            Line::Words { words: bytes, .. } => {
+            Line::Turn { turn, at, position, .. } => committed(root, chat, turn, position, at, since, &mut reading),
+            Line::Words { words: bytes, state, request, .. } => {
+                reading.person_spoke();
                 reading.end_run();
-                reading.push(Entry::Said(bytes.into()));
+                let key = match request {
+                    Some(request) => key(SENDING, u64::from(request.asker.0), request.number),
+                    None => match state {
+                        WordState::Sent { message } | WordState::Read { message } => key(SENT, message, 0),
+                        WordState::BeingSent => unreachable!("pending words name a request"),
+                    },
+                };
+                reading.push(key, Entry::Said(bytes.into()));
             }
-            Line::Provisional { text, .. } => {
+            Line::Provisional { name, text, .. } => {
                 if !text.is_empty() {
                     reading.end_run();
-                    reading.push(Entry::Agent { words: text.into(), growing: true });
+                    reading.push(
+                        key(LIVE, name.attempt, u64::from(name.number)),
+                        Entry::Agent { words: text.into(), growing: true },
+                    );
                 }
             }
             Line::Activity { line } => reading.activity(root, chat, &line.source),
-            Line::Undecoded { .. } => {
+            Line::Undecoded { position, .. } => {
+                reading.turn_replied = None;
                 reading.end_run();
-                reading.push(Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false });
+                reading.push(
+                    key(ACTIVITY, position, 0),
+                    Entry::Agent { words: words.view().say(Word::UnreadTurn, &[]), growing: false },
+                );
             }
         }
+    }
+    if let Some(line) = reading.last_end() {
+        line.current(status);
     }
     if let Some(talk) = chat.talk()
         && talk.open().is_none()
@@ -467,21 +663,17 @@ pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]>
         return reading.entries.into_boxed();
     }
     // Provisional words close the run before them, not a current call that follows them.
-    let active = shared::active(root, words.view());
     let current = if active { chat.current_call() } else { None };
     let running = active && (!reading.run.is_empty() || current.is_some());
     reading.flush(current, running);
     if let Some(refused) = chat.run_refusal(root.client()) {
-        reading.push(Entry::LiveRefusal(refused));
-    }
-    for delegation in &chat.delegations {
-        if let Some(task) = chat.delegation(root.client(), delegation.task) {
-            reading.push(delegated(task, words));
-        }
+        reading.push(key(REFUSED, chat.task, 0), Entry::LiveRefusal(refused));
     }
     for card in &chat.cards {
-        if let Some(entry) = proposal(card) {
-            reading.push(entry);
+        if let c::ObjectKey::Proposal(number) = card.object
+            && let Some(entry) = proposal(card)
+        {
+            reading.push(key(PROPOSAL, number.number, 0), entry);
         }
     }
     reading.entries.into_boxed()

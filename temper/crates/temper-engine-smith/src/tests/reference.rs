@@ -13,21 +13,21 @@ const HEAD: &[u8] = br"# Host tools
 
 Kind: reference
 
-Every tool temper adds to its runs' own: what it does, as a run reads it,
-whether it reads or writes, and the members of its input.
+Temper's host tools: uses, effects, offers, and whole inputs.
 
-Use only tools in your run's list. Optional unless required; bounds inclusive.
+Use only your run's list.
+Optional unless required; bounds inclusive. Names in parentheses: Shared forms.
 
-File, pull-file and compare replies fit the smaller of `core.call_answer_bytes`
-less tool name and agents' `declared.tool_payload`. Oversized compares refuse.
-Refusals give the bound (unnamed for unknown checks, forge if figureless), exact
-size or bytes read so far, and recovery.
+File, pull-file, compare cap: min(`core.call_answer_bytes` minus tool name,
+agents' `declared.tool_payload`). Oversize compares refuse. Refusals give bound
+(unknown checks unnamed; forge if figureless), exact size or bytes read,
+and recovery.
 
-File cuts keep `[file truncated]`, size and recovery if room. `max_bytes`: raw
-prefix, no offset. Cuts are incomplete. Shorten paths or raise limits if
-metadata won't fit. Oversized pull-file pages keep paths if room, marking
-omitted vs absent contents. List head/base dirs for missing paths. Read at
-head/base commits; resolve base separately. Page for more files.
+`max_bytes`: raw prefix, no offset. Cuts incomplete; keep `[file truncated]`,
+size and recovery if room. Metadata too large: shorten paths or raise limits.
+Oversize pull-file pages keep paths if room; mark omitted vs absent contents.
+List head/base dirs for missing paths. Read at head/base commits (resolve base
+separately). Page for more files.
 ";
 
 fn fixture(schema: &'static [u8], effect: HostEffect) -> Box<[u8]> {
@@ -465,15 +465,15 @@ fn repeated_shapes_are_shared_by_value_with_distinct_names() {
     ];
     let page = page_for(&specs);
     let text = core::str::from_utf8(&page).unwrap();
-    assert_eq!(text.matches("Shared form: `wake`.").count(), 2);
+    assert_eq!(text.matches("(`wake`).").count(), 2);
     assert_eq!(text.matches("\n### wake\n").count(), 1);
     assert_eq!(text.matches("- `count`: integer; required. How many.").count(), 1);
-    assert!(text.contains("First wake. Shared form: `wake`."));
-    assert!(text.contains("Second wake. Shared form: `wake`."));
+    assert!(text.contains("First wake. (`wake`)."));
+    assert!(text.contains("Second wake. (`wake`)."));
     assert!(text.contains("\n## Shared forms\n\n### wake\n"), "largest subtree is factored first");
     assert!(!text.contains("\n### words\n"), "a subtree carried only by the shared wake isn't repeated");
-    assert_eq!(text.matches("Shared form: `kind`.").count(), 2);
-    assert_eq!(text.matches("Shared form: `kind-2`.").count(), 2);
+    assert_eq!(text.matches("(`kind`).").count(), 2);
+    assert_eq!(text.matches("(`kind-2`).").count(), 2);
     let (members, values) = page_facts(text);
     for spec in &specs {
         whole_form_facts(&json::parse(spec.whole()).unwrap(), text, &members, &values);

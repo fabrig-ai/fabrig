@@ -109,6 +109,7 @@ pub(super) fn answer(h: &mut Harness, number: u64, spent: u64, end: End) {
         end,
         saved: None,
         cause: Cause::Priced { cumulative: spent },
+        stopped: crate::RunStop::empty(),
     });
 }
 

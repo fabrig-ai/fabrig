@@ -113,7 +113,7 @@ fn the_deployment_read_stays_answered_before_any_party() {
     }
 }
 
-fn deployment_welcome(service: &mut crate::Service) -> bool {
+fn deployment_facts(service: &mut crate::Service) -> (bool, bool) {
     let engine = service.engine.as_mut().unwrap();
     crate::engine::iterate(engine, skein_lib::Time::ZERO, skein_lib::Wall::EPOCH);
     let mut input = read_input(people::ApplicationScope::Deployment);
@@ -135,7 +135,8 @@ fn deployment_welcome(service: &mut crate::Service) -> bool {
     let kit::Event::Application(kit::FromApplication::Read { record: Some(record), .. }) = *answer else {
         panic!("deployment answer")
     };
-    wire::decode_deployment_answer(&record, &w::CEILINGS).unwrap().welcome
+    let answer = wire::decode_deployment_answer(&record, &w::CEILINGS).unwrap();
+    (answer.welcome, answer.owned)
 }
 
 #[test]
@@ -143,8 +144,9 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
     use forge::settings as f;
     use jig_domain_core::settings as s;
     use temper_engine_domain::{self as root, KindValue};
-    for under_box in [true, false] {
+    for (under_box, welcome_without_box, welcome) in [(true, false, true), (false, false, false), (false, true, true)] {
         let mut config = fixtures::engine();
+        config.welcome_without_box = welcome_without_box;
         let mut owner = config.jig.owners[0].clone();
         owner.project = people::DEPLOYMENT;
         let identity = owner.identity.clone();
@@ -152,7 +154,7 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
         config.jig.limits.core.people.initial_owners = 2;
         let mut service = fixtures::start_configured(config, &[(1, 100)], None, false, under_box);
         fixtures::restart(&mut service);
-        assert_eq!(deployment_welcome(&mut service), under_box, "fresh deployment default");
+        assert_eq!(deployment_facts(&mut service), (welcome, under_box), "fresh deployment default and ownership");
         service.engine.as_mut().unwrap().step(root::Event::Party(root::PartyInput::SignedIn {
             until: None,
             held: None,
@@ -164,10 +166,10 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
             },
         }));
         fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());
-        let value = f::Value::Welcome(f::Welcome { shown: !under_box });
+        let value = f::Value::Welcome(f::Welcome { shown: !welcome });
         let bytes = temper_engine_smith::kinds::encode(&value);
         for (against, edit, expected) in
-            [(1, s::Edit::Set(s::Value::Application(bytes)), !under_box), (2, s::Edit::Reset, under_box)]
+            [(1, s::Edit::Set(s::Value::Application(bytes)), !welcome), (2, s::Edit::Reset, welcome)]
         {
             let kinds: Box<[KindValue]> = if against == 1 {
                 Box::new([KindValue {
@@ -208,7 +210,11 @@ fn deployment_reads_follow_the_box_default_and_committed_welcome_changes() {
                 }
             }));
             fixtures::settle_root(&mut service, &mut skein_lib::Queue::uncapped());
-            assert_eq!(deployment_welcome(&mut service), expected, "fresh reads use the live setting with no restart");
+            assert_eq!(
+                deployment_facts(&mut service),
+                (expected, under_box),
+                "fresh reads use the live setting with no restart"
+            );
         }
     }
 }

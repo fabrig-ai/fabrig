@@ -462,13 +462,10 @@ fn the_approval_place_draws_the_banner_alone() {
         f::PROJECT,
         false,
     );
-    for mut root in [Box::new(accounts), Box::new(playground)] {
+    for (mut root, extra) in [(Box::new(accounts), look::ACCOUNTS), (Box::new(playground), look::PLAYGROUND_TAG)] {
         let before = build(&root);
         assert!(before.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::RAIL)));
-        assert!(
-            before.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::ACCOUNTS)),
-            "fixture offers a banner"
-        );
+        assert!(before.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&extra)), "fixture draws {extra:?}");
         f::root_event(&mut root, Event::Went { place: Place::Approve { code: None } });
         for unavailable in [false, true] {
             if unavailable {
@@ -477,7 +474,7 @@ fn the_approval_place_draws_the_banner_alone() {
             let view = build(&root);
             let tree = view.tree();
             assert!(tree.nodes().iter().any(|n| n.role == Role::Banner));
-            for style in [look::RAIL, look::TABBAR, look::ACCOUNTS] {
+            for style in [look::RAIL, look::TABBAR, look::ACCOUNTS, look::PLAYGROUND_TAG, look::PLAYGROUND_GUIDE] {
                 assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&style)), "absent {style:?}");
             }
             assert!(f::find(tree, Role::Region, b"Playground").is_none());

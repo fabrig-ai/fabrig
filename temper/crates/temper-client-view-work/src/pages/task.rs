@@ -4,11 +4,17 @@ use crate::{
     bindings::Bindings,
     common::too_large,
     look,
-    words::{Times, Word, Words},
+    words::{
+        Times, Word, Words,
+        run_end::{Cut, limit_label, parked_or_failed},
+    },
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Latest, TooLarge, contract as c};
-use skein_lib::{List, bytes::copy_of};
+use skein_lib::{
+    List,
+    bytes::{concat, copy_of},
+};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -135,7 +141,9 @@ fn shown(
     }
     watched_plan(b, root, words, bindings, rows, page.tree, Plan::of(page, task));
     if let Some(change) = change {
-        super::change::finish(b, change, words);
+        let focused = super::tour_focus::shown(root, words)
+            == Some(&temper_client_domain::forge::TourFocus::FailedCheck { task: task.chip.task });
+        super::change::finish(b, change, words, focused);
     }
 }
 
@@ -1090,12 +1098,24 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
             };
             words.text(b, word, &[Hole::Number(*attempt)]);
         }
-        c::Activity::RunEnded { attempt, end, .. } => run_ended(b, *attempt, end, words, root),
+        c::Activity::RunEnded { attempt, end, bound, cut, .. } => {
+            let line = run_ended(*attempt, end, *bound, words, root);
+            if parked_or_failed(end) && !cut.is_empty() {
+                b.text(Run::Plain, &concat(&[&line, &cut_short(words, Cut::read(cut))]));
+            } else {
+                b.text(Run::Plain, &line);
+            }
+        }
         c::Activity::Decided { .. } => words.text(b, Word::DecisionMade, &[]),
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
-            words.text(b, Word::NowWritten, &[]);
-            text_node(b, line.bytes());
+            let headline = temper_client_domain::pages::calls::first_line(line.bytes());
+            let row = concat(&[&words.say(Word::NowWritten, &[]), headline]);
+            let line = crate::common::chat::cut_title(&row, 80, false);
+            b.open(Role::Paragraph);
+            b.style(look::ROLE_STATUS_UPDATE);
+            b.text(Run::Plain, &line);
+            b.close();
         }
         c::Activity::TalkOpened { party } => words.text(b, Word::TalkOpened, &[Hole::Number(*party)]),
         c::Activity::TalkEnded { lapsed, .. } => {
@@ -1125,15 +1145,21 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
     }
 }
 
-fn run_ended(b: &mut Builder, attempt: u64, end: &c::RunEnd, words: &Words, root: Option<&Domain>) {
+fn run_ended(
+    attempt: u64,
+    end: &c::RunEnd,
+    bound: Option<c::RunBound>,
+    words: &Words,
+    root: Option<&Domain>,
+) -> Box<[u8]> {
     let (word, detail): (Word, Option<&[u8]>) = match end {
         c::RunEnd::Suspended { worker, why } => {
             let word = match why {
                 c::SuspendWhy::Stopped => Word::RunSuspendedStopped,
                 c::SuspendWhy::Restarted => Word::RunSuspendedRestarted,
             };
-            words.text(b, word, &[Hole::Number(attempt), Hole::Name(crate::choice::run_worker(root, words, *worker))]);
-            return;
+            return words
+                .say(word, &[Hole::Number(attempt), Hole::Name(crate::choice::run_worker(root, words, *worker))]);
         }
         c::RunEnd::Failed { invalid_reason: Some(reason), unreadable, .. } => match reason {
             c::InvalidReason::Form => (Word::RunEndedInvalid, Some(b"form")),
@@ -1146,14 +1172,31 @@ fn run_ended(b: &mut Builder, attempt: u64, end: &c::RunEnd, words: &Words, root
                 None => (Word::RunEndedUnreadable, None),
             },
         },
-        c::RunEnd::Parked
-        | c::RunEnd::Finished
-        | c::RunEnd::Cancelled
-        | c::RunEnd::Refused
-        | c::RunEnd::Failed { invalid_reason: None, .. } => (Word::RunEnded, None),
+        c::RunEnd::Parked | c::RunEnd::Failed { invalid_reason: None, .. } if bound.is_some() => {
+            let Some(bound) = bound else { unreachable!("bound guard") };
+            return match limit_label(words, bound) {
+                Some(label) => words.say(Word::RunPausedAt, &[Hole::Number(attempt), Hole::Name(label)]),
+                None => words.say(Word::RunBudgetSpent, &[Hole::Number(attempt)]),
+            };
+        }
+        c::RunEnd::Parked => (Word::RunParked, None),
+        c::RunEnd::Finished => (Word::RunEnded, None),
+        c::RunEnd::Cancelled => (Word::RunCancelled, None),
+        c::RunEnd::Refused => (Word::RunRefused, None),
+        c::RunEnd::Failed { invalid_reason: None, class: c::HoldFailure::Lost, .. } => (Word::RunLost, None),
+        c::RunEnd::Failed { invalid_reason: None, .. } => (Word::RunFailed, None),
     };
     match detail {
-        Some(detail) => words.text(b, word, &[Hole::Number(attempt), Hole::Name(copy_of(detail))]),
-        None => words.text(b, word, &[Hole::Number(attempt)]),
+        Some(detail) => words.say(word, &[Hole::Number(attempt), Hole::Name(copy_of(detail))]),
+        None => words.say(word, &[Hole::Number(attempt)]),
+    }
+}
+
+fn cut_short(words: &Words, cut: Cut) -> Box<[u8]> {
+    match cut {
+        Cut::None => Box::default(),
+        Cut::Named { description, more: 0 } => words.say(Word::RunCutNamed, &[Hole::Name(description)]),
+        Cut::Named { description, more } => words.say(Word::RunCutMore, &[Hole::Name(description), Hole::Number(more)]),
+        Cut::Unnamed { .. } => words.say(Word::RunCutUnnamed, &[]),
     }
 }

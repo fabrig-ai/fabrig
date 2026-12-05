@@ -161,6 +161,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                 attempt: number,
                 end: End::Refused,
                 cause: tasks::Cause::Unpriced,
+                stopped: jig_domain_tasks::RunStop::empty(),
             });
             m.fire();
             let reply_to = m.to();
@@ -226,6 +227,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                     cancel_delegates: false,
                 },
                 cause: tasks::Cause::Priced { cumulative: 10 },
+                stopped: jig_domain_tasks::RunStop::empty(),
             });
             let mut remaining = l.hold_bytes as usize;
             let mut path = Vec::new();
@@ -287,6 +289,7 @@ fn measure_full_delegate_tree_dependency_edges_and_cold_restored_claims_fit() {
         attempt: 1,
         end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
         cause: tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     let reply_to = m.to();
     m.event(Event::Activation {
@@ -297,6 +300,7 @@ fn measure_full_delegate_tree_dependency_edges_and_cold_restored_claims_fit() {
         end: End::Parked,
         saved: None,
         cause: tasks::Cause::Unpriced,
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     for task in [3, 4, 2, 1] {
         m.event(Event::EffectsSettled { task });
@@ -383,6 +387,7 @@ fn saturated_finite_sources_and_oversized_refusals_fit_without_input_copies() {
             cancel_delegates: false,
         },
         cause: tasks::Cause::Priced { cumulative: 5 },
+        stopped: jig_domain_tasks::RunStop::empty(),
     });
     assert!(m.refused);
     let reply_to = m.to();

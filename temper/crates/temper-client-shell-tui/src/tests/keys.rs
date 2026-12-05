@@ -91,19 +91,23 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
     assert_eq!(host.view.tab(), Some(Tab::Team));
     assert_eq!(host.view.picked(), None, "You is not selectable");
     assert!(host.frame().cursor().is_some());
-    for ch in ['1', '2', '3', '4', 'n', 'q', 'c', '?'] {
+    for ch in ['1', '2', '3', '4', '5', 'n', 'q', 'c', '?'] {
         empty(&press(&mut host, Key::Char(ch)));
     }
     assert_eq!(host.view.tab(), Some(Tab::Team));
-    assert_eq!(host.words(), b"fix the flaky1234nqc?");
+    assert_eq!(host.words(), b"fix the flaky12345nqc?");
 
     let mut host = milestone_host();
     let goal = Row::Goal { task: NEWEST };
     close::pick_row(&mut host, goal);
+    let thinking = Row::Preference { preference: temper_client_tui::Preference::Thinking };
     for (key, tab, row) in [
+        (Key::Tab, Tab::Config, Some(thinking)),
         (Key::Tab, Tab::Chats, Some(FIRST)),
+        (Key::BackTab, Tab::Config, Some(thinking)),
         (Key::BackTab, Tab::Brief, Some(goal)),
         (Key::Char('1'), Tab::Chats, Some(FIRST)),
+        (Key::Char('5'), Tab::Config, Some(thinking)),
         (Key::Char('4'), Tab::Brief, Some(goal)),
         (Key::Char('2'), Tab::Needs, None),
     ] {
@@ -126,7 +130,7 @@ fn list_shortcuts_and_unbound_keys_do_not_type() {
             (Key::Char('c'), false),
             (Key::Char('q'), true),
             (Key::Char('x'), true),
-            (Key::Char('5'), true),
+            (Key::Char('6'), true),
             (Key::Char(' '), true),
             (Key::Left, false),
             (Key::Control(b'g'), false),
@@ -300,7 +304,7 @@ fn o_and_slash_open_share_the_picked_rows_web_address() {
     let mut needs = waiting_at(false);
     let need = Row::Need { object: shared_question(&needs) };
     give(&mut needs, Event::Tab { tab: Tab::Needs });
-    row_web(&mut needs, need, b"http://127.0.0.1:8367/needs?project=3", true);
+    row_web(&mut needs, need, b"http://127.0.0.1:8367/Project/needs", true);
     let mut team = talk::roles_host();
     give(&mut team, Event::Tab { tab: Tab::Team });
     row_web(&mut team, Row::Role { project: 3, task: 7 }, b"http://127.0.0.1:8367/Project/team?role=7", true);
@@ -367,5 +371,62 @@ fn r_and_c_on_a_need_name_no_act() {
         assert_eq!(host.view.picked(), Some((row, true)));
         assert!(!host.state().closed_chats_shown());
         assert!(host.root.pages().chat_name().is_none());
+    }
+}
+
+#[test]
+fn ctrl_g_in_a_chat_keeps_and_restores_its_caret() {
+    use crate::testing::quit::DELEGATE;
+    use temper_client_tui::{WaitingPick, look};
+    let mut host = super::quit::waiting_host();
+    typed(&mut host, DRAFT);
+    press(&mut host, Key::End);
+    press(&mut host, Key::Left);
+    let caret = host.focus.caret;
+    for close in [Key::Control(b'g'), Key::Escape, Key::Control(b'p'), Key::Control(b'n')] {
+        let conversation = host.root.pages().chat().unwrap().document;
+        let pick = Some(WaitingPick { conversation, task: DELEGATE, index: 0 });
+        assert_eq!(host.event_of(&Key::Control(b'g')), Some(Event::Waiting { pick }));
+        empty(&press(&mut host, Key::Control(b'g')));
+        assert!(host.frame().cursor().is_none());
+        assert_eq!(host.state().waiting_pick(), pick);
+        let open = b"http://127.0.0.1:8367/tasks/10".as_slice();
+        for key in [Key::Enter, Key::Char('o')] {
+            assert_eq!(host.event_of(&key), Some(Event::Open { address: open.into() }));
+            assert_eq!(press(&mut host, key).open.as_deref(), Some(open));
+            assert_eq!(host.state().waiting_pick(), pick);
+        }
+        for key in [Key::Right, Key::Tab, Key::Char('/'), Key::Char('x'), Key::Control(b't'), Key::Backspace] {
+            assert_eq!(host.event_of(&key), None);
+            empty(&press(&mut host, key));
+            assert_eq!(host.state().waiting_pick(), pick);
+        }
+        empty(&press(&mut host, close));
+        assert!(host.frame().cursor().is_some());
+        assert_eq!(host.focus.caret, caret);
+        assert_eq!(host.words(), DRAFT);
+        assert_eq!(host.state().waiting_pick(), None);
+        assert!(host.tree().nodes().iter().any(|node| node.region == Some(look::WAITS_ON)));
+    }
+}
+
+#[test]
+fn waiting_opens_when_pressed_or_sent_and_closes_on_leaving() {
+    for from_menu in [true, false] {
+        let mut host = super::quit::waiting_host();
+        if from_menu {
+            typed(&mut host, b"/wai");
+            host.frame();
+            assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Waiting }));
+            empty(&press(&mut host, Key::Enter));
+        } else {
+            typed(&mut host, Own::Waiting.name());
+            empty(&give(&mut host, Event::Send));
+        }
+        assert_eq!(host.words(), b"");
+        assert!(host.view.waiting_focused());
+        give(&mut host, Event::Back);
+        assert_eq!(host.state().waiting_pick(), None);
+        assert!(!host.view.waiting_focused());
     }
 }

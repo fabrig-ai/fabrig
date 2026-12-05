@@ -1,10 +1,20 @@
 use super::fixtures as f;
 
-use skein_ui::{Role, State};
+use jig_client::{Down, Readout, UnlinkedRequest, Up};
+use skein_lib::{Env, Queue, Time, Token};
+use skein_ui::{Role, Shortcut, State};
 
 use temper_client_domain::ChatsFilter;
 
-use temper_client_domain::{Action, Address, Event, pages::Act};
+use temper_client_domain::{Action, Address, Domain, Event, Place, PlaygroundAct, Request, Step, pages::Act};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+
+pub(super) const TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
+const ARRIVAL: &[u8] = b"This is the playground";
+const CLOSE: &[u8] = b"Close playground guide";
+const START_PAIR: &[u8] = b"Start Pair on a change";
+const START_MILESTONE: &[u8] = b"Start Run a milestone";
+const HOME: Address = Address::Home { project: f::PROJECT };
 
 #[test]
 fn suggestions_show_only_in_the_playground_project() {
@@ -17,7 +27,7 @@ fn suggestions_show_only_in_the_playground_project() {
             f::playground_root(Address::NewChat, project, model)
         } else {
             let mut root = f::chats_root();
-            f::root_event(&mut root, Event::Went { place: temper_client_domain::Place::Address(Address::NewChat) });
+            f::root_event(&mut root, Event::Went { place: Place::Address(Address::NewChat) });
             root
         };
         let view = f::page_view(&root);
@@ -78,69 +88,6 @@ fn suggestion_buttons_and_send_wait_for_a_suggestion_to_start() {
 }
 
 #[test]
-fn the_playground_banner_is_absent_when_the_link_is_unavailable() {
-    for (row, up) in
-        [("signed out", jig_client::Up::SignedOut), ("out of date", jig_client::Up::Served { served: false })]
-    {
-        let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);
-        f::root_event(&mut root, Event::Client { event: jig_client::Event::Up { up } });
-        let view = f::page_view(&root);
-        assert!(f::find(view.tree(), Role::Region, b"Playground").is_none(), "{row}");
-        assert!(f::find(view.tree(), Role::List, b"Suggested requests").is_none(), "{row}");
-    }
-}
-
-#[test]
-fn a_chats_banner_precedes_main_and_its_chatbar_in_every_project() {
-    for (row, project, model) in [
-        ("playground project", f::PROJECT, true),
-        ("another project", f::SECOND_PROJECT, true),
-        ("forge alone", f::PROJECT, false),
-    ] {
-        let mut root = f::playground_root(Address::Chat { task: 1 }, project, model);
-        // While it runs a chat's page has no line; while it is leaving, the line (client/view.md, 1).
-        assert!(f::find(f::page_view(&root).tree(), Role::Region, b"Playground").is_none(), "{row}");
-        f::root_event(&mut root, Event::Act { action: Action::Forge(temper_client_domain::forge::Act::EndPlayground) });
-        let view = f::page_view(&root);
-        let nodes = view.tree().nodes();
-        let mut banner = None;
-        let mut main = None;
-        let mut chatbar = None;
-        let mut playground = None;
-        let mut thread = None;
-        for (index, node) in nodes.iter().enumerate() {
-            if node.styles.as_slice().contains(&crate::look::RAIL) {
-                banner = Some(index);
-            }
-            if node.role == Role::Main {
-                main = Some(index);
-            }
-            if node.styles.as_slice().contains(&crate::look::SESSION_TOP) {
-                chatbar = Some(index);
-            }
-            if node.styles.as_slice().contains(&crate::look::THREAD) {
-                thread = Some(index);
-            }
-            if node.role == Role::Region && node.name.as_deref() == Some(b"Playground") {
-                playground = Some(index);
-            }
-        }
-        assert!(banner.unwrap() < playground.unwrap() && playground.unwrap() < main.unwrap(), "{row}");
-        // The playground is a frame sibling before Main, never inside it.
-        assert_eq!(
-            main.unwrap(),
-            playground.unwrap() + usize::try_from(nodes[playground.unwrap()].size).unwrap(),
-            "{row}"
-        );
-        assert!(main.unwrap() < chatbar.unwrap() && chatbar.unwrap() < thread.unwrap(), "{row}");
-        assert!(f::find(view.tree(), Role::Heading { level: 1 }, "T1 · Ship the update".as_bytes()).is_some(), "{row}");
-        for node in &nodes[chatbar.unwrap()..thread.unwrap()] {
-            assert!(!(node.role == Role::Paragraph && node.name.as_deref() == Some(b"Scripted model")), "{row}");
-        }
-    }
-}
-
-#[test]
 fn the_playground_chooser_names_the_provider_and_model_but_keeps_the_configured_choice() {
     let mut root = f::playground_root(Address::NewChat, f::PROJECT, true);
     let mut view = f::page_view(&root);
@@ -188,13 +135,13 @@ fn the_playground_account_is_in_its_own_folded_section() {
 
 #[test]
 fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_project() {
-    for (address, project, leaving, chats) in [
-        (Address::Chats { filter: ChatsFilter::All }, f::PROJECT, false, true),
-        (Address::Chat { task: 1 }, f::PROJECT, false, false),
-        (Address::Chats { filter: ChatsFilter::All }, f::SECOND_PROJECT, false, true),
-        (Address::Chat { task: 1 }, f::SECOND_PROJECT, false, false),
-        (Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true, true),
-        (Address::Chat { task: 1 }, f::PROJECT, true, false),
+    for (address, project, leaving) in [
+        (Address::Chats { filter: ChatsFilter::All }, f::PROJECT, false),
+        (Address::Chat { task: 1 }, f::PROJECT, false),
+        (Address::Chats { filter: ChatsFilter::All }, f::SECOND_PROJECT, false),
+        (Address::Chat { task: 1 }, f::SECOND_PROJECT, false),
+        (Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true),
+        (Address::Chat { task: 1 }, f::PROJECT, true),
     ] {
         let (mut root, _, _, _, watch) =
             f::root_at_with_playground(address, &f::domain_limits(), b"Shop", Some((f::PROJECT, true)));
@@ -204,7 +151,7 @@ fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_proje
             &mut root,
             Event::Client {
                 event: jig_client::Event::Up {
-                    up: jig_client::Up::Watched {
+                    up: Up::Watched {
                         watch: watch.unwrap(),
                         event: jig_client::contract::WatchEvent::Delivered(jig_client::contract::Delivery::Accounts(
                             Box::new(doc),
@@ -220,71 +167,229 @@ fn the_accounts_banner_is_hidden_only_in_the_running_or_leaving_playground_proje
                 Event::Act { action: Action::Forge(temper_client_domain::forge::Act::EndPlayground) },
             );
         }
-        let view = f::page_view(&root);
-        let nodes = view.tree().nodes();
-        let mut frame = None;
-        let mut accounts = None;
-        let mut playground = None;
-        let mut main = None;
-        for (index, node) in nodes.iter().enumerate() {
-            if node.styles.as_slice().contains(&crate::look::RAIL) {
-                frame = Some(index);
-            }
-            if node.name.as_deref() == Some(b"Agents need an LLM account to run.") {
-                accounts = Some(index);
-            }
-            if node.role == Role::Region && node.name.as_deref() == Some(b"Playground") {
-                playground = Some(index);
-            }
-            if node.role == Role::Main {
-                main = Some(index);
-            }
+        let view = f::browser_page_view(&root);
+        assert_eq!(f::find(view.tree(), Role::Region, b"LLM account").is_some(), project != f::PROJECT);
+        assert_eq!(tag_node(view.tree()).is_some(), project == f::PROJECT);
+    }
+}
+
+fn step(root: &mut Domain, event: Event) -> Queue<Request> {
+    let mut out = Queue::uncapped();
+    let env = Env { now: Time::ZERO, wall: f::NOW, limits: f::domain_limits() };
+    temper_client_domain::step(root, &env, event, &mut out);
+    out
+}
+
+fn up(root: &mut Domain, up: Up) -> Queue<Request> {
+    step(root, Event::Client { event: jig_client::Event::Up { up } })
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture locates the styled tag in the semantic tree")]
+fn tag_node(tree: &skein_ui::Tree) -> Option<&skein_ui::Node> {
+    tree.nodes().iter().find(|node| node.styles.as_slice().contains(&crate::look::PLAYGROUND_TAG))
+}
+
+fn button(view: &mut crate::View, name: &[u8]) -> Action {
+    let node = f::find(view.tree(), Role::Button, name).expect("named guide control");
+    crate::act(view, node, skein_ui::Act::Press).expect("guide control has a client act")
+}
+
+#[expect(clippy::disallowed_methods, reason = "the dialog assertion checks ordered descendants")]
+fn assert_guide(view: &crate::View, title: &[u8], tour_layout: bool) {
+    use crate::look::{PLAYGROUND_GUIDE, PLAYGROUND_TOUR};
+    let tree = view.tree();
+    assert_eq!(skein_ui::outline::check(tree), None);
+    let dialog = f::find(tree, Role::Dialog, title).and_then(|id| tree.find(id)).expect("named dialog");
+    assert!(dialog.styles.as_slice().contains(&PLAYGROUND_GUIDE));
+    assert_eq!(dialog.styles.as_slice().contains(&PLAYGROUND_TOUR), tour_layout);
+    assert!(dialog.states.as_slice().contains(&State::FoldsAway));
+    let at = tree.nodes().iter().position(|node| node.id == dialog.id).unwrap();
+    let end = at.checked_add(usize::try_from(dialog.size).unwrap()).unwrap();
+    let mut contents = tree.nodes()[at.checked_add(1).unwrap()..end].iter();
+    let first = contents.next().unwrap();
+    assert_eq!(first.role, Role::Button, "native focus starts at the first control");
+    assert_eq!(first.name.as_deref(), Some(CLOSE));
+    assert_eq!(first.shortcut, Some(Shortcut::ESCAPE), "native cancel uses the Close binding");
+    assert!(contents.any(|node| node.role == (Role::Heading { level: 2 }) && node.name.as_deref() == Some(title)));
+}
+
+fn toured() -> (Domain, Token) {
+    let (mut root, _, _, _, _, forges) = f::root_at_with_forges(
+        HOME,
+        &f::domain_limits(),
+        b"Whiteboard",
+        None,
+        None,
+        Some(skein_lib::List::with_capacity(0)),
+    );
+    let forges = forges.unwrap();
+    f::playground::refresh(&mut root, &f::domain_limits(), forges, 1, &f::playground::answer(None, false));
+    (root, forges)
+}
+
+#[test]
+fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
+    let mut root = f::welcome_root(Step::Welcome, false);
+    let attempt = f::playground_start_attempt(&mut root);
+    let read = f::playground_start_answer(&mut root, attempt, w::Outcome::Running).expect("running read");
+    let answer = f::playground::answer(None, false);
+    let arrived = up(
+        &mut root,
+        Up::ReadDone {
+            read,
+            result: Readout::Family { family: wire::FORGE, record: Some(wire::playground_answer(&answer)) },
+        },
+    );
+    let mut home = false;
+    for request in &arrived {
+        if let Request::Show { address, .. } = request {
+            home |= *address == HOME;
         }
-        assert_eq!(accounts.is_some(), project != f::PROJECT);
-        // Outside the chats pane the line shows while it is leaving alone (client/view.md, 1).
-        if !chats && !leaving {
-            assert!(playground.is_none());
-            continue;
+    }
+    assert!(home);
+    f::root_event(&mut root, Event::Went { place: Place::Address(HOME) });
+    let mut view = f::browser_page_view(&root);
+    assert_guide(&view, ARRIVAL, false);
+    assert!(f::find(view.tree(), Role::List, b"Tours").is_some());
+    assert!(f::find(view.tree(), Role::Paragraph, b"About two minutes").is_some());
+    assert!(f::find(view.tree(), Role::Paragraph, b"About four minutes").is_some());
+    assert!(f::find(view.tree(), Role::Paragraph, b"All of this is in your terminal too: run temper.").is_some());
+    for (label, action) in [
+        (TAG, Action::Playground(PlaygroundAct::OpenGuide)),
+        (CLOSE, Action::Playground(PlaygroundAct::CloseGuide)),
+        (START_PAIR, Action::Playground(PlaygroundAct::StartTour { name: f::playground::PAIR.into() })),
+        (START_MILESTONE, Action::Playground(PlaygroundAct::StartTour { name: f::playground::MILESTONE.into() })),
+        (b"Start over", Action::Playground(PlaygroundAct::StartOver)),
+        (b"Set up temper", Action::Forge(temper_client_domain::forge::Act::EndPlayground)),
+    ] {
+        assert_eq!(button(&mut view, label), action);
+    }
+    let rail = f::find(view.tree(), Role::Link, b"Set up temper").unwrap();
+    assert_eq!(
+        crate::act(&mut view, rail, skein_ui::Act::Press),
+        Some(Action::Forge(temper_client_domain::forge::Act::EndPlayground))
+    );
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks sibling order in the semantic tree")]
+fn the_browser_tag_is_scoped_to_the_live_playground_project() {
+    let (mut root, _) = toured();
+    let mut view = f::view_of(f::browser_words());
+    for (address, on_project) in [
+        (HOME, true),
+        (Address::Goals { project: f::PROJECT, filter: temper_client_domain::GoalsFilter::All }, true),
+        (Address::Forges, true),
+        (Address::Chats { filter: ChatsFilter::All }, true),
+        (Address::Home { project: f::SECOND_PROJECT }, false),
+    ] {
+        f::root_event(&mut root, Event::Went { place: Place::Address(address) });
+        let tree = f::build(&mut view, &root);
+        assert_eq!(tag_node(tree).is_some(), on_project, "{:?}", root.pages().address());
+        assert_eq!(f::find(tree, Role::Button, TAG).is_some(), on_project);
+        assert_eq!(f::find(tree, Role::Dialog, ARRIVAL).is_some(), on_project);
+        if let Some(tag) = tag_node(tree) {
+            let index = tree.nodes().iter().position(|node| node.id == tag.id).unwrap();
+            assert_eq!(tree.nodes()[index.checked_add(usize::try_from(tag.size).unwrap()).unwrap()].role, Role::Main);
         }
-        assert!(frame.unwrap() < playground.unwrap());
-        if let Some(accounts) = accounts {
-            assert!(frame.unwrap() < accounts && accounts < main.unwrap());
+    }
+    f::root_event(&mut root, Event::Went { place: Place::Address(HOME) });
+    up(&mut root, Up::SignedOut);
+    let tree = f::build(&mut view, &root);
+    assert!(tag_node(tree).is_none());
+    assert!(f::find(tree, Role::Dialog, ARRIVAL).is_none());
+}
+
+#[test]
+fn the_tourless_guide_reopens_from_the_tag_and_leaving_has_no_button() {
+    let mut root = f::playground_root(HOME, f::PROJECT, true);
+    let mut view = f::browser_page_view(&root);
+    assert_guide(&view, ARRIVAL, false);
+    assert!(f::find(view.tree(), Role::List, b"Tours").is_none());
+    let action = button(&mut view, CLOSE);
+    f::root_event(&mut root, Event::Act { action });
+    f::build(&mut view, &root);
+    assert!(f::find(view.tree(), Role::Dialog, ARRIVAL).is_none());
+    let action = button(&mut view, TAG);
+    f::root_event(&mut root, Event::Act { action });
+    f::build(&mut view, &root);
+    assert_guide(&view, ARRIVAL, false);
+    let action = button(&mut view, b"Set up temper");
+    f::root_event(&mut root, Event::Act { action });
+    let tree = f::build(&mut view, &root);
+    let tag = tag_node(tree).expect("leaving tag");
+    assert_eq!(tag.size, 3, "region, status and text, no control");
+    assert!(f::find(tree, Role::Status, "Leaving the playground…".as_bytes()).is_some());
+    assert!(f::find(tree, Role::Button, TAG).is_none());
+    assert!(f::find(tree, Role::Dialog, ARRIVAL).is_none());
+    assert!(f::find(tree, Role::Link, b"Set up temper").is_none());
+}
+
+#[test]
+fn completion_offers_look_around_and_only_an_unused_other_tour() {
+    for other_started in [false, true] {
+        let (mut root, forges) = toured();
+        let reached = w::TourReached { step: 3, revision: 3, focus: None };
+        let answer = f::playground::answer(Some(reached), other_started);
+        f::playground::refresh(&mut root, &f::domain_limits(), forges, 2, &answer);
+        let mut view = f::browser_page_view(&root);
+        assert_guide(&view, f::playground::PAIR_TITLE, true);
+        assert!(f::find(view.tree(), Role::Button, "Playground · Pair on a change, 3 of 3".as_bytes()).is_some());
+        assert!(f::find(view.tree(), Role::Heading { level: 3 }, b"A landed change").is_some());
+        assert!(f::find(view.tree(), Role::Paragraph, b"The change is on the home branch.").is_some());
+        assert!(f::find(view.tree(), Role::Paragraph, f::playground::OFFER_WORDS).is_none());
+        assert_eq!(button(&mut view, b"Look around"), Action::Playground(PlaygroundAct::CloseGuide));
+        assert!(f::find(view.tree(), Role::Button, START_PAIR).is_none());
+        assert_eq!(f::find(view.tree(), Role::Button, START_MILESTONE).is_some(), !other_started);
+        if !other_started {
+            assert_eq!(
+                button(&mut view, START_MILESTONE),
+                Action::Playground(PlaygroundAct::StartTour { name: f::playground::MILESTONE.into() })
+            );
         }
-        assert!(playground.unwrap() < main.unwrap());
+        assert_eq!(button(&mut view, b"Start over"), Action::Playground(PlaygroundAct::StartOver));
+        assert_eq!(button(&mut view, b"Set up temper"), Action::Forge(temper_client_domain::forge::Act::EndPlayground));
     }
 }
 
 #[test]
-fn the_frame_banner_follows_the_page_and_leaving_rules() {
-    for (address, leaving, shown) in [
-        (Address::Chats { filter: ChatsFilter::All }, false, true),
-        (Address::NewChat, false, true),
-        (Address::Chat { task: 1 }, false, false),
-        (Address::Chat { task: 1 }, true, true),
-    ] {
-        let mut root = f::playground_root(address.clone(), f::PROJECT, true);
-        if leaving {
-            f::root_event(
-                &mut root,
-                Event::Act { action: Action::Forge(temper_client_domain::forge::Act::EndPlayground) },
-            );
-        }
-        let view = f::page_view(&root);
-        let nodes = view.tree().nodes();
-        let mut banner = None;
-        let mut main = None;
-        for (index, node) in nodes.iter().enumerate() {
-            if node.role == Role::Region && node.name.as_deref() == Some(b"Playground") {
-                banner = Some(index);
+fn a_refused_tour_leaves_the_guide_with_a_quiet_reason() {
+    let (mut root, _) = toured();
+    let mut view = f::browser_page_view(&root);
+    let mut attempt = None;
+    let action = button(&mut view, START_PAIR);
+    for event in [Event::Act { action }, Event::Client { event: jig_client::Event::Stored }] {
+        for request in &step(&mut root, event) {
+            if let Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Send { attempt: sent, request: jig_client::Ask::Family { record, .. }, .. },
+                    },
+            } = request
+                && wire::decode_requesting(&record.bytes, &w::CEILINGS).unwrap().request
+                    == w::Request::StartTour(w::StartTour { project: f::PROJECT, name: f::playground::PAIR.into() })
+            {
+                assert!(attempt.replace(*sent).is_none());
             }
-            if node.role == Role::Main {
-                main = Some(index);
-            }
-        }
-        let main = main.expect("main");
-        assert_eq!(banner.is_some(), shown, "{address:?}, leaving={leaving}");
-        if let Some(banner) = banner {
-            assert_eq!(banner + usize::try_from(nodes[banner].size).unwrap(), main, "banner is before main");
         }
     }
+    up(
+        &mut root,
+        Up::Answer {
+            attempt: attempt.expect("keyed tour send"),
+            envelope: skein_lib::RequestEnvelope::Final,
+            why: None,
+            answer: Some(jig_client::Answered::Family(jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::answer(&w::Answer { outcome: w::Outcome::TourRefused }),
+            })),
+        },
+    );
+    f::build(&mut view, &root);
+    assert_guide(&view, ARRIVAL, false);
+    assert!(
+        f::find(view.tree(), Role::Status, "That tour couldn’t be started. You can still look around.".as_bytes())
+            .is_some()
+    );
 }

@@ -2,7 +2,7 @@ mod tasks;
 
 use super::fixtures;
 use crate::{
-    Address, ChatsFilter, GoalsFilter, WorkFilter,
+    Address, ChatsFilter, GoalsFilter,
     address::{Filter, Kind},
     pages::{self, Act, Event, Pages, Request, switcher},
 };
@@ -148,9 +148,13 @@ fn named_project_addresses_wait_for_the_first_me() {
     use crate::address::ProjectPage;
     for listed in [true, false] {
         for page in [ProjectPage::Home, ProjectPage::Settings, ProjectPage::Repositories, ProjectPage::Ask] {
-            let expected = if listed { page.clone().at(OTHER) } else { Address::Home { project: fixtures::PROJECT } };
+            let expected = if listed {
+                page.clone().at(OTHER).expect("ordinary project page")
+            } else {
+                Address::Home { project: fixtures::PROJECT }
+            };
             let mut f = fixture();
-            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page });
+            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page, returning: false });
             assert!(f.pages.root_pending());
             assert_eq!(f.pages.project(), None);
             assert!(project_reads(&mut f.out, OTHER).is_empty());
@@ -208,14 +212,6 @@ fn unlisted_project_addresses_keep_the_open_project() {
 #[test]
 fn switching_projects_keeps_home_settings_ask_or_chats() {
     for (address, shown) in [
-        (
-            Address::Work { project: fixtures::PROJECT, filter: WorkFilter::All },
-            Some(Address::Work { project: OTHER, filter: WorkFilter::All }),
-        ),
-        (
-            Address::Work { project: fixtures::PROJECT, filter: WorkFilter::All },
-            Some(Address::Work { project: OTHER, filter: WorkFilter::All }),
-        ),
         (Address::Home { project: fixtures::PROJECT }, Some(Address::Home { project: OTHER })),
         (Address::AllHome, Some(Address::Home { project: OTHER })),
         (
@@ -335,9 +331,8 @@ fn choosing_a_project_keeps_the_builders_tab_or_team() {
     }
 }
 
-fn work_addresses(project: u32) -> [Address; 4] {
+fn work_addresses(project: u32) -> [Address; 3] {
     [
-        Address::Work { project, filter: WorkFilter::All },
         Address::Goals { project, filter: GoalsFilter::All },
         Address::Goals { project, filter: GoalsFilter::Needs },
         Address::Changes { project },
@@ -520,65 +515,51 @@ fn piece_move(f: &mut Fixture, address: Address) -> List<Request> {
     requests(f)
 }
 
-fn check_piece_moves(project: u32, work: Address, home: Address) {
+fn check_piece_moves(project: u32) {
+    let home = Address::Home { project };
     let subjects = piece_subjects(project);
-    for (from, to) in [(work.clone(), home.clone()), (home.clone(), work.clone())] {
-        let mut f = fixture();
-        deliver(&mut f, work_me());
-        requests(&mut f);
-        let opening = piece_move(&mut f, from);
-        let mut watches = subjects.each_ref().map(|subject| page_watch(&opening, subject).expect("page opens watch"));
-        let mut distinct = alloc::collections::BTreeSet::new();
-        for watch in watches {
-            assert!(distinct.insert(watch.number));
+    let mut f = fixture();
+    deliver(&mut f, work_me());
+    requests(&mut f);
+    let opening = piece_move(&mut f, home.clone());
+    let mut watches = subjects.each_ref().map(|subject| page_watch(&opening, subject).expect("Home opens watch"));
+    let mut distinct = alloc::collections::BTreeSet::new();
+    for watch in watches {
+        assert!(distinct.insert(watch.number));
+    }
+    for destination in work_addresses(project) {
+        let moved = piece_move(&mut f, destination.clone());
+        for (index, (subject, handle)) in subjects.iter().zip(watches).enumerate() {
+            assert_eq!(released(&moved, handle), index != 2 && index != 3, "{destination:?}: {subject:?}");
+            assert!(page_watch(&moved, subject).is_none());
         }
-        let moved = piece_move(&mut f, to);
-        for (subject, handle) in subjects.iter().zip(watches) {
-            assert!(page_watch(&moved, subject).is_none() && !released(&moved, handle));
-        }
-        let moved = piece_move(&mut f, work.clone());
-        for (subject, handle) in subjects.iter().zip(watches) {
-            assert!(page_watch(&moved, subject).is_none() && !released(&moved, handle));
-        }
-        assert!(f.pages.goals().is_none() && f.pages.milestones().is_none() && f.pages.chats().is_none());
-        for legacy in work_addresses(project).into_iter().skip(1) {
-            let moved = piece_move(&mut f, legacy.clone());
-            for (index, (subject, handle)) in subjects.iter().zip(watches).enumerate() {
-                assert_eq!(released(&moved, handle), index != 2 && index != 3, "{legacy:?}: {subject:?}");
+        assert!(f.pages.goals().is_some() && f.pages.chats().is_some());
+        let moved = piece_move(&mut f, home.clone());
+        for (index, subject) in subjects.iter().enumerate() {
+            if index == 2 || index == 3 {
                 assert!(page_watch(&moved, subject).is_none());
-            }
-            assert!(f.pages.goals().is_some() && f.pages.chats().is_some());
-            let moved = piece_move(&mut f, work.clone());
-            let [roots, ways, needs, changes, status] = &subjects;
-            for subject in [roots, ways, status] {
-                assert!(page_watch(&moved, subject).is_some());
-            }
-            for subject in [needs, changes] {
-                assert!(page_watch(&moved, subject).is_none());
-            }
-            for (index, subject) in subjects.iter().enumerate() {
-                if let Some(reopened) = page_watch(&moved, subject) {
-                    assert_ne!(watches[index], reopened);
-                    watches[index] = reopened;
-                }
-            }
-        }
-        let switched = piece_move(&mut f, Address::Work { project: OTHER, filter: WorkFilter::All });
-        assert_eq!(f.pages.changes().unwrap().project, OTHER);
-        for (new_subject, old) in piece_subjects(OTHER).iter().zip(watches) {
-            assert!(released(&switched, old));
-            assert_ne!(page_watch(&switched, new_subject).expect("other project's watch"), old);
-        }
-        let left = piece_move(&mut f, Address::Team { project: OTHER, role: None });
-        for (index, subject) in piece_subjects(OTHER).iter().enumerate() {
-            let old = page_watch(&switched, subject).unwrap();
-            assert!(released(&left, old));
-            let opened = page_watch(&left, subject);
-            if index == 3 {
-                assert_ne!(opened.expect("Team's own changes watch"), old);
             } else {
-                assert_eq!(opened, None, "Team does not reopen {subject:?}");
+                let reopened = page_watch(&moved, subject).expect("Home reopens its own watch");
+                assert_ne!(watches[index], reopened);
+                watches[index] = reopened;
             }
+        }
+    }
+    let switched = piece_move(&mut f, Address::Home { project: OTHER });
+    assert_eq!(f.pages.changes().unwrap().project, OTHER);
+    for (new_subject, old) in piece_subjects(OTHER).iter().zip(watches) {
+        assert!(released(&switched, old));
+        assert_ne!(page_watch(&switched, new_subject).expect("other project's watch"), old);
+    }
+    let left = piece_move(&mut f, Address::Team { project: OTHER, role: None });
+    for (index, subject) in piece_subjects(OTHER).iter().enumerate() {
+        let old = page_watch(&switched, subject).unwrap();
+        assert!(released(&left, old));
+        let opened = page_watch(&left, subject);
+        if index == 3 {
+            assert_ne!(opened.expect("Team's own changes watch"), old);
+        } else {
+            assert_eq!(opened, None, "Team does not reopen {subject:?}");
         }
     }
 }
@@ -586,14 +567,14 @@ fn check_piece_moves(project: u32, work: Address, home: Address) {
 #[test]
 fn works_addresses_open_and_keep_the_three_reads() {
     let project = fixtures::PROJECT;
-    check_piece_moves(project, work_addresses(project)[0].clone(), Address::Home { project });
-    for address in work_addresses(project).into_iter().skip(1) {
+    check_piece_moves(project);
+    for address in work_addresses(project) {
         let mut f = fixture();
         deliver(&mut f, work_me());
         requests(&mut f);
         event(&mut f, Event::Went { address: address.clone() });
         let WorkReads { goal_handles, chat_handles, change, chat_query } = work_reads(&mut f, &address);
-        for destination in work_addresses(project).into_iter().skip(1) {
+        for destination in work_addresses(project) {
             assert!(piece_move(&mut f, destination.clone()).is_empty(), "the legacy lists stay open");
             assert_eq!(f.pages.goals().unwrap().live, goal_handles[0]);
             assert_eq!(f.pages.chats().unwrap().live, chat_handles[0]);
@@ -628,7 +609,7 @@ fn works_addresses_open_and_keep_the_three_reads() {
         event(&mut f, Event::Went { address });
         requests(&mut f);
         let goals = f.pages.goals().unwrap().live;
-        event(&mut f, Event::Went { address: Address::Work { project: OTHER, filter: WorkFilter::All } });
+        event(&mut f, Event::Went { address: Address::Home { project: OTHER } });
         assert_eq!(f.pages.changes().unwrap().project, OTHER);
         assert!(requests(&mut f).as_slice().contains(&Request::Client(jig_client::Event::Unwatch { handle: goals })));
     }
@@ -710,7 +691,6 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
             | Address::InboxDetail { .. }
             | Address::Chats { .. }
             | Address::NewChat
-            | Address::Work { .. }
             | Address::Told
             | Address::Remembered
             | Address::Members
