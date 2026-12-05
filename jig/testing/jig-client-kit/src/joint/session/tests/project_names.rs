@@ -43,19 +43,19 @@ fn exchange(session: &mut Session, client: &mut Client, now: Time, wall: Wall, e
 fn the_frame_names_each_project() {
     let (mut configuration, limits) = jig_core_kit::fixtures::two_projects(8455);
     configuration.core.seed_projects[0].name = Box::from("Tally");
-    // The shared deployment fixture leaves project 2 unnamed: its seed is Project 2.
+    // The shared deployment fixture leaves project 2 unnamed: its seed is project-2.
     let (mut session, mut client, now, wall) = public(configuration, &limits);
     let client::ReadValue::Me(me) = read(&mut session, &mut client, now, wall, ME, client::Read::Me) else {
         panic!("public me document")
     };
     let names: Vec<_> = me.projects.iter().map(|row| (row.project, row.name.bytes())).collect();
-    assert_eq!(names, [(1, b"Tally".as_slice()), (NAMED_PROJECT, b"Project 2".as_slice())]);
+    assert_eq!(names, [(1, b"Tally".as_slice()), (NAMED_PROJECT, b"project-2".as_slice())]);
     let client::ReadValue::Project(project) =
         read(&mut session, &mut client, now, wall, PAGE, client::Read::Project { project: NAMED_PROJECT })
     else {
         panic!("public project document")
     };
-    assert_eq!((project.number, project.name.bytes()), (NAMED_PROJECT, b"Project 2".as_slice()));
+    assert_eq!((project.number, project.name.bytes()), (NAMED_PROJECT, b"project-2".as_slice()));
 }
 
 fn read(

@@ -318,9 +318,13 @@ fn findings_watch_first_projects_count_and_leave_on_the_next_document() {
     }
     assert!(focused, "a filtered project past the first four is watched");
     assert_eq!(
-        crate::address::parse(&crate::address::print(&Address::Inbox {
-            filter: Filter { kind: Some(Kind::Finding), ..Filter::ALL }
-        })),
+        crate::address::parse(
+            &crate::address::print(
+                &Address::Inbox { filter: Filter { kind: Some(Kind::Finding), ..Filter::ALL } },
+                None
+            )
+            .expect("fixed page path")
+        ),
         Place::Address(Address::Inbox { filter: Filter { kind: Some(Kind::Finding), ..Filter::ALL } })
     );
 }

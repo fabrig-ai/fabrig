@@ -91,13 +91,35 @@ pub fn frame(party: u64) -> WatchEvent {
         deployment_role: Some(HeldRole::Policy { role: 1 }),
     })))
 }
+pub fn project(project: u32, name: &[u8]) -> contract::MeProject {
+    contract::MeProject {
+        left_out: 0,
+        project,
+        name: DocumentText::complete(contract::Text::new(name.into(), 32).expect("project name fits")),
+        role: HeldRole::Owner,
+        pool: None,
+        templates: List::with_capacity(0),
+        creating: None,
+        models: List::with_capacity(0),
+        defaults: List::with_capacity(0),
+        public: None,
+        members: 0,
+    }
+}
+
+pub fn project_frame(party: u64) -> WatchEvent {
+    let WatchEvent::Delivered(Delivery::Me(mut me)) = frame(party) else { unreachable!() };
+    me.projects = List::from_boxed(Box::new([project(PROJECT, b"Project-1")]));
+    WatchEvent::Delivered(Delivery::Me(me))
+}
+
 pub const PARTY: u64 = 73;
 pub fn on_adoption_page() -> crate::Domain {
     let limits = limits();
     let mut root = crate::unlinked(&limits, SEED);
     let frame = start(&mut root, List::with_capacity(0));
     let mut out = Queue::uncapped();
-    confirm(&mut root, frame, PARTY, &mut out);
+    confirm_project(&mut root, frame, PARTY, &mut out);
     crate::step(
         &mut root,
         &env(&limits),
@@ -204,9 +226,9 @@ pub fn adopted() -> forge::Answer {
     })
 }
 pub fn start(root: &mut crate::Domain, kept: List<skein_lib::RequestRecord<jig_client::Held>>) -> Token {
-    starting(root, kept);
-    Token::new(0)
+    start_at(root, kept, Address::Adopt { project: PROJECT })
 }
+
 /// The frame opens accounts in the iteration that confirms the stream's person.
 pub fn accounts_watch(out: &Queue<Request>) -> Token {
     for request in out {
@@ -227,15 +249,14 @@ pub fn accounts_watch(out: &Queue<Request>) -> Token {
     }
     panic!("the live link opens accounts")
 }
-fn starting(root: &mut crate::Domain, kept: List<skein_lib::RequestRecord<jig_client::Held>>) -> Queue<Request> {
+pub fn start_at(
+    root: &mut crate::Domain,
+    kept: List<skein_lib::RequestRecord<jig_client::Held>>,
+    address: Address,
+) -> Token {
     let limits = limits();
     let mut out = Queue::uncapped();
-    crate::step(
-        root,
-        &env(&limits),
-        Event::Start { address: Address::Adopt { project: PROJECT }, kept: List::with_capacity(0), with: None },
-        &mut out,
-    );
+    crate::step(root, &env(&limits), Event::Start { address, kept: List::with_capacity(0), with: None }, &mut out);
     crate::step(root, &env(&limits), Event::Client { event: jig_client::Event::StartUnlinked { kept } }, &mut out);
     crate::step(
         root,
@@ -249,14 +270,20 @@ fn starting(root: &mut crate::Domain, kept: List<skein_lib::RequestRecord<jig_cl
         Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } },
         &mut out,
     );
-    out
+    Token::new(0)
 }
 pub fn confirm(root: &mut crate::Domain, watch: Token, party: u64, out: &mut Queue<Request>) {
+    deliver_frame(root, watch, frame(party), out);
+}
+pub fn confirm_project(root: &mut crate::Domain, watch: Token, party: u64, out: &mut Queue<Request>) {
+    deliver_frame(root, watch, project_frame(party), out);
+}
+fn deliver_frame(root: &mut crate::Domain, watch: Token, event: WatchEvent, out: &mut Queue<Request>) {
     let limits = limits();
     crate::step(
         root,
         &env(&limits),
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event: frame(party) } } },
+        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Watched { watch, event } } },
         out,
     );
 }

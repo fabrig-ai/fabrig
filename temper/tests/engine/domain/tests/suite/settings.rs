@@ -167,7 +167,7 @@ fn saved_policy(bytes: u64, project: bool) -> Driver {
                 },
                 jig_domain_contract::requests::ApplicationScope::Deployment,
                 jig_domain_contract::ops::Op::MakeProject {
-                    name: "Saved policy".into(),
+                    name: "Saved-policy".into(),
                     policy: SAVED_POLICY_NUMBER,
                     maker: None,
                 },
@@ -425,7 +425,7 @@ fn an_owner_of_a_deployment_with_no_project_makes_one_from_policy_1() {
             },
             jig_domain_contract::requests::ApplicationScope::Deployment,
             jig_domain_contract::ops::Op::MakeProject {
-                name: "First project".into(),
+                name: "First-project".into(),
                 policy: POLICY_NUMBER,
                 maker: None,
             },
@@ -797,7 +797,7 @@ fn settings_agent(allowed: bool) -> (Driver, engine::Assignment) {
                 key: [91; 16],
             },
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Settings project".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Settings-project".into(), policy: 1, maker: None },
         )),
         carrying: None,
         models: Box::new([]),

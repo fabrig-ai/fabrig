@@ -14,7 +14,7 @@ use jig_test_domain as root;
 use skein_lib::{ReplyTo, Token};
 
 pub const SEEDS: &[u64] = &[3101, 3102];
-pub const PROJECT_NAME: &str = "Visible project marker";
+pub const PROJECT_NAME: &str = "visible-project-marker";
 pub const GOAL_TITLE: &[u8] = b"Visible goal marker";
 pub const CHILD_TITLE: &[u8] = b"Visible delegate marker";
 pub const PRIVATE: &[&[u8]] = &[

@@ -72,7 +72,7 @@ pub(super) fn settings() -> ([engine::Config; 2], engine::Limits) {
         policy.roles[0].authority.delegation.tasks = 6;
         let second = jig_domain_core::SeedProject {
             number: 2,
-            name: "Project 2".into(),
+            name: "project-2".into(),
             policy: config.core.seed_projects[0].policy.clone(),
         };
         let first = std::mem::replace(&mut config.core.seed_projects, Box::new([])).into_vec().remove(0);

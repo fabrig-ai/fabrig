@@ -290,7 +290,7 @@ fn random_small_settings_changes_and_stale_requests_survive_restarts() {
                     jig_domain_people::PartyIntent::one(
                         jig_domain_contract::requests::ApplicationScope::Deployment,
                         jig_domain_contract::ops::Op::MakeProject {
-                            name: "Random project".into(),
+                            name: "Random-project".into(),
                             policy: 1,
                             maker: None
                         }

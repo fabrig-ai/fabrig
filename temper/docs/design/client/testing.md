@@ -318,7 +318,7 @@ own tests:
   `forges` watch's row, under way while the forge connects, then
   ticked with ORG/NAME once it is connected, its first repository made
   and unadopted; the welcome's Ready offering the first repository's
-  name in capital, or "My project" with none, and making its first
+  name as it is, or "my-project" with none, and making its first
   project once, as named, and nothing with no name, opening it on its
   Home, opening the person's project of that name when the name is
   taken, and offering its act again after any other refusal; a

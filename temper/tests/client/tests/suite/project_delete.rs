@@ -53,12 +53,12 @@ fn an_owner_ends_live_work_deletes_the_project_and_replays_the_answer() {
     assert!(world.front().engine.task(task).is_none(), "the closed chat ended");
     assert_eq!(
         text(&mut world, owner, &[b"project", b"delete", b"1", b"--key", b"drop-2"]),
-        "deleted: project 1, Project 1\n"
+        "deleted: project 1, Project-1\n"
     );
     // A fresh ctl has neither the old name nor a local answer for this key.
     let replay = fixtures::asking_agent(&mut world);
     let me = text(&mut world, replay, &[b"me"]);
-    assert!(!me.contains("1 · Project 1 ·"), "{me}");
+    assert!(!me.contains("1 · Project-1 ·"), "{me}");
     let shown = call(&mut world, replay, &[b"project", b"show", b"1"]);
     assert_eq!(shown.status, 2, "{shown:?}");
     assert!(shown.stdout.is_empty());

@@ -242,7 +242,7 @@ fn a_login_end_is_an_own_account_change_for_each_exit() {
 
 #[test]
 fn accounts_address_prints_the_canonical_accounts_page_path() {
-    assert_eq!(crate::address::print(&Address::Accounts).as_ref(), b"/accounts");
+    assert_eq!(crate::address::print(&Address::Accounts, None).expect("fixed page path").as_ref(), b"/accounts");
 }
 #[test]
 fn accounts_addresses_parse_the_supported_accounts_page_forms() {

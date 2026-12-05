@@ -103,7 +103,7 @@ fn the_context_names_the_deployment_owner_then_the_project_owner_then_the_person
         me.projects.get_mut(0).unwrap().role = role;
         if !named {
             me.projects.get_mut(0).unwrap().name = jig_client::contract::DocumentText::complete(
-                jig_client::contract::Text::new(b"Project 1".as_slice().into(), 64).expect("project name"),
+                c::Text::new(b"Project 1".as_slice().into(), 64).expect("project's label by number"),
             );
         }
         let root = f::playground_frame_root(Address::Chat { task: 1 }, f::PROJECT, true, None, Some(me));

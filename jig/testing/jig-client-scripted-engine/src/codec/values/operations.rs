@@ -48,6 +48,8 @@ pub(in crate::codec) fn wire_name_rule(value: &c::NameRule) -> w::NameRule {
         c::NameRule::Control => w::NameRule::Control,
         c::NameRule::Space => w::NameRule::Space,
         c::NameRule::Digits => w::NameRule::Digits,
+        c::NameRule::Character => w::NameRule::Character,
+        c::NameRule::Reserved => w::NameRule::Reserved,
     }
 }
 

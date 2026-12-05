@@ -85,13 +85,13 @@ fn a_public_rename_preserves_ended_history_and_updates_the_name() {
         role: Some(people::Role::Owner),
         intent: Box::new(jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Rename { name: Box::from("Public project name") },
+            jig_domain_contract::ops::Op::Rename { name: Box::from("public-project-name") },
         )),
         models: Box::new([]),
     });
     let mut work = Queue::uncapped();
     let _out = crate::routing::party::people::tag_people(&mut core, &environment(&limits), child, &mut work);
-    assert_eq!(ready(&core).name.as_ref(), "Public project name");
+    assert_eq!(ready(&core).name.as_ref(), "public-project-name");
     assert_eq!(snapshot(ready(&core)), before);
     assert_eq!(ready(&core).ended().len(), 1);
     visibility(&mut core, &limits, true);

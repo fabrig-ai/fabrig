@@ -50,10 +50,6 @@ pub fn main(
 ) {
     let me = root.pages().me(root.client());
     let name = crate::pages::project_name(me, project);
-    if me.is_some() && name.is_none() {
-        missing(b, root, w, bindings, project);
-        return;
-    }
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
     let mut facts = temper_client_domain::pages::home::facts(root, project, times.now);
@@ -903,42 +899,4 @@ fn add_alert(b: &mut Builder, w: &Words, refused: &AddRefused) {
         AddRefused::Unknown => b"no answer; try again",
     };
     text(b, Role::Alert, &w.say(Word::HomeAddRefused, &[Hole::Name(why.into())]), None);
-}
-
-fn missing(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32) {
-    b.open(Role::Main);
-    b.style(look::MAIN);
-    b.style(look::HOME);
-    let me = root.pages().me(root.client());
-    let name = crate::pages::project_name(me, project);
-    let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
-    let missing = me.is_some() && name.is_none();
-    let name = name.as_deref().unwrap_or(&fallback);
-    b.open(Role::Heading { level: 1 });
-    b.name(name);
-    b.text(Run::Plain, name);
-    b.close();
-    let word = if let Address::Home { .. } = root.pages().address() {
-        match temper_client_domain::pages::team::missing(root, project) {
-            temper_client_domain::pages::team::Missing::Reading => None,
-            temper_client_domain::pages::team::Missing::Deleted => Some(Word::ProjectDeleted),
-            temper_client_domain::pages::team::Missing::NotOurs => Some(Word::ProjectNotYours),
-        }
-    } else {
-        Some(Word::ProjectNotYours)
-    };
-    if missing && let Some(word) = word {
-        b.open(Role::Paragraph);
-        w.text(b, word, &[Hole::Number(u64::from(project))]);
-        b.close();
-        let chats = w.say(Word::Chats, &[]);
-        crate::bindings::link(
-            b,
-            &chats,
-            bindings.insert(Act::Go { address: Address::Chats { filter: ChatsFilter::All } }),
-        );
-        b.text(Run::Plain, &chats);
-        b.close();
-    }
-    b.close();
 }

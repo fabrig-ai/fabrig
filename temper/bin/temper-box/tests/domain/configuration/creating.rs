@@ -36,7 +36,7 @@ fn stock_frame(engine: &jig_protocol_config::Engine) -> Frame {
     let policy = engine.policies.iter().find(|policy| policy.number == 1).expect("stock policy");
     engine.projects = Box::new([jig_protocol_config::Project {
         number: 1,
-        name: "Project 1".into(),
+        name: "project-1".into(),
         roles: policy.roles.clone(),
         policy: policy.policy.clone(),
         templates: policy.templates.clone(),

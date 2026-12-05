@@ -12,7 +12,7 @@ use skein_lib::{List, Queue, Token};
 
 const MEMBER: u32 = 2;
 const MADE: u32 = 3;
-const NAME_BYTES: usize = 64;
+const NAME_BYTES: usize = 32;
 struct Fixture {
     root: crate::Domain,
     pages: Pages,
@@ -90,7 +90,7 @@ fn refused() -> c::Answer {
 }
 fn rename(f: &mut Fixture) -> Key {
     act(f, Act::Rename);
-    assert_eq!(f.pages.switcher().rename_words(), b"Project 1");
+    assert_eq!(f.pages.switcher().rename_words(), b"Project-1");
     act(f, Act::RenameWords { words: b"Renamed".as_slice().into() });
     act(f, Act::Save);
     let (key, ask) = sent(f);
@@ -121,7 +121,7 @@ fn rename_is_not_opened_on_a_project_the_person_does_not_own() {
 }
 #[test]
 fn an_empty_or_unchanged_name_closes_without_sending() {
-    for words in [b"".as_slice(), b"   ", b"Project 1", b"  Project 1  "] {
+    for words in [b"".as_slice(), b"   ", b"Project-1", b"  Project-1  "] {
         let mut f = fixture();
         act(&mut f, Act::Rename);
         act(&mut f, Act::RenameWords { words: words.into() });
@@ -135,9 +135,9 @@ fn an_empty_or_unchanged_name_closes_without_sending() {
 fn rename_sends_words_without_spaces_at_the_ends() {
     let mut f = fixture();
     act(&mut f, Act::Rename);
-    act(&mut f, Act::RenameWords { words: b"  New name  ".as_slice().into() });
+    act(&mut f, Act::RenameWords { words: b"  New-name  ".as_slice().into() });
     act(&mut f, Act::Save);
-    assert_eq!(sent(&mut f).1, c::Ask::Rename { project: fixtures::PROJECT, name: fixtures::acts::text(b"New name") });
+    assert_eq!(sent(&mut f).1, c::Ask::Rename { project: fixtures::PROJECT, name: fixtures::acts::text(b"New-name") });
 }
 #[test]
 fn cancel_closes_the_form_and_sends_nothing() {

@@ -1,10 +1,10 @@
 recipe 1
 after "b0-plan"
-web reload "/projects/2"
+web reload "/widget"
 web see "To begin"
 web press button "Skip"
 web see "WHERE THINGS STAND"
-web reload "/projects/2"
+web reload "/widget"
 web see "WHERE THINGS STAND"
 check
 web see "May I proceed?"

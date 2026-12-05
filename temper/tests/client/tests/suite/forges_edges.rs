@@ -318,7 +318,10 @@ fn forge_queries_canonicalize_good_bad_and_repeated_values() {
     ] {
         let path = format!("/forges/connect{query}");
         assert_eq!(address::parse(path.as_bytes()), Place::Address(flow(choice)), "{path}");
-        assert_eq!(address::print(&flow(choice)).as_ref(), format!("/forges/connect{canonical}").as_bytes());
+        assert_eq!(
+            address::print(&flow(choice), None).expect("fixed page path").as_ref(),
+            format!("/forges/connect{canonical}").as_bytes()
+        );
         let fields = query.trim_start_matches('?');
         let welcome = format!("/welcome?at=forge&{fields}");
         let step = Step::Forge { forge: choice };
@@ -833,7 +836,7 @@ fn navigation_dot_names_and_colours_follow_real_rows_only() {
             vec![PersonStep::See {
                 find: Find::exactly_named(Role::Text, label).within(Box::new([skein_fake_person::Target::ExactRole {
                     role: Role::Navigation,
-                    name: b"Project 1".as_slice().into(),
+                    name: b"project-1".as_slice().into(),
                 }])),
                 within: f::WITHIN,
             }],

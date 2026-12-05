@@ -2422,6 +2422,8 @@ pub fn name_rule_to_domain(record: jig_client_protocol_wire::v44::NameRule) -> j
         jig_client_protocol_wire::v44::NameRule::Control => jig_client_domain::contract::NameRule::Control,
         jig_client_protocol_wire::v44::NameRule::Space => jig_client_domain::contract::NameRule::Space,
         jig_client_protocol_wire::v44::NameRule::Digits => jig_client_domain::contract::NameRule::Digits,
+        jig_client_protocol_wire::v44::NameRule::Character => jig_client_domain::contract::NameRule::Character,
+        jig_client_protocol_wire::v44::NameRule::Reserved => jig_client_domain::contract::NameRule::Reserved,
     }
 }
 

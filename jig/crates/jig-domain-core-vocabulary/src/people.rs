@@ -11,11 +11,11 @@ pub use jig_domain_people::{
     Moved, NAME_BYTES, NAMED_TASKS, NUMBERS, NameRule, Needs, NoteChange, NoteScope, Outcome, Parameter, Party,
     PartyIntent, Pattern, PermissionRole, PersonAddress, PersonResult, PolicyChange, PolicyRole, PolicyValue,
     ProposalChoice, ProposalDecision, Proposer, QuestionAnswerer, Refusal, Refused, Reply, RequestKey, Requirement,
-    ResourceName, ResourceRole, ResourceScope, RestoreBound, ResultsWake, Retention, Role, Running, Seen, Setting,
-    SettingDetail, SettingFault, SettingMember, SettingRule, SignInRedirectWhy, Signer, Spec, Stored, Symbol,
-    TableFull, TaskExecutor, TemplateBudget, TemplateDeadline, TemplateExecutor, TemplateOverride, Tracking, USES, Use,
-    Verdict, WakePolicy, WakeRule, Whom, Why, amendment_bytes, authority_bytes, is_name, member_bytes, name_rule,
-    operations, policy_bytes, policy_change_bytes, remap_operation_models, requirements_bytes, same_name,
+    ResourceName, ResourceRole, ResourceScope, RestoreBound, ResultsWake, Retention, Role, Running, STORED_NAME_BYTES,
+    Seen, Setting, SettingDetail, SettingFault, SettingMember, SettingRule, SignInRedirectWhy, Signer, Spec, Stored,
+    Symbol, TableFull, TaskExecutor, TemplateBudget, TemplateDeadline, TemplateExecutor, TemplateOverride, Tracking,
+    USES, Use, Verdict, WakePolicy, WakeRule, Whom, Why, amendment_bytes, authority_bytes, is_name, member_bytes,
+    name_rule, operations, policy_bytes, policy_change_bytes, remap_operation_models, requirements_bytes, same_name,
     valid_model_names,
 };
 

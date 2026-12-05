@@ -1789,7 +1789,15 @@ fn project_asks_answers_and_name_refusals_round_trip() {
     for why in [Refusal::NameTaken, Refusal::Limit { which: LimitKind::Projects }] {
         people_round_trip(fixtures::people_outcomes::answered(Outcome::refused(why)));
     }
-    for rule in [NameRule::Empty, NameRule::Long, NameRule::Control, NameRule::Space, NameRule::Digits] {
+    for rule in [
+        NameRule::Empty,
+        NameRule::Long,
+        NameRule::Control,
+        NameRule::Space,
+        NameRule::Digits,
+        NameRule::Character,
+        NameRule::Reserved,
+    ] {
         let why = Refusal::NotWellFormed { at: 0, why: Malformed::Name(rule) };
         people_round_trip(fixtures::people_outcomes::answered(Outcome::refused(why)));
     }

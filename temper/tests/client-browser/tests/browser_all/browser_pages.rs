@@ -69,7 +69,7 @@ fn composer_steps() -> Vec<Step> {
     ]
 }
 
-const HOME: &[u8] = b"/projects/1";
+const HOME: &[u8] = b"/Demo";
 
 #[test]
 fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
@@ -162,7 +162,7 @@ fn phone_ask_steps() -> Vec<Step> {
         see(start.clone()),
         Step::Person(PersonStep::Press { find: start }),
         see(ask.clone()),
-        address(b"/projects/1/ask"),
+        address(b"/Demo/ask"),
         see(picker.clone()),
         see(tabs.clone()),
         keep_box(ask, "phone-ask/composer"),
@@ -305,16 +305,16 @@ fn rename_steps() -> Vec<Step> {
         Step::Focused(summary(b"Demo")),
         main_unfocused(),
         press(Role::Button, b"Rename Demo"),
-        Step::Person(PersonStep::Type { find: rename(), words: b"New name".as_slice().into() }),
+        Step::Person(PersonStep::Type { find: rename(), words: b"New-name".as_slice().into() }),
         Step::Key(Key::Enter),
-        see(summary(b"New name")),
-        Step::Focused(summary(b"New name")),
+        see(summary(b"New-name")),
+        Step::Focused(summary(b"New-name")),
         main_unfocused(),
-        press(Role::Button, b"Rename New name"),
-        Step::Person(PersonStep::Type { find: rename(), words: b"Saved name".as_slice().into() }),
+        press(Role::Button, b"Rename New-name"),
+        Step::Person(PersonStep::Type { find: rename(), words: b"Saved-name".as_slice().into() }),
         press(Role::Button, b"Save"),
-        see(summary(b"Saved name")),
-        Step::Focused(summary(b"Saved name")),
+        see(summary(b"Saved-name")),
+        Step::Focused(summary(b"Saved-name")),
         main_unfocused(),
     ]
 }

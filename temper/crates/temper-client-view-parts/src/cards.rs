@@ -60,7 +60,7 @@ pub fn refusal_words(words: &Words, value: &c::Refusal) -> Box<[u8]> {
         | c::Refusal::Concluded { .. }
         | c::Refusal::Provider => None,
     };
-    let name = words.say_word(jig_client::words::Word::refusal(value), hole.as_slice());
+    let name = words.say_refusal(value, hole.as_slice());
     crate::shared::live_tasks_words(name, value)
 }
 pub fn refusal(b: &mut Builder, words: &Words, value: &c::Refusal) {

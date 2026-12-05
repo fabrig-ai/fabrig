@@ -218,12 +218,16 @@ pub fn language() -> Language {
             JigPhrase::ActRename => Box::new([Segment::Text(copy_of(b"Rename"))]),
             JigPhrase::NameTaken => Box::new([Segment::Text(copy_of(b"Another project has that name"))]),
             JigPhrase::NameEmpty => Box::new([Segment::Text(copy_of(b"The project name is empty"))]),
-            JigPhrase::NameLong => Box::new([Segment::Text(copy_of(b"The project name is longer than 64 bytes"))]),
+            JigPhrase::NameLong => Box::new([Segment::Text(copy_of(b"The project name is longer than 32 bytes"))]),
             JigPhrase::NameControl => {
                 Box::new([Segment::Text(copy_of(b"The project name contains a control character"))])
             }
             JigPhrase::NameSpace => Box::new([Segment::Text(copy_of(b"The project name has white space at an end"))]),
             JigPhrase::NameDigits => Box::new([Segment::Text(copy_of(b"The project name is digits alone"))]),
+            JigPhrase::NameCharacter => Box::new([Segment::Text(copy_of(
+                b"Use letters, digits, '-', '_' or '.', beginning and ending with a letter or a digit",
+            ))]),
+            JigPhrase::NameReserved => Box::new([Segment::Text(copy_of(b"The application's addresses use that name"))]),
             JigPhrase::EngineLimitProjects => {
                 Box::new([Segment::Text(copy_of(b"The deployment has no room for another project"))])
             }

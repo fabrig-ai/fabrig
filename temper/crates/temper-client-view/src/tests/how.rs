@@ -407,7 +407,10 @@ fn settings_starts_with_the_catalogue_then_reaches_and_roles() {
             }
             if case.asking {
                 let id = named(view.tree().nodes(), Role::Link, b"Ask temper to change this").id;
-                assert_eq!(crate::href(&mut view, id).as_deref(), Some(b"/projects/1/ask".as_slice()));
+                assert_eq!(
+                    crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
+                    Some(b"/Shop/ask".as_slice())
+                );
                 assert_eq!(
                     crate::act(&mut view, id, Act::Press),
                     Some(d::Action::Pages(pages::Act::Go { address: Address::Ask { project: f::PROJECT } }))
@@ -571,7 +574,10 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 if let Some(add) = add {
                     let id = add.id;
                     assert!(add.styles.as_slice().contains(&look::HOW_ADD));
-                    assert_eq!(crate::href(&mut page, id).as_deref(), Some(b"/projects/1/ask".as_slice()));
+                    assert_eq!(
+                        crate::href(&mut page, id, root.pages().me(root.client())).as_deref(),
+                        Some(b"/Shop/ask".as_slice())
+                    );
                     assert_eq!(
                         crate::act(&mut page, id, Act::Press),
                         Some(d::Action::Pages(pages::Act::Go { address: Address::Ask { project: f::PROJECT } }))

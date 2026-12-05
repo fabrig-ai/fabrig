@@ -5,14 +5,14 @@ use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
 use skein_ui_web::history::History;
 use temper_client_view_kit::first_run as run;
 
-const LIST: &[u8] = b"/projects/7/tasks?kind=job&state=closing&order=kind";
-const DETAIL: &[u8] = b"/projects/7/tasks/19?kind=job&state=closing&order=kind";
-const RAW_DETAIL: &[u8] = b"/projects/7/tasks/19?kind=job&state=closing&order=kind&raw";
-const LEGACY_RAW_DETAIL: &[u8] = b"/projects/7/tasks?raw&task=19&order=kind&state=closing&kind=job";
-const NEXT_DETAIL: &[u8] = b"/projects/7/tasks/20?kind=job&state=closing&order=kind";
-const LEGACY_DETAIL: &[u8] = b"/projects/7/tasks?task=19&order=kind&state=closing&x=1&kind=job";
+const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=kind";
+const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind";
+const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind&raw";
+const LEGACY_RAW_DETAIL: &[u8] = b"/playground-widget/tasks?raw&task=19&order=kind&state=closing&kind=job";
+const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing&order=kind";
+const LEGACY_DETAIL: &[u8] = b"/playground-widget/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
-const OTHER_PROJECT: &[u8] = b"/projects/4/tasks";
+const OTHER_PROJECT: &[u8] = b"/other/tasks";
 const VISIBLE: (f64, f64) = (4.0, 320.0);
 const RECORDED: (f64, f64) = (10.0, 120.0);
 const TASK: u64 = 19;
@@ -27,6 +27,7 @@ struct World {
     page: Page<'static>,
     history: History,
     tasks: viewport::Tasks,
+    starting_watch: Option<Token>,
 }
 
 struct Draw {
@@ -41,9 +42,25 @@ struct Draw {
 impl World {
     fn at(path: &[u8]) -> Self {
         let mut host = tasks_host();
+        let mut me = host.root.pages().me(host.root.client()).unwrap().clone();
+        let mut other = me.projects.get(0).unwrap().clone();
+        other.project = 4;
+        other.name = temper_client_view_kit::goal::text(b"other");
+        me.projects = List::from_boxed(Box::new([me.projects.get(0).unwrap().clone(), other]));
+        host.client(jig_client::Event::Up {
+            up: Up::Watched { watch: Token::new(0), event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))) },
+        });
         host.went(path);
+        let starting_watch = if let Address::Tasks { task: Some(TASK), .. } = host.root.pages().address() {
+            Some(detail_watch(&host))
+        } else {
+            None
+        };
+        let initial = host.report(Report::Start);
+        assert_eq!(initial.show, None, "the opening path is already canonical");
         let page = page(&host.bounds.tree, Primary::Control);
-        let mut world = Self { host, page, history: History::default(), tasks: viewport::Tasks::default() };
+        let mut world =
+            Self { host, page, history: History::default(), tasks: viewport::Tasks::default(), starting_watch };
         world.patch();
         world
     }
@@ -54,7 +71,7 @@ impl World {
     }
 
     fn awaiting_activity(&mut self, tail: u64) -> (Token, Token) {
-        let watch = detail_watch(&self.host);
+        let watch = self.starting_watch.expect("selected document watch at startup");
         self.document(watch, agent_document(tail));
         (watch, self.reading(None))
     }
@@ -124,7 +141,20 @@ impl World {
     }
 
     fn go(&mut self, to: &[u8]) -> Draw {
-        let Place::Address(address) = parse(to) else { panic!("a page's address") };
+        let address = match parse(to) {
+            Place::Address(address) => address,
+            Place::Named { name, page } => {
+                let root = &self.host.root;
+                let me = root.pages().me(root.client()).expect("typed address fixture has me");
+                page.at(root::address::project_named(me, &name).expect("named address fixture lists the project"))
+            }
+            other @ (Place::Approve { .. }
+            | Place::Authorize { .. }
+            | Place::AuthorizeMalformed
+            | Place::Missing
+            | Place::Root
+            | Place::Public(_)) => panic!("a page's address: {other:?}"),
+        };
         self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Go { address }) });
         self.report(Report::Start)
     }
@@ -181,16 +211,16 @@ fn earlier_cursor() -> c::Cursor {
 
 #[test]
 fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
-    const PICKED: &[u8] = b"/projects/7/tasks?kind=job&state=closing&order=recent";
+    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=recent";
     let mut world = World::at(LIST);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.go(PICKED);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), PICKED);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), PICKED);
     assert_eq!(entry, Some(Entry::Show { path: PICKED.into(), replace: false, keep: true }));
     assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
     assert_eq!(effects, &[Effect::CancelHeading]);
 
     let Draw { entry, checkpoint, scroll, .. } = world.pop(LIST);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), LIST);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), LIST);
     assert_eq!(entry, None);
     assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
 }
@@ -201,7 +231,7 @@ fn tasks_detail_links_start_distinct_entries_at_the_top() {
     for (from, to) in [(LIST, DETAIL), (DETAIL, LIST), (DETAIL, NEXT_DETAIL)] {
         let mut world = World::at(from);
         let Draw { entry, checkpoint, scroll, effects, .. } = world.go(to);
-        assert_eq!(print(world.host.root.pages().address()).as_ref(), to);
+        assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), to);
         assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
         assert_eq!(checkpoint, None);
         assert_eq!(scroll, Some((0.0, 0.0)));
@@ -214,7 +244,7 @@ fn tasks_detail_history_waits_at_the_destination_not_the_list() {
     let mut world = World::at(DETAIL);
     assert_eq!(world.pop(LIST).scroll, Some(RECORDED));
     let draw = world.pop(DETAIL);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!((draw.entry, draw.checkpoint, draw.scroll), (None, None, None));
     assert!(draw.effects.contains(&Effect::Restore));
 }
@@ -252,7 +282,7 @@ fn replacing_tasks_mode_keeps_the_viewport_and_pending_restore() {
 
     world.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksRaw) });
     let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.report(Report::Start);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!(viewport, Some(Viewport::InPlace));
     assert_eq!((checkpoint, scroll, motion), (None, None, Motion::None));
@@ -271,7 +301,7 @@ fn traversal_to_raw_canonicalizes_and_restores_its_entry() {
     world.report(Report::Start);
 
     let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.pop(LEGACY_RAW_DETAIL);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), RAW_DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), RAW_DETAIL);
     assert_eq!((checkpoint, scroll, motion), (None, Some(RECORDED), Motion::None));
     assert_eq!(entry, Some(Entry::Show { path: RAW_DETAIL.into(), replace: true, keep: false }));
     assert_eq!(viewport, Some(Viewport::Restore));
@@ -282,7 +312,7 @@ fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.pop(LEGACY_DETAIL);
-    assert_eq!(print(world.host.root.pages().address()).as_ref(), DETAIL);
+    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));
     assert!(effects.contains(&Effect::Restore));
@@ -413,7 +443,7 @@ fn a_job_or_refused_document_is_ready_without_activity() {
     wrong_project.project = 4;
     for task in [job, wrong_project] {
         let mut world = World::at(DETAIL);
-        let watch = detail_watch(&world.host);
+        let watch = world.starting_watch.expect("selected document watch at startup");
         world.document(watch, task);
         let plan = world.patch();
         assert_eq!((plan.ready, plan.motion), (true, Motion::None));

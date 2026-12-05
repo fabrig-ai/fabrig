@@ -123,7 +123,7 @@ fn a_role_need_pushes_each_holder_after_commit_gone_commits_its_erase_and_restar
     for (push, device) in driver.pushes.iter().zip(&devices) {
         assert_eq!((push.party, push.device), (device.party, 1));
         assert_eq!(push.topic.as_ref(), b"p1");
-        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"1 thing needs you in Project 1","project":1}"#);
+        assert_eq!(push.payload.as_ref(), br#"{"title":"temper","body":"1 thing needs you in project-1","project":1}"#);
     }
     let gone = Key::Forge(forge::Key::Device { party: parties[0], number: 1 });
     assert!(!driver.store.rows.contains_key(&gone));

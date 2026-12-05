@@ -69,11 +69,16 @@ fn names_are_the_promised_ones() {
 fn sheet_entry_links_reach_the_adoption_address() {
     for (name, link) in [("home-add-repository", "Adopt another…"), ("chats-no-repository", "Adopt a repository")] {
         let sample = samples::samples().into_iter().find(|sample| sample.name == name).expect("sheet entry sample");
+        let root = samples::domain(&sample);
         let mut view = view(&sample);
         let node = find(view.tree(), Role::Link, link, name);
         assert_eq!(
-            temper_client_view::href(&mut view, node).as_deref(),
-            Some(temper_client_domain::address::print(&temper_client_domain::Address::Adopt { project: 1 }).as_ref()),
+            temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+            temper_client_domain::address::print(
+                &temper_client_domain::Address::Adopt { project: 1 },
+                root.pages().me(root.client())
+            )
+            .as_deref(),
             "{name}: sheet destination"
         );
     }

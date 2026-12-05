@@ -69,7 +69,7 @@ fn welcome_waits_above_its_foot_and_reopens_github_on_its_origin_without_sending
     assert!(f::text(tree).windows("Open it again ›".len()).any(|part| part == "Open it again ›".as_bytes()));
     assert!(f::find(tree, Role::Button, b"Connect GitHub").is_none());
     no_paste(tree);
-    assert_eq!(crate::href(&mut view, again).as_deref(), Some(PATH));
+    assert_eq!(crate::href(&mut view, again, root.pages().me(root.client())).as_deref(), Some(PATH));
     let mut out = kit::drive(&mut root, crate::event(&view, again, Act::Press).unwrap());
     assert_eq!(out.pop(), Some(d::Request::Tab { tab: d::Tab::Open { opening: d::Opening::GitHub } }));
     assert_eq!(out.pop(), Some(d::Request::Tab { tab: d::Tab::PointOnOrigin { to: LINK.into() } }));
@@ -112,7 +112,10 @@ fn settings_and_row_wait_in_connection_form_and_installations_use_their_own_word
         }
         assert!(f::find(tree, Role::Button, label).is_none());
         no_paste(tree);
-        assert_eq!(crate::href(&mut view, again).as_deref(), Some(if install { link } else { PATH }));
+        assert_eq!(
+            crate::href(&mut view, again, root.pages().me(root.client())).as_deref(),
+            Some(if install { link } else { PATH })
+        );
     }
 }
 #[test]
@@ -147,7 +150,10 @@ fn refused_tabs_terminal_and_bad_manifest_paths_show_the_own_link_form() {
         }
         no_paste(tree);
         let path = d::forge::github::origin_path(link);
-        assert_eq!(crate::href(&mut view, open).as_deref(), Some(if terminal { link } else { path.unwrap_or(link) }));
+        assert_eq!(
+            crate::href(&mut view, open, root.pages().me(root.client())).as_deref(),
+            Some(if terminal { link } else { path.unwrap_or(link) })
+        );
     }
 }
 fn app_rows(app: Option<w::AppWay>) -> List<w::ForgeRow> {
@@ -187,7 +193,10 @@ fn the_made_apps_reopen_is_an_install_in_both_forms_and_shells() {
             let name = if own { text } else { b"Open it again" };
             let title = if own { b"Waiting for GitHub".as_slice() } else { b"Waiting for GitHub, in the new tab" };
             let link = control(&view, Role::Link, text);
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(if terminal { LINK } else { PATH }));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(if terminal { LINK } else { PATH })
+            );
             strong_status(view.tree(), title);
             kit::words_in_order(view.tree(), &[CONNECT_BODY]);
 
@@ -213,7 +222,7 @@ fn the_made_apps_reopen_is_an_install_in_both_forms_and_shells() {
                 assert!(view.tree().find(again).unwrap().styles.as_slice().contains(&style));
             }
             assert!(f::find(view.tree(), Role::Link, name).is_none());
-            assert_eq!(crate::href(&mut view, again), None);
+            assert_eq!(crate::href(&mut view, again, root.pages().me(root.client())), None);
             assert_eq!(
                 crate::act(&mut view, again, Act::Press),
                 Some(d::Action::Forge(d::forge::Act::Install { forge: kit::GITHUB }))
@@ -230,7 +239,10 @@ fn the_made_apps_reopen_is_an_install_in_both_forms_and_shells() {
             kit::words_in_order(view.tree(), &[INSTALL_BODY]);
             let text = if terminal { "Open GitHub ›" } else { "Open it again ›" }.as_bytes();
             let link = control(&view, Role::Link, text);
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"https://github.example/install".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"https://github.example/install".as_slice())
+            );
         }
     }
 }

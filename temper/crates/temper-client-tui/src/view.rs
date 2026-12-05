@@ -725,7 +725,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     start_ended
 }
 #[expect(clippy::manual_map, reason = "the step records the drawn tab without a closure")]
-fn launchpad_keys(view: &mut View, signed: &Signed, project: Option<u32>) -> Option<Word> {
+fn launchpad_keys(view: &mut View, signed: &Signed, root: &Domain) -> Option<Word> {
     let Body::Launchpad(part) = &signed.body else {
         view.chat_return_seen = true;
         view.rows.clear();
@@ -750,7 +750,7 @@ fn launchpad_keys(view: &mut View, signed: &Signed, project: Option<u32>) -> Opt
             continue;
         }
         view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close || part.renaming())));
-        let address = page_address(&part.address, &row_page(row, project));
+        let address = page_address(root, &part.address, &row_page(row, root.pages().project()));
         view.row_event = Some(row_event(row, &address));
         view.focus = Some(address);
         return if part.renaming() {
@@ -788,7 +788,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.row_event = None;
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
-    let row_keys = launchpad_keys(view, signed, root.pages().project());
+    let row_keys = launchpad_keys(view, signed, root);
     view.reply.clone_from(&signed.foot.reply);
     view.box_words = match &signed.foot.composer {
         Some(composer) if composer.value.is_empty() => BoxWords::Empty,
@@ -1112,10 +1112,13 @@ fn page_focus(root: &Domain, origin: &crate::Origin) -> Option<Box<[u8]>> {
     } else {
         Address::Home { project: root.pages().project()? }
     };
-    Some(page_address(origin, &page))
+    Some(page_address(root, origin, &page))
 }
-fn page_address(origin: &crate::Origin, page: &Address) -> Box<[u8]> {
-    crate::origin::page(origin, &temper_client_domain::address::print(page))
+fn page_address(root: &Domain, origin: &crate::Origin, page: &Address) -> Box<[u8]> {
+    match temper_client_domain::address::print(page, root.pages().me(root.client())) {
+        Some(path) => crate::origin::page(origin, &path),
+        None => crate::origin::page(origin, b"/"),
+    }
 }
 fn has_needs(root: &Domain) -> bool {
     let Address::Home { project } = *root.pages().address() else { return false };

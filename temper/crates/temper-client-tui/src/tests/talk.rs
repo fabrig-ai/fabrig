@@ -106,7 +106,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
             ]
         );
         assert_eq!(crate::offered_own(&root, &tui).as_ref(), &[Own::Open, Own::Tell, Own::Theme]);
-        assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/projects/1/team?role=2".as_slice()));
+        assert_eq!(crate::focus(&view), Some(b"http://127.0.0.1:8367/Hello/team?role=2".as_slice()));
     }
     let (mut root, _) = f::live(Some(f::me(&[b"Hello"])));
     f::event(&mut root, d::Event::Went { place: d::Place::Address(Address::Talk { project: 1, task: 7 }) });
@@ -304,5 +304,5 @@ fn a_named_talk_head_and_its_page_use_the_origin() {
     let tui = Tui::new(&super::origin::named(443));
     let view = build(&root, &tui);
     assert_eq!(f::find(view.tree(), Role::Text, b"dev.fabrig.ai").styles.as_slice(), &[crate::look::ADDRESS]);
-    assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/projects/1/team?role=2".as_slice()));
+    assert_eq!(crate::focus(&view), Some(b"https://dev.fabrig.ai/Hello/team?role=2".as_slice()));
 }

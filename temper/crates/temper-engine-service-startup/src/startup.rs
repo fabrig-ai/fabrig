@@ -317,6 +317,7 @@ pub fn fixed(directories: &config::Directories) -> Result<config::Fixed, config:
             ]),
         }])),
         projects: Some(Box::new([])),
+        reserved: temper_client_protocol_wire::RESERVED_NAMES,
         clients: Some(config::FixedClients {
             heartbeat: skein_lib::Duration::from_millis(10_000),
             link: true,

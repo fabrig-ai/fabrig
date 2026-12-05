@@ -795,7 +795,7 @@ fn approval_opened_reports_reach_the_tui() {
             Some(if opened { temper_client_tui::Browser::Opened } else { temper_client_tui::Browser::None })
         );
     }
-    let page = b"http://127.0.0.1:8367/projects/3".as_slice();
+    let page = b"http://127.0.0.1:8367/Project".as_slice();
     let other = b"http://127.0.0.1:8367/chats/9".as_slice();
     for (approval, pages, results) in [
         (false, vec![page], vec![(false, Some(page))]),
@@ -829,7 +829,7 @@ fn the_opener_gets_one_argument_and_no_terminal_descriptors() {
     for (program, address, env) in [
         ("/usr/bin/xdg-open", "http://127.0.0.1:8367/terminal?code=WDJB-MJHT", vec!["DISPLAY=:1", "PATH=/usr/bin"]),
         ("/usr/bin/open", "http://127.0.0.1:9000/terminal?code=BCDF-GHJK", vec!["HOME=/person"]),
-        ("/usr/bin/xdg-open", "http://127.0.0.1:8367/projects/3", vec!["DISPLAY=:1"]),
+        ("/usr/bin/xdg-open", "http://127.0.0.1:8367/Project", vec!["DISPLAY=:1"]),
     ] {
         let opener = Opener {
             program: program.as_bytes().into(),
@@ -1790,7 +1790,7 @@ fn typing_open_opens_the_selected_launchpad_chat() {
             let address = if selected {
                 b"http://127.0.0.1:8367/chats/9".as_slice()
             } else {
-                b"http://127.0.0.1:8367/projects/3".as_slice()
+                b"http://127.0.0.1:8367/Project".as_slice()
             };
             check_typed_open(&mut host, size, address);
         }
@@ -3228,7 +3228,7 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!((host.words()).len(), 0);
             }
             LaunchWant::Opened => {
-                assert_eq!(duties.open.as_deref(), Some(b"http://127.0.0.1:8367/projects/3".as_slice()));
+                assert_eq!(duties.open.as_deref(), Some(b"http://127.0.0.1:8367/Project".as_slice()));
                 assert_eq!((host.words()).len(), 0);
             }
             LaunchWant::New => {

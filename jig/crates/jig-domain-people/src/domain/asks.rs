@@ -43,6 +43,11 @@ pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
 // A receipt keeps the original request, so no oversized name enters a keyed flight.
 // The core checks the requester's standing and the shape of names that fit.
 fn oversized_name(op: &Op) -> Option<Refusal> {
+    if let Op::Rename { name, .. } | Op::MakeProject { name, .. } = op
+        && name.len() > crate::NAME_BYTES
+    {
+        return Some(Refusal::NotWellFormed { at: 0, why: Malformed::Name(NameRule::Long) });
+    }
     if let Op::Amend { change: Amending::People { amendment, .. }, .. } = op
         && let Some(name) = &amendment.name
         && name.len() > TASK_NAME_BYTES

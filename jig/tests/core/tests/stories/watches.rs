@@ -198,7 +198,7 @@ fn inbox_across_projects_stories() {
         .into_iter()
         .map(|number| core::SeedProject {
             number,
-            name: format!("Project {number}").into_boxed_str(),
+            name: format!("project-{number}").into_boxed_str(),
             policy: core::ConfiguredPolicy {
                 name: None,
                 policy: policy.clone(),

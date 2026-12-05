@@ -23,7 +23,8 @@ fn project_names_check_each_rule_before_changing_truth() {
     let mut engine = Engine::new(owned(), 1).expect("valid script");
     for (name, rule) in [
         (String::new(), NameRule::Empty),
-        (format!("{}é", "a".repeat(63)), NameRule::Long),
+        ("a".repeat(33), NameRule::Long),
+        ("a/b".to_owned(), NameRule::Character),
         ("Ta\u{7}lly".to_owned(), NameRule::Control),
         (" Tally".to_owned(), NameRule::Space),
         ("Tally\u{a0}".to_owned(), NameRule::Space),
@@ -37,9 +38,9 @@ fn project_names_check_each_rule_before_changing_truth() {
 }
 
 #[test]
-fn project_names_at_the_byte_bound_and_with_internal_spaces_are_accepted() {
+fn project_names_at_the_byte_bound_and_with_internal_punctuation_are_accepted() {
     let mut engine = Engine::new(owned(), 1).expect("valid script");
-    for name in [format!("{}é", "a".repeat(62)), "Ta lly".to_owned(), "١٢".to_owned()] {
+    for name in ["a".repeat(32), "Ta-lly".to_owned(), "12x".to_owned()] {
         let (answer, _) =
             engine.decide(REQUESTER, &make(name.as_bytes(), 1), Wall::EPOCH).expect("typed decision fits");
         assert!(matches!(answer, Answer::Done(Outcome::Document(DocumentOutcome::ProjectMade { .. }))));

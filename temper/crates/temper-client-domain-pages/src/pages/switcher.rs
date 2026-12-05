@@ -1,12 +1,9 @@
 //! The banner's project forms and keyed acts (temper/docs/design/client/view-navigation.md, 1).
-use super::Request;
+use super::{Request, project_name_bytes};
 use crate::{Address, owner::Owner};
 use alloc::boxed::Box;
 use jig_client::{Key, Outcome, Told, contract as c};
 use skein_lib::Queue;
-
-/// jig's project name bound (jig-domain-people's `NAME_BYTES`).
-const NAME_BYTES: u32 = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -143,19 +140,19 @@ impl Switcher {
         match act {
             Act::Rename if self.pending.is_none() => {
                 let Some(row) = owned(me, project) else { return };
-                let Ok(words) = c::Text::new(row.name.bytes().into(), NAME_BYTES) else { return };
+                let Ok(words) = c::Text::new(row.name.bytes().into(), project_name_bytes()) else { return };
                 self.renaming = Some(row.project);
                 self.rename_words = words.into_bytes();
                 self.clear_refusal(Form::Rename);
             }
             Act::RenameWords { words } if self.renaming.is_some() && self.pending() != Some(Form::Rename) => {
-                if let Ok(words) = c::Text::new(words, NAME_BYTES) {
+                if let Ok(words) = c::Text::new(words, project_name_bytes()) {
                     self.rename_words = words.into_bytes();
                     self.clear_refusal(Form::Rename);
                 }
             }
             Act::NewWords { words } if self.pending() != Some(Form::New) => {
-                if let Ok(words) = c::Text::new(words, NAME_BYTES) {
+                if let Ok(words) = c::Text::new(words, project_name_bytes()) {
                     self.new_words = words.into_bytes();
                     self.clear_refusal(Form::New);
                 }
@@ -168,11 +165,12 @@ impl Switcher {
                     self.close();
                     return;
                 }
-                let name = c::Text::new(words.into(), NAME_BYTES).expect("bounded rename words");
+                let name = c::Text::new(words.into(), project_name_bytes()).expect("bounded rename words");
                 self.send(c::Ask::Rename { project: row.project, name }, Form::Rename, serial, out);
             }
             Act::Create if self.pending.is_none() && me.is_some() && !self.new_words.is_empty() => {
-                let name = c::Text::new(self.new_words.clone(), NAME_BYTES).expect("bounded new project words");
+                let name =
+                    c::Text::new(self.new_words.clone(), project_name_bytes()).expect("bounded new project words");
                 self.send(c::Ask::MakeProject { name, policy: 1 }, Form::New, serial, out);
             }
             Act::Rename | Act::RenameWords { .. } | Act::Save | Act::Cancel | Act::NewWords { .. } | Act::Create => {}

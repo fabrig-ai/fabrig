@@ -426,7 +426,7 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         world,
         person,
         vec![
-            see(Find::text("Project 1 · Work".as_bytes())),
+            see(Find::text("project-1 · Work".as_bytes())),
             see(Find::exactly_named(Role::Heading { level: 1 }, b"Two in flight.")),
             gone(filter(b"All")),
             gone(filter(b"Drafts")),
@@ -476,7 +476,7 @@ fn work_releases_its_roots_on_other_filters_and_switches_projects() {
     run(
         &mut world,
         person,
-        vec![see(Find::text("Project 1 · chats".as_bytes())), see(Find::named(Role::Link, b"+ New chat"))],
+        vec![see(Find::text("project-1 · chats".as_bytes())), see(Find::named(Role::Link, b"+ New chat"))],
     );
     assert_eq!(world.root(person).person().pages().address(), &Address::Chats { filter: ChatsFilter::All });
     world.go(person, all);

@@ -30,11 +30,11 @@ pub fn moving_between_named_projects<F: Front<Test>>(world: &mut World<Test, F>)
             Step::See { find: Find::named(Role::Button, b"Sign in with Test"), within: WITHIN },
             Step::Press { find: Find::named(Role::Button, b"Sign in with Test") },
             Step::See { find: Find::exactly_named(Role::Button, b"Project: Tally"), within: WITHIN },
-            Step::See { find: Find::exactly_named(Role::Button, b"Project: Project 2"), within: WITHIN },
+            Step::See { find: Find::exactly_named(Role::Button, b"Project: project-2"), within: WITHIN },
             Step::Press { find: Find::exactly_named(Role::Button, b"Project: Tally") },
             Step::See { find: Find::exactly_named(Role::Tabs, b"Tally"), within: WITHIN },
-            Step::Press { find: Find::exactly_named(Role::Button, b"Project: Project 2") },
-            Step::See { find: Find::exactly_named(Role::Tabs, b"Project 2"), within: WITHIN },
+            Step::Press { find: Find::exactly_named(Role::Button, b"Project: project-2") },
+            Step::See { find: Find::exactly_named(Role::Tabs, b"project-2"), within: WITHIN },
         ],
     );
     super::a_person::finish(world);

@@ -110,7 +110,8 @@ Every request has one answer, of one of these kinds:
     an agent's; a `Conclude` of a task that is not a gathering, and a
     gathering made out of its shape, `EndedBy`
     (`../../../domain/tasks/gatherings.md`, section 2); a proposed batch giving `AsAllowed`; a project's name out
-    of shape, saying which rule; a change of settings whose settings
+    of shape or reserved by the application, saying which rule
+    (`../../../domain/model.md`, 6.1); a change of settings whose settings
     would fail their check, naming the setting and its fault, one of
     the check's closed list (`../../../domain/engine/settings.md`, 1), or that
     changes nothing). A client words each refusal of a change from

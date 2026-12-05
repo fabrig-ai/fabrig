@@ -63,7 +63,10 @@ fn answer(root: &mut crate::Domain, outcome: Outcome) {
     );
 }
 fn reading_fixture() -> (crate::Domain, skein_lib::Token) {
-    let (mut root, _, watch) = super::accounts::opened(c::HeldRole::Policy { role: 1 });
+    let (mut root, me_watch, watch) = super::accounts::opened(c::HeldRole::Policy { role: 1 });
+    let mut me = pages::accounts::current_me(root.client()).unwrap().clone();
+    me.projects = List::from_boxed(Box::new([fixtures::project(fixtures::PROJECT, b"Project-1")]));
+    deliver(&mut root, me_watch, c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))));
     let c::WatchEvent::Delivered(c::Delivery::Accounts(mut doc)) = super::accounts::document(false) else {
         unreachable!()
     };

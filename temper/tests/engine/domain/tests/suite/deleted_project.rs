@@ -25,7 +25,7 @@ type Rows = BTreeMap<Key, Record>;
 fn config() -> engine::Config {
     let mut config = walking::config(SEED);
     let first = &config.core.seed_projects[0];
-    let second = core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    let second = core::SeedProject { number: 2, name: "project-2".into(), policy: first.policy.clone() };
     let mut projects = config.core.seed_projects.into_vec();
     projects.push(second);
     config.core.seed_projects = projects.into_boxed_slice();

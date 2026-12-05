@@ -205,7 +205,7 @@ fn ask_and_how_work_runs_draw_their_own_starts_with_or_without_checks() {
         assert_eq!(panel(&world, person).own.repository.as_deref(), Some(b"acme/shop".as_slice()));
         let nodes = world.tree(person).nodes();
         assert_eq!(drawn_path(under(nodes, Role::Group, b"How work runs")), expected);
-        assert_eq!(words(styled(nodes, look::WAY_LINE)), "Project 1 runs settings of its own.");
+        assert_eq!(words(styled(nodes, look::WAY_LINE)), "project-1 runs settings of its own.");
         assert!(!named(nodes, Role::Heading { level: 1 }, b"A way of its own"));
         no_acts(nodes);
 

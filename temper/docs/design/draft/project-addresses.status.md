@@ -2,7 +2,6 @@
 
 2026-12-05. Where the design lags or departs from [project-addresses.md](project-addresses.md).
 
-- **Design lags:**
-  - 2, 3: jig's shape of a project's name allows any UTF-8 of 1 to 64 bytes but control characters, white space at an end and digits alone, and no application reserves a name (jig's `domain/model.md`, 6.1); a seed's given name is "Project N" (jig's `protocol/configuration-engine.md`, 1).
-  - 4: the welcome offers "My project" and a repository's name as it is (`../client/pages/welcome.md`, 1).
-  - 5: a project's pages are at `/projects/<n>/…`, and the codec reads numbers, not the person's projects (`../client/web/addresses.md`, 1).
+- **Design departs:**
+  - 2: "the bounds derived from it follow": restoring a stored ask or act keeps the store layout's 64 bytes for a project's name, not `NAME_BYTES` (jig's `domain/model.md`, 6.1, *Judged, in order*), since the store may hold asks and acts made under the earlier shape and 6 asks for no check of stored names; the goal's designer, 2026-12-05.
+  - 4: "Hello" for `work/hello`: `../client/pages/welcome.md`, 1: Ready offers a repository's name as it is, "hello", as the section's own `.github` offers "github" and a name is now an address; the goal's designer, 2026-12-05.

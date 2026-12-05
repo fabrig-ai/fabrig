@@ -320,7 +320,10 @@ fn the_line_stands_by_its_time() {
             let end = index + usize::try_from(tree.nodes()[index].size).unwrap();
             assert!(tree.nodes()[index..end].iter().any(|node| node.styles.as_slice().contains(&look::TOOL_FILE)));
             let link = find(tree, Role::Link, b"Open").unwrap();
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/tasks/42".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/tasks/42".as_slice())
+            );
         }
     }
 }
@@ -344,7 +347,10 @@ fn an_ended_goal_stays_in_the_thread() {
         assert!(skein_lib::bytes::find(&text, b"Same time").unwrap() < pos);
         assert!(pos < skein_lib::bytes::find(&text, b"After").unwrap());
         let open = find(tree, Role::Link, b"Open").unwrap();
-        assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/42".as_slice()));
+        assert_eq!(
+            crate::href(&mut view, open, root.pages().me(root.client())).as_deref(),
+            Some(b"/tasks/42".as_slice())
+        );
     }
 }
 

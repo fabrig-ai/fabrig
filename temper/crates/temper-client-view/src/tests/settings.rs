@@ -247,7 +247,9 @@ fn every_tab_draws_its_head_and_tabs_in_order() {
                 ]
             };
             for (id, address) in ids.into_iter().zip(addresses) {
-                assert_eq!(crate::href(&mut view, id), Some(d::address::print(&address)));
+                let me = root.pages().me(root.client());
+                let path = d::address::print(&address, me).expect("tab has an address");
+                assert_eq!(crate::href(&mut view, id, me), Some(path));
                 assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Pages(pages::Act::Go { address })));
             }
         }
@@ -280,7 +282,10 @@ fn start_goes_to_ask_and_go_on_to_the_open_chat() {
             .collect();
         assert_ne!(links.len(), 0);
         for start in links {
-            assert_eq!(crate::href(&mut view, start).as_deref(), Some(b"/projects/1/ask".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, start, root.pages().me(root.client())).as_deref(),
+                Some(b"/Shop/ask".as_slice())
+            );
             assert_eq!(
                 crate::act(&mut view, start, Act::Press),
                 Some(d::Action::Pages(pages::Act::Go { address: Address::Ask { project: f::PROJECT } }))
@@ -337,7 +342,10 @@ fn start_goes_to_ask_and_go_on_to_the_open_chat() {
             .collect();
         assert_ne!(links.len(), 0);
         for go in links {
-            assert_eq!(crate::href(&mut view, go), Some(d::address::print(&Address::Chat { task })));
+            assert_eq!(
+                crate::href(&mut view, go, root.pages().me(root.client())),
+                Some(d::address::print(&Address::Chat { task }, None).expect("fixed page path"))
+            );
             assert_eq!(
                 crate::act(&mut view, go, Act::Press),
                 Some(d::Action::Pages(pages::Act::Go { address: Address::Chat { task } }))
@@ -406,7 +414,10 @@ fn repositories_says_none_with_a_quiet_band() {
             .collect();
         assert_eq!(links.len(), 2);
         for link in links {
-            assert_eq!(crate::href(&mut view, link).as_deref(), Some(b"/projects/1/adopt".as_slice()));
+            assert_eq!(
+                crate::href(&mut view, link, root.pages().me(root.client())).as_deref(),
+                Some(b"/Shop/adopt".as_slice())
+            );
         }
     }
 }
@@ -751,7 +762,7 @@ fn each_flow_draws_its_path_in_the_browser_and_none_in_the_terminal() {
         assert_eq!(path.iter().find(|n| n.styles.as_slice().contains(&look::BACK)).unwrap().role, Role::Link);
         for ((id, name), (label, to)) in links.into_iter().zip(expected) {
             assert_eq!(name.as_deref(), Some(label));
-            assert_eq!(crate::href(&mut browser, id).as_deref(), Some(to));
+            assert_eq!(crate::href(&mut browser, id, root.pages().me(root.client())).as_deref(), Some(to));
         }
         assert!(
             styled(browser.tree(), look::RAIL)
@@ -1517,7 +1528,10 @@ fn assert_role_page(root: &d::Domain, address: &Address, value: Option<&w::View>
         if let Some(back) = back {
             assert_eq!(back.name.as_deref(), Some(b"How work runs".as_slice()));
             let id = back.id;
-            assert_eq!(crate::href(&mut view, id), Some(d::address::print(&settings())));
+            assert_eq!(
+                crate::href(&mut view, id, root.pages().me(root.client())),
+                Some(d::address::print(&settings(), root.pages().me(root.client())).expect("listed page path"))
+            );
         }
     }
 }

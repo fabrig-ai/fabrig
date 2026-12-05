@@ -128,7 +128,7 @@ fn make_project_copies_policy_one_and_the_root_hears_it_only_after_commit() {
 #[test]
 fn a_taken_project_name_is_refused_without_making_a_project() {
     let (mut domain, env) = runtime_project_root();
-    crate::try_step(&mut domain, &env, make_project("project 1")).unwrap();
+    crate::try_step(&mut domain, &env, make_project("Project-1")).unwrap();
     let requests = settle(&mut domain, &env);
     assert_eq!(
         requests.as_ref(),

@@ -1,38 +1,10 @@
-//! Project names' shape and Unicode simple case folding (domain/model.md, 6.1).
-pub use jig_domain_contract::ops::party::NameRule;
+//! Project names and Unicode simple case folding (domain/model.md, 6.1).
+pub use jig_domain_contract::ops::party::{NAME_BYTES, NameRule, name_rule};
 
 mod fold;
 
-/// The most bytes a project's name has.
-pub const NAME_BYTES: usize = 64;
-
-/// The rule `name` breaks, or None when it is in shape.
-#[must_use]
-pub fn name_rule(name: &str) -> Option<NameRule> {
-    if name.is_empty() {
-        return Some(NameRule::Empty);
-    }
-    if name.len() > NAME_BYTES {
-        return Some(NameRule::Long);
-    }
-    for char in name.chars() {
-        if char.is_control() {
-            return Some(NameRule::Control);
-        }
-    }
-    for edge in [name.chars().next(), name.chars().next_back()] {
-        if let Some(char) = edge
-            && char.is_whitespace()
-        {
-            return Some(NameRule::Space);
-        }
-    }
-    let mut digits = true;
-    for char in name.chars() {
-        digits &= char.is_ascii_digit();
-    }
-    if digits { Some(NameRule::Digits) } else { None }
-}
+/// The project name bound of the people store layout (protocol/store/keys.md, 1.4).
+pub const STORED_NAME_BYTES: u32 = 64;
 
 /// Whether two names are the same under Unicode simple case folding.
 #[must_use]

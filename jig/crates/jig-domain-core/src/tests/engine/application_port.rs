@@ -49,7 +49,7 @@ fn project_creation_and_period_keep_distinct_decisions() {
     let act = Act::one(
         Actor::Deployment { connector: SOURCE, key: [17; 16], reply: Some(ReplyTo::new(REPLY)) },
         ApplicationScope::Deployment,
-        Op::MakeProject { maker: Some(OWNER), name: "Another project".into(), policy: POLICY },
+        Op::MakeProject { maker: Some(OWNER), name: "another-project".into(), policy: POLICY },
     );
     let made =
         enter(&mut engine, &env, application::In::Act { act: Box::new(act), carrying: None, models: Box::new([]) });

@@ -536,7 +536,7 @@ pub fn opening_tab(view: &View, root: &Domain, opening: temper_client_domain::Op
 /// The address a link node opens, which the browser shell gives as its href
 /// (client/web/addresses.md, 1, and client/web/gallery.md, 1): its external address, or the page its press goes to.
 #[must_use]
-pub fn href(view: &mut View, node: NodeId) -> Option<Box<[u8]>> {
+pub fn href(view: &mut View, node: NodeId, me: Option<&jig_client::contract::Me>) -> Option<Box<[u8]>> {
     for shown in view.tree().nodes() {
         if shown.id == node
             && let Some(address) = &shown.external
@@ -545,17 +545,16 @@ pub fn href(view: &mut View, node: NodeId) -> Option<Box<[u8]>> {
         }
     }
     match act(view, node, Act::Press)? {
-        Action::Pages(temper_client_domain::pages::Act::OpenProject { .. }) => {
-            Some(temper_client_domain::address::print(&temper_client_domain::Address::Chats {
-                filter: temper_client_domain::ChatsFilter::All,
-            }))
-        }
+        Action::Pages(temper_client_domain::pages::Act::OpenProject { .. }) => temper_client_domain::address::print(
+            &temper_client_domain::Address::Chats { filter: temper_client_domain::ChatsFilter::All },
+            me,
+        ),
         Action::Pages(temper_client_domain::pages::Act::Go { address }) => {
-            Some(temper_client_domain::address::print(&address))
+            temper_client_domain::address::print(&address, me)
         }
         Action::Forge(temper_client_domain::forge::Act::Go {
             address: temper_client_domain::forge::Address::Adopt { project },
-        }) => Some(temper_client_domain::address::print(&temper_client_domain::Address::Adopt { project })),
+        }) => temper_client_domain::address::print(&temper_client_domain::Address::Adopt { project }, me),
         Action::Forge(temper_client_domain::forge::Act::OpenGitHub { to }) => {
             Some(skein_lib::bytes::copy_of(temper_client_domain::forge::github::origin_path(&to)?))
         }

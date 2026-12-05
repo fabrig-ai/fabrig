@@ -51,7 +51,7 @@ fn assert_arrival(out: &[Output], expected: u32) {
         panic!("arrival: {held:?}")
     };
     assert_eq!((*party, *project, *task, *needs), (1, 1, 7, expected));
-    assert_eq!(project_name.as_deref(), Some("Project 1"));
+    assert_eq!(project_name.as_deref(), Some("project-1"));
 }
 
 #[test]

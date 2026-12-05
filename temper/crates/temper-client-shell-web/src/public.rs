@@ -81,6 +81,7 @@ impl PublicHost {
             Place::Public(page) => page,
             Place::Approve { .. }
             | Place::Address(_)
+            | Place::Named { .. }
             | Place::Authorize { .. }
             | Place::AuthorizeMalformed
             | Place::Root

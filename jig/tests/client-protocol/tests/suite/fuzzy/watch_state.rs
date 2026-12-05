@@ -362,7 +362,7 @@ impl World {
         let previous = self.judge.wholes(TASK);
         let slow = Duration::from_millis(self.rng.between(15, 35));
         self.story.slow_watches(slow);
-        let name = text(format!("Work {}", self.rng.between(10, 99)).as_bytes());
+        let name = text(format!("Work-{}", self.rng.between(10, 99)).as_bytes());
         if self.rng.chance(500) {
             self.rename(name.clone());
             self.change_task(30, true);

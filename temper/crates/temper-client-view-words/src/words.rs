@@ -1422,13 +1422,18 @@ pub enum Word {
     SwitcherMore,
     SwitcherNone,
     SwitcherRow,
+    ProjectNameEmpty,
+    ProjectNameLong,
+    ProjectNameControl,
+    ProjectNameSpace,
+    ProjectNameDigits,
+    ProjectNameCharacter,
+    ProjectNameReserved,
     Save,
     NewProject,
     NewProjectPlaceholder,
     CreateProject,
     NoProjectYet,
-    ProjectNotYours,
-    ProjectDeleted,
     NoProjectLine,
     ProjectName,
     NoProjectSetUp,
@@ -2693,7 +2698,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
-const PHRASES: u32 = 3267;
+// Project name refusals add seven literal phrases (client/view-navigation.md, 1).
+const PHRASES: u32 = 3272;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2732,10 +2738,11 @@ const PHRASES: u32 = 3267;
 // A question path adds its node words, join and judgement segments.
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
-const SEGMENTS: u32 = 6092;
+// Project name refusals add seven literal segments.
+const SEGMENTS: u32 = 6093;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75413;
-const ALL: [Word; 2503] = [
+const ENGLISH_BYTES: u32 = 75662;
+const ALL: [Word; 2508] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4089,13 +4096,18 @@ const ALL: [Word; 2503] = [
     Word::SwitcherMore,
     Word::SwitcherNone,
     Word::SwitcherRow,
+    Word::ProjectNameEmpty,
+    Word::ProjectNameLong,
+    Word::ProjectNameControl,
+    Word::ProjectNameSpace,
+    Word::ProjectNameDigits,
+    Word::ProjectNameCharacter,
+    Word::ProjectNameReserved,
     Word::Save,
     Word::NewProject,
     Word::NewProjectPlaceholder,
     Word::CreateProject,
     Word::NoProjectYet,
-    Word::ProjectNotYours,
-    Word::ProjectDeleted,
     Word::NoProjectLine,
     Word::ProjectName,
     Word::NoProjectSetUp,
@@ -6647,13 +6659,18 @@ impl Word {
             Self::SwitcherMore => 3102,
             Self::SwitcherNone => 3103,
             Self::SwitcherRow => 3104,
+            Self::ProjectNameEmpty => 3106,
+            Self::ProjectNameLong => 3107,
+            Self::ProjectNameControl => 3108,
+            Self::ProjectNameSpace => 3109,
+            Self::ProjectNameDigits => 3110,
+            Self::ProjectNameCharacter => 3111,
+            Self::ProjectNameReserved => 3112,
             Self::Save => 2186,
             Self::NewProject => 2187,
             Self::NewProjectPlaceholder => 2188,
             Self::CreateProject => 2189,
             Self::NoProjectYet => 1949,
-            Self::ProjectNotYours => 2201,
-            Self::ProjectDeleted => 5707,
             Self::NoProjectLine => 2197,
             Self::ProjectName => 2198,
             Self::NoProjectSetUp => 2199,
@@ -8514,6 +8531,24 @@ impl Words {
     ) -> Box<[u8]> {
         jig_client::words::job_wait(&self.book, self.language, worker, kind, why, figures)
     }
+    /// Describe a project name refusal by its rule (temper/docs/design/client/view-navigation.md, 1).
+    #[must_use]
+    pub fn say_refusal(&self, refusal: &jig_client::contract::Refusal, holes: &[Hole]) -> Box<[u8]> {
+        use jig_client::contract::{Malformed, NameRule, Refusal};
+        if let Refusal::Malformed { why: Malformed::Name(rule), .. } = refusal {
+            let word = match rule {
+                NameRule::Empty => Word::ProjectNameEmpty,
+                NameRule::Long => Word::ProjectNameLong,
+                NameRule::Control => Word::ProjectNameControl,
+                NameRule::Space => Word::ProjectNameSpace,
+                NameRule::Digits => Word::ProjectNameDigits,
+                NameRule::Character => Word::ProjectNameCharacter,
+                NameRule::Reserved => Word::ProjectNameReserved,
+            };
+            return self.say(word, &[]);
+        }
+        self.say_word(jig_client::words::Word::refusal(refusal), holes)
+    }
     /// A run's supplied placement time in absolute UTC.
     #[must_use]
     pub fn run_started(&self, at: skein_lib::Wall) -> Box<[u8]> {
@@ -9769,13 +9804,21 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::SwitcherMore => (&[b" +", b""], &[Number]),
         Word::SwitcherNone => (&[b"no repository"], &[]),
         Word::SwitcherRow => (&[b"", b" \xc2\xb7 ", b""], &[Name, Name]),
+        Word::ProjectNameEmpty => (&[b"The project name is empty"], &[]),
+        Word::ProjectNameLong => (&[b"The project name is longer than 32 bytes"], &[]),
+        Word::ProjectNameControl => (&[b"The project name contains a control character"], &[]),
+        Word::ProjectNameSpace => (&[b"The project name has white space at an end"], &[]),
+        Word::ProjectNameDigits => (&[b"The project name is digits alone"], &[]),
+        Word::ProjectNameCharacter => (
+            &[b"Use letters, digits, '-', '_' or '.', beginning and ending with a letter or a digit"],
+            &[],
+        ),
+        Word::ProjectNameReserved => (&[b"temper's addresses use that name"], &[]),
         Word::Save => (&[b"Save"], &[]),
         Word::NewProject => (&[b"New project"], &[]),
         Word::NewProjectPlaceholder => (&[b"+ New project"], &[]),
         Word::CreateProject => (&[b"Create"], &[]),
         Word::NoProjectYet => (&[b"No project yet"], &[]),
-        Word::ProjectNotYours => (&[b"Project ", b" is not one of yours."], &[Number]),
-        Word::ProjectDeleted => (&[b"Project ", b" was deleted."], &[Number]),
         Word::NoProjectLine => (&[b"Make your first one, or ask an owner to add you to theirs."], &[]),
         Word::ProjectName => (&[b"Project name"], &[]),
         Word::NoProjectSetUp => (&[b"Setting temper up makes your first project."], &[]),

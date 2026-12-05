@@ -104,7 +104,7 @@ fn wait_assignment(
 pub(crate) fn world() -> PersonWorld {
     let mut config = config();
     let mut projects = config.core.seed_projects.into_vec();
-    projects.push(core::SeedProject { number: 2, name: "Other project".into(), policy: projects[0].policy.clone() });
+    projects.push(core::SeedProject { number: 2, name: "Other-project".into(), policy: projects[0].policy.clone() });
     config.core.seed_projects = projects.into();
     let mut owners = config.core.owners.into_vec();
     let mut other_owner = owners[1].clone();
@@ -390,35 +390,35 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "me".to_owned(),
-            "you: Person · owner in project 1, Project 1".to_owned(),
+            "you: Person · owner in project 1, project-1".to_owned(),
             "1 question",
             Some("inbox · project · goals · tasks"),
         ),
         (
             &person.owner,
             "project".to_owned(),
-            "project 1, Project 1".to_owned(),
+            "project 1, project-1".to_owned(),
             "org/repo",
             Some("goals · tasks · changes · inbox · settings"),
         ),
         (
             &person.owner,
             "goals".to_owned(),
-            "goals of project 1, Project 1: 1, by priority".to_owned(),
+            "goals of project 1, project-1: 1, by priority".to_owned(),
             HEADLINE,
             Some("task N · task N tree · goals ended"),
         ),
         (
             &person.owner,
             "goals ended".to_owned(),
-            "ended goals of project 1, Project 1: 0, the latest ended first".to_owned(),
+            "ended goals of project 1, project-1: 0, the latest ended first".to_owned(),
             "0",
             Some("task N · goals"),
         ),
         (
             &person.owner,
             "tasks".to_owned(),
-            "live tasks of project 1, Project 1: 5, the latest active first".to_owned(),
+            "live tasks of project 1, project-1: 5, the latest active first".to_owned(),
             "Add CSV export",
             Some("task N · goals · inbox"),
         ),
@@ -467,7 +467,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "changes".to_owned(),
-            "changes of project 1, Project 1: 0 queued, 0 landing by turn".to_owned(),
+            "changes of project 1, project-1: 0 queued, 0 landing by turn".to_owned(),
             "landing by turn: 0",
             Some("change N · settings landing · ways"),
         ),
@@ -502,14 +502,14 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.member,
             "me".to_owned(),
-            "you: Member · member in project 1, Project 1".to_owned(),
+            "you: Member · member in project 1, project-1".to_owned(),
             "member",
             Some("inbox · project · goals · tasks"),
         ),
         (
             &person.member,
             "tasks".to_owned(),
-            "live tasks of project 1, Project 1: 5, the latest active first".to_owned(),
+            "live tasks of project 1, project-1: 5, the latest active first".to_owned(),
             "Add CSV export",
             Some("task N · goals · inbox"),
         ),
@@ -523,7 +523,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "inbox".to_owned(),
-            "waiting on you in project 1, Project 1: 1, oldest first; each is answered on Needs you".to_owned(),
+            "waiting on you in project 1, project-1: 1, oldest first; each is answered on Needs you".to_owned(),
             std::str::from_utf8(QUESTION).unwrap(),
             Some("task N · me"),
         ),

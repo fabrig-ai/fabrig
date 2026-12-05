@@ -200,7 +200,7 @@ fn typed_callback_never_appears_in_the_view_or_page_address() {
     let field =
         Temper::tree(&view).nodes().iter().find(|node| node.name.as_deref() == Some(FIELD)).expect("paste field");
     assert_eq!(field.entry, Some(skein_ui::EntryKind::Secret));
-    let printed = address::print(root.person().pages().address());
+    let printed = address::print(root.person().pages().address(), None).expect("fixed page path");
     assert!(!printed.windows(value.len()).any(|part| part == value), "page address contains no pasted secret");
     assert!(!disabled(&root));
 }

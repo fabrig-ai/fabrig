@@ -218,7 +218,7 @@ fn a_newer_commit_extends_the_wait_before_completion() {
     assert_eq!(core.public.pending_reads(), 1);
     let board = PublicDocument::Board(PublicBoard {
         project: 1,
-        name: Box::from("Project 1"),
+        name: Box::from("project-1"),
         live: Box::new([]),
         live_folded: 0,
         ended: Box::new([]),

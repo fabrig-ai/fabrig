@@ -396,8 +396,10 @@ fn choose(w: &mut World, view: &mut crate::View, group: &[u8], name: &[u8]) {
     let before = w.root.pages().address().clone();
     let address = shown_address(&w.step(Event::Act { action }));
     assert_eq!(w.root.pages().address(), &before, "no pick before the host moves");
-    let path = address::print(&address);
-    assert_eq!(address::parse(&path), Place::Address(address.clone()), "controls build canonical addresses");
+    let path = address::print(&address, w.root.pages().me(w.root.client())).expect("listed project path");
+    let Place::Named { name, page } = address::parse(&path) else { panic!("a project path") };
+    let me = w.root.pages().me(w.root.client()).unwrap();
+    assert_eq!(page.at(address::project_named(me, &name).unwrap()), address, "controls build canonical addresses");
     w.go(address);
 }
 
@@ -476,7 +478,7 @@ fn tasks_picks_intersect_without_changing_census_counts() {
     w.go(row_address);
     w.go(tasks_address(None));
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED, FIRST, OTHER, IDLE, CLOSE]);
-    let path = address::print(&stuck);
+    let path = address::print(&stuck, w.root.pages().me(w.root.client())).expect("listed project path");
     w.step(Event::Returned { place: address::parse(&path) });
     assert_eq!(w.root.pages().address(), &stuck);
     order(&rows(w.shown(&mut view)), &[UNTITLED, BUMPED]);
@@ -704,11 +706,10 @@ fn tasks_detail_shows_spend_only_with_budgets_on() {
 
 #[test]
 fn tasks_detail_links_to_its_list_and_full_task() {
-    const LIST: &[u8] = b"/projects/1/tasks?kind=alpha&state=running&order=recent";
-    const DETAIL: &[u8] = b"/projects/1/tasks/19?kind=alpha&state=running&order=recent";
+    const LIST: &[u8] = b"/Shop/tasks?kind=alpha&state=running&order=recent";
+    const DETAIL: &[u8] = b"/Shop/tasks/19?kind=alpha&state=running&order=recent";
     let mut w = World::new();
-    let Place::Address(address) = address::parse(DETAIL) else { panic!("selected address") };
-    let watch = detail_watch(&w.go(address));
+    let watch = detail_watch(&w.step(Event::Went { place: address::parse(DETAIL) }));
     w.deliver(watch, c::Delivery::Task(Box::new(document(false))));
     for mut view in [f::page_view(&w.root), f::browser_page_view(&w.root)] {
         let tree = view.tree();
@@ -733,8 +734,8 @@ fn tasks_detail_links_to_its_list_and_full_task() {
         let (kicker, back) = kickers.get(0).expect("list kicker");
         assert!(kicker.ends_with(" · Tasks".as_bytes()));
         let open = f::find(tree, Role::Link, b"Open task").expect("full task link");
-        assert_eq!(crate::href(&mut view, *back).as_deref(), Some(LIST));
-        assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
+        assert_eq!(crate::href(&mut view, *back, w.root.pages().me(w.root.client())).as_deref(), Some(LIST));
+        assert_eq!(crate::href(&mut view, open, None).as_deref(), Some(b"/tasks/19".as_slice()));
     }
 }
 
@@ -1322,7 +1323,7 @@ fn tasks_raw_joins_earlier_input_without_displacing_the_retained_turn() {
     assert!(f::find(tree, Role::Heading { level: 2 }, b"Transcript, as each turn commits").is_some());
     assert!(!contains(tree, b"Release build settled."));
     said_in_order(tree, &[b"00:01:05", b"read_file", b"report", b"check"]);
-    assert_eq!(crate::href(&mut view, open).as_deref(), Some(b"/tasks/19".as_slice()));
+    assert_eq!(crate::href(&mut view, open, None).as_deref(), Some(b"/tasks/19".as_slice()));
     let earlier = take_read(
         &w.press(&mut view, Role::Button, b"Earlier turns"),
         &c::Read::Activity { task: 19, before: Some(earlier), thinking: true },

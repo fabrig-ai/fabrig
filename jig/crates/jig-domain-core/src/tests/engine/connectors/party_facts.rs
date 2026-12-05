@@ -9,7 +9,7 @@ use jig_domain_contract::settings::{Member, PartyKind, Roster};
 use requests::{ApplicationScope, ProjectRole};
 
 const LOCAL_PROJECT: u32 = 3;
-const LOCAL_NAME: &str = "Local project";
+const LOCAL_NAME: &str = "Local-project";
 const OTHER_PROJECT: u32 = 5;
 const UNKNOWN_PROJECT: u32 = 6;
 const PROJECT_OWNER: u64 = 2;
@@ -121,7 +121,7 @@ fn a_party_request_carries_roles_outside_its_scope_and_the_scoped_offer() {
     cfg.seed_projects = Box::new([
         seed.clone(),
         crate::SeedProject { number: LOCAL_PROJECT, name: LOCAL_NAME.into(), policy: seed.policy.clone() },
-        crate::SeedProject { number: OTHER_PROJECT, name: "Other project".into(), policy: seed.policy },
+        crate::SeedProject { number: OTHER_PROJECT, name: "Other-project".into(), policy: seed.policy },
     ]);
     let mut core = Core::new(cfg, &declarations(), &env.limits).unwrap();
     fixtures::open_core(&mut core, &env);
@@ -338,7 +338,7 @@ fn local_project_name(facts: &contract::settings::Facts) -> Option<&str> {
 fn a_rename_tells_each_settings_connector_the_new_name_in_that_decision() {
     use crate::settings::{Kind, KindScope};
     use contract::settings;
-    const RENAMED: &str = "Renamed project";
+    const RENAMED: &str = "Renamed-project";
     let kinds = [DECLARER, EMPTY].map(|connector| Kind {
         number: u32::from(connector.0),
         scope: KindScope::Project,

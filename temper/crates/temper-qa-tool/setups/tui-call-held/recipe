@@ -1,7 +1,7 @@
 recipe 1
 after "project-landing"
 forge push forgejo work/hello qa-held "Hold held.txt's read for 7 s" ".fake-forge/reads" "held.txt"
-web reload "/projects/1"
+web reload "/Hello"
 tui see "Ask temper"
 tui key paste "What does held.txt on qa-held say?"
 tui key enter

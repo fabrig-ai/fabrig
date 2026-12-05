@@ -109,7 +109,7 @@ fn a_party_settings_change_and_proposal_are_judged_with_their_base_values() {
         assert!(ask.roles.is_none());
         let facts = ask.settings.expect("a settings entrance");
         assert_eq!(facts.items.as_ref(), core::slice::from_ref(&expected));
-        assert_eq!(facts.names.as_ref(), &[(1, "Project 1".into())]);
+        assert_eq!(facts.names.as_ref(), &[(1, "project-1".into())]);
         let preview = facts.values.preview();
         assert_eq!(preview.value(&[], setting).unwrap().as_charter(), Some(&changed));
         assert_eq!(preview.value(&facts.items, setting), Some(&default));
