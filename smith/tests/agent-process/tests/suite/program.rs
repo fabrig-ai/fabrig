@@ -264,7 +264,7 @@ fn an_init_without_the_server_fails_the_run() {
     );
     assert!(matches!(fault(&run), Some(ModelFault::Untooled(fault)) if fault.exit.is_none()
         && fault.name.as_ref() == b"claude_code"
-        && fault.detail.as_ref() == b"smith: the program started without smith's tools"));
+        && fault.detail.as_ref() == b"smith: the program started without smith's tools: smith's MCP server is not connected"));
 }
 
 fn refusal_run(story: &Story) -> Run {

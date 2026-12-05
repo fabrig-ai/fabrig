@@ -38,11 +38,7 @@ impl Backend {
                     }
                     if byte == b'\n' {
                         let line = core::mem::replace(&mut self.line, List::with_capacity(self.settings.line_bytes));
-                        if self.startup.phase() == State::Starting {
-                            self.admit_init(env, line.as_slice(), up, below);
-                        } else {
-                            self.line(env, line.as_slice(), up, below);
-                        }
+                        self.line(env, line.as_slice(), up, below);
                     } else if self.line.push(byte).is_err() {
                         self.fail_program(env, b"smith: the program stream exceeds its line bound", up, below);
                     }

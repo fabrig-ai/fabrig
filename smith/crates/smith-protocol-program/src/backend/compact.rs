@@ -113,23 +113,5 @@ impl Backend {
     }
 }
 
-pub(super) fn checked_init(bytes: &[u8], depth: u32, tokens: u32) -> Option<()> {
-    let document = stream::collect(bytes, depth, tokens)?;
-    let json_type = crate::mcp::json::text_in(&document, crate::mcp::json::field(&document, 0, b"type"))?;
-    let subtype = crate::mcp::json::text_in(&document, crate::mcp::json::field(&document, 0, b"subtype"))?;
-    if json_type != b"system" || subtype != b"init" {
-        return None;
-    }
-    for name in [b"tools".as_slice(), b"mcp_servers"] {
-        let index = crate::mcp::json::field(&document, 0, name)?;
-        if document.token(index)?.kind != skein_json::Kind::ArrayStart
-            || document.token(index.checked_add(1)?)?.kind != skein_json::Kind::ArrayEnd
-        {
-            return None;
-        }
-    }
-    Some(())
-}
-
 #[cfg(test)]
 mod compact_tests;

@@ -626,10 +626,12 @@ which a frame's text doesn't show.
       that the row never wraps.
   - *While the chat waits,* the agent not working but the browser's
     running line standing (`shared::running`): "✦" and its words,
-    "Waiting for an account" (`tui-running`), as the running line said
-    them, with no time and no hint; but nothing where its words are the
-    wait on the chat's delegates, "waiting on 1 delegate", which the
-    waiting row above the box says in their place (`waiting.md`, 1).
+    as the running line said them (`tui-running`), with no time and no
+    hint. The worker tool startup wait has its own words in the running
+    line (`../../pages/chat/terminal.md`, 1, *The running line*); it does
+    not say "Waiting for an account". The working row says nothing for
+    a wait on the chat's delegates, "waiting on 1 delegate"; the waiting
+    row above the box shows that wait instead (`waiting.md`, 1).
   - *Otherwise* the row says nothing, its blank row standing alone.
     Once the agent stops, the row no longer says how long it worked: a
     line of the conversation says it where the turn ended, and stays

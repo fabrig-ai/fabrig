@@ -84,7 +84,11 @@
     while the chat waits on its delegates or on an account: "✦",
     pulsing, then the bar's status words, with "Writing" presented as
     "Working" (`../../tui/pages/README.md`, 1); "waiting on 1 delegate" and "Waiting for
-    an account" keep their words. It draws no clock.
+    an account" keep their words. For the worker tool startup wait
+    (`../accounts-words.md`, 1, *A run's wait*), the running line instead
+    says "Program started without its tools on worker N. Check the program
+    login to retry.", N the latest fault's worker number. This isn't a
+    sign-out; the detailed wait has the check action. It draws no clock.
   - *The box:* the composer, "❯" before its text area, its name, placeholder,
     hint's keys and bounds as a chat's (`composer.md`, 1, *Where the focus stands*), with no
     "Send". On a chat that has ended, which a browser draws with no composer, the
