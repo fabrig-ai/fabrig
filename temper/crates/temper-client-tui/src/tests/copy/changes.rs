@@ -337,6 +337,20 @@ fn refused(words: &str) -> w::CopyChangesShown {
 }
 
 #[test]
+fn a_turn_without_an_answer_draws_only_its_heading() {
+    for (working, title) in [(false, "The last turn"), (true, "This turn, so far")] {
+        let copy = held();
+        let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), None];
+        let mut chat = opened(c::Input { working, ..c::Input::empty() }, copy, spans);
+        let drawn = shown(&painted(&mut chat, Mode::Split, WIDE));
+        let pane: Vec<_> = drawn.lines().filter_map(|line| line.split_once('│').map(|(_, pane)| pane.trim())).collect();
+        assert!(pane.windows(2).any(|lines| lines == ["", title]), "{drawn}");
+        let title_row = pane.iter().position(|line| *line == title).unwrap();
+        assert!(pane.iter().skip(title_row + 1).all(|line| line.is_empty()), "{drawn}");
+    }
+}
+
+#[test]
 fn a_turn_not_known_yet_has_no_heading() {
     let copy = held();
     let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), Some(refused("task 7's last turn is not known yet"))];

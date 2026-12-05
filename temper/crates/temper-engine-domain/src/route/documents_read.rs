@@ -253,7 +253,11 @@ fn failed(domain: &Domain, env: &Env<Limits>, decision: &mut Decision, reading: 
 }
 
 fn copy_changes_failed(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, error: Error) {
-    deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Err(forge::forge_error_words(error))));
+    if error == Error::Busy {
+        refuse_task(decision, env, reply, Why::Busy);
+    } else {
+        deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Err(forge::forge_error_words(error))));
+    }
 }
 
 fn deliver_response(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, response: Response) {
