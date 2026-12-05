@@ -10,7 +10,7 @@ use skein_lib::{Duration, Time};
 use skein_ui::{Act, NodeId, Role, State};
 use temper_client_domain::{
     Action, Address, Event,
-    address::{Filter, WorkFilter},
+    address::{Filter, InboxDetail, NeedKey, TaskNeed, WorkFilter},
     pages::{self, needs},
 };
 use temper_client_view_words::look::PLAYGROUND_RING;
@@ -54,7 +54,8 @@ const COMMENTS_QUESTION: &[u8] = b"Resolved comments: hide them for everyone, or
 const RESOLVE: &[u8] = b"Hide them for everyone";
 const COMMENTS_BRIEF: &[u8] = b"Comments on boards is complete: all four goals landed on main.";
 const GUIDE_TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
-const NEEDS: Address = Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } };
+const NEEDS_FILTER: Filter = Filter { project: Some(PROJECT), ..Filter::ALL };
+const NEEDS: Address = Address::Inbox { filter: NEEDS_FILTER };
 const WORK: Address = Address::Work { project: PROJECT, filter: WorkFilter::All };
 // The two arrival changes can each hold the main queue during three serial CI
 // jobs of up to 60 s on their updated head, alongside a seven-minute tour.
@@ -337,6 +338,10 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
     };
     assert_eq!((credit.answerer, credit.asked), (Party::Person(OWNER), Party::Task(chat)));
     let object = ObjectKey::Question { task: chat, message: credit.number };
+    let detail = Address::InboxDetail {
+        filter: NEEDS_FILTER,
+        detail: InboxDetail::Need(NeedKey::Task { task: chat, at: Some(TaskNeed::Question(credit.number)) }),
+    };
     let open = page
         .until(page.now().saturating_add(BOUND), |page| {
             let nodes = page.tree().nodes();
@@ -344,10 +349,10 @@ fn answer_comments(page: &mut Page<()>, chat: u64, resolve: u64) {
                 if !row.styles.as_slice().contains(&PLAYGROUND_RING) {
                     continue;
                 }
-                if matches!(page.host().event_of(row.id, Act::Press), Some(Event::Act {
-                action: Action::Pages(pages::Act::Needs(needs::Act::Open { object: shown }))
-            }) if shown == object)
-                {
+                if matches!(
+                    page.host().event_of(row.id, Act::Press),
+                    Some(Event::Act { action: Action::Pages(pages::Act::Go { address }) }) if address == detail
+                ) {
                     return Ok(Some(Some(row.id)));
                 }
                 for choice in &nodes[index..index + skein_lib::usize_of(row.size)] {

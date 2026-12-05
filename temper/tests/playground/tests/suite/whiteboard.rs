@@ -230,18 +230,22 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
     go(page, Address::Team { project: PROJECT, role: Some(arrival.role) });
     see(page, b"started the cursor jitter fix");
 
-    go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
-    see(page, QUESTION);
-    let question =
-        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
-    page.act(question, Act::Press).expect("open the question's page");
+    open_arrival_question(page);
     for choice in [LAST, BOTH] {
         page.wait(&Find::exactly_named(Role::Button, choice), Some(&Act::Press), BOUND).expect("question choice");
     }
 }
 
-pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
+fn open_arrival_question(page: &mut Page<()>) {
     go(page, Address::Inbox { filter: Filter { project: Some(PROJECT), ..Filter::ALL } });
+    see(page, QUESTION);
+    let question =
+        page.wait(&Find::exactly_named(Role::Link, QUESTION), Some(&Act::Press), BOUND).expect("question link");
+    page.act(question, Act::Press).expect("open the question's page");
+}
+
+pub(super) fn choose(page: &mut Page<()>, arrival: &Arrived) {
+    open_arrival_question(page);
     let choice =
         page.wait(&Find::exactly_named(Role::Button, LAST), Some(&Act::Press), BOUND).expect("Keep the last move");
     page.act(choice, Act::Press).expect("answer the question");
