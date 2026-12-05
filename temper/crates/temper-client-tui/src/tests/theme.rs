@@ -47,6 +47,15 @@ fn the_themes_are_valid_and_name_every_look() {
             assert_eq!(theme.heading, Paint { bold: true, ..Paint::NONE });
             assert_eq!(theme.strong, Some(look::STRONG));
             assert_eq!(theme.emphasis, Some(look::EMPHASIS));
+            assert_eq!(theme.code, Some(look::CODE));
+            assert_eq!(theme.block, Some(look::CODE_BLOCK));
+            assert_eq!(theme.keyword, Some(look::KEYWORD));
+            assert_eq!(theme.string, Some(look::STRING));
+            assert_eq!(theme.comment, Some(look::COMMENT));
+            assert_eq!(theme.added, Some(look::ADDED));
+            assert_eq!(theme.removed, Some(look::REMOVED));
+            assert_eq!(theme.link, Some(look::LINK_LABEL));
+            assert_eq!(theme.quote, Some(look::QUOTE));
             assert_eq!(theme.glyphs, Glyphs { focus: '❯', mask: '•' });
             if theme.active != (Paint { back, ..Paint::NONE }) {
                 failures.push((scheme, "active")).unwrap();
@@ -322,7 +331,17 @@ fn the_themes_are_valid_and_name_every_look() {
                     true,
                 ),
                 (look::CODE.token, "tui-code", fore(code), Align::Start, false, None, None, false, true),
-                (look::CODE_BLOCK.token, "tui-code-block", Paint::NONE, Align::Start, false, None, None, false, true),
+                (
+                    look::CODE_BLOCK.token,
+                    "tui-code-block",
+                    Paint::NONE,
+                    Align::Start,
+                    false,
+                    Some(Mark { glyph: '▎', paint: fore(faint), gap: 0 }),
+                    None,
+                    false,
+                    true,
+                ),
                 (look::KEYWORD.token, "tui-keyword", fore(keyword), Align::Start, false, None, None, false, true),
                 (look::STRING.token, "tui-string", fore(string), Align::Start, false, None, None, false, true),
                 (
