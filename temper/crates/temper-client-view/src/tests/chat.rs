@@ -750,6 +750,8 @@ fn history() -> (temper_client_domain::Domain, skein_lib::Queue<temper_client_do
     let template = messaging_root();
     let mut task = template.pages().chat().expect("chat").task(template.client()).expect("task").clone();
     task.activity = 4;
+    task.flags.conversation = true;
+    task.requester = c::Requester::Person(root.client().link().party.expect("signed-in requester"));
     chat_event(
         &mut root,
         Event::Client {

@@ -491,8 +491,8 @@ fn receiving_inventory_bounds_keep_their_schema_ceilings() {
     let limits = Limits::new(client, base.exchanges()).unwrap();
     assert_eq!(limits.wire().word_words, 262_144);
     assert_eq!(limits.wire().activity_words_words, 262_144);
-    assert_eq!(limits.wire().message_words, 65_536);
-    assert_eq!(limits.wire().answer_question_words, 65_536);
+    assert_eq!(limits.wire().message_words, 262_144);
+    assert_eq!(limits.wire().answer_question_words, 262_144);
     assert_eq!(limits.wire().create_tasks, 1_048_576);
     assert_eq!(limits.wire().charter_instructions, 1_114_240);
     assert_eq!(limits.wire().propose_settings_items, 1_114_240);

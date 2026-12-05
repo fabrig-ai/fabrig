@@ -86,7 +86,7 @@ fn run_ended() -> w::DecodedActivityLine {
     }
 }
 
-fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine]) {
+pub(super) fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine]) {
     let mut page = records::activity_rows(rows);
     page.after = None;
     page.cut = false;
