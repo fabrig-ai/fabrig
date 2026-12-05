@@ -288,6 +288,7 @@ impl NoticeKind {
     pub(crate) fn spelled(&self) -> (&[u8], bool) {
         match self {
             NoticeKind::ReasoningDropped => (b"reasoning_dropped", false),
+            NoticeKind::SummaryUnsupported => (b"summary_unsupported", false),
             NoticeKind::CredentialUnauthorized => (b"credential_unauthorized", false),
             NoticeKind::AccountLimited => (b"account_limited", false),
             NoticeKind::AccountRefused => (b"account_refused", false),

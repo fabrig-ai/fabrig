@@ -187,6 +187,7 @@ fn llm_measure_batch(service: &mut Stages, mut frame: Option<&mut Frame>, pendin
             | llm::Measure::Arguments { .. }
             | llm::Measure::Delta { .. }
             | llm::Measure::Terminal { .. }
+            | llm::Measure::SummaryUnsupported { .. }
             | llm::Measure::Retried { .. } => None,
         };
         match &measure {
@@ -210,6 +211,7 @@ fn llm_measure_batch(service: &mut Stages, mut frame: Option<&mut Frame>, pendin
             llm::Measure::Prompt { .. }
             | llm::Measure::Completion { .. }
             | llm::Measure::Terminal { .. }
+            | llm::Measure::SummaryUnsupported { .. }
             | llm::Measure::Retried { .. } => {}
         }
         match &mut service.events {
@@ -219,6 +221,7 @@ fn llm_measure_batch(service: &mut Stages, mut frame: Option<&mut Frame>, pendin
                 | llm::Measure::Call { .. }
                 | llm::Measure::Arguments { .. }
                 | llm::Measure::Delta { .. }
+                | llm::Measure::SummaryUnsupported { .. }
                 | llm::Measure::Retried { .. } => {}
                 llm::Measure::Prompt { .. } | llm::Measure::Completion { .. } => {
                     unreachable!("only an event owner selects component content")

@@ -75,6 +75,7 @@ struct Recorder {
     pending: VecDeque<Entrance>,
     order: Vec<Order>,
     captured: Vec<smith_protocol_llm::Measure>,
+    trace: Vec<u8>,
     rng: Rng,
     pressure: Pressure,
     hold: Option<u32>,
@@ -104,6 +105,7 @@ impl Recorder {
             pending: VecDeque::new(),
             order: Vec::new(),
             captured: Vec::new(),
+            trace: Vec::new(),
             rng: Rng::new(seed),
             pressure,
             hold: None,
@@ -119,7 +121,7 @@ impl Recorder {
                 Some(IoRequest::Stream { down: Down::Demand { .. }, .. }) => {
                     self.sink.up(Time::ZERO, IoEvent::Stream { owner: TRACE_SINK, up: Up::Room });
                 }
-                Some(IoRequest::Stream { down: Down::Send(_), .. }) => {}
+                Some(IoRequest::Stream { down: Down::Send(bytes), .. }) => self.trace.extend_from_slice(&bytes),
                 None => break,
                 Some(other) => panic!("unexpected sink operation: {other:?}"),
             }
@@ -177,7 +179,8 @@ impl Recorder {
                 | smith_protocol_llm::Measure::Call { .. }
                 | smith_protocol_llm::Measure::Arguments { .. }
                 | smith_protocol_llm::Measure::Delta { .. }
-                | smith_protocol_llm::Measure::Retried { .. } => {
+                | smith_protocol_llm::Measure::Retried { .. }
+                | smith_protocol_llm::Measure::SummaryUnsupported { .. } => {
                     self.order.push(Order::Content);
                     None
                 }
@@ -568,7 +571,9 @@ fn run_story(
                 assert!(measures.largest_gap.is_some(), "the peer supplied multiple SSE events");
                 terminal_count += 1;
             }
-            smith_protocol_llm::Measure::Retried { .. } => unreachable!("direct components do not retry internally"),
+            smith_protocol_llm::Measure::Retried { .. } | smith_protocol_llm::Measure::SummaryUnsupported { .. } => {
+                unreachable!("the successful scripted provider neither retries nor refuses a summary")
+            }
             other @ (smith_protocol_llm::Measure::Prompt { .. }
             | smith_protocol_llm::Measure::Completion { .. }
             | smith_protocol_llm::Measure::Call { .. }
@@ -628,7 +633,8 @@ fn run_story(
                 smith_protocol_llm::Measure::Call { .. }
                 | smith_protocol_llm::Measure::Arguments { .. }
                 | smith_protocol_llm::Measure::Terminal { .. }
-                | smith_protocol_llm::Measure::Retried { .. } => {
+                | smith_protocol_llm::Measure::Retried { .. }
+                | smith_protocol_llm::Measure::SummaryUnsupported { .. } => {
                     unreachable!("separated above")
                 }
             }
@@ -723,4 +729,82 @@ fn prompt_recording_releases_one_original_request_before_later_entrances() {
         assert_eq!(prefix, &[Order::Held, Order::Prompt, Order::Recorded, Order::Dispatched, Order::Drained]);
         assert_eq!(delayed.order.iter().filter(|event| **event == Order::Dispatched).count(), 1);
     }
+}
+
+#[test]
+fn a_summary_refusal_replays_only_without_the_option() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY};
+    use smith_protocol_llm::{Measure, ToDomain};
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    let mut peer = Peer::configured(1, 1);
+    summary::start(&mut peer, OWNER);
+    let first = summary::request(&mut peer);
+    // Evict the starting generation: both real submissions must use its value.
+    for (generation, value) in [(2, b"newer".as_slice()), (3, b"newest".as_slice())] {
+        peer.grant(GrantName { account: 0, generation }, Credential::bearer(value.into()));
+    }
+    peer.bytes(SOCKET, &summary::refusal(SUMMARY, PRIVATE_DETAIL, true));
+    let second = summary::request(&mut peer);
+    peer.complete(SOCKET);
+    peer.advance(summary::WHOLE);
+
+    assert_eq!(first.summary(), "auto");
+    assert!(second.summary().is_null());
+    assert!(skein_lib::bytes::find(&first.body, br#""effort":"low""#).is_some());
+    let option = br#","summary":"auto""#;
+    let start = skein_lib::bytes::find(&first.body, option).expect("first attempt requests the option");
+    assert_eq!(second.body, [&first.body[..start], &first.body[start + option.len()..]].concat());
+    assert!(first.head.lines().next().is_some_and(|line| line == "POST /v1/responses HTTP/1.1"));
+    assert!(first.head.to_ascii_lowercase().contains("authorization: bearer fake\r\n"));
+    let without_length = |head: &str| {
+        head.lines()
+            .filter(|line| !line.to_ascii_lowercase().starts_with("content-length:"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_eq!(without_length(&first.head), without_length(&second.head), "endpoint, affinity and grant stay the same");
+    assert!(matches!(peer.terminals.as_slice(), [ToDomain::Completed { owner, .. }] if *owner == Token::new(OWNER)));
+    assert!(matches!(peer.measures.as_slice(), [
+        Measure::Prompt { .. }, Measure::SummaryUnsupported { .. }, Measure::Terminal { measures, .. }, Measure::Completion { .. },
+    ] if measures.request_bytes == Some(skein_lib::len_u64(second.head.len() + second.body.len()))));
+}
+
+#[test]
+fn concurrent_summary_refusals_emit_one_credential_free_notice() {
+    use crate::summary::{self, OWNER, PRIVATE_DETAIL, SOCKET, SUMMARY};
+    use smith_protocol_llm::{Measure, ToDomain};
+    use smith_protocol_llm_world::pool_peer::Peer;
+
+    let mut peer = Peer::configured(2, 2);
+    let secret = "synthetic-test-bearer-not-for-the-trace";
+    // The test only: use a distinct value to detect any credential in the trace.
+    let grant = GrantName { account: 0, generation: 2 };
+    peer.grant(grant, Credential::bearer(secret.as_bytes().into()));
+    for owner in [OWNER, OWNER + 1] {
+        peer.start_with_grant(owner, summary::prompt(), summary::deadlines(summary::WHOLE), None, grant);
+    }
+    for socket in [SOCKET, SOCKET + 1] {
+        peer.bytes(socket, &summary::refusal(SUMMARY, PRIVATE_DETAIL, false));
+    }
+    for socket in [SOCKET, SOCKET + 1] {
+        peer.complete(socket);
+    }
+    let mut recorder = Recorder::new(Pressure::None, ORDER_SEED);
+    for measure in peer.measures {
+        if matches!(&measure, Measure::SummaryUnsupported { .. }) {
+            recorder.sink.measure(Time::ZERO, measure);
+        }
+    }
+    recorder.release_sink();
+    let trace = std::str::from_utf8(&recorder.trace).expect("operator log is UTF-8");
+    assert_eq!(trace.lines().count(), 1);
+    assert!(trace.contains("\"kind\":\"summary_unsupported\""));
+    assert!(!trace.contains(PRIVATE_DETAIL));
+    assert!(!trace.contains(secret));
+    assert!(!trace.contains("unsupported_parameter"));
+    assert!(
+        matches!(peer.terminals.as_slice(), [ToDomain::Completed { owner: first, .. }, ToDomain::Completed { owner: second, .. }]
+        if *first == Token::new(OWNER) && *second == Token::new(OWNER + 1))
+    );
 }

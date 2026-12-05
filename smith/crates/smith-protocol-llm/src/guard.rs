@@ -17,11 +17,18 @@ pub(crate) fn measure(
     credential: Option<&Credential>,
     options: &EndpointOptions,
     from: usize,
+    reasoning_summary: bool,
 ) -> Result<u64, Error> {
     if from > request.messages.len() {
         return Err(Error::Invalid { cause: Cause::Smith(Refusal::Guard) });
     }
-    let whole = match skein_llm::client::measure(request, credential, &options.endpoint, &options.client) {
+    let whole = match skein_llm::client::measure_with_summary(
+        request,
+        credential,
+        &options.endpoint,
+        &options.client,
+        reasoning_summary,
+    ) {
         Ok(measured) => measured,
         Err(error) => return Err(Error::from_client(error)),
     };
@@ -36,7 +43,13 @@ pub(crate) fn measure(
         }
     }
     request.messages = prefix.into_boxed();
-    let cut = skein_llm::client::measure(request, credential, &options.endpoint, &options.client);
+    let cut = skein_llm::client::measure_with_summary(
+        request,
+        credential,
+        &options.endpoint,
+        &options.client,
+        reasoning_summary,
+    );
     let mut restored = List::with_capacity(capacity);
     for message in mem::replace(&mut request.messages, Box::new([])) {
         restored.push(message).expect("bounded prefix");
@@ -60,12 +73,13 @@ pub(crate) fn check(
     options: &EndpointOptions,
     owner: Token,
     max_failure_bytes: u32,
+    reasoning_summary: bool,
 ) -> Option<Event> {
     let guard = match purpose {
         llm::Purpose::Ordinary { guard: Some(guard) } => guard,
         llm::Purpose::Ordinary { guard: None } | llm::Purpose::Compaction { .. } => return None,
     };
-    let measured = match measure(request, credential, options, guard.from) {
+    let measured = match measure(request, credential, options, guard.from, reasoning_summary) {
         Ok(measured) => measured,
         Err(error) => return Some(crate::refusal(owner, error, max_failure_bytes)),
     };

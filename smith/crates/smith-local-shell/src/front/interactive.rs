@@ -177,6 +177,9 @@ fn notice_text(notice: smith_events::Notice) -> Option<Box<[u8]>> {
         smith_events::NoticeKind::ReasoningDropped => {
             Some(format!("reasoning item omitted ({} bytes)\n", count(notice.bytes)).into_bytes().into())
         }
+        smith_events::NoticeKind::SummaryUnsupported => {
+            Some(b"reasoning summaries disabled for one endpoint, account and model\n".as_slice().into())
+        }
         smith_events::NoticeKind::Unknown(kind) => {
             let text = if kind.as_ref() == b"not_contained" {
                 "smith: commands are not contained\n".to_string()
