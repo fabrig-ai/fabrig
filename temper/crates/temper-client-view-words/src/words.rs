@@ -373,6 +373,8 @@ pub enum Word {
     ViewFailed,
     ViewPath,
     ViewRepositoryPath,
+    ViewWayCurrent,
+    ViewWayUnlanded,
     ViewBefore,
     ViewAfter,
     NightMode,
@@ -2747,7 +2749,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3319;
+const PHRASES: u32 = 3321;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2787,10 +2789,10 @@ const PHRASES: u32 = 3319;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6188;
+const SEGMENTS: u32 = 6190;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76847;
-const ALL: [Word; 2555] = [
+const ENGLISH_BYTES: u32 = 76883;
+const ALL: [Word; 2557] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3112,6 +3114,8 @@ const ALL: [Word; 2555] = [
     Word::ViewFailed,
     Word::ViewPath,
     Word::ViewRepositoryPath,
+    Word::ViewWayCurrent,
+    Word::ViewWayUnlanded,
     Word::ViewBefore,
     Word::ViewAfter,
     Word::NightMode,
@@ -5355,6 +5359,8 @@ impl Word {
             Self::ViewFailed => 4251,
             Self::ViewPath => 4254,
             Self::ViewRepositoryPath => 4255,
+            Self::ViewWayCurrent => 11470,
+            Self::ViewWayUnlanded => 11471,
             Self::ViewBefore => 4256,
             Self::ViewAfter => 4257,
             Self::NightMode => 4180,
@@ -8650,6 +8656,12 @@ impl Words {
     pub const fn book(&self) -> &Phrasebook {
         &self.book
     }
+    /// The status after a way view's name, shared by the browser and the TUI.
+    #[must_use]
+    pub fn way_suffix(&self, current: bool) -> Box<[u8]> {
+        self.say(if current { Word::ViewWayCurrent } else { Word::ViewWayUnlanded }, &[])
+    }
+
     #[must_use]
     pub fn say(&self, word: Word, holes: &[Hole]) -> Box<[u8]> {
         self.book().say(self.language, word.id(self.connector), holes).expect("checked forge phrase").text
@@ -8783,6 +8795,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::ViewRepositoryPath => (
             &[b"The way a change lands on ", b" in ", b""], &[Name, Name]
         ),
+        Word::ViewWayCurrent => (&[b" \xc2\xb7 as it runs now"], &[]),
+        Word::ViewWayUnlanded => (&[b" \xc2\xb7 not landed yet"], &[]),
         Word::ViewBefore => (&[b"Before"], &[]),
         Word::ViewAfter => (&[b"After"], &[]),
         Word::NightMode => (&[b"Night mode"], &[]),

@@ -4113,6 +4113,13 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 
 @media (max-width: 760px) {
   .temper-way-rail { display: none; }
+  .temper-view .temper-way-rail { display: block; }
+  .temper-view .temper-way-rail-figure > svg,
+  .temper-view .temper-way-rail-key { display: none; }
+  .temper-view .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops {
+    position: static; width: auto; height: auto; margin: 0; padding-inline-start: 1.5em;
+    overflow: visible; clip-path: none; white-space: normal;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .temper-way-rail-figure[data-drawn] > svg .temper-way-rail-road { stroke-width: 3; }

@@ -20,24 +20,27 @@ const HIT: &str = ".temper-way-rail-hit";
 
 #[derive(Default)]
 pub(crate) struct Rail {
-    live: Option<Live>,
+    live: Vec<Live>,
 }
 
 impl Rail {
     pub(crate) fn sync(&mut self, document: &Document) {
-        let next = document.query_selector(RAIL).expect("rail selector");
-        if let Some(live) = &self.live
-            && same(Some(&live.rail), next.as_ref())
-        {
-            live.state.borrow_mut().refresh();
-            return;
+        let rails = document.query_selector_all(RAIL).expect("rail selector");
+        let mut previous = std::mem::take(&mut self.live);
+        for at in 0..rails.length() {
+            let rail: Element = rails.item(at).expect("selected rail").unchecked_into();
+            if let Some(at) = previous.iter().position(|live| live.rail.is_same_node(Some(&rail))) {
+                let live = previous.swap_remove(at);
+                live.state.borrow_mut().refresh();
+                self.live.push(live);
+            } else if let Some(live) = Live::new(rail) {
+                self.live.push(live);
+            }
         }
-        self.clear();
-        self.live = next.and_then(Live::new);
     }
 
     pub(crate) fn clear(&mut self) {
-        self.live = None;
+        self.live.clear();
     }
 }
 
@@ -164,7 +167,8 @@ impl State {
         if let (Some(figure), Some(svg)) = (&self.figure, &self.svg) {
             self.cards = card::Cards::new(&self.document, figure, svg);
             if let Some(motion) = &self.motion {
-                motion.intersection.observe(figure);
+                // A phone can show the stop list while hiding the SVG.
+                motion.intersection.observe(svg);
             }
         }
     }
@@ -184,7 +188,7 @@ impl State {
         let Some(motion) = &mut self.motion else { return };
         for entry in entries.iter() {
             let entry = entry.unchecked_into::<IntersectionObserverEntry>();
-            if same(self.figure.as_ref(), Some(&entry.target())) {
+            if same(self.svg.as_ref(), Some(&entry.target())) {
                 motion.visible = entry.is_intersecting() && entry.intersection_ratio() > 0.0;
             }
         }

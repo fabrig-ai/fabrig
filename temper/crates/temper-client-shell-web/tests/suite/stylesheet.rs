@@ -1010,6 +1010,29 @@ fn settings_rail_hides_on_phones_and_leaves_a_whole_trail_without_motion() {
 }
 
 #[test]
+fn phone_way_views_show_only_the_readable_stop_list() {
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-way-rail {"))
+        .expect("the ways rail phone cut");
+    assert_eq!(property_values_in(phone, ".temper-view .temper-way-rail", "display"), ["block"]);
+    for selector in [".temper-view .temper-way-rail-figure > svg", ".temper-view .temper-way-rail-key"] {
+        assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
+    }
+    let list = ".temper-view .temper-way-rail-figure[data-drawn] > .temper-way-rail-stops";
+    for (property, value) in [
+        ("position", "static"),
+        ("width", "auto"),
+        ("height", "auto"),
+        ("overflow", "visible"),
+        ("clip-path", "none"),
+        ("white-space", "normal"),
+    ] {
+        assert_eq!(property_values_in(phone, list, property), [value], "{property}");
+    }
+}
+
+#[test]
 fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
     let phone = media_blocks("@media (width < 760px)")
         .into_iter()

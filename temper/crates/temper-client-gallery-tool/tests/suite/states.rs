@@ -1272,6 +1272,18 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
     Holds {
+        name: "chat-view-way",
+        heading: "T10 · How changes land",
+        parts: &[
+            Part::Named { role: Role::Heading { level: 3 }, name: "land · not landed yet" },
+            Part::Named { role: Role::Paragraph, name: "A person approves the change before it reaches main." },
+            Part::Drawing { style: look::WAY_RAIL_PERSON, count: 2 },
+            Part::Named { role: Role::List, name: "The way a change goes" },
+            Part::Named { role: Role::Disclosure, name: "you approve" },
+            Part::Named { role: Role::Description, name: "owner" },
+        ],
+    },
+    Holds {
         name: "night-home",
         heading: "Hello is ready.",
         parts: &[
@@ -4933,9 +4945,10 @@ static HOLDS: [Holds; samples::N] = [
         ],
     },
 ];
-const SPENDS: [(&str, Role, &str); 48] = [
+const SPENDS: [(&str, Role, &str); 49] = [
     ("chat-view-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-view-charter", Role::Paragraph, "0 spent · of 40"),
+    ("chat-view-way", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal-proposal", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal", Role::Paragraph, "0 spent · of 40"),
     ("chat-terminal-draft", Role::Paragraph, "0 spent · of 40"),
