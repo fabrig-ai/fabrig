@@ -227,6 +227,13 @@ pub enum Word {
     WaitShowsIt,
     WaitListsThem,
     WaitingOnYou,
+    WaitingHead,
+    WaitingEnded,
+    WaitingNothing,
+    WaitingOpenKeys,
+    WaitingMoveKeys,
+    WaitingCommand,
+    KeyWaiting,
     CopyDiffCut,
     CopyJoinEnd,
     CopyJoinMiddle,
@@ -338,7 +345,7 @@ pub enum Word {
     PaneEitherFolds,
     KeyEscPane,
 }
-pub(crate) const ALL: [Word; 327] = [
+pub(crate) const ALL: [Word; 334] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::BriefTab,
@@ -558,6 +565,13 @@ pub(crate) const ALL: [Word; 327] = [
     Word::WaitShowsIt,
     Word::WaitListsThem,
     Word::WaitingOnYou,
+    Word::WaitingHead,
+    Word::WaitingEnded,
+    Word::WaitingNothing,
+    Word::WaitingOpenKeys,
+    Word::WaitingMoveKeys,
+    Word::WaitingCommand,
+    Word::KeyWaiting,
     Word::CopyDiffCut,
     Word::CopyJoinEnd,
     Word::CopyJoinMiddle,
@@ -772,6 +786,13 @@ impl Word {
             Self::WaitShowsIt => 455,
             Self::WaitListsThem => 456,
             Self::WaitingOnYou => 457,
+            Self::WaitingHead => 460,
+            Self::WaitingEnded => 461,
+            Self::WaitingNothing => 462,
+            Self::WaitingOpenKeys => 463,
+            Self::WaitingMoveKeys => 464,
+            Self::WaitingCommand => 465,
+            Self::KeyWaiting => 466,
             Self::ClosedHead => 423,
             Self::NoRoleWorks => 424,
             Self::ReadingBrief => 425,
@@ -1194,6 +1215,13 @@ impl Word {
             Self::WaitShowsIt => (&[b"Ctrl-g shows it"], &[]),
             Self::WaitListsThem => (&[b"Ctrl-g lists them"], &[]),
             Self::WaitingOnYou => (&[b"waiting on you"], &[]),
+            Self::WaitingHead => (&[b"Waiting on"], &[]),
+            Self::WaitingEnded => (&[b"Ended"], &[]),
+            Self::WaitingNothing => (&[b"Nothing now"], &[]),
+            Self::WaitingOpenKeys => (&[b"Enter opens on the web \xc2\xb7 Esc"], &[]),
+            Self::WaitingMoveKeys => (&[b"\xe2\x86\x91\xe2\x86\x93 moves \xc2\xb7 Esc closes"], &[]),
+            Self::WaitingCommand => (&[b"What this chat waits on"], &[]),
+            Self::KeyWaiting => (&[b"Ctrl-g shows what it waits on"], &[]),
             Self::CopyDiffCut => (&[b"The diff stops in ", b"."], &[Slot::CopyPath]),
             Self::CopyJoinEnd => (&[b" and "], &[]),
             Self::CopyJoinMiddle => (&[b", "], &[]),
@@ -1641,6 +1669,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Project
         | crate::Own::Brief
         | crate::Own::Needs
+        | crate::Own::Waiting
         | crate::Own::Open
         | crate::Own::Rename
         | crate::Own::Close

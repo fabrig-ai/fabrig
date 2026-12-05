@@ -463,3 +463,429 @@ fn the_chat_waiting_rows_are_their_goldens() {
         }]);
     }
 }
+
+mod list {
+    use super::*;
+    use crate::{Arrow, Event, Own};
+    use conversation::{DELEGATE, TASK, chat_event, chat_limits};
+    use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
+    use skein_lib::Token;
+    use temper_client_domain as d;
+    use temper_client_protocol_wire as wire;
+
+    const GOAL: u64 = DELEGATE;
+    const QUESTION: u64 = 8;
+    const MILESTONE: u64 = 9;
+    const ANSWER: u64 = 10;
+    const LAND: u64 = 11;
+    const FAILED: u64 = 12;
+    const PROJECT: u32 = 1;
+    const MARK: u64 = 10;
+    const ENDED_NEWEST: u64 = 14 * 3600 + 5 * 60;
+    const ENDED_OLDER: u64 = 12 * 3600 + 41 * 60;
+    const ENDED_EARLIEST: u64 = 10 * 3600;
+    const NOW_SECONDS: u64 = 14 * 3600 + 20 * 60;
+    const ENDED_WINDOW: u32 = 3; // The newest three results exercise Completed, Landed and Failed.
+    const BODY: u16 = 20; // 80x24 less the four non-list bands in this fixture.
+    const WAYS: &[&[u8]] = &[b"goal", b"land", b"change", b"release", b"report", b"approve", b"milestone"];
+    const DRAFT: &[u8] = b"some unfinished words";
+    const GOAL_WORDS: &[u8] = b"Get the after-landing test suite green";
+    const ANSWER_WORDS: &[u8] = b"Does this test question look right on the most recent build?";
+
+    fn take_up(root: &mut Domain, up: Up) -> Queue<d::Request> {
+        chat_event(root, d::Event::Client { event: jig_client::Event::Up { up } })
+    }
+
+    fn ended_rows(root: &mut Domain, watch: Token, lines: &[c::TaskLine]) {
+        let pending = take_up(
+            root,
+            Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+                    rows: List::with_capacity(0),
+                    more: false,
+                    ended_mark: MARK,
+                    live_tail: None,
+                }))),
+            },
+        );
+        let mut read = None;
+        for request in &pending {
+            if let d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read: token, what: Readable::Jig(c::Read::Tasks { query, .. }) },
+                    },
+            } = request
+                && query.phase == Some(c::PhaseClass::Ended)
+            {
+                read = Some(*token);
+            }
+        }
+        let read = read.expect("mark requests the ended page");
+        take_up(
+            root,
+            Up::ReadDone {
+                read,
+                result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+                    live: List::with_capacity(0),
+                    live_after: None,
+                    ended_mark: MARK,
+                    ended: c::EndedGroup::Rows { rows: List::from_boxed(lines.into()), after: None, cut: false },
+                })))),
+            },
+        );
+    }
+
+    fn doc(text: &[u8]) -> c::DocumentText {
+        c::DocumentText::complete(conversation::text(text))
+    }
+
+    fn ended(child: &c::Task, at_seconds: u64, ending: c::ChipEnding) -> c::TaskLine {
+        let mut row = super::super::launchpad::line(child.chip.task, b"", at(at_seconds).as_nanos(), true);
+        row.chip.title = child.chip.title.clone();
+        row.chip.executor = child.chip.executor.clone();
+        row.chip.details.details.ending = Some(ending);
+        row.recipes = child.recipes.clone();
+        row.requester = c::Requester::Task(TASK);
+        row
+    }
+
+    fn answer(child: &c::Task) -> c::TaskLine {
+        ended(child, ENDED_NEWEST, c::ChipEnding::Done(c::ResultValue::Words(doc(b"Looks right\nsecond line"))))
+    }
+
+    fn live() -> [c::Task; 3] {
+        let goal = goal_delegate(GOAL, GOAL_WORDS, at(NOW_SECONDS - 4 * 60));
+        let question = question(QUESTION, ME, at(NOW_SECONDS - 2 * 60));
+        let mut milestone = held(MILESTONE, at(NOW_SECONDS - 3600));
+        milestone.chip.title = doc(b"Fuzz discovery mode");
+        milestone.recipes.as_mut().unwrap().name = b"milestone".as_slice().into();
+        [goal, question, milestone]
+    }
+
+    fn list_root(
+        talk: bool,
+        live: &[c::Task],
+        ended: Option<&[c::TaskLine]>,
+        ways: Option<&[&[u8]]>,
+    ) -> (Domain, conversation::Watches) {
+        let mut input = input(live, live);
+        input.talk = talk;
+        input.waiting = true;
+        let mut limits = chat_limits();
+        limits.client.domain.rows = ENDED_WINDOW;
+        let (mut root, watches) = conversation::root_watching(&input, limits);
+        if let Some(rows) = ended {
+            ended_rows(&mut root, watches.ended.unwrap(), rows);
+        }
+        if let Some(offer) = ways {
+            let ways = temper_fixtures::client_documents::offered_ways(PROJECT, offer);
+            take_up(
+                &mut root,
+                Up::FamilyDelivered {
+                    watch: watches.ways.unwrap(),
+                    record: jig_client::Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::ways_panel(&ways),
+                    },
+                    digest: [0; 32],
+                },
+            );
+        }
+        (root, watches)
+    }
+
+    fn sized_view(root: &Domain, columns: u16, rows: u16) -> (Tui, View) {
+        let mut tui = Tui::new(f::ADDRESS);
+        tui.step(Told::Size { columns });
+        tui.step(Told::Body { rows });
+        let mut view = super::super::chat::view();
+        redraw(&mut view, &tui, root);
+        (tui, view)
+    }
+
+    fn redraw(view: &mut View, tui: &Tui, root: &Domain) {
+        crate::build(view, tui, root, at(NOW_SECONDS), &mut Queue::uncapped());
+    }
+
+    fn pick(view: &mut View, tui: &mut Tui, root: &Domain, arrow: Arrow) {
+        let Some(Event::Waiting { pick }) = crate::arrow(view, arrow) else { panic!("a list key: {arrow:?}") };
+        tui.step(Told::Waiting { pick });
+        redraw(view, tui, root);
+    }
+
+    fn standing(root: &Domain, size: Size, body: u16) -> (Tui, View) {
+        let (mut tui, mut view) = sized_view(root, size.columns, body);
+        pick(&mut view, &mut tui, root, Arrow::EnterList);
+        (tui, view)
+    }
+
+    fn act(root: &mut Domain, act: d::pages::Act) {
+        chat_event(root, d::Event::Act { action: d::Action::Pages(act) });
+    }
+
+    fn box_value(view: &View) -> (&[u8], Option<u64>) {
+        let node = view.tree().find(view.box_node().unwrap()).unwrap();
+        (&node.value.as_ref().unwrap().text, node.focus)
+    }
+
+    fn shown(view: &View, size: Size) -> Box<[u8]> {
+        frame(view, size).0.text()
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn chat_and_talk_wait_lists_close_without_editing_the_box() {
+        for (talk, close) in [(false, Arrow::EnterList), (false, Arrow::Escape), (true, Arrow::Escape)] {
+            let (mut root, _) = list_root(talk, &live(), None, None);
+            act(&mut root, d::pages::Act::MessageWords { words: DRAFT.into() });
+            let (mut tui, mut view) = standing(&root, FULL, BODY);
+            assert_eq!(tui.waiting_pick().unwrap().task, QUESTION);
+            assert_eq!(box_value(&view), (DRAFT, None));
+            let on = shown(&view, FULL);
+            let on = core::str::from_utf8(&on).unwrap();
+            assert!(on.contains("❯ question"));
+            assert!(on.contains("↑↓ moves · Esc closes"));
+            assert!(!on.contains("◷ Waiting on"));
+            assert!(!on.lines().any(|line| line.trim() == "Ended"));
+            pick(&mut view, &mut tui, &root, close);
+            let (value, focus_request) = box_value(&view);
+            assert_eq!(value, DRAFT);
+            assert!(focus_request.is_some());
+            assert!(core::str::from_utf8(&shown(&view, FULL)).unwrap().contains("◷ Waiting on"));
+        }
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn waiting_is_offered_only_where_a_delegate_can_be_listed() {
+        let (plain, _) = f::live(Some(f::me(&[b"Hello"])));
+        let mut chat_without = list_root(false, &[], None, None).0;
+        let (talk_without, _) = list_root(true, &[], None, None);
+        let (chat_with, _) = list_root(false, &live(), None, None);
+        let answered = answer(&question(ANSWER, ME, f::NOW));
+        let (talk_with, _) = list_root(true, &[], Some(&[answered]), None);
+        for (root, offered) in
+            [(&plain, false), (&chat_without, false), (&talk_without, false), (&chat_with, true), (&talk_with, true)]
+        {
+            let (tui, view) = sized_view(root, FULL.columns, BODY);
+            assert_eq!(crate::offered_own(root, &tui).contains(&Own::Waiting), offered);
+            if root.pages().chat().is_some() {
+                assert_eq!(crate::arrow(&view, Arrow::EnterList).is_some(), offered);
+            }
+        }
+        act(&mut chat_without, d::pages::Act::MessageWords { words: b"/wa".as_slice().into() });
+        let (_, view) = sized_view(&chat_without, FULL.columns, BODY);
+        assert!(
+            !view
+                .tree()
+                .nodes()
+                .iter()
+                .any(|node| node.role == Role::MenuItem && node.name.as_deref() == Some(Own::Waiting.name()))
+        );
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn help_and_the_command_menu_name_the_waiting_list() {
+        for talk in [false, true] {
+            let (mut root, _) = list_root(talk, &live(), None, None);
+            act(
+                &mut root,
+                d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: d::pages::terminal::Command::Help }),
+            );
+            act(&mut root, d::pages::Act::MessageWords { words: b"/wai".as_slice().into() });
+            let (tui, view) = sized_view(&root, FULL.columns, BODY);
+            let notes = crate::view::foot::read_notes(&root, &tui, view.words());
+            assert!(notes.lines.iter().any(|line| line.as_ref() == b"/waiting  What this chat waits on"));
+            assert!(notes.lines.iter().any(|line| line.as_ref() == b"Ctrl-g shows what it waits on"));
+            let item = view
+                .tree()
+                .nodes()
+                .iter()
+                .find(|node| node.role == Role::MenuItem && node.name.as_deref() == Some(Own::Waiting.name()))
+                .unwrap();
+            assert_eq!(crate::event(&view, item.id, skein_ui::Act::Press), Some(Event::Own { command: Own::Waiting }));
+        }
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn the_waiting_list_aligns_tags_states_results_and_times() {
+        let mut child = question(ANSWER, ME, f::NOW);
+        child.chip.title = doc(ANSWER_WORDS);
+        let answer = answer(&child);
+        let mut land = goal_delegate(LAND, b"Merge the patch", f::NOW);
+        land.recipes.as_mut().unwrap().name = b"land".as_slice().into();
+        let landed = ended(
+            &land,
+            ENDED_OLDER,
+            c::ChipEnding::Done(c::ResultValue::Change {
+                kind: 1,
+                part: c::Part { connector: wire::FORGE, kind: c::PartKind::Result, key: c::PartKey::Number(LAND) },
+                words: doc(b"aabbccddee"),
+            }),
+        );
+        let mut job = goal_delegate(FAILED, b"Check the runner", f::NOW);
+        job.recipes.as_mut().unwrap().name = b"review-failure".as_slice().into();
+        let failed = ended(&job, ENDED_EARLIEST, c::ChipEnding::Failed(doc(b"Tests failed\nignored detail")));
+        let (root, _) = list_root(false, &live(), Some(&[answer, landed, failed]), Some(WAYS));
+        let (_, view) = standing(&root, FULL, BODY);
+        let printed = shown(&view, FULL);
+        let printed = core::str::from_utf8(&printed).unwrap();
+        let mut lines = printed.lines().skip_while(|line| !line.starts_with("Waiting on"));
+        let rows: [&str; 8] = core::array::from_fn(|_| lines.next().expect("eight waiting lines"));
+        assert!(rows[0].ends_with("Enter opens on the web · Esc"));
+        assert!(rows[1].starts_with("❯ question        Which run"), "{}", rows[1]);
+        assert!(rows[1].contains("waiting on you"));
+        assert!(rows[1].ends_with(" 2 min"));
+        assert!(rows[2].starts_with("  milestone       Fuzz discovery mode"));
+        assert!(rows[2].contains("Held"));
+        assert!(rows[2].ends_with(" 1 h"));
+        assert!(rows[3].starts_with("  goal            Get the after-landing"));
+        assert!(rows[3].contains("Running"));
+        assert!(rows[3].ends_with(" 4 min"));
+        assert_eq!(rows[4].trim(), "Ended");
+        assert!(rows[5].contains("Does this test question look…"), "{}", rows[5]);
+        assert!(rows[5].contains("Completed · Looks right"));
+        assert!(rows[5].ends_with("14:05"));
+        assert!(rows[6].contains("Landed") && rows[6].ends_with("12:41"));
+        assert!(rows[7].contains("Failed · Tests failed") && rows[7].ends_with("10:00"));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn the_waiting_tags_use_the_offer_and_fall_back_to_hint() {
+        for (ways, goal, land) in [(Some(WAYS), look::WAY_1, look::WAY_2), (None, look::HINT, look::HINT)] {
+            let mut child = goal_delegate(LAND, b"Merge the patch", f::NOW);
+            child.recipes.as_mut().unwrap().name = b"land".as_slice().into();
+            let row = ended(&child, ENDED_OLDER, c::ChipEnding::Done(c::ResultValue::Report(doc(b"Merged"))));
+            let (root, _) = list_root(false, &live(), Some(&[row]), ways);
+            let (_, view) = standing(&root, FULL, BODY);
+            for (name, paint) in
+                [(b"goal".as_slice(), goal), (b"land", land), (b"question", look::HINT), (b"milestone", look::HINT)]
+            {
+                let span = waiting_nodes(&view)
+                    .iter()
+                    .find(|node| node.role == Role::Text && f::text(view.tree(), node).as_ref() == name)
+                    .unwrap();
+                assert_eq!(span.styles.as_slice(), &[paint]);
+            }
+        }
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn a_pick_follows_its_task_from_live_to_ended() {
+        let live = live();
+        let child = &live[0];
+        let (mut root, watches) = list_root(false, &live, None, None);
+        let (mut tui, mut view) = standing(&root, FULL, BODY);
+        pick(&mut view, &mut tui, &root, Arrow::Down);
+        pick(&mut view, &mut tui, &root, Arrow::Down);
+        let wanted = skein_lib::bytes::copy_of(crate::focus(&view).unwrap());
+        let mut parent = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+        parent.delegates = List::from_boxed(parent.delegates.as_slice()[1..].into());
+        take_up(
+            &mut root,
+            Up::Watched {
+                watch: watches.task.unwrap(),
+                event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(parent))),
+            },
+        );
+        redraw(&mut view, &tui, &root);
+        ended_rows(&mut root, watches.ended.unwrap(), &[answer(child)]);
+        redraw(&mut view, &tui, &root);
+        let rendered = shown(&view, FULL);
+        let rendered = core::str::from_utf8(&rendered).unwrap();
+        assert_eq!(crate::focus(&view), Some(wanted.as_ref()));
+        assert!(rendered.split_once("Ended").unwrap().1.contains("❯ goal"));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn the_waiting_window_keeps_four_body_rows_and_follows_focus() {
+        const ROOM: u16 = 4;
+        let finished = [answer(&question(ANSWER, ME, f::NOW))];
+        let (root, _) = list_root(false, &live(), Some(&finished), None);
+        let size = Size { rows: ROOM + 8, ..FULL };
+        let (mut tui, mut view) = standing(&root, size, ROOM + 4);
+        for _ in live() {
+            pick(&mut view, &mut tui, &root, Arrow::Down);
+        }
+        assert!(view.waiting_height() <= ROOM);
+        assert_eq!(frame(&view, size).1, ROOM + 4 - view.waiting_height());
+        assert!(
+            core::str::from_utf8(&shown(&view, size))
+                .unwrap()
+                .lines()
+                .any(|line| line.starts_with("❯ question") && line.ends_with("14:05"))
+        );
+        pick(&mut view, &mut tui, &root, Arrow::Up);
+        assert_eq!(tui.waiting_pick().unwrap().task, GOAL);
+        pick(&mut view, &mut tui, &root, Arrow::Down);
+        pick(&mut view, &mut tui, &root, Arrow::Down);
+        assert!(!view.waiting_focused());
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
+    fn an_ended_only_chat_lists_nothing_now_then_results() {
+        let row = answer(&question(ANSWER, ME, f::NOW));
+        let (root, _) = list_root(false, &[], Some(&[row]), None);
+        let (_, view) = standing(&root, FULL, BODY);
+        let printed = shown(&view, FULL);
+        let printed = core::str::from_utf8(&printed).unwrap();
+        assert!(printed.contains("Nothing now"));
+        assert!(printed.split_once("Ended").unwrap().1.contains("❯ question"));
+    }
+
+    #[test]
+    #[expect(clippy::disallowed_macros, reason = "the golden test embeds its frames")]
+    fn the_waiting_list_is_its_goldens() {
+        use super::super::goldens::{Golden, check};
+        let mut child = question(ANSWER, ME, f::NOW);
+        child.chip.title = doc(ANSWER_WORDS);
+        let mut milestone = goal_delegate(LAND, b"Fuzz targets for skein's HTTP machines and their syncs", f::NOW);
+        milestone.recipes.as_mut().unwrap().name = b"milestone".as_slice().into();
+        let complete = ended(&milestone, ENDED_OLDER, c::ChipEnding::Done(c::ResultValue::Report(doc(b""))));
+        let (root, _) = list_root(false, &live(), Some(&[answer(&child), complete]), Some(&WAYS[..6]));
+        let (_, small) = standing(&root, FULL, BODY);
+        let (_, wide) = standing(&root, TALL, TALL.rows - 4);
+        for (name, view, size, scheme, want) in [
+            (
+                "chat-waiting-list-100x30-dark",
+                &wide,
+                TALL,
+                Scheme::Dark,
+                include_bytes!("golden/chat-waiting-list-100x30-dark.txt").as_slice(),
+            ),
+            (
+                "chat-waiting-list-80x24-dark",
+                &small,
+                FULL,
+                Scheme::Dark,
+                include_bytes!("golden/chat-waiting-list-80x24-dark.txt").as_slice(),
+            ),
+            (
+                "chat-waiting-list-80x24-light",
+                &small,
+                FULL,
+                Scheme::Light,
+                include_bytes!("golden/chat-waiting-list-80x24-light.txt").as_slice(),
+            ),
+        ] {
+            check(&[Golden {
+                name,
+                tree: view.tree(),
+                scheme,
+                size,
+                background: Some(theme::palette(scheme)[0].1),
+                focus: focus(),
+                want,
+            }]);
+        }
+    }
+}

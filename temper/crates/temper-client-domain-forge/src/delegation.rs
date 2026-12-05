@@ -114,21 +114,7 @@ pub fn facts(task: &c::Task) -> Facts<'_> {
     {
         state = State::Landed;
     }
-    let words = match value {
-        Some(
-            c::ResultValue::Report(words)
-            | c::ResultValue::OwnerVerdict { words, .. }
-            | c::ResultValue::Verdict { words, .. }
-            | c::ResultValue::Connector { summary: words, .. }
-            | c::ResultValue::Change { words, .. }
-            | c::ResultValue::Choice { reason: words, .. }
-            | c::ResultValue::Failure(words)
-            | c::ResultValue::Words(words)
-            | c::ResultValue::Approved { words: Some(words), .. },
-        ) => Some(words.bytes()),
-        Some(c::ResultValue::Approved { words: None, .. }) | None => None,
-    }
-    .or(reason);
+    let words = result_words(value).or(reason);
     if state == State::Landed
         && let Some(words) = words
     {
@@ -165,6 +151,50 @@ pub fn facts(task: &c::Task) -> Facts<'_> {
         },
     }
 }
+/// An ended line's outcome, with words for a completed or failed result.
+#[must_use]
+pub fn line_ending(line: &c::TaskLine) -> (State, Option<&[u8]>) {
+    match &line.chip.details.details.ending {
+        Some(c::ChipEnding::Done(c::ResultValue::Change { kind: 1, .. })) => (State::Landed, None),
+        Some(c::ChipEnding::Done(value)) => (State::Done, result_words(Some(value))),
+        Some(c::ChipEnding::Failed(reason)) => (State::Failed, Some(reason.bytes())),
+        Some(c::ChipEnding::Cancelled { .. }) => (State::Cancelled, None),
+        None => match line.chip.phase {
+            c::Phase::Done => (State::Done, None),
+            c::Phase::Failed => (State::Failed, None),
+            c::Phase::Cancelled => (State::Cancelled, None),
+            c::Phase::Ended
+            | c::Phase::Waiting
+            | c::Phase::Idle
+            | c::Phase::Due
+            | c::Phase::Preparing
+            | c::Phase::Claimed
+            | c::Phase::Running
+            | c::Phase::BackingOff
+            | c::Phase::Active
+            | c::Phase::Held
+            | c::Phase::Closing => (State::Ended, None),
+        },
+    }
+}
+
+fn result_words(value: Option<&c::ResultValue>) -> Option<&[u8]> {
+    match value {
+        Some(
+            c::ResultValue::Report(words)
+            | c::ResultValue::OwnerVerdict { words, .. }
+            | c::ResultValue::Verdict { words, .. }
+            | c::ResultValue::Connector { summary: words, .. }
+            | c::ResultValue::Change { words, .. }
+            | c::ResultValue::Choice { reason: words, .. }
+            | c::ResultValue::Failure(words)
+            | c::ResultValue::Words(words)
+            | c::ResultValue::Approved { words: Some(words), .. },
+        ) => Some(words.bytes()),
+        Some(c::ResultValue::Approved { words: None, .. }) | None => None,
+    }
+}
+
 /// The first line of the engine's landing words is its lowercase merge commit id.
 #[must_use]
 pub fn merge_commit(words: &[u8]) -> Option<&[u8]> {

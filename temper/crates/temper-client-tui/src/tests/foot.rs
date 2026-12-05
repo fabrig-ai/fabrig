@@ -1750,6 +1750,7 @@ fn help_keys_follow_the_screen() {
             Some(escape),
             pane,
             calls,
+            calls.map(|_| "Ctrl-g shows what it waits on"),
             Some("Ctrl+C closes temper"),
         ];
         for line in expected.into_iter().flatten() {

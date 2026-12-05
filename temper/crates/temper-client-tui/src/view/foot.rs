@@ -35,6 +35,8 @@ pub(crate) struct Foot {
     pub composer: Option<Composer>,
     pub working: working::Row,
     pub waiting: Option<waiting::Row>,
+    pub waiting_list: Option<waiting::list::Panel>,
+    pub origin: crate::Origin,
     pub project: Option<Box<[u8]>>,
     pub own_change: Option<Box<[u8]>>,
     pub paused: bool,
@@ -69,7 +71,8 @@ impl Foot {
     pub(super) fn tick(&self) -> Option<Wall> {
         let project = if self.projects_open() { self.project_tick } else { None };
         let waiting = if let Some(row) = &self.waiting { row.tick() } else { None };
-        [self.tick, project, waiting].into_iter().flatten().min()
+        let standing = if let Some(list) = &self.waiting_list { list.tick() } else { None };
+        [self.tick, project, waiting, standing].into_iter().flatten().min()
     }
 }
 #[derive(Debug)]
@@ -368,6 +371,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         working: working::Row::Empty,
         waiting: None,
+        waiting_list: None,
+        origin: tui.address().clone(),
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
             None => None,
@@ -532,8 +537,9 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     } else {
         Box::default()
     };
+    let notice = if part.waiting_list.is_none() { part.notice.as_deref() } else { None };
     let mut right = List::with_capacity(13);
-    if let Some(notice) = &part.notice {
+    if let Some(notice) = notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else if let Some(keys) = row_keys {
         right.push((words.say(keys, &[]), look::HINT, QuietPart::Keep)).expect("one row hint fits");
@@ -621,8 +627,8 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
         keep_from = next;
         total = occupied.saturating_add(right_width(&right, separator_width, keep_from));
     }
-    let narrow_notice = part.notice.is_some() && total > room;
-    let walking = part.notice.is_none()
+    let narrow_notice = notice.is_some() && total > room;
+    let walking = notice.is_none()
         && row_keys.is_none()
         && part.launchpad
         && part.needs.count > 0
@@ -634,7 +640,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     text(b, Role::Text, &part.state, Some(part.style));
     if narrow_notice {
         text(b, Role::Text, &separator, Some(look::FAINT));
-        text(b, Role::Text, part.notice.as_deref().expect("narrow notice is present"), Some(look::SIGNAL));
+        text(b, Role::Text, notice.expect("narrow notice is present"), Some(look::SIGNAL));
     }
     if let Some(project) = &part.project {
         text(b, Role::Text, &separator, Some(look::FAINT));
@@ -695,7 +701,9 @@ pub(crate) fn draw(
         bottom(b, &part.state, part.style, words);
         return None;
     };
-    if let Some(waiting) = &part.waiting {
+    if let Some(waiting) = &part.waiting_list {
+        waiting.draw(b, words);
+    } else if let Some(waiting) = &part.waiting {
         waiting.draw(b);
     }
     b.open(Role::Form);
@@ -743,7 +751,11 @@ pub(crate) fn draw(
         }
         let key_hint = if keys_shown { Some(Word::KeysClose) } else { row_keys };
         quiet(b, part, words, key_hint);
-        part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
+        if part.waiting_list.is_some() {
+            Some(Event::Waiting { pick: None })
+        } else {
+            part.renaming.then_some(Event::Act { act: Act::ChatName(chat_name::Act::Cancel) })
+        }
     };
     b.close();
     escape

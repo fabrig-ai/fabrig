@@ -145,7 +145,7 @@ fn delegate_wait(line: &c::TaskLine, root: &Domain, me: &c::Me, words: &Words) -
 pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &Words, wall: Wall) -> Activity {
     let mut entry = read(line, Row::Goal { task: piece.task }, piece.title, false, me, words, wall);
     let way = if is_utf8(&piece.way) { piece.way } else { utf8_replaced(&piece.way) };
-    entry.tag = Some(Tag { words: way, paint: tag_paint(piece.place) });
+    entry.tag = Some(Tag { words: way, paint: super::tag_paint(piece.place) });
     if line.delegates_total > 0 {
         entry.delegates = words.say(
             Word::DirectTasks,
@@ -153,18 +153,6 @@ pub(super) fn piece(piece: work::Piece, line: &c::TaskLine, me: &c::Me, words: &
         );
     }
     entry
-}
-
-const fn tag_paint(place: u32) -> Style {
-    match place {
-        1 => look::WAY_1,
-        2 => look::WAY_2,
-        3 => look::WAY_3,
-        4 => look::WAY_4,
-        5 => look::WAY_5,
-        6 => look::WAY_6,
-        _ => look::HINT,
-    }
 }
 
 fn read(

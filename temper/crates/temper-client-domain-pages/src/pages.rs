@@ -1799,6 +1799,7 @@ fn step_with_approvals(
         chat.next = chat.next.max(pages.next);
         chat.refresh_talk(client, out);
     }
+    configure_waiting(pages, env, client, out);
     chat_inbox(pages, env, client, out);
     choice::refresh(pages, client);
     redirect_chat(pages, client, out);
@@ -1806,6 +1807,24 @@ fn step_with_approvals(
         pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
     }
 }
+fn configure_waiting(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    if !pages.launchpad {
+        return;
+    }
+    let Some(chat) = &mut pages.chat else { return };
+    // A chat's address has no project; the task supplies the query's scope.
+    let project = match pages.address.project() {
+        Some(project) => project,
+        None => {
+            let Some(task) = chat.task(client) else { return };
+            task.project
+        }
+    };
+    chat.watch_ended(project, env.limits.client.domain.rows, out);
+    pages.next = pages.next.max(chat.next);
+    watch_project_ways(pages, project, env, out);
+}
+
 fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
     if pages.project_ways.is_none() {
         pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
@@ -2799,7 +2818,7 @@ fn went(
         if let Some(page) = pages.how.take() {
             page.leave(out);
         }
-        let keep_ways = !returned
+        let keep_ways = !(returned || pages.launchpad && pages.chat.is_some())
             && match &pages.project_ways {
                 Some(ways) => {
                     let project = ways.project();

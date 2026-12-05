@@ -131,3 +131,9 @@ fn ctrl_c_before_work_ends_leaves_the_question_standing() {
     front.head_is("Stop the box?");
     front.key_stops();
 }
+
+pub(super) fn waiting_host() -> Host {
+    let mut front = Front::with_chat();
+    front.read(Read::ParkedOnDelegate);
+    front.host
+}

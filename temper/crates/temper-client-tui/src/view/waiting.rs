@@ -1,4 +1,5 @@
-//! What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 1 and 3).
+//! What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 1 to 3).
+pub(crate) mod list;
 use super::{foot::width, launchpad, text, working};
 use crate::{
     look,
@@ -201,6 +202,17 @@ impl Row {
     }
 }
 
+// A title or a result is one display line, never wrapped by an embedded break.
+fn one_line(bytes: &[u8]) -> Box<[u8]> {
+    let mut line = copy_of(bytes);
+    for byte in &mut line {
+        if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
+            *byte = b' ';
+        }
+    }
+    line
+}
+
 #[expect(clippy::disallowed_methods, reason = "twenty title characters are counted as Unicode scalars")]
 fn fit_title(title: &[u8], room: u32, words: &Words) -> Option<Box<[u8]>> {
     let (cut, kept) = launchpad::cut(title, skein_lib::usize_of(room), words);
@@ -243,13 +255,7 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, words: &Words) -> 
     if base_width <= room {
         let title_width = base_width.saturating_add(width(&before)).saturating_add(width(&after));
         let separator = words.say(Word::Separator, &[]);
-        let mut title = copy_of(delegation::facts(first.task).title);
-        // A task title is drawn in one row even if it contains a line break.
-        for byte in &mut title {
-            if *byte == b'\n' || *byte == b'\r' || *byte == b'\t' {
-                *byte = b' ';
-            }
-        }
+        let title = one_line(delegation::facts(first.task).title);
         let levels = if status.is_some() { 2_u8 } else { 0 };
         for level in (0..=levels).rev() {
             let state = if level > 0 { status.as_ref() } else { None };

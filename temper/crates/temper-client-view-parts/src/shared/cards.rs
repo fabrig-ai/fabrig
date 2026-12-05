@@ -15,6 +15,11 @@ pub struct DelegationLine {
 pub fn delegation_line(task: &c::Task, w: &Words) -> DelegationLine {
     crate::cards::delegation::line(task, w)
 }
+/// The state words shared by the card and the waiting list.
+#[must_use]
+pub fn delegation_state(state: temper_client_domain::pages::delegation::State, w: &Words) -> Box<[u8]> {
+    crate::cards::delegation::state_words(state, w)
+}
 /// The whole title for a TUI chat card (temper/docs/design/client/tui/pages/chat.md, 1, a card).
 #[must_use]
 pub fn proposal_title(card: &Card) -> Option<Box<[u8]>> {

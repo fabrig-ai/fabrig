@@ -570,7 +570,15 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Project | Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => {}
+            Own::Project
+            | Own::Brief
+            | Own::Needs
+            | Own::Waiting
+            | Own::Open
+            | Own::Rename
+            | Own::Close
+            | Own::Tell
+            | Own::Theme => {}
         }
     }
     for command in commands {
@@ -605,6 +613,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     Own::Project
                     | Own::Brief
                     | Own::Needs
+                    | Own::Waiting
                     | Own::Open
                     | Own::Rename
                     | Own::Close
@@ -627,6 +636,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Brief => words.say(Word::BriefCommand, &[]),
         Own::Needs => words.say(Word::NeedsCommand, &[]),
+        Own::Waiting => words.say(Word::WaitingCommand, &[]),
         Own::Open => words.say(Word::OpenCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),

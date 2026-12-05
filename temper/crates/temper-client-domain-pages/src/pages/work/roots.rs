@@ -238,7 +238,7 @@ fn pieces(
         let piece = Piece {
             task,
             way: recipes.name.clone(),
-            place: place(offered, &recipes.name),
+            place: project_ways::place(offered, &recipes.name),
             title: copy_of(row.chip.title.bytes()),
             source_chat: source_chat.cloned(),
             state,
@@ -252,15 +252,6 @@ fn pieces(
         pieces.push(ranked.remove(&key).expect("ranked piece is held")).expect("one line per piece");
     }
     pieces
-}
-
-fn place(offered: &[w::WayRow], name: &[u8]) -> u32 {
-    for (index, row) in offered.iter().enumerate() {
-        if row.name.as_ref() == name {
-            return u32::try_from(index).expect("offered ways fit").checked_add(1).expect("offer position fits");
-        }
-    }
-    0
 }
 
 fn queue(panel: Option<&w::ChangesPanel>, task: u64) -> (bool, Option<&w::Attention>) {

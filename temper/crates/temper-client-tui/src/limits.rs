@@ -4,8 +4,8 @@ use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
-// Twenty commands and eight keys.
-pub(crate) const HELP_LINES: u32 = 28;
+// Twenty-one commands and nine keys.
+pub(crate) const HELP_LINES: u32 = 30;
 pub const STEP: u32 = 64;
 pub const STARTING: u32 = 4;
 pub const WALK: u32 = 64;
@@ -141,6 +141,7 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .checked_add(project_text)?
         .checked_add(path)?;
     let copy = copy_room(domain, &forge, u32::from(columns))?;
+    let waiting = waiting_room(domain, u32::from(columns))?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -156,17 +157,28 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {
-        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?.checked_add(copy.nodes)?,
+        nodes: screens
+            .nodes
+            .max(view.nodes)
+            .checked_add(front_nodes)?
+            .checked_add(copy.nodes)?
+            .checked_add(waiting.nodes)?,
         depth: screens.depth.max(view.depth),
-        text_per_node: screens.text_per_node.max(view.text_per_node).max(copy.text_per_node),
-        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?.checked_add(copy.text_bytes)?,
+        text_per_node: screens.text_per_node.max(view.text_per_node).max(copy.text_per_node).max(waiting.text_per_node),
+        text_bytes: screens
+            .text_bytes
+            .max(view.text_bytes)
+            .checked_add(front_text)?
+            .checked_add(copy.text_bytes)?
+            .checked_add(waiting.text_bytes)?,
         drawing_bytes: screens.drawing_bytes.max(view.drawing_bytes),
         styles_per_node: screens.styles_per_node.max(view.styles_per_node),
         patches: screens
             .patches
             .max(view.patches)
             .checked_add(front_nodes.checked_mul(4)?)?
-            .checked_add(copy.patches)?,
+            .checked_add(copy.patches)?
+            .checked_add(waiting.patches)?,
         bindings: screens.bindings.max(view.bindings).checked_add(1)?,
         slots: screens.slots.max(view.slots),
         markdown_depth: screens.markdown_depth.max(view.markdown_depth),
@@ -174,6 +186,27 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         scene_bytes: screens.scene_bytes.max(view.scene_bytes),
     };
     if skein_ui::valid(&limits) { Some(limits) } else { None }
+}
+
+fn waiting_room(domain: &Domain, columns: u32) -> Option<skein_ui::Limits> {
+    // One page of ended rows and the chat task's bounded set of live delegates.
+    let rows = domain.client.domain.rows.checked_add(domain.client.domain.delegates)?;
+    // An item with ten spans (a styled node and its text each), the region,
+    // two lists, the head and its hint, and the other headings and hints.
+    let nodes = 18_u32.checked_add(rows.checked_mul(21)?)?;
+    // Columns bound the row's spacing, not the bytes of its source words.
+    let padding = columns.max(80);
+    let row = padding
+        .checked_add(domain.client.domain.text)?
+        .checked_add(domain.client.domain.long_text)?
+        .checked_add(192)?; // Way (32 bytes, replaced), state, clock, and separators.
+    Some(skein_ui::Limits {
+        nodes,
+        text_per_node: padding.max(row.saturating_sub(padding)),
+        text_bytes: padding.checked_add(192)?.checked_add(rows.checked_mul(row)?)?,
+        patches: nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
 }
 
 fn copy_room(
