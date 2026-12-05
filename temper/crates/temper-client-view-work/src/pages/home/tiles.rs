@@ -7,6 +7,7 @@ use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, WorkFilter,
+    address::TasksView,
     pages::{
         Act,
         home::{
@@ -151,7 +152,8 @@ fn tasks(
     refused: Option<jig_client::TooLarge>,
     budgets: Budgets,
 ) {
-    let mut tile = Tile::new(w, Word::HomeTasks, Address::Tasks { project, task: None });
+    let address = Address::Tasks { project, task: None, view: TasksView::all() };
+    let mut tile = Tile::new(w, Word::HomeTasks, address);
     if refused.is_none()
         && let Some(counts) = counts
     {

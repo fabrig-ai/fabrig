@@ -26,7 +26,8 @@ moves running work to its way's newest revision. What a start does is
   and 4); the way's `start` recipe says what is made. `goal start`,
   `change start` and `milestone new` are gone, with no alias.
 - **With no `--way`,** the project's default for words alone; with
-  `--from`, the first way `offer` names that takes `diff`. With no such
+  `--from`, the first landing exit `offer` names, never a delegate exit
+  taking `diff` (`../../protocol/way-file.md`, 4.4). With no such
   way, the start is refused: ``acme offers no way that lands code you
   hand in``. For either default, `temper ctl` reads the
   project's ways first (2), then sends the start with no way; where the

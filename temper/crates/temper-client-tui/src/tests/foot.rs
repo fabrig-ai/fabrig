@@ -694,7 +694,7 @@ fn read_states() {
         assert_eq!(part.paused, paused, "{name}");
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
-        assert!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
+        assert!(!view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
         assert_eq!(
             view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::RUNNING)),
             running,
@@ -1463,11 +1463,7 @@ fn calls_key_is_available_on_the_built_conversation() {
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(crate::calls_key(&view), expected, "{name}");
-        assert_eq!(
-            view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)),
-            expected.is_some(),
-            "{name}"
-        );
+        assert_eq!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), draft, "{name}");
         if draft {
             assert_eq!(view.pane_mode(), Some(mode));
         }

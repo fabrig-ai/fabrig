@@ -12,7 +12,7 @@ keeps and serves. Written from `../../../draft/archive/mechanical-changes.md`, s
 - **One work start,** `StartWork` with `from`, sent by `temper ctl work
   start --from BRANCH[@COMMIT]` (`../../../client/ctl/ways.md`, 1).
 - **Its way** (`../../../draft/ways-only.md`, 4.5): the one named, or
-  the first offered that takes `diff`. The way owns the recipe, gates
+  the first offered landing exit. The way owns the recipe, gates
   and destination. The person requests and funds the work, with no
   producing agent and no goal above a change they start at the root.
 - **Taking** (4), its first state: it reads the source branch's head
@@ -31,9 +31,11 @@ keeps and serves. Written from `../../../draft/archive/mechanical-changes.md`, s
 optional way and repository (`../../../client/ctl/ways.md`, 1 and 4).
 `from` gives the source branch, with `at` absent for the head when the
 change takes it, or the commit meant, 40 or 64 lowercase hexadecimal
-digits. It supplies `diff` to a way taking `diff`, otherwise `branch`
-to a way taking `branch`. With no way named, use the first way `offer`
-names that takes `diff`, not the default for words alone. With none,
+digits. It supplies `diff` to a way taking `diff`, a delegate exit's
+through the project's landing exit first (3), otherwise `branch` to a
+way taking `branch`. With no way named, use the first landing exit
+`offer` names (`../../../protocol/way-file.md`, 4.4), never a delegate
+exit taking `diff`, nor the default for words alone. With none,
 refuse: ``acme offers no way that lands code you hand in``. There is no
 landing branch in the request: the recipe's `into` decides it, `base`
 being the repository's adopted landing branch (`../adoption.md`, 12).
@@ -81,6 +83,22 @@ answer and starts nothing twice (`../../../client/ctl/ways.md`, 1).
   catch-up base remains its ordinary landing base. Nothing writes,
   holds or deletes the person's ref. With no source the work starts
   its branch as it did before (`../../../protocol/way-file.md`, 4.4).
+- **A delegate exit taking `diff`** (`../../../draft/land-first.md`, 3)
+  lands the source first, as an accept does
+  (`../../copies/offers.md`, 3.4): the act makes two roots of the
+  person's in one batch, the project's landing exit's handed change
+  from the source, resolved and kept as a start naming that way is, and
+  the named way's start, depending on the change by its place in the
+  batch, so it starts once the change has landed and is held where the
+  change fails or closes. Both take the start's words. `--budget` or
+  `--as-allowed` funds the way's start alone; the change takes the
+  landing exit's start budget where its recipe sets one, and none
+  otherwise. The answer is a work start's, naming the way's root. A
+  start that gathers is refused, nothing made, since a gathering takes
+  no dependency (jig's `domain/tasks/gatherings.md`, 2) and its goals
+  come later: ``way `milestone` makes a milestone, which can't wait for
+  your branch to land: offer it from a chat, or land the branch
+  first``.
 
 ### 3.1 Parameter 19, the source
 

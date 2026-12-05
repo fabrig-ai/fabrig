@@ -4,6 +4,7 @@ use super::{
     Act, Request,
     activity::{Asking, READ_FIRST, READ_MOST, signed_out},
     inbox::Card,
+    task_output::{Navigate, Output},
 };
 use crate::{Address, Limits, owner::Owner};
 use alloc::boxed::Box;
@@ -339,6 +340,8 @@ pub struct Task {
     pub goal: Option<super::goal::Goal>,
     pub milestone: Option<Box<super::milestone::Page>>,
     pub shape: Shape,
+    /// A job's output, on any page shape (temper/docs/design/client/pages/task-output.md, 2–4).
+    pub output: Option<Box<Output>>,
     pub latest: Option<Box<c::ActivityPage>>,
     pub thread: jig_client::thread::Thread,
     pub final_task: Option<Box<c::Task>>,
@@ -389,6 +392,7 @@ impl Task {
             goal: None,
             milestone: None,
             shape: Shape::Unknown,
+            output: None,
             latest: None,
             thread,
             final_task: None,
@@ -433,6 +437,12 @@ impl Task {
         reason = "composer dispatch lists every page act, including Ask how and role talks"
     )]
     pub fn act(&mut self, env: &Env<Limits>, client: &Client, act: Act, serial: &mut u64, out: &mut Queue<Request>) {
+        if let Some(output) = &mut self.output
+            && let Some(navigation) = Navigate::for_act(&act)
+        {
+            output.navigate(navigation, out);
+            return;
+        }
         if self.shape != Shape::Agent && self.shape != Shape::Tracked {
             return;
         }
@@ -454,7 +464,7 @@ impl Task {
                     self.asking.ask(self.activity, newer, out);
                 }
             }
-            Act::Older | Act::Newer | Act::Latest => {}
+            Act::Older | Act::Newer | Act::Latest | Act::ShowProcess { .. } => {}
             Act::ChangeProposal { .. }
             | Act::Amend
             | Act::AmendWords { .. }
@@ -523,8 +533,6 @@ impl Task {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
-            | Act::TasksStuck
-            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -676,13 +684,12 @@ impl Task {
             | Act::Older
             | Act::Newer
             | Act::Latest
+            | Act::ShowProcess { .. }
             | Act::ClosedChats
             | Act::MoreGoals
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
-            | Act::TasksStuck
-            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::Filter { .. }
@@ -850,6 +857,9 @@ impl Task {
         if let Some(ended) = &self.ended {
             unwatch(ended.handle, out);
         }
+        if let Some(output) = &self.output {
+            output.leave(out);
+        }
         for card in &self.cards {
             unwatch(card.handle, out);
         }
@@ -964,6 +974,9 @@ impl Task {
             Told::Page { handle, page } if handle == self.activity => {
                 self.activity_page(now, client, page, out);
             }
+            Told::Page { handle, page } if self.owns_output(handle) => {
+                self.output.as_mut().expect("output owns this handle").page(now, client, handle, page, out);
+            }
             Told::Changed { handle } if handle == self.tree => {
                 self.tree_changed(client, out);
             }
@@ -1000,6 +1013,10 @@ impl Task {
         }
         true
     }
+    fn owns_output(&self, handle: Handle) -> bool {
+        if let Some(output) = &self.output { output.owns(handle) } else { false }
+    }
+
     fn tree_changed(&mut self, client: &Client, out: &mut Queue<Request>) {
         let document = client.document(self.tree);
         if let Some(jig_client::Document { too_large: Some(_), .. }) = document {
@@ -1062,6 +1079,9 @@ impl Task {
             read(self.document, c::Read::Task { task: self.number }, out);
         }
         self.asking.fire(now, self.activity, out);
+        if let Some(output) = &mut self.output {
+            output.fire(now, out);
+        }
         if let Some(goal) = &mut self.goal {
             goal.fire(now, out);
         }
@@ -1076,7 +1096,12 @@ impl Task {
             Some(goal) => goal.next_deadline(),
             None => None,
         };
-        super::activity::earliest(super::activity::earliest(document, self.asking.next_deadline()), goal)
+        let output = match &self.output {
+            Some(output) => output.next_deadline(),
+            None => None,
+        };
+        let activity = super::activity::earliest(document, self.asking.next_deadline());
+        super::activity::earliest(activity, super::activity::earliest(goal, output))
     }
     fn activity_page(&mut self, now: Time, client: &Client, page: Readout, out: &mut Queue<Request>) {
         let why = super::activity::read_end(client, &page);
@@ -1212,7 +1237,24 @@ impl Task {
             page.leave(out);
         }
     }
+    fn output_changed(&mut self, task: &c::Task, out: &mut Queue<Request>) {
+        if let c::ChipExecutor::Job { .. } = task.chip.executor {
+            if let Some(output) = &mut self.output {
+                output.changed(task, out);
+            } else {
+                let list = handle(self.next);
+                let output = handle(self.next.checked_add(1).expect("task handles fit"));
+                self.next = self.next.checked_add(2).expect("task handles fit");
+                let bytes = super::chat::thread_limits(&self.limits).bytes;
+                self.output = Some(Box::new(Output::new(task, list, output, bytes, out)));
+            }
+        } else if let Some(output) = self.output.take() {
+            output.leave(out);
+        }
+    }
+
     fn changed(&mut self, task: &c::Task, out: &mut Queue<Request>) {
+        self.output_changed(task, out);
         let milestone = temper_client_domain_forge::milestones::is(&task.chip);
         let reads_ended = !milestone
             && match task.chip.executor {
@@ -1303,7 +1345,7 @@ impl Task {
 fn handle(number: u64) -> Handle {
     Handle { asker: Owner::Pages.asker(), number }
 }
-fn unwatch(handle: Handle, out: &mut Queue<Request>) {
+pub(super) fn unwatch(handle: Handle, out: &mut Queue<Request>) {
     out.push(Request::Client(jig_client::Event::Unwatch { handle }));
 }
 fn read(handle: Handle, read: c::Read, out: &mut Queue<Request>) {

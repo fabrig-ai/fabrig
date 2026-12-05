@@ -14,6 +14,21 @@ pub const SHORT_END: &str = "The whole answer.";
 pub const INCOMING: &str = "New words from the other reader.";
 pub const SENT: &str = "Sent while far back in the conversation.";
 
+pub const TASKS_TITLE: &str = "Inspect the committed transcript";
+pub const TASKS_INITIAL: u32 = 3;
+pub const TASKS_AWAY: u32 = 4;
+pub const TASKS_TAIL: u32 = 5;
+
+#[must_use]
+pub fn tasks_input(turn: u32) -> String {
+    format!("Please commit Tasks turn {turn}.")
+}
+
+#[must_use]
+pub fn tasks_reply(turn: u32) -> String {
+    format!("Committed Tasks turn {turn}.")
+}
+
 // The page's small-window setting holds its long_text: a thirty-second of a person's
 // document_bytes, using the same window mechanism (temper/docs/design/client/web/testing.md, 3).
 #[cfg(test)]
@@ -100,6 +115,17 @@ pub fn anchoring_on() -> Step {
     Step::Viewport { width: 1280, height: 800 }
 }
 
+fn tasks_replies() -> Vec<(String, String)> {
+    // These lines span over two 600 px viewports while several turns fit the reader's window.
+    const LINES: usize = 80;
+    (1..=TASKS_TAIL)
+        .map(|turn| {
+            let input = if turn == 1 { TASKS_TITLE.into() } else { tasks_input(turn) };
+            (input, format!("{}\n{}", tasks_reply(turn), "Keep this committed line.\n".repeat(LINES)))
+        })
+        .collect()
+}
+
 pub(crate) fn configure() -> serde_json::Value {
     let short = [
         (SHORT_START.into(), SHORT_END.into()),
@@ -107,8 +133,10 @@ pub(crate) fn configure() -> serde_json::Value {
         (INCOMING.into(), "scripted model".into()),
         (SENT.into(), "scripted model".into()),
     ];
-    serde_json::json!({"cued": [copy_script(&short), copy_script(&position_replies()), copy_script(&long_replies())],
-        "asked": [], "otherwise": ["scripted model"]})
+    serde_json::json!({
+        "cued": [copy_script(&short), copy_script(&position_replies()), copy_script(&long_replies()), copy_script(&tasks_replies())],
+        "asked": [], "otherwise": ["scripted model"]
+    })
 }
 
 fn copy_script(replies: &[(String, String)]) -> serde_json::Value {

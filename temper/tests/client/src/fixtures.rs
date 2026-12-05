@@ -2445,7 +2445,8 @@ contract = 'change'
     );
 }
 
-fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
+/// Install a repository's ways on the stand and adopt them before opening work.
+pub fn adopt_client_ways(front: &mut Joint, checks: &[&[u8]], files: &[(u32, &[u8], &[u8])]) {
     front.engine.forge = Some(work_ways::work_forge(checks, files));
     adopt_current_home(front);
     let key = engine::Key::Forge(temper_engine_domain_forge::Key::DotTemperRevision { project: GOAL_PROJECT });

@@ -23,6 +23,40 @@ pub struct Selected {
     pub offer: forge::HandedOffer,
     pub repair: Option<u64>,
     pub after: Option<u64>,
+    pub landing: Option<LandingStep>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LandingStep {
+    Open,
+    Wait(u64),
+    Update(u64),
+}
+
+fn landing_step(
+    offer: &forge::CopyOffer,
+    way: &[u8],
+    change: Option<forge::CopyChange>,
+    opening_way: Option<&[u8]>,
+) -> Result<LandingStep, forge::LandRefusal> {
+    let Some(change) = change else { return Ok(LandingStep::Open) };
+    if change.landed {
+        return Ok(LandingStep::Open);
+    }
+    let busy = forge::LandRefusal::Busy { change: change.task };
+    if opening_way != Some(way) {
+        return Err(busy);
+    }
+    if change.offer == offer.number {
+        return Ok(LandingStep::Wait(change.task));
+    }
+    if let Some(repair) = offer.repairs
+        && repair.change == change.task
+    {
+        // The forge still checks the held head and whether the change can take the update.
+        return Ok(LandingStep::Update(change.task));
+    }
+    Err(busy)
 }
 
 /// Judge the kept offer using the copy, holder and change facts read by the engine.
@@ -56,7 +90,7 @@ pub fn select(
     }
     let copy = copy.ok_or(No::NoOffer)?;
     if let Some(start) = copy.milestone_start(call.offer) {
-        return Err(No::Started { task: start.milestone });
+        return Err(No::Started { task: start.starting_task() });
     }
     let Some(offer) = copy.offer(call.offer) else {
         return Err(missing_offer(copy, call.offer));
@@ -70,6 +104,11 @@ pub fn select(
             return Err(No::Started { task });
         }
         forge::CopyOfferState::Standing => {}
+    }
+    if let Some(landing) = &offer.landing {
+        let step = landing_step(offer, &landing.way, copy.change, opening_way)?;
+        let offer = forge::HandedOffer { holder: call.task, repository: copy.repository, offer: offer.clone() };
+        return Ok(Selected { offer, repair: None, after: None, landing: Some(step) });
     }
     let mut after = None;
     let repair = if let Some(change) = copy.change
@@ -92,7 +131,7 @@ pub fn select(
         None
     };
     let offer = forge::HandedOffer { holder: call.task, repository: copy.repository, offer: offer.clone() };
-    Ok(Selected { offer, repair, after })
+    Ok(Selected { offer, repair, after, landing: None })
 }
 
 fn matches_ended(phase: &tasks::Phase) -> bool {
@@ -102,7 +141,8 @@ fn matches_ended(phase: &tasks::Phase) -> bool {
     }
 }
 
-fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
+#[must_use]
+pub fn missing_offer(copy: &forge::CopyRecord, number: u32) -> forge::LandRefusal {
     use forge::LandRefusal as No;
     if number == 0 {
         return No::NoOffer;

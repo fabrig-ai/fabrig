@@ -459,11 +459,17 @@ fn card_main(
     }
     if card.key.is_some() || card.outcome.is_some() {
         crate::confirm::card_controls(b, root, card, w, bindings);
-        b.close();
-        return;
+    } else {
+        card_acts(b, root, &asked, w, bindings);
     }
+    ask::held_output(b, card, w, bindings);
+    b.close();
+}
+
+fn card_acts(b: &mut Builder, root: &Domain, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
+    let card = asked.card;
     match asked.kind {
-        ask::Kind::Question => question_reply(b, root, &asked, w, bindings),
+        ask::Kind::Question => question_reply(b, root, asked, w, bindings),
         ask::Kind::Words | ask::Kind::Proposal | ask::Kind::Held | ask::Kind::Funds { .. } | ask::Kind::PersonTask => {
             b.open(Role::Slot);
             b.style(look::ASK_CHOICES);
@@ -480,7 +486,6 @@ fn card_main(
             }
         }
     }
-    b.close();
 }
 
 pub(super) fn limit_hold(

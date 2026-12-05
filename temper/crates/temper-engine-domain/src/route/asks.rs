@@ -146,8 +146,8 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector {
                 let task = context.task;
                 super::ways::written_changed(domain, &context);
-                if let Some(request) = domain.handed_made.remove(&task) {
-                    super::land_offer::made(domain, env, request, &context);
+                if let Some(handed) = domain.handed_made.remove(&task) {
+                    super::land_offer::made(domain, env, handed, &context);
                 }
                 forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
@@ -235,10 +235,10 @@ pub(super) fn connector_ask(
         ask @ Ask::Requests(requests::Ask::PartAnswered { .. }) => {
             if connector == domain.config.forge_connector {
                 if let Ask::Requests(requests::Ask::PartAnswered { request, outcome, closed }) = &ask {
+                    super::land_offer::creation(domain, env, *request, outcome);
                     if super::land_offer::milestone::answered(domain, env, decision, *request, outcome, *closed) {
                         return;
                     }
-                    super::land_offer::creation(domain, env, *request, outcome);
                 }
                 forward(domain, ask);
             }

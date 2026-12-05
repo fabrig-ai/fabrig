@@ -18,6 +18,12 @@ use temper_client_domain::pages::chat::{
 
 /// The narrowest window in which both halves read.
 pub const HALVES: u16 = 80;
+pub(crate) const SIDE_PERCENT: u8 = 50;
+
+pub(super) fn conversation_columns(columns: u32) -> u32 {
+    // The side region rounds its share down; the body takes the rest.
+    columns.saturating_sub(columns.saturating_mul(u32::from(SIDE_PERCENT)).div_euclid(100))
+}
 
 #[derive(Debug)]
 pub(crate) struct Pane {

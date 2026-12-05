@@ -94,7 +94,7 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
     }
 }
 
-// The small worlds admit the stock's larger goal charter while keeping Small's store page.
+// The small worlds admit the stock's larger goal charter.
 fn small_limits() -> limits::Limits {
     let mut own = temper_limits_fixtures::small();
     own.root.journal.run_bytes = 32_768;
@@ -1829,7 +1829,8 @@ struct ForgeSeed {
 impl ForgeSeed {
     fn new(root: &temper_engine_domain::Limits, config: &jig_protocol_config::Engine) -> Self {
         Self {
-            checked: crate::store::limits(root, &root.forge, &config.limits.store).unwrap(),
+            checked: crate::store::admit(root, &root.forge, &config.limits.store, None)
+                .expect("fixture store admission"),
             application: temper_protocol_store::application(&root.forge, root.tasks.spec_bytes).unwrap(),
             models: jig_protocol_config::core(config, [7; 16], 7).settings.models,
         }

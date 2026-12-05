@@ -25,5 +25,6 @@ pub mod start_work;
 pub mod status;
 pub mod tier;
 pub mod work_members;
+pub mod work_opening;
 pub mod work_tools;
 pub mod workspace;

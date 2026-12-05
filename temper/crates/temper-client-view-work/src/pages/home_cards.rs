@@ -116,6 +116,9 @@ fn existing(
                 look::NEED_MORE,
             );
         }
+        if let needs::Need::Card(card) = need {
+            ask::held_output(b, card, w, bindings);
+        }
         b.close();
     }
 }

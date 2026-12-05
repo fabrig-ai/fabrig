@@ -1749,27 +1749,63 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-task-paused",
         b"temper-tasks-page",
         b"temper-tasks-row",
-        b"temper-tasks-row-top",
+        b"temper-retired-tasks-row-top",
         b"temper-tasks-kind",
         b"temper-tasks-age",
         b"temper-tasks-why",
         b"temper-tasks-untitled",
         b"temper-tasks-signal",
-        b"temper-tasks-sheet",
-        b"temper-tasks-agent",
-        b"temper-tasks-sheet-head",
-        b"temper-tasks-sheet-title",
-        b"temper-tasks-sheet-facts",
+        b"temper-retired-tasks-sheet",
+        b"temper-retired-tasks-agent",
+        b"temper-retired-tasks-sheet-head",
+        b"temper-retired-tasks-sheet-title",
+        b"temper-retired-tasks-sheet-facts",
         b"temper-tasks-fact",
         b"temper-tasks-fact-label",
-        b"temper-tasks-calls",
+        b"temper-retired-tasks-calls",
         b"temper-tasks-call",
         b"temper-tasks-call-input",
         b"temper-tasks-call-outcome",
-        b"temper-tasks-call-acts",
+        b"temper-retired-tasks-call-acts",
         b"temper-tasks-title",
         b"temper-tasks-result",
-        b"temper-tasks-log-slot",
+        b"temper-retired-tasks-log-slot",
+        b"temper-tasks-knob",
+        b"temper-tasks-knob-label",
+        b"temper-tasks-kind-name",
+        b"temper-tasks-row-words",
+        b"temper-tasks-phase",
+        b"temper-tasks-row-running",
+        b"temper-reserved-966",
+        b"temper-reserved-967",
+        b"temper-reserved-968",
+        b"temper-reserved-969",
+        b"temper-tasks-turn",
+        b"temper-tasks-turn-clock",
+        b"temper-tasks-turn-body",
+        b"temper-tasks-turn-input",
+        b"temper-tasks-turn-input-whole",
+        b"temper-tasks-turn-words",
+        b"temper-reserved-976",
+        b"temper-reserved-977",
+        b"temper-reserved-978",
+        b"temper-reserved-979",
+        b"temper-tasks-detail",
+        b"temper-tasks-detail-head",
+        b"temper-tasks-detail-title",
+        b"temper-tasks-detail-facts",
+        b"temper-tasks-transcript",
+        b"temper-tasks-transcript-head",
+        b"temper-tasks-transcript-tail",
+        b"temper-tasks-detail-body",
+        b"temper-reserved-988",
+        b"temper-reserved-989",
+        b"temper-output",
+        b"temper-output-process",
+        b"temper-output-log",
+        b"temper-output-stderr",
+        b"temper-output-gap",
+        b"temper-output-end",
     ],
     regions: &[b"temper-link"],
 };
@@ -2416,30 +2452,49 @@ pub const GROUP_CONTEXT: Style = Style { owner: owner(), token: 790 };
 pub const GROUP_CARD: Style = Style { owner: owner(), token: 791 };
 pub const FINDING_TITLE: Style = Style { owner: owner(), token: 792 };
 
-// Tasks and its sheet (temper/docs/design/client/pages/tasks.md, 2–3).
+// Tasks list and detail (temper/docs/design/client/pages/tasks.md, 2–3).
 pub const TASKS_PAGE: Style = Style { owner: owner(), token: 937 };
 pub const TASKS_ROW: Style = Style { owner: owner(), token: 938 };
-pub const TASKS_ROW_TOP: Style = Style { owner: owner(), token: 939 };
 pub const TASKS_KIND: Style = Style { owner: owner(), token: 940 };
 pub const TASKS_AGE: Style = Style { owner: owner(), token: 941 };
 pub const TASKS_WHY: Style = Style { owner: owner(), token: 942 };
 pub const TASKS_UNTITLED: Style = Style { owner: owner(), token: 943 };
 pub const TASKS_SIGNAL: Style = Style { owner: owner(), token: 944 };
-pub const TASKS_SHEET: Style = Style { owner: owner(), token: 945 };
-pub const TASKS_AGENT: Style = Style { owner: owner(), token: 946 };
-pub const TASKS_SHEET_HEAD: Style = Style { owner: owner(), token: 947 };
-pub const TASKS_SHEET_TITLE: Style = Style { owner: owner(), token: 948 };
-pub const TASKS_SHEET_FACTS: Style = Style { owner: owner(), token: 949 };
 pub const TASKS_FACT: Style = Style { owner: owner(), token: 950 };
 pub const TASKS_FACT_LABEL: Style = Style { owner: owner(), token: 951 };
-pub const TASKS_CALLS: Style = Style { owner: owner(), token: 952 };
 pub const TASKS_CALL: Style = Style { owner: owner(), token: 953 };
 pub const TASKS_CALL_INPUT: Style = Style { owner: owner(), token: 954 };
 pub const TASKS_CALL_OUTCOME: Style = Style { owner: owner(), token: 955 };
-pub const TASKS_CALL_ACTS: Style = Style { owner: owner(), token: 956 };
 pub const TASKS_TITLE: Style = Style { owner: owner(), token: 957 };
 pub const TASKS_RESULT: Style = Style { owner: owner(), token: 958 };
-pub const TASKS_LOG_SLOT: Style = Style { owner: owner(), token: 959 };
+pub const TASKS_KNOB: Style = Style { owner: owner(), token: 960 };
+pub const TASKS_KNOB_LABEL: Style = Style { owner: owner(), token: 961 };
+pub const TASKS_KIND_NAME: Style = Style { owner: owner(), token: 962 };
+pub const TASKS_ROW_WORDS: Style = Style { owner: owner(), token: 963 };
+pub const TASKS_PHASE: Style = Style { owner: owner(), token: 964 };
+pub const TASKS_ROW_RUNNING: Style = Style { owner: owner(), token: 965 };
+pub const TASKS_TURN: Style = Style { owner: owner(), token: 970 };
+pub const TASKS_TURN_CLOCK: Style = Style { owner: owner(), token: 971 };
+pub const TASKS_TURN_BODY: Style = Style { owner: owner(), token: 972 };
+pub const TASKS_TURN_INPUT: Style = Style { owner: owner(), token: 973 };
+pub const TASKS_TURN_INPUT_WHOLE: Style = Style { owner: owner(), token: 974 };
+pub const TASKS_TURN_WORDS: Style = Style { owner: owner(), token: 975 };
+pub const TASKS_DETAIL: Style = Style { owner: owner(), token: 980 };
+pub const TASKS_DETAIL_HEAD: Style = Style { owner: owner(), token: 981 };
+pub const TASKS_DETAIL_TITLE: Style = Style { owner: owner(), token: 982 };
+pub const TASKS_DETAIL_FACTS: Style = Style { owner: owner(), token: 983 };
+pub const TASKS_TRANSCRIPT: Style = Style { owner: owner(), token: 984 };
+pub const TASKS_TRANSCRIPT_HEAD: Style = Style { owner: owner(), token: 985 };
+pub const TASKS_TRANSCRIPT_TAIL: Style = Style { owner: owner(), token: 986 };
+pub const TASKS_DETAIL_BODY: Style = Style { owner: owner(), token: 987 };
+
+// Job output (temper/docs/design/client/pages/task-output.md, 7).
+pub const OUTPUT: Style = Style { owner: owner(), token: 990 };
+pub const OUTPUT_PROCESS: Style = Style { owner: owner(), token: 991 };
+pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 992 };
+pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
+pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
+pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
 
 #[cfg(test)]
 mod tests {

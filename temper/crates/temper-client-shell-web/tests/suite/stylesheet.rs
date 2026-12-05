@@ -2,10 +2,12 @@ use std::collections::BTreeSet;
 use temper_client_view_words::look::NAMES;
 
 const CSS: &str = include_str!("../../temper.css");
+const TASK_PAGES_CSS: &str = include_str!("../../task-pages.css");
 
 #[test]
 fn every_class_the_stylesheet_selects_is_a_look_name() {
-    let mut source = CSS;
+    let stylesheets = [CSS, TASK_PAGES_CSS].join("\n");
+    let mut source = stylesheets.as_str();
     let mut css = String::new();
     while let Some((before, comment)) = source.split_once("/*") {
         css.push_str(before);
@@ -191,6 +193,58 @@ fn media_blocks(query: &str) -> Vec<&'static str> {
         source = &body[end + 1..];
     }
     blocks
+}
+
+#[test]
+fn tasks_rows_keep_aligned_tracks_and_cut_the_why_before_the_title() {
+    let row = ".temper-tasks-row";
+    assert_eq!(
+        property_values(row, "grid-template-columns"),
+        ["94px minmax(0, 1fr) 52px 44px", "7px minmax(0, 1fr) 52px 44px"]
+    );
+    assert_eq!(property_values(row, "padding"), ["7px 0", "12px 0"]);
+    assert_eq!(property_values(row, "font"), ["14px/20px var(--gf-sans)"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(
+        property_values(".temper-tasks-row:hover :is(.temper-tasks-title, .temper-tasks-untitled)", "text-decoration"),
+        ["underline"]
+    );
+    assert_eq!(property_values(".temper-tasks-age", "text-align"), ["right"]);
+    let title = ".temper-tasks-row-words:has(.temper-tasks-why) > :first-child";
+    assert_eq!(property_values(title, "max-width"), ["70%", "100%"]);
+    assert_eq!(property_values(title, "flex-shrink"), ["0"]);
+    assert_eq!(property_values(".temper-tasks-row-words > *", "text-overflow"), ["ellipsis"]);
+    assert_eq!(property_values(".temper-tasks-why", "flex"), ["1 1 0"]);
+    assert_eq!(property_values(".temper-tasks-knob-label", "font-size"), ["12px"]);
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-tasks-knob"))
+        .expect("Tasks phone rules");
+    assert_eq!(property_values_in(phone, ".temper-tasks-knob", "grid-template-columns"), ["minmax(0, 1fr)"]);
+    assert_eq!(property_values_in(phone, row, "padding"), ["12px 0"]);
+    assert_eq!(property_values_in(phone, ".temper-tasks-row .temper-tasks-kind::before", "margin-inline-end"), ["0"]);
+    for selector in [".temper-tasks-kind-name", ".temper-tasks-why"] {
+        assert_eq!(property_values_in(phone, selector, "display"), ["none"]);
+    }
+}
+
+#[test]
+fn tasks_detail_uses_work_width_and_document_transcript() {
+    let work = "#app > .temper-work-page";
+    let detail = "#app > .temper-tasks-detail";
+    assert_eq!(property_values(work, "max-width"), ["calc(var(--temper-column) + 96px)"]);
+    assert!(property_values(detail, "max-width").is_empty(), "the shared Work width applies");
+    let facts = ".temper-tasks-detail-facts";
+    assert_eq!(property_values(facts, "grid-template-columns"), ["repeat(2, minmax(0, 1fr))", "minmax(0, 1fr)"]);
+    let phone = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .find(|body| body.contains(facts))
+        .expect("Tasks phone rules");
+    assert_eq!(property_values_in(phone, facts, "grid-template-columns"), ["minmax(0, 1fr)"]);
+    let head = ".temper-tasks-transcript-head";
+    assert_eq!(property_values(head, "position"), ["sticky"]);
+    assert_eq!(property_values(head, "background"), ["var(--gf-paper)"]);
+    assert_eq!(property_values(".temper-tasks-transcript", "overflow"), [] as [&str; 0]);
 }
 
 #[test]

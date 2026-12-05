@@ -1517,8 +1517,6 @@ impl Chat {
             | Act::MoreWaits
             | Act::RefreshWaits
             | Act::TasksEarlier
-            | Act::TasksStuck
-            | Act::TasksKind { .. }
             | Act::GoalsFilter { .. }
             | Act::ChatFilter { .. }
             | Act::ClosedChats
@@ -1534,6 +1532,7 @@ impl Chat {
             | Act::StartOver
             | Act::DelegateFate { .. }
             | Act::LeaveTalk
+            | Act::ShowProcess { .. }
             | Act::Pause
             | Act::Amend
             | Act::AmendWords { .. }

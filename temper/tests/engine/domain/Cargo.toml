@@ -45,6 +45,7 @@ temper-engine-service-stock.workspace = true
 temper-service-core.workspace = true
 skein-lib.workspace = true
 temper-engine-domain.workspace = true
+temper-engine-domain-boundary.workspace = true
 temper-engine-domain-translate.workspace = true
 temper-engine-inspect.workspace = true
 jig-inspect.workspace = true
@@ -82,7 +83,6 @@ smith-host-domain.workspace = true
 skein-codec.workspace = true
 temper-client-domain-forge.workspace = true
 temper-docs.workspace = true
-temper-engine-domain-boundary.workspace = true
 temper-engine-domain-reporting.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }
 jig-protocol-store-kit.workspace = true

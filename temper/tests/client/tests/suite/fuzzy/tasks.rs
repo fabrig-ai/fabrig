@@ -2,7 +2,14 @@
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Rng, Time, Token, Wall};
 use std::ops::Range;
-use temper_client_domain::{self as d, Address, Domain, Event, Place, Request, pages::tasks::RowsState};
+use temper_client_domain::{
+    self as d, Action, Address, Domain, Event, Place, Request,
+    address::{TasksOrder, TasksView},
+    pages::{
+        Act,
+        tasks::{Phase, RowsState},
+    },
+};
 use temper_client_view_kit as fixture;
 
 const FIRST: u32 = fixture::PROJECT;
@@ -58,12 +65,35 @@ impl World {
         out
     }
 
-    fn go(&mut self, project: u32, task: Option<u64>) -> Queue<Request> {
-        self.event(Event::Went { place: Place::Address(Address::Tasks { project, task }) })
+    fn go(&mut self, address: &Address) -> Queue<Request> {
+        let out = self.event(Event::Went { place: Place::Address(address.clone()) });
+        assert_eq!(self.root.pages().address(), address, "seed {}: the address owns the picks", self.seed);
+        out
+    }
+
+    fn move_to(&mut self, act: Act, expected: &Address) -> Queue<Request> {
+        let out = self.event(Event::Act { action: Action::Pages(act) });
+        assert!(out.iter().any(|r| matches!(r, Request::Show { address, replace: false } if address == expected)));
+        assert!(out.iter().all(|r| down(r).is_none()), "the act only requests a move");
+        self.go(expected)
+    }
+
+    fn same_census(&self, out: &Queue<Request>, watches: Watches) {
+        self.quiet(out);
+        for request in out {
+            match down(request) {
+                Some(Down::Close { watch }) => assert!(*watch != watches.summary && *watch != watches.rows),
+                Some(Down::Open { subject: Watchable::Jig(c::Subject::Summary { .. }), .. }) => panic!("kept summary"),
+                Some(Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }) => {
+                    assert!(query.label.is_some(), "kept census");
+                }
+                _ => {}
+            }
+        }
     }
 
     fn open(&mut self, project: u32, released: Option<Watches>) -> Watches {
-        let out = self.go(project, None);
+        let out = self.go(&Address::Tasks { project, task: None, view: TasksView::all() });
         let mut summary = None;
         let mut rows = None;
         let mut closed = Vec::new();
@@ -261,14 +291,22 @@ fn sweep(seed: u64) {
     let count = u32::try_from(total).expect("fixture fact");
     let mut read = w.first_cut(watches, project, 1..1 + cut, count, delivery.chance(500));
     let mut base = 1;
-    match navigation.below(3) {
+    let move_kind = navigation.below(3);
+    let picked = TasksView {
+        kinds: Box::new([b"job".as_slice().into()]),
+        states: Box::new([Phase::Queued]),
+        order: if navigation.chance(500) { TasksOrder::Kind } else { TasksOrder::Recent },
+    };
+    let picked_list = Address::Tasks { project, task: None, view: picked.clone() };
+    let out = w.move_to(Act::Go { address: picked_list.clone() }, &picked_list);
+    w.same_census(&out, watches);
+    match move_kind {
         0 => {
-            let out = w.go(project, Some(19));
-            w.quiet(&out);
-            assert!(
-                !out.iter()
-                    .any(|request| matches!(down(request), Some(Down::Close { watch }) if *watch == watches.rows))
-            );
+            let out = w.go(&Address::Tasks { project, task: Some(19), view: picked });
+            w.same_census(&out, watches);
+            let out = w.event(Event::Returned { place: Place::Address(picked_list.clone()) });
+            assert_eq!(w.root.pages().address(), &picked_list);
+            w.same_census(&out, watches);
         }
         1 => {
             let old = read;

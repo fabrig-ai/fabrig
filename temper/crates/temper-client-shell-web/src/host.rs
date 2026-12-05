@@ -27,6 +27,13 @@ pub enum Report {
     Carried { reports: Vec<skein_ui_web::transport::Carried>, writes: u32 },
 }
 
+impl Report {
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn returning(&self) -> bool {
+        matches!(self, Self::Place { .. } | Self::Returned { .. })
+    }
+}
+
 /// A sign-in's tab, carried before the transport (client/web/shell.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TabAct {
@@ -91,9 +98,9 @@ pub struct Host {
     screen: Option<bool>,
     push: Vec<root::pages::told::Duty>,
 }
-fn tasks_at(address: &Address) -> Option<(u32, Option<u64>)> {
-    let Address::Tasks { project, task } = address else { return None };
-    Some((*project, *task))
+fn tasks_list_project(address: &Address) -> Option<u32> {
+    let Address::Tasks { project, task: None, .. } = address else { return None };
+    Some(*project)
 }
 
 impl Host {
@@ -214,7 +221,7 @@ impl Host {
         self.env.wall = wall;
     }
     pub fn report(&mut self, report: Report) -> Duties {
-        let before = tasks_at(&self.address);
+        let before = tasks_list_project(&self.address);
         let traversed = matches!(report, Report::Place { .. });
         let returned = matches!(report, Report::Returned { .. });
         match report {
@@ -249,14 +256,12 @@ impl Host {
         }
         let (asked, writes, tab) = self.duties();
         let show = self.show.take();
-        let viewport = (traversed || show.is_some()).then(|| {
-            if !returned
-                && matches!((before, tasks_at(&self.address)),
-                (Some((project, task)), Some((next_project, next_task)))
-                    if project == next_project && task != next_task)
-            {
+        let pushed = show.as_ref().is_some_and(|(_, replace)| !replace);
+        let list_picks = !traversed && pushed && before.is_some() && before == tasks_list_project(&self.address);
+        let viewport = (traversed || show.is_some()).then_some({
+            if !returned && list_picks {
                 Viewport::Keep
-            } else if show.as_ref().is_some_and(|(_, replace)| !replace) {
+            } else if pushed {
                 Viewport::Top
             } else {
                 Viewport::Restore
@@ -298,6 +303,34 @@ impl Host {
             page.resolve_links(revision, |node| self.href(node), ops);
         }
     }
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn task_frame(&self) -> Option<crate::viewport::TaskFrame> {
+        use crate::viewport::{Content, TaskFrame};
+        use root::pages::task_detail::State;
+        let pages = self.root.pages();
+        let Address::Tasks { project, task: Some(task), .. } = pages.address() else { return None };
+        if self.root.authorization().is_some() || self.root.approval().is_some() {
+            return None;
+        }
+        let client = self.root.client();
+        let content = if matches!(client.link().state, jig_client::Link::SignedOut | jig_client::Link::OutOfDate)
+            || root::pages::welcome::no_project(&self.root)
+        {
+            Content::NoTurns
+        } else if pages.me(client).is_none() {
+            Content::Pending
+        } else if let Some(detail) = pages.task_detail() {
+            match detail.thread() {
+                Some(thread) => Content::transcript(thread),
+                None if matches!(detail.state(), State::Pending | State::ReadingEnd) => Content::Pending,
+                None => Content::NoTurns,
+            }
+        } else {
+            Content::Pending
+        };
+        Some(TaskFrame { selection: (*project, *task), content })
+    }
+
     #[must_use]
     pub fn tree(&self) -> &skein_ui::Tree {
         self.view.tree()

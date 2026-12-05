@@ -4,7 +4,7 @@ Draft, 2026-12-04, from a session with the user on 2026-12-04. Today a hook's ou
 
 ## 1. In one page
 
-- **What it keeps** (section 3): the output of each process a job runs, the hooks `pre-merge`, `merge` and `close`, an offer's `finish`, and the project's `prepare` and `key` commands, stdout and stderr in the order the worker read them, with when each began and how it ended. Bounded per process: the head as it comes and the tail at the end, with what was dropped between said.
+- **What it keeps** (section 3): the output of each process a job runs, the hooks `pre-merge`, `merge` and `close`, an offer's `finish`, and the project's `prepare` and `key` commands, stdout and stderr in the order the worker read them, with when each began and how it ended, whether its hook passed or failed (the user, 2026-12-04). Bounded per process: the head as it comes and the tail at the end, with what was dropped between said.
 - **Where** (4.3): a third log per task, its **output log**, beside its history log and its turns log (jig's `protocol/store/logs.md`, 1): skein-kv's payload log, compressed, appended before the commit that records it, linked into each generation, dropped whole. Its records are jig's, registered and converted as read as a turns log's are.
 - **How it gets there** (4.1 and 4.2): the worker reads both pipes as it does today, cuts what it reads into chunks about once a second, and sends each up the link before the job's answer, kept until the engine says it is kept, as a run's parts are (jig's `protocol/channel/records.md`, 5). The engine commits each chunk to the task's output log.
 - **How long** (section 5): with the task's turns, `retention.turns_ms` after it ends (14 days), by the same stage and the same drop (jig's `protocol/store/retention.md`, 6.1).
@@ -43,7 +43,7 @@ Draft, 2026-12-04, from a session with the user on 2026-12-04. Today a hook's ou
 - **Per process, a head and a tail:** the worker sends what a process prints until `output.head_bytes`; past it, it keeps reading, holds the last `output.tail_bytes` and, as the process ends, sends a gap, the bytes it dropped, then that tail. So a process keeps at most head and tail, as smith keeps a command's output (smith's `protocol/limits.md`, 2.2), and a reader is told where the gap is and how large.
 - **A chunk** is at most `output.chunk_bytes`, sent once that much is read or `output.flush_ms` after its first byte, whichever comes first, and at the process's end.
 - **The worker never stops reading.** A hook is never slowed by its output's way up: past the link's room (4.2) the worker gathers what it reads into the next chunk, and past `output.room_bytes` unacknowledged, drops what follows until room is made, sending a gap in its place. A gap is a fact of the stream, shown where it falls.
-- **These are limits of the deployment,** named and overridden as the others (jig's `protocol/limits.md`, 4). Their defaults are an open question (section 10).
+- **These are limits of the deployment,** named and overridden as the others (jig's `protocol/limits.md`, 4). Their defaults are `output.head_bytes` 8 MiB and `output.tail_bytes` 1 MiB per process, `output.chunk_bytes` 64 KiB, `output.flush_ms` 1,000 and `output.room_bytes` 1 MiB (`../domain/worker/output.md`, 7).
 
 ## 4. From the worker to the store
 
@@ -62,7 +62,7 @@ Draft, 2026-12-04, from a session with the user on 2026-12-04. Today a hook's ou
 
 ### 4.3 The output log
 
-- **One per task,** its number `2^63 + task`, beside the history log `2 × task` and the turns log `2 × task + 1` (jig's `protocol/store/logs.md`, 1), so task logs are bound to tasks below `2^62` (section 10). In the store's `logs/`, so in its generation, its rehearsal and its drops (skein's `data/kv.md`, 6.1 and 6.4).
+- **One per task,** its number `2^63 + task`, beside the history log `2 × task` and the turns log `2 × task + 1` (jig's `protocol/store/logs.md`, 1), so task logs are bound to tasks below `2^62` (jig's `protocol/store/output.md`, 1). In the store's `logs/`, so in its generation, its rehearsal and its drops (skein's `data/kv.md`, 6.1 and 6.4).
 - **A record per chunk,** appended in the commit that keeps it, framed and compressed by skein-kv (`Store::frame`). A process's begin and end are records too.
 - **Its records are jig's value types,** registered and converted as read, as a turns log's are (jig's `protocol/store/transcripts.md`, 6), and never written again.
 - **Places, as the turns log's:** a row per process, its first record's offset, its length and its end once it has one, so a read starts at a process and walks forwards, and the task's document lists its processes without reading the log.
@@ -103,7 +103,7 @@ Draft, 2026-12-04, from a session with the user on 2026-12-04. Today a hook's ou
 
 Each part lands on its own, in this order, each later one built on those before it. While they are built, only the focused and fuzzy suites run (`AGENTS.md`, section 5).
 
-1. **The bounds, measured** (3.2): what fabrig's `close`, `merge` and `pre-merge` print, stdout and stderr, in bytes and in bytes compressed, from a run of each on a goal's branch. It sets section 10's defaults, or asks the user where they would differ. Checked by the figures, written into the milestone's design.
+1. **The bounds, measured** (3.2): what fabrig's `close`, `merge` and `pre-merge` print, stdout and stderr, in bytes and in bytes compressed, from a run of each on a goal's branch. It sets 3.2's defaults, or asks the user where they would differ. Checked by the figures, written into the milestone's design.
 2. **The worker's chunks** (3.1, 3.2 and 4.1), in temper's worker: each process's number, label, chunks, head, tail and gaps, and its end. Checked by the worker's step tests: stdout and stderr interleaved come out in the order read, each run marked with its pipe; output past the head keeps the tail and says the gap; a process killed at its time keeps what it printed up to its kill; a link that takes nothing for a while never stops the process reading, and says what it dropped; a failure's detail is the same bytes as before.
 3. **The link's records** (4.2), in jig: `output`, `output kept` and `output busy`, the hub's room and its resends, and a job's answer after its chunks. Checked by the hub's step tests and the channel's: a chunk sent again after a redial and kept once; a chunk below the committed length acknowledged and not written; a chunk of an attempt not the task's current one kept nowhere; the answer never ahead of its chunks; the records' layouts held by the channel's layout check (jig's `protocol/channel/layouts.md`).
 4. **The output log** (4.3 and section 5), in jig's store: its number, its records' value types, its places, its commit, its drop with the turns. Checked by the store's step tests, with golden bytes for the records as for a history record (jig's `protocol/store/logs.md`, 10); by the store's world, crashed at every file operation, finding each process's output as the acknowledged commits left it; by a generation's link and a rehearsal's copy; and by the turns stage dropping it, a read after the drop answering it gone.
@@ -118,7 +118,4 @@ Each part lands on its own, in this order, each later one built on those before 
 
 ## 10. Open questions
 
-- **The output log's number:** `2^63 + task`, task logs then bound below `2^62`, where every deployment's tasks are (4.3). The other ways: a file per task beside the store, as transcripts were before task logs (jig's `protocol/store/transcripts.md`, 1), a second format to keep; or a job's unused turns log, which a run's checks (section 9) could not share. Recommended: `2^63 + task`.
-- **The bounds' defaults:** recommended `output.head_bytes` 8 MiB and `output.tail_bytes` 1 MiB per process, `output.chunk_bytes` 64 KiB, `output.flush_ms` 1,000 and `output.room_bytes` 1 MiB, after measuring what fabrig's `close` prints, which runs the whole gate: the first milestone measures it and sets them.
-- **Its own horizon:** output could go before the turns, where it outweighs them. Recommended: with the turns, one stage and one limit, until the census of the logs' bytes (skein's `data/kv.md`, 12) shows it heavy.
-- **A pass's output:** kept as a failure's, bounded the same. Keeping only failures would save the store but lose a slow pass's timings. Recommended: keep both.
+None.

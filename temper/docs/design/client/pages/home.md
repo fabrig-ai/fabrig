@@ -295,7 +295,7 @@
       Draw the chosen states in display order. Lingered zeros fill only
       spare lines in display order. Mark the rows the narrow cut leaves
       out as wide-only, with its own "other N" where needed.
-    - *Tasks,* to `Tasks { project, task: None }` (`tasks.md`, 1): the
+    - *Tasks,* to the project's Tasks list with no picks (`tasks.md`, 1): the
       project's whole summary (jig's `client/domain/contract/watches.md`, 1.1 and
       `domain/engine/views.md`, 7), each live agent and job once by phase,
       no procedure or person. The number is the sum of its running

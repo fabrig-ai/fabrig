@@ -52,9 +52,12 @@ impl History {
             }
         });
         window.add_event_listener_with_callback("pageshow", show.as_ref().unchecked_ref()).expect("pageshow listener");
+        let target = Rc::clone(&model);
         let scroll = Closure::new(move |_: web_sys::Event| {
             let window = web_sys::window().expect("window");
-            save(&window, position(&window));
+            if let Some(scroll) = target.borrow().checkpoint(position(&window)) {
+                save(&window, scroll);
+            }
         });
         window.add_event_listener_with_callback("scroll", scroll.as_ref().unchecked_ref()).expect("scroll listener");
         Self { model, _pop: pop, _show: show, _scroll: scroll }
@@ -71,14 +74,16 @@ impl History {
     fn write(&self, path: &[u8], replace: bool, keep: bool) {
         let window = web_sys::window().expect("window");
         let visible = position(&window);
-        save(&window, visible);
+        let leaving = self.model.borrow_mut().writing(replace, visible);
         let history = window.history().expect("history");
         let path = String::from_utf8_lossy(path);
-        let scroll = if keep { self.model.borrow_mut().keep(visible) } else { (0.0, 0.0) };
-        let state = state(scroll);
+        let kept = if keep { Some(self.model.borrow_mut().keep(visible)) } else { None };
         if replace {
+            let state = state(kept.unwrap_or(leaving));
             history.replace_state_with_url(&state, "", Some(&path)).expect("same origin path");
         } else {
+            save(&window, leaving);
+            let state = state(kept.unwrap_or((0.0, 0.0)));
             history.push_state_with_url(&state, "", Some(&path)).expect("same origin path");
         }
     }
@@ -90,8 +95,16 @@ impl History {
     }
 
     pub fn restore(&self) {
-        if let Some((x, y)) = self.model.borrow_mut().take_scroll() {
-            web_sys::window().expect("window").scroll_to_with_x_and_y(x, y);
-        }
+        let _restored = self.restore_when(true);
+    }
+
+    /// Restore the active entry once its page can lay out the saved coordinates.
+    /// Returns whether history, rather than the application, placed the viewport.
+    #[must_use]
+    pub fn restore_when(&self, ready: bool) -> bool {
+        let scroll = self.model.borrow_mut().take_scroll(ready);
+        let Some((x, y)) = scroll else { return false };
+        web_sys::window().expect("window").scroll_to_with_x_and_y(x, y);
+        true
     }
 }

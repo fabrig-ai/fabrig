@@ -1,10 +1,11 @@
-//! The selected task's document and committed calls, independent of the census
+//! The selected task's document, committed calls and job output, independent of the census
 //! (temper/docs/design/client/pages/tasks.md, 3).
 use super::{
-    Request,
+    Act, Request,
     activity::{self, Asking},
-    chat,
+    chat, handle,
     task::ReadEnd,
+    task_output::{Navigate, Output},
 };
 use crate::Limits;
 use alloc::boxed::Box;
@@ -40,29 +41,25 @@ struct Calls {
 }
 
 #[derive(Debug)]
-pub struct TaskSheet {
+pub struct TaskDetail {
     project: u32,
     number: u64,
     document: Option<Handle>,
     activity: Handle,
+    processes: Handle,
+    log: Handle,
     source: Source,
     task: Option<Box<c::Task>>,
     calls: Option<Box<Calls>>,
+    output: Option<Box<Output>>,
     end_read: Asking,
     limits: jig_client::thread::Limits,
 }
 
-impl TaskSheet {
-    /// Both handles are fresh `Owner::Pages` handles allocated by the caller for this selection.
+impl TaskDetail {
     /// Only the document watch is opened before the task has been checked.
-    pub fn open(
-        project: u32,
-        number: u64,
-        document: Handle,
-        activity: Handle,
-        limits: &Limits,
-        out: &mut Queue<Request>,
-    ) -> Self {
+    pub(super) fn open(project: u32, number: u64, next: &mut u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
+        let document = handle(next);
         out.push(Request::Client(jig_client::Event::Watch {
             handle: document,
             subject: Watchable::Jig(c::Subject::Task { task: number }),
@@ -71,10 +68,13 @@ impl TaskSheet {
             project,
             number,
             document: Some(document),
-            activity,
+            activity: handle(next),
+            processes: handle(next),
+            log: handle(next),
             source: Source::Watch { too_large: false },
             task: None,
             calls: None,
+            output: None,
             end_read: Asking::new(),
             limits: chat::thread_limits(limits),
         }
@@ -88,6 +88,11 @@ impl TaskSheet {
     #[must_use]
     pub fn thread(&self) -> Option<&Thread> {
         Some(&self.calls.as_ref()?.thread)
+    }
+
+    #[must_use]
+    pub fn output(&self) -> Option<&Output> {
+        self.output.as_deref()
     }
 
     #[must_use]
@@ -134,9 +139,12 @@ impl TaskSheet {
         }
     }
 
-    /// Rejoin the tail if the bounded window dropped its newer edge.
-    pub(super) fn newer(&mut self, out: &mut Queue<Request>) {
-        if let Some(calls) = &mut self.calls
+    pub(super) fn navigate(&mut self, act: &Act, out: &mut Queue<Request>) {
+        let Some(navigation) = Navigate::for_act(act) else { return };
+        if let Some(output) = &mut self.output {
+            output.navigate(navigation, out);
+        } else if navigation == Navigate::Newer
+            && let Some(calls) = &mut self.calls
             && let Some(read) = calls.thread.newer()
         {
             calls.asking.ask(self.activity, read, out);
@@ -149,7 +157,11 @@ impl TaskSheet {
             Some(calls) => calls.asking.next_deadline(),
             None => None,
         };
-        activity::earliest(self.end_read.next_deadline(), activity)
+        let output = match &self.output {
+            Some(output) => output.next_deadline(),
+            None => None,
+        };
+        activity::earliest(activity::earliest(self.end_read.next_deadline(), activity), output)
     }
 
     pub fn fire(&mut self, now: Time, out: &mut Queue<Request>) {
@@ -159,10 +171,21 @@ impl TaskSheet {
         if let Some(calls) = &mut self.calls {
             calls.asking.fire(now, self.activity, out);
         }
+        if let Some(output) = &mut self.output {
+            output.fire(now, out);
+        }
     }
 
     pub(super) fn owns(&self, handle: Handle) -> bool {
-        Some(handle) == self.document || (self.calls.is_some() && self.activity == handle)
+        self.is_document(handle) || (self.calls.is_some() && self.activity == handle) || self.owns_output(handle)
+    }
+
+    fn owns_output(&self, handle: Handle) -> bool {
+        if let Some(output) = &self.output { output.owns(handle) } else { false }
+    }
+
+    pub(super) fn is_document(&self, handle: Handle) -> bool {
+        Some(handle) == self.document
     }
 
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
@@ -186,6 +209,9 @@ impl TaskSheet {
             },
             Told::Page { handle, page } if handle == self.activity && self.calls.is_some() => {
                 self.activity_page(now, client, page, out);
+            }
+            Told::Page { handle, page } if self.owns_output(handle) => {
+                self.output.as_mut().expect("output owns this handle").page(now, client, handle, page, out);
             }
             Told::Link { .. }
             | Told::Changed { .. }
@@ -226,6 +252,7 @@ impl TaskSheet {
                 // No visible subject is not proof of an ending. A retained read must authorize it anew.
                 self.task = None;
                 self.close_calls(out);
+                self.close_output(out);
                 false
             }
             Why::NotAllowed => return self.refuse(ReadEnd::NotAllowed, out),
@@ -238,6 +265,9 @@ impl TaskSheet {
         } else {
             self.source = Source::Read { ended };
             self.end_read.ask(handle, c::Read::Task { task: self.number }, out);
+        }
+        if ended && let Some(output) = &mut self.output {
+            output.finish(out);
         }
     }
 
@@ -264,6 +294,7 @@ impl TaskSheet {
         }
         match task.chip.executor {
             c::ChipExecutor::Agent { .. } => {
+                self.close_output(out);
                 if let Some(calls) = &mut self.calls {
                     if let Some(read) = calls.thread.document(&task) {
                         calls.asking.ask(self.activity, read, out);
@@ -279,7 +310,14 @@ impl TaskSheet {
                     self.calls = Some(Box::new(Calls { thread, asking }));
                 }
             }
-            c::ChipExecutor::Job { .. } => self.close_calls(out),
+            c::ChipExecutor::Job { .. } => {
+                self.close_calls(out);
+                if let Some(output) = &mut self.output {
+                    output.changed(&task, out);
+                } else {
+                    self.output = Some(Box::new(Output::new(&task, self.processes, self.log, self.limits.bytes, out)));
+                }
+            }
             c::ChipExecutor::Procedure { .. } | c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
                 self.refuse(ReadEnd::NotAllowed, out);
                 return;
@@ -324,11 +362,18 @@ impl TaskSheet {
         }
     }
 
+    fn close_output(&mut self, out: &mut Queue<Request>) {
+        if let Some(output) = self.output.take() {
+            output.leave(out);
+        }
+    }
+
     fn release(&mut self, out: &mut Queue<Request>) {
         if let Some(document) = self.document.take() {
             unwatch(document, out);
         }
         self.close_calls(out);
+        self.close_output(out);
     }
 }
 
