@@ -242,15 +242,20 @@ fn a_passed_up_plan_counts_once_in_needs_and_work() {
     let home = f::project();
     let Address::Home { project } = home else { panic!("the project's Home") };
     let client = world.client(f::PARTY, home);
+    // The adopted repository has its own ways, and the plan came from a project chat.
+    let dashboard = Find::exactly_named(Role::Button, b"Dashboard");
     follow(
         &mut world,
         client,
         vec![
-            see(Find::exactly_named(Role::Button, b"Skip")),
-            Step::Press { find: Find::exactly_named(Role::Button, b"Skip") },
+            see(dashboard.clone()),
+            Step::Press { find: dashboard },
             see(Find::exactly_named(Role::Link, b"Needs you 1")),
         ],
     );
+    let facts = temper_client_domain::pages::home::facts(world.root(client).person(), project, skein_lib::Wall::EPOCH);
+    assert!(facts.delivered && facts.left() == 0, "all To begin steps are known and complete: {facts:?}");
+    assert_eq!(facts.skip, temper_client_domain::pages::home::Skip::NotSkipped);
     let tile = super::dashboard::work_tile(world.tree(client));
     let words: Vec<u8> =
         tile.iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
