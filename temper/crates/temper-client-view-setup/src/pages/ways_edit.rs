@@ -171,11 +171,15 @@ fn rows<'a>(ways: &'a ProjectWays, panel: &'a w::WaysPanel) -> List<Row<'a>> {
     shown
 }
 
-fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, row: &Row<'_>, selected: bool) {
+fn row_key(project: u32, name: &[u8], kind: u16) -> skein_ui::Key {
     let mut named = StateHasher::new();
-    named.write(row.name);
+    named.write(name);
+    skein_ui::Key { owner: look::owner(), kind, a: u64::from(project), b: named.finish() }
+}
+
+fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, row: &Row<'_>, selected: bool) {
     b.open(Role::Slot);
-    b.key(skein_ui::Key { owner: look::owner(), kind: 106, a: u64::from(project), b: named.finish() });
+    b.key(row_key(project, row.name, 106));
     b.open(Role::Tab);
     b.style(look::CATALOGUE_TAB);
     if selected {
@@ -240,10 +244,11 @@ fn pane(
             }
         }
         b.open(Role::Slot);
+        b.key(row_key(project, row.name, 107));
         if row.removed {
             b.style(look::CATALOGUE_REMOVED);
         }
-        selected_path(b, path, paths.as_slice(), words);
+        crate::common::ways::rail(b, path, paths.as_slice(), words);
         b.close();
     }
     b.close();
@@ -251,17 +256,6 @@ fn pane(
 
 fn way_line(b: &mut Builder, row: &Row<'_>, line: &[u8]) {
     text(b, Role::Paragraph, line, if row.removed { look::CATALOGUE_REMOVED } else { look::CATALOGUE_LINE });
-}
-
-/// The selected pane's path seam. Every available alternative shares its axis-label clearance.
-fn selected_path(b: &mut Builder, path: &w::BranchPath, _all_paths: &[&w::BranchPath], _words: &Words) {
-    b.open(Role::List);
-    b.style(look::CATALOGUE_PATH);
-    b.name(&path.branch);
-    for stop in &path.stops {
-        crate::cards::text(b, Role::Item, &stop.words);
-    }
-    b.close();
 }
 
 #[expect(clippy::too_many_arguments, reason = "the offered acts share the panel permissions and selection")]

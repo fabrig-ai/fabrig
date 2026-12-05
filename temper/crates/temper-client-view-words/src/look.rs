@@ -1842,7 +1842,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-catalogue-pane-head",
         b"temper-catalogue-acts",
         b"temper-catalogue-quiet",
-        b"temper-catalogue-path",
+        b"temper-reserved-1032",
         b"temper-catalogue-gallery",
         b"temper-catalogue-gallery-row",
         b"temper-catalogue-name",
@@ -2632,7 +2632,6 @@ pub const CATALOGUE_LINE: Style = Style { owner: owner(), token: 1028 };
 pub const CATALOGUE_PANE_HEAD: Style = Style { owner: owner(), token: 1029 };
 pub const CATALOGUE_ACTS: Style = Style { owner: owner(), token: 1030 };
 pub const CATALOGUE_QUIET: Style = Style { owner: owner(), token: 1031 };
-pub const CATALOGUE_PATH: Style = Style { owner: owner(), token: 1032 };
 pub const CATALOGUE_GALLERY: Style = Style { owner: owner(), token: 1033 };
 pub const CATALOGUE_GALLERY_ROW: Style = Style { owner: owner(), token: 1034 };
 pub const CATALOGUE_NAME: Style = Style { owner: owner(), token: 1035 };

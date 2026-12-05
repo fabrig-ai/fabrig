@@ -805,11 +805,11 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
 /// To begin's ways step, independent of whether Home is held or was skipped.
 #[must_use]
 pub fn project_ways_step(root: &dyn Root, project: u32) -> Option<bool> {
-    let kept = root.forge().dismissed(PersonFact::Ways { project });
-    if kept == Some(true) {
+    let forge = root.forge();
+    if forge.dismissed(PersonFact::Ways { project }) == Some(true) {
         return Some(true);
     }
-    let kept = if root.forge().settled() { Some(false) } else { None };
+    let kept = if forge.settled() || forge.dismissed_too_large(root.client()).is_some() { Some(false) } else { None };
     let ways = root.pages().project_ways()?;
     if ways.project() != project {
         return None;

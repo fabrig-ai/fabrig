@@ -401,7 +401,9 @@ fn a_refused_save_draws_its_fault_and_no_success() {
 fn tabs_keep_their_named_way_across_reordered_and_removed_offers() {
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     world.panel.offered.get_mut(0).unwrap().headline = b"Land a change".as_slice().into();
-    world.panel.offered.get_mut(1).unwrap().line = Some(b"An unselected way's line.".as_slice().into());
+    let unselected = world.panel.offered.get_mut(1).unwrap();
+    unselected.line = Some(b"An unselected way's line.".as_slice().into());
+    unselected.path = Some(super::path());
     world.panel.offered.get_mut(2).unwrap().headline = b"Work toward a goal".as_slice().into();
     world.panel.offered.get_mut(2).unwrap().line = Some(b"Here are the engine's exact words.".as_slice().into());
     world.publish_panel();
@@ -422,7 +424,8 @@ fn tabs_keep_their_named_way_across_reordered_and_removed_offers() {
         let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
         super::named(if browser { pane } else { tabs }, Role::Paragraph, b"Here are the engine's exact words.");
         assert_eq!(f::find(tree, Role::Paragraph, b"An unselected way's line.").is_some(), !browser);
-        assert!(!pane.iter().any(|n| n.styles.as_slice().contains(&crate::look::CATALOGUE_PATH)));
+        assert!(!tree.nodes().iter().any(|n| n.styles.as_slice().contains(&crate::look::WAY_RAIL)));
+        assert!(!pane.iter().any(|n| n.drawing.is_some()));
         assert!(f::find(tree, Role::Button, b"Move goal earlier").is_some());
     }
     world.panel.offered.swap_remove(1).unwrap();
@@ -604,13 +607,46 @@ fn a_delivered_watch_without_a_catalogue_says_it_cannot_be_read() {
 
 #[test]
 fn a_matching_preview_projects_its_selected_headline_line_and_path() {
+    use w::{Actor, PathStep};
+
     let mut world = World::open(Some(w::WrittenDefault { key: None }));
     let (read, batch, _) = world.draft(b"Move goal earlier");
     let mut ways = List::from_boxed(batch.offer.iter().map(|name| row(name)).collect());
     let goal = ways.get_mut(1).unwrap();
     goal.headline = b"Preview's goal".as_slice().into();
     goal.line = Some(b"Only the batch's line.".as_slice().into());
-    goal.path = Some(super::path());
+    let stops = [
+        (Actor::Person, PathStep::Ask, b"you talk".as_slice()),
+        (Actor::Agent, PathStep::Plan, b"plan"),
+        (Actor::Agent, PathStep::ProduceMany, "build ×n".as_bytes()),
+        (Actor::Code, PathStep::Check, b"CI"),
+        (Actor::Bar, PathStep::Branch, b"release/next"),
+    ];
+    goal.path = Some(w::BranchPath {
+        repository: None,
+        branch: b"release/next".as_slice().into(),
+        gathered: Some(w::Gathered { first: 1, end: 4, recipe: b"build-goal".as_slice().into() }),
+        stops: List::from_boxed(
+            stops
+                .iter()
+                .cloned()
+                .map(|(actor, step, words)| w::Stop {
+                    actor,
+                    step,
+                    words: words.into(),
+                    needed: false,
+                    over: Box::default(),
+                    opens: w::Opens::Nothing,
+                    card: w::Card {
+                        name: Box::default(),
+                        who: Box::default(),
+                        line: None,
+                        facts: List::with_capacity(0),
+                    },
+                })
+                .collect(),
+        ),
+    });
     let answer = w::WaysBatchAnswer { ways, exits: List::with_capacity(0), faults: List::with_capacity(0), past: 0 };
     up(
         &mut world.root,
@@ -626,8 +662,26 @@ fn a_matching_preview_projects_its_selected_headline_line_and_path() {
         assert!(selected.states.as_slice().contains(&skein_ui::State::Selected));
         let container = if browser { crate::look::CATALOGUE_PANE } else { crate::look::CATALOGUE_TABS };
         super::named(super::styled(tree, container), Role::Paragraph, b"Only the batch's line.");
-        let path = super::styled(tree, crate::look::CATALOGUE_PATH);
-        super::named(path, Role::List, b"main");
-        super::named(path, Role::Item, b"check");
+        let pane = super::styled(tree, crate::look::CATALOGUE_PANE);
+        let figure = pane
+            .iter()
+            .find(|node| node.styles.as_slice().contains(&crate::look::WAY_RAIL_FIGURE))
+            .expect("the rail is in the preview's pane");
+        let drawing = figure.drawing.as_ref().expect("preview path draws a rail");
+        let mut scene = skein_ui::scene::Scene::new(&view.limits().tree);
+        assert!(crate::paths::draw_any(drawing.kind, &drawing.data, 720, 0, &mut scene));
+        let band = (0..u32::try_from(scene.marks().len()).expect("scene size"))
+            .find(|at| scene.styles(*at).contains(&crate::look::WAY_RAIL_BAND_WORDS))
+            .expect("the batch's gathered band reaches the drawing");
+        assert_eq!(scene.data(band), "BUILD-GOAL ×n · at once".as_bytes());
+        let fallback = super::subtree(tree, figure);
+        super::named(fallback, Role::List, b"The way a change goes");
+        for (actor, _, words) in &stops {
+            if *actor == Actor::Bar {
+                assert!(f::nodes_text(fallback).ends_with(words));
+            } else {
+                super::named(fallback, Role::Disclosure, words);
+            }
+        }
     }
 }

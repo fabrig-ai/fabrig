@@ -258,7 +258,7 @@ fn own_way() -> Case {
 }
 
 #[test]
-fn settings_intro_uses_the_ways_dismissal_not_home_or_skip() {
+fn settings_intro_and_foot_use_the_ways_dismissal_not_home_or_skip() {
     const OTHER_PROJECT: u32 = 95;
     let mut page = f::ReadPage::new(Address::Models { project: f::PROJECT });
     page.event(d::Event::Went { place: d::Place::Address(Address::Settings { project: f::PROJECT }) });
@@ -285,6 +285,7 @@ fn settings_intro_uses_the_ways_dismissal_not_home_or_skip() {
             named(intro, Role::Heading { level: 1 }, heading.as_bytes());
             named(intro, Role::Paragraph, lede.as_bytes());
             assert_eq!(intro.iter().any(|node| node.name.as_deref() == Some(b"Optional")), !kept);
+            assert_eq!(f::find(view.tree(), Role::Button, b"Later").is_some(), !kept);
             if !kept {
                 named(intro, Role::Paragraph, "Shop · how work runs".as_bytes());
             }

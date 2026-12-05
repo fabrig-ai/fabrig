@@ -810,7 +810,7 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     } = &event
     {
         if root.pages().address() != &(Address::Settings { project: *project })
-            || project_ways::settings_step(root, *project) != Some(false)
+            || home::project_ways_step(root, *project) != Some(false)
         {
             return;
         }

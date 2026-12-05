@@ -1,11 +1,6 @@
 //! The project's ways watch and the open stop card (temper/docs/design/client/forge/records.md, 13).
 use crate::forge::{Limits, wire_limits};
-use crate::{
-    Address,
-    forge::dismissed,
-    owner::Owner,
-    pages::{Request, Root, home},
-};
+use crate::{Address, forge::dismissed, owner::Owner, pages::Request};
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
 use skein_lib::Queue;
@@ -74,25 +69,6 @@ pub fn watch(project: u32, limits: &Limits) -> Option<Watchable> {
         window: c::Window { rows: 0, after: None },
         record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: watching.encode(&bounds).ok()? },
     })
-}
-/// Project the same two watches that supply To begin's ways step.
-#[must_use]
-pub fn settings_step(root: &dyn Root, project: u32) -> Option<bool> {
-    let forge = root.forge();
-    let kept = forge.dismissed(dismissed::PersonFact::Ways { project });
-    let kept =
-        if forge.settled() || forge.dismissed_too_large(root.client()).is_some() { kept.or(Some(false)) } else { kept };
-    let state = match root.pages().project_ways() {
-        Some(ways) if ways.project == project => {
-            if ways.too_large(root.client()).is_some() {
-                &State::Ended
-            } else {
-                ways.state()
-            }
-        }
-        Some(_) | None => &State::Loading,
-    };
-    home::ways_step(project, state, kept)
 }
 
 impl ProjectWays {
