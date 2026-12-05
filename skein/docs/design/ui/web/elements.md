@@ -179,6 +179,12 @@ the host tests (`testing.md`).
   node's role and name: the page part adds ARIA's role where the
   element's own differs. States, `data-node`, listeners and patches
   stay the page part's; nodes with no override keep the table.
+- **A disclosure's summary line** can opt in by its owner's style to put
+  the name in a separate `<span id="skein-ui-disclosure-name-<node id>">` inside
+  `<summary>`, and its hint on `<summary>` rather than `<details>`. The
+  span lets the look fit the name separately from the description and
+  the folded children. The accessible name and native disclosure are
+  unchanged; other disclosures keep the default mapping.
 - **A component** (../README.md, section 10), chosen by the node's role and one
   of its owner's style tokens, or by a drawing's kind, from the look's
   component table, is the application's ordinary Rust, given:
