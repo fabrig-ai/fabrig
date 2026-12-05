@@ -17,11 +17,6 @@ looks for.
  the replays run by hand after recording.
 
 - **Not yet:**
-  - 5.1, *The settings boundary*: the engine takes the typed story and names its project and repository consistently. [in flight: change 34788]
-  - 5.1 and 5.2, the checked screenplay and complete stock-way scripts. [in flight: change 34790]
-  - 1 and 5, the box on Whiteboard. [in flight: change 34800]
-  - 5 and 8, the worker's Whiteboard composition and capacities for both tour orders. [in flight: change 34801]
-  - 1, 2 and 9, Whiteboard as the offered browser story, the native arrival, both times, and the new log and replays. [in flight: change 34802]
   - 10, the browser walk through the pair tour.
   - 4: the reset without the box: its fake forge's removal waits for the
     box (`domain/forge/adoption-connection.md`, 1, and its status).
