@@ -69,6 +69,17 @@ for any presentation of a chat or of any agent task's activity.
   projection. A summary can repeat a private result from an earlier
   turn, so the rule does not depend on which private blocks this turn
   contains. Withholding never changes the stored turn.
+- **An opt-in display summary.** Only the Tasks transcript and the
+  `temper ctl task activity --json` read opt in, including their continued
+  activity pages. The link keeps the selection on the local read; the
+  client wire is unchanged. The projection gathers a turn's readable
+  Responses summary entries in replay order and gives them one thinking
+  block before the turn's assistant content. No archived turn view,
+  Chat, brief, `see`, or agent answer opts in. Do not count this block in
+  the source-to-projected passes: finish the ordinary projection first
+  and admit the extra block from spare display room. Taking it away does
+  not alter the other blocks, their call pairing, or the turn's cut flag.
+  An unreadable envelope or summary gives no display text, not a bad turn.
 - **What the conversation last ran on.** `Thread.latest_llm` is the `llm`
   of the newest decoded turn that names a model, taken when the window
   reaches the end where live rows are added; reading older pages leaves it
@@ -143,7 +154,9 @@ for any presentation of a chat or of any agent task's activity.
   hold, `bytes / LINE_ROOM`, where it never bites. Its live lines keep their
   own `bytes`. A refresh stops following pages when its staging window
   fills, or the next whole page does not fit; its cursor lets the person
-  read on.
+  read on. A display summary takes its weight from spare window room;
+  omit optional summaries before shortening the window or stopping a
+  refresh for lack of room.
 - **The newest are never lost.** A page that takes a window past a bound
   lets whole lines go, those furthest from what was just read: the newest
   when reading earlier, the earliest when reading later; never the page just
