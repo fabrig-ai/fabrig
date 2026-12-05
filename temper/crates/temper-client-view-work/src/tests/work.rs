@@ -840,9 +840,16 @@ fn goal_part(live_tasks: u32, reds_owed: u32) -> c::RowPart {
 
 fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32) -> c::RowPart {
     family_part(
-        w::WorkPart { attention, reds_owed, closing: w::GoalClosing::None, live_tasks: None, waiting_tasks }
-            .encode(&w::CEILINGS)
-            .unwrap(),
+        w::WorkPart {
+            source_chat: None,
+            attention,
+            reds_owed,
+            closing: w::GoalClosing::None,
+            live_tasks: None,
+            waiting_tasks,
+        }
+        .encode(&w::CEILINGS)
+        .unwrap(),
     )
 }
 

@@ -18,6 +18,7 @@ pub(super) fn make(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> 
         closing: forge.goal_closing(task),
         live_tasks,
         waiting_tasks: waiting_tasks.unwrap_or(0),
+        source_chat: facts.work_origin_title.clone(),
     }))
 }
 

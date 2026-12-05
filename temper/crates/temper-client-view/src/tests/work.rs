@@ -31,7 +31,7 @@ pub(super) fn work_part(attention: Option<w::Attention>, closing: w::GoalClosing
     c::RowPart::Value(jig_client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,
-        bytes: w::WorkPart { attention, closing, reds_owed, live_tasks: None, waiting_tasks: 0 }
+        bytes: w::WorkPart { source_chat: None, attention, closing, reds_owed, live_tasks: None, waiting_tasks: 0 }
             .encode(&w::CEILINGS)
             .unwrap(),
     })

@@ -1042,6 +1042,7 @@ fn a_restored_gathering_hold_tells_its_recipe_and_executor() {
     recipe.template.flags = flags;
     recipe.parameters = Box::new([jig_domain_contract::ops::Parameter::Number { name: 1, value: 42 }]);
     let recipes = tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: Box::new([]),
         source: Box::new([]),

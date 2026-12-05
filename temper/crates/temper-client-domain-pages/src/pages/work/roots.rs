@@ -105,6 +105,7 @@ pub struct Piece {
     /// One-based offer position; zero for a way no longer offered.
     pub place: u32,
     pub title: Box<[u8]>,
+    pub source_chat: Option<Box<[u8]>>,
     pub state: WorkState,
     pub reds_owed: u32,
     pub progress: Option<Progress>,
@@ -219,6 +220,10 @@ fn pieces(
             way: recipes.name.clone(),
             place: place(offered, &recipes.name),
             title: copy_of(row.chip.title.bytes()),
+            source_chat: match part {
+                Some(part) => part.source_chat.clone(),
+                None => None,
+            },
             state,
             reds_owed,
             progress: progress(row, part),

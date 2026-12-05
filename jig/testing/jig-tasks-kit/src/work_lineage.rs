@@ -40,6 +40,7 @@ pub fn nested() -> Box<tasks::RunContext> {
         } else {
             row.flags.conversation = number == CONVERSATION;
             let recipes = tasks::Recipes {
+                origin: None,
                 name: b"example-way".as_slice().into(),
                 shown: Box::new([]),
                 source: Box::new([]),

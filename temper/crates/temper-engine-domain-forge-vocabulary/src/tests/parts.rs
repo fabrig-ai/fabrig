@@ -27,16 +27,18 @@ fn work_registers_only_line_and_record_inputs() {
 
 fn at_kind_bound(extra: usize) -> w::WorkPart {
     const NAME_BYTES: usize = 256; // CloseFailures.names item ceiling.
-    const FULL_NAMES: u32 = 7;
-    // Seven full names and a short one; each carries a 4-byte length, and
-    // the version, fields, presence markers, tags and count take 28 bytes.
-    const SHORT_NAME: usize = 196;
+    const FULL_NAMES: u32 = 6;
+    // Six full names, a shorter name and a full source title, plus their
+    // lengths, the version, fields, presence markers, tags and count.
+    const SHORT_NAME: usize = 195;
+    const SOURCE_TITLE: usize = 256;
     let mut names = List::with_capacity(FULL_NAMES + 1);
     for _ in 0..FULL_NAMES {
         names.push(Box::<[u8]>::from([b'a'; NAME_BYTES])).unwrap();
     }
     names.push(vec![b'b'; SHORT_NAME.checked_add(extra).unwrap()].into_boxed_slice()).unwrap();
     w::WorkPart {
+        source_chat: Some(Box::from([b'c'; SOURCE_TITLE])),
         attention: Some(w::Attention::CloseRepairing(Box::new(w::AttentionClose {
             refusal: Some(w::CloseFailures { names, more: 0 }),
         }))),

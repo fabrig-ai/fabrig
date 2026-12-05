@@ -182,6 +182,7 @@ fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
     }
     let task = core.tasks.task(row.chip.number).unwrap();
     TaskFacts {
+        work_origin_title: None,
         task: task.number,
         root: Some(task.root),
         executor: task.executor(),

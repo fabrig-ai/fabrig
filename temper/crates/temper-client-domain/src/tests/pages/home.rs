@@ -3511,7 +3511,7 @@ fn set_work_part(
     line.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,
-        bytes: w::WorkPart { attention, reds_owed, closing, live_tasks, waiting_tasks: 0 }
+        bytes: w::WorkPart { source_chat: None, attention, reds_owed, closing, live_tasks, waiting_tasks: 0 }
             .encode(&w::CEILINGS)
             .unwrap(),
     })]));

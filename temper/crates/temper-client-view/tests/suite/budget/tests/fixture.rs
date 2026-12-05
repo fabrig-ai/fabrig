@@ -396,6 +396,7 @@ impl Project {
                 let name: &[u8] = if row.label == MILESTONES { b"gather" } else { b"goal" };
                 temper_fixtures::client_documents::way_root(&mut row, name);
                 let part = f::WorkPart {
+                    source_chat: None,
                     attention: None,
                     reds_owed: 0,
                     closing: f::GoalClosing::None,

@@ -332,6 +332,81 @@ fn root_head(world: &ClientWorld, person: ClientId) -> (Handle, c::Tasks) {
         .expect("Work root window with engine-made parts")
 }
 
+fn browser(seed: u64) -> (temper_client_world::app::Root, temper_client_world::app::View) {
+    make_client(seed, &client_limits(), temper_client_view::words::Shell::Browser)
+}
+
+#[test]
+fn accepted_change_names_its_task_and_only_the_accepting_party_sees_its_chat() {
+    const READER: u64 = 2; // The other seeded project owner.
+    const READER_SUBJECT: u64 = 8;
+    const BRANCH: &[u8] = b"temper/handed-change";
+    const CHECK: &[u8] = b"build";
+    let mut front = Joint::with_work_approval(fixtures::SEED, &client_limits(), READER_SUBJECT);
+    fixtures::adopt_copy_ways(&mut front, &[CHECK]);
+    let repository = fixtures::landing_way_files()[0].0;
+    front.engine.forge.as_mut().expect("copy's forge").push_branch_with_file(
+        repository,
+        BRANCH,
+        b"trees.txt",
+        b"One new tree.\n",
+    );
+    let (change, chat) = fixtures::handed_change(&mut front, BRANCH, CHANGE);
+    let row = front.engine.task(change).expect("accepted change is live");
+    let title = row.spec.words.split(|byte| *byte == b'\n').next().expect("task title").to_vec();
+    assert_ne!(title, CHANGE, "the task and pull have different titles");
+    let address = Address::Work { project: FIRST, filter: WorkFilter::All };
+    let mut world =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    // Opening Work needs no task-document read at all. The fixture consumes
+    // this sentinel on any such request.
+    world.front().task_read_ends.push_back(c::ReadNone::Busy);
+    let owner = world.client_with(fixtures::PARTY, address.clone(), client_limits(), browser);
+    let suffix = " · from your chat “Hand over the checked change”";
+    let hint = [title.as_slice(), suffix.as_bytes()].concat();
+    assert_accepted_root(&mut world, owner, change, chat, &title, &hint, Some(b"Hand over the checked change"));
+
+    let reader = ClientId(1);
+    world.front().bind_dismissal_person(reader, READER, READER_SUBJECT);
+    assert_eq!(world.client_with(READER, address, client_limits(), browser), reader);
+    assert_accepted_root(&mut world, reader, change, chat, &title, &title, None);
+    assert_eq!(world.front().task_read_ends.pop_front(), Some(c::ReadNone::Busy));
+    assert_eq!(world.front().note_reads, 0);
+}
+
+fn assert_accepted_root(
+    world: &mut ClientWorld,
+    person: ClientId,
+    change: u64,
+    chat: u64,
+    title: &[u8],
+    hint: &[u8],
+    source: Option<&[u8]>,
+) {
+    run(world, person, vec![see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight."))]);
+    let (_, head) = root_head(world, person);
+    let row = head.rows.iter().find(|row| row.chip.task == change).expect("change's own root line");
+    assert_eq!(row.work, change);
+    let part = temper_client_domain::parts::work(row).expect("the change's Work part");
+    assert_eq!(part.source_chat.as_deref(), source);
+    let root = world.root(person).person();
+    let flight = temper_client_domain::pages::work::flight(root, FIRST).expect("Work projection");
+    let [piece] = flight.pieces.as_slice() else { panic!("one piece, got {flight:?}") };
+    assert_eq!((piece.task, piece.title.as_ref()), (change, title));
+    assert_ne!(piece.task, chat);
+    let links: Vec<_> = world
+        .tree(person)
+        .nodes()
+        .iter()
+        .filter(|node| {
+            node.role == Role::Link && node.styles.as_slice().contains(&temper_client_view::look::FLIGHT_LINK)
+        })
+        .collect();
+    let [link] = links.as_slice() else { panic!("one Work root link, got {links:?}") };
+    assert_eq!(link.name.as_deref(), Some(temper_client_view::shared::row_title(title).as_ref()));
+    assert_eq!(link.hint.as_deref(), Some(hint));
+}
+
 fn changes_handle(world: &ClientWorld, person: ClientId) -> Handle {
     documents(world, person)
         .find_map(|(handle, value)| {

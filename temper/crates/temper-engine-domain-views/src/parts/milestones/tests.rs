@@ -113,6 +113,7 @@ pub(in crate::parts) fn facts(
     (
         memory,
         TaskFacts {
+            work_origin_title: None,
             task: MILESTONE,
             root: Some(MILESTONE),
             executor: GATHERING,

@@ -63,6 +63,7 @@ fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
 fn work_record() -> w::WorkPart {
     const WAITING_DELEGATES: u32 = 3;
     w::WorkPart {
+        source_chat: Some(b"Opening words".as_slice().into()),
         attention: Some(reds()),
         reds_owed: OWED,
         closing: w::GoalClosing::Closing,

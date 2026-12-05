@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x84, 0x04, 0x4c, 0x66, 0x69, 0x66, 0x87, 0x55, 0xad, 0x76, 0xde, 0xa2, 0x7f, 0x1c, 0xc2, 0xb4, 0x97, 0x45, 0x90,
-    0x45, 0xfd, 0xa6, 0x79, 0x5a, 0x09, 0x55, 0xeb, 0xfa, 0xa3, 0x4d, 0x80, 0xc5,
+    0x72, 0x79, 0x8a, 0x9b, 0x1d, 0x13, 0xca, 0xb6, 0x90, 0xe7, 0xb6, 0x2f, 0x21, 0x02, 0xac, 0x2d, 0x93, 0xdb, 0x71,
+    0x4c, 0x75, 0x05, 0x73, 0xea, 0x1c, 0x3d, 0x2f, 0x40, 0xe6, 0x59, 0xa8, 0xd2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -401,6 +401,7 @@ pub struct Limits {
     pub milestone_part_goals: u32,
     pub change_part_recipe_some: u32,
     pub need_part_path: u32,
+    pub work_part_source_chat_some: u32,
     pub changes_attending_title: u32,
     pub changes_sign_off_signed: u32,
     pub changes_sign_off_history_rows: u32,
@@ -886,6 +887,7 @@ pub const CEILINGS: Limits = Limits {
     milestone_part_goals: 16,
     change_part_recipe_some: 32,
     need_part_path: 4,
+    work_part_source_chat_some: 256,
     changes_attending_title: 256,
     changes_sign_off_signed: 8,
     changes_sign_off_history_rows: 32,
@@ -1371,6 +1373,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_part_goals",
     "change_part_recipe_some",
     "need_part_path",
+    "work_part_source_chat_some",
     "changes_attending_title",
     "changes_sign_off_signed",
     "changes_sign_off_history_rows",
@@ -1860,6 +1863,7 @@ impl Limits {
             self.milestone_part_goals,
             self.change_part_recipe_some,
             self.need_part_path,
+            self.work_part_source_chat_some,
             self.changes_attending_title,
             self.changes_sign_off_signed,
             self.changes_sign_off_history_rows,
@@ -2350,6 +2354,7 @@ impl Limits {
             milestone_part_goals: self.milestone_part_goals.min(most),
             change_part_recipe_some: self.change_part_recipe_some.min(most),
             need_part_path: self.need_part_path.min(most),
+            work_part_source_chat_some: self.work_part_source_chat_some.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
             changes_sign_off_signed: self.changes_sign_off_signed.min(most),
             changes_sign_off_history_rows: self.changes_sign_off_history_rows.min(most),
@@ -2848,6 +2853,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_PART_GOALS,
     paths::CHANGE_PART_RECIPE,
     paths::NEED_PART_PATH,
+    paths::WORK_PART_SOURCE_CHAT,
     paths::CHANGES_ATTENDING_TITLE,
     paths::CHANGES_SIGN_OFF_SIGNED,
     paths::CHANGES_SIGN_OFF_HISTORY_ROWS,
@@ -4695,6 +4701,7 @@ pub mod paths {
     pub const WORK_PART_CLOSING: Path = Path::new("WorkPart.closing");
     pub const WORK_PART_LIVE_TASKS: Path = Path::new("WorkPart.live_tasks");
     pub const WORK_PART_WAITING_TASKS: Path = Path::new("WorkPart.waiting_tasks");
+    pub const WORK_PART_SOURCE_CHAT: Path = Path::new("WorkPart.source_chat");
     pub const WORK_PART_VERSION: Path = Path::new("WorkPart (version)");
     pub const WORK_PART_TAIL: Path = Path::new("WorkPart (tail)");
     pub const CHANGES_ATTENDING_TASK: Path = Path::new("ChangesAttending.task");
@@ -38054,6 +38061,7 @@ pub struct WorkPart {
     pub closing: GoalClosing,
     pub live_tasks: Option<MilestoneLiveGoals>,
     pub waiting_tasks: u32,
+    pub source_chat: Option<Box<[u8]>>,
 }
 
 // Record: WorkPart.
@@ -38066,11 +38074,13 @@ impl WorkPart {
         skein_codec::bounds::Node::Named("MilestoneLiveGoals"),
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_part_source_chat_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2, 3, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 35;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for WorkPart {
@@ -38101,6 +38111,7 @@ impl Record for WorkPart {
         field::write(field::Nested, &self.closing, limits, out, paths::WORK_PART_CLOSING)?;
         field::write(field::Optional { item: field::Nested }, &self.live_tasks, limits, out, paths::WORK_PART_LIVE_TASKS)?;
         field::write(field::U32, &self.waiting_tasks, limits, out, paths::WORK_PART_WAITING_TASKS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.work_part_source_chat_some.min(CEILINGS.work_part_source_chat_some) } }, &self.source_chat, limits, out, paths::WORK_PART_SOURCE_CHAT)?;
         Ok(())
     }
 
@@ -38112,6 +38123,7 @@ impl Record for WorkPart {
             closing: field::read(field::Nested, limits, reader, paths::WORK_PART_CLOSING)?,
             live_tasks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WORK_PART_LIVE_TASKS)?,
             waiting_tasks: field::read(field::U32, limits, reader, paths::WORK_PART_WAITING_TASKS)?,
+            source_chat: field::read(field::Optional { item: field::Text { limit: limits.work_part_source_chat_some.min(CEILINGS.work_part_source_chat_some) } }, limits, reader, paths::WORK_PART_SOURCE_CHAT)?,
         })
     }
 }
@@ -46499,6 +46511,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_part_goals,
     CEILINGS.change_part_recipe_some,
     CEILINGS.need_part_path,
+    CEILINGS.work_part_source_chat_some,
     CEILINGS.changes_attending_title,
     CEILINGS.changes_sign_off_signed,
     CEILINGS.changes_sign_off_history_rows,

@@ -6,8 +6,8 @@ use crate::{
     TaskRecord, TemplateBudget, TemplateDeadline,
 };
 use alloc::boxed::Box;
-pub use jig_domain_contract::recipes::Edge;
-use jig_domain_contract::recipes::{NAME_BYTES, SHOWN_BYTES, SOURCE_BYTES, is_name};
+pub use jig_domain_contract::recipes::{Edge, WorkOrigin};
+use jig_domain_contract::recipes::{NAME_BYTES, ORIGIN_TITLE_BYTES, SHOWN_BYTES, SOURCE_BYTES, is_name};
 use skein_lib::{Env, List, Queue, bytes::concat, usize_of};
 
 const RECIPES: usize = 8;
@@ -71,7 +71,7 @@ impl Domain {
         &mut self,
         env: &Env<Limits>,
         root: u64,
-        recipes: Box<Recipes>,
+        mut recipes: Box<Recipes>,
         out: &mut Queue<Request>,
     ) -> Result<u64, MoveRefusal> {
         if !self.ready() {
@@ -82,6 +82,8 @@ impl Domain {
         if revision <= row.recipes.revision {
             return Err(MoveRefusal::Stale);
         }
+        // A move replaces future recipes, never the start snapshot.
+        recipes.origin = None;
         if let Err(fault) = valid_recipes(&env.limits, &recipes) {
             return Err(MoveRefusal::Invalid(fault));
         }
@@ -105,6 +107,7 @@ impl Domain {
             crate::project_charters::retain(self, project, after);
         }
         let row = self.works.get_mut(&root).expect("checked work record");
+        recipes.origin = row.recipes.origin.take();
         row.recipes = recipes;
         row.charters = after;
         out.push(Request::Save { record: crate::Stored::Work(Box::new(row.clone())) });
@@ -150,6 +153,11 @@ fn valid_recipes_at(limits: &Limits, recipes: &Recipes, report_floor: u32) -> Re
     }
     if recipes.source.len() > usize_of(SOURCE_BYTES) {
         return Err(invalid(None, Fault::Source));
+    }
+    if let Some(origin) = &recipes.origin
+        && (origin.title.len() > usize_of(ORIGIN_TITLE_BYTES) || !skein_lib::bytes::is_utf8(&origin.title))
+    {
+        return Err(invalid(None, Fault::Origin));
     }
     if recipes.recipes.is_empty() || recipes.recipes.len() > RECIPES {
         return Err(invalid(

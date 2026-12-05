@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
     ops::Op,
+    recipes::WorkOrigin,
     requests::{self, ApplicationScope, PartyIntent},
 };
 pub(super) use preliminary::land_first;
@@ -39,6 +40,7 @@ pub(super) fn start(
     offer: forge::HandedOffer,
     after: Option<u64>,
     exit: DelegateExit,
+    source: Option<WorkOrigin>,
     creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
@@ -56,6 +58,7 @@ pub(super) fn start(
         repository: offer.repository,
         commit: offer.offer.commit,
         exit,
+        source,
     };
     let member = match super::delegate::member(domain, env, person, creating, input) {
         Ok((member, _)) => member,
@@ -219,7 +222,7 @@ pub(crate) fn next(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         again(domain, env, decision, request, people::Again::Busy);
         return;
     }
-    let named: Box<[u64]> = if start.awaiting_work() { Box::default() } else { Box::new([start.milestone]) };
+    let named: Box<[u64]> = Box::new([if start.awaiting_work() { holder } else { start.milestone }]);
     super::super::forge_up(domain, Up::Requests(requests::Up::Continue { request, named }));
 }
 
@@ -243,7 +246,8 @@ pub(crate) fn continued(
         return;
     };
     if start.awaiting_work() {
-        preliminary::start_work(domain, env, decision, request, holder, start, facts.creating_offer.as_deref());
+        let source = super::chat_origin(work::named(named_tasks, holder), start.person);
+        preliminary::start_work(domain, env, decision, request, holder, start, source, facts.creating_offer.as_deref());
         return;
     }
     let task = start.milestone;

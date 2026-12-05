@@ -3,6 +3,7 @@ use super::all;
 use crate::engine::{Peer, application, store};
 use crate::reads::{Answer, EndedGroup, EndedValue, Read};
 use crate::tests::{request_context::recipe, *};
+use jig_domain_contract::recipes::WorkOrigin;
 
 const ROOT: u64 = 1;
 const MEMBER: u64 = 2;
@@ -11,7 +12,7 @@ const PLAIN: u64 = 4;
 const PARTY: tasks::Party = tasks::Party::Person(1);
 const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
 
-fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes) -> tasks::Recipes {
+fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes, origin: Option<WorkOrigin>) -> tasks::Recipes {
     let agent = tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1));
     let edge = tasks::recipes::Edge { recipe: b"child".as_slice().into(), at_most: Some(1) };
     let mut start = recipe(b"start", agent.clone(), Box::new([edge]));
@@ -19,6 +20,7 @@ fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes) -> tasks::
     let mut member = recipe(b"child", agent, Box::new([]));
     member.template.flags.listed = true;
     let set = tasks::Recipes {
+        origin,
         name: names.name.clone(),
         shown: names.shown.clone(),
         source: names.source.clone(),
@@ -55,7 +57,7 @@ fn live_query_lines_name_their_work_and_only_roots_name_its_recipes() {
     let (mut core, mut limits) = tree_core();
     limits.documents.rows = 4;
     let original = original();
-    work(&mut core, &limits, &original);
+    work(&mut core, &limits, &original, None);
     let mut leaf = new_row(&core, LEAF, tasks::Funder::Task(ROOT), None);
     leaf.authority.delegation.depth = 0;
     fixtures::make_batch(&mut core, &limits, tasks::Party::Task(ROOT), Box::new([leaf]));
@@ -73,10 +75,24 @@ fn live_query_lines_name_their_work_and_only_roots_name_its_recipes() {
 }
 
 #[test]
+fn a_work_origin_does_not_change_its_ordinary_task_or_line() {
+    let public = |origin| {
+        let (mut core, limits) = tree_core();
+        work(&mut core, &limits, &original(), origin);
+        let row = core.tasks.task(ROOT).expect("live work root");
+        let line = task_line(&core, &limits, 1, row, None).expect("ordinary line");
+        let task = task_from_row(&core, &limits, 1, row, Wall::from_nanos(0)).expect("ordinary task");
+        (line, task)
+    };
+    let origin = WorkOrigin { task: 91, party: 1, title: b"Private chat words".as_slice().into() };
+    assert_eq!(public(Some(origin)), public(None));
+}
+
+#[test]
 fn a_live_work_root_is_selected_before_the_window_without_a_tracking_requirement() {
     let (mut core, limits) = tree_core();
     let names = original();
-    work(&mut core, &limits, &names);
+    work(&mut core, &limits, &names, None);
     let plain = new_row(&core, PLAIN, PERIOD, Some(1));
     fixtures::make_batch(&mut core, &limits, PARTY, Box::new([plain]));
 
@@ -147,7 +163,7 @@ fn the_ended_project_index_selects_the_work_root_not_its_member_in_both_retained
     let (mut core, limits) = tree_core();
     core.people = watch_core().0.people;
     let names = original();
-    work(&mut core, &limits, &names);
+    work(&mut core, &limits, &names, None);
     let (member, member_summary) = end(&mut core, &limits, MEMBER);
     let (root, root_summary) = end(&mut core, &limits, ROOT);
     assert!(core.work(ROOT).is_none());
@@ -227,7 +243,7 @@ fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
     let (mut core, limits) = tree_core();
     core.people = watch_core().0.people;
     let initial = original();
-    let mut set = work(&mut core, &limits, &initial);
+    let mut set = work(&mut core, &limits, &initial, None);
     send_task(
         &mut core,
         &limits,

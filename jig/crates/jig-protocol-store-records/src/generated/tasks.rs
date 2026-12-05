@@ -1526,8 +1526,28 @@ pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::c
     })
 }
 
+#[must_use]
+pub fn work_origin_to_record(value: &jig_domain_core_vocabulary::tasks::recipes::WorkOrigin) -> crate::tasks_v13::WorkOrigin {
+    let jig_domain_core_vocabulary::tasks::recipes::WorkOrigin { task: field_000000, party: field_000001, title: field_000002 } = value;
+    crate::tasks_v13::WorkOrigin {
+        task: *field_000000,
+        party: *field_000001,
+        title: field_000002.clone()
+    }
+}
+
+#[must_use]
+pub fn work_origin_to_domain(record: crate::tasks_v13::WorkOrigin) -> jig_domain_core_vocabulary::tasks::recipes::WorkOrigin {
+    let crate::tasks_v13::WorkOrigin { task: field_000000, party: field_000001, title: field_000002 } = record;
+    jig_domain_core_vocabulary::tasks::recipes::WorkOrigin {
+        task: field_000000,
+        party: field_000001,
+        title: field_000002
+    }
+}
+
 pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = value;
+    let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005, origin: field_000006 } = value;
     Ok(crate::tasks_v13::Recipes {
         name: field_000000.clone(),
         shown: field_000001.clone(),
@@ -1552,12 +1572,19 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        origin: match field_000006 {
+            Some(item) => {
+                let converted = work_origin_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipes, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005 } = record;
+    let crate::tasks_v13::Recipes { name: field_000000, shown: field_000001, source: field_000002, revision: field_000003, parameters: field_000004, recipes: field_000005, origin: field_000006 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipes {
         name: field_000000,
         shown: field_000001,
@@ -1582,6 +1609,13 @@ pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate:
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        origin: match field_000006 {
+            Some(item) => {
+                let converted = work_origin_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

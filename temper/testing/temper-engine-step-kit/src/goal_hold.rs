@@ -95,6 +95,7 @@ pub fn holder(parameters: Box<[tasks::Parameter]>) -> tasks::RunContext {
 
 fn recipes(parameters: Box<[tasks::Parameter]>) -> tasks::Recipes {
     tasks::Recipes {
+        origin: None,
         name: GOAL.into(),
         shown: b"Goal".as_slice().into(),
         source: b"stock".as_slice().into(),

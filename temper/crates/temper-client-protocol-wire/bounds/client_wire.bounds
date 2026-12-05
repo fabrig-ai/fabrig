@@ -648,7 +648,7 @@ WorkFrom: ceilings encoded=1097 decoded=1088; at_most(3) encoded=15 decoded=6
 WorkLanding: ceilings encoded=537 decoded=512; at_most(3) encoded=31 decoded=6
 WorkLlm: ceilings encoded=4175 decoded=4160; at_most(3) encoded=24 decoded=9
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
-WorkPart: ceilings encoded=20828 decoded=21800; at_most(3) encoded=49 decoded=97
+WorkPart: ceilings encoded=21089 decoded=22056; at_most(3) encoded=57 decoded=100
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
 WriteWays: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WrittenDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3

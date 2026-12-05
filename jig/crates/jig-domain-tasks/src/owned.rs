@@ -627,6 +627,9 @@ fn recipes_bytes(recipes: Option<&crate::Recipes>) -> Option<u64> {
         .checked_add(bytes(recipes.shown.len())?)?
         .checked_add(bytes(recipes.source.len())?)?
         .checked_add(recipe_parameters(&recipes.parameters)?)?;
+    if let Some(origin) = &recipes.origin {
+        owned = owned.checked_add(bytes(origin.title.len())?)?;
+    }
     for recipe in &recipes.recipes {
         owned = owned
             .checked_add(bytes(recipe.name.len())?)?

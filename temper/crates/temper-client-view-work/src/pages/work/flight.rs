@@ -104,8 +104,14 @@ impl Rows<'_> {
     }
 
     fn piece_name(&mut self, b: &mut Builder, piece: &Piece) {
-        // The root link keeps the task title; any WorkPart source-chat words belong only to its browser hint.
-        name_link(b, self.words, self.bindings, &piece.title, Address::Task { task: piece.task });
+        name_link(
+            b,
+            self.words,
+            self.bindings,
+            &piece.title,
+            Address::Task { task: piece.task },
+            piece.source_chat.as_deref(),
+        );
     }
 
     fn task_detail(&mut self, b: &mut Builder, row: &DirectTask) {
@@ -153,7 +159,7 @@ impl Rows<'_> {
             b.run(Run::Plain, recipe);
         }
         b.close();
-        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task });
+        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task }, None);
         b.close();
         if let Some(count) = row.count {
             count_cell(b, count);
@@ -190,11 +196,24 @@ const fn palette(place: u32) -> Style {
     }
 }
 
-fn name_link(b: &mut Builder, words: &Words, bindings: &mut Bindings, title: &[u8], address: Address) {
+fn name_link(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    title: &[u8],
+    address: Address,
+    source_chat: Option<&[u8]>,
+) {
     link(b, words, bindings, &crate::common::chat::row_title(title), address);
     b.style(look::FLIGHT_LINK);
     if words.shell == Shell::Browser {
-        b.hint(title);
+        if let Some(chat) = source_chat {
+            let opening = crate::shared::heading(chat);
+            let suffix = words.say(Word::WorkFromChat, &[Hole::Name(opening)]);
+            b.hint(&skein_lib::bytes::concat(&[title, &suffix]));
+        } else {
+            b.hint(title);
+        }
     }
     b.close();
 }

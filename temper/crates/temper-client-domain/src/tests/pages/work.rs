@@ -1234,6 +1234,7 @@ fn expansion() -> Fixture {
     milestone.chip.details.details.live_delegates = 5;
     milestone.parts = list(&[row_part(
         w::WorkPart {
+            source_chat: None,
             attention: None,
             reds_owed: 0,
             closing: w::GoalClosing::None,
