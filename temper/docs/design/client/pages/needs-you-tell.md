@@ -66,25 +66,25 @@ This document holds tell temper, split from [`needs-you.md`](needs-you.md).
     triager, who judges where it goes from the words and the page, as
     `../../draft/standing-roles.md`, section 4 has a role route by
     judgement. Routing by path stays later (its section 13).
-  - *Its parts,* in this order: on a wide page the head "Tell temper",
-    at its right "feedback becomes a finding", muted; on a phone the
-    headline "Something off?" and the lede "Say it in your words. temper
-    files it as a finding and sends it to the area's owner, who answers on
-    it."; the field, a textarea named "Something off?" on a wide page and
-    "What you saw" on a phone, two rows and four; "About PROJECT · the page
-    you were on, TITLE" where Tell temper has a page, else "About PROJECT",
-    TITLE the page's: a page of a task its kept title, else "Task N"; any
-    other page its name as the rail, the tab bar or the page's own heading
-    says it ("Team", "How work runs", "Work"); the "Goes to" line
-    (*Goes to*, below); "File it", primary, while the field holds words;
-    then "Ask temper instead", quiet, on a phone "It's a question: ask
-    temper instead", which opens Ask temper on the project with the words
-    in its composer, unsent, as the Ask temper line's `Act::AskWith` does
-    (`home.md`, 1). The field's words are kept in `Pages` while the region
-    or the page shows, as a chat's composer keeps its own, so that a redraw
-    keeps them and "File it" reads them.
-  - *Goes to,* by `Goes`, NAME a holder as Team names it (`team.md`, 1,
-    *An owner's name*), "you" where it is the party `me` names:
+  - *Its parts:* on Needs you, Work's section head "Tell temper" with
+    "feedback becomes a finding" at the right. No card; the field spans
+    the column, at least 72 px tall, with `--gf-surface`, a `--gf-line-2`
+    border and an 8 px radius. Below it a line in 12 px `--gf-faint`:
+    "About PROJECT · the page you were on, TITLE · goes to PROJECT's
+    triager", omitting the page when absent and naming the area owner
+    or project owners instead when they receive it. At the right, "Ask
+    temper instead" plain, then "File it" small and bordered.
+    On the Ask tab's Tell page the headline "Something off?" and its
+    lede, the larger field, separate About and Goes to lines, primary
+    "File it" and "It's a question: ask temper instead" stay as they are.
+    The field is named "Something off?" in the region and "What you saw"
+    on the Ask tab's page. TITLE is the task's kept title or "Task N",
+    otherwise the page's name as the rail, tabs or heading say it. The
+    field's words stay through a redraw; "File it" reads them and Ask
+    temper opens its composer with them, unsent (`home.md`, 1).
+  - *Goes to,* on the Ask tab's Tell page, by `Goes`, NAME a holder as
+    Team names it (`team.md`, 1, *An owner's name*), "you" where it is
+    the party `me` names:
     - `Area`: "Goes to NAME, AREA's owner"; the person's, "Goes to you, as
       AREA's owner".
     - `Triager`: "Goes to NAME, PROJECT's triager"; the person's, "Goes to
