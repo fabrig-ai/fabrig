@@ -62,7 +62,7 @@ impl TraceCase {
             }
         };
         fake::configured(
-            Box::new([api::Script { cue: Box::new([]), turns: turns.into() }]),
+            Box::new([api::Script { pace: None, cue: Box::new([]), turns: turns.into() }]),
             fake::credential(false),
             Duration::ZERO,
         )
@@ -93,6 +93,7 @@ fn child_peer(
     for index in 0..count {
         let cue = if three { format!("@event-child-{index}") } else { "@event-child".to_owned() };
         scripts.push(api::Script {
+            pace: None,
             cue: cue.clone().into_bytes().into_boxed_slice(),
             turns: Box::new([smith_agent_world::fixture::says(Box::new([api::Line::Text { text: text.into() }]), 1)]),
         });
@@ -104,6 +105,7 @@ fn child_peer(
         });
     }
     scripts.push(api::Script {
+        pace: None,
         cue: b"@event-main".as_slice().into(),
         turns: Box::new([
             smith_agent_world::fixture::calls(calls.into_boxed_slice(), 1),
@@ -143,6 +145,7 @@ pub(super) fn environment_peer() -> skein_fake_peers::llm::Peer {
     use skein_fake_llm_domain::api;
     fake::configured(
         Box::new([api::Script {
+            pace: None,
             cue: Box::new([]),
             turns: Box::new([
                 smith_agent_world::fixture::calls(
@@ -164,6 +167,7 @@ pub(super) fn environment_peer() -> skein_fake_peers::llm::Peer {
 fn stopped_reasoning_peer() -> skein_fake_peers::llm::Peer {
     use skein_fake_llm_domain::api;
     fake::reasoning(Box::new([api::Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([
             smith_agent_world::fixture::calls(Box::new([api::Line::Call {
@@ -238,6 +242,7 @@ impl<'a> Peer<'a> {
             Self::Scripted(turns) => fake::scripted(turns.into(), world.credential(), world.anthropic),
             Self::Refreshing => fake::configured(
                 Box::new([skein_fake_llm_domain::api::Script {
+                    pace: None,
                     cue: Box::new([]),
                     turns: Box::new([smith_agent_world::fixture::says(
                         Box::new([skein_fake_llm_domain::api::Line::Text { text: Box::from(&b"Hello"[..]) }]),
@@ -258,6 +263,7 @@ impl<'a> Peer<'a> {
 fn full_completion() -> skein_fake_peers::llm::Peer {
     fake::configured(
         Box::new([skein_fake_llm_domain::api::Script {
+            pace: None,
             cue: Box::new([]),
             turns: Box::new([smith_agent_world::fixture::says(
                 (0..crate::limits().llm.translation.client.output_items)

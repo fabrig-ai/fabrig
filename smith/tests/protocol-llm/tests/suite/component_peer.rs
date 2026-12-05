@@ -257,6 +257,7 @@ fn run_story(
         Box::new([api::Line::Text { text: b"scripted answer".as_slice().into() }])
     };
     let scripts = Box::new([api::Script {
+        pace: None,
         cue: b"connection-world".as_slice().into(),
         turns: Box::new([api::Turn {
             lines,

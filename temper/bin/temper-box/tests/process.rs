@@ -640,6 +640,7 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
     let reply = format!("Plan reply {}-{}", std::process::id(), clock.now().now.as_nanos());
     let words = format!("Answer with this line: {reply}");
     let scripts = support::llm::requested(Box::new([Script {
+        pace: None,
         cue: words.as_bytes().into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text { text: reply.as_bytes().into() }]),

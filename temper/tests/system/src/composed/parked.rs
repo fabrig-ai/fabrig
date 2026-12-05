@@ -14,6 +14,7 @@ impl World {
     #[must_use]
     pub fn parked_edits(seed: u64, moved_path: &[u8], script: Script) -> Self {
         let goal = Script {
+            pace: None,
             cue: b"You run one goal.".as_slice().into(),
             turns: Box::new([
                 call(b"start", br#"{"batch":[{"recipe":"waiting","words":"Make edits and keep saved work","questions":"up"},{"recipe":"change","words":"Advance the goal"}]}"#),
@@ -29,6 +30,7 @@ impl World {
         }))
         .expect("fixture write");
         let moving = Script {
+            pace: None,
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
                 call(b"write", &write),

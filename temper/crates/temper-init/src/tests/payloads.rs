@@ -34,6 +34,7 @@ fn edit_world(document: serde_json::Value, replacement: &str) -> World {
         }]),
     };
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@design".as_slice().into(),
         turns: Box::new([
             fixture::calls(Box::new([call(b"read", &json!({"path": "docs/design.md"}))]), 1),

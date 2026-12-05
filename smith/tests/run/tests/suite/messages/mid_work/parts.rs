@@ -42,6 +42,7 @@ fn a_child_answer_in_flight_delays_the_grace_and_its_cut_has_no_main_result() {
             1,
         )]),
         vec![Script {
+            pace: None,
             cue: b"@cut-child".as_slice().into(),
             turns: Box::new([call(b"shell", br#"{"command":"child command"}"#)]),
         }],
@@ -237,6 +238,7 @@ fn an_ungranted_child_command_tells_no_start() {
             call(b"finish", br#"{"report":"Done.","source":"workspace"}"#),
         ]),
         vec![Script {
+            pace: None,
             cue: b"@ungranted".as_slice().into(),
             turns: Box::new([
                 call(b"shell", br#"{"command":"cargo build"}"#),
@@ -336,6 +338,7 @@ fn child_parts_keep_their_thread_call_and_opening() {
             1,
         )]),
         vec![Script {
+            pace: None,
             cue: b"@parts-child".as_slice().into(),
             turns: Box::new([
                 call(b"read", br#"{"path":"src/lib.rs"}"#),
@@ -517,7 +520,7 @@ fn resume_with(
     };
     let settings = Settings { resume: true, ..*settings };
     let charter = scripted_charter(&settings);
-    children.push(Script { cue: charter.brief.sections[0].text.clone(), turns });
+    children.push(Script { pace: None, cue: charter.brief.sections[0].text.clone(), turns });
     let scripts = children.into_boxed_slice();
     let mut world = World::with_workspace_scripts_charter(
         settings,

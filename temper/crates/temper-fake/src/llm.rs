@@ -436,7 +436,7 @@ fn scripts_with_inputs(
             None => Box::new([]),
         };
         rules.push(inputs).expect("sixteen scripts");
-        out.push(api::Script { cue, turns }).expect("sixteen scripts");
+        out.push(api::Script { pace: None, cue, turns }).expect("sixteen scripts");
     }
     Ok((out.into_boxed(), rules.into_boxed()))
 }

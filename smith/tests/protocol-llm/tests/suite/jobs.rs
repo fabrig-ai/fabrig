@@ -37,6 +37,7 @@ fn world(configuration: client_peer::Configuration, job_input: &[u8]) -> World {
         codec::Stated::from_tools(&settings.limits.session.tools, client.input).expect("effective bounds"),
     );
     let scripts = Box::new([Script {
+        pace: None,
         cue: Box::new([]),
         turns: Box::new([
             call(b"shell", br#"{"command":"build","yield_seconds":1}"#),

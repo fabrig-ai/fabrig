@@ -132,6 +132,7 @@ pub(super) fn provider() -> skein_fake_peers::llm::Peer {
     .expect("report JSON");
     fixtures::scripted_provider(Box::new([
         Script {
+            pace: None,
             cue: b"@plan".as_slice().into(),
             turns: Box::new([
                 call(b"write", br##"{"path":"/documents/goals.md","content":"# Goals\n\n## change: @edit Public change title\nBudget: 0.50\n\nPRIVATE_SPEC_BODY\nPRIVATE_PARAMETER\n"}"##),
@@ -141,13 +142,15 @@ pub(super) fn provider() -> skein_fake_peers::llm::Peer {
                 call(b"wait", b"{}"),
             ]),
         },
-        Script { cue: OTHER_TASK_TITLE.as_bytes().into(), turns: Box::new([call(b"finish", &report)]) },
+        Script { pace: None, cue: OTHER_TASK_TITLE.as_bytes().into(), turns: Box::new([call(b"finish", &report)]) },
         Script {
+            pace: None,
             cue: b"## Task\n\n@edit Public change title".as_slice().into(),
             turns: Box::new([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish.clone()]),
         },
-        Script { cue: REVIEW_TASK.into(), turns: Box::new([call(b"finish", &review), call(b"finish", &review)]) },
+        Script { pace: None, cue: REVIEW_TASK.into(), turns: Box::new([call(b"finish", &review), call(b"finish", &review)]) },
         Script {
+            pace: None,
             cue: b"Resolve the merge conflict".as_slice().into(),
             turns: Box::new([call(b"shell", br#"{"command":"echo fixed > conflict.txt"}"#), finish]),
         },

@@ -35,6 +35,7 @@ impl World {
     #[must_use]
     pub fn review_change(seed: u64, first: Script, second: Script) -> Self {
         let producer = Script {
+            pace: None,
             cue: b"Run only what your change needs".as_slice().into(),
             turns: Box::new([
                 call(b"write", br#"{"path":"export.csv","content":"fruit,count\n"}"#),

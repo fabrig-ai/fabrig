@@ -18,6 +18,7 @@ fn output_queue() -> Queue<Request> {
 
 fn scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"cue".as_slice().into(),
         turns: Box::new([Turn {
             lines: (0..ITEMS).map(|_| Line::Text { text: Box::new([]) }).collect(),
@@ -217,6 +218,7 @@ fn exact_query_cap_is_accepted_and_one_byte_less_returns_one_actual_refusal() {
 
 fn tool_scripts() -> Box<[Script]> {
     Box::new([Script {
+        pace: None,
         cue: b"cue".as_slice().into(),
         turns: Box::new([Turn {
             lines: (0..2)
@@ -373,6 +375,7 @@ fn configured_responses_echo_request_and_entry_scratch_stay_under_the_peak_ceili
         .collect();
     let bound = CODEX_ECHO_PEAK_CEILING;
     let scripts = Box::new([Script {
+        pace: None,
         cue: input.prompt.instructions.clone(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Text { text: b"done".as_slice().into() }]),
@@ -477,6 +480,7 @@ fn full_report_script() -> Box<[Script]> {
         + usize::try_from(count).expect("credential indices") * size_of::<u32>();
     let field = usize::try_from(skein_llm_world::fake::config().script_bytes).expect("script bytes") - wrappers;
     Box::new([Script {
+        pace: None,
         cue: cue.as_slice().into(),
         turns: Box::new([Turn {
             lines: Box::new([Line::Fail {

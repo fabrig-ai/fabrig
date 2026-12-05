@@ -178,6 +178,7 @@ fn says(text: &[u8], tokens: u64) -> Turn {
 fn typed_scripts() -> Box<[Script]> {
     Box::new([
         Script {
+            pace: None,
             cue: b"@brief-main".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"read", br#"{"path":"data.txt"}"#)], 2),
@@ -188,6 +189,7 @@ fn typed_scripts() -> Box<[Script]> {
             ]),
         },
         Script {
+            pace: None,
             cue: b"@brief-child".as_slice().into(),
             turns: Box::new([
                 calls(
@@ -283,6 +285,7 @@ It may also run on any other model the deployment offers; read_models lists them
         }
         policy.more = Some(MORE_OFFER.into());
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@brief-main".as_slice().into(),
             turns: Box::new([calls(vec![call(b"finish", FINISH_INPUT)], 2)]),
         }]);
@@ -437,6 +440,7 @@ fn the_first_provider_request_contains_the_carried_messages_with_the_briefs_inst
             ..smith_domain_fixtures::start(Token::new(1), charter)
         });
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@carried-opening".as_slice().into(),
             turns: Box::new([calls(vec![call(b"finish", FINISH_INPUT)], 1)]),
         }]);
@@ -492,6 +496,7 @@ fn the_request_after_a_crossed_finish_contains_the_call_answer_and_queued_messag
         let mut charter = charter(&settings, "@finish-crossing");
         charter.grants.wait = wait;
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@finish-crossing".as_slice().into(),
             turns: Box::new([
                 calls(vec![call(b"finish", FINISH_INPUT)], 1),
@@ -548,6 +553,7 @@ fn a_wait_is_answered_with_its_message_in_one_request() {
             ..Settings::calm(1193)
         };
         let scripts = Box::new([Script {
+            pace: None,
             cue: b"@deferred-wait".as_slice().into(),
             turns: Box::new([calls(vec![call(b"wait", b"{}")], 1), calls(vec![call(b"finish", FINISH_INPUT)], 1)]),
         }]);
@@ -643,6 +649,7 @@ fn a_wait_withheld_through_a_park_is_supplied_on_resuming() {
         ..Settings::calm(1194)
     };
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@parked-wait".as_slice().into(),
         turns: Box::new([calls(vec![call(b"wait", b"{}")], 1), calls(vec![call(b"finish", FINISH_INPUT)], 1)]),
     }]);
@@ -721,6 +728,7 @@ fn wake_bounded_chat(seed: u64, after_wait: Vec<Turn>, message: run::Message) ->
         ..Settings::calm(seed)
     };
     let scripts = Box::new([Script {
+        pace: None,
         cue: CHAT_CUE.as_bytes().into(),
         turns: std::iter::once(calls(vec![call(b"wait", b"{}")], 1)).chain(after_wait).collect(),
     }]);
@@ -837,6 +845,7 @@ fn a_parked_open_run_resumes_on_the_delegate_result_without_a_new_begin() {
         ..Settings::calm(1195)
     };
     let scripts = Box::new([Script {
+        pace: None,
         cue: b"@parked-delegate-result".as_slice().into(),
         turns: Box::new([calls(vec![call(b"wait", b"{}")], 1), says(REPLY, 1)]),
     }]);
@@ -1061,7 +1070,7 @@ fn hooks_world(cue: &str, hooks: Option<run::Hooks>, turns: Box<[Turn]>, change:
         None,
         Some(mounted),
         disk,
-        Box::new([Script { cue: cue.as_bytes().into(), turns }]),
+        Box::new([Script { pace: None, cue: cue.as_bytes().into(), turns }]),
         charter,
     );
     if hooks.is_some() {

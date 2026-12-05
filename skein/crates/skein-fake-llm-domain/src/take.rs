@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use skein_lib::{Writer, bytes, len_u64};
 
-use crate::api::{Error, Failure, Line, Part, Query, Script, Turn};
+use crate::api::{Error, Failure, Line, Part, Query, Script, TakeSource, Turn};
 use crate::{limits, respond};
 
 pub(crate) fn valid(scripts: &[Script]) -> bool {
@@ -12,7 +12,7 @@ pub(crate) fn valid(scripts: &[Script]) -> bool {
             let mut pieces = false;
             for (index, line) in turn.lines.iter().enumerate() {
                 match line {
-                    Line::Take { name, before, after } => {
+                    Line::Take { name, before, after, .. } => {
                         takes = takes.checked_add(1).expect("bounded line count");
                         if takes > 8 || !valid_name(name) || !valid_marker(before) || !valid_marker(after) {
                             return false;
@@ -125,21 +125,32 @@ fn in_part<'q>(text: &'q [u8], before: &[u8], after: &[u8]) -> Option<&'q [u8]> 
     None
 }
 
-fn taken<'q>(query: &'q Query, before: &[u8], after: &[u8]) -> Option<&'q [u8]> {
-    for message in query.messages.iter().rev() {
-        for part in message.parts.iter().rev() {
-            if let Some(text) = text_in(part)
-                && let Some(value) = in_part(text, before, after)
-            {
-                return Some(value);
+fn taken<'q>(query: &'q Query, before: &[u8], after: &[u8], source: TakeSource) -> Option<&'q [u8]> {
+    match source {
+        TakeSource::System => {}
+        TakeSource::Conversation => {
+            for message in query.messages.iter().rev() {
+                for part in message.parts.iter().rev() {
+                    if let Some(text) = text_in(part)
+                        && let Some(value) = in_part(text, before, after)
+                    {
+                        return Some(value);
+                    }
+                }
             }
         }
     }
     in_part(&query.system, before, after)
 }
 
-fn value<'q>(query: &'q Query, name: &[u8], before: &[u8], after: &[u8]) -> Result<&'q [u8], Failure> {
-    match taken(query, before, after) {
+fn value<'q>(
+    query: &'q Query,
+    name: &[u8],
+    before: &[u8],
+    after: &[u8],
+    source: TakeSource,
+) -> Result<&'q [u8], Failure> {
+    match taken(query, before, after, source) {
         Some(value) => Ok(value),
         None => {
             let reason = bytes::concat(&[
@@ -182,8 +193,8 @@ pub(crate) fn measure(turn: &Turn, query: &Query) -> Result<u64, Failure> {
     for (index, line) in turn.lines.iter().enumerate() {
         let earlier = turn.lines.get(..index).expect("line prefix");
         let (source, arguments) = match line {
-            Line::Take { name, before, after } => {
-                value(query, name, before, after)?;
+            Line::Take { name, before, after, source } => {
+                value(query, name, before, after, *source)?;
                 continue;
             }
             Line::Text { text } => (text, false),
@@ -271,9 +282,9 @@ fn walk(
         let mut replaced = false;
         for line in earlier {
             match line {
-                Line::Take { name, before, after } => {
+                Line::Take { name, before, after, source } => {
                     if let Some((used, numeric)) = use_at(suffix, name, arguments) {
-                        let value = value(query, name, before, after)?;
+                        let value = value(query, name, before, after, *source)?;
                         if numeric && !number(value) {
                             let reason =
                                 bytes::concat(&[b"the value taken for ", name, b", \"", value, b"\", is no number"]);

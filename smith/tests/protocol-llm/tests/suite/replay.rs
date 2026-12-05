@@ -105,7 +105,7 @@ fn scripts(fixture: &Fixture, tail: bool) -> Box<[Script]> {
         turns.push(text_turn(FIRST, 3));
     }
     turns.extend([resumed_turn(), text_turn(LAST, 5)]);
-    Box::new([Script { cue: b"@waiting".as_slice().into(), turns: turns.into() }])
+    Box::new([Script { pace: None, cue: b"@waiting".as_slice().into(), turns: turns.into() }])
 }
 
 fn bounds() -> Limits {

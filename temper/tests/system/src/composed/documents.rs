@@ -25,7 +25,7 @@ fn limits(limits: &mut engine::Limits) {
 }
 
 fn script(turns: impl Into<Box<[Turn]>>) -> Script {
-    Script { cue: Box::default(), turns: turns.into() }
+    Script { pace: None, cue: Box::default(), turns: turns.into() }
 }
 
 fn await_state(world: &mut World, description: &str, predicate: impl Fn(&World) -> bool) {

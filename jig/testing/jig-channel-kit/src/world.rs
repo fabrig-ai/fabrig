@@ -757,6 +757,7 @@ fn launch(
     ) {
         harness.spawn(|| {
             let scripts = Box::new([skein_fake_llm_domain::api::Script {
+                pace: None,
                 cue: Box::default(),
                 turns: fixtures::provider_turns(script),
             }]);

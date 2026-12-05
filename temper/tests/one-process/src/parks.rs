@@ -75,6 +75,7 @@ fn provider() -> Peer {
         }
     }
     fixtures::scripted_provider(Box::new([Script {
+        pace: None,
         cue: CHILD.into(),
         turns: Box::new([
             call(b"wait", b"{}"),

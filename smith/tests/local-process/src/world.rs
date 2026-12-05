@@ -86,7 +86,7 @@ fn scripts() -> Box<[api::Script]> {
             1,
         ));
     }
-    Box::new([api::Script { cue: b"@local-shell".as_slice().into(), turns: turns.into() }])
+    Box::new([api::Script { pace: None, cue: b"@local-shell".as_slice().into(), turns: turns.into() }])
 }
 
 fn reading_scripts() -> Box<[api::Script]> {
@@ -110,7 +110,7 @@ fn reading_scripts() -> Box<[api::Script]> {
         ]),
         1,
     ));
-    Box::new([api::Script { cue: b"@local-shell".as_slice().into(), turns: turns.into() }])
+    Box::new([api::Script { pace: None, cue: b"@local-shell".as_slice().into(), turns: turns.into() }])
 }
 
 /// A wait call in the opening response, followed by the selected report.
@@ -133,6 +133,7 @@ pub fn crossing_scripts(text: &[u8]) -> Box<[api::Script]> {
 
 fn waiting_scripts() -> Box<[api::Script]> {
     Box::new([api::Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: Box::new([
             smith_agent_world::fixture::says(
@@ -159,6 +160,7 @@ fn waiting_scripts() -> Box<[api::Script]> {
 
 fn filtered_scripts() -> Box<[api::Script]> {
     Box::new([api::Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: Box::new([api::Turn {
             lines: Box::new([api::Line::Text { text: b"Filtered".as_slice().into() }]),
@@ -185,6 +187,7 @@ fn change_scripts() -> Box<[api::Script]> {
         ),
     ];
     Box::new([api::Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: turns
             .into_iter()
@@ -215,6 +218,7 @@ fn tool_scripts() -> Box<[api::Script]> {
         ),
     ];
     Box::new([api::Script {
+        pace: None,
         cue: b"@local-shell".as_slice().into(),
         turns: turns
             .into_iter()
@@ -1429,6 +1433,7 @@ impl Scenario {
         }
         if self.launch.choices {
             let mut combined = vec![api::Script {
+                pace: None,
                 cue: b"Summarise the work so far".as_slice().into(),
                 turns: Box::new([smith_agent_world::fixture::says(
                     Box::new([api::Line::Text { text: b"The task is kept".as_slice().into() }]),

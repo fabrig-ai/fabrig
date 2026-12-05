@@ -163,6 +163,7 @@ fn only_the_first_query_after_release_carries_both_endings() {
     let mut agent = world::scripted_agent_for(
         &resumed,
         Script {
+            pace: None,
             cue: OWNER.into(),
             turns: Box::new([
                 call(b"mark_read", read.as_bytes()),

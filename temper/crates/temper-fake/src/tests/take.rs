@@ -17,6 +17,7 @@ fn standalone_and_given_documents_read_take_lines() {
             name: b"pull".as_slice().into(),
             before: b"pull request #".as_slice().into(),
             after: b" opened".as_slice().into(),
+            source: api::TakeSource::Conversation,
         })
     );
     let mut document = llm_document();

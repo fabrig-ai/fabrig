@@ -69,6 +69,7 @@ fn changed_answer(mut world: World) {
 #[test]
 fn an_agents_amendment_changes_its_delegates_next_provider_query() {
     let waiting = Script {
+        pace: None,
         cue: b"@system".as_slice().into(),
         turns: Box::new([
             call(b"message", br#"{"target":1,"form":"question","words":"Which pace?"}"#),
@@ -79,6 +80,7 @@ fn an_agents_amendment_changes_its_delegates_next_provider_query() {
     world.run();
     let first = world.task_agent(2).prompts().first().expect("delegate's first query").model.clone();
     let amendment = Script {
+        pace: None,
         cue: b"@system".as_slice().into(),
         turns: Box::new([
             call(b"amend", br#"{"target":2,"revision":0,"amendment":{"reason":"Keep the pace on the default model.","llm":{"main":{"model":0}}}}"#),
@@ -88,7 +90,8 @@ fn an_agents_amendment_changes_its_delegates_next_provider_query() {
     };
     let report = temper_system_world::composed::report_script(false).turns[0].clone();
     let summary = text_script(b"Keep the pace on the default model.").turns[0].clone();
-    let resumed = Script { cue: b"@system".as_slice().into(), turns: Box::new([report.clone(), report, summary]) };
+    let resumed =
+        Script { pace: None, cue: b"@system".as_slice().into(), turns: Box::new([report.clone(), report, summary]) };
     world.resume_requester(amendment, resumed);
     world.run();
     world.answer_delegate_question(b"Keep the pace on the default model.");
@@ -176,7 +179,7 @@ fn a_chat_nobody_changes_keeps_its_run_and_its_model() {
     let mut world = World::chat_on_two_models(962, script);
     world.until_listening();
     let attempt = world.assignment().attempt;
-    world.say_again(NEXT_WORDS, Script { cue: Box::default(), turns: Box::default() });
+    world.say_again(NEXT_WORDS, Script { pace: None, cue: Box::default(), turns: Box::default() });
     assert_eq!(world.observed.assignments, 1, "unchanged words stay in the same run");
     world.until_listening();
     assert_eq!(world.observed.assignments, 1);

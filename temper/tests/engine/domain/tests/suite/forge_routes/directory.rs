@@ -38,7 +38,7 @@ impl Model {
             tokens: 1,
         });
         let scripts = model::Scripts {
-            cued: Box::new([model::Script { cue: CUE.into(), turns: turns.into_boxed_slice() }]),
+            cued: Box::new([model::Script { pace: None, cue: CUE.into(), turns: turns.into_boxed_slice() }]),
             asked: Box::from([]),
             otherwise: Box::from([]),
         };

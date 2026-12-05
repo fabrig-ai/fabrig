@@ -8,6 +8,7 @@ use temper_engine_smith::ChangeResource;
 
 fn repair_script() -> Script {
     Script {
+        pace: None,
         cue: b"Repair the failed CI".as_slice().into(),
         turns: Box::new([
             Turn {
@@ -161,6 +162,7 @@ fn finish_review(world: &mut World) {
     for _ in 0..200 {
         if let Some(reviewer) = world.assigned.iter().find(|row| row.charter == 4).cloned() {
             let script = Script {
+                pace: None,
                 cue: Box::default(),
                 turns: Box::new([model_call(b"finish", br#"{"verdict":"1","body":"The checked head is sound."}"#)]),
             };
@@ -364,6 +366,7 @@ fn model_call(name: &[u8], arguments: &[u8]) -> Turn {
 
 fn dark_theme_script() -> Script {
     Script {
+        pace: None,
         cue: b"Add a dark theme to widget".as_slice().into(),
         turns: Box::new([
             model_call(b"read", br#"{"path":"src/lib.rs"}"#),
