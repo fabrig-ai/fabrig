@@ -56,8 +56,8 @@ pub enum Rate {
     Output,
 }
 
-/// Host-supplied activation ceiling shared by every conversation. Zero turns,
-/// spend or time refuses admission before effects.
+/// Host-supplied activation budget shared by every conversation. At admission,
+/// zero turns or time takes the agent's ceiling; zero spend is refused.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Budget {
     /// Maximum completions; spend for each is reserved before provider work.
@@ -311,14 +311,8 @@ impl Prices {
 impl Budget {
     /// Check scalar parts against the agent's ceilings before any effects.
     pub fn check(&self, limit: &Budget) -> Result<(), BudgetRefusal> {
-        if self.turns == 0 {
-            return Err(BudgetRefusal::Empty(Part::Turns));
-        }
         if self.spend == 0 {
             return Err(BudgetRefusal::Empty(Part::Spend));
-        }
-        if self.time == Duration::ZERO {
-            return Err(BudgetRefusal::Empty(Part::Time));
         }
         if self.turns > limit.turns {
             return Err(BudgetRefusal::Ceiling(Ceiling::Turns(limit.turns)));
@@ -330,6 +324,16 @@ impl Budget {
             return Err(BudgetRefusal::Ceiling(Ceiling::Time(limit.time)));
         }
         Ok(())
+    }
+
+    /// Resolve absent turn and time bounds to the agent's ceilings. Spend is unchanged.
+    #[must_use]
+    pub fn with_ceiling_defaults(self, ceilings: &Budget) -> Budget {
+        Budget {
+            turns: if self.turns == 0 { ceilings.turns } else { self.turns },
+            time: if self.time == Duration::ZERO { ceilings.time } else { self.time },
+            spend: self.spend,
+        }
     }
 
     pub(crate) fn is_workable(&self) -> bool {
@@ -362,6 +366,7 @@ pub fn admit(
     checks: Option<Duration>,
 ) -> Result<(), BudgetRefusal> {
     budget.check(ceilings)?;
+    let budget = budget.with_ceiling_defaults(ceilings);
     if reserve.turns >= budget.turns {
         return Err(BudgetRefusal::Reserve(Part::Turns));
     }

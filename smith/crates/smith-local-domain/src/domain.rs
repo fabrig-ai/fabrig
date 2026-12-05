@@ -86,6 +86,7 @@ impl Domain {
     /// `rg_available` is the inline machine’s startup finding; spawned agents resolve independently.
     pub fn new(mut config: Config, limits: &Limits, rg_available: bool, seed: u64) -> Result<Domain, Invalid> {
         config.validate(limits)?;
+        config.budget = config.budget.with_ceiling_defaults(&limits.smith.run.budget);
         let mut endpoint_limits =
             List::with_capacity(u32::try_from(limits.endpoints.len()).expect("validated endpoints"));
         for endpoint in &limits.endpoints {

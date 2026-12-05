@@ -347,7 +347,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, start: Start, out: &
         identity,
         window,
         messages,
-        charter,
+        mut charter,
         workspace,
         transcript,
         resumed,
@@ -389,6 +389,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, start: Start, out: &
         Some(identity) => identity,
         None => crate::Identity::draw(rng),
     };
+    charter.budget = charter.budget.with_ceiling_defaults(&env.limits.budget);
     let deadline = env.now.saturating_add(charter.budget.time);
     let found = Found::with_capacity(count(workspace::directories(workspace.as_ref()).len()));
     // A run is stored before its main conversation, which names it, and starts

@@ -1,6 +1,56 @@
 use super::*;
 
 #[test]
+fn absent_bounds_use_the_agent_ceiling_for_reserves_and_still_require_spend() {
+    let selected = charter();
+    let ceiling = LIMITS.budget;
+    let budget = Budget { turns: 0, time: Duration::ZERO, ..selected.budget };
+    assert_eq!(budget.check(&ceiling), Ok(()));
+    assert_eq!(crate::admit(&budget, selected.reserve, &selected.llm, &ceiling, None), Ok(()));
+    for (reserve, part) in [
+        (crate::charter::Reserve { turns: ceiling.turns, ..selected.reserve }, crate::Part::Turns),
+        (crate::charter::Reserve { time: ceiling.time, ..selected.reserve }, crate::Part::Time),
+    ] {
+        assert_eq!(
+            crate::admit(&budget, reserve, &selected.llm, &ceiling, None),
+            Err(crate::BudgetRefusal::Reserve(part))
+        );
+    }
+    let empty = Budget { spend: 0, ..budget };
+    assert_eq!(empty.check(&ceiling), Err(crate::BudgetRefusal::Empty(crate::Part::Spend)));
+}
+
+#[test]
+fn a_run_with_no_charter_bounds_continues_past_sixty_four_turns_and_an_hour() {
+    let ceiling = Budget { turns: 80, time: Duration::from_secs(4000), ..LIMITS.budget };
+    let mut harness = Harness::new(Limits { budget: ceiling, ..LIMITS });
+    let selected = Charter { budget: Budget { turns: 0, time: Duration::ZERO, ..BUDGET }, ..charter() };
+    let requests = harness.start_workspace(1, selected, None);
+    let [Request::Admitted { .. }, Request::Open { conversation, opening }] = &*requests else {
+        panic!("expected a main opening, got {requests:?}");
+    };
+    assert_eq!(opening.budget, Budget { spend: BUDGET.spend, ..ceiling });
+    assert!(skein_lib::bytes::find(&opening.system, b"At open, you have 80 turns and 4000 seconds").is_some());
+    let main = *conversation;
+    assert!(harness.step(Event::Started { conversation: main, peer: PEER }).is_empty());
+    for _ in 0_u32..65 {
+        harness.after(Duration::from_secs(56));
+        assert!(!harness.domain.is_due(harness.env.now));
+        assert_eq!(
+            crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(1)),
+            crate::CompletionPermit::Allowed
+        );
+        assert!(harness.step(Event::Used { conversation: main, spend: spend(1) }).is_empty());
+    }
+    assert_eq!(
+        crate::completion_permit(&mut harness.domain, main, harness.env.now, crate::Most::Bounded(1)),
+        crate::CompletionPermit::Allowed
+    );
+    harness.env.now = Time::ZERO.saturating_add(ceiling.time);
+    assert_eq!(harness.fire().as_ref(), &[Request::Close { peer: PEER }]);
+}
+
+#[test]
 fn a_snapshot_rounds_used_time_up_to_a_whole_millisecond() {
     for (nanos, millis) in [(0, 0), (1, 1), (1_000_000, 1), (2_000_000_500, 2_001)] {
         let mut harness = Harness::new(LIMITS);

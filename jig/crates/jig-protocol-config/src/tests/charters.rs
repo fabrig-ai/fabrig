@@ -264,6 +264,16 @@ fn malformed_parts_are_refused_at_their_paths() {
     }
 }
 
+#[test]
+fn a_charter_can_leave_turns_and_time_to_the_agent() {
+    let document = fixtures::with(fixtures::ENGINE_SMALL, br#""turns": 4"#, br#""turns": 0"#);
+    let document = fixtures::with(&document, br#""time_ms": 30000"#, br#""time_ms": 0"#);
+    let engine = fixtures::engine(&document).expect("no charter bounds");
+    let policy = &engine.charters[0].policy;
+    assert_eq!((policy.turns, policy.time.as_millis()), (0, 0));
+    assert_eq!((policy.reserve_turns, policy.reserve_time.as_millis()), (1, 5000));
+}
+
 fn a_charter_turns_not_above_its_reserve_are_refused() {
     refuses(br#""turns": 4"#, br#""turns": 1"#, What::Reserve { charter: 1 });
 }

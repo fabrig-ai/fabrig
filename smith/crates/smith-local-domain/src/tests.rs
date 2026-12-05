@@ -685,13 +685,18 @@ fn a_one_turn_configuration_keeps_scalar_and_completion_startup_checks() {
     assert_eq!(configured.validate(&limits), Err(Invalid::Budget(run::BudgetRefusal::Completion { most: 4_128 })));
     configured.budget.spend = 4_128;
     assert_eq!(configured.validate(&limits), Ok(()), "the real run still refuses the finishing turns");
-    configured.budget.turns = 0;
-    assert_eq!(configured.validate(&limits), Err(Invalid::Budget(run::BudgetRefusal::Empty(run::Part::Turns))));
     configured.budget.turns = limits.smith.run.budget.turns + 1;
     assert_eq!(
         configured.validate(&limits),
         Err(Invalid::Budget(run::BudgetRefusal::Ceiling(run::Ceiling::Turns(limits.smith.run.budget.turns))))
     );
+    configured.budget.turns = 0;
+    configured.budget.time = Duration::ZERO;
+    configured.budget.spend = limits.smith.run.budget.spend;
+    let domain = Domain::new(configured, &limits, true, 71).expect("zero takes the agent limits");
+    let (charter, _) = domain.charter();
+    assert_eq!(charter.budget.turns, limits.smith.run.budget.turns);
+    assert_eq!(charter.budget.time, limits.smith.run.budget.time);
 }
 
 pub(super) fn saved_window_turn() -> smith_domain::Turn {

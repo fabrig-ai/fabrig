@@ -23,11 +23,11 @@ fn rg_is_required_only_for_a_mounted_inspect_grant() {
 
 #[test]
 fn invalid_charters_are_refused_before_checking_for_rg() {
-    let policy = Charter { budget: Budget { turns: 0, ..BUDGET }, ..charter() };
+    let policy = Charter { budget: Budget { spend: 0, ..BUDGET }, ..charter() };
     let mut harness = Harness::with_rg(LIMITS, false);
     assert_eq!(
         answered(harness.start(1, policy)),
-        (1, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Turns)))))
+        (1, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Spend)))))
     );
 }
 
@@ -43,10 +43,10 @@ fn starts_beyond_the_run_or_conversation_slots_are_refused_as_busy() {
     assert_eq!(harness.domain.runs(), 1);
 
     // A charter that can never fit is invalid, room or not.
-    let never = Charter { budget: Budget { turns: 0, ..BUDGET }, ..charter() };
+    let never = Charter { budget: Budget { spend: 0, ..BUDGET }, ..charter() };
     assert_eq!(
         answered(harness.start(3, never)),
-        (3, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Turns)))))
+        (3, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Spend)))))
     );
 }
 
@@ -86,16 +86,6 @@ fn drawn_budget_ceilings_admit_the_boundary_and_refuse_each_part_before_effects(
             );
             assert_eq!(harness.domain.runs(), 0);
         }
-    }
-    for (budget, part) in [
-        (Budget { turns: 0, ..BUDGET }, crate::Part::Turns),
-        (Budget { spend: 0, ..BUDGET }, crate::Part::Spend),
-        (Budget { time: Duration::ZERO, ..BUDGET }, crate::Part::Time),
-    ] {
-        assert_eq!(
-            answered(Harness::new(LIMITS).start(7, Charter { budget, ..charter() })),
-            (7, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(part)))))
-        );
     }
 }
 

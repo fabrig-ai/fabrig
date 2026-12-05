@@ -278,6 +278,12 @@ pub fn value_inline(value: &c::SettingValue, limits: &Limits, out: &mut Text) {
 fn value_details_text(value: &c::SettingValue, overlay: Option<&c::Overlay>, out: &mut Text) {
     match value {
         c::SettingValue::Charter(charter) => {
+            if charter.turns == 0 {
+                out.put(b"turns: none\n");
+            }
+            if charter.time == skein_lib::Duration::ZERO {
+                out.put(b"time: none\n");
+            }
             if let Some(overlay) = overlay {
                 overlay_marks(overlay, out);
             }
