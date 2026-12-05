@@ -63,6 +63,7 @@ pub(crate) fn read_as(
         &facts,
         kind,
         &line,
+        domain.work_settings.project_name(project),
     ) {
         ViewRead::Drawn(view) => deliver(env, decision, reply, view),
         ViewRead::Proposal { proposer, number } => {

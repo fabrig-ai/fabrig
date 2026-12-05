@@ -1,4 +1,4 @@
-//! Ways pages from the selected project facts and forge settings.
+//! Ways pages from the selected project facts and forge settings (temper/docs/design/domain/copies/ways.md, 4).
 use alloc::boxed::Box;
 use jig_domain_core::{documents, reads::ProjectFacts};
 use jig_domain_core_vocabulary::people::{Kind, Proposer, TemplateExecutor};
@@ -53,6 +53,10 @@ pub enum ViewRead {
 
 /// Draw a self-contained view or tell the root which proposal it needs to read.
 #[must_use]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the view uses the reader's project facts and the project's display name"
+)]
 pub fn draw(
     forge: &forge::Domain,
     connector: u16,
@@ -61,8 +65,10 @@ pub fn draw(
     facts: &ProjectFacts,
     kind: Kind,
     line: &[u8],
+    project_name: Option<&[u8]>,
 ) -> ViewRead {
     let view = match parse(line) {
+        Address::Way { name, task: None } => way_now_named(forge, project, facts, kind, &name, project_name),
         Address::Path { repository, branch, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
             None => path(forge, project, facts, kind, &repository, branch.as_deref()),
@@ -76,13 +82,53 @@ pub fn draw(
             project_ways::rule_card(facts, forge, project, kind, rule_kind, number)
         }
         Address::Proposal { proposer, number } => return ViewRead::Proposal { proposer, number },
-        Address::Unknown => not_drawn(&[
+        Address::Way { task: Some(_), .. } | Address::Unknown => not_drawn(&[
             b"no view ",
             line,
-            "; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
+            "; views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".as_bytes(),
         ]),
     };
     ViewRead::Drawn(view)
+}
+
+/// Draw the project's offered way from held facts, without a forge read.
+/// The project number stands in for its display name in a missing-way reason.
+#[must_use]
+pub fn way_now(forge: &forge::Domain, project: u32, facts: &ProjectFacts, kind: Kind, name: &[u8]) -> ways::View {
+    way_now_named(forge, project, facts, kind, name, None)
+}
+
+fn way_now_named(
+    forge: &forge::Domain,
+    project: u32,
+    facts: &ProjectFacts,
+    kind: Kind,
+    name: &[u8],
+    project_name: Option<&[u8]>,
+) -> ways::View {
+    use ways::work::Refusal;
+    // The existing client wire's WayView line bound; a way file normally reads at most 160 bytes.
+    const LINE_BYTES: usize = 256;
+    match project_ways::offered_way(facts, forge, project, kind, name) {
+        Ok(Some(row)) => {
+            let Some(path) = row.path else { return not_drawn(&[b"way ", name, b" lands nothing; it has no path"]) };
+            let line = row.line.unwrap_or_default();
+            let line = if line.len() > LINE_BYTES { bytes::utf8_prefix(&line, LINE_BYTES).into() } else { line };
+            ways::View::Way(ways::WayView { name: row.name, line, path, current: true })
+        }
+        Err(Refusal::Unread) => not_drawn(&[b".temper/: the home's tree isn't read yet"]),
+        Ok(None)
+        | Err(
+            Refusal::Damaged { .. }
+            | Refusal::Unresolved(_)
+            | Refusal::Approval(_)
+            | Refusal::Words(_)
+            | Refusal::Core(_),
+        ) => {
+            let number = Decimal::of(u64::from(project));
+            not_drawn(&[project_name.unwrap_or(number.as_bytes()), b" offers no way ", name])
+        }
+    }
 }
 
 const ASKING_TEMPLATE: u32 = 5;

@@ -292,6 +292,25 @@ const VIEW_MAIN: &[&str] =
 const VIEW_OTHER: &[&str] =
     &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "other"];
 const VIEW_AFTER: &[&str] = &["you ask", "produce", "you approve", "merge", "verify", "main"];
+const VIEW_WAY_LINE: &str = "Hand in a change.";
+const VIEW_WAY_FILES: &[(&[u8], &[u8])] = &[
+    (b".temper/ways.toml", b"offer = ['ship']\n"),
+    (
+        b".temper/ways/ship.toml",
+        br"headline = 'Land it'
+line = 'Hand in a change.'
+start = 'land'
+takes = ['diff']
+[tasks.land]
+executor = 'change'
+producer = 'handed'
+into = 'base'
+",
+    ),
+];
+const ADOPT_VIEW_HOME: u8 = 30;
+const UNKNOWN_VIEW_ADDRESSES: &str =
+    "views: way NAME [tN] · path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.";
 
 fn view_driver() -> (Driver, engine::Assignment) {
     let (mut config, mut limits) = configuration();
@@ -358,16 +377,7 @@ fn view_driver() -> (Driver, engine::Assignment) {
     driver.sign_in();
     driver.settle();
     let run = view_agent(&mut driver);
-    driver.send(Event::Party(PartyInput::Application {
-        scope: people::ApplicationScope::Project(PROJECT),
-        reply_to: ReplyTo::new(Token::new(30)),
-        sign_in: driver.session(),
-        key: [30; 16],
-        digest: [30; 32],
-        carried: None,
-        request: engine::Application::Forge(forge::Ask::Adopt(fixtures::adoption(FORGE))),
-    }));
-    driver.settle();
+    driver.adopt_way_home(ADOPT_VIEW_HOME, VIEW_WAY_FILES, &[]);
     // A second revision lets @revision 1 exercise the newest-only contract.
     change(
         &mut driver,
@@ -478,6 +488,7 @@ fn words(path: &ways::Path) -> Vec<&str> {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Picture {
+    Way { name: String, line: String, repository: Option<String>, branch: String, current: bool },
     Path { repository: Option<String>, branch: String, words: Vec<String> },
     Proposal { before: Vec<String>, after: Vec<String> },
     Charter { number: u32, who: String, name: String, facts: Vec<(String, String)> },
@@ -491,6 +502,13 @@ fn strings(words: &[&str]) -> Vec<String> {
 fn drawn(view: ways::View) -> Picture {
     let text = |bytes: Box<[u8]>| String::from_utf8(bytes.into()).expect("view text");
     match view {
+        ways::View::Way(way) => Picture::Way {
+            name: text(way.name),
+            line: text(way.line),
+            repository: way.path.repository.map(text),
+            branch: text(way.path.branch),
+            current: way.current,
+        },
         ways::View::Path(path) => Picture::Path {
             words: strings(&words(&path)),
             repository: path.repository.map(text),
@@ -537,16 +555,17 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
         (format!("path org/repo @revision {newest}"), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("rule 2/1".to_owned(), owner, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Asks".into(), "CI, up to date".into()), ("Gates".into(), "the reviewer, blocking, at a clean head".into())] }),
         ("rule 1/1".to_owned(), owner, false, Picture::NotDrawn("no rule 1/1.".into())),
-        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn("no view rule 3/1; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/0; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
-        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn("no view rule 2/1 @revision 2; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 3/1; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 2/0; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("rule 2/1 @revision 2".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 2/1 @revision 2; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("path org/missing".to_owned(), owner, false, Picture::NotDrawn("no repository org/missing in this project.".into())),
         ("proposal p99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal p99/1.".into())),
         ("proposal t99/1".to_owned(), owner, false, Picture::NotDrawn("no proposal t99/1.".into())),
-        ("path malformed".to_owned(), owner, false, Picture::NotDrawn("no view path malformed; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("path malformed".to_owned(), owner, false, Picture::NotDrawn(format!("no view path malformed; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("charter 99".to_owned(), owner, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), owner, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(VIEW_AFTER) }),
-        ("way You approve".to_owned(), owner, false, Picture::NotDrawn("no view way You approve; views: path OWNER/NAME [BRANCH] · proposal tN/K · charter N · rule K/N.".into())),
+        ("way You approve".to_owned(), owner, false, Picture::NotDrawn(format!("no view way You approve; {UNKNOWN_VIEW_ADDRESSES}"))),
+        ("way ship".to_owned(), owner, false, Picture::Way { name: "ship".into(), line: VIEW_WAY_LINE.into(), repository: Some("org/repo".into()), branch: "main".into(), current: true }),
         ("charter 99".to_owned(), member, false, Picture::NotDrawn("no charter 99.".into())),
         (proposal_address.clone(), member, false, Picture::Proposal { before: strings(VIEW_MAIN), after: strings(&["you ask", "produce", "an owner approves", "merge", "verify", "main"]) }),
         (proposal_address.clone(), owner, true, Picture::NotDrawn(format!("proposal t{task}/{proposal} is decided; a decided proposal's paths aren't drawn yet."))),
