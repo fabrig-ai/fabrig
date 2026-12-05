@@ -176,7 +176,6 @@ fn intro(b: &mut Builder, root: &Domain, w: &Words, project: u32, tab: Tab) {
         | Address::InboxDetail { .. }
         | Address::Chats { .. }
         | Address::NewChat
-        | Address::Work { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members

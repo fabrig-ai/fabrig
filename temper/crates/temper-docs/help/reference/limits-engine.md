@@ -115,7 +115,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `people.pending` | count | 32 | next start | Bounds simultaneous keyed flights, including answered moves waiting for Written. |
 | `people.waiters` | count | 4 | next start | Bounds reply destinations per flight, including its first caller. |
 | `people.identity_bytes` | bytes | 1,024 | next start | Bounds combined subject, login and display-name bytes per party. |
-| `people.words` | bytes | 8,192 | next start | Bounds opening words, escalation rejection and settings-proposal reason bytes, including pending and completed copies. |
+| `people.words` | bytes | 106,462 | next start | Defaults to tasks.message_bytes; bounds opening words, rejection and proposal reasons in pending or completed requests. |
 | `people.amendment_bytes` | bytes | 135,168 | next start | Bounds owned bytes carried by one keyed task amendment. |
 | `people.sign_in_lifetime_ms` | milliseconds | 86,400,000 | next start | Bounds the lifetime of a person sign-in. |
 | `people.request_retention_ms` | milliseconds | 86,400,000 | next start | Bounds time for which completed person keys replay their durable answers. |
@@ -285,7 +285,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `core.brief_core_budgets.plan` | bytes | 2,048 | next start | Bounds plan section text bytes in one brief. |
 | `core.brief_core_budgets.notes` | bytes | 2,048 | next start | Bounds note index text bytes in one brief. |
 | `core.brief_core_budgets.preferences` | bytes | 2,048 | next start | Bounds whole requester preferences in one brief. |
-| `core.brief_core_budgets.now` | bytes | 4,096 | next start | Bounds a standing task's Now body in one brief. |
+| `core.brief_core_budgets.now` | bytes | 4,096 | next start | Bounds a standing role's status note in one brief. |
 | `core.brief_core_budgets.holdings` | bytes | 4,096 | next start | Bounds connector holding lines in one brief. |
 | `core.public.goals` | count | 0 | next start | Bounds live public goals per board. |
 | `core.public.ended` | count | 0 | next start | Bounds ended public goals kept per project. |

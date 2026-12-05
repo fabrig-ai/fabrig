@@ -14,7 +14,7 @@ use crate::{
         flight::Flight,
         party::dispatch::{Party, Routed},
         refusals::note_person_refusal,
-        run::calls::call_decision,
+        run::{Call, calls::call_decision, now},
     },
 };
 use alloc::boxed::Box;
@@ -109,6 +109,7 @@ fn preparation_page(core: &Core, load: Token) -> bool {
     match route {
         NoteRoute::Brief { .. } | NoteRoute::Preferences { .. } | NoteRoute::Now { .. } => true,
         NoteRoute::Call { .. }
+        | NoteRoute::CheckNow { .. }
         | NoteRoute::Person { .. }
         | NoteRoute::Deletion { .. }
         | NoteRoute::AbandonedPreparation => false,
@@ -163,6 +164,8 @@ pub(crate) fn tag_notes(
     mut child: Queue<notes::Request>,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
+    // A write emits its saved entry and then its acknowledgement in this batch.
+    let mut first_line = None;
     for _ in 0..child.len() {
         match child.pop().expect("note output count") {
             notes::Request::CheckCharter { owner, charter, scopes } => {
@@ -183,7 +186,11 @@ pub(crate) fn tag_notes(
             }
             notes::Request::Save { record } => {
                 match &record {
-                    notes::Record::Entry(entry) => crate::routing::run::now::written(core, work, entry),
+                    notes::Record::Entry(entry) => {
+                        if entry.description.as_ref() == b"now" {
+                            first_line = Some(now::first_line(&entry.body));
+                        }
+                    }
                     notes::Record::Line(line) => crate::routing::view::part_marks::note(core, &line.scope),
                 }
                 out.push(Output::Port(Request::Write(Write::Save(Record::Notes(record)))));
@@ -198,7 +205,10 @@ pub(crate) fn tag_notes(
                 load(core, env, work, &mut out, owner, range);
             }
             notes::Request::Written { owner, name, revision, change } => match core.flights.take_note(owner) {
-                Some(NoteRoute::Call { to, key, records }) => {
+                Some(NoteRoute::Call { to, key, records, is_now }) => {
+                    if is_now {
+                        now::written(work, key, first_line.take().expect("Now write emitted an entry"));
+                    }
                     if !records.is_empty() {
                         let token = core
                             .flights
@@ -237,6 +247,7 @@ pub(crate) fn tag_notes(
                     NoteRoute::Brief { .. }
                     | NoteRoute::Preferences { .. }
                     | NoteRoute::Now { .. }
+                    | NoteRoute::CheckNow { .. }
                     | NoteRoute::AbandonedPreparation
                     | NoteRoute::Deletion { .. },
                 ) => {
@@ -258,6 +269,7 @@ pub(crate) fn tag_notes(
                     NoteRoute::Brief { .. }
                     | NoteRoute::Preferences { .. }
                     | NoteRoute::Now { .. }
+                    | NoteRoute::CheckNow { .. }
                     | NoteRoute::AbandonedPreparation
                     | NoteRoute::Deletion { .. },
                 ) => {
@@ -278,12 +290,13 @@ pub(crate) fn tag_notes(
                     call_decision(core, &mut out, to, key, part);
                 }
                 Some(NoteRoute::Now { task }) => {
-                    crate::routing::run::now::recalled(core, env, work, task, entries, more);
+                    now::recalled(core, env, work, task, entries, more);
                 }
                 Some(
                     NoteRoute::Person { .. }
                     | NoteRoute::Brief { .. }
                     | NoteRoute::Preferences { .. }
+                    | NoteRoute::CheckNow { .. }
                     | NoteRoute::Deletion { .. },
                 ) => {
                     unreachable!("a run owns this recall")
@@ -300,7 +313,10 @@ pub(crate) fn tag_notes(
                 Some(NoteRoute::Preferences { task }) => {
                     append(crate::routing::run::preferences::indexed(core, env, work, task, lines, more), &mut out);
                 }
-                Some(NoteRoute::Now { task }) => crate::routing::run::now::indexed(core, work, task, lines),
+                Some(NoteRoute::Now { task }) => now::indexed(core, work, task),
+                Some(NoteRoute::CheckNow { to, key, write }) => {
+                    now::check_index(core, env, work, &mut out, Call { to, key }, *write);
+                }
                 Some(NoteRoute::Call { .. } | NoteRoute::Person { .. } | NoteRoute::Deletion { .. }) => {
                     unreachable!("brief preparation owns note index")
                 }
@@ -314,7 +330,7 @@ pub(crate) fn tag_notes(
                 }
             },
             notes::Request::Refused { owner, why } => match core.flights.take_note(owner) {
-                Some(NoteRoute::Call { to, key, .. }) => match why {
+                Some(NoteRoute::Call { to, key, .. } | NoteRoute::CheckNow { to, key, .. }) => match why {
                     notes::Refusal::Busy => {
                         core.calls.release_pending_call(key);
                         if core.current_proof(key.task, key.attempt) {
@@ -328,7 +344,8 @@ pub(crate) fn tag_notes(
                     | notes::Refusal::Moved { .. }
                     | notes::Refusal::PastEnd { .. }
                     | notes::Refusal::PastBound { .. }
-                    | notes::Refusal::RevisionExhausted => {
+                    | notes::Refusal::RevisionExhausted
+                    | notes::Refusal::Headline => {
                         call_decision(core, &mut out, to, key, CallPart::NoteRefused(why));
                     }
                 },
@@ -357,7 +374,8 @@ pub(crate) fn tag_notes(
                     | notes::Refusal::Moved { .. }
                     | notes::Refusal::PastEnd { .. }
                     | notes::Refusal::PastBound { .. }
-                    | notes::Refusal::RevisionExhausted => {
+                    | notes::Refusal::RevisionExhausted
+                    | notes::Refusal::Headline => {
                         work.push(Work::PreparationFailed {
                             task,
                             failure: jig_domain_brief::GatherFailure {
@@ -371,7 +389,7 @@ pub(crate) fn tag_notes(
                 Some(NoteRoute::Preferences { task }) => {
                     append(crate::routing::run::preferences::refused(core, env, work, task, why), &mut out);
                 }
-                Some(NoteRoute::Now { task }) => crate::routing::run::now::refused(core, work, task, why),
+                Some(NoteRoute::Now { task }) => now::refused(core, work, task, why),
                 Some(NoteRoute::Deletion { project }) => crate::admission::deletion::notes_refused(core, project),
                 Some(NoteRoute::AbandonedPreparation) => {}
                 None => {

@@ -1126,7 +1126,7 @@ fn launchpad_reads_roles_nows_one_at_a_time_even_away() {
             });
             let reads = now_reads(&out);
             let (task, pending) = *reads.first().expect("refresh Now");
-            fixture.go(Address::Work { project: FIRST, filter: crate::WorkFilter::All });
+            fixture.go(Address::Changes { project: FIRST });
             let out = now_answer(&mut fixture, pending, task, b"Late Now");
             let [(task, read)] = *now_reads(&out) else { panic!("the second role's Now opens while away") };
             now_answer(&mut fixture, read, task, b"New second Now");

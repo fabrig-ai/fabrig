@@ -1,8 +1,6 @@
 //! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 pub mod dashboard;
-mod latest;
-pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
@@ -10,7 +8,6 @@ use super::{
     Request,
     launchpad::{Brief, LoneDelegates},
     welcome,
-    work::recent::{self, Input},
 };
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
@@ -48,6 +45,7 @@ pub struct Home {
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
+    selection: ModeSelection,
     read: Option<ReadMark>,
     refreshing_from: Option<u64>,
     attention: List<Key>,
@@ -63,7 +61,6 @@ pub struct Home {
 enum StatusWatch {
     Waiting,
     Watching(Handle),
-    Shared(Handle),
     Ended,
 }
 /// The first status delivery's sitting, held for the Home entry.
@@ -72,7 +69,12 @@ struct Sitting {
     previous: Option<u64>,
     seen: u64,
     seen_main: u64,
-    mode: Mode,
+}
+/// A Dashboard link selects a mode for this entry even without a status document.
+#[derive(Debug)]
+enum ModeSelection {
+    FromStatus(Mode),
+    Explicit(Mode),
 }
 #[derive(Clone, Copy, Debug)]
 struct ReadMark {
@@ -99,6 +101,7 @@ impl Home {
             dashboard: None,
             document: None,
             sitting: None,
+            selection: ModeSelection::FromStatus(Mode::Brief),
             read: None,
             refreshing_from: None,
             attention: List::uncapped(),
@@ -130,17 +133,15 @@ impl Home {
             self.watch_dashboard(next, out);
         }
     }
-    pub(super) fn share_status(&mut self, handle: Option<Handle>, client: &Client, limits: forge::Limits) {
-        if let Some(handle) = handle {
-            if self.status != StatusWatch::Shared(handle) {
-                self.status = StatusWatch::Shared(handle);
-                self.sitting = None;
-                self.receive_status(client.document(handle), limits);
-            }
-        } else {
-            self.status = StatusWatch::Ended;
-            self.document = None;
+    pub(super) fn reset_status(&mut self, out: &mut Queue<Request>) {
+        if let StatusWatch::Watching(handle) = self.status {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
+        self.status = StatusWatch::Waiting;
+        self.document = None;
+        self.sitting = None;
+        self.read = None;
+        self.refreshing_from = None;
     }
 
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
@@ -190,12 +191,26 @@ impl Home {
         self.skip_refused = false;
         out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
+    pub(super) fn open_dashboard(&mut self) {
+        self.selection = ModeSelection::Explicit(Mode::Dashboard);
+    }
+
+    fn choose_mode(&mut self, mode: Mode) {
+        match self.selection {
+            ModeSelection::Explicit(_) => self.selection = ModeSelection::Explicit(mode),
+            ModeSelection::FromStatus(_)
+                if self.sitting.is_some() && (mode == Mode::Brief || self.document.is_some()) =>
+            {
+                self.selection = ModeSelection::FromStatus(mode);
+            }
+            ModeSelection::FromStatus(_) => {}
+        }
+    }
+
     pub(super) fn act(&mut self, act: Act, env: &Env<crate::Limits>, serial: &mut u64, out: &mut Queue<Request>) {
         let wire_act = match act {
             Act::Choose(Mode::Brief) => {
-                if let Some(sitting) = &mut self.sitting {
-                    sitting.mode = Mode::Brief;
-                }
+                self.choose_mode(Mode::Brief);
                 return;
             }
             Act::Choose(Mode::Dashboard) => w::LookAct::Read,
@@ -204,10 +219,12 @@ impl Home {
         let Some(request) = forge::status::ask_act(self.project, wire_act, &env.limits.forge) else { return };
         match act {
             Act::Choose(Mode::Dashboard) => {
-                if let (Some(sitting), Some(document)) = (&mut self.sitting, &self.document) {
-                    sitting.mode = Mode::Dashboard;
+                if let Some(document) = &self.document
+                    && self.sitting.is_some()
+                {
                     self.read = Some(ReadMark { at: env.wall.as_nanos(), main: document.main });
                 }
+                self.choose_mode(Mode::Dashboard);
             }
             Act::Choose(Mode::Brief) => return,
             Act::Refresh => {
@@ -223,7 +240,7 @@ impl Home {
                 let sitting = self.sitting.as_mut().expect("shown status has a sitting");
                 sitting.previous = Some(read);
                 sitting.seen_main = document.read_main;
-                sitting.mode = Mode::Brief;
+                self.choose_mode(Mode::Brief);
                 self.refreshing_from = Some(brief.at);
             }
         }
@@ -293,9 +310,7 @@ impl Home {
                 true
             }
             Told::Ended { handle, .. } if self.status_handle() == Some(*handle) => {
-                if self.status == StatusWatch::Watching(*handle) {
-                    out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
-                }
+                out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                 self.status = StatusWatch::Ended;
                 self.document = None;
                 true
@@ -360,18 +375,24 @@ impl Home {
     fn status_delivered(&mut self) {
         let Some(document) = &self.document else { return };
         if self.sitting.is_none() {
-            let mode = if document.read > document.previous
-                || (document.main == document.seen_main
-                    && fresh_brief(document).is_none()
-                    && !document.writing
-                    && !document.brief_deferred)
-            {
-                Mode::Dashboard
-            } else {
-                Mode::Brief
-            };
             self.sitting =
-                Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main, mode });
+                Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main });
+            match self.selection {
+                ModeSelection::FromStatus(_) => {
+                    let mode = if document.read > document.previous
+                        || (document.main == document.seen_main
+                            && fresh_brief(document).is_none()
+                            && !document.writing
+                            && !document.brief_deferred)
+                    {
+                        Mode::Dashboard
+                    } else {
+                        Mode::Brief
+                    };
+                    self.selection = ModeSelection::FromStatus(mode);
+                }
+                ModeSelection::Explicit(_) => {}
+            }
         }
         if let Some(read) = self.read
             && document.read >= Some(read.at)
@@ -388,9 +409,10 @@ impl Home {
 
     #[must_use]
     pub fn mode(&self) -> Mode {
-        match (&self.document, &self.sitting) {
-            (Some(_), Some(sitting)) => sitting.mode,
-            (None, _) | (Some(_), None) => Mode::Brief,
+        match self.selection {
+            ModeSelection::Explicit(mode) => mode,
+            ModeSelection::FromStatus(mode) if self.document.is_some() && self.sitting.is_some() => mode,
+            ModeSelection::FromStatus(_) => Mode::Brief,
         }
     }
 
@@ -418,7 +440,7 @@ impl Home {
     }
     const fn status_handle(&self) -> Option<Handle> {
         match self.status {
-            StatusWatch::Watching(handle) | StatusWatch::Shared(handle) => Some(handle),
+            StatusWatch::Watching(handle) => Some(handle),
             StatusWatch::Waiting | StatusWatch::Ended => None,
         }
     }
@@ -600,8 +622,6 @@ pub struct Facts {
     pub skip_refused: bool,
     pub status: Status,
     pub decided: Option<super::decided::Shown>,
-    pub latest: LatestEvents,
-    pub landed: Option<dashboard::Landed>,
 }
 /// The status document the page can draw, if any.
 #[derive(Debug, PartialEq, Eq)]
@@ -837,8 +857,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         skip_refused,
         status: Status::Unknown,
         decided: None,
-        latest: LatestEvents::empty(),
-        landed: None,
     };
     if !facts.to_begin()
         && let Some(home) = home
@@ -852,21 +870,6 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             facts.refreshing_from = home.refreshing_from;
         }
         facts.decided = root.pages().decided(Some(project), wall);
-        let clock = recent::Clock::new(wall, root.zone_minutes());
-        let empty = List::with_capacity(0);
-        let (rows, refused) = match recent::input(root, project) {
-            Input::Ready(rows) => (Some(rows.unwrap_or(&empty)), None),
-            Input::Pending => (None, None),
-            Input::Refused(refused) => (None, Some(refused)),
-        };
-        let selected = if let Some(rows) = rows { Some(recent::select(rows, &clock)) } else { None };
-        let titles = if let Some(rows) = &selected {
-            facts.landed = Some(dashboard::landed(rows, &clock, &facts.status));
-            rows.rows.as_slice()
-        } else {
-            &[]
-        };
-        facts.latest = latest::facts(root, project, wall, titles, refused);
     }
     facts
 }
@@ -1153,6 +1156,16 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
 /// Reconcile the current Home's look, including the launchpad's visible Brief.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     super::all_home::look(root, env);
+    if let crate::Address::Home { project } = *root.pages().address()
+        && !root.pages().work_rows.is_empty()
+        && beginning(root, project, env.wall)
+    {
+        let mut requests = Queue::uncapped();
+        super::work::expand::leave(root.pages_mut(), &mut requests);
+        for _index in 0..requests.len() {
+            root.request(env, requests.pop().expect("one request per queued release"));
+        }
+    }
     project_look(root, env);
 }
 
@@ -1253,7 +1266,6 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Repositories { .. }
         | crate::Address::Models { .. }
         | crate::Address::Builders { .. }
-        | crate::Address::Work { .. }
         | crate::Address::Role { .. }
         | crate::Address::Rule { .. }
         | crate::Address::Goals { .. }

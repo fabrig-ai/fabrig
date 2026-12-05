@@ -202,8 +202,7 @@ fn fixture(address: Address) -> d::Domain {
 }
 
 fn fixture_with_findings(address: Address, findings: &w::Findings) -> d::Domain {
-    let (mut root, watch, _, _, _) =
-        f::root_at_full(Address::Work { project: 2, filter: d::WorkFilter::All }, &limits(), b"shop");
+    let (mut root, watch, _, _, _) = f::root_at_full(Address::Changes { project: 2 }, &limits(), b"shop");
     let me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
     f::deliver_me(&mut root, watch, me);
     let out = go(&mut root, Address::Talk { project: 1, task: 52 });
@@ -351,7 +350,7 @@ fn tell_page_is_on_ask_and_the_composer_links_to_it() {
     for (address, title) in [
         (Address::Team { project: 1, role: None }, "Team"),
         (Address::Settings { project: 1 }, "How work runs"),
-        (Address::Work { project: 1, filter: d::WorkFilter::All }, "Work"),
+        (Address::Changes { project: 1 }, "Changes"),
         (Address::Talk { project: 1, task: 53 }, "Task 53"),
     ] {
         let mut root = fixture(address);

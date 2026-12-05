@@ -913,8 +913,18 @@ impl Resolution {
         }
     }
 
-    fn finish_members(&mut self, path: &Path) {
+    fn derive_carriers(&mut self) {
         self.overridden.derive_carriers(&mut self.limits);
+        for name in &self.names {
+            if name.as_ref() == b"people.words" {
+                return;
+            }
+        }
+        self.limits.core.people.words = profile::default_people_words(self.limits.core.tasks.message_bytes);
+    }
+
+    fn finish_members(&mut self, path: &Path) {
+        self.derive_carriers();
         if !self.problems.is_empty() {
             return;
         }
@@ -987,7 +997,7 @@ pub(crate) fn read_over(document: &Document, at: u32, path: &Path, base: &Limits
             resolution.problems.push(path, what);
         }
     } else {
-        resolution.overridden.derive_carriers(&mut resolution.limits);
+        resolution.derive_carriers();
     }
     object.finish(document, path, &mut resolution.problems);
     resolution.finish(path, &path.member(b"overrides"));

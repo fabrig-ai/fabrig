@@ -9,7 +9,7 @@ use crate::engine::{Peer, Request};
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Carrying, Core, CoreRecord, Limits, Output, Record, RoutedCall,
     ToolKind, Write,
-    routing::{NoteRoute, Work, run::delegation::propose_batch},
+    routing::{Work, run::delegation::propose_batch},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
@@ -17,7 +17,6 @@ use jig_domain_contract::{
     ops::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed, party},
     requests::ApplicationScope,
 };
-use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
 use party::{EscalationDecision, ProposalDecision, Proposer};
 use skein_lib::{Env, Queue, ReplyTo, Token};
@@ -1003,40 +1002,25 @@ fn decide_act(
                 Proposed::Batch(Batch::People(_)) | Proposed::Amend { .. } => unreachable!("party proposal form"),
             };
         }
-        Op::Note { mut entry, recalled, records } => {
-            if recalled.is_none() && entry.name != 0 {
-                call_decision(core, &mut out, ReplyTo::new(token), key, CallPart::NoteRefused(notes::Refusal::Exists));
-                return out;
-            }
-            if recalled.is_some() && entry.name == 0 {
-                call_decision(core, &mut out, ReplyTo::new(token), key, CallPart::NoteRefused(notes::Refusal::Missing));
-                return out;
-            }
-            if entry.name == 0 {
-                let Some(name) = crate::fresh(&mut core.counters, crate::Family::Message) else {
-                    call_decision(
-                        core,
-                        &mut out,
-                        ReplyTo::new(token),
-                        key,
-                        CallPart::NoteRefused(notes::Refusal::Full),
-                    );
-                    return out;
-                };
-                entry.name = name;
-            }
-            entry.author = notes::Author::Task { task: key.task, attempt: key.attempt };
-            let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Notes(notes::Event::Write { owner, entry, recalled }));
+        Op::Note { entry, headline, recalled, records } => {
+            super::now::write(
+                core,
+                env,
+                work,
+                &mut out,
+                Call { to: ReplyTo::new(token), key },
+                super::now::Write { entry, headline, change: super::now::Change::Whole { recalled }, records },
+            );
         }
-        Op::NoteLines { mut entry, recalled, range, records } => {
-            if entry.name == 0 {
-                call_decision(core, &mut out, ReplyTo::new(token), key, CallPart::NoteRefused(notes::Refusal::Missing));
-                return out;
-            }
-            entry.author = notes::Author::Task { task: key.task, attempt: key.attempt };
-            let owner = core.begin_note_route(NoteRoute::Call { to: ReplyTo::new(token), key, records });
-            work.push(Work::Notes(notes::Event::WriteLines { owner, entry, recalled, range }));
+        Op::NoteLines { entry, headline, recalled, range, records } => {
+            super::now::write(
+                core,
+                env,
+                work,
+                &mut out,
+                Call { to: ReplyTo::new(token), key },
+                super::now::Write { entry, headline, change: super::now::Change::Lines { recalled, range }, records },
+            );
         }
         Op::EditNote { .. } => unreachable!("note deletion has its own scope check"),
         Op::Delegate { .. }

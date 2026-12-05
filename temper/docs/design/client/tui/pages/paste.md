@@ -62,8 +62,12 @@ How the TUI's box (`README.md`, 1, *The box*) takes a paste. It takes the whole 
     line (`chat.md`, 1), as the web shows it
     (`../../pages/chat/conversation.md`, 1).
 - **Bounded by one message:** the bound is what one message holds on
-  the web, `Me`'s `words_bytes`, once `me` is read (`../../view.md`, 4).
-  Before that, it is `long_text`. How far over is counted as the web
+  the web, `Me`'s `words_bytes`, once `me` is read (`../../view.md`, 4):
+  the engine's `people.words`, what one message to an agent holds,
+  106,462 bytes on a fresh box (jig's `protocol/limits.md`, 9, *A
+  person's words*; the user's request of 2026-12-05, a 10 kB paste
+  refused at 8,192). Before that, it is `long_text`. A paste that long
+  folds into its placeholder (above), so the box stays usable. How far over is counted as the web
   counts it: the characters past the bound (`temper-client-domain-pages`'s
   `composer::over`).
   - *A paste* that would take the message past the bound is refused
@@ -95,6 +99,9 @@ How the TUI's box (`README.md`, 1, *The box*) takes a paste. It takes the whole 
     sends the rest.
   - A paste past the bound is refused with its notice, and the box is
     unchanged. So is `PasteTooLong`.
+  - A paste of 100 kB into a talk's box at a fresh box's bound is taken
+    as its placeholder, sent, and read back whole; one past
+    `tasks.message_bytes` is refused with its notice.
   - Enter past the bound sends nothing, with its notice.
   - The pastes are kept across leaving the screen and coming back.
   - The link's field keeps 512 bytes of a longer paste.

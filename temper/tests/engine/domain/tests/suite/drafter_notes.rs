@@ -76,6 +76,7 @@ fn document(driver: &mut Driver, run: &engine::Assignment, call: u64) -> [Key; 2
                 author: notes::Author::Task { task: 0, attempt: 0 },
             },
             recalled: None,
+            headline: None,
             records: Box::new([]),
         },
     );

@@ -46,7 +46,7 @@ fn team_draws_sessions_and_their_closing_line_only_with_rows() {
                 "Sun 01:52 · running",
                 "Sat 16:20 · 22 min",
                 "Triaged three findings; routed two.",
-                "Each session starts fresh from its rules, its Now and what woke it, and ends by writing its Now.",
+                "Each session starts fresh from its rules, its status and what woke it, and ends by updating its status.",
             ] {
                 assert_eq!(
                     nodes

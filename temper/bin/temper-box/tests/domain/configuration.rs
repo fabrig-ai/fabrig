@@ -179,8 +179,21 @@ fn the_process_document_holds_the_agent_after_the_store_restores_stock() {
         seed: 7,
         crypto: Secret::new(Box::new([9; 32])),
     };
-    startup::check(bytes, &directories, &Files { entries }, &agent, &seeds, None, List::with_capacity(0), None)
-        .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
+    let mut checked = startup::checked_start_with(
+        bytes,
+        &directories,
+        &Files { entries },
+        Some(&agent),
+        &seeds,
+        List::with_capacity(0),
+        None,
+        &temper_service::stock::Given::Stock,
+        None,
+    )
+    .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
+    let core = checked.engine_mut().jig.limits.core;
+    assert_eq!(core.tasks.message_bytes, 106_462);
+    assert_eq!(core.people.words, core.tasks.message_bytes);
 }
 
 #[test]
@@ -228,13 +241,13 @@ fn the_process_workers_figures_follow_the_agents_setting() {
             let agent = support::prepare_agent(bytes).agent;
             // A smaller agent also needs a smaller temper-limits tool_payload;
             // otherwise the engine's stock payload wins the carrier maximum.
-            let (mut jig, own) = temper_service::limits::base(
+            let (jig, own) = temper_service::limits::base(
                 temper_service::limits::stock().live_goals,
                 payload,
                 temper_service_core::derived::Sources::agent(&agent.declaration()),
             )
             .expect("derived engine figures");
-            jig.core.people.words = jig.core.people.words.min(payload - 2);
+            assert_eq!(jig.core.people.words, payload - 2);
             let part = temper_service::startup::box_worker_with_limits(
                 &document,
                 &directories,

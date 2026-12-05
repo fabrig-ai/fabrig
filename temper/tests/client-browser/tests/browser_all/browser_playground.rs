@@ -127,6 +127,7 @@ fn download_files(directory: &Path, files: &mut Vec<PathBuf>) -> u64 {
 #[test]
 #[expect(clippy::result_large_err, reason = "the replay wrapper preserves the complete mismatch diagnostic")]
 fn whiteboard_arrives_on_the_built_playground() {
+    const BRIEF: &[u8] = b"7 landed today, Offline mode is three fifths done, and one question waits for you.";
     let out =
         PathBuf::from(temper_test_env::value(&temper_test_env::PLAYGROUND).expect("run temper/scripts/browser.sh"))
             .canonicalize()
@@ -146,11 +147,13 @@ fn whiteboard_arrives_on_the_built_playground() {
     steps.extend([
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Try the playground") }),
         see(Find::text(b"playground/whiteboard")),
-        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Work") }),
-        see(Find::text(b"Landed, last 24 h")),
-        see(Find::text(b"Offline mode")),
         Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Link, b"Home") }),
-        see(Find::text(b"7 landed today, Offline mode is three fifths done, and one question waits for you.")),
+        see(Find::text(BRIEF)),
+        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Dashboard") }),
+        see(Find::named(Role::Region, b"Landed, last 24 h")),
+        see(Find::named(Role::Link, b"Offline mode")),
+        Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Brief") }),
+        see(Find::text(BRIEF)),
     ]);
     steps
         .push(Step::Person(PersonStep::Press { find: Find::exactly_named(Role::Button, b"Download the session log") }));

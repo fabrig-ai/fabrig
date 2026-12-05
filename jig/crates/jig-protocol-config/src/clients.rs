@@ -454,11 +454,11 @@ mod settings_tests {
     }
     #[test]
     fn setting_names_fit_the_wire() {
-        ceiling(b"documents.text_bytes", 65_536);
+        ceiling(b"documents.text_bytes", 262_144);
     }
     #[test]
     fn note_bodies_fit_the_wire() {
-        ceiling(b"notes.body_bytes", 65_536);
+        ceiling(b"notes.body_bytes", 262_144);
     }
     #[test]
     fn revision_page_rows_fit_the_wire() {

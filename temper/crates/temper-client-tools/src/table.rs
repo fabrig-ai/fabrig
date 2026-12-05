@@ -31,7 +31,7 @@ pub const GROUPS: &[Group] = &[
     Group { name: b"work", line: b"Work: start a piece of work in one of the project's ways" },
     Group { name: b"milestone", line: b"Milestones: say whole, list and show their goals" },
     Group { name: b"goal", line: b"Goals: read one and its reds after landing" },
-    Group { name: b"role", line: b"Standing roles: start, list, read their Now or report, and talk" },
+    Group { name: b"role", line: b"Standing roles: start, list, read their status or report, and talk" },
     Group { name: b"proposal", line: b"Proposals: read, decide or withdraw one" },
     Group { name: b"hold", line: b"Placed holds: lift one you may lift" },
     Group { name: b"change", line: b"Changes: read the way to landing" },

@@ -170,7 +170,7 @@ mod waits;
 mod wake;
 mod writers;
 pub use activity::{
-    ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
+    ActivityLine, DecidedProposal, EndKind, Fresh, Line, NOW_HEADLINE, NOW_LINE, STOOD_WORDS, Why, line_bytes_limit,
     lines_per_decision,
 };
 pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, valid_spec};

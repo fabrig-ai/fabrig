@@ -60,7 +60,7 @@ const CASES: [Case; 5] = [
     Case {
         part: Part::Roots,
         held_row: "Store shape",
-        other: "Shop · Work",
+        other: "Dashboard",
         details: "Work: Owned.record passes its bound of 4096.",
         ended_copy: None,
     },
@@ -94,7 +94,17 @@ fn draw(part: Part, root: &Domain, words: &Words) -> Tree {
     b.open(Role::Page);
     match part {
         Part::Changes => pages::changes::main(&mut b, root, words, &mut binds, project, &mut times),
-        Part::Roots => pages::work::main(&mut b, root, words, &mut binds, project, &mut times),
+        Part::Roots => pages::home::main(
+            &mut b,
+            root,
+            words,
+            &mut binds,
+            &mut crate::accounts::Bindings::new(client.accounts, limits.row_uses, client.rows),
+            project,
+            &mut times,
+            40,
+            &crate::forge_sign_in::Forges::new(),
+        ),
         Part::Goals => pages::goals::main(&mut b, root, words, &mut binds, project, &mut times),
         Part::Chats => pages::chats::main(
             &mut b,

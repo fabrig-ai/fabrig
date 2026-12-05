@@ -83,7 +83,7 @@ few seconds; what they find unchanged moves nothing.
 - `tasks.md`: the project's live agents and jobs, opened from Home.
 - `team.md`: the project's team and roles.
 - `told.md`: telling the person and their devices.
-- `work.md`: Work and Goals.
+- `work.md`: Home's Work sections and the separate Goals page.
 - `workers.md`: workers' settings and state.
 
 ## 1. A chat
@@ -134,12 +134,10 @@ few seconds; what they find unchanged moves nothing.
   additional Settings act.
 
 - **The rail, Work and Deployment after landing** (`work.md`, 1, *Work*;
-  `settings.md`, 1; `../view-navigation.md`, 1): temper/ui compares main with the whole
-  story's mockups, `web/whole-story/work.html`, `pair/work.html`,
-  `team/work.html` and each page's `nav.rail`, at 1440, 1000 and 420 px, by
-  day and by night, with the new box's menu, the switcher's All projects
-  and the person's menu open, Work under each filter and Deployment's six
-  tabs; and walks them on a box (`../../draft/whole-story.execution.md`,
+  `settings.md`, 1; `../view-navigation.md`, 1): temper/ui reviews Home's
+  Dashboard, the rail and Deployment at 1440, 1000 and 420 px, by day and
+  by night, with the switcher's All projects and the person's menu open;
+  and walks them on a box (`../../draft/whole-story.execution.md`,
   section 2). Owner: temper/ui. Default: each difference a finding filed
   back to the plan's repair.
 - **Home and Needs you across projects after landing** (`home.md`, 1, *Home*,
@@ -160,7 +158,7 @@ few seconds; what they find unchanged moves nothing.
   and the Ask tab with `phone-tell.html`'s top bar and tabs, at 390 px, by
   day and by night, through `../web/gallery.md`, 2's `all-home`, `needs-list`
   and `ask-chat`; presses each target of the top bar, the tab bar, Home,
-  Needs you, Work and a chat's bar and composer, measuring its 44 px; and
+  Needs you and a chat's bar and composer, measuring its 44 px; and
   walks a need answered from Home and back on a phone-sized page. Owner:
   temper/ui. Default: each difference a finding filed back as a repair.
 - **Home's and Needs you's later parts** (`home.md`, 1, *Home on All projects* and

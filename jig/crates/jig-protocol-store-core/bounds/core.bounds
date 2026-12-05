@@ -45,9 +45,9 @@ Credential: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 DeliveryOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Deployment: ceilings encoded=219 decoded=192; at_most(3) encoded=138 decoded=48
 EndBytes: ceilings encoded=1073741828 decoded=1073741824; at_most(3) encoded=7 decoded=3
-EscalationDecision: ceilings encoded=8197 decoded=8192; at_most(3) encoded=8 decoded=3
-EscalationDecisionRecord: ceilings encoded=8241 decoded=8192; at_most(3) encoded=52 decoded=3
-EscalationDecisionReject: ceilings encoded=8196 decoded=8192; at_most(3) encoded=7 decoded=3
+EscalationDecision: ceilings encoded=262149 decoded=262144; at_most(3) encoded=8 decoded=3
+EscalationDecisionRecord: ceilings encoded=262193 decoded=262144; at_most(3) encoded=52 decoded=3
+EscalationDecisionReject: ceilings encoded=262148 decoded=262144; at_most(3) encoded=7 decoded=3
 EscalationOutcome: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 EscalationOutcomePassed: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Exceeded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -133,7 +133,7 @@ ProposerTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 Role: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Row: ceilings encoded=1073748902 decoded=1073748736; at_most(3) encoded=265 decoded=102
 RunProof: ceilings encoded=1073748899 decoded=1073748736; at_most(3) encoded=262 decoded=99
-SettingsRefusal: ceilings encoded=65540 decoded=65536; at_most(3) encoded=7 decoded=3
+SettingsRefusal: ceilings encoded=262170 decoded=262166; at_most(3) encoded=7 decoded=3
 SettledAnswer: ceilings encoded=1048582 decoded=1048576; at_most(3) encoded=9 decoded=3
 SettledAnswerDelivery: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 SettledAnswerHost: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3

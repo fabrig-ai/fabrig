@@ -6,7 +6,7 @@ use jig_client::contract::Budgets;
 use skein_lib::{Decimal, List, Wall, bytes::copy_of};
 use skein_ui::{Builder, Fraction, Role, Run, phrases::Hole};
 use temper_client_domain::{
-    Address, WorkFilter,
+    Address,
     address::TasksView,
     pages::{
         Act,
@@ -33,7 +33,7 @@ pub(super) fn draw(
     b.open(Role::Slot);
     b.style(look::HOME_TILES);
 
-    work(b, w, bindings, project, facts.work, budgets);
+    work(b, w, bindings, facts.work, budgets);
     tasks(b, w, bindings, project, facts.running, facts.running_too_large, budgets);
 
     let status_too_large = match status {
@@ -41,7 +41,7 @@ pub(super) fn draw(
         Status::Unknown | Status::Shown(_) => None,
     };
     let queue_refused = facts.landing_queue_too_large.or(status_too_large);
-    let mut queue = Tile::new(w, Word::HomeLandingQueue, Address::Changes { project });
+    let mut queue = Tile::new(w, Word::HomeLandingQueue, Some(Address::Changes { project }));
     if queue_refused.is_none() {
         if let Some(counts) = facts.landing_queue {
             landing_queue(&mut queue, w, counts, times);
@@ -67,7 +67,7 @@ pub(super) fn draw(
     }
     queue.draw(b, w, bindings, queue_refused);
 
-    let mut tile = Tile::new(w, Word::HomeLandedLast24Hours, Address::Changes { project });
+    let mut tile = Tile::new(w, Word::HomeLandedLast24Hours, Some(Address::Changes { project }));
     if let Some(landed) = facts.landed {
         tile.number(u64::from(landed.count));
         if let Some(read) = &landed.read {
@@ -88,11 +88,10 @@ fn work(
     b: &mut Builder,
     w: &Words,
     bindings: &mut Bindings,
-    project: u32,
     counts: Result<Option<WorkTile>, jig_client::TooLarge>,
     budgets: Budgets,
 ) {
-    let mut tile = Tile::new(w, Word::RailWork, Address::Work { project, filter: WorkFilter::All });
+    let mut tile = Tile::new(w, Word::RailWork, None);
     let refused = match counts {
         Ok(Some(counts)) => {
             tile.number(u64::from(counts.count));
@@ -179,7 +178,7 @@ fn tasks(
     budgets: Budgets,
 ) {
     let address = Address::Tasks { project, task: None, view: TasksView::all(), raw: false };
-    let mut tile = Tile::new(w, Word::HomeTasks, address);
+    let mut tile = Tile::new(w, Word::HomeTasks, Some(address));
     if refused.is_none()
         && let Some(counts) = counts
     {
@@ -359,7 +358,7 @@ const RUNNING_LINES: u32 = 5;
 const WORK_LINES: u32 = 7;
 
 struct Tile {
-    address: Address,
+    address: Option<Address>,
     label: Box<[u8]>,
     number: Box<[u8]>,
     lines: List<Line>,
@@ -390,7 +389,7 @@ enum LineLook {
 }
 
 impl Tile {
-    fn new(w: &Words, word: Word, address: Address) -> Self {
+    fn new(w: &Words, word: Word, address: Option<Address>) -> Self {
         let (slots, lines_style) = if word == Word::HomeTasks {
             (RUNNING_LINES, look::HOME_TILE_RUNNING)
         } else if word == Word::RailWork {
@@ -429,8 +428,19 @@ impl Tile {
         if refused.is_some() {
             b.open(Role::Slot);
         }
-        let binding = bindings.insert(Act::Go { address: self.address.clone() });
-        crate::bindings::link(b, &self.label, binding);
+        if let Some(address) = &self.address {
+            let binding = bindings.insert(Act::Go { address: address.clone() });
+            crate::bindings::link(b, &self.label, binding);
+        } else {
+            b.open(match w.shell {
+                Shell::Browser => Role::Slot,
+                Shell::Terminal => Role::Paragraph,
+            });
+            b.name(&self.label);
+        }
+        if w.shell == Shell::Browser {
+            b.style(look::HOME_TILE);
+        }
         if self.work_signal && w.shell == Shell::Browser {
             b.style(look::HOME_TILE_WORK_ACCENT);
         }

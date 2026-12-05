@@ -85,7 +85,6 @@ fn about_task(about: &About) -> Option<u64> {
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Adopt { .. }
-        | Address::Work { .. }
         | Address::Members
         | Address::Remembered
         | Address::Told

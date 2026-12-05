@@ -18,14 +18,16 @@
 //! | idle | index or recall | waiting for store or idle | load or answer |
 //! | waiting for read | loaded | waiting or idle | load or answer |
 
+use alloc::boxed::Box;
 use skein_lib::{Env, Map, Queue, Token, Wall};
 
 use crate::boundary::{Author, Change, Entry, Event, Key, Line, New, Range, Record, Refusal, Request, Rows, Scope};
 use crate::drop_project::{self, Dropping};
 use crate::erase_charter::{self, Erasing};
 use crate::limits::Limits;
+use crate::lines::splice_with_first_line;
 use crate::read::{self, Cached, ReadPending};
-use crate::{LineChange, LineRange, line_change, splice};
+use crate::{LineChange, LineRange, line_change};
 
 /// One write waiting for the store.
 #[derive(Hash, Debug)]
@@ -39,7 +41,7 @@ pub(crate) struct Pending {
 #[derive(Hash, Debug)]
 enum Action {
     Write { entry: New, recalled: Option<u32> },
-    WriteLines { entry: New, recalled: u32, range: LineRange },
+    WriteLines { entry: New, recalled: u32, range: LineRange, first_line: Option<Box<[u8]>> },
     Edit { party: u64, name: u64, scope: Scope, change: Change },
 }
 
@@ -100,6 +102,18 @@ impl Domain {
         self.indexes.contains_key(scope)
     }
 
+    /// The lowest name with an exact description in a previously indexed scope.
+    #[must_use]
+    pub fn first_described(&self, scope: &Scope, description: &[u8]) -> Option<u64> {
+        let index = self.indexes.get(scope).expect("scope is indexed");
+        for (name, line) in &index.lines {
+            if line.description.as_ref() == description {
+                return Some(*name);
+            }
+        }
+        None
+    }
+
     pub(crate) fn next_load_token(&mut self) -> Token {
         let token = Token::new(self.next_load);
         self.next_load = self.next_load.checked_add(1).expect("store load token space is sufficient");
@@ -128,7 +142,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 begin(domain, owner, Action::Write { entry, recalled }, out);
             }
         }
-        Event::WriteLines { owner, entry, recalled, range } => {
+        Event::WriteLines { owner, entry, recalled, range, first_line } => {
             if domain.busy() {
                 push(out, Request::Refused { owner, why: Refusal::Busy });
             } else if !valid_new(&entry, &env.limits) {
@@ -146,7 +160,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                         },
                     ),
                     Scope::Deployment | Scope::Project { .. } | Scope::Goal { .. } | Scope::Resources { .. } => {
-                        begin(domain, owner, Action::WriteLines { entry, recalled, range }, out);
+                        begin(domain, owner, Action::WriteLines { entry, recalled, range, first_line }, out);
                     }
                 }
             }
@@ -303,7 +317,7 @@ fn entry_loaded(
                 }
             },
         },
-        Action::WriteLines { mut entry, recalled, range } => match found {
+        Action::WriteLines { mut entry, recalled, range, first_line } => match found {
             None => push(out, Request::Refused { owner: pending.owner, why: Refusal::Missing }),
             Some(old) => {
                 assert!(old.name == entry.name, "entry lookup returns the named entry");
@@ -314,7 +328,13 @@ fn entry_loaded(
                     );
                     return;
                 }
-                let body = match splice(&old.body, range, &entry.body, env.limits.body_bytes) {
+                let body = match splice_with_first_line(
+                    &old.body,
+                    range,
+                    &entry.body,
+                    first_line.as_deref(),
+                    env.limits.body_bytes,
+                ) {
                     Ok(body) => body,
                     Err(why) => {
                         push(out, Request::Refused { owner: pending.owner, why });

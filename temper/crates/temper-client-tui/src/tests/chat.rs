@@ -123,7 +123,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
         head: None,
         to_end: 1,
         intro: None,
-        entries,
+        entries: f::conversation::transcript(entries),
         accepted: Box::default(),
         pane: None,
         wall: f::NOW,
@@ -451,6 +451,32 @@ fn two_pages() -> Input {
     Input { rows: Box::new([newest]), earlier: Box::new([run, said]), ..Input::empty() }
 }
 
+#[test]
+fn a_chat_draws_its_history_only_after_the_whole_opening() {
+    use f::conversation::{activity_read, reply_activity, root_watching};
+    const OLDER: &[u8] = b"older";
+    const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 8 };
+    let input = Input { hold_activity: true, ..two_pages() };
+    let (mut root, watches) = root_watching(&input, f::conversation::chat_limits());
+    let mut view = view();
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: SHORT.columns });
+    let waiting = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
+    assert!(skein_lib::bytes::find(&waiting, b"Reply").is_some(), "the box stands while reading");
+    let out = reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(OLDER));
+    assert_eq!(run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text(), waiting);
+
+    reply_activity(&mut root, activity_read(out, OLDER), input.earlier, None);
+    let end = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
+    assert!(skein_lib::bytes::find(&end, b"The answer").is_some());
+    assert!(skein_lib::bytes::find(&end, b"Later words").is_some());
+    let whole = run_frame(&mut view, &tui, &root, f::NOW).text();
+    let request = skein_lib::bytes::find(&whole, REQUEST).unwrap();
+    let words = skein_lib::bytes::find(&whole, b"Later words").unwrap();
+    let answer = skein_lib::bytes::find(&whole, b"The answer").unwrap();
+    assert!(request < words && words < answer);
+}
+
 fn card_entries() -> Box<[Entry]> {
     let chat = root(&Input {
         rows: Box::new([turn(&[f::delegation_call()])]),
@@ -458,7 +484,8 @@ fn card_entries() -> Box<[Entry]> {
         ..Input::empty()
     });
     let read = chat::read(&chat, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
-    let [_, start] = *Box::<[Entry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
+    let [_, start] =
+        *Box::<[chat::TranscriptEntry; 2]>::try_from(read.entries).expect("the request and a delegate's start");
     let mut page = temper_client_view_kit::cards::batch_proposal();
     let c::ReadValue::Proposal(proposal) = &mut page else { unreachable!() };
     let c::ProposalAction::Batch(tasks) = &mut proposal.action else { unreachable!() };
@@ -468,7 +495,7 @@ fn card_entries() -> Box<[Entry]> {
     ])));
     let root = temper_client_view_kit::chat::proposal_root_with_document(None, Some(page));
     let card = root.pages().chat().unwrap().cards.as_slice().first().unwrap();
-    Box::new([start, chat::read::proposal(card).unwrap()])
+    Box::new([start.entry, chat::read::proposal(card).unwrap()])
 }
 
 #[test]
@@ -1207,7 +1234,7 @@ fn drawings_stay_in_the_conversation_not_the_pane() {
             let mut tui = Tui::new(f::ADDRESS);
             tui.step(Told::Size { columns: 80 });
             let mut part = chat::read(&root, &tui, view.words(), f::NOW);
-            part.entries = Box::new([Entry::Agent { words: body.into(), growing: false }]);
+            part.entries = f::conversation::transcript(Box::new([Entry::Agent { words: body.into(), growing: false }]));
             draw_into(&mut view, &foot_root, part, None, 80, REQUEST);
             let tree = view.tree();
             assert_eq!(tree.nodes().iter().filter(|n| n.role == Role::Drawing).count(), drawings, "{mode:?}");
@@ -1287,7 +1314,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns });
     let mut part = chat::read(&root, &tui, &f::words(), f::NOW);
-    part.entries = Box::new([
+    part.entries = f::conversation::transcript(Box::new([
         Entry::Said(PANE_REQUEST.into()),
         Entry::Agent { words: PANE_ANSWER.into(), growing: false },
         Entry::Run(shared::RunLine {
@@ -1301,7 +1328,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
             calls: Box::default(),
         }),
         Entry::Agent { words: PANE_QUESTION.into(), growing: false },
-    ]);
+    ]));
     let mut foot = foot::read(&root, &tui, &f::words(), f::NOW);
     foot.project = Some(b"cowsql".as_slice().into());
     foot.closed = Some("Opus 5.5 · xhigh".as_bytes().into());
@@ -1895,7 +1922,7 @@ fn only_the_working_row_shows_work_before_a_reply() {
     let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
     let talk = talk_root("working before a reply");
     let head = "Porter · a standing role · owns vsr-rs · this week 49 of 60\
-                Its Now, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
+                Status, 06:58: two landings behind; porting the witness catch-up check, waiting on the handoff fix";
     for (root, head, said, at, expected) in [
         (&chat, "", REQUEST, REQUEST_MS + 5_000, "✹ Working · 5 s · Esc stops it"),
         (
@@ -2745,7 +2772,12 @@ fn an_unread_delegate_call_stays_in_the_run() {
     let mut tui = run_tui();
     tui.step(Told::Calls);
     let read = chat::read(&root, &tui, &f::words(), RUN_BEGAN);
-    let [Entry::Said(_), Entry::Call(call), Entry::Agent { .. }] = read.entries.as_ref() else {
+    let [
+        chat::TranscriptEntry { entry: Entry::Said(_), .. },
+        chat::TranscriptEntry { entry: Entry::Call(call), .. },
+        chat::TranscriptEntry { entry: Entry::Agent { .. }, .. },
+    ] = read.entries.as_ref()
+    else {
         panic!("expected a call between the request and reply: {:?}", read.entries);
     };
     assert_eq!(call.tool.as_ref(), b"delegate");

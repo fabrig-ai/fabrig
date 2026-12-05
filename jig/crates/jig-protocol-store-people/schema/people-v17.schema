@@ -68,17 +68,17 @@ enum NoteChange { correct: NoteChangeCorrect, delete: NoteChangeDelete }
 enum ResourceRole { owned, fork, context }
 record ResourceName { connector: u16 path: bytes 405504 pieces Segment }
 record Adoption { resource: ResourceName role: ResourceRole options: bytes 405504 pieces Segment }
-record PersonResultApproved { state: bytes 8192 words: option bytes 8192 }
-record PersonResultReport { words: bytes 8192 }
-record PersonResultVerdict { code: u32 words: bytes 8192 }
-record PersonResultFailure { reason: bytes 8192 }
+record PersonResultApproved { state: bytes 262144 words: option bytes 262144 }
+record PersonResultReport { words: bytes 262144 }
+record PersonResultVerdict { code: u32 words: bytes 262144 }
+record PersonResultFailure { reason: bytes 262144 }
 enum PersonResult { approved: PersonResultApproved, report: PersonResultReport, verdict: PersonResultVerdict, failure: PersonResultFailure }
 record ProposerTask { value: u64 }
 record ProposerParty { value: u64 }
 enum Proposer { task: ProposerTask, party: ProposerParty }
-record ProposalDecisionReject { reason: bytes 8192 }
+record ProposalDecisionReject { reason: bytes 262144 }
 enum ProposalDecision { accept, reject: ProposalDecisionReject, pass }
-record EscalationDecisionReject { reason: bytes 8192 }
+record EscalationDecisionReject { reason: bytes 262144 }
 enum EscalationDecision { release, reject: EscalationDecisionReject, pass }
 record PersonAddressPerson { value: u64 }
 record PersonAddressRole { value: u32 }
@@ -99,7 +99,7 @@ enum Tracking { tracked: TrackingTracked, untracked }
 record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
 record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
 record LlmChoice { account: option u32 main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater }
-record Amendment { tracked: option Tracking addressed: option AddressChange instructions: option bytes 135168 spec: option Spec wake: option WakePolicy dependencies: option bytes 405504 pieces Number64 authority: option Authority llm: option LlmChoice reason: bytes 8192 name: option bytes 256 = none }
+record Amendment { tracked: option Tracking addressed: option AddressChange instructions: option bytes 135168 spec: option Spec wake: option WakePolicy dependencies: option bytes 405504 pieces Number64 authority: option Authority llm: option LlmChoice reason: bytes 262144 name: option bytes 256 = none }
 record TaskExecutorAgent { charter: u32 }
 record TaskExecutorProcedure { connector: u16 code: u32 }
 record TaskExecutorPerson { address: PersonAddress }
@@ -126,12 +126,12 @@ record CharterProject { value: bytes 32 }
 record CharterComposed { way: bytes 32 recipe: bytes 32 }
 enum CharterRef { project: CharterProject, composed: CharterComposed }
 record Member { deadline: Deadline executor: TaskExecutor words: bytes 131072 parameters: bytes 405504 pieces Parameter inputs: bytes 405504 pieces Number64 contract: Contract authority: Authority budget: Budget wake: option WakePolicy dependencies: bytes 405504 pieces Dependency named: bytes 405504 pieces Grant symbols: list 32 Symbol tracked: option u32 label: u32 flags: Flags llm: option LlmChoice charter: option CharterRef = none }
-record OperationCancel { task: u64 reason: bytes 8192 grace: option u64 }
-record OperationMove { task: u64 reason: bytes 8192 }
+record OperationCancel { task: u64 reason: bytes 262144 grace: option u64 }
+record OperationMove { task: u64 reason: bytes 262144 }
 record OperationAmend { task: u64 revision: u64 amendment: Amendment release: option u64 }
 record OperationRelease { task: u64 revision: u64 again: option bool }
-record OperationMessage { task: u64 words: bytes 8192 }
-record OperationStop { task: u64 reason: bytes 8192 = 0x }
+record OperationMessage { task: u64 words: bytes 262144 }
+record OperationStop { task: u64 reason: bytes 262144 = 0x }
 enum Operation { cancel: OperationCancel, move_task: OperationMove, amend: boxed OperationAmend, release: OperationRelease, message: OperationMessage, stop: OperationStop }
 record AskCompound { project: u32 operations: list 1024 Operation }
 record AskCreate { project: u32 batch: list 8 Member }
@@ -141,30 +141,30 @@ record ScopeProject { project: u32 }
 enum ApplicationScope { project: ScopeProject, deployment, own }
 record AskApplication { scope: ApplicationScope connector: u16 digest: fixed 32 }
 record AskEditNote { project: u32 name: u64 scope: NoteScope change: NoteChange }
-record AskMakeService { project: u32 name: bytes 8192 role: Role }
+record AskMakeService { project: u32 name: bytes 262144 role: Role }
 record AskAdopt { project: u32 adoption: Adoption }
 record ActionBatch { members: list 8 Member }
 record ActionAmend { task: u64 revision: u64 amendment: Amendment }
 record ActionSettings { against: u32 digest: fixed 32 }
 enum Action { batch: ActionBatch, amend: boxed ActionAmend, settings: ActionSettings }
-record AskPropose { project: u32 action: Action reason: bytes 8192 }
+record AskPropose { project: u32 action: Action reason: bytes 262144 }
 record AskWithdraw { project: u32 proposal: u64 }
-record AskStop { project: u32 task: u64 reason: bytes 8192 = 0x }
-record AskCancel { project: u32 task: u64 reason: bytes 8192 grace: option u64 }
+record AskStop { project: u32 task: u64 reason: bytes 262144 = 0x }
+record AskCancel { project: u32 task: u64 reason: bytes 262144 grace: option u64 }
 record AskRelease { project: u32 task: u64 revision: u64 again: option bool }
 record AskMeasure { project: u32 task: u64 revision: u64 }
 record AskTakePerson { project: u32 task: u64 }
 record AskHandBackPerson { project: u32 task: u64 }
 record AskAnswerPerson { project: u32 task: u64 revision: u64 result: PersonResult }
-record AskMove { project: u32 task: u64 reason: bytes 8192 }
+record AskMove { project: u32 task: u64 reason: bytes 262144 }
 enum Running { stays, moves }
 record AskDecideProposal { project: u32 proposer: Proposer proposal: u64 decision: ProposalDecision running: option Running }
-record AskSay { project: u32 task: u64 words: bytes 8192 }
-record AskAnswerQuestion { project: u32 task: u64 question: u64 words: bytes 8192 }
+record AskSay { project: u32 task: u64 words: bytes 262144 }
+record AskAnswerQuestion { project: u32 task: u64 question: u64 words: bytes 262144 }
 record AskAmend { project: u32 task: u64 revision: u64 amendment: Amendment release: option u64 }
 record AskSetRoles { project: u32 holdings: list 1024 Holding }
 record AskRename { project: u32 name: text 64 }
-record AskRestore { revision: u32 reason: bytes 8192 }
+record AskRestore { revision: u32 reason: bytes 262144 }
 record AskChangeSettings { against: u32 digest: fixed 32 projects: list 128 u32 }
 record SettingNumber { number: u32 }
 record ApplicationSetting { kind: u32 scope: u32 number: u32 }
@@ -297,7 +297,7 @@ record RefusalSignInRedirect { why: SignInRedirectWhy }
 enum AccountMoveWhy { not_signed_in, not_ours, held, cancelled, moving }
 record RefusalAccountMove { why: AccountMoveWhy }
 record RefusalRecipe { words: bytes 256 }
-record RefusalJudged { at: u32 setting: Setting why: bytes 8192 }
+record RefusalJudged { at: u32 setting: Setting why: bytes 262144 }
 record RefusalForgotten { oldest: u32 }
 record RefusalConcluded { at: u64 }
 enum QuestionAnswerer { task: Number64, person: Number64 }
@@ -356,7 +356,7 @@ record OutcomeAccountLoginAsked { number: u32 }
 record OutcomeConcluded { task: u64 }
 enum Outcome { renamed: OutcomeRenamed, project_made: OutcomeProjectMade, compound: OutcomeCompound, compound_refused: OutcomeCompoundRefused, created: OutcomeCreated, marked_seen: OutcomeMarkedSeen, applied: OutcomeApplied, again: OutcomeAgain, signed_out, note_edited: OutcomeNoteEdited, service_made: OutcomeServiceMade, adopted: OutcomeAdopted, proposed: OutcomeProposed, stopped: OutcomeStopped, cancelled: OutcomeCancelled, released: OutcomeReleased, person_taken: OutcomePersonTaken, person_handed_back: OutcomePersonHandedBack, person_answered: OutcomePersonAnswered, moved: OutcomeMoved, proposal_decided: OutcomeProposalDecided, said: OutcomeSaid, question_answered: OutcomeQuestionAnswered, amended: OutcomeAmended, roles_set: OutcomeRolesSet, policy_changed: OutcomePolicyChanged, pool_set: OutcomePoolSet, escalation_decided: OutcomeEscalationDecided, refused: OutcomeRefused, withdrawn: OutcomeWithdrawn, account_sign_in_started: OutcomeAccountSignInStarted, account_signed_out: OutcomeAccountSignedOut, account_key_kept: OutcomeAccountKeyKept, account_changed, account_removed: OutcomeAccountRemoved, account_program_declared: OutcomeAccountProgramDeclared, account_moving_out: OutcomeAccountMovingOut, account_moved_in: OutcomeAccountMovedIn, settings_changed: OutcomeSettingsChanged, account_finishing: OutcomeAccountFinishing, moved_to_newest: OutcomeMovedToNewest, lifted: OutcomeLifted, project_removed: OutcomeProjectRemoved, restored: OutcomeRestored, visibility_set: OutcomeVisibilitySet, account_reading: OutcomeAccountReading, left: OutcomeStopped, account_login_asked: OutcomeAccountLoginAsked, concluded: OutcomeConcluded, worker_pause_asked: OutcomeWorkerPauseAsked, service_reissued: ServiceParty, budgets_set: OutcomeBudgetsSet }
 record ActKey { connector: u16 key: fixed 16 }
-record ActClose { project: u32 task: u64 grace: option u64 reason: bytes 8192 }
+record ActClose { project: u32 task: u64 grace: option u64 reason: bytes 262144 }
 record ActAddKey { provider: u32 join: option u32 digest: fixed 32 }
 record ActRemoveAccount { account: u32 }
 record ActAdopt { project: u32 adoption: Adoption }

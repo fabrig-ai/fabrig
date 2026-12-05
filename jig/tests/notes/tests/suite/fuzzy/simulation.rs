@@ -25,6 +25,7 @@ fn run(seed: u64) -> (Vec<String>, std::collections::BTreeMap<jig_domain_notes::
             recalled: None,
         });
         let _range = world.call(Event::WriteLines {
+            first_line: None,
             owner: Token::new(name.checked_add(500).expect("token fits")),
             entry: task_entry(name, scope.clone(), b"warm service", b"then check", 9),
             recalled: 1,

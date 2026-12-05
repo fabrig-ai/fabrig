@@ -9,22 +9,21 @@ First:
   [6] Deployment
   [7] Home
   [8] Needs you
-  [9] Work (current)
-  [10] How work runs
-  [11] New change
-  [12] Deployment
+  [9] How work runs
+  [10] New change
+  [11] Deployment
   * Pat
 First · Work
 1 queued · last landed just now
 Work's filters:
-  [13] All
-  [14] Changes (current)
-  [15] Waits
+  [12] All
+  [13] Changes (current)
+  [14] Waits
 ## One change is on the way to main.
 Each change is checked on top of main before it lands.
 Queue:
   ## Queue
-  - [16] Store: policy record · checking · checks started just now
+  - [15] Store: policy record · checking · checks started just now
 Landed recently:
   ## Landed recently
-  - [17] A landed change · 00:00
+  - [16] A landed change · 00:00

@@ -549,9 +549,18 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 5,
+                position: 6,
                 at: AT,
                 line: tasks::Line::RunEnded { attempt: 3, end: tasks::EndKind::Finished, spent: 224 },
+            },
+            turn: None,
+        },
+        PageRow::Activity {
+            line: tasks::ActivityLine {
+                task: 41,
+                position: 5,
+                at: AT,
+                line: tasks::Line::NowWritten { attempt: 3, line: b"Waiting for CI".as_slice().into() },
             },
             turn: None,
         },
@@ -890,11 +899,12 @@ fn person_answers_read_as_named_bounded_lines() {
         (
             "task 41 activity",
             SeeRead::Activity { number: 41, activity: activity() },
-            "activity of task 41: 5 or more events, oldest first",
+            "activity of task 41: 6 or more events, oldest first",
             &[
                 "2026-11-09 07:40 · its run · run 3 began\n2026-11-09 07:40 · Ada · Please check.…\n2026-11-09 07:40 · its run · turn 3.2 · 2 calls",
                 "  see: read settings charter 4\n  propose_settings: proposed, waiting for an owner",
-                "2026-11-09 07:40 · its run · turn 3.3 · 8388609 bytes, too large for this page\n  see: task 41 turn 3.3\n2026-11-09 07:40 · its run · run 3 ended\nearlier events not read",
+                "2026-11-09 07:40 · its run · turn 3.3 · 8388609 bytes, too large for this page\n  see: task 41 turn 3.3",
+                "2026-11-09 07:40 · its run · Updated its status: Waiting for CI\n2026-11-09 07:40 · its run · run 3 ended\nearlier events not read",
             ][..],
             "task N turn A.T · task N · task N tree",
         ),

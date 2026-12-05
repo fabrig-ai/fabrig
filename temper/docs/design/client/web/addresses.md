@@ -16,7 +16,6 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `AllHome` | `/home` (`../pages/README.md`, *Home on All projects*) |
   | `Changes { project }` | `/<project>/changes` |
   | `Waits { project, filter }` | `/<project>/waits`, and its filter's query (`../pages/waits.md`, 1) |
-  | `Work { project, filter }` | `/<project>/work` |
   | `Tasks` | `/<project>/tasks` and `/<project>/tasks/<task>`, with the list's picks and order in the query and bare `raw` for the detail's Raw transcript (`../pages/tasks.md`, 1) |
   | `Settings { project }` | `/<project>/settings` |
   | `Repositories { project }` | `/<project>/settings/repositories` |
@@ -49,7 +48,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   public pages' paths, under `/public`, are `public.md`'s.
 - **A project's address is its name** (`../../draft/project-addresses.md`,
   5): every page of a project is under its name, `/fabrig`,
-  `/fabrig/work`, `/fabrig/tasks/12`, `/fabrig/needs`, never its number.
+  `/fabrig/changes`, `/fabrig/tasks/12`, `/fabrig/needs`, never its number.
   - *Read:* the codec reads a first segment no fixed page holds as a
     name when it is in jig's shape of a project's name (jig's
     `domain/model.md`, 6.1), its tail read as a project's page's, and
@@ -61,7 +60,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
     projects as jig compares names, ASCII's case, the names being
     ASCII: found, the page opens at that project's number and the
     address is replaced with the printed one where it differs,
-    `/Fabrig/work` with `/fabrig/work`; not found, a project the person
+    `/Fabrig/changes` with `/fabrig/changes`; not found, a project the person
     is not in or a name a rename left behind, it is a path that is no
     page (the user, 2026-12-05).
   - *Printed:* the codec prints a project's page from the address and
@@ -145,11 +144,13 @@ The browser's addresses and navigation are split from [the browser overview](REA
   path or explicit key
   is no page; an absent or ambiguous card, once known, returns to the
   filtered list by replacement.
-- **Work's one filter is All,** with no query: `/<project>/work`
-  is Work whole, and a query, `?show=drafts` among them, is dropped, the
-  address replaced with the printed one (`../pages/work.md`, 1). Work's other
-  filters are their pages' addresses, Goals' and Changes' (`../pages/README.md`,
-  *Work*).
+- **Links opening Dashboard** can carry `/<project>?view=dashboard` so
+  an opened or copied link reaches the intended mode. Old links to
+  `/<project>/work` do the same, ignoring their query. Both resolve by
+  the project's name as above, open Home on Dashboard for that entry
+  (`../pages/home.md`, 1.1, *Its mode*) and replace the path with bare
+  `/<project>`. Neither is a page address. Reloading the bare path follows
+  Home's ordinary mode rule.
 - **The chats list's filter is its query,**
   as the inbox's (the user's pick, 10-23): none for "All", so that
   `/chats` is the list whole; `?state=live` for "Live"

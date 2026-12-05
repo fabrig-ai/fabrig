@@ -459,7 +459,7 @@ mod tests {
             (Op::Application { connector: 1, digest: [0; 32] }, true),
             (Op::Introduce { left: 1, right: 2 }, false),
             (Op::MarkRead { messages: Box::new([1]) }, false),
-            (Op::Note { entry, recalled: None, records: Box::new([]) }, false),
+            (Op::Note { entry, recalled: None, headline: None, records: Box::new([]) }, false),
             (Op::Close { task: 1, grace: None, reason: Box::new([]) }, false),
             (Op::Create { batch: Batch::Tasks(Box::new([])) }, false),
             (Op::Message { task: 1, kind: MessageKind::Question, words: Box::new([]) }, false),
@@ -586,12 +586,13 @@ mod tests {
                 true,
             ),
             (Op::DecideEscalation { task: 2, revision: 1, decision: party::EscalationDecision::Release }, true),
-            (Op::Note { entry: entry.clone(), recalled: Some(1), records: Box::new([]) }, true),
+            (Op::Note { entry: entry.clone(), recalled: Some(1), headline: None, records: Box::new([]) }, true),
             (
                 Op::NoteLines {
                     entry: entry.clone(),
                     recalled: 1,
                     range: notes::LineRange { first: 1, remove: 0, join: false },
+                    headline: None,
                     records: Box::new([]),
                 },
                 true,
@@ -748,12 +749,13 @@ mod procedure_tests {
             (Op::Unsubscribe { subscription: 1 }, false),
         ]);
         check(&[
-            (Op::Note { entry: entry.clone(), recalled: None, records: Box::new([]) }, false),
+            (Op::Note { entry: entry.clone(), recalled: None, headline: None, records: Box::new([]) }, false),
             (
                 Op::NoteLines {
                     entry,
                     recalled: 1,
                     range: notes::LineRange { first: 1, remove: 0, join: false },
+                    headline: None,
                     records: Box::new([]),
                 },
                 false,
