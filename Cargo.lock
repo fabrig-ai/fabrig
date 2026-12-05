@@ -6252,6 +6252,7 @@ dependencies = [
  "serde_json",
  "skein-browser",
  "skein-deflate",
+ "skein-fail-stop",
  "skein-fake-forge-domain",
  "skein-fake-forge-github",
  "skein-fake-oauth",
@@ -6274,6 +6275,7 @@ dependencies = [
  "skein-world",
  "temper-agent-fixtures",
  "temper-box-kit",
+ "temper-box-shell",
  "temper-client-domain",
  "temper-client-journeys-tool",
  "temper-client-tools",
@@ -6292,6 +6294,7 @@ dependencies = [
  "temper-settings-form",
  "temper-shell",
  "temper-test-env",
+ "temper-version",
 ]
 
 [[package]]

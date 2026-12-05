@@ -8,6 +8,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::FileTypeExt;
 use temper_client_protocol_wire::v1::Record;
 use temper_engine_shell::serve::{self as engine, printed};
+use temper_fake::demo::Playground;
 use temper_service as service;
 use temper_service_shell::{close, jig_directories, serve_error};
 use temper_shell::directories::{Directories, EnvironmentEntry};
@@ -66,6 +67,7 @@ pub fn prepare_with_store(
         None,
         programs,
         reach,
+        Playground::Whiteboard,
     )
     .map(|(service, store, _)| (service, store))
 }
@@ -93,11 +95,12 @@ pub fn prepare_with_limits(
     limits: Option<(&jig_protocol_config::Limits, &service::limits::Limits)>,
     programs: &temper_config_shell::Programs,
     reach: &temper_config_shell::Reach,
+    playground: Playground,
 ) -> Result<(Service, Box<[u8]>, u32), String> {
     let given = crate::scripted::given(directories, given, crate::scripted::address(environment)?);
     let given = &given;
     let setup::Deployment { mut named, checked, limits: box_limits, demo } =
-        setup::check_over(bytes, &jig_directories(directories), given, limits)?;
+        setup::check_over_for(bytes, &jig_directories(directories), given, limits, playground)?;
     let engine = engine::settings(bytes, directories, given);
     let engine::Runtimes { roots, github } = engine::runtimes(named.test_github.as_ref())?;
     let user = skein_shell::effective_user();
@@ -760,6 +763,7 @@ pub fn prepare_owned_in_with_inputs_and_limits(
         limits,
         &programs,
         &read.file.reach,
+        Playground::Whiteboard,
     )
     .map(|(service, _, _)| service);
     match result {
@@ -839,6 +843,7 @@ pub fn operations_with_copies(
     .map_err(convert)?;
     service::startup::operations_with_worker(config, &dirs, given, limits, part.as_ref()).map_err(convert)
 }
+#[expect(clippy::too_many_arguments, reason = "the composition names its playground separately from process facts")]
 pub fn run(
     binary: &str,
     environment: &[EnvironmentEntry],
@@ -847,6 +852,7 @@ pub fn run(
     boxed: bool,
     record: bool,
     build_name: &'static str,
+    playground: Playground,
 ) -> Result<Exit, String> {
     temper_service_shell::run(
         binary,
@@ -876,6 +882,7 @@ pub fn run(
                 None,
                 programs,
                 &read.file.reach,
+                playground,
             )
             .map(|(service, store, line_bytes)| temper_service_shell::Prepared {
                 service,

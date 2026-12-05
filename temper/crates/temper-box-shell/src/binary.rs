@@ -2,6 +2,7 @@
 use crate::{Command, TABLE};
 use skein_shell::{Reach, Reached, Table};
 use std::{os::unix::ffi::OsStrExt, path::PathBuf, process::ExitCode};
+use temper_fake::demo::Playground;
 
 struct Capture {
     run_as: Box<[u8]>,
@@ -24,8 +25,12 @@ fn capture() -> Capture {
 }
 
 pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
+    main_for(version, commit, Playground::Whiteboard)
+}
+
+pub(crate) fn main_for(version: &'static str, commit: &'static str, playground: Playground) -> ExitCode {
     let captured = capture();
-    match dispatch(&captured, version, commit) {
+    match dispatch(&captured, version, commit, playground) {
         Ok(code) => code,
         Err((code, why)) => {
             eprint!("{why}");
@@ -34,13 +39,29 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     }
 }
 
-fn dispatch(captured: &Capture, version: &'static str, commit: &'static str) -> Result<ExitCode, (u8, String)> {
+fn dispatch(
+    captured: &Capture,
+    version: &'static str,
+    commit: &'static str,
+    playground: Playground,
+) -> Result<ExitCode, (u8, String)> {
     dispatch_with(
         captured,
         version,
         commit,
         |line| print!("{line}"),
-        |command, working| crate::run(command, &captured.environment, working, &captured.run_as, version, commit),
+        |command, working| {
+            crate::run_with_stdout(
+                command,
+                &captured.environment,
+                working,
+                &captured.run_as,
+                version,
+                commit,
+                playground,
+                |text| print!("{text}"),
+            )
+        },
     )
 }
 
@@ -310,7 +331,8 @@ mod tests {
                     environment: Box::new([]),
                     working: Ok(scratch.path().into()),
                 };
-                let (code, why) = super::dispatch(&capture, "test", "test").expect_err("former file refused");
+                let (code, why) = super::dispatch(&capture, "test", "test", super::Playground::Whiteboard)
+                    .expect_err("former file refused");
                 assert_eq!(code, 1, "{words:?}: {why}");
                 assert_eq!(
                     why,

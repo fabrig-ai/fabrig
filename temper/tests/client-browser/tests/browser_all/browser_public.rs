@@ -170,5 +170,5 @@ fn public_board_and_task_lines_are_readable_at_desktop_and_phone_widths() {
     let script = tier.ctl_public_board(&answer);
     let mut reader =
         Readable { answer: &answer, board: String::new(), stage: Stage::Seed, script, address_pending: false };
-    assert_eq!(harness(tier.held_setup()).run(&mut [&mut reader]), Outcome::Done);
+    assert_eq!(harness(tier.held_widget_setup()).run(&mut [&mut reader]), Outcome::Done);
 }

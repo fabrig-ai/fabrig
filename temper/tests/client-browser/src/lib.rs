@@ -486,10 +486,23 @@ impl Tier {
     }
     #[must_use]
     pub fn setup(&self) -> Setup<'_> {
+        self.box_setup(temper())
+    }
+
+    /// Hold the sign-in link for ctl and run the box's explicit Widget fixture.
+    #[must_use]
+    pub fn held_widget_setup(&self) -> Setup<'_> {
+        let program = skein_scratch::paths::built("temper-client-browser-world", "temper-box-widget");
+        let mut setup = self.box_setup(program);
+        setup.printed.sent = skein_fake_person_browser::harness::Sent::Command;
+        setup
+    }
+
+    fn box_setup(&self, program: PathBuf) -> Setup<'_> {
         let _sitting = configuration::install(self.scratch.path());
         // The box supplies serve's pipe and --box at every start, including its welcome default
         // (temper/docs/design/protocol/configuration/settings-kinds.md, 1, kind 20).
-        server_setup(temper(), chromium(), Server::Box(self.box_arguments()))
+        server_setup(program, chromium(), Server::Box(self.box_arguments()))
     }
     /// Owner observes the signed-in document; `connected` checks Live even when hidden.
     /// Offline and signed-out states remain visible.

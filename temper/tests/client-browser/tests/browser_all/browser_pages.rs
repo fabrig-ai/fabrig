@@ -3,7 +3,7 @@
 //! phone width, disclosures, keys in a text area, where project rename returns focus and
 //! the panic page stay here too (client/web/testing.md, 6, stories 2, 4, 5, 11 and 15).
 use skein_browser::boundary::Key;
-use skein_fake_person::{Find, Step as PersonStep};
+use skein_fake_person::{Find, Step as PersonStep, Target};
 use skein_fake_person_browser::{Harness, Script, Step};
 use skein_ui::Role;
 use temper_client_browser_world::{ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, Stories, Tier, WITHIN, first_chat, reading};
@@ -40,7 +40,7 @@ fn enter_starts_one_chat_and_the_composer_keeps_the_focus() {
         }),
     ]);
     let mut script = Script::new(steps.into_boxed_slice());
-    let mut setup = tier.held_setup();
+    let mut setup = tier.held_widget_setup();
     setup.expected.push(b"Uncaught".as_slice().into());
     stories.assert_done(temper_client_browser_world::harness(setup).run(&mut [&mut owner, &mut script]));
 }
@@ -122,8 +122,8 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
         Step::Forward,
         address(FIRST_CHAT_ADDRESS),
     ]);
-    // The phone steps need To begin's Start; the Home history checks need the
-    // full rail. Seed Ask temper after the T1 checks so its chat completes To begin.
+    // Open the phone's Ask page before there is an Ask temper chat. Seed one
+    // after the T1 checks, before testing the Home entry.
     steps.extend(tier.ctl(&[
         "chat",
         "start",
@@ -141,7 +141,7 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
     steps.extend(filter_steps());
     steps.extend(home_replaces(b"/nowhere", b"/chats"));
     let mut script = Script::new(steps.into_boxed_slice());
-    let mut harness = temper_client_browser_world::harness(tier.held_setup());
+    let mut harness = temper_client_browser_world::harness(tier.held_widget_setup());
     stories.assert_done(harness.run(&mut [&mut owner, &mut script]));
     phone_ask_geometry(&harness);
     let lines: Vec<_> = harness.kept().iter().filter(|kept| kept.name.as_ref() == b"call-line").collect();
@@ -155,12 +155,13 @@ fn phone_ask_steps() -> Vec<Step> {
     let ask = Find::exactly_named(Role::TextArea, b"Ask temper, or tell it how you work");
     let picker = Find::named(Role::Disclosure, b"Model");
     let tabs = Find::exactly_named(Role::Navigation, b"Sections");
-    let start = Find::exactly_named(Role::Button, b"Start");
+    let ask_tab = Find::exactly_named(Role::Link, b"Ask temper")
+        .within(Box::new([Target::Role { role: Role::Navigation, name: b"Sections".as_slice().into() }]));
     vec![
         Step::Viewport { width: 420, height: 900 },
         go(HOME),
-        see(start.clone()),
-        Step::Person(PersonStep::Press { find: start }),
+        see(ask_tab.clone()),
+        Step::Person(PersonStep::Press { find: ask_tab }),
         see(ask.clone()),
         address(b"/Demo/ask"),
         see(picker.clone()),
@@ -190,16 +191,16 @@ fn phone_ask_geometry(harness: &Harness) {
 
 fn night_steps() -> [Step; 8] {
     const NIGHT: &[u8] = b"Night mode";
-    let away = Find::exactly_named(Role::Button, b"Away");
+    let owner = Find::exactly_named(Role::Button, b"Owner");
     [
         go(b"/chats"),
-        // Away arrives with the project facts and moves Night to its settled position.
-        see(away.clone()),
+        // The signed-in person's menu marks the settled rail beside Night mode.
+        see(owner.clone()),
         press(Role::Button, NIGHT),
         pressed(NIGHT),
         go(b"/chats"),
         pressed(NIGHT),
-        see(away),
+        see(owner),
         press(Role::Button, NIGHT),
     ]
 }
@@ -373,12 +374,12 @@ fn a_chat_opens_at_its_end_and_reads_back_keeping_its_place() {
     steps.extend(short_steps());
     stories.begin("latest", &steps);
     steps.extend(latest_steps(&tier));
-    let mut reading = ReadingSteps::new(&tier, steps);
+    let setup = tier.held_widget_setup();
+    let mut reading = ReadingSteps::new(&tier, steps, setup.server.clone());
     stories.begin("unanchored", &reading.browser);
     unanchored_steps(&mut reading);
     stories.begin("long", &reading.browser);
     long_steps(&mut reading);
-    let setup = tier.held_setup();
     let mut reader = reading.player();
     let mut harness = temper_client_browser_world::harness(setup);
     let outcome = harness.run(&mut [&mut ctl, &mut reader]);

@@ -7,8 +7,17 @@ license.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+# A box composed with Widget, for browser stories that explicitly need its empty Demo project.
+[[bin]]
+name = "temper-box-widget"
+path = "fixtures/box_widget.rs"
+test = false
+
 [dependencies]
+temper-box-shell.workspace = true
 temper-client-tools.workspace = true
+temper-version.workspace = true
+skein-fail-stop.workspace = true
 temper-config-shell.workspace = true
 temper-engine-service-stock.workspace = true
 settings-form.workspace = true
