@@ -1667,6 +1667,14 @@ fn step_with_approvals(
         goals.configure(work_me, project, client, &env.limits, out);
     }
     let signed_in = me.is_some() && link != Link::SignedOut && link != Link::OutOfDate;
+    // Wait for me so the ways watch joins the opening batch, even with kept requests on reload.
+    if signed_in
+        && pages.project_ways.is_none()
+        && let Some(project) = home::entry_project(pages)
+        && (!pages.launchpad || pages.address == (Address::Ask { project }))
+    {
+        pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
+    }
     // Home's project watches join the opening batch after the hello, beside the lists.
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
@@ -2552,15 +2560,6 @@ fn went(
         if let Some(page) = pages.how.take() {
             page.leave(out);
         }
-        let mut ways_project = home::entry(&address);
-        if let Address::Settings { project } = address {
-            ways_project = Some(project);
-        }
-        if pages.launchpad
-            && let Address::Home { .. } = address
-        {
-            ways_project = None;
-        }
         let keep_ways = !returned
             && match &pages.project_ways {
                 Some(ways) => {
@@ -2636,7 +2635,7 @@ fn went(
             }
             pages.chat = Some(chat);
         }
-        if let Some(project) = ways_project
+        if let Address::Settings { project } = address
             && pages.project_ways.is_none()
         {
             pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));

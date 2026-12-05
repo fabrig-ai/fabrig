@@ -97,6 +97,10 @@ fn template(number: u32, name: &str, label: u32, tracked: bool) -> w::Template {
     }
 }
 pub fn me() -> w::Me {
+    me_with_asking(false)
+}
+
+fn me_with_asking(asking_only: bool) -> w::Me {
     let mut me = records::frame_record();
     me.party = w::MeParty { number: PARTY, kind: w::PartyKind::Person, login: text("pat"), name: text("Pat") };
     me.deployment_role = Some(w::HeldRole::Owner);
@@ -104,11 +108,17 @@ pub fn me() -> w::Me {
     me.needs_total = 1;
     me.needs = w::Needs { questions: 0, proposals: 0, escalations: 0, person_tasks: 1, words: 0 };
     me.updates = w::Count { value: 0, limited: false };
-    let templates = [
+    let mut templates = vec![
         template(jig_client::shapes::GOAL, "goal", GOALS, true),
         template(jig_client::shapes::CHAT, "chat", CHATS, false),
         template(domain::milestones::TEMPLATE, "milestone", MILESTONES, true),
     ];
+    if asking_only {
+        let mut ask = template(domain::pages::chats::ASKING_TEMPLATE, "Ask temper", CHATS, false);
+        // The fixture task chips use charter 7; Ask temper's chats do not finish the chat step.
+        ask.executor = w::TemplateExecutor::Charter(w::TemplateCharter { value: 7 });
+        templates.push(ask);
+    }
     let project = w::MeProject {
         left_out: 0,
         members: 0,
@@ -474,7 +484,7 @@ impl Project {
         }
     }
     pub fn me(&self) -> w::Me {
-        let mut me = me();
+        let mut me = me_with_asking(self.beginning);
         me.needs_total = self.rail_total();
         me.needs.questions = me.needs_total;
         me.needs.person_tasks = 0;
@@ -589,6 +599,10 @@ impl Project {
                 wire::forges(&f::Forges { forges: List::with_capacity(0), full: List::with_capacity(0), linked: true })
             }
             f::Watch::Dial => panic!("the client no longer watches Away"),
+            f::Watch::Ways(subject) => {
+                assert_eq!(subject.project, PROJECT);
+                wire::ways_panel(&kit::home::starter_ways(false))
+            }
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);
                 wire::project_status(&self.status)

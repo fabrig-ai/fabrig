@@ -22,10 +22,7 @@ temper-client-protocol-wire.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = [
-    "FocusEvent", "IntersectionObserver", "IntersectionObserverEntry", "MediaQueryList",
-    "MutationObserver", "MutationObserverInit", "PointerEvent", "SvgGeometryElement", "SvgPathElement", "SvgPoint",
-] }
+web-sys.workspace = true
 
 [lints.rust] # binary: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

@@ -1139,8 +1139,13 @@ fn world_in_layout(
                             }
                             continue;
                         }
-                        w::Watch::Dismissed if to_begin => {
-                            let bytes = wire::dismissals(&w::Dismissals { dismissed: List::with_capacity(0) });
+                        w::Watch::Dismissed if to_begin || how => {
+                            let dismissed = if to_begin {
+                                List::with_capacity(0)
+                            } else {
+                                List::from_boxed(Box::new([w::PersonFact::Ways(w::WaysKept { project: PROJECT })]))
+                            };
+                            let bytes = wire::dismissals(&w::Dismissals { dismissed });
                             step(
                                 &mut root,
                                 Event::Client {

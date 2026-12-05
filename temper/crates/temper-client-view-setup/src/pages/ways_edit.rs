@@ -187,7 +187,6 @@ fn tab(b: &mut Builder, words: &Words, bindings: &mut Bindings, project: u32, ro
         b.style(look::CATALOGUE_SELECTED);
     }
     b.name(row.headline);
-    b.text(Run::Plain, row.headline);
     b.bind(bindings.insert(Act::WaysEdit { project, act: ways::Act::Select { name: row.name.into() } }));
     if row.removed {
         text(b, Role::Text, &words.say(Word::CatalogueRemoved, &[]), look::CATALOGUE_PILL);

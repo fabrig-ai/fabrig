@@ -196,7 +196,6 @@ fn button(b: &mut Builder, name: &[u8], act: Option<ways::Act>, bindings: &mut B
     } else {
         b.state(State::Disabled);
     }
-    b.text(Run::Plain, name);
     b.close();
 }
 

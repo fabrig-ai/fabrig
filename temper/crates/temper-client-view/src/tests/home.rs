@@ -771,8 +771,8 @@ fn home_repository_states_keep_their_words_and_events() {
             assert_action(
                 &mut view,
                 Role::Button,
-                b"Start",
-                d::pages::Act::Go { address: Address::Ask { project: f::PROJECT } },
+                b"New chat",
+                d::pages::Act::OpenNewChatSheet { project: f::PROJECT },
             );
             assert!(
                 !main_nodes(view.tree())
