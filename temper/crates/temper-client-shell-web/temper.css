@@ -4200,7 +4200,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-playground-guide :is(p, [role=status]) { margin: 0 0 14px; color: var(--gf-muted); }
 .temper-playground-guide button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); font: inherit; cursor: pointer; }
 .temper-playground-guide button:hover { border-color: var(--gf-control-hover-line); }
-.temper-playground-guide .temper-playground-close { position: absolute; inset: 18px 18px auto auto; min-width: 36px; padding: 0; font-size: 22px; }
+.temper-playground-guide .temper-playground-close { position: absolute; inset: 18px 18px auto auto; min-width: 36px; padding: 0; font-size: 0; }
+.temper-playground-guide .temper-playground-close::before { content: "×" / ""; font-size: 22px; }
 .temper-playground-list { margin: 0 0 14px; padding: 0; list-style: none; }
 .temper-playground-list > li { padding: 10px 0; border-top: 1px solid var(--gf-line); }
 .temper-playground-list > li[aria-current] { padding-inline: 10px; background: var(--gf-paper); }

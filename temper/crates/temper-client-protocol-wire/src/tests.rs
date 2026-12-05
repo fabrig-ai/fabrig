@@ -747,7 +747,7 @@ fn forges_refuse_seventeen_rows_unsorted_rows_and_duplicate_numbers() {
     );
     // A peer can send seventeen rows even though the constructor refuses them.
     let at = forges_rows(&numbers, &v1::Connection::NotConnected);
-    let row = at.forges.get(0).expect("row");
+    let row = parts.forges.get(16).expect("seventeenth row");
     let length = at
         .measure(&v1::CEILINGS)
         .expect("within ceilings")
@@ -762,7 +762,13 @@ fn forges_refuse_seventeen_rows_unsorted_rows_and_duplicate_numbers() {
     row.write(&v1::CEILINGS, &mut writer).expect("extra row bytes");
     writer.put(&[u8::from(at.linked)]).expect("linked");
     writer.put(&0_u32.to_be_bytes()).expect("no full tables");
-    assert_eq!(crate::decode_forges(&writer.finish(), &limits), None);
+    writer.put(&at.playground_revision.to_be_bytes()).expect("playground revision");
+    let bytes = writer.finish();
+    assert_eq!(
+        v1::Forges::decode(&limits, &mut Reader::new(&bytes)).expect_err("seventeenth wire row"),
+        v1::Problem { path: v1::paths::FORGES_FORGES, reason: skein_codec::Reason::Bound }
+    );
+    assert_eq!(crate::decode_forges(&bytes, &limits), None);
     for numbers in [&[2, 1][..], &[1, 1][..]] {
         let record = forges_rows(numbers, &v1::Connection::NotSetUp);
         assert_eq!(crate::decode_forges(&crate::forges(&record), &limits), None);

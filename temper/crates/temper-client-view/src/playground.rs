@@ -5,7 +5,7 @@ use crate::{
     words::{Shell, Word, Words},
 };
 use alloc::boxed::Box;
-use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
+use skein_ui::{Builder, Role, Shortcut, State, phrases::Hole};
 use temper_client_domain::{Address, Domain, PlaygroundAct, forge::PlaygroundTour};
 
 fn tagged(root: &Domain, w: &Words) -> bool {
@@ -77,7 +77,6 @@ pub(crate) fn guide(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bi
     b.bind(close);
     b.reassign_shortcut(Shortcut::ESCAPE);
     b.style(look::PLAYGROUND_CLOSE);
-    b.text(Run::Plain, "×".as_bytes());
     b.close();
     crate::cards::text(b, Role::Heading { level: 2 }, &title);
     if let Some(tour) = tour {
