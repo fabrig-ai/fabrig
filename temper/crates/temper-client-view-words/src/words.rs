@@ -2608,10 +2608,11 @@ pub enum Word {
     CatalogueRestore,
     CatalogueLastExit,
     CatalogueChange,
-    CatalogueAsk,
+    CatalogueChangePrompt,
     CatalogueYourOwn,
     CatalogueDescribeLine,
     CatalogueDescribe,
+    CatalogueDescribePrompt,
     CatalogueGallery,
     CatalogueGalleryLine,
     CatalogueDefaults,
@@ -2746,7 +2747,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
-const PHRASES: u32 = 3318;
+const PHRASES: u32 = 3319;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2786,10 +2787,10 @@ const PHRASES: u32 = 3318;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6183;
+const SEGMENTS: u32 = 6188;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 76724;
-const ALL: [Word; 2554] = [
+const ENGLISH_BYTES: u32 = 76847;
+const ALL: [Word; 2555] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5296,10 +5297,11 @@ const ALL: [Word; 2554] = [
     Word::CatalogueRestore,
     Word::CatalogueLastExit,
     Word::CatalogueChange,
-    Word::CatalogueAsk,
+    Word::CatalogueChangePrompt,
     Word::CatalogueYourOwn,
     Word::CatalogueDescribeLine,
     Word::CatalogueDescribe,
+    Word::CatalogueDescribePrompt,
     Word::CatalogueGallery,
     Word::CatalogueGalleryLine,
     Word::CatalogueDefaults,
@@ -7895,10 +7897,11 @@ impl Word {
             Self::CatalogueRestore => 4573,
             Self::CatalogueLastExit => 4574,
             Self::CatalogueChange => 4575,
-            Self::CatalogueAsk => 4576,
+            Self::CatalogueChangePrompt => 4576,
             Self::CatalogueYourOwn => 4577,
             Self::CatalogueDescribeLine => 4578,
             Self::CatalogueDescribe => 4579,
+            Self::CatalogueDescribePrompt => 11460,
             Self::CatalogueGallery => 4580,
             Self::CatalogueGalleryLine => 4581,
             Self::CatalogueDefaults => 4582,
@@ -9565,10 +9568,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::CatalogueRestore => (&[b"Put back"], &[]),
         Word::CatalogueLastExit => (&[b"A chat needs at least one way to offer"], &[]),
         Word::CatalogueChange => (&[b"Change"], &[]),
-        Word::CatalogueAsk => (&[b"Help me change the ", b" way. Show its whole edited file in this chat's document and propose a change of its own."], &[Name]),
+        Word::CatalogueChangePrompt => (&[b"Help me change the ", b" way in .temper/. Show it to me as it runs now and as you change it."], &[Name]),
         Word::CatalogueYourOwn => (&[b"Your own"], &[]),
-        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. Ask temper knows every part a way is made of, and proposes its file."], &[]),
+        Word::CatalogueDescribeLine => (&[b"Describe how you want a kind of work to run. A chat in its own copy of ", b"/", b" writes its files, shows you the way, and offers the change for you to land."], &[Name, Name]),
         Word::CatalogueDescribe => (&[b"Describe a way"], &[]),
+        Word::CatalogueDescribePrompt => (&[b"Help me add a way of working to .temper/, and show it to me before it lands. Here is how I want work to run: "], &[]),
         Word::CatalogueGallery => (&[b"From the gallery"], &[]),
         Word::CatalogueGalleryLine => (&[b"ways shipped with temper; each can be changed after"], &[]),
         Word::CatalogueDefaults => (&[b"sets defaults"], &[]),
