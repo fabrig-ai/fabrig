@@ -152,9 +152,9 @@
   temper's page and an Ask temper chat, the Ask tab's, keep the tabs, where
   every other chat layout draws none, its composer and model picker standing
   wholly over them, the page's foot raised by the tabs' 64 px and the safe
-  area (`../pages/README.md` and `../view-navigation.md`, 1). Needs you's open card takes the top bar
-  with its own, `temper-needs-bar` (`../pages/README.md`, *Needs you*), as a
-  chat's bar does, the night switch keeping its place. Over 760 px the
+  area (`../pages/README.md` and `../view-navigation.md`, 1). The Needs
+  you list and its details keep the frame at both widths
+  (`../pages/needs-you.md`, 1). Over 760 px the
   link's state is one word with its dot at the right of the rail's
   first row, temper's name's, out of the foot's flow: "Live"; "Behind", its
   dot amber, in place of "Live" while a page's watch reopens; or
