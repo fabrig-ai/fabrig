@@ -259,7 +259,7 @@ impl Reading {
         }
         #[expect(clippy::manual_map, reason = "step code matches option variants instead of mapping a function")]
         let ci_tree = match &self.ci_tree {
-            Some(ci) => Some(ci.evidence()),
+            Some(ci) => Some(Box::new(ci.evidence())),
             None => None,
         };
         Self {

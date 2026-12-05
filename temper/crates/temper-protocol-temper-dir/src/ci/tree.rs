@@ -47,19 +47,19 @@ fn copy_paths(paths: &Set<Box<[u8]>>) -> Set<Box<[u8]>> {
 }
 
 impl CiTree {
-    pub(crate) fn evidence(&self) -> Box<Self> {
+    pub(crate) fn evidence(&self) -> Self {
         let listing = match &self.listing {
             Some(Listing::Files(files)) => Some(Listing::Files(copy_paths(files))),
             Some(Listing::Cut) => Some(Listing::Cut),
             None => None,
         };
-        Box::new(Self {
+        Self {
             file: self.file.clone(),
             workflows: self.workflows,
             listing,
             pending_branches: copy_paths(&self.pending_branches),
             missing_branches: copy_paths(&self.missing_branches),
-        })
+        }
     }
 
     pub(crate) fn new(file: CiFile, workflows: Workflows) -> Self {
