@@ -617,8 +617,8 @@ Illustrative (the request's 03, with the look request
     section 1, *Leaving*), and gives the notice (`README.md`, section 1,
     *The notice*) "Closed TN · TITLE", the chat's number and title as
     `/chats` lists them (`shared::chats`), " · TITLE" left out where the
-    chat has none. Where you left off no longer lists it, from that
-    frame on (`launchpad.md`, 4).
+    chat has none. Chats no longer lists it among its open chats, from
+    that frame on (`launchpad.md`, 4).
   - *Answered otherwise,* refused or lost, the chat stays, as it does
     today, and the state keeps it no longer.
   - *Left first:* another screen gone to before the answer, by `/new`,

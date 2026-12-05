@@ -79,8 +79,7 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     // The remaining points share one paragraph with a space between each pair.
     let more = rest.checked_mul(first_point)?.checked_add(rest.saturating_sub(1))?;
     let byline = Word::Byline.capacity(domain)?;
-    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
-    let brief_header = first_point.checked_add(closed_byline.max(more.checked_add(byline)?))?;
+    let brief_header = first_point.checked_add(more)?.checked_add(byline)?;
     let other_needs = 2_u32.checked_add(Word::AlsoNeeds.capacity(domain)?)?.checked_add(
         Word::NeedsCutInProject
             .capacity(domain)?
@@ -94,7 +93,10 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(first_point).max(more).max(closed_byline).max(need).max(other_needs);
+    line = line.max(first_point).max(more).max(byline).max(need).max(other_needs);
+    let tasks = domain.client.domain.rows;
+    let needs = tasks.checked_add(forge.approvals_rows)?.checked_add(forge.approvals_follows)?;
+    let entries = tasks.checked_mul(2)?.max(needs).checked_add(1)?;
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
@@ -102,11 +104,11 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .checked_add(64)?
         .checked_add(brief_header)?
         .checked_add(Word::NotKept.capacity(domain)?)?
-        .checked_add(Word::LeftOff.capacity(domain)?)?
+        .checked_add(Word::YourGoals.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
         .checked_add(256)?
         .checked_add(Word::NeedsYou.capacity(domain)?)?
-        .checked_add(need.checked_mul(5)?)?
+        .checked_add(line.checked_mul(7)?.checked_mul(entries)?)?
         .checked_add(other_needs)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
@@ -125,7 +127,8 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
     let foot_nodes = 69_u32.checked_add(choices)?.checked_add(offers)?.checked_add(projects)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
-    let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
+    let nodes =
+        foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?.checked_add(entries.checked_mul(7)?)?;
     let most = u32::try_from(crate::BoxLine::MOST).ok()?;
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;

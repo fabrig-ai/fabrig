@@ -1,18 +1,18 @@
 //! The launchpad's states and hand-written frames (temper/docs/design/client/tui/pages/launchpad.md and temper/docs/design/client/tui/theme.md).
+#[path = "launchpad/goldens.rs"]
+mod goldens;
 #[path = "launchpad/team.rs"]
 pub(super) mod team;
-use super::{fixtures as f, goldens};
+use super::fixtures as f;
 use crate::{
-    Local, Scheme, Told, Tui, look,
+    Row, Scheme, Tab, Told, Tui, look,
     view::{self, foot, launchpad},
 };
 use jig_client::{Down, Readable, Up, Watchable, contract as c};
 use skein_lib::{Duration, List, Queue, Wall};
 use skein_ui::Role;
-use temper_client_domain::pages::findings::Counted;
 use temper_client_domain::{self as d, Address, Domain, Event, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
-use temper_client_view_parts::shared::NeedMark;
 
 const PROJECT: u32 = 1;
 const OTHER_PROJECT: u32 = 2;
@@ -20,26 +20,17 @@ const PARTY: u64 = 73;
 const CHAT: u64 = 9;
 const ENDED_CHAT: u64 = 10;
 const OLDER_CHAT: u64 = 11;
-// Read and draw states share one bounded failure list.
-const FAILURES: u32 = 25;
-// The longest state includes the header, rows, Start and notes.
-const LINES: u32 = 16;
-// Nine review frames; six needs are one past the design's five-line bound.
-const FRAMES: u32 = 9;
-const SIX_NEEDS: u32 = 6;
 // Two hours after the landing, at 09:42; a brief is written at 07:42.
 const MINUTE: u64 = 60_000_000_000;
 const NOW: Wall = Wall::from_nanos(582 * MINUTE);
 const START_BOUND: Duration = Duration::from_secs(3);
 const JUST_BEFORE_BOUND: Duration = Duration::from_millis(2900);
-const EARLIER: Wall = Wall::from_nanos(NOW.as_nanos() - START_BOUND.as_nanos());
 const READING: &str = "Reading Hello…";
 const ASKING_TITLE: &[u8] = b"Export the CSV";
 const NEED_DUE: Wall = Wall::from_nanos(582 * MINUTE + 1);
 const BRIEF_AT: u64 = 462 * MINUTE;
 const SENTENCE: &str = "3 changes landed overnight.";
 const LEDE: &str = "csv-export is two of three tasks in; one waits on you.";
-const CLOSED_BYLINE: &str = "written by the status agent 07:42 · /brief";
 const OPENED_BRIEF: [&str; 3] = [SENTENCE, LEDE, "written by the status agent 07:42"];
 const THIRD_PROJECT: u32 = 3;
 
@@ -58,7 +49,7 @@ fn status(brief: bool) -> w::ProjectStatus {
         recent_main: List::with_capacity(0),
         writing_since: None,
         brief_deferred: false,
-        previous: Some(0),
+        previous: Some(BRIEF_AT + 1),
         queued: 0,
         red: false,
         branch: b"main".as_slice().into(),
@@ -71,7 +62,7 @@ fn status(brief: bool) -> w::ProjectStatus {
                     purposes: List::with_capacity(0),
                     at: BRIEF_AT,
                     landed: 3,
-                    main: 3,
+                    main: 0,
                 }
             })
         } else {
@@ -97,6 +88,7 @@ pub(super) fn line(task: u64, title: &[u8], activity: u64, ended: bool) -> c::Ta
     row.waits_on = c::WaitsOn::Party { whom: c::Whom::Person(PARTY), task, kind: c::WaitedFor::Question, entries: 1 };
     row.project = PROJECT;
     row.last_activity = Wall::from_nanos(activity);
+    row.ended_at = ended.then_some(row.last_activity);
     row
 }
 fn me(third_project: bool) -> c::Me {
@@ -222,6 +214,7 @@ enum LoadRead {
     Other,
     Chats,
     Goals,
+    Ways,
     Inbox,
     Approvals,
     Status,
@@ -250,6 +243,7 @@ fn load_read(down: &Down) -> LoadRead {
             what: Readable::Jig(c::Read::Question { .. } | c::Read::Escalation { .. } | c::Read::Inbox { .. }),
             ..
         } => LoadRead::Inbox,
+        Down::Open { subject: Watchable::Jig(c::Subject::Settings), .. } => LoadRead::Ways,
         Down::Open { subject, .. } if Some(subject) == d::forge::approvals::watch(&limits).as_ref() => {
             LoadRead::Approvals
         }
@@ -312,6 +306,7 @@ fn read_home(
     mut loading: Option<&mut Loading>,
 ) -> (Domain, Option<skein_lib::Token>) {
     let chat = address == (Address::Chat { task: CHAT });
+    let open_brief = if let Address::Home { .. } = address { loading.is_none() } else { false };
     let mut playground = playground;
     let mut limits = f::limits();
     if third_project {
@@ -353,6 +348,9 @@ fn read_home(
     let mut me_output = client(&mut root, jig_client::Event::Up { up: me_opened });
     while let Some(request) = me_output.pop() {
         out.push(request);
+    }
+    if open_brief {
+        append(&mut out, event(&mut root, Event::Brief { shown: true }));
     }
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
@@ -399,7 +397,7 @@ fn read_home(
                     chats
                 };
                 for row in source {
-                    if query.project.is_none() || query.project == Some(row.project) {
+                    if (query.project.is_none() || query.project == Some(row.project)) && row.ended_at.is_none() {
                         rows.push(row.clone()).unwrap();
                     }
                 }
@@ -449,6 +447,17 @@ fn read_home(
                 assert!(d::forge::status::document(&record, limits.forge).is_some(), "status decodes");
                 Up::FamilyDelivered { watch, record, digest: [0; 32] }
             }
+            Down::Open { watch, subject: Watchable::Jig(c::Subject::Settings), .. } if loading.is_some() => {
+                Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Settings(Box::new(c::SettingsDocument {
+                        newest: 0,
+                        settings: List::uncapped(),
+                        held: List::uncapped(),
+                        pending: List::uncapped(),
+                    }))),
+                }
+            }
             // The start's all-read fixtures receive an empty, whole approvals answer.
             Down::Open { watch, subject, .. }
                 if loading.is_some() && Some(&subject) == d::forge::approvals::watch(&f::limits().forge).as_ref() =>
@@ -492,15 +501,25 @@ fn read_home(
                     result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(document)))),
                 }
             }
-            Down::Read { read, what: Readable::Jig(c::Read::Tasks { .. }) } => Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
-                    ended_mark: 0,
-                    live: List::with_capacity(0),
-                    live_after: None,
-                    ended: c::EndedGroup::None,
-                })))),
-            },
+            Down::Read { read, what: Readable::Jig(c::Read::Tasks { query, .. }) } => {
+                let mut ended = List::with_capacity(u32::try_from(chats.len()).unwrap());
+                for row in chats {
+                    if row.ended_at.is_some() && query.project == Some(row.project) {
+                        ended.push(row.clone()).unwrap();
+                    }
+                }
+                Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(
+                        c::TaskPage {
+                            ended_mark: 0,
+                            live: List::with_capacity(0),
+                            live_after: None,
+                            ended: c::EndedGroup::Rows { rows: ended, after: None, cut: false },
+                        },
+                    )))),
+                }
+            }
             Down::Read { read, what: Readable::Jig(c::Read::Inbox { group, .. }) } => {
                 if brief.is_none() {
                     continue;
@@ -671,13 +690,12 @@ fn later(at: Wall, span: Duration) -> Wall {
 }
 fn start_home(loading: &mut Loading) -> Domain {
     let chat = line(CHAT, b"Away mode", BRIEF_AT, false);
-    let goal = goal(OLDER_CHAT, BRIEF_AT, PARTY, false);
     let mut needs = entries();
     needs.swap_remove(1).unwrap(); // One listed question has an asking-task read.
     read_home(
         Some(true),
         &[chat],
-        &[goal],
+        &[],
         &needs,
         None,
         Address::Home { project: PROJECT },
@@ -701,6 +719,8 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
     assert_eq!(reading.styles.as_slice(), &[look::HINT]);
     assert!(launchpad::read(root, tui, view.words(), at).rows().is_empty());
     assert!(crate::arrow(view, crate::Arrow::Up).is_none());
+    assert!(crate::arrow(view, crate::Arrow::Tab).is_none());
+    assert_eq!(view.tab(), None);
     let size = Size { columns: 80, rows: 24 };
     let mut frame = Frame::new(size);
     render(tree, &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
@@ -714,20 +734,19 @@ fn only_reading(view: &crate::View, root: &Domain, tui: &Tui, at: Wall, kind: Lo
 }
 
 #[test]
-fn the_start_draws_all_sections_after_its_last_answer() {
+fn the_start_draws_tabs_after_its_last_answer() {
     let mut loading = Loading {
         staged: Some(Staged { view: f::view(), tui: live_at(NOW), last: LoadRead::Other }),
         hold_findings: false,
         findings: None,
         project_inbox: None,
     };
-    start_home(&mut loading);
+    let root = start_home(&mut loading);
+    assert!(root.pages().launchpad_brief().is_none());
     let staged = loading.staged.unwrap();
     assert_eq!(staged.last, LoadRead::Findings);
-    for head in [b"Where you left off".as_slice(), b"Needs you", b"Team on Hello", b"Start"] {
-        f::find(staged.view.tree(), Role::Paragraph, head);
-    }
-    f::find(staged.view.tree(), Role::Paragraph, SENTENCE.as_bytes());
+    assert_eq!(staged.view.tab(), Some(Tab::Chats));
+    assert_eq!(staged.view.first_row(), Some(Row::Chat { task: CHAT }));
     let together = body(staged.view.tree());
     let mut at_once = f::view();
     frame_at(&mut at_once, &mut live_at(NOW), &all_start_reads(), NOW);
@@ -746,7 +765,9 @@ fn the_start_draws_at_its_bound_then_takes_late_reads() {
     only_reading(&view, &root, &tui, almost, LoadRead::Findings);
     assert_eq!(view.tick(), Some(bound));
     frame_at(&mut view, &mut tui, &root, bound);
-    f::find(view.tree(), Role::Paragraph, b"Start");
+    assert_eq!(view.tab(), Some(Tab::Chats));
+    tui.step(Told::Tab { tab: Tab::Team });
+    frame_at(&mut view, &mut tui, &root, bound);
     let partial = body(view.tree());
     assert!(skein_lib::bytes::find(need_row_words(&partial, b"Prover"), b"tests").is_none());
     f::client(&mut root, jig_client::Event::Up { up: loading.findings.take().expect("findings read") });
@@ -775,7 +796,7 @@ fn returning_to_home_never_restarts_the_wait() {
         assert_eq!(d::pages::launchpad::answered(&root, PROJECT), end == NOW);
         frame_at(&mut view, &mut tui, &root, NOW);
         assert_eq!(tui.launchpad_deadline(), None);
-        f::find(view.tree(), Role::Paragraph, b"Start");
+        assert_eq!(view.tab(), Some(Tab::Chats));
     }
 }
 
@@ -802,291 +823,38 @@ fn body(tree: &skein_ui::Tree) -> List<Box<[u8]>> {
     }
     result
 }
-#[expect(
-    clippy::disallowed_methods,
-    reason = "read-state rows ignore padding; the room table and goldens check its exact columns"
-)]
-fn same_words(a: &[u8], b: &[u8]) -> bool {
-    a.split(|byte| *byte == b' ')
-        .filter(|word| !word.is_empty())
-        .eq(b.split(|byte| *byte == b' ').filter(|word| !word.is_empty()))
-}
-fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>) {
-    if project.is_some() {
-        lines.push(b"Start").unwrap();
-        lines.push(b"/ask   Ask temper").unwrap();
-    }
-}
-#[test]
-#[expect(clippy::too_many_lines, reason = "one table checks launchpad read states, their tick and bindings")]
-fn the_launchpad_says_each_state() {
-    let mut words = f::words();
-    let brief = home(Some(true), &[]);
-    let headline = home(Some(false), &[]);
-    let unanswered = home(None, &[]);
-    let left = home(None, &[line(CHAT, b"Away mode", 1, false), line(ENDED_CHAT, b"Ended", 3, true)]);
-    let sorted = home(None, &[line(OLDER_CHAT, b"Older", 0, false), line(CHAT, b"Away mode", 1, false)]);
-    let ended = home(None, &[line(ENDED_CHAT, b"Ended", 3, true)]);
-    let mut session_line = line(CHAT, b"Away mode", 1, false);
-    session_line.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
-    let session = home(None, &[session_line]);
-    let (mut start, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
-    f::event(&mut start, Event::Launchpad);
-    f::event(&mut start, Event::Went { place: d::Place::Address(Address::Home { project: PROJECT }) });
-    let (none, _) = f::live(Some(f::me(&[])));
-    let (before, _) = f::live(None);
-    let (starting, _) = f::starting();
-    let (mut offline, watch) = f::live(Some(f::me(&[b"Hello"])));
-    f::event(&mut offline, Event::Launchpad);
-    f::event(&mut offline, Event::Went { place: d::Place::Address(Address::Home { project: PROJECT }) });
-    f::client(&mut offline, jig_client::Event::Up { up: Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
-    let (mut stale, _) = f::live(Some(f::me(&[b"Hello"])));
-    f::client(&mut stale, jig_client::Event::Up { up: Up::Served { served: false } });
-    let signed_out = f::signed_out();
-    let until = Some(later(NOW, START_BOUND));
-    let waiting = live_at(NOW);
-    let mut unkept = live_at(NOW);
-    unkept.step(Told::Kept { written: false });
-    unkept.step(Told::NotOpened { address: Some(b"http://127.0.0.1:8367/home".as_slice().into()) });
-    let mut signing = Tui::new(f::ADDRESS);
-    signing.step(Told::Local { local: Local::Signing });
-    let ordinary = live_at(EARLIER);
-    let needs = home_cards(Some(false), &[], true);
-    let (mut second, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
-    f::event(&mut second, Event::Launchpad);
-    f::event(&mut second, Event::Went { place: d::Place::Address(Address::Home { project: OTHER_PROJECT }) });
-    let mut noted = live_at(EARLIER);
-    noted.step(Told::Notice { notice: Some(crate::Notice::Unknown { words: b"/unknown".as_slice().into() }) });
-    let playground = home_read(
-        Some(true),
-        &[line(CHAT, b"Away mode", 1, false)],
-        true,
-        Some((Some(PROJECT), w::PlaygroundState::Running)),
-    );
-    let other_playground = home_read(Some(true), &[], false, Some((Some(OTHER_PROJECT), w::PlaygroundState::Running)));
-    let starting_playground = home_read(Some(true), &[], false, Some((Some(PROJECT), w::PlaygroundState::Starting)));
-    let rows = [
-        (
-            "design session",
-            &session,
-            &ordinary,
-            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
-        ),
-        (
-            "the playground running in the project",
-            &playground,
-            &ordinary,
-            &[
-                "This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it.",
-                "Where you left off",
-                "Away mode, a chat · today 00:00 · waiting on you",
-                "Needs you",
-                "? csv-export: comma or semicolon? · asked 9 h 42 min ago",
-                "• Held task: Held task  /needs walks them",
-            ][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        (
-            "the playground in another project",
-            &other_playground,
-            &ordinary,
-            &[
-                "Three pieces of work landed since you last looked. Nothing needs you.",
-                "3 changes landed overnight.",
-                "written by the status agent 07:42 · /brief",
-            ][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        (
-            "the playground starting",
-            &starting_playground,
-            &ordinary,
-            &[
-                "Three pieces of work landed since you last looked. Nothing needs you.",
-                "3 changes landed overnight.",
-                "written by the status agent 07:42 · /brief",
-            ][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        (
-            "needs read",
-            &needs,
-            &ordinary,
-            &[
-                "The last piece of work landed 2 hours ago. Two things need you.",
-                "Needs you",
-                "? csv-export: comma or semicolon? · asked 9 h 42 min ago",
-                "• Held task: Held task  /needs walks them",
-            ][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        ("Home project takes precedence", &second, &waiting, &["Reading Demo…"][..], until),
-        (
-            "notes follow sections",
-            &left,
-            &noted,
-            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
-        ),
-        (
-            "new brief",
-            &brief,
-            &ordinary,
-            &[
-                "Three pieces of work landed since you last looked. Nothing needs you.",
-                "3 changes landed overnight.",
-                "written by the status agent 07:42 · /brief",
-            ][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        (
-            "no brief",
-            &headline,
-            &ordinary,
-            &["The last piece of work landed 2 hours ago. Nothing needs you."][..],
-            Some(Wall::from_nanos(583 * MINUTE)),
-        ),
-        ("unanswered", &unanswered, &waiting, &[READING][..], until),
-        (
-            "left off skips ended and sorts activity",
-            &left,
-            &ordinary,
-            &["Where you left off", "Away mode, a chat · today 00:00 · waiting on you"][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
-        ),
-        (
-            "left off sorts activity",
-            &sorted,
-            &ordinary,
-            &[
-                "Where you left off",
-                "Away mode, a chat · today 00:00 · waiting on you",
-                "Older, a chat · today 00:00 · waiting on you",
-            ][..],
-            Some(Wall::from_nanos(1440 * MINUTE)),
-        ),
-        ("no live chat", &ended, &ordinary, &[][..], None),
-        ("start address", &start, &waiting, &[READING][..], until),
-        ("offline cached project", &offline, &ordinary, &[][..], None),
-        ("before me", &before, &waiting, &["Connecting to 127.0.0.1:8367"][..], None),
-        ("starting", &starting, &ordinary, &["Connecting to 127.0.0.1:8367"][..], None),
-        ("signing", &signed_out, &signing, &["Connecting to 127.0.0.1:8367"][..], None),
-        (
-            "out of date",
-            &stale,
-            &waiting,
-            &[
-                "temper",
-                "127.0.0.1:8367 runs another build of temper.",
-                "Start the build 127.0.0.1:8367 runs, then try again.",
-            ][..],
-            None,
-        ),
-        (
-            "not kept",
-            &start,
-            &unkept,
-            &[
-                READING,
-                "This sign-in could not be kept: the next temper asks for a link again.",
-                "Open http://127.0.0.1:8367/home in your browser.",
-            ][..],
-            until,
-        ),
-        (
-            "no project",
-            &none,
-            &waiting,
-            &["No project yet", "Setting temper up makes your first project: open http://127.0.0.1:8367 in a browser."]
-                [..],
-            None,
-        ),
-    ];
-    let mut failures = List::with_capacity(FAILURES);
-    for (name, root, tui, lines, tick) in rows {
-        let view = build_with_words(root, tui, words);
-        let text = body(view.tree());
-        let mut expected = List::with_capacity(LINES);
-        let part = launchpad::read(root, tui, view.words(), NOW);
-        for line in lines {
-            expected.push(line.as_bytes()).unwrap();
-        }
-        if !crate::refused(root, tui) && tick != until {
-            start_lines(&mut expected, part.project.as_deref());
-        }
-        if tui.notice().is_some() {
-            let notice = f::find(view.tree(), Role::Text, "Unknown command /unknown · /help lists them".as_bytes());
-            assert_eq!(notice.styles.as_slice(), &[look::SIGNAL]);
-        }
-        let mut good =
-            text.len() == expected.len() && view.tick() == tick && skein_ui::outline::check(view.tree()).is_none();
-        for (text, expected) in text.iter().zip(&expected) {
-            good &= if expected.starts_with(b"/") { text.as_ref() == *expected } else { same_words(text, expected) };
-        }
-        let mut bound = 0_u32;
-        for node in view.tree().nodes() {
-            if node.binding.is_some() {
-                bound = bound.checked_add(1).unwrap();
-                good &= node.role == Role::TextArea;
-            }
-            if node.role == Role::Alert {
-                good &= node.styles.as_slice() == [look::REFUSED];
-            }
-        }
-        if !good || bound != u32::from(!crate::refused(root, tui)) {
-            failures.push(name).unwrap();
-        }
-        words = view.into_words();
-    }
-    let mut ticking = build_with_words(&headline, &ordinary, words);
-    let mut patches = Queue::uncapped();
-    crate::build(&mut ticking, &ordinary, &headline, NOW, &mut patches);
-    assert!(patches.is_empty(), "an unchanged frame does not rebuild");
-    crate::build(&mut ticking, &ordinary, &headline, Wall::from_nanos(583 * MINUTE), &mut patches);
-    if ticking.tick() != Some(Wall::from_nanos(584 * MINUTE)) {
-        failures.push("the headline did not rebuild at its minute").unwrap();
-    }
-    words = ticking.into_words();
-    for (root, tui, state, style, expected) in [
-        (&brief, &ordinary, "● Live", look::LIVE, "● Live · Hello"),
-        (&none, &ordinary, "● Live", look::LIVE, "● Live"),
-        (&before, &ordinary, "● Connecting", look::WAITING, "● Connecting"),
-        (&starting, &ordinary, "● Connecting", look::WAITING, "● Connecting"),
-        (&signed_out, &signing, "● Connecting", look::WAITING, "● Connecting"),
-        (&offline, &ordinary, "● Offline", look::DOWN, "● Offline · Hello"),
-    ] {
-        let view = build_with_words(root, tui, words);
-        let (left, right) = f::bottom_halves(view.tree());
-        assert_eq!(f::text(view.tree(), left).as_ref(), expected.as_bytes());
-        assert!(f::text(view.tree(), right).is_empty());
-        assert_eq!(f::find(view.tree(), Role::Text, state.as_bytes()).styles.as_slice(), &[style]);
-        words = view.into_words();
-    }
-    let part = launchpad::read(&brief, &ordinary, &words, NOW);
-    let view = draw_with_words(part, 80, 0, words);
-    let (left, right) = f::bottom_halves(view.tree());
-    assert_eq!(f::text(view.tree(), left).as_ref(), "● Live · Hello · Claude Opus 5.5 · high".as_bytes());
-    assert!(f::text(view.tree(), right).is_empty());
+fn on(tab: Tab) -> Tui {
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Brief);
-    let part = launchpad::read(&brief, &tui, view.words(), NOW);
-    let expected = [
-        ("Three pieces of work landed since you last looked. Nothing needs you.", None),
-        ("3 changes landed overnight.", None),
-        (LEDE, None),
-        ("written by the status agent 07:42", Some(look::BYLINE)),
-    ];
-    assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
-    for (line, (expected, style)) in part.lines.iter().zip(expected) {
-        assert_eq!((line.words.as_ref(), line.style), (expected.as_bytes(), style));
-    }
-    draw_states(&mut failures, view.into_words());
-    assert!(failures.is_empty(), "launchpad rows: {failures:?}");
-    needs_at_the_bound();
-    follow_at_the_bound();
+    tui.step(Told::Tab { tab });
+    tui
 }
 
+#[test]
+fn the_launchpad_says_each_state() {
+    let before = f::live(None).0;
+    let none = f::live(Some(f::me(&[]))).0;
+    let mut stale = f::live(Some(f::me(&[b"Hello"]))).0;
+    f::client(&mut stale, jig_client::Event::Up { up: Up::Served { served: false } });
+    let ready = home(Some(false), &[]);
+    let tui = Tui::new(f::ADDRESS);
+    for (root, tab, line) in [
+        (&before, None, b"Connecting to 127.0.0.1:8367".as_slice()),
+        (&none, None, b"No project yet"),
+        (&stale, None, b"127.0.0.1:8367 runs another build of temper."),
+        (&ready, Some(Tab::Chats), "  No open chats  ·  c shows closed".as_bytes()),
+    ] {
+        let view = build(root, &tui);
+        assert_eq!(view.tab(), tab);
+        let mut tabs = false;
+        for node in view.tree().nodes() {
+            tabs |= node.region == Some(look::TABS);
+        }
+        assert_eq!(tabs, tab.is_some());
+        f::find(view.tree(), Role::Paragraph, line);
+    }
+}
+
+#[test]
 fn follow_at_the_bound() {
     use temper_client_view_kit::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need};
     const ONE_HOUR_AGO: Wall = Wall::from_nanos((582 - 60) * MINUTE);
@@ -1094,7 +862,7 @@ fn follow_at_the_bound() {
     let follow =
         d::forge::approvals::FollowNeed { project: PROJECT, since: ONE_HOUR_AGO, bound: NEED_DUE, ..follow_need() };
     approvals_with_follows(&mut root, &[], 0, &[follow]);
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Needs);
     tui.step(Told::Size { columns: 150 });
     let mut view = build(&root, &tui);
     let before = body(view.tree());
@@ -1103,16 +871,19 @@ fn follow_at_the_bound() {
         FOLLOW_TITLE.as_bytes(),
         b": ",
         FOLLOW_SHORT.as_bytes(),
-        " · asked 1 h ago".as_bytes(),
+        " asked 1 h ago".as_bytes(),
     ]);
     let row = need_row_words(&before, "• ".as_bytes());
-    assert!(row.starts_with(&expected), "before bound: {row:?}");
+    assert!(squeezed(row).starts_with(&expected), "before bound: {row:?}");
     assert!(skein_lib::bytes::find(row, b"overdue").is_none());
     assert_eq!(view.tick(), Some(NEED_DUE));
     crate::build(&mut view, &tui, &root, NEED_DUE, &mut Queue::uncapped());
     let after = body(view.tree());
     let row = need_row_words(&after, "• ".as_bytes());
-    assert!(row.starts_with(&skein_lib::bytes::concat(&[&expected, " · overdue".as_bytes()])), "at the bound: {row:?}");
+    assert!(
+        squeezed(row).starts_with(&skein_lib::bytes::concat(&[&expected, " · overdue".as_bytes()])),
+        "at the bound: {row:?}"
+    );
 }
 
 fn bounded_needs_home() -> Domain {
@@ -1148,18 +919,19 @@ fn need_row_words<'a>(lines: &'a List<Box<[u8]>>, marker: &[u8]) -> &'a [u8] {
     panic!("missing need with marker {marker:?}: {lines:?}");
 }
 
+#[test]
 fn needs_at_the_bound() {
     let root = bounded_needs_home();
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Needs);
     tui.step(Told::Size { columns: 110 });
     let mut view = build(&root, &tui);
     let before = body(view.tree());
     for (mark, line) in [
-        ("? ", "? csv-export: comma or semicolon? · asked 9 h 42 min ago"),
-        ("✓ ", "✓ A change: Approve A change on Forgejo · asked 9 h 42 min ago"),
+        ("? ", "? csv-export: comma or semicolon? asked 9 h 42 min ago"),
+        ("✓ ", "✓ A change: Approve A change on Forgejo asked 9 h 42 min ago"),
     ] {
         let row = need_row_words(&before, mark.as_bytes());
-        assert!(row.starts_with(line.as_bytes()), "before bound: {row:?}");
+        assert!(squeezed(row).starts_with(line.as_bytes()), "before bound: {row:?}");
         assert!(skein_lib::bytes::find(row, b"overdue").is_none());
     }
     assert_eq!(view.tick(), Some(NEED_DUE), "the bound comes before the next change of age");
@@ -1167,11 +939,11 @@ fn needs_at_the_bound() {
     let tree = view.tree();
     let after = body(tree);
     for (mark, line) in [
-        ("? ", "? csv-export: comma or semicolon? · asked 9 h 42 min ago · overdue"),
-        ("✓ ", "✓ A change: Approve A change on Forgejo · asked 9 h 42 min ago · overdue"),
+        ("? ", "? csv-export: comma or semicolon? asked 9 h 42 min ago · overdue"),
+        ("✓ ", "✓ A change: Approve A change on Forgejo asked 9 h 42 min ago · overdue"),
     ] {
         let row = need_row_words(&after, mark.as_bytes());
-        assert!(row.starts_with(line.as_bytes()), "at the bound: {row:?}");
+        assert!(squeezed(row).starts_with(line.as_bytes()), "at the bound: {row:?}");
     }
     let mut count = 0_u32;
     for node in tree.nodes() {
@@ -1181,6 +953,28 @@ fn needs_at_the_bound() {
         }
     }
     assert_eq!(count, 2);
+    tui.step(Told::Tab { tab: Tab::Chats });
+    for (wall, paint) in [(NOW, look::TAB_COUNT), (NEED_DUE, look::TAB_OVERDUE)] {
+        crate::build(&mut view, &tui, &root, wall, &mut Queue::uncapped());
+        assert_eq!(painted(view.tree(), paint), 1);
+        if wall == NOW {
+            assert_eq!(view.tick(), Some(NEED_DUE));
+        }
+    }
+}
+
+#[expect(clippy::disallowed_methods, reason = "compare validated frame words without their column padding")]
+fn squeezed(bytes: &[u8]) -> Box<[u8]> {
+    let mut out = List::with_capacity(u32::try_from(bytes.len()).unwrap());
+    for word in core::str::from_utf8(bytes).unwrap().split_whitespace() {
+        if !out.is_empty() {
+            out.push(b' ').unwrap();
+        }
+        for byte in word.as_bytes() {
+            out.push(*byte).unwrap();
+        }
+    }
+    out.into_boxed()
 }
 
 fn draw(part: launchpad::Launchpad, columns: u16, needs: u32) -> crate::View {
@@ -1208,244 +1002,7 @@ fn draw_for(
     view::signed(&mut view, &view::Signed { body: view::Body::Launchpad(part), foot }, root, &mut Queue::uncapped());
     view
 }
-fn draw_states(failures: &mut List<&'static str>, mut words: crate::words::Words) {
-    let root = home(None, &[]);
-    let (foot_root, _) = f::live(Some(f::me(&[b"Hello"])));
-    let tui = Tui::new(f::ADDRESS);
-    // Money, sign-off and proposal cards, and the six-card bound, are drawn from data.
-    for (name, count, expected) in [
-        ("zero needs", 0_u32, &[][..]),
-        ("question", 1, &["? need 0 /needs walks them"][..]),
-        ("money", 2, &["? need 0", "$ need 1 /needs walks them"][..]),
-        ("six needs", SIX_NEEDS, &["? need 0", "$ need 1", "✓ need 2", "• need 3", "• need 4 /needs walks them"][..]),
-    ] {
-        let mut part = launchpad::read(&root, &tui, &words, NOW);
-        let mut needs = List::with_capacity(count);
-        for number in 0..count {
-            needs
-                .push(launchpad::NeedRow {
-                    object: c::ObjectKey::Task(9),
-                    overdue: false,
-                    since: None,
-                    mark: match number {
-                        0 => NeedMark::Question,
-                        1 => NeedMark::Money,
-                        2 => NeedMark::SignOff,
-                        _ => NeedMark::Other,
-                    },
-                    words: skein_lib::bytes::concat(&[b"need ", skein_lib::Decimal::of(u64::from(number)).as_bytes()]),
-                })
-                .unwrap();
-        }
-        part.needs = needs.into_boxed();
-        let view = draw_for(&foot_root, part, 80, count, words);
-        let mut lines = List::with_capacity(count);
-        let mut heads = 0_usize;
-        let mut signals = 0_usize;
-        for node in view.tree().nodes() {
-            if node.role == Role::Item
-                && !f::text(view.tree(), node).starts_with(b"/draft")
-                && !f::text(view.tree(), node).starts_with(b"/change")
-                && !f::text(view.tree(), node).starts_with(b"/ask")
-            {
-                lines.push(f::text(view.tree(), node)).unwrap();
-            }
-            if node.styles.as_slice() == [look::HEAD] {
-                heads = heads.checked_add(1).unwrap();
-            }
-            if node.styles.as_slice() == [look::SIGNAL] && f::text(view.tree(), node).len() <= 3 {
-                signals = signals.checked_add(1).unwrap();
-            }
-        }
-        let mut good = usize::try_from(lines.len()).unwrap() == expected.len()
-            && heads == usize::from(count > 0).checked_add(1).unwrap()
-            && signals == expected.len();
-        for (line, expected) in lines.iter().zip(expected) {
-            good &= same_words(line, expected.as_bytes());
-        }
-        if !good {
-            failures.push(name).unwrap();
-        }
-        words = view.into_words();
-    }
-}
-
-#[test]
-#[expect(clippy::disallowed_macros, reason = "the golden table embeds its hand-written frames")]
-#[expect(clippy::too_many_lines, reason = "one table holds six launchpad review frames and their shared inputs")]
-fn the_launchpads_are_their_goldens() {
-    use skein_ui_screen::{Focus, Size};
-    const FULL: Size = Size { columns: 80, rows: 24 };
-    const NARROW: Size = Size { columns: 40, rows: 12 };
-    let rows = [
-        (
-            "launchpad-80x24-dark",
-            Scheme::Dark,
-            FULL,
-            false,
-            include_bytes!("golden/launchpad-80x24-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-80x24-light",
-            Scheme::Light,
-            FULL,
-            false,
-            include_bytes!("golden/launchpad-80x24-light.txt").as_slice(),
-        ),
-        (
-            "launchpad-110x32-dark",
-            Scheme::Dark,
-            Size { columns: 110, rows: 32 },
-            false,
-            include_bytes!("golden/launchpad-110x32-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-brief-80x24-dark",
-            Scheme::Dark,
-            FULL,
-            false,
-            include_bytes!("golden/launchpad-brief-80x24-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-40x12-dark",
-            Scheme::Dark,
-            NARROW,
-            false,
-            include_bytes!("golden/launchpad-40x12-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-none-80x24-dark",
-            Scheme::Dark,
-            FULL,
-            true,
-            include_bytes!("golden/launchpad-none-80x24-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-team-80x24-dark",
-            Scheme::Dark,
-            FULL,
-            false,
-            include_bytes!("golden/launchpad-team-80x24-dark.txt").as_slice(),
-        ),
-        (
-            "launchpad-team-80x24-light",
-            Scheme::Light,
-            FULL,
-            false,
-            include_bytes!("golden/launchpad-team-80x24-light.txt").as_slice(),
-        ),
-        (
-            "launchpad-team-110x32-dark",
-            Scheme::Dark,
-            Size { columns: 110, rows: 32 },
-            false,
-            include_bytes!("golden/launchpad-team-110x32-dark.txt").as_slice(),
-        ),
-    ];
-    let mut goal = goal(7, BRIEF_AT, PARTY, false);
-    goal.waits_on = c::WaitsOn::Nothing;
-    goal.chip.phase = c::Phase::Running;
-    goal.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
-    let chat = line(CHAT, b"Away mode", 492 * MINUTE, false);
-    let root = home_team(
-        Some(true),
-        &[chat],
-        &[goal],
-        &project_needs(true, false),
-        None,
-        Address::Home { project: PROJECT },
-        LEDE.as_bytes(),
-        false,
-        None,
-    );
-    let team_root = team::root(team::Fixture { roles: Some(&[b"Prover", b"Triager"]), areas: true, you: true });
-    let (none, _) = f::live(Some(f::me(&[])));
-    let mut views = List::with_capacity(FRAMES);
-    for (name, _, size, empty, _) in rows {
-        // These review frames pin the sections even without a complete set of start answers.
-        let mut tui = live_at(EARLIER);
-        if name == "launchpad-brief-80x24-dark" {
-            tui.step(Told::Brief);
-        }
-        let mut part = launchpad::read(
-            if empty {
-                &none
-            } else if name.starts_with("launchpad-team-") {
-                &team_root
-            } else {
-                &root
-            },
-            &tui,
-            &f::words(),
-            NOW,
-        );
-        if !empty && !name.starts_with("launchpad-team-") {
-            part.needs = Box::new([launchpad::NeedRow {
-                object: c::ObjectKey::Task(9),
-                overdue: true,
-                since: Some(Wall::from_nanos(562 * MINUTE)),
-                mark: NeedMark::Question,
-                words: b"csv-export: comma or semicolon?".as_slice().into(),
-            }]);
-            if size.columns == 110 {
-                part.needs = Box::new([
-                    launchpad::NeedRow {
-                        object: c::ObjectKey::Task(9),
-                        overdue: true,
-                        since: Some(Wall::from_nanos(562 * MINUTE)),
-                        mark: NeedMark::Question,
-                        words: b"csv-export: comma or semicolon?".as_slice().into(),
-                    },
-                    launchpad::NeedRow {
-                        object: c::ObjectKey::Task(9),
-                        overdue: false,
-                        since: Some(Wall::from_nanos(562 * MINUTE)),
-                        mark: NeedMark::Money,
-                        words: b"Porter: raise its weekly budget?".as_slice().into(),
-                    },
-                    launchpad::NeedRow {
-                        object: c::ObjectKey::Task(9),
-                        overdue: true,
-                        since: Some(Wall::from_nanos(562 * MINUTE)),
-                        mark: NeedMark::SignOff,
-                        words: b"Monthly totals: ready for review".as_slice().into(),
-                    },
-                    launchpad::NeedRow {
-                        object: c::ObjectKey::Task(9),
-                        overdue: false,
-                        since: Some(Wall::from_nanos(562 * MINUTE)),
-                        mark: NeedMark::Other,
-                        words: b"Proposal: review the new way".as_slice().into(),
-                    },
-                ]);
-            }
-        }
-        let count = u32::try_from(part.needs.len()).unwrap();
-        if !empty && !name.starts_with("launchpad-team-") {
-            let facts = d::pages::home::facts(&root, PROJECT, NOW);
-            let needs = d::pages::home::Needs::Count { count, cut: false, findings: Counted::default() };
-            part.lines.get_mut(0).unwrap().words = launchpad::headline(&f::words(), b"Hello", &facts, needs, NOW).0;
-        }
-        views.push(draw(part, size.columns, count)).unwrap();
-    }
-    let mut checks = List::with_capacity(FRAMES);
-    for ((name, scheme, size, _, want), view) in rows.iter().zip(&views) {
-        checks
-            .push(goldens::Golden {
-                background: Some(crate::theme::palette(*scheme)[0].1),
-                name,
-                tree: view.tree(),
-                scheme: *scheme,
-                size: *size,
-                focus: Focus::default(),
-                want,
-            })
-            .unwrap();
-    }
-    goldens::check(checks.as_slice());
-}
-
-fn goal(task: u64, activity: u64, requester: u64, ended: bool) -> c::TaskLine {
+pub(super) fn goal(task: u64, activity: u64, requester: u64, ended: bool) -> c::TaskLine {
     let mut row = line(task, b"csv-export", activity, ended);
     row.requester = c::Requester::Person(requester);
     row.tracked = Some(1);
@@ -1454,52 +1011,27 @@ fn goal(task: u64, activity: u64, requester: u64, ended: bool) -> c::TaskLine {
     row
 }
 fn goals_home(chats: &[c::TaskLine], goals: &[c::TaskLine]) -> Domain {
-    home_rows(None, chats, goals, false, None, Address::Home { project: PROJECT }, LEDE.as_bytes())
+    home_rows(Some(false), chats, goals, false, None, Address::Home { project: PROJECT }, LEDE.as_bytes())
 }
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "row diagnostics count UTF-8 columns and check the painted frame")]
-fn rows_keep_their_hint_in_the_room() {
-    use skein_ui_screen::{Focus, Frame, Size, render};
-    for (columns, title, hint, cut) in [
-        (80, "Away mode", true, false),
-        (80, "A long title with many words that would cross the end of the row and hide its hint", true, true),
-        (40, "Away mode", false, true),
-        (48, "Away mode", false, true),
-        (49, "Away mode", true, true),
-        (110, "A longer title", true, false),
-        (80, "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", true, true),
+fn rows_keep_their_time_at_the_end() {
+    for (columns, title, cut) in [
+        (80, "Away mode", false),
+        (40, "A long title with many words", true),
+        (110, "A longer title", false),
+        (40, "éééééééééééééé", true),
     ] {
-        let root = home(None, &[line(CHAT, b"Away mode", BRIEF_AT, false)]);
+        let root = home(None, &[line(CHAT, title.as_bytes(), BRIEF_AT, false)]);
         let mut tui = Tui::new(f::ADDRESS);
         tui.step(Told::Size { columns });
-        let mut part = launchpad::read(&root, &tui, &f::words(), NOW);
-        part.left_off.get_mut(0).unwrap().title = title.as_bytes().into();
-        part.needs = Box::new([launchpad::NeedRow {
-            object: c::ObjectKey::Task(9),
-            overdue: false,
-            since: None,
-            mark: NeedMark::Question,
-            words: title.as_bytes().into(),
-        }]);
-        let view = draw(part, columns, 1);
-        let left = left_off_lines(&view).swap_remove(0).unwrap();
-        assert!(skein_lib::bytes::find(&left, b"/chats ").is_none(), "{columns} {title}");
-        assert_eq!(core::str::from_utf8(&left).unwrap().contains('…'), cut, "{columns} {title}");
-        assert!(core::str::from_utf8(&left).unwrap().chars().count() <= usize::from(columns - 4));
-        let need = view
-            .tree()
-            .nodes()
-            .iter()
-            .find(|node| node.role == Role::Item && f::text(view.tree(), node).starts_with(b"? "))
-            .unwrap();
-        assert_eq!(f::text(view.tree(), need).ends_with(b"/needs walks them"), hint, "need at {columns}");
-        let size = Size { columns, rows: 32 };
-        let mut frame = Frame::new(size);
-        render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut Focus::default(), &mut frame);
-        let printed = frame.print();
-        let printed = core::str::from_utf8(&printed).unwrap();
-        assert_eq!(printed.lines().any(|line| line.trim_end().ends_with("/needs walks them")), hint);
+        let view = build(&root, &tui);
+        let rows = item_lines(&view);
+        let line = core::str::from_utf8(rows.get(0).unwrap()).unwrap();
+        assert_eq!(line.contains('…'), cut, "{columns} {line}");
+        assert!(line.ends_with("today 07:42"));
+        assert_eq!(line.chars().count(), usize::from(columns - 4));
     }
 }
 
@@ -1522,18 +1054,12 @@ fn a_chat_closed_here_is_skipped_before_the_bound() {
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Closed { task: CLOSED });
     tui.step(Told::Went);
-    let part = launchpad::read(&root, &tui, &f::words(), NOW);
-    assert_eq!(part.left_off.len(), 3);
-    for (row, task) in part.left_off.iter().zip(shown) {
-        assert_eq!(row.task, task);
-        assert_eq!(row.kind, launchpad::LeftKind::Chat);
-    }
     let view = build(&root, &tui);
     assert_eq!(displayed_chats(&view).as_slice(), shown);
-    let lines = left_off_lines(&view);
+    let lines = item_lines(&view);
     assert_eq!(lines.len(), 3);
     for (line, title) in lines.iter().zip([b"Second".as_slice(), b"Third", b"Fourth"]) {
-        assert_eq!(f::text(view.tree(), f::find(view.tree(), Role::Text, title)).as_ref(), title);
+        assert!(line.starts_with(title));
         assert!(skein_lib::bytes::find(line, b"/chats ").is_none());
     }
 }
@@ -1541,136 +1067,65 @@ fn a_chat_closed_here_is_skipped_before_the_bound() {
 fn displayed_chats(view: &crate::View) -> List<u64> {
     let mut chats = List::with_capacity(view.rows().len());
     for row in view.rows() {
-        if let crate::Row::Chat { task } = row {
+        if let Row::Chat { task } = row {
             chats.push(*task).expect("at most one chat per row");
         }
     }
     chats
 }
 
-fn left_off_lines(view: &crate::View) -> List<Box<[u8]>> {
+fn item_lines(view: &crate::View) -> List<Box<[u8]>> {
     let tree = view.tree();
-    let mut lines = List::with_capacity(3);
-    for (index, node) in tree.nodes().iter().enumerate() {
-        if node.role != Role::Paragraph || f::text(tree, node).as_ref() != b"Where you left off" {
-            continue;
+    let mut lines = List::with_capacity(tree.len());
+    for node in tree.nodes() {
+        if node.role == Role::Item {
+            lines.push(f::text(tree, node)).unwrap();
         }
-        let list = index.checked_add(usize::try_from(node.size).unwrap()).unwrap();
-        let node = &tree.nodes()[list];
-        assert_eq!(node.role, Role::List);
-        let end = list.checked_add(usize::try_from(node.size).unwrap()).unwrap();
-        for item in &tree.nodes()[list..end] {
-            if item.role == Role::Item {
-                lines.push(f::text(tree, item)).unwrap();
-            }
-        }
-        break;
     }
     lines
 }
 #[test]
-fn where_you_left_off_shows_the_chats_name() {
+fn chats_uses_the_chats_name() {
     let mut row = line(CHAT, b"Disconnected status", BRIEF_AT, false);
     row.chip.name = Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap());
     let root = home(None, &[row]);
     let view = build(&root, &Tui::new(f::ADDRESS));
-    let lines = left_off_lines(&view);
-    assert!(lines.get(0).expect("named chat row").starts_with("Away mode, a chat · ".as_bytes()));
+    let lines = item_lines(&view);
+    assert!(lines.get(0).expect("named chat row").starts_with(b"Away mode  "));
 }
 
 #[test]
-fn the_left_off_chats_are_ordered_and_bounded() {
-    for (name, chats, expected) in [
-        (
-            "activity and ended",
-            &[
-                line(OLDER_CHAT, b"Older", 1, false),
-                line(ENDED_CHAT, b"Ended", 5, true),
-                line(8, b"Second", 3, false),
-                line(CHAT, b"Newest", 4, false),
-            ][..],
-            &[("Newest", "today 00:00"), ("Second", "today 00:00"), ("Older", "today 00:00")][..],
-        ),
-        (
-            "tie and bound",
-            &[
-                line(12, b"Fourth", 0, false),
-                line(11, b"Third", 1, false),
-                line(9, b"Higher", 2, false),
-                line(8, b"Lower", 2, false),
-            ][..],
-            &[("Lower", "today 00:00"), ("Higher", "today 00:00"), ("Third", "today 00:00")][..],
-        ),
-        ("clock", &[line(CHAT, b"Morning", BRIEF_AT, false)][..], &[("Morning", "today 07:42")][..]),
-    ] {
-        let root = home(None, chats);
-        let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
-        assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name} read bound");
-        for (row, (_, at)) in part.left_off.iter().zip(expected) {
-            assert_eq!(row.kind, launchpad::LeftKind::Chat, "{name}");
-            assert_eq!(row.at.as_ref(), at.as_bytes(), "{name}");
-        }
-        let view = build(&root, &Tui::new(f::ADDRESS));
-        let lines = left_off_lines(&view);
-        assert_eq!(usize::try_from(lines.len()).unwrap(), expected.len(), "{name}");
-        for (line, (title, _)) in lines.iter().zip(expected) {
-            assert!(
-                f::text(view.tree(), f::find(view.tree(), Role::Text, title.as_bytes())).as_ref() == title.as_bytes(),
-                "{name}"
-            );
-            assert!(line.starts_with(title.as_bytes()), "{name}");
-        }
-        assert_eq!(f::count(view.tree(), Role::List), 2, "{name}");
-        for node in view.tree().nodes() {
-            if node.role == Role::List {
-                assert_eq!(node.styles.as_slice(), &[look::LEFT_OFF], "{name}");
-            }
-        }
-    }
-    for (name, activity, expected) in [
-        (
-            "goal newest",
-            5,
-            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
-        ),
-        (
-            "goal between chats",
-            3,
-            &[(9, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal), (8, launchpad::LeftKind::Chat)][..],
-        ),
-        (
-            "goal oldest",
-            1,
-            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (7, launchpad::LeftKind::Goal)][..],
-        ),
-        (
-            "goal fourth",
-            0,
-            &[(9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat), (11, launchpad::LeftKind::Chat)][..],
-        ),
-        (
-            "goal tie",
-            4,
-            &[(7, launchpad::LeftKind::Goal), (9, launchpad::LeftKind::Chat), (8, launchpad::LeftKind::Chat)][..],
-        ),
-    ] {
-        let chats = [line(9, b"Newest", 4, false), line(8, b"Second", 2, false), line(11, b"Third", 1, false)];
-        let root = goals_home(
-            &chats,
-            &[
-                goal(7, activity, PARTY, false),
-                goal(6, 9, PARTY + 1, false),
-                goal(5, 10, PARTY, true),
-                goal(20, 0, PARTY, false),
-            ],
-        );
-        let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
-        assert_eq!(usize::try_from(part.left_off.len()).unwrap(), expected.len(), "{name}");
-        for (row, (task, kind)) in part.left_off.iter().zip(expected) {
-            assert_eq!((row.task, row.kind), (*task, *kind), "{name}");
-        }
-    }
+fn chats_are_ordered_and_not_capped_at_three() {
+    let root = goals_home(
+        &[
+            line(OLDER_CHAT, b"Older", 1, false),
+            line(ENDED_CHAT, b"Ended", 5, true),
+            line(CHAT, b"Newest", 4, false),
+            line(8, b"Tied", 4, false),
+            line(12, b"Oldest", 0, false),
+        ],
+        &[goal(7, 5, PARTY, false)],
+    );
+    let view = build(&root, &on(Tab::Chats));
+    assert_eq!(view.rows().as_slice(), [8, CHAT, OLDER_CHAT, 12].map(|task| Row::Chat { task }));
+    assert_eq!(item_lines(&view).len(), 4);
 }
+
+#[test]
+fn brief_goals_are_the_persons_open_goals_in_activity_order() {
+    let root = goals_home(
+        &[line(CHAT, b"Away mode", 6, false)],
+        &[
+            goal(7, 2, PARTY, false),
+            goal(8, 3, PARTY, false),
+            goal(9, 3, PARTY, false),
+            goal(10, 4, PARTY, true),
+            goal(11, 5, PARTY + 1, false),
+        ],
+    );
+    assert_eq!(build(&root, &on(Tab::Brief)).rows().as_slice(), [8, 9, 7].map(|task| Row::Goal { task }));
+}
+
 const LIST_GOAL: u64 = 7;
 
 fn list_home() -> Domain {
@@ -1691,14 +1146,14 @@ fn list_home_with_chats(chats: &[c::TaskLine]) -> Domain {
     )
 }
 
-fn pick(tui: &mut Tui, row: Option<crate::Row>, in_list: bool) {
+fn pick(tui: &mut Tui, row: Option<Row>, in_list: bool) {
     tui.step(Told::Picked { row, in_list });
 }
 
 #[expect(clippy::manual_map, reason = "step test cases convert optional chat numbers without closures")]
-fn chat_row(selected: Option<u64>) -> Option<crate::Row> {
+fn chat_row(selected: Option<u64>) -> Option<Row> {
     match selected {
-        Some(task) => Some(crate::Row::Chat { task }),
+        Some(task) => Some(Row::Chat { task }),
         None => None,
     }
 }
@@ -1714,7 +1169,7 @@ fn close_rows(session_delegates: u32) -> Domain {
     list_home_with_chats(&[chat, session])
 }
 
-fn slash_words(root: &mut Domain) {
+pub(super) fn slash_words(root: &mut Domain) {
     f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"/".as_slice().into() }) });
 }
 
@@ -1733,9 +1188,16 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
                 (Some(Row::Goal { task: LIST_GOAL }), false),
                 (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
                 (Some(Row::Role { project: PROJECT, task: ROLE }), false),
-                (Some(Row::Start { command: Own::Ask }), false),
                 (None, false),
             ] {
+                tui.step(Told::Tab {
+                    tab: match row {
+                        Some(Row::Goal { .. }) => Tab::Brief,
+                        Some(Row::Need { .. }) => Tab::Needs,
+                        Some(Row::Role { .. }) => Tab::Team,
+                        Some(Row::Chat { .. }) | None => Tab::Chats,
+                    },
+                });
                 pick(&mut tui, row, in_list);
                 let picked = build(&root, &tui).picked();
                 assert_eq!(
@@ -1776,7 +1238,6 @@ fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
             (Some(Row::Goal { task: LIST_GOAL }), false),
             (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
             (Some(Row::Role { project: PROJECT, task: 40 }), false),
-            (Some(Row::Start { command: Own::Ask }), false),
             (None, false),
         ] {
             pick(&mut tui, row, in_list);
@@ -1822,7 +1283,7 @@ fn close_follows_open_before_web_and_tell() {
 
 #[test]
 fn the_quiet_line_names_the_picked_rows_keys() {
-    use crate::Row;
+    use Row;
     const COLUMNS: u16 = 120; // Room for both halves of the quiet line.
     let root = close_rows(1);
     let mut tui = Tui::new(f::ADDRESS);
@@ -1830,8 +1291,9 @@ fn the_quiet_line_names_the_picked_rows_keys() {
     for (row, right) in [
         (Row::Chat { task: CHAT }, "Enter opens · /rename · /close · Esc back to the box"),
         (Row::Chat { task: OLDER_CHAT }, "Enter opens · /rename · Esc back to the box"),
-        (Row::Goal { task: LIST_GOAL }, "Enter opens · Tab sections · Esc back to the box"),
+        (Row::Goal { task: LIST_GOAL }, "Enter opens · Esc back to the box"),
     ] {
+        tui.step(Told::Tab { tab: if let Row::Goal { .. } = row { Tab::Brief } else { Tab::Chats } });
         pick(&mut tui, Some(row), true);
         let view = build(&root, &tui);
         let tree = view.tree();
@@ -1840,109 +1302,59 @@ fn the_quiet_line_names_the_picked_rows_keys() {
 }
 
 #[test]
-fn a_last_row_has_a_predecessor_unless_it_stands_alone() {
-    use crate::Row;
-    const COLUMNS: u16 = 120;
-    // Start always stands when Home has a project, so exercise the list's end with a body of chat rows alone.
-    const CHAT_ROWS: u32 = 2;
-    let root = close_rows(0);
-    let tui = Tui::new(f::ADDRESS);
-    for (include_other, next) in [(true, Some(Row::Chat { task: CHAT })), (false, None)] {
-        let mut body = launchpad::read(&root, &tui, &f::words(), NOW);
-        body.project = None;
-        body.needs = Box::default();
-        body.team.clear();
-        body.left_off.truncate(CHAT_ROWS); // Keep the two chat rows before the goal.
-        if !include_other {
-            body.left_off.swap_remove(0).expect("first chat");
+fn a_last_chat_has_a_predecessor_unless_it_stands_alone() {
+    let rows = [line(OLDER_CHAT, b"Older", 1, false), line(CHAT, b"Newest", 4, false)];
+    for (open, next) in [(&rows[..], Some(Row::Chat { task: CHAT })), (&rows[..1], None)] {
+        let mut chats = List::with_capacity(3);
+        for row in open {
+            chats.push(row.clone()).unwrap();
         }
-        let view = draw(body, COLUMNS, 0);
-        assert_eq!(view.adjacent_row(Row::Chat { task: OLDER_CHAT }), Some(next));
+        chats.push(line(ENDED_CHAT, b"Closed", 0, true)).unwrap();
+        let root = home(Some(false), chats.as_slice());
+        let mut tui = on(Tab::Chats);
+        tui.step(Told::ClosedChats { shown: true });
+        assert_eq!(build(&root, &tui).adjacent_row(Row::Chat { task: OLDER_CHAT }), Some(next));
     }
 }
 
 #[test]
 fn the_launchpad_list_goes_round_through_the_box() {
-    use crate::{Arrow, Event as E, Own, Row};
-    let mut root = list_home();
-    let mut tui = Tui::new(f::ADDRESS);
-    f::event(
-        &mut root,
-        Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"half".as_slice().into() }) },
-    );
+    use crate::{Arrow, Event};
+    let root = list_home();
+    let mut tui = on(Tab::Chats);
     let first = Row::Chat { task: CHAT };
-    let last = Row::Start { command: Own::Ask };
-    let mut view = build(&root, &tui);
-    for (from, arrow, to) in [
+    let last = Row::Chat { task: OLDER_CHAT };
+    for (pick_row, arrow, next) in [
+        (None, Arrow::Up, Some(first)),
         (None, Arrow::Down, Some(first)),
         (Some(first), Arrow::Up, None),
-        (None, Arrow::Up, Some(first)),
+        (Some(first), Arrow::Down, Some(last)),
         (Some(last), Arrow::Down, None),
     ] {
-        pick(&mut tui, from, from.is_some());
-        crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
-        assert_eq!(crate::arrow(&view, arrow), Some(E::Picked { row: to }), "{from:?}, {arrow:?}");
+        pick(&mut tui, pick_row, pick_row.is_some());
+        assert_eq!(crate::arrow(&build(&root, &tui), arrow), Some(Event::Picked { row: next }));
     }
-    let empty = surface_root(SurfacePage::NoProject);
-    let view = build(&empty, &Tui::new(f::ADDRESS));
-    assert_eq!(crate::arrow(&view, Arrow::Down), None);
 }
 
 #[test]
-fn the_launchpad_keys_move_by_row_and_section() {
-    use crate::{Arrow, Event as E, Own, Row};
-    let mut root = list_home();
-    let mut tui = Tui::new(f::ADDRESS);
-    let first = Row::Chat { task: CHAT };
-    let second = Row::Chat { task: OLDER_CHAT };
-    let need = Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } };
-    let held = Row::Need { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } };
-    let role = Row::Role { project: PROJECT, task: 40 };
-    let talk = Row::Start { command: Own::Talk };
-    let ask = Row::Start { command: Own::Ask };
-    let mut view = build(&root, &tui);
-    assert_eq!(crate::arrow(&view, Arrow::Up), Some(E::Picked { row: Some(first) }));
-    f::event(
-        &mut root,
-        Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"half".as_slice().into() }) },
-    );
-    crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
-    for (arrow, row) in [
-        (Arrow::Up, Some(first)),
-        (Arrow::Down, Some(second)),
-        (Arrow::Down, Some(Row::Goal { task: 7 })),
-        (Arrow::Down, Some(need)),
-        (Arrow::Down, Some(held)),
-        (Arrow::Down, Some(role)),
-        (Arrow::Down, Some(talk)),
-        (Arrow::Down, Some(ask)),
-        (Arrow::Down, None),
+fn the_launchpad_keys_cycle_tabs() {
+    use crate::{Arrow, Event};
+    let root = list_home();
+    for (tab, forward, back) in [
+        (Tab::Chats, Tab::Needs, Tab::Brief),
+        (Tab::Needs, Tab::Team, Tab::Chats),
+        (Tab::Team, Tab::Brief, Tab::Needs),
+        (Tab::Brief, Tab::Chats, Tab::Team),
     ] {
-        assert_eq!(crate::arrow(&view, arrow), Some(E::Picked { row }));
-        pick(&mut tui, row, row.is_some());
-        assert_eq!(crate::arrow(&view, arrow), Some(E::Picked { row }), "keys wait for a new tree");
-        crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
-        assert_eq!(view.list_focused(), row.is_some());
-        let field = view.tree().find(view.box_node().unwrap()).unwrap();
-        assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"half");
+        let view = build(&root, &on(tab));
+        assert_eq!(crate::arrow(&view, Arrow::Tab), Some(Event::Tab { tab: forward }));
+        assert_eq!(crate::arrow(&view, Arrow::BackTab), Some(Event::Tab { tab: back }));
     }
-    for (from, arrow, to) in [
-        (first, Arrow::Tab, need),
-        (ask, Arrow::Tab, ask),
-        (role, Arrow::BackTab, need),
-        (second, Arrow::BackTab, first),
-    ] {
-        pick(&mut tui, Some(from), true);
-        crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
-        assert_eq!(crate::arrow(&view, arrow), Some(E::Picked { row: Some(to) }));
-    }
-    let empty = surface_root(SurfacePage::NoProject);
-    assert_eq!(crate::arrow(&build(&empty, &Tui::new(f::ADDRESS)), Arrow::Up), None);
 }
 
 #[test]
 fn the_launchpad_opens_each_row_as_its_own_object() {
-    use crate::{Arrow, Event as E, Own, Row};
+    use crate::{Arrow, Event as E, Row};
     use d::pages::Act;
     let root = list_home();
     let mut tui = Tui::new(f::ADDRESS);
@@ -1963,9 +1375,14 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
             Row::Role { project: PROJECT, task: 40 },
             E::Act { act: Act::Go { address: Address::Talk { project: PROJECT, task: 40 } } },
         ),
-        (Row::Start { command: Own::Talk }, E::Own { command: Own::Talk }),
-        (Row::Start { command: Own::Ask }, E::Own { command: Own::Ask }),
     ] {
+        let tab = match row {
+            Row::Chat { .. } => Tab::Chats,
+            Row::Goal { .. } => Tab::Brief,
+            Row::Need { .. } => Tab::Needs,
+            Row::Role { .. } => Tab::Team,
+        };
+        tui.step(Told::Tab { tab });
         pick(&mut tui, Some(row), true);
         crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
         assert_eq!(crate::arrow(&view, Arrow::Open), Some(event), "{row:?}");
@@ -1974,7 +1391,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
 }
 
 #[test]
-fn the_picked_left_off_row_has_its_mark_and_paint() {
+fn the_picked_chat_row_has_its_mark_and_paint() {
     use skein_ui_screen::{Focus, Frame, Rgb, Size, render};
     let accent = Rgb { red: 0xb1, green: 0xb9, blue: 0xf9 };
     let root = home(None, &[line(CHAT, b"Newest", 4, false)]);
@@ -2016,7 +1433,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
         assert_eq!(row[0].paint.back, None);
         assert_eq!(row[79].paint.back, None);
         assert_eq!(
-            row[10].paint.fore,
+            row[78].paint.fore,
             Some(if selected == Some(CHAT) { accent } else { Rgb { red: 0x9a, green: 0x93, blue: 0x88 } })
         );
     }
@@ -2030,16 +1447,17 @@ fn a_picked_need_keeps_its_mark_and_dims_the_box() {
         &mut root,
         Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"half".as_slice().into() }) },
     );
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Needs);
     let size = Size { columns: 110, rows: 32 };
     tui.step(Told::Size { columns: size.columns });
-    pick(&mut tui, Some(crate::Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), true);
+    pick(&mut tui, Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), true);
     let theme = crate::theme(Scheme::Dark, Some(Rgb { red: 20, green: 30, blue: 40 }));
     let mut frame = Frame::new(size);
     for notice in [None, Some(crate::Notice::SigningIn)] {
         let noticed = notice.is_some();
         tui.step(Told::Notice { notice });
         let view = build(&root, &tui);
+        assert_eq!(f::find(view.tree(), Role::Text, b"?").styles.as_slice(), [look::NEED_QUESTION]);
         let field = view.tree().find(view.box_node().unwrap()).unwrap();
         assert!(field.styles.as_slice().contains(&look::HINT));
         assert_eq!(field.focus, None);
@@ -2048,7 +1466,7 @@ fn a_picked_need_keeps_its_mark_and_dims_the_box() {
         let printed = frame.print();
         assert!(skein_lib::bytes::find(&printed, "❯ ?".as_bytes()).is_some());
         assert!(skein_lib::bytes::find(&printed, b"half").is_some());
-        let hint = "Enter opens · Tab sections · Esc back to the box".as_bytes();
+        let hint = "Enter opens · Esc back to the box".as_bytes();
         assert_eq!(skein_lib::bytes::find(&printed, hint).is_some(), !noticed);
         assert_eq!(skein_lib::bytes::find(&printed, b"Still signing in").is_some(), noticed);
     }
@@ -2097,7 +1515,7 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Ask, Own::Project, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Ask, Own::Project, Own::Brief, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
@@ -2129,63 +1547,33 @@ fn surface_root(page: SurfacePage) -> Domain {
 }
 
 #[test]
-fn needs_age_is_a_hint_cut_from_the_end_and_keeps_the_soonest_tick() {
-    let root = home_cards(Some(true), &[line(CHAT, b"Away mode", 492 * MINUTE, false)], true);
-    let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
-    assert_eq!(part.needs[0].since, Some(Wall::EPOCH));
-    assert_eq!(part.tick, Some(Wall::from_nanos(583 * MINUTE)));
-    assert_eq!(part.left_off.get(0).unwrap().at.as_ref(), b"today 08:12");
-    for (columns, since, expected) in [
-        (110, Some(Wall::from_nanos(562 * MINUTE)), "csv-export: comma or semicolon? · asked 20 min ago"),
-        (110, None, "csv-export: comma or semicolon?"),
-        (74, Some(Wall::from_nanos(562 * MINUTE)), "csv-export: comma or semicolon? · asked 20 min…"),
-    ] {
-        let mut part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
-        part.needs = Box::new([launchpad::NeedRow {
-            object: c::ObjectKey::Task(9),
-            mark: NeedMark::Question,
-            words: b"csv-export: comma or semicolon?".as_slice().into(),
-            overdue: false,
-            since,
-        }]);
-        let view = draw(part, columns, 1);
-        let mut line = None;
-        let mut age_hint = false;
-        for node in view.tree().nodes() {
-            if node.role == Role::Item && line.is_none() {
-                let text = f::text(view.tree(), node);
-                if text.starts_with(b"? ") {
-                    line = Some(text);
-                }
-            }
-            if node.styles.as_slice() == [look::HINT]
-                && f::text(view.tree(), node).as_ref() == b" \xc2\xb7 asked 20 min ago"
-            {
-                age_hint = true;
-            }
-        }
-        let line = line.unwrap();
-        assert!(skein_lib::bytes::find(&line, expected.as_bytes()).is_some(), "{line:?}");
-        assert_eq!(age_hint, since.is_some() && columns == 110);
+fn needs_age_and_overdue_stay_whole_when_the_words_are_cut() {
+    let root = bounded_needs_home();
+    let mut tui = on(Tab::Needs);
+    let mut view = build(&root, &tui);
+    for columns in [50, 80, 110] {
+        tui.step(Told::Size { columns });
+        crate::build(&mut view, &tui, &root, NEED_DUE, &mut Queue::uncapped());
+        let tree = view.tree();
+        let lines = body(tree);
+        let row = need_row_words(&lines, b"? ");
+        assert!(row.ends_with("asked 9 h 42 min ago · overdue".as_bytes()), "{columns}: {row:?}");
+        assert_eq!(skein_lib::bytes::find(row, "…".as_bytes()).is_some(), columns == 50);
+        assert_eq!(f::find(tree, Role::Text, b"asked 9 h 42 min ago").styles.as_slice(), [look::HINT]);
     }
-
-    let overdue = bounded_needs_home();
-    let after_due = Wall::from_nanos(NEED_DUE.as_nanos().checked_add(1).unwrap());
-    let part = launchpad::read(&overdue, &Tui::new(f::ADDRESS), &f::words(), after_due);
-    let view = draw(part, 50, 2);
-    let lines = body(view.tree());
-    assert_eq!(need_row_words(&lines, b"? "), "? csv-export: comma or semicolon? ·… · overdue".as_bytes());
 }
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the frame print is validated UTF-8 for its row assertions")]
-fn the_headers_frame_has_one_blank_row_before_a_section_or_note() {
+fn the_tab_band_sits_under_the_header_and_above_the_body() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     let root = home(None, &[]);
     for section in [true, false] {
         let mut part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
         if !section {
             part.project = None;
+            part.tab = None;
+            part.before.clear();
             part.notes.lines = Box::new([b"A note".as_slice().into()]);
         }
         let view = draw(part, 80, 0);
@@ -2198,8 +1586,18 @@ fn the_headers_frame_has_one_blank_row_before_a_section_or_note() {
         assert_eq!(lines.next().unwrap().trim_end(), "");
         assert_eq!(lines.next().unwrap().trim_end(), "  ▄█▀▀   temper");
         assert_eq!(lines.next().unwrap().trim_end(), " ▄█▄█▄█  127.0.0.1:8367");
-        assert_eq!(lines.next().unwrap().trim(), "");
-        assert_eq!(lines.next().unwrap().trim(), if section { "Start" } else { "A note" });
+        if !section {
+            assert_eq!(lines.next().unwrap().trim(), "");
+        }
+        let first = lines.next().unwrap().trim();
+        if section {
+            assert!(first.starts_with("Chats   Needs you   Team   Brief"));
+            assert!(first.ends_with("Tab switches"));
+            assert_eq!(lines.next().unwrap().trim(), "─────");
+            assert!(lines.next().unwrap().contains("c shows closed"));
+        } else {
+            assert_eq!(first, "A note");
+        }
     }
 }
 
@@ -2210,106 +1608,49 @@ fn briefs_home(brief: Option<bool>, chats: &[c::TaskLine]) -> Domain {
 const BRIEF_HEADLINE: &str = "Three pieces of work landed since you last looked. Nothing needs you.";
 
 #[test]
-fn the_headline_and_closed_brief_are_the_projects() {
+fn the_brief_shows_only_after_status_and_shows_the_latest_whole() {
     for (brief, expected) in [
-        (Some(true), &[BRIEF_HEADLINE, SENTENCE, CLOSED_BYLINE][..]),
+        (Some(true), &[BRIEF_HEADLINE, OPENED_BRIEF[0], OPENED_BRIEF[1], OPENED_BRIEF[2]][..]),
         (Some(false), &["The last piece of work landed 2 hours ago. Nothing needs you."][..]),
-        (None, &[][..]),
+        (None, &["Reading Hello's brief…"][..]),
     ] {
         let root = briefs_home(brief, &[]);
-        let part = launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), NOW);
-        assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
-        for (line, expected) in part.lines.iter().zip(expected) {
-            assert_eq!(line.words.as_ref(), expected.as_bytes());
-            assert!(skein_lib::bytes::find(&line.words, b"Coupons are two of three in.").is_none());
-            assert!(skein_lib::bytes::find(&line.words, LEDE.as_bytes()).is_none());
+        let view = build(&root, &on(Tab::Brief));
+        let lines = body(view.tree());
+        assert_eq!(lines.as_slice().len(), expected.len());
+        for (line, expected) in lines.iter().zip(expected) {
+            assert_eq!(line.as_ref(), expected.as_bytes());
+        }
+        let chats = build(&root, &on(Tab::Chats));
+        assert!(heading(&body(chats.tree()), SENTENCE.as_bytes()).is_none());
+        if brief == Some(true) {
+            assert!(d::pages::home::facts(&root, PROJECT, NOW).brief().is_none());
+            assert_eq!(
+                f::find(view.tree(), Role::Paragraph, OPENED_BRIEF[2].as_bytes()).styles.as_slice(),
+                [look::BYLINE]
+            );
         }
     }
 }
 
 #[test]
-fn the_header_opens_the_project_brief_with_headline_paint() {
-    // The headline and three opened brief lines, the last of which is the byline.
-    const HEADER_LINES: u32 = 4;
-    let root = briefs_home(Some(true), &[]);
-    let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Brief);
-    let part = launchpad::read(&root, &tui, &f::words(), NOW);
-    let expected = [BRIEF_HEADLINE].into_iter().chain(OPENED_BRIEF);
-    assert_eq!(part.lines.len(), HEADER_LINES);
-    for (index, (line, expected)) in part.lines.iter().zip(expected).enumerate() {
-        let style = if index == OPENED_BRIEF.len() { Some(look::BYLINE) } else { None };
-        assert_eq!((line.words.as_ref(), line.role, line.style), (expected.as_bytes(), Role::Paragraph, style));
-    }
-    assert_eq!(part.tick, Some(Wall::from_nanos(583 * MINUTE)));
-}
-
-#[test]
-#[expect(clippy::disallowed_methods, reason = "the frame comparison ignores padding around whole rows")]
-fn the_brief_expands_in_place_above_the_sections() {
-    use skein_ui_screen::{Focus, Frame, Size, render};
-    const SIZE: Size = Size { columns: 80, rows: 24 };
-    // A closed brief is one paragraph and one byline; both fit on one row.
-    const CLOSED_ROWS: usize = 2;
-    let root = briefs_home(Some(true), &[line(CHAT, b"Away mode", BRIEF_AT, false)]);
-    let mut opened = Tui::new(f::ADDRESS);
-    opened.step(Told::Brief);
-    let [closed, opened] = [Tui::new(f::ADDRESS), opened].map(|tui| {
-        let part = launchpad::read(&root, &tui, &f::words(), NOW);
-        let view = draw(part, SIZE.columns, 0);
-        let mut frame = Frame::new(SIZE);
-        render(view.tree(), &crate::theme(Scheme::Dark, None), SIZE, &mut Focus::default(), &mut frame);
-        frame.print()
-    });
-    let [closed, opened] = [&closed, &opened].map(|frame| {
-        let text = core::str::from_utf8(frame).unwrap();
-        let mut rows = List::with_capacity(u32::from(SIZE.rows));
-        for row in text.lines().take(usize::from(SIZE.rows)) {
-            rows.push(row.trim()).unwrap();
-        }
-        rows
-    });
-    let closed = closed.as_slice();
-    let opened = opened.as_slice();
-    let at = closed.iter().position(|row| *row == SENTENCE).unwrap();
-    assert_eq!(&closed[at..][..CLOSED_ROWS], &[SENTENCE, CLOSED_BYLINE]);
-    assert_eq!(&opened[at..][..OPENED_BRIEF.len()], &OPENED_BRIEF);
-    let where_off = closed.iter().position(|row| *row == "Where you left off").unwrap();
-    let opened_where_off = where_off + OPENED_BRIEF.len() - CLOSED_ROWS;
-    assert_eq!(opened[opened_where_off], "Where you left off");
-    assert!(opened[opened_where_off..].contains(&"Start"));
-    assert!(
-        closed[where_off..]
-            .iter()
-            .filter(|row| !row.is_empty())
-            .eq(opened[opened_where_off..].iter().filter(|row| !row.is_empty()))
-    );
-}
-
-#[test]
-fn sending_or_changing_screen_closes_the_brief_header() {
+fn the_brief_tab_survives_sending_and_leaving() {
     let root = briefs_home(Some(true), &[]);
     for end in [Told::Cleared, Told::Went] {
-        let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Brief);
+        let mut tui = on(Tab::Brief);
         tui.step(end);
-        let part = launchpad::read(&root, &tui, &f::words(), NOW);
-        let expected = [BRIEF_HEADLINE, SENTENCE, CLOSED_BYLINE];
-        assert_eq!(usize::try_from(part.lines.len()).unwrap(), expected.len());
-        for (line, words) in part.lines.iter().zip(expected) {
-            assert_eq!(line.words.as_ref(), words.as_bytes());
-        }
+        assert_eq!(build(&root, &tui).tab(), Some(Tab::Brief));
     }
 }
 
 #[test]
-fn left_off_shows_only_the_root_projects_conversations() {
+fn tabs_show_only_the_root_projects_conversations() {
     let mut shop_chat = line(OLDER_CHAT, b"Shop chat", 493 * MINUTE, false);
     shop_chat.project = OTHER_PROJECT;
     let mut shop_goal = goal(7, 480 * MINUTE, PARTY, false);
     shop_goal.project = OTHER_PROJECT;
     let root = home_rows(
-        None,
+        Some(true),
         &[line(CHAT, b"Away mode", 492 * MINUTE, false), shop_chat],
         &[goal(8, BRIEF_AT, PARTY, false), shop_goal],
         false,
@@ -2317,28 +1658,14 @@ fn left_off_shows_only_the_root_projects_conversations() {
         Address::Home { project: PROJECT },
         LEDE.as_bytes(),
     );
-    let mut tui = Tui::new(f::ADDRESS);
-    let view = build(&root, &tui);
-    let lines = left_off_lines(&view);
-    let [chat, goal] = lines.as_slice() else { panic!("the two Hello rows: {lines:?}") };
-    assert_eq!(chat.as_ref(), "Away mode, a chat · today 08:12 · waiting on you".as_bytes());
-    assert!(goal.starts_with(b"csv-export, a goal"), "{goal:?}");
-    assert_eq!(
-        crate::arrow(&view, crate::Arrow::Up),
-        Some(crate::Event::Picked { row: Some(crate::Row::Chat { task: CHAT }) })
-    );
-    pick(&mut tui, Some(crate::Row::Chat { task: CHAT }), true);
-    let view = build(&root, &tui);
-    assert_eq!(
-        crate::arrow(&view, crate::Arrow::Open),
-        Some(crate::Event::Act { act: d::pages::Act::Go { address: Address::Chat { task: CHAT } } })
-    );
+    assert_eq!(build(&root, &on(Tab::Chats)).rows().as_slice(), [Row::Chat { task: CHAT }]);
+    assert_eq!(build(&root, &on(Tab::Brief)).rows().as_slice(), [Row::Goal { task: 8 }]);
 }
 
 const SHOP_QUESTION: u64 = 20;
 const SHOP_HOLD: u64 = 21;
 const DOCS_QUESTION: u64 = 22;
-const HELLO_NEED: &str = "? csv-export: comma or semicolon? · asked 20 min ago";
+const HELLO_NEED: &str = "? csv-export: comma or semicolon? asked 20 min ago";
 const ALSO_NEEDS: &str = "  Also 2 in shop · /project shop";
 
 fn project_needs(local: bool, third: bool) -> List<c::InboxEntry> {
@@ -2484,49 +1811,37 @@ fn heading(lines: &List<Box<[u8]>>, words: &[u8]) -> Option<usize> {
 #[test]
 fn the_other_needs_line_follows_open_counts() {
     let (mut root, rail) = needs_home(true, false);
-    let tui = Tui::new(f::ADDRESS);
-    let view = build(&root, &tui);
-    let lines = body(view.tree());
-    let start = heading(&lines, b"Needs you").unwrap();
-    let following = &lines.as_slice()[start + 1..];
-    let need = following.first().unwrap();
-    assert!(need.starts_with(HELLO_NEED.as_bytes()) && need.ends_with(b"/needs walks them"), "{need:?}");
-    assert_eq!(following.get(1).unwrap().as_ref(), ALSO_NEEDS.as_bytes());
+    let tui = on(Tab::Needs);
+    let lines = body(build(&root, &tui).tree());
+    let [need, other] = lines.as_slice() else { panic!("a need and the other projects: {lines:?}") };
+    assert_eq!(squeezed(need).as_ref(), HELLO_NEED.as_bytes());
+    assert_eq!(other.as_ref(), ALSO_NEEDS.as_bytes());
     let rows = matching_needs(&project_needs(true, false), Some(PROJECT));
     f::client(&mut root, jig_client::Event::Up { up: inbox_delivery(rail, rows) });
-    let view = build(&root, &tui);
-    let lines = body(view.tree());
-    let start = heading(&lines, b"Needs you").unwrap();
-    assert_eq!(lines.as_slice()[start + 2].as_ref(), b"Start", "no summary remains after the local row");
+    assert_eq!(body(build(&root, &tui).tree()).len(), 1, "no other-project summary remains");
 }
 
 #[test]
 fn the_other_needs_line_sums_projects_and_marks_cut_counts() {
     use temper_client_view_kit::needs::approvals;
     let (mut root, _) = needs_home(true, true);
-    let tui = Tui::new(f::ADDRESS);
-    let words = f::words();
-    for (more, expected) in [(0, "Also 3 in 2 projects · /project"), (1, "Also 3+ in 2 projects · /project")] {
+    let tui = on(Tab::Needs);
+    for (more, expected) in [(0, "  Also 3 in 2 projects · /project"), (1, "  Also 3+ in 2 projects · /project")] {
         approvals(&mut root, &[], more);
-        let part = launchpad::read(&root, &tui, &words, NOW);
-        assert_eq!(part.other_needs.as_deref(), Some(expected.as_bytes()));
+        let view = build(&root, &tui);
+        assert_eq!(body(view.tree()).last().unwrap().as_ref(), expected.as_bytes());
     }
 }
 
 #[test]
 fn other_projects_alone_do_not_add_a_row_or_walk() {
     let (root, _) = needs_home(false, false);
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Needs);
     let view = build(&root, &tui);
     let lines = body(view.tree());
-    let start = heading(&lines, b"Needs you").unwrap();
-    let following = &lines.as_slice()[start + 1..];
-    assert_eq!(following[0].as_ref(), "  2 in shop · /project shop".as_bytes());
-    assert_eq!(following[1].as_ref(), b"Start");
-    assert_eq!(
-        crate::arrow(&view, crate::Arrow::Up),
-        Some(crate::Event::Picked { row: Some(crate::Row::Start { command: crate::Own::Ask }) })
-    );
+    assert_eq!(lines.get(0).unwrap().as_ref(), b"Nothing needs you.");
+    assert_eq!(lines.last().unwrap().as_ref(), "  2 in shop · /project shop".as_bytes());
+    assert_eq!(crate::arrow(&view, crate::Arrow::Up), None);
     assert!(!crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     assert_eq!(foot::read(&root, &tui, &f::words(), NOW).needs.count, 0);
     tui.step(Told::Walk { first: None });
@@ -2536,14 +1851,14 @@ fn other_projects_alone_do_not_add_a_row_or_walk() {
 #[test]
 fn the_quiet_line_counts_and_walks_only_hello() {
     let (root, _) = needs_home(true, false);
-    let mut tui = Tui::new(f::ADDRESS);
+    let mut tui = on(Tab::Brief);
     let words = f::words();
     let view = build(&root, &tui);
     assert!(
         heading(&body(view.tree()), b"Three pieces of work landed since you last looked. One thing needs you.")
             .is_some()
     );
-    assert_eq!(f::text(view.tree(), f::find(view.tree(), Role::Text, b"1 needs you")).as_ref(), b"1 needs you");
+    f::find(view.tree(), Role::Text, b"1 needs you");
     assert!(crate::offered_own(&root, &tui).contains(&crate::Own::Needs));
     let object = c::ObjectKey::Question { task: CHAT, message: 1 };
     tui.step(Told::Walk { first: None });
@@ -2551,8 +1866,7 @@ fn the_quiet_line_counts_and_walks_only_hello() {
     assert_eq!(prompt.head.as_deref(), Some(b"comma or semicolon?".as_slice()));
     assert_eq!(prompt.items.last().unwrap().event, crate::Event::Walk { object, step: crate::WalkStep::Next });
     tui.step(Told::Walked { object });
-    let view = build(&root, &tui);
-    assert!(heading(&body(view.tree()), b"Nothing else needs you.").is_some());
+    assert!(heading(&body(build(&root, &tui).tree()), b"Nothing else needs you.").is_some());
 }
 
 #[test]
@@ -2600,7 +1914,7 @@ fn a_launchpad_budget_hold_changes_from_money_to_an_ordinary_mark() {
     held.task.budget.numbers.budget = LIMIT;
     let mut root =
         home_team(Some(false), &[], &[], &rows, None, Address::Home { project: PROJECT }, LEDE.as_bytes(), false, None);
-    let tui = Tui::new(f::ADDRESS);
+    let tui = on(Tab::Needs);
     for (budgets, mark, funds) in [(c::Budgets::On, "$", true), (c::Budgets::Off, "•", false)] {
         temper_client_view_kit::set_fixture_budgets(&mut root, budgets);
         let view = build(&root, &tui);
@@ -2614,7 +1928,7 @@ fn a_launchpad_budget_hold_changes_from_money_to_an_ordinary_mark() {
                 assert!(said.starts_with(mark.as_bytes()), "{said:?}");
                 assert_eq!(skein_lib::bytes::find(&said, b"31 of 40").is_some(), funds);
             }
-            money |= node.styles.as_slice() == [look::SIGNAL] && said.as_ref() == b"$";
+            money |= node.styles.as_slice() == [look::NEED_MONEY] && said.as_ref() == b"$";
         }
         assert_eq!(holds, SINGLE_HOLD);
         assert_eq!(money, funds);
@@ -2640,7 +1954,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
         Some(&mut loading),
     );
     let watch = loading.project_inbox.expect("project watch");
-    let tui = Tui::new(f::ADDRESS);
+    let tui = on(Tab::Needs);
     let print = |view: &crate::View| {
         let size = Size { columns: 100, rows: 35 };
         let mut frame = Frame::new(size);
@@ -2667,12 +1981,10 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     let lines: Box<[_]> = frame.lines().map(str::trim).collect();
     let notice = "This couldn't be shown: it's too large to read.";
     assert!(
-        lines
-            .windows(3)
-            .any(|lines| lines == ["Needs you", notice, "Needs you: Charter.alternatives passes its bound of 16.",]),
+        lines.windows(2).any(|lines| lines == [notice, "Needs you: Charter.alternatives passes its bound of 16."]),
         "{frame}"
     );
-    for still_shown in [SENTENCE, "Away mode", "Start", "Live"] {
+    for still_shown in ["Chats 1", "Needs you", "Live"] {
         assert!(frame.contains(still_shown), "missing {still_shown}: {frame}");
     }
     assert!(!frame.contains("comma or semicolon?"));
@@ -2693,4 +2005,47 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     let healed = str::from_utf8(&printed).unwrap();
     assert!(healed.contains("comma or semicolon?"));
     assert!(!healed.contains(notice));
+}
+
+#[test]
+fn closed_rows_open_but_cannot_be_renamed_or_closed() {
+    use crate::{Arrow, Event, Own};
+    let rows = [line(ENDED_CHAT, b"Old report", 1, true), line(CHAT, b"Open report", 2, false)];
+    for (rows, next) in [(&rows[..], Some(Row::Chat { task: CHAT })), (&rows[..1], None)] {
+        let root = home(Some(false), rows);
+        let closed = Row::Chat { task: ENDED_CHAT };
+        let mut tui = on(Tab::Chats);
+        assert!(!build(&root, &tui).rows().as_slice().contains(&closed));
+        tui.step(Told::ClosedChats { shown: true });
+        pick(&mut tui, Some(closed), true);
+        let view = build(&root, &tui);
+        assert_eq!(view.picked(), Some((closed, true)));
+        assert_eq!(crate::arrow(&view, Arrow::ClosedChats), Some(Event::ClosedChats { shown: false }));
+        assert_eq!(view.hiding_closed_pick(), Some(next));
+        assert_eq!(
+            crate::arrow(&view, Arrow::Open),
+            Some(Event::Act { act: d::pages::Act::Go { address: Address::Chat { task: ENDED_CHAT } } })
+        );
+        let lines = item_lines(&view);
+        let last = lines.last().unwrap();
+        assert!(last.starts_with(b"Old report"));
+        assert!(skein_lib::bytes::find(last, b"waiting").is_none());
+        let tree = view.tree();
+        assert_eq!(f::find(tree, Role::Paragraph, b"Closed").styles.as_slice(), [look::HEAD]);
+        assert_eq!(painted(tree, look::CHAT_CLOSED), 2);
+        assert!(crate::picked_closable_chat(&root, &tui).is_none());
+        assert!(crate::rename_target(&root, &tui).is_none());
+        let offered = crate::offered_own(&root, &tui);
+        assert!(!offered.contains(&Own::Rename) && !offered.contains(&Own::Close));
+    }
+}
+
+fn painted(tree: &skein_ui::Tree, style: skein_ui::Style) -> usize {
+    let mut count = 0_usize;
+    for node in tree.nodes() {
+        if node.styles.as_slice() == [style] {
+            count = count.saturating_add(1);
+        }
+    }
+    count
 }

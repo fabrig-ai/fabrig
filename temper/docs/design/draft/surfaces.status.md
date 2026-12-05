@@ -227,7 +227,7 @@
     project has open needs Needs you ends with one line, "Also 2 in shop
     · /project shop"; `/project` lists the person's other projects, each
     with its open needs and last activity, or goes to one by name
-    (`../client/tui/pages/launchpad.md`, 7, *Another project*), offered to
+    (`../client/tui/pages/projects.md`, 1), offered to
     a person in two projects or more; and the TUI opens on the project
     last visited at its deployment (`../client/tui/host.md`, 1, *The
     project visited*; `../client/tui/directory.md`, 1). The user's word of

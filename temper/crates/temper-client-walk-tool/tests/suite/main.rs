@@ -209,6 +209,7 @@ tui see "report-format: text or table?"
 tui key paste "/new"
 tui key enter
 tui see "/needs"
+tui key tab
 tui see "Choose a report format: report-format"
 tui mark
 tui key paste "/needs"
@@ -293,8 +294,9 @@ tui mark
     assert!(prompt_html.contains("data-journey-key=\"enter\" data-journey-next=\"03.html\""), "{prompt_html}");
     let answered = String::from_utf8_lossy(&pages[Path::new("03.txt")]);
     assert!(answered.contains("Nothing else needs you."), "{answered}");
-    assert!(!answered.contains("Needs you"), "{answered}");
-    assert!(!answered.contains("needs you · /needs"), "{answered}");
+    assert!(answered.contains("Needs you   Team"), "the tab no longer has a count: {answered}");
+    assert!(answered.lines().any(|line| line.trim() == "Nothing needs you."), "the tab has no needs: {answered}");
+    assert!(!answered.contains("· /needs"), "{answered}");
     assert!(!String::from_utf8_lossy(&pages[Path::new("03.html")]).contains("data-journey-key"));
 }
 

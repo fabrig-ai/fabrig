@@ -12,7 +12,10 @@ tui see "csv-export: comma or semicolon?"
 tui key paste "/new"
 tui mark
 tui key enter
-tui see "/needs"
+tui see "Tab switches"
+tui see "Add a CSV export to the report"
+tui see "Needs you 1"
+tui key tab
 tui see "Add a CSV export to the report: csv-export"
 tui mark
 tui key paste "/needs"
@@ -21,4 +24,5 @@ tui see "Next"
 tui mark
 tui key enter
 tui see "Nothing else needs you."
+tui see "Nothing needs you."
 tui mark

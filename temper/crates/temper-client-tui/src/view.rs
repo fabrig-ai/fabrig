@@ -1,6 +1,6 @@
 //! The TUI's screens from the client and the TUI's state (temper/docs/design/client/tui/pages/README.md, temper/docs/design/client/tui/pages/launchpad.md and temper/docs/design/client/sign-in.md, 1.1).
 use crate::{
-    Browser, Event, Local, Own, Refusal, Row, Signing, Tui, approval_address, look,
+    Browser, Event, Local, Own, Refusal, Row, Signing, Tab, Tui, approval_address, look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -65,6 +65,14 @@ pub(crate) struct Signed {
 }
 
 #[derive(Debug)]
+struct LaunchpadKeys {
+    tab: Tab,
+    closed_shown: bool,
+    open_chats: u32,
+    first: usize,
+}
+
+#[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the frame's conversation, box, list and return facts are independent"
@@ -82,6 +90,7 @@ pub struct View {
     reply: Box<[Event]>,
     show_offers: Option<u64>,
     rows: List<Row>,
+    launchpad: Option<LaunchpadKeys>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
     page: Option<Box<[u8]>>,
@@ -109,6 +118,7 @@ impl View {
             reply: Box::default(),
             show_offers: None,
             rows: List::with_capacity(0),
+            launchpad: None,
             picked: None,
             row_event: None,
             page: None,
@@ -143,13 +153,51 @@ impl View {
         self.projects_open
     }
 
-    /// The successor of a displayed row, or its predecessor if it is last.
+    /// The tab drawn in the last tree, if the launchpad is ready.
+    #[must_use]
+    pub fn tab(&self) -> Option<Tab> {
+        Some(self.launchpad.as_ref()?.tab)
+    }
+
+    /// The first selectable row of the open tab.
+    #[must_use]
+    pub fn first_row(&self) -> Option<Row> {
+        self.rows.get(0).copied()
+    }
+
+    /// The open tab's window offset for the frame the host lays.
+    #[must_use]
+    pub fn window_first(&self) -> Option<usize> {
+        Some(self.launchpad.as_ref()?.first)
+    }
+
+    /// If the pick is a closed chat, where to put it when that chat is hidden.
+    #[must_use]
+    pub fn hiding_closed_pick(&self) -> Option<Option<Row>> {
+        let open = self.launchpad.as_ref()?.open_chats;
+        let (index, _) = self.picked?;
+        if self.tab() != Some(Tab::Chats) || index < open {
+            return None;
+        }
+        let next = match open.checked_sub(1) {
+            Some(index) => self.rows.get(index).copied(),
+            None => None,
+        };
+        Some(next)
+    }
+
+    /// After closing a chat, pick the next open chat, or its predecessor if it was last.
     #[must_use]
     pub fn adjacent_row(&self, row: Row) -> Option<Option<Row>> {
-        for index in 0..self.rows.len() {
+        let keys = self.launchpad.as_ref()?;
+        if keys.tab != Tab::Chats {
+            return None;
+        }
+        for index in 0..keys.open_chats {
             if self.rows.get(index) == Some(&row) {
-                let other = if let Some(next) = self.rows.get(index.saturating_add(1)) {
-                    Some(*next)
+                let after = index.saturating_add(1);
+                let other = if after < keys.open_chats {
+                    self.rows.get(after).copied()
                 } else if index > 0 {
                     self.rows.get(index.saturating_sub(1)).copied()
                 } else {
@@ -533,6 +581,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.pane = None;
         view.conversation = false;
         view.rows.clear();
+        view.launchpad = None;
         view.picked = None;
         view.box_empty = false;
         view.list_entry = false;
@@ -629,6 +678,45 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.built = Some((root_shown, revision));
     start_ended
 }
+#[expect(clippy::manual_map, reason = "the step records the drawn tab without a closure")]
+fn launchpad_keys(view: &mut View, signed: &Signed) -> Option<Word> {
+    let Body::Launchpad(part) = &signed.body else {
+        view.chat_return_seen = true;
+        view.rows.clear();
+        view.launchpad = None;
+        return None;
+    };
+    view.chat_return_seen = part.chat_return_seen;
+    view.rows = part.rows();
+    view.launchpad = match part.tab {
+        Some(tab) => Some(LaunchpadKeys {
+            tab,
+            closed_shown: part.closed_shown,
+            open_chats: u32::try_from(part.open_chats).expect("open chat count fits"),
+            first: part.window_first(),
+        }),
+        None => None,
+    };
+    let (row, in_list) = part.picked?;
+    for index in 0..view.rows.len() {
+        if view.rows.get(index) != Some(&row) {
+            continue;
+        }
+        view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close)));
+        view.row_event = Some(row_event(row, &part.address));
+        let page = match row {
+            Row::Chat { task } => Some(Address::Chat { task }),
+            Row::Goal { task } => Some(Address::Task { task }),
+            Row::Need { .. } | Row::Role { .. } => None,
+        };
+        if let Some(page) = page {
+            view.focus = Some(page_address(&part.address, &page));
+        }
+        return view.list_focused().then_some(part.row_keys(row));
+    }
+    None
+}
+
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut Queue<Patch>) {
     view.shown = view.shown.wrapping_add(1);
@@ -655,34 +743,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.row_event = None;
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
-    let mut row_keys = None;
-    if let Body::Launchpad(part) = &signed.body {
-        view.chat_return_seen = part.left_off_ready;
-        view.rows = part.rows();
-        if let Some((row, in_list)) = part.picked {
-            for index in 0..view.rows.len() {
-                if view.rows.get(index) == Some(&row) {
-                    view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close)));
-                    if view.list_focused() {
-                        row_keys = Some(part.row_keys(row));
-                    }
-                    view.row_event = Some(row_event(row, &part.address));
-                    let page = match row {
-                        Row::Chat { task } => Some(Address::Chat { task }),
-                        Row::Goal { task } => Some(Address::Task { task }),
-                        Row::Need { .. } | Row::Role { .. } | Row::Start { .. } => None,
-                    };
-                    if let Some(page) = page {
-                        view.focus = Some(page_address(&part.address, &page));
-                    }
-                    break;
-                }
-            }
-        }
-    } else {
-        view.chat_return_seen = true;
-        view.rows.clear();
-    }
+    let row_keys = launchpad_keys(view, signed);
     view.reply.clone_from(&signed.foot.reply);
     view.box_empty = match &signed.foot.composer {
         Some(composer) => composer.value.is_empty(),
@@ -879,6 +940,7 @@ pub enum Arrow {
     Down,
     Tab,
     BackTab,
+    ClosedChats,
     Open,
 }
 
@@ -889,16 +951,15 @@ fn row_event(row: Row, origin: &crate::Origin) -> Event {
         Row::Goal { task } => Event::Open { address: page_address(origin, &Address::Task { task }) },
         Row::Need { object } => Event::WalkFrom { object },
         Row::Role { project, task } => Event::Act { act: Act::Go { address: Address::Talk { project, task } } },
-        Row::Start { command } => Event::Own { command },
     }
 }
 
-fn section(row: Row) -> u8 {
-    match row {
-        Row::Chat { .. } | Row::Goal { .. } => 0,
-        Row::Need { .. } => 1,
-        Row::Role { .. } => 2,
-        Row::Start { .. } => 3,
+fn turn_tab(tab: Tab, forward: bool) -> Tab {
+    match (tab, forward) {
+        (Tab::Chats, true) | (Tab::Team, false) => Tab::Needs,
+        (Tab::Needs, true) | (Tab::Brief, false) => Tab::Team,
+        (Tab::Team, true) | (Tab::Chats, false) => Tab::Brief,
+        (Tab::Brief, true) | (Tab::Needs, false) => Tab::Chats,
     }
 }
 
@@ -913,42 +974,25 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     if !view.list_entry {
         return None;
     }
+    if arrow == Arrow::Tab || arrow == Arrow::BackTab {
+        return Some(Event::Tab { tab: turn_tab(view.tab()?, arrow == Arrow::Tab) });
+    }
     let Some((index, true)) = view.picked else {
         return match arrow {
-            Arrow::Up | Arrow::Down => Some(Event::Picked { row: Some(*view.rows.get(0)?) }),
-            Arrow::Tab | Arrow::BackTab | Arrow::Open => None,
+            Arrow::Up | Arrow::Down => Some(Event::Picked { row: Some(view.first_row()?) }),
+            Arrow::Tab | Arrow::BackTab | Arrow::ClosedChats | Arrow::Open => None,
         };
     };
-    let current = section(*view.rows.get(index)?);
     let next = match arrow {
         Arrow::Up if index == 0 => return Some(Event::Picked { row: None }),
         Arrow::Up => index.saturating_sub(1),
         Arrow::Down => index.saturating_add(1),
-        Arrow::Tab => {
-            let mut next = index;
-            for at in index.saturating_add(1)..view.rows.len() {
-                if section(*view.rows.get(at)?) != current {
-                    next = at;
-                    break;
-                }
-            }
-            next
-        }
-        Arrow::BackTab => {
-            let mut first = 0;
-            for at in 1..=index {
-                let before = section(*view.rows.get(at.saturating_sub(1))?);
-                let here = section(*view.rows.get(at)?);
-                if here == current {
-                    break;
-                }
-                if here != before {
-                    first = at;
-                }
-            }
-            first
+        Arrow::ClosedChats => {
+            let keys = view.launchpad.as_ref()?;
+            return (keys.tab == Tab::Chats).then_some(Event::ClosedChats { shown: !keys.closed_shown });
         }
         Arrow::Open => return view.row_event.clone(),
+        Arrow::Tab | Arrow::BackTab => return None,
     };
     Some(Event::Picked { row: view.rows.get(next).copied() })
 }
@@ -1025,8 +1069,8 @@ pub fn rename_target<'a>(root: &'a Domain, tui: &Tui) -> Option<(u32, &'a jig_cl
         return Some((task.project, &task.chip));
     }
     let (Row::Chat { task }, _) = tui.picked()? else { return None };
-    let row = pages.left_off()?.chat(client, task)?;
-    if row.ended_at.is_some() || temper_client_domain::pages::chats::ended(&row.chip) || tui.closed_chat(task) {
+    let row = pages.live_chat(client, task)?;
+    if tui.closed_chat(task) {
         return None;
     }
     Some((row.project, &row.chip))
@@ -1057,8 +1101,6 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         }
         commands.push(Own::Tell).expect("chat commands counted");
     } else if let Some(project) = root.pages().project() {
-        // Only the brief is read here; its availability does not depend on the clock.
-        let brief = temper_client_domain::pages::home::facts(root, project, Wall::from_nanos(0)).brief().is_some();
         let no_list = root.pages().listing().is_none()
             && temper_client_view_parts::shared::confirmation(root).is_none()
             && !tui.quitting();
@@ -1071,7 +1113,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
                 Own::Theme => false,
                 Own::Web => web,
-                Own::Brief => brief,
+                Own::Brief => tui.place().is_none() && root.client().link().state != Link::OutOfDate,
                 Own::Needs => no_list && has_needs(root),
             };
             if offered {

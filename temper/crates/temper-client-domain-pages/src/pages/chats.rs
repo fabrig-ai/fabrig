@@ -429,6 +429,20 @@ impl Chats {
         let Some(query) = &self.live_list.query else { return false };
         query.project == Some(project) && self.page_delivered && self.live_answered(client)
     }
+    // The start waits for the watch, not its live traversal or closed page.
+    pub(super) fn first_window_answered(&self, client: &Client) -> bool {
+        if self.live_list.query.is_none() {
+            return true;
+        }
+        let Some(document) = client.document(self.live) else { return false };
+        if document.too_large.is_some() || document.state == jig_client::State::Ended {
+            return false;
+        }
+        match document.latest {
+            Some(Latest::Jig(Delivery::Tasks(_))) => true,
+            Some(Latest::Jig(_) | Latest::Family(_)) | None => false,
+        }
+    }
     fn live_answered(&self, client: &Client) -> bool {
         self.live_list.answered() || self.too_large(client).is_some()
     }

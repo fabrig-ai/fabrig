@@ -1,0 +1,60 @@
+
+  ▄█▀▀   temper
+ ▄█▄█▄█  127.0.0.1:8367
+ Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
+                                    ─────
+ Three pieces of work landed since you last looked. One thing needs you.
+
+ 3 changes landed overnight.
+ csv-export is two of three tasks in; one waits on you.
+                                              written by the status agent 07:42
+
+ Your goals
+   csv-export                         ✦ Working       2 of 3 tasks  today 07:42
+   Porter's budget                    waiting on you                today 07:41
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+❯ What do you want to do in Hello?  / for commands
+────────────────────────────────────────────────────────────────────────────────
+ ● Live · Hello · Claude Opus 5.5 · high                   4+ need you · /needs
+--
+................................................................................
+..abbb...cccccc.................................................................
+.aadddd..eeeeeeeeeeeeee.........................................................
+.eeeeeeee...eeeeeeeeefff...eeeeee...ggggg..........................eeeeeeeeeeee.
+....................................ggggg.......................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+..............................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+................................................................................
+.cccccccccc.....................................................................
+......................................hhhhhhhhhhhhhhhheeeeeeeeeeeeeeeeeeeeeeeee.
+......................................ffffffffffffffffeeeeeeeeeeeeeeeeeeeeeeeee.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............................
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+.hhhhhhiiieeeeeiiieeeeeeeeeeeeeeeeeeeeee...................fffffffffffiiieeeeee.
+--
+a: fore #1B76FD
+b: fore #00C4FE
+c: bold
+d: fore #8E2CF8
+e: fore #7A736A
+f: fore #B8664E
+g: fore #B8664E bold
+h: fore #3F7D4E
+i: fore #B5AEA3
+cursor 21 2

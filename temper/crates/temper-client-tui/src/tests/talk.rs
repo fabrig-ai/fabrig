@@ -217,20 +217,17 @@ fn a_proposal_is_accepted_or_set_aside_for_that_card() {
 }
 #[test]
 fn talk_lists_roles_in_team_order_with_areas_or_now() {
-    let root = launchpad::team::root(launchpad::team::Fixture {
+    let mut root = launchpad::team::root(launchpad::team::Fixture {
         roles: Some(&[b"Prover", b"Triager"]),
         areas: true,
         you: true,
     });
     let mut tui = Tui::new(f::ADDRESS);
     assert!(crate::offered_own(&root, &tui).windows(2).any(|items| items == [Own::Talk, Own::Ask]));
+    launchpad::slash_words(&mut root);
     let view = build(&root, &tui);
-    assert!(view.tree().nodes().iter().any(|node| {
-        node.role == Role::Item
-            && f::text(view.tree(), node)
-                .strip_prefix(b"/talk ")
-                .is_some_and(|description| description.trim_ascii_start() == b"a role, about its area")
-    }));
+    let command = f::find(view.tree(), Role::MenuItem, b"/talk");
+    assert_eq!(command.description.as_deref(), Some(b"A role, about its area".as_slice()));
     tui.step(Told::TalkList { open: true });
     let list = foot::read(&root, &tui, &f::words(), WALL).list.unwrap();
     assert_eq!(list.head.as_deref(), Some(b"Talk with a role on Hello".as_slice()));

@@ -24,6 +24,44 @@ pub(crate) struct Notes {
     pub terminal_login_too_large: Option<jig_client::TooLarge>,
 }
 impl Notes {
+    pub(crate) const fn present(&self) -> bool {
+        !self.lines.is_empty()
+            || self.gave_up.is_some()
+            || self.follows_end()
+            || self.link.is_some()
+            || self.terminal_login_too_large.is_some()
+    }
+
+    pub(crate) fn rows(&self, width: usize, words: &Words) -> usize {
+        use crate::view::launchpad::window::wrapped;
+        use temper_client_view_words::words::Word as Shared;
+        let mut rows = 0_usize;
+        if let Some(refused) = self.terminal_login_too_large {
+            let w = words.view();
+            let subject = w.say(Shared::WelcomeClaudeLogin, &[]);
+            rows = wrapped(&w.say(Shared::PartTooLarge, &[]), width)
+                .saturating_add(wrapped(&shared::too_large_details(w, &subject, refused), width));
+        }
+        for note in &self.lines {
+            rows = rows.saturating_add(wrapped(note, width));
+        }
+        if let Some(note) = &self.gave_up {
+            rows = rows.saturating_add(wrapped(note, width));
+        }
+        if let Some(log) = &self.log {
+            rows = rows.saturating_add(log_rows(log, None, None, width));
+        }
+        if let Some(stopping) = &self.stopping {
+            rows = rows.saturating_add(log_rows(&stopping.log, Some(&stopping.hint), stopping.end.as_deref(), width));
+        }
+        if let Some(link) = &self.link {
+            for (note, _) in link_lines(link, words) {
+                rows = rows.saturating_add(wrapped(&note, width));
+            }
+        }
+        rows
+    }
+
     pub(crate) const fn follows_end(&self) -> bool {
         self.log.is_some() || self.stopping.is_some()
     }
@@ -169,25 +207,40 @@ pub(crate) fn draw_other_notes(b: &mut Builder, notes: &Notes, words: &Words) {
 }
 pub(crate) fn draw_link_note(b: &mut Builder, notes: &Notes, words: &Words) {
     if let Some(link) = &notes.link {
-        // Paragraphs wrap to their own column, as on the welcome (client/tui/box.md, `/web`).
-        text(b, Role::Paragraph, &words.say(Word::WebOpen, &[]), Some(look::NOTE));
-        text(b, Role::Paragraph, b"", None);
-        text(b, Role::Paragraph, link, None);
-        text(b, Role::Paragraph, b"", None);
-        text(b, Role::Paragraph, &words.say(Word::LinkOnce, &[]), Some(look::HINT));
-        text(b, Role::Paragraph, &words.say(Word::WebFresh, &[]), Some(look::HINT));
-        let authority = link.strip_prefix(b"http://").unwrap_or(link);
-        let end = skein_lib::bytes::find(authority, b"/").unwrap_or(authority.len());
-        let authority = authority.get(..end).expect("slash is in the link");
-        let origin = crate::Origin::parse(&join(&[b"http://", authority])).expect("front link has a loopback origin");
-        text(
-            b,
-            Role::Paragraph,
-            &words.say(Word::ApprovalTunnel, &[Hole::Name(super::super::port(&origin))]),
-            Some(look::HINT),
-        );
+        for (note, style) in link_lines(link, words) {
+            text(b, Role::Paragraph, &note, style);
+        }
     }
 }
+fn link_lines(link: &[u8], words: &Words) -> [(Box<[u8]>, Option<skein_ui::Style>); 7] {
+    let authority = link.strip_prefix(b"http://").unwrap_or(link);
+    let end = skein_lib::bytes::find(authority, b"/").unwrap_or(authority.len());
+    let authority = authority.get(..end).expect("slash is in the link");
+    let origin = crate::Origin::parse(&join(&[b"http://", authority])).expect("front link has a loopback origin");
+    [
+        (words.say(Word::WebOpen, &[]), Some(look::NOTE)),
+        (Box::default(), None),
+        (link.into(), None),
+        (Box::default(), None),
+        (words.say(Word::LinkOnce, &[]), Some(look::HINT)),
+        (words.say(Word::WebFresh, &[]), Some(look::HINT)),
+        (words.say(Word::ApprovalTunnel, &[Hole::Name(super::super::port(&origin))]), Some(look::HINT)),
+    ]
+}
+
+fn log_rows(log: &LogNote, hint: Option<&[u8]>, end: Option<&[u8]>, width: usize) -> usize {
+    use crate::view::launchpad::window::wrapped;
+    let mut rows = wrapped(&log.head, width);
+    let inside = width.saturating_sub(2); // Description is two columns in.
+    for line in &log.lines {
+        rows = rows.saturating_add(wrapped(line, inside));
+    }
+    for line in [hint, end].into_iter().flatten() {
+        rows = rows.saturating_add(wrapped(line, inside));
+    }
+    rows
+}
+
 fn draw_log(b: &mut Builder, log: &LogNote, hint: Option<&[u8]>, end: Option<&[u8]>) {
     b.open(Role::Log);
     b.end_request(log.end);
