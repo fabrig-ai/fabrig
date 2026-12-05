@@ -2,7 +2,7 @@
 
 use skein_scratch::paths::workspace;
 use temper_client_journeys_tool::{
-    line::{Line, Record},
+    line::{Line, Record, Web},
     recipe::{Chain, SETUPS, Source, WalkLine},
     repository,
 };
@@ -163,6 +163,38 @@ fn widget_commits_the_b0_tree_before_waiting_on_checks() {
 #[test]
 fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks() {
     repository::b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks(&workspace(), b1::FORGE);
+}
+
+#[test]
+fn b1_plan_reads_the_full_question_in_its_steps_not_its_restored_check() {
+    let chain = Chain::read(&workspace().join(SETUPS), "b1-plan").expect("B1 plan chain");
+    let restored = chain.lines(Some("b1-plan")).expect("restored check");
+    assert_eq!(
+        restored.iter().map(|line| line.line.as_ref()).collect::<Vec<_>>(),
+        [b"ctl inbox --until waiting".as_slice(), br#"web see "Projects""#, br#"web see "widget""#],
+        "the restored check sees the waiting inbox and widget on Home"
+    );
+    let own: Vec<_> = chain
+        .lines(None)
+        .expect("walkable chain")
+        .into_iter()
+        .filter(|line| matches!(&line.source, Source::Recipe { name, .. } if name == "b1-plan"))
+        .collect();
+    let (steps, check) = own.split_at(own.len() - restored.len());
+    assert_eq!(check, restored, "restoring runs only the check");
+    let [open, see] = &steps[steps.len() - 2..] else { panic!("the plan ends by reading the question") };
+    assert_eq!(
+        Line::parse(&open.line).expect("open line").record(),
+        &Record::Web(Web::Reload(b"/needs/1?at=question-1".as_slice().into())),
+        "open the question that b1-landed answers"
+    );
+    let person: serde_json::Value = serde_json::from_slice(b1::PERSON).expect("B1 person fixture");
+    let question = person["question"].as_str().expect("full question in the fixture");
+    assert_eq!(
+        Line::parse(&see.line).expect("see line").record(),
+        &Record::Web(Web::See(question.as_bytes().into())),
+        "witness the whole question on its detail page"
+    );
 }
 
 #[test]

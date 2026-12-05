@@ -1,11 +1,13 @@
 //! Decisions and Overturn cross both roots (temper/docs/design/domain/forge/attention.md, 4 and 5).
 use jig_client_kit::harness::{App, ClientId, Duty, Front};
+use skein_fake_person::{Face, Find, Found, Target, TreeFace};
 use skein_lib::{Duration, Env, Queue, RequestEnvelope, Time, Wall};
 use skein_ui::{Role, State};
 use smith_domain_session::llm::{self, Block, Message};
 use temper_client_domain::{
     Action, Address, Event, Request,
-    pages::{Act, all_home, decided, home, needs},
+    address::{Filter, InboxDetail},
+    pages::{Act, all_home, home, needs},
 };
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 use temper_client_protocol_wire::{self as wire, v1 as w};
@@ -38,6 +40,7 @@ struct Story {
     env: Env<temper_client_domain::Limits>,
     inputs: Vec<(u64, u64, u64, Box<[u8]>)>,
     keep_settings: bool,
+    browser: bool,
     dial_key: u8,
 }
 impl Story {
@@ -56,6 +59,7 @@ impl Story {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             inputs: Vec::new(),
             keep_settings: false,
+            browser: false,
             dial_key: 220,
         };
         assert_eq!(story.client(fixtures::PARTY), CLIENT);
@@ -160,9 +164,6 @@ impl Story {
             }
         }
         panic!("clients and engine did not settle");
-    }
-    fn act(&mut self, act: decided::Act) {
-        self.event(CLIENT, Event::Act { action: Action::Pages(Act::Decided(act)) }.into());
     }
     #[expect(clippy::needless_pass_by_value, reason = "the story takes a built wire position")]
     fn set_dial(&mut self, client: ClientId, project: u32, position: w::ReachDial) {
@@ -269,6 +270,7 @@ impl Story {
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             inputs: Vec::new(),
             keep_settings,
+            browser: keep_settings,
             dial_key: 220,
         };
         assert_eq!(story.client(fixtures::PARTY), CLIENT);
@@ -327,7 +329,7 @@ impl Story {
         assert_eq!(project.name.as_deref(), Some(format!("on project-{PROJECT}").as_bytes()));
     }
     fn view(&self) -> View {
-        let mut view = if self.keep_settings {
+        let mut view = if self.browser {
             let mut words = fixtures::phrasebooks(&self.env.limits);
             words.shell = temper_client_view::words::Shell::Browser;
             let bounds = fixtures::view_bounds(&self.env.limits, &words);
@@ -368,27 +370,30 @@ impl Story {
         self.event(CLIENT, event);
     }
     fn open_need(&mut self, question: &[u8]) {
+        self.open_detail(&super::need_link(question), question);
+        assert!(matches!(self.address(), Address::InboxDetail { detail: InboxDetail::Need(_), .. }));
+    }
+    fn open_decision(&mut self, question: &[u8], nth: u32) {
+        let row = Find::exactly_named(Role::Link, question)
+            .within(Box::new([Target::Role { role: Role::Region, name: b"Decided for you".as_slice().into() }]))
+            .nth(nth);
+        self.open_detail(&row, question);
+        assert!(matches!(self.address(), Address::InboxDetail { detail: InboxDetail::Decided { .. }, .. }));
+        self.sees(b"Asked by");
+        self.sees(b"Took");
+    }
+    fn open_detail(&mut self, row: &Find, question: &[u8]) {
         let mut view = self.view();
-        let nodes = Temper::tree(&view).nodes();
-        let (_, row) = nodes
-            .iter()
-            .enumerate()
-            .find(|(index, node)| {
-                node.role == Role::Button
-                    && nodes.iter().skip(*index).take(usize::try_from(node.size).expect("subtree size")).any(|child| {
-                        child.text.iter().any(|run| run.text.windows(question.len()).any(|part| part == question))
-                    })
-            })
-            .expect("closed need row contains the question");
-        let id = row.id;
-        let event = Temper::act(&mut view, id, skein_ui::Act::Press).expect("bound need row");
+        let Found::Node(id) = TreeFace::new(Temper::tree(&view)).find(row) else { panic!("missing {row:?}") };
+        assert!(!Temper::tree(&view).disabled(id));
+        let event = Temper::act(&mut view, id, skein_ui::Act::Press).expect("bound row link");
         self.event(CLIENT, event);
-        assert!(
-            Temper::tree(&self.view())
-                .nodes()
-                .iter()
-                .any(|node| { node.role == Role::Heading { level: 1 } && node.name.as_deref() == Some(question) })
-        );
+        let view = self.view();
+        let heading = Find::exactly_named(Role::Heading { level: 1 }, question);
+        assert!(matches!(TreeFace::new(Temper::tree(&view)).find(&heading), Found::Node(_)));
+    }
+    fn address(&self) -> &Address {
+        self.probes[CLIENT.0].root.person().pages().address()
     }
     fn sees(&self, words: &[u8]) {
         let view = self.view();
@@ -581,6 +586,7 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
     limits.client.domain.handles = 18;
     limits.client.domain.watches = 18;
     let mut story = Story::with_front(fixtures::across_work_people(limits), limits);
+    story.browser = true;
     story.front.answer_runs = false;
     let mut goals = Vec::new();
     for project in [PROJECT, OTHER_PROJECT] {
@@ -606,7 +612,17 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
         ]
     );
     assert!(facts.decided[0].line.at < facts.decided[1].line.at, "oldest decision first");
-    story.act(decided::Act::Overturn { project: OTHER_PROJECT, number: facts.decided[1].line.number });
+    let number = facts.decided[0].line.number;
+    assert_eq!(number, facts.decided[1].line.number, "decision numbers are local to projects");
+    for (nth, (project, task)) in [(PROJECT, first), (OTHER_PROJECT, second)].into_iter().enumerate() {
+        story.event(CLIENT, Temper::went(Address::AllHome));
+        story.open_decision(b"Which implementation?", u32::try_from(nth).expect("two decisions"));
+        let detail = InboxDetail::Decided { number, project: Some(project) };
+        assert_eq!(*story.address(), Address::InboxDetail { filter: Filter::ALL, detail });
+        story.sees(format!("decided for you · Task {task}").as_bytes());
+    }
+    story.press(Role::Button, b"Overturn");
+    story.sees(b"Overturned");
     let decisions = story.decisions();
     assert!(decisions.iter().any(|row| row.project == OTHER_PROJECT && row.task == *second && row.overturned));
     assert!(decisions.iter().any(|row| row.project == PROJECT && row.task == *first && !row.overturned));
@@ -732,7 +748,11 @@ fn a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set() {
             .any(|node| { node.role == Role::Button && node.name.as_deref() == Some(b"Try the other implementation") }),
         "Decided carries on without asking"
     );
+    story.open_decision(b"Which local implementation?", 0);
+    story.sees(b"Allowed");
+    story.sees(b"implementation choices. Your dial is hands-off.");
     story.press(Role::Button, b"Overturn");
+    story.sees(b"Overturned");
     let decisions = story.decisions();
     let [decision] = decisions.as_slice() else { panic!("one decision: {decisions:?}") };
     assert!(decision.overturned, "Overturn saves its mark");
@@ -741,6 +761,7 @@ fn a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set() {
     }), "the goal's run hears the person's overturn: {:?}", story.inputs);
     assert!(story.call(&run, 3, b"message", br#"{"target":1,"form":"question","words":"Which local implementation after overturn?\nChoice: Try the other implementation\nChoice: Keep the chosen implementation"}"#).starts_with("Message "));
     story.sees(b"Overturned: it asks you again");
+    story.needs();
     story.sees(b"Needs you 1");
     story.open_need(b"Which local implementation after overturn?");
     assert!(
@@ -820,11 +841,10 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     );
     assert!(story.call(&run, 2, b"message", br#"{"target":1,"form":"question","words":"Which local implementation?\nChoice: Use Small\nChoice: Use Broad"}"#).starts_with("Message "));
     story.needs();
-    story.sees(b"Which local implementation?");
+    story.open_need(b"Which local implementation?");
     story.sees(b"Use Small");
-    story.sees(
-        "Reached you because it is an implementation choice, which asks you unless your dial is hands-off.".as_bytes(),
-    );
+    story.sees(b"Why you");
+    story.sees(b"it is an implementation choice, which asks you unless your dial is hands-off");
     story.does_not_see(b"Stop asking");
     story.does_not_see(b"Keep asking");
 
@@ -875,8 +895,11 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     );
     story.needs();
     story.sees("Decided for you · 1".as_bytes());
-    story.sees(b"Allowed: implementation choices. Your dial is hands-off.");
-    story.sees(b"Which local implementation?");
+    story.open_decision(b"Which local implementation?", 0);
+    story.sees(b"Allowed");
+    story.sees(b"implementation choices. Your dial is hands-off.");
+    story.needs();
+    story.open_need(b"Which local implementation?");
     story.sees(b"Use Small");
 
     story.after(Duration::from_nanos(1));
@@ -899,10 +922,12 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     story.needs();
     story.open_need(b"Buy more capacity?");
     story.sees(b"Buy more capacity?");
-    story.sees(b"Reached you because it spends money past a budget, which always waits for you.");
+    story.sees(b"Why you");
+    story.sees(b"it spends money past a budget, which always waits for you");
     story.does_not_see(b"Stop asking");
 
     story.set_dial(CLIENT, PROJECT, w::ReachDial::AsSet);
+    story.needs();
     story.open_need(b"Which local implementation?");
     story.sees(b"Which local implementation?");
     story.sees(b"Use Small");
@@ -914,8 +939,11 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     asked_after(&rows, &story.decisions());
     story.needs();
     story.sees("Decided for you · 1".as_bytes());
-    story.sees(b"Allowed: implementation choices. Your dial is hands-off.");
-    story.sees(b"Which local implementation?");
+    story.open_decision(b"Which local implementation?", 0);
+    story.sees(b"Allowed");
+    story.sees(b"implementation choices. Your dial is hands-off.");
+    story.needs();
+    story.open_need(b"Which local implementation?");
     story.sees(b"Use Small");
 }
 

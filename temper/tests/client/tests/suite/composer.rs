@@ -97,11 +97,15 @@ fn a_long_reply_is_answered() {
     let asker = world.front().engine.task(task).unwrap().delegates[0];
     let question = world.front().engine.task(asker).unwrap().questions[0].number;
     let client = f::long_messages_client(&mut world, f::inbox());
+    let row = super::need_link(b"Which path?");
     let words = vec![b'r'; 8193];
     follow(
         &mut world,
         client,
         vec![
+            Step::See { find: row.clone(), within: f::WITHIN },
+            Step::Press { find: row },
+            Step::See { find: Find::exactly_named(Role::Heading { level: 1 }, b"Which path?"), within: f::WITHIN },
             Step::See { find: Find::named(Role::TextArea, b"Or tell it something else"), within: f::WITHIN },
             type_words(b"Or tell it something else", &words),
             see(b"That's 1 character over what one message holds."),

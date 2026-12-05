@@ -71,8 +71,10 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     run_for(&mut world, fixtures::WITHIN);
     assert_eq!(task_phase(&world, person), Phase::Idle);
 
-    world.go(person, inbox);
+    world.go(person, inbox.clone());
     see_refusal(&mut world, person);
+    let window = world.root(person).person().pages().inbox().expect("project inbox").window;
+    let subscription = world.front().needs_list_watch(person, window).expect("refused watch stays subscribed");
     let proposal = format!("t{large_task}/{large_proposal}");
     let rejected = call(
         &mut world,
@@ -85,11 +87,15 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
         person,
         vec![
             Step::Gone { find: Find::exactly_named(Role::Status, TOO_LARGE), within: fixtures::WITHIN },
-            see(Find::text(SMALL_PROPOSAL)),
+            see(Find::exactly_named(Role::Link, SMALL_PROPOSAL)
+                .within(Box::new([Target::ExactRole {
+                    role: Role::Region, name: "Needs you · 1".as_bytes().into()
+                }]))),
             see(Find::exactly_named(Role::Status, LIVE)),
         ],
     );
     let root = world.root(person).person();
+    assert_eq!(root.pages().address(), &inbox, "recovery stays on the list");
     let inbox = root.pages().inbox().expect("project inbox");
     assert!(inbox.delivered(root.client()));
     assert_eq!(inbox.too_large(root.client()), None);
@@ -97,6 +103,7 @@ fn a_large_project_inbox_heals_without_reopening_the_link() {
     run_for(&mut world, receiving.client.domain.backoff.first.saturating_add(fixtures::WITHIN));
     assert_eq!(world.root(person).person().client().link().state, Link::Live);
     assert_eq!(world.front().client_stream(person), Some(stream), "the original stream never reopened");
+    assert_eq!(world.front().needs_list_watch(person, window), Some(subscription), "the same watch healed");
 }
 
 fn propose(world: &mut Clients, agent: ClientId, key: &[u8], reason: &[u8], instructions: usize) -> (u64, u64) {
@@ -155,7 +162,7 @@ fn task_phase(world: &Clients, person: ClientId) -> Phase {
 }
 
 fn see_refusal(world: &mut Clients, person: ClientId) {
-    let needs = || Target::ExactRole { role: Role::Region, name: Box::from(&b"Needs you"[..]) };
+    let needs = || Target::Role { role: Role::Main, name: Box::new([]) };
     let details = format!("Needs you: Owned.record passes its bound of {BOUND}.");
     walk(
         world,

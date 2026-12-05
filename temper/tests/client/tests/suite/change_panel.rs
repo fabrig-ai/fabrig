@@ -405,14 +405,18 @@ fn a_change_handed_its_pushed_branch_lands_after_ci_and_its_gate() {
     assert_eq!(line.required, 1);
     assert_eq!(&line.remaining, &Some(1));
     assert!(line.counted.is_empty());
-    let approval = Find::exactly_named(Role::Heading { level: 1 }, "Approve Update repository on Forgejo".as_bytes());
+    let title = b"Approve Update repository on Forgejo";
+    let row = super::need_link(title);
+    let approval = Find::exactly_named(Role::Heading { level: 1 }, title);
     let review = Find::exactly_named(Role::Link, "Review on Forgejo ↗".as_bytes());
     world.person(
         person,
         vec![
             Step::Go { address: fixtures::inbox() },
+            Step::See { find: row.clone(), within: fixtures::WITHIN },
+            Step::Press { find: row },
             Step::See { find: approval.clone(), within: fixtures::WITHIN },
-            Step::See { find: Find::text(b"an approval"), within: fixtures::WITHIN },
+            Step::See { find: Find::text("approval · Task".as_bytes()), within: fixtures::WITHIN },
             Step::See {
                 find: Find::text(b"The deployment's landing rule 1 asks for one approval by an owner."),
                 within: fixtures::WITHIN,
@@ -520,7 +524,7 @@ approvals = [{ role = 0, people = 1, freshness = 'clean' }]
     assert_eq!(facts(world.front(), goal).pull.merged, None);
 }
 
-// client/forge/README.md, 4.1: one plain size chip on the approval card under Needs you.
+// temper/docs/design/client/forge/README.md, 4.1: one plain size chip on the approval detail.
 fn approval_size(world: &World<Temper, Joint>, person: ClientId, approval: &Find, expected: &[u8]) {
     use temper_client_view::look;
     let nodes = world.tree(person).nodes();
@@ -528,7 +532,7 @@ fn approval_size(world: &World<Temper, Joint>, person: ClientId, approval: &Find
     let cards: Vec<_> = nodes
         .iter()
         .enumerate()
-        .filter(|(_, node)| node.styles.as_slice().contains(&look::ASK))
+        .filter(|(_, node)| node.styles.as_slice().contains(&look::NEED_BOX))
         .map(|(start, node)| &nodes[start..start + usize::try_from(node.size).expect("card span")])
         .filter(|card| card.iter().any(|node| node.id == question.id))
         .collect();
