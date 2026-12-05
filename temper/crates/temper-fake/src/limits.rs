@@ -38,21 +38,27 @@ pub const OBSERVATION_STATE_BYTES: u32 = 1 << 20;
 /// Eight requests beside deliveries, port-zero admission and no frozen peer records.
 #[must_use]
 pub fn peer() -> Limits {
+    peer_with_connections(CONNECTIONS)
+}
+
+/// The same buffers with a composed world's concurrent connection allowance.
+#[must_use]
+pub fn peer_with_connections(connections: u32) -> Limits {
     let mut io = jig_protocol_config::stock().io;
-    io.sockets = CONNECTIONS.saturating_mul(2).saturating_add(1);
-    io.refusals = CONNECTIONS;
+    io.sockets = connections.saturating_mul(2).saturating_add(1);
+    io.refusals = connections;
     io.intake = BUFFER;
     io.receive = READ;
     io.output = BUFFER;
     io.sends = 2;
-    io.accepts = CONNECTIONS;
-    io.backlog = CONNECTIONS;
+    io.accepts = connections;
+    io.backlog = connections;
     io.close_timeout = Duration::from_millis(100);
     io.names = 0;
     io.retry = Duration::from_millis(1);
     Limits {
         io,
-        connections: CONNECTIONS,
+        connections,
         queue: QUEUE,
         plaintext: BUFFER,
         ciphertext: BUFFER,

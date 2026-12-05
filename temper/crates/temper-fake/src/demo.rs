@@ -1,10 +1,11 @@
 //! The box's scripted provider and embedded scripts (temper/docs/design/protocol/configuration/providers.md, 4).
-use crate::{Refusal, llm, read};
+use crate::{Refusal, llm, read, whiteboard};
 use alloc::boxed::Box;
 use core::net::SocketAddr;
 use jig_protocol_config::{self as config, Directory, Path};
 use skein_fake_llm_domain::api;
 use skein_lib::{List, bytes};
+use temper_engine_domain_forge_vocabulary::playground_story::Story;
 
 pub(crate) const SCRIPTED_WINDOW: u32 = 1_048_576;
 pub(crate) const SCRIPTED_OUTPUT: u32 = 8192;
@@ -48,6 +49,7 @@ pub fn key(file: &[u8]) -> Result<&[u8], KeyRefused> {
 pub struct Demo {
     llm: llm::Document,
     provider: u32,
+    story: Story,
 }
 impl Demo {
     #[must_use]
@@ -57,6 +59,10 @@ impl Demo {
     #[must_use]
     pub fn provider(&self) -> u32 {
         self.provider
+    }
+    #[must_use]
+    pub fn story(&self) -> &Story {
+        &self.story
     }
 }
 /// What the demo is checked against, all from the checked document.
@@ -96,20 +102,21 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
         Ok(path) => path,
         Err(what) => return Err(read::kind(&p, what)),
     };
-    let llm = llm::Document::embedded(listen, key, models, decode_scripts(SCRIPTS)?);
-    Ok(Some(Demo { llm, provider: 3 }))
+    let screenplay = whiteboard::load()?;
+    let llm = llm::Document::embedded(listen, key, models, decode_scripts(screenplay.scripts())?);
+    Ok(Some(Demo { llm, provider: 3, story: screenplay.story().clone() }))
 }
 
-/// The playground's scripts, embedded and checked as protocol/setup/playground.md requires.
-#[expect(clippy::disallowed_macros, reason = "the playground's scripts are the binary's constant")]
-pub const SCRIPTS: &[u8] = include_bytes!("demo/scripts.json");
+/// The Widget fixture's scripts; the stock box uses the Whiteboard screenplay.
+#[expect(clippy::disallowed_macros, reason = "the Widget fixture's embedded scripts")]
+pub const WIDGET_SCRIPTS: &[u8] = include_bytes!("demo/scripts.json");
 
-/// The stock box's commit-check pace; the setup still names the forge and repositories.
-#[expect(clippy::disallowed_macros, reason = "the playground's pace is the binary's constant")]
-pub const FORGE_PACE: &[u8] = include_bytes!("demo/forge-pace.json");
+/// The Widget fixture's commit-check pace.
+#[expect(clippy::disallowed_macros, reason = "the Widget fixture's embedded pace")]
+pub const WIDGET_FORGE_PACE: &[u8] = include_bytes!("demo/forge-pace.json");
 
-pub fn scripts() -> Result<api::Scripts, Refusal> {
-    Ok(decode_scripts(SCRIPTS)?.into_scripts())
+pub fn widget_scripts() -> Result<api::Scripts, Refusal> {
+    Ok(decode_scripts(WIDGET_SCRIPTS)?.into_scripts())
 }
 
 pub(crate) fn decode_scripts(bytes: &[u8]) -> Result<llm::EmbeddedScripts, Refusal> {

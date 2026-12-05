@@ -90,7 +90,7 @@ fn through_shell(mut steps: [Step; 2], script: &str, answer: &Path) -> [Step; 2]
 }
 
 fn board_scripts() -> Value {
-    let mut value: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("embedded scripts");
+    let mut value: Value = serde_json::from_slice(temper_fake::demo::WIDGET_SCRIPTS).expect("embedded scripts");
     let chat = value["cued"]
         .as_array_mut()
         .expect("cued scripts")

@@ -1625,6 +1625,16 @@ fn playground_start_outcomes_encode_every_failure_and_unknown() {
             w::Outcome::StartFailed(w::StartFailed { why: w::StartFailure::NotConnected }),
         ),
         (
+            Some(forge::StartAnswer::Failed(forge::StartFailure::Prelude { act: b"copy".as_slice().into() })),
+            w::Outcome::StartFailed(w::StartFailed {
+                why: w::StartFailure::Prelude(w::PreludeFailed { act: b"copy".as_slice().into() }),
+            }),
+        ),
+        (
+            Some(forge::StartAnswer::Failed(forge::StartFailure::History)),
+            w::Outcome::StartFailed(w::StartFailed { why: w::StartFailure::History }),
+        ),
+        (
             Some(forge::StartAnswer::Failed(forge::StartFailure::Group {
                 why: b"prepare 1 exited 1".as_slice().into(),
             })),

@@ -1,6 +1,8 @@
 //! The page's life, frame and fail-stop hook (temper/docs/design/playground.md, 6;
 //! skein/docs/design/playground.md, 7).
-use super::{Control, Figures, PACES, STORIES, control, memory_words, printed_link, slice_words, time_words};
+use super::{
+    Control, DEFAULT_STORY, Figures, PACES, STORIES, control, memory_words, printed_link, slice_words, time_words,
+};
 use jig_client_shell_web::sign_in;
 use skein_lib::{Time, Wall};
 use skein_ui_web::{
@@ -104,7 +106,7 @@ pub fn start() {
         history,
         inbox: Rc::downgrade(&inbox),
         facts: platform::facts(),
-        story: "a",
+        story: DEFAULT_STORY,
         speed: Speed::ONE,
         figures: Figures::new(),
         failed: false,

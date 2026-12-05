@@ -140,7 +140,7 @@ fn leaving_a_chat_keeps_the_pastes_with_its_words() {
     let duties = press(&mut host, Key::Left);
     admit(&mut host, duties);
     assert!(matches!(host.root.pages().address(), Address::Home { .. }));
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task } } });
     let duties = admit_watches(&mut host, duties);
     let watched = watch(&duties, &w::Subject::Task(w::SubjectTask { task }));
@@ -215,6 +215,6 @@ fn the_link_field_takes_only_its_fitting_prefix() {
         assert_eq!(host.state().field(), &words.as_bytes()[..length]);
         assert!(host.state().notice().is_none());
         empty(&press(&mut host, Key::Control(b'u')));
-        assert_eq!(host.state().field(), []);
+        assert_eq!(host.state().field(), b"");
     }
 }

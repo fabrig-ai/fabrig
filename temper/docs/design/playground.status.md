@@ -11,25 +11,13 @@ world lays the story's disk and handovers through the playground world's
 simulated seconds, its person waiting up to 60 s for each line it
 looks for.
 
-**Departure, 2026-11-12 (the user):** story A's kept log is no longer
-checked at every landing, since every change to the engine's or the
-client's wire made each landing record it again. The walk keeps its own
-checks and writes the log only when asked to record; the three replays
-of the kept log (`walk.rs`'s `story_a_kept_log_replays_natively`,
-`replay.rs`'s `story_a_kept_log_replays_under_the_referee` and
-`temper-playground`'s `story_a_start_makes_its_project_and_adopts_widget`)
-are ignored, to be run by hand after the log is recorded again.
-
-Section 9's replay clear of its byte bounds, when run by hand:
-`walk.rs`'s `story_a_kept_log_replays_natively` is to replay the kept
-log to the same end with story A's deployment as kept and with each
-`*_bytes` override of its engine, its worker and its application doubled.
-`doubled_byte_bounds` leaves out, by name,
-`checkout.name_bytes`, `forge.name_bytes` and `hub.event_bytes`, whose
-doubling startup refuses, and `documents.text_bytes`,
-`tasks.spec_bytes` and `tasks.result_bytes`, counted by payload alone.
+**Departure, 2026-11-12 (the user):** the kept log is not checked at
+ every landing, because engine or client wire changes require recording
+ it again. The walk keeps its own checks and writes the log when asked;
+ the replays run by hand after recording.
 
 - **Not yet:**
+  - 10, the browser walk through the pair tour.
   - 4: the reset without the box: its fake forge's removal waits for the
     box (`domain/forge/adoption-connection.md`, 1, and its status).
   - 6: the playground forge's links shown as text.
@@ -37,45 +25,21 @@ doubling startup refuses, and `documents.text_bytes`,
     `scripts/bundle.sh --playground`, `scripts/release.sh` itself being
     `release.status.md`'s 5; the site and the help link no playground,
     and no private preview of `main` is served.
-  - 8: the documents' capacities sized to story A: its deployment keeps
-    the `small` profile with a few capacities raised, and `memory_bytes`
-    of 2^60 for the engine and its worker
-    (`temper/crates/temper-playground/stories/a/deployment.json`).
-    `temper/docs/development/playground-memory.md` measures the world's
-    native heap, by process, at its first step and its start alone, and
-    the playground world's test holds them within a quarter (9);
-    through the story there is only the browser tier's
-    high water, which does not say what reserves it. The download:
-    6,882,055 B gzipped, within its 8 MB
-    (`temper/docs/development/playground-figures.md`).
-  - 8, *Clear of the bounds that count slots*: story A's deployment
-    keeps its byte bounds tight to the story (`core.load_bytes` 8192,
-    `core.run_bytes` 16384 and others), none given room. The kept log's
-    doubled replay (9) does not yet show that the walk stays clear of
-    them natively, and nothing shows that the browser's walk, at its
-    own pace, does either. The browser story's native replay of its
-    downloaded log differed 6 times in about 180 runs on 11-07 and 11-08
-    (`Differs { line: 524, .., why: Said }`); three runs of the story
-    alone passed on 11-09, and the cause, a bound or another, is
-    unknown. No test in a lower world fails for it. The next failure's
-    `Differs` names the line's input, both digests and the replay's
-    last lines (skein's `playground.md`, 6.2), and comes back as a
-    repair.
-  - 9: the by-hand replays of story A's kept log: all three checks
-    parse the log. `story_a_start_makes_its_project_and_adopts_widget` and
-    `story_a_kept_log_replays_under_the_referee` both fail with `Differs`
-    at line 2; the kept log waits to be recorded again by hand.
-    `story_a_kept_log_replays_natively` panics at `worker limit overrides`
-    in the doubled-bounds setup before either replay: story A's
-    deployment has no worker `/limits/overrides` member. The setup
-    waits to follow the deployment's members.
+  - 8 and 9: the browser's download, high water and longest slice for
+    Whiteboard; the former Widget figures in
+    `temper/docs/development/playground-figures.md` are not Whiteboard's.
+    The focused walkthrough sizes capacity separately from those bars.
+  - 9: Whiteboard's native heap at arrival is not held in the gate:
+    `tests/playground`'s `memory` holds its first step alone, and its
+    arrival is metered by hand from the kept log
+    (`temper/docs/development/playground-memory.md`, *Whiteboard*).
   - 9: story A's high water in the one-process world:
     `temper/tests/one-process/tests/memory.rs` remains ignored: the
     story walks, but a service world's observer has no way to keep its
     storage outside the process's span (`skein/docs/design/testing/service-tiers.md`,
     1), so process 0's exact release check fails
     (`temper/docs/development/playground-memory.md`).
-  - 10: the bar: story A by hand on Firefox and Safari, of which nothing
+  - 10: the bar: Whiteboard by hand on Firefox and Safari, of which nothing
     records a walk; within its bars, the memory's and the slice's unset
     (section 11); and published.
     The page offers a failure's log

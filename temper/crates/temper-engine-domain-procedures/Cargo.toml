@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 temper-engine-domain-see.workspace = true
 temper-protocol-ways.workspace = true
+temper-protocol-worker-wire.workspace = true
 temper-engine-domain-forge-issues.workspace = true
 temper-engine-domain-store.workspace = true
 skein-forge-client.workspace = true

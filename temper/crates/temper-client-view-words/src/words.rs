@@ -2012,6 +2012,8 @@ pub enum Word {
     PlaygroundAccountFailed,
     PlaygroundAdoptionFailed,
     PlaygroundNotConnected,
+    PlaygroundPreludeFailed,
+    PlaygroundHistoryFailed,
     PlaygroundTryAgain,
 
     SuggestedRequests,
@@ -2699,7 +2701,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Choosing ways adds 30 phrases (client/pages/settings-workflow.md, 1).
 // The ways rail adds eight phrases (client/web/look-settings.md, 1).
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
-const PHRASES: u32 = 3272;
+const PHRASES: u32 = 3274;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2739,10 +2741,10 @@ const PHRASES: u32 = 3272;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6093;
+const SEGMENTS: u32 = 6097;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 75662;
-const ALL: [Word; 2508] = [
+const ENGLISH_BYTES: u32 = 75778;
+const ALL: [Word; 2510] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4667,6 +4669,8 @@ const ALL: [Word; 2508] = [
     Word::PlaygroundAccountFailed,
     Word::PlaygroundAdoptionFailed,
     Word::PlaygroundNotConnected,
+    Word::PlaygroundPreludeFailed,
+    Word::PlaygroundHistoryFailed,
     Word::PlaygroundTryAgain,
     Word::SuggestedRequests,
     Word::DelegationOpen,
@@ -7306,6 +7310,8 @@ impl Word {
             Self::PlaygroundAccountFailed => 1903,
             Self::PlaygroundAdoptionFailed => 1904,
             Self::PlaygroundNotConnected => 1905,
+            Self::PlaygroundPreludeFailed => 1920,
+            Self::PlaygroundHistoryFailed => 1921,
             Self::PlaygroundTryAgain => 1906,
 
             Self::SuggestedRequests => 192,
@@ -10981,6 +10987,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PlaygroundAccountFailed => (&[b"The playground did not start: the scripted model's account was refused."], &[]),
         Word::PlaygroundAdoptionFailed => (&[b"The playground did not start: ", b"/", b" was not adopted."], &[Name, Name]),
         Word::PlaygroundNotConnected => (&[b"The playground did not start: Playground forge did not connect."], &[]),
+        Word::PlaygroundPreludeFailed => (&[b"The playground did not start: the prelude act ", b" was refused."], &[Name]),
+        Word::PlaygroundHistoryFailed => (&[b"The playground did not start: its history did not finish."], &[]),
         Word::PlaygroundTryAgain => (&[b"Try again"], &[]),
         Word::SuggestedRequests => (&[b"Suggested requests"], &[]),
         Word::Accept => (&[b"Accept"], &[]),

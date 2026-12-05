@@ -1,11 +1,17 @@
 //! Playground acts and restart reset (temper/docs/design/protocol/setup/playground.md).
+mod arrival;
+pub(crate) mod history;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;
 use skein_lib::{Duration, Map, ReplyTo, Token};
 use temper_engine_domain::{self as engine, Delivery};
-use temper_engine_domain_forge as forge;
+use temper_engine_domain_forge::{
+    self as forge,
+    playground_story::{Arrival, Story},
+};
 use temper_engine_domain_world::{direct::Driver, fixtures, forge_stand::ForgeStand, store::Store, walking};
+use temper_engine_service_vocabulary::{settings::Demo, system::playground_config};
 
 fn place() -> forge::Place {
     forge::Place {
@@ -15,9 +21,21 @@ fn place() -> forge::Place {
     }
 }
 fn config(granted: bool) -> engine::Config {
-    configured(granted, true)
+    configured(granted, true, &widget())
 }
-fn configured(granted: bool, under_box: bool) -> engine::Config {
+fn demo(story: Story) -> Demo {
+    Demo {
+        provider: 1,
+        key_file: b"demo/llm.key".as_slice().into(),
+        cues: Box::new([]),
+        story,
+        wait_for_arrival: false,
+    }
+}
+fn widget() -> Demo {
+    demo(Story::widget())
+}
+fn configured(granted: bool, under_box: bool, demo: &Demo) -> engine::Config {
     let mut config = walking::config(71);
     config.under_box = under_box;
     config.kinds_stock = temper_engine_service_stock::stock::with_welcome(
@@ -33,7 +51,7 @@ fn configured(granted: bool, under_box: bool) -> engine::Config {
     config.core.owners = config.core.owners.into_vec().into_iter().chain([owner]).collect();
     config.forges = Box::new([]);
     config.machine = Some(forge::Machine { github: place(), github_git_program: None });
-    config.playground = Some(forge::PlaygroundConfig { provider: 1, deadline: Duration::from_secs(10) });
+    config.playground = playground_config(Some(demo), Duration::from_secs(10));
     config.core.seed_projects[0].policy.permissions = Box::new([]);
     let seed = &config.core.seed_projects[0].policy;
     config.core.defaults.policies = Map::with_capacity(1);
@@ -63,6 +81,9 @@ fn driver(granted: bool) -> (Driver, u64) {
     driver_under_box(granted, true)
 }
 fn driver_under_box(granted: bool, under_box: bool) -> (Driver, u64) {
+    driver_with(granted, under_box, &widget(), ForgeStand::with(&[(b"playground", b"widget", 2)]))
+}
+fn driver_with(granted: bool, under_box: bool, demo: &Demo, peer: ForgeStand) -> (Driver, u64) {
     let mut limits = fixtures::forge_limits();
     limits.people.initial_owners = 2;
     limits.authority.projects = 2;
@@ -73,13 +94,13 @@ fn driver_under_box(granted: bool, under_box: bool) -> (Driver, u64) {
     limits.journal.writes = 2140;
     limits.journal.deliveries += 4;
     limits.journal.held += 12;
-    let mut bootstrap = Driver::cold(Store::new(), configured(granted, under_box), &limits);
+    let mut bootstrap = Driver::cold(Store::new(), configured(granted, under_box, demo), &limits);
     bootstrap.period_sent = true;
     bootstrap.pump();
     assert!(!bootstrap.stopped, "bootstrap: {:?}", bootstrap.root.start_stop());
     let store = bootstrap.take_store();
-    let mut d = Driver::cold(store, configured(granted, under_box), &limits);
-    d.forge = Some(ForgeStand::with(&[(b"playground", b"widget", 2)]));
+    let mut d = Driver::cold(store, configured(granted, under_box, demo), &limits);
+    d.forge = Some(peer);
     d.pump();
     assert!(!d.stopped, "restore: {:?}", d.root.start_stop());
     d.sign_in();
@@ -99,7 +120,7 @@ fn application(d: &mut Driver, sign_in: u64, number: u8, ask: forge::Ask, carry:
         carried: carry.then_some(core::Carried { number: u64::from(number), digest: [7; 32] }),
     }));
 }
-fn start(d: &mut Driver, sign_in: u64) {
+pub(super) fn start(d: &mut Driver, sign_in: u64) {
     application(d, sign_in, 81, forge::Ask::StartPlayground, true);
     d.settle();
     d.send(engine::Event::Forge(Box::new(forge::Event::Connection {
@@ -108,7 +129,7 @@ fn start(d: &mut Driver, sign_in: u64) {
     })));
     d.settle();
 }
-fn row(d: &Driver) -> Option<forge::Playground> {
+pub(super) fn row(d: &Driver) -> Option<forge::Playground> {
     d.store.rows.values().find_map(|record| {
         if let engine::Record::Forge { row } = record
             && let forge::Stored::Playground(row) = row.as_ref()
@@ -146,7 +167,7 @@ fn finish_forge_removal(d: &mut Driver) {
 }
 // A running playground resets on restart (temper/docs/design/protocol/setup/playground.md); settle its removal
 // before the retained-row oracle takes the story's final snapshot.
-fn end(d: &mut Driver, sign_in: u64) {
+pub(super) fn end(d: &mut Driver, sign_in: u64) {
     application(d, sign_in, 82, forge::Ask::EndPlayground, false);
     d.settle();
     finish_forge_removal(d);
@@ -199,6 +220,7 @@ fn a_start_adds_the_account_makes_the_project_sets_its_uses_and_adopts() {
     assert_eq!(row.state, forge::PlaygroundState::Running);
     assert_eq!(row.project, Some(2));
     assert!(row.account.is_some());
+    assert_project(&d, 2, "Demo");
     assert!(d.delivered.iter().any(|delivery| matches!(
         delivery,
         Delivery::Application {
@@ -207,9 +229,137 @@ fn a_start_adds_the_account_makes_the_project_sets_its_uses_and_adopts() {
         }
     )));
     assert!(d.store.rows.values().any(|record| matches!(record, engine::Record::Forge { row }
-        if matches!(row.as_ref(), forge::Stored::Repository(row) if row.project == 2 && row.owner.as_ref() == b"playground" && row.name.as_ref() == b"widget" && row.prefix.as_ref() == b"temper/" && row.home && row.ci))));
+        if matches!(row.as_ref(), forge::Stored::Repository(row) if row.project == 2 && row.owner.as_ref() == b"playground" && row.name.as_ref() == b"widget" && row.landing.as_ref() == b"main" && row.prefix.as_ref() == b"temper/" && row.home && row.ci))));
+    let widget = widget();
+    let answer = read_playground(&d, sign_in, &widget);
+    assert_eq!((answer.owner.as_ref(), answer.name.as_ref()), (b"playground".as_slice(), b"widget".as_slice()));
+    assert!(widget.story.prelude.is_empty() && widget.story.tours.is_empty());
+    assert_eq!(widget.story.arrival, Arrival::default());
     end(&mut d, sign_in);
 }
+
+fn assert_project(d: &Driver, project: u32, title: &str) {
+    let record = d.store.rows.get(&engine::Key::Core(core::Key::People(people::Key::Policy(project))));
+    assert!(
+        matches!(record, Some(engine::Record::Core(core::Record::People(people::Stored::Policy { name, .. })))
+        if name.as_ref() == title),
+        "ordinary project {title}: {record:?}"
+    );
+}
+
+fn read_playground(d: &Driver, sign_in: u64, demo: &Demo) -> temper_client_protocol_wire::v1::PlaygroundAnswer {
+    use jig_protocol_engine_clients as kit;
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    use temper_engine_service_vocabulary::{family, forges::Forges};
+    let reply = ReplyTo::new(Token::new(89));
+    let Err(answer) = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        kit::ToApplication::Read {
+            reply,
+            sign_in,
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            record: wire::reading(&w::Reading { read: w::Read::Playground }),
+            scope: people::ApplicationScope::Deployment,
+            window: core::documents::Window { rows: 1, after: None },
+        },
+        &Forges::with_capacity(0),
+        Some(demo),
+        &family::Deployment { welcome: true, owned: false, program_login: None, push: None },
+        d.root.playground(),
+        &w::CEILINGS,
+    ) else {
+        panic!("the public playground read answers through the family")
+    };
+    let kit::Event::Application(kit::FromApplication::Read { record: Some(record), .. }) = *answer else {
+        panic!("playground answer")
+    };
+    wire::decode_playground_answer(&record, &w::CEILINGS).expect("playground answer")
+}
+
+fn seeded_peer(story: &Story) -> ForgeStand {
+    seeded_peer_with_branches(story, None)
+}
+
+fn seeded_peer_with_branches(story: &Story, branches: Option<u32>) -> ForgeStand {
+    use skein_fake_forge_domain::api as fake;
+    use temper_forge_setup::{machine::BoxKind, setup::Mode, setup_file};
+    let directories = jig_protocol_config::Directories::working();
+    let file = setup_file::chosen(BoxKind::Fake, 3000, b"ada", false, &directories).expect("fake setup file");
+    let entry = file.entry(1, &directories, Some(story.repository())).expect("story setup entry");
+    let Mode::Fake(entry) = entry.mode else { panic!("fake setup") };
+    let [repository] = entry.repositories.as_ref() else { panic!("one seed repository") };
+    let mut full = entry.owner.into_vec();
+    full.push(b'/');
+    full.extend_from_slice(&repository.name);
+    let setup = Box::new([fake::Setup {
+        id: 2,
+        name: full.into_boxed_slice(),
+        default: repository.landing.clone(),
+        tree: Box::new([]),
+        workflows: Box::new([]),
+        labels: Box::new([]),
+        checks: fake::Checks {
+            sequence: None,
+            head_pace: Box::new([]),
+            cues: Box::new([]),
+            contexts: Box::new([]),
+            latency_min: Duration::ZERO,
+            latency_max: Duration::ZERO,
+            silent: 0,
+            passes: 1000,
+            reruns: 0,
+            cue: None,
+        },
+        protection: None,
+        hooked: false,
+    }]);
+    match branches {
+        Some(branches) => ForgeStand::with_setup_and_branches(setup, branches),
+        None => ForgeStand::with_setup(setup),
+    }
+}
+
+#[test]
+fn a_configured_story_names_the_project_seed_adoption_and_public_read() {
+    let demo = demo(Story {
+        project: b"Studio Demo".as_slice().into(),
+        owner: b"studio".as_slice().into(),
+        name: b"canvas".as_slice().into(),
+        landing: b"stable".as_slice().into(),
+        prelude: Box::new([]),
+        arrival: Arrival::default(),
+        tours: Box::new([]),
+    });
+    let (mut d, sign_in) = driver_with(true, true, &demo, seeded_peer(&demo.story));
+    start(&mut d, sign_in);
+    let row = row(&d).expect("playground row");
+    assert_eq!(row.state, forge::PlaygroundState::Running);
+    let project = row.project.expect("ordinary project made");
+    assert_project(&d, project, "Studio Demo");
+    let adopted = d
+        .store
+        .rows
+        .values()
+        .find_map(|record| {
+            if let engine::Record::Forge { row } = record
+                && let forge::Stored::Repository(repo) = row.as_ref()
+                && repo.project == project
+            {
+                Some(repo)
+            } else {
+                None
+            }
+        })
+        .expect("story repository adopted");
+    assert_eq!(adopted.landing.as_ref(), b"stable");
+    assert_eq!((adopted.owner.as_ref(), adopted.name.as_ref()), (b"studio".as_slice(), b"canvas".as_slice()));
+    let answer = read_playground(&d, sign_in, &demo);
+    assert_eq!((answer.forge, answer.project), (row.forge, Some(project)));
+    assert_eq!((answer.owner.as_ref(), answer.name.as_ref()), (adopted.owner.as_ref(), adopted.name.as_ref()));
+    end(&mut d, sign_in);
+}
+
 #[test]
 fn the_scripted_account_uses_name_the_playground_project_alone() {
     let (mut d, sign_in) = driver(true);

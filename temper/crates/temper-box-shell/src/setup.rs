@@ -76,9 +76,8 @@ pub(crate) fn playground(demo: &temper_fake::demo::Demo) -> temper_service::sett
     temper_service::settings::Demo {
         provider: demo.provider(),
         key_file: demo.llm().key().into(),
-        owner: b"playground".as_slice().into(),
-        name: b"widget".as_slice().into(),
-        landing: b"main".as_slice().into(),
+        story: demo.story().clone(),
+        wait_for_arrival: true,
         cues: demo.llm().asked().iter().map(|script| script.cue.clone()).collect(),
     }
 }

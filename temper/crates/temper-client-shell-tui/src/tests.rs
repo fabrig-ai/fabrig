@@ -1398,10 +1398,10 @@ pub(crate) fn launchpad_me(projects: bool) -> w::Me {
 }
 
 pub(crate) fn launchpad_me_with(numbers: &[u32]) -> w::Me {
-    launchpad_me_offering_goals(numbers, false)
+    launchpad_me_with_goal_template(numbers, false)
 }
 
-fn launchpad_me_offering_goals(numbers: &[u32], goals: bool) -> w::Me {
+fn launchpad_me_with_goal_template(numbers: &[u32], goals: bool) -> w::Me {
     let mut me = records::frame_record();
     me.retention = Duration::from_secs(1000);
     if !numbers.is_empty() {
@@ -1670,8 +1670,8 @@ fn the_live_hosts_due_draws_the_launchpad_sections() {
     assert_eq!(host.view.tab(), Some(Tab::Chats), "{drawn}");
 }
 
-// Three header rows, two tab rows, three box rows, and the quiet line.
-const LAUNCHPAD_BANDS: u16 = 9;
+// Four header rows (including the blank row below), two tab rows, three box rows, and the quiet line.
+const LAUNCHPAD_BANDS: u16 = 10;
 
 #[test]
 fn the_first_launchpad_frame_tells_the_tui_its_body_rows() {
@@ -1797,36 +1797,87 @@ fn typing_open_opens_the_selected_launchpad_chat() {
     }
 }
 
-fn goals_watch(duties: &Duties, project: u32) -> Option<u64> {
-    all_openings(duties).into_iter().find_map(|open| {
-        (open.subject.owner == w::Owner::Jig
-            && matches!(
-                w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap(),
-                w::Subject::Tasks(tasks) if tasks.query.project == Some(project) && tasks.query.tracked == Some(true)
-                    && tasks.query.requester.is_some() && tasks.query.order == w::QueryOrder::Activity,
-            ))
-        .then_some(open.watch)
+const MILESTONE_WAY: &[u8] = b"milestone";
+const MILESTONE_TITLE: &[u8] = b"Guide a new person through the playground";
+const WORK_HEADING: &str = "Your work in flight";
+
+fn project_task_watches(duties: &Duties, project: u32) -> impl Iterator<Item = (w::TaskQuery, u64)> {
+    all_openings(duties).into_iter().filter_map(move |open| {
+        if open.subject.owner == w::Owner::Jig
+            && let w::Subject::Tasks(tasks) =
+                w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap()
+            && tasks.query.project == Some(project)
+        {
+            Some((tasks.query, open.watch))
+        } else {
+            None
+        }
     })
 }
 
-fn deliver_goal(host: &mut Host, watch: u64) {
-    let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, b"Goal"));
-    row.project = 3;
-    row.label = 9;
-    row.requester = w::Requester::Person(w::RequesterPerson { value: 7 });
+fn work_watch(duties: &Duties, project: u32) -> Option<u64> {
+    project_task_watches(duties, project).find_map(|(query, watch)| query.work_roots.then_some(watch))
+}
+
+fn assert_no_goals_watch(duties: &Duties, project: u32) {
+    assert!(
+        !project_task_watches(duties, project).any(|(query, _)| {
+            query.tracked == Some(true) && query.requester.is_some() && query.order == w::QueryOrder::Activity
+        }),
+        "no goals-only Brief watch"
+    );
+}
+
+fn deliver_work_documents(host: &mut Host, duties: &Duties, project: u32) {
+    use temper_client_protocol_wire as wire;
+    use temper_fixtures::client_documents::{empty_changes, offered_ways};
+    let ways = root::pages::project_ways::watch(project, &host.env.limits.forge).unwrap();
+    back::family(host, back::family_watch(duties, &ways), wire::ways_panel(&offered_ways(project, &[MILESTONE_WAY])));
+    let changes = root::forge::changes::watch(project, &host.env.limits.forge).unwrap();
+    back::family(host, back::family_watch(duties, &changes), wire::changes_panel(&empty_changes(project)));
+}
+
+fn deliver_milestone(host: &mut Host, watch: u64, project: u32) {
+    use f::Record as _;
+    use temper_client_protocol_wire::{self as wire, v1 as f};
+    let mut row = records::task_line_record_with_chip(chat_chip(NEWEST, MILESTONE_TITLE));
+    row.project = project;
     row.ended_at = None;
-    let tasks =
-        w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), more: false };
-    let arrived = delivery(host, watch, &w::DeliveryValue::Tasks(tasks_with_parts(&tasks, 0)));
+    row.flags.conversation = false;
+    row.requester = w::Requester::Task(w::RequesterTask { value: OLDER });
+    row.work = NEWEST;
+    row.recipes = Some(w::WorkRecipes {
+        name: MILESTONE_WAY.into(),
+        source: b"fixture.way".as_slice().into(),
+        revision: 1,
+        shown: MILESTONE_WAY.into(),
+    });
+    let part = f::WorkPart {
+        attention: None,
+        reds_owed: 0,
+        closing: f::GoalClosing::None,
+        live_tasks: None,
+        waiting_tasks: 0,
+        source_chat: Some(b"Plan a walk through the playground".as_slice().into()),
+    };
+    row.parts = List::from_boxed(Box::new([w::RowPart::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record: part.encode(&f::CEILINGS).unwrap(),
+    })]));
+    let tasks = w::Tasks { rows: pieces(&[row.encode(&w::CEILINGS).unwrap()]), ..back::empty_tasks() };
+    let arrived = delivery(host, watch, &w::DeliveryValue::Tasks(tasks));
     admit(host, arrived);
 }
 
-fn goal_host() -> Host {
+fn milestone_host() -> Host {
+    const PROJECT: u32 = 3;
     let (mut host, _, _, _) = back::answered_home();
     let opened = host.report(Report::Key(Key::BackTab));
     let duties = admit(&mut host, opened);
     deliver_brief(&mut host, &duties);
-    deliver_goal(&mut host, goals_watch(&duties, 3).expect("personal tracked goals"));
+    deliver_work_documents(&mut host, &duties, PROJECT);
+    deliver_milestone(&mut host, work_watch(&duties, PROJECT).expect("Brief work roots"), PROJECT);
     host
 }
 
@@ -1838,9 +1889,10 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     let status = root::forge::status::watch(PROJECT, &host.env.limits.forge).unwrap();
     assert!(root::pages::launchpad::answered(&host.root, PROJECT));
     assert_eq!(host.view.tab(), Some(Tab::Chats));
-    assert_eq!(host.brief_events.as_slice(), []);
+    assert_eq!(host.brief_events.as_slice(), [false; 0]);
     assert_eq!(back::maybe_family_watch(&initial, &status), None);
-    assert_eq!(goals_watch(&initial, PROJECT), None);
+    assert_eq!(work_watch(&initial, PROJECT), None);
+    assert_no_goals_watch(&initial, PROJECT);
     assert!(host.root.pages().launchpad_brief().is_none());
 
     let opened = host.report(Report::Key(Key::BackTab));
@@ -1850,17 +1902,22 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     let reading = text(&mut host);
     assert!(reading.contains("Reading Project's brief…"), "{reading}");
     let opened = admit(&mut host, opened);
-    let watched_goals = goals_watch(&opened, PROJECT).expect("personal tracked goals");
+    let roots = work_watch(&opened, PROJECT).expect("Brief work roots");
+    assert_no_goals_watch(&opened, PROJECT);
     deliver_brief(&mut host, &opened);
     let answered = text(&mut host);
     for words in
-        ["One piece of work landed since you last looked.", "The CSV export landed.", "written by the status agent"]
+        ["One piece of work landed since you last looked.", "The CSV export landed.", "Written by the status agent at"]
     {
         assert!(answered.contains(words), "{answered}");
     }
-    assert!(!answered.contains("Reading") && !answered.contains("Your goals"), "{answered}");
-    deliver_goal(&mut host, watched_goals);
-    assert!(text(&mut host).contains("Your goals"));
+    assert!(!answered.contains("Reading") && !answered.contains(WORK_HEADING), "{answered}");
+    deliver_milestone(&mut host, roots, PROJECT);
+    assert!(!text(&mut host).contains(WORK_HEADING), "the ways and changes have not answered");
+    deliver_work_documents(&mut host, &opened, PROJECT);
+    let page = text(&mut host);
+    let work = page.split_once(WORK_HEADING).expect("Your work in flight is shown").1;
+    assert!(work.lines().any(|line| line.trim_start().starts_with("milestone  Guide a new person")), "{page}");
     assert_eq!(host.brief_events, [true], "deliveries did not change visibility");
 
     let hidden = host.report(Report::Key(Key::Tab));
@@ -1875,11 +1932,12 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
     assert_eq!(host.brief_events, [true, false, true, false, true]);
     for duties in [&hidden, &shown, &chat, &returned] {
         assert_eq!(back::maybe_family_watch(duties, &status), None);
-        assert_eq!(goals_watch(duties, PROJECT), None);
+        assert_eq!(work_watch(duties, PROJECT), None);
+        assert_no_goals_watch(duties, PROJECT);
     }
     let text = text(&mut host);
     assert!(
-        !text.contains("Reading") && text.contains("The CSV export landed.") && text.contains("Your goals"),
+        !text.contains("Reading") && text.contains("The CSV export landed.") && text.contains(WORK_HEADING),
         "{text}"
     );
 }
@@ -1887,7 +1945,7 @@ fn launchpad_brief_opens_on_its_first_frame_and_keeps_its_reads() {
 #[test]
 fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
     for destination in ["talk", "place", "project"] {
-        let mut host = goal_host();
+        let mut host = milestone_host();
         assert_eq!(host.brief_events, [true]);
         let departed = match destination {
             "talk" => show_page(&mut host, Address::Talk { project: 3, task: NEWEST }),
@@ -1915,21 +1973,38 @@ fn launchpad_brief_hides_for_a_talk_a_place_and_another_project() {
             let opened = host.report(Report::Key(Key::BackTab));
             let opened = admit(&mut host, opened);
             assert!(back::maybe_family_watch(&opened, &status).is_some());
-            assert!(goals_watch(&opened, 5).is_some());
+            assert!(work_watch(&opened, 5).is_some());
+            assert_no_goals_watch(&opened, 5);
         }
     }
 }
 
+fn pick_milestone(host: &mut Host) {
+    host.frame();
+    host.report(Report::Key(Key::Up));
+    host.frame();
+}
+
 #[test]
-fn typing_open_opens_the_selected_launchpad_goal() {
+fn typing_open_opens_the_selected_launchpad_milestone() {
     for size in [Size { columns: 80, rows: 24 }, Size { columns: 120, rows: 40 }] {
-        let mut host = goal_host();
+        let mut host = milestone_host();
         host.report(Report::Resize(size));
-        host.frame();
-        host.report(Report::Key(Key::Up));
-        host.frame();
+        pick_milestone(&mut host);
         assert_eq!(host.state().picked().map(|(row, _)| row), Some(Row::Goal { task: NEWEST }));
         check_typed_open(&mut host, size, b"http://127.0.0.1:8367/tasks/9");
+    }
+}
+
+#[test]
+fn a_milestones_row_opens_its_task_on_the_web() {
+    const URL: &[u8] = b"http://127.0.0.1:8367/tasks/9";
+    for key in [Key::Enter, Key::Right, Key::Char('o')] {
+        let mut host = milestone_host();
+        pick_milestone(&mut host);
+        let duties = host.report(Report::Key(key.clone()));
+        assert_eq!(duties.open.as_deref(), Some(URL), "{key:?}");
+        assert_eq!(host.state().picked(), Some((Row::Goal { task: NEWEST }, true)));
     }
 }
 
@@ -4020,7 +4095,8 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
-    let me = launchpad_me_offering_goals(&[3, 5], answer_projects);
+    // A project may still offer goal templates; Brief must not open a goals-only watch.
+    let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
     let mut duties = admit_with(&mut host, duties, answer_projects);
     // The first wave can fill the exchange slots; give its watch retry a turn.

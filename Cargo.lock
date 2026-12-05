@@ -7382,6 +7382,7 @@ dependencies = [
  "temper-engine-step-kit",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
+ "temper-protocol-worker-wire",
 ]
 
 [[package]]
@@ -7647,6 +7648,7 @@ dependencies = [
  "temper-fake-checkout",
  "temper-fake-git",
  "temper-faults",
+ "temper-forge-setup",
  "temper-landing-fixtures",
  "temper-limits-fixtures",
  "temper-protocol-reaches",
@@ -8202,6 +8204,7 @@ dependencies = [
  "temper-init",
  "temper-limits-fixtures",
  "temper-protocol-store",
+ "temper-protocol-ways",
  "temper-service-core",
 ]
 
@@ -8667,6 +8670,7 @@ dependencies = [
 name = "temper-playground-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-core",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "serde_json",
@@ -8685,6 +8689,9 @@ dependencies = [
  "temper-client-domain",
  "temper-client-shell-web",
  "temper-client-walk-world",
+ "temper-engine-domain",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-forge-setup",
  "temper-playground",
  "temper-service",

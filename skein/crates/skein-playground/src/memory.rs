@@ -104,6 +104,12 @@ impl<P: Host, M: Machine, R> Memory<P, M, R> {
         self.log.text()
     }
 
+    /// Whether the in-memory session exceeded its recording room.
+    #[must_use]
+    pub const fn log_cut(&self) -> bool {
+        self.log.cut()
+    }
+
     /// The last navigation `worker::shown` accepted; natively none is followed.
     #[must_use]
     pub fn shown(&self) -> Option<&[u8]> {

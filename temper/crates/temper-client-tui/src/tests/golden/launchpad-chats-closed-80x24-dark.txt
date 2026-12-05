@@ -1,10 +1,10 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
+
  Chats 14   Needs you 4+   Team 4   Brief                          Tab switches
  ────────
-   ↑ 10 more
-   Add a heading to the report                      Parked          today 07:14
+   ↑ 11 more
    Write release notes                              Parked          today 07:13
    Read the manual                                  waiting on you  today 07:12
    Discuss worktree setup                           waiting on you  today 07:11
@@ -26,10 +26,10 @@
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
+................................................................................
 .ffffffff...eeeeeeeeeggg...eeeeee...eeeee..........................eeeeeeeeeeee.
 .ffffffff.......................................................................
 .eeeeeeeeeee....................................................................
-....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................eeeeeeeeeeeeeeeeeeeeeeeeeee.
 ....................................................hhhhhhhhhhhhhhhheeeeeeeeeee.
 ....................................................hhhhhhhhhhhhhhhheeeeeeeeeee.

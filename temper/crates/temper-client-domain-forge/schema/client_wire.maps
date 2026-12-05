@@ -37,6 +37,7 @@ enum ForgeTable = g::ForgeTable
 record ForgeFull = g::ForgeFull
 enum SetUpRefusal = g::SetUpRefusal { full tuple }
 record GroupFailed stands for why
+record PreludeFailed
 enum StartFailure = f::playground::StartFailure { group tuple }
 enum Mode = g::Mode
 enum SetUpStep = g::Step

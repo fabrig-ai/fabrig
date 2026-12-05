@@ -208,6 +208,12 @@ impl Log {
         self.saying = Saying::new();
         self.end = End::At { step: stamp.step, instant: stamp.instant, said: self.saying.said() };
     }
+    /// Whether an input no longer fit in the log.
+    #[must_use]
+    pub const fn cut(&self) -> bool {
+        matches!(self.end, End::Cut)
+    }
+
     /// The file offered: its first line, each kept input's, and its last line.
     #[must_use]
     pub fn text(&self) -> Box<[u8]> {

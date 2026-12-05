@@ -19,6 +19,14 @@ pub struct Start {
     pub fakes: Fakes,
     pub links: Links,
 }
+impl Start {
+    /// Keep a screenplay start pending through arrival in this same worker composition.
+    #[must_use]
+    pub fn waiting_for_arrival(mut self) -> Self {
+        self.deployment.demo.as_mut().expect("a selected screenplay").wait_for_arrival = true;
+        self
+    }
+}
 /// Built neighbours; the HTTP peer and git transport share one forge.
 pub struct Fakes {
     pub llm: skein_fake_peers::llm::Peer,
@@ -56,26 +64,42 @@ pub fn prepare(disk: &mut skein_fake_machine::Machine, deployment: &documents::C
         }
     }
     if document["world_settings"]["playground"] == true {
-        use temper_forge_setup::{
-            machine::BoxKind,
-            place::{File, Place},
+        use temper_engine_domain_forge::playground_story::Story;
+        let widget;
+        let story = if let Some(demo) = &deployment.demo {
+            &demo.story
+        } else {
+            widget = Story::widget();
+            &widget
         };
-        let directories = jig_protocol_config::Directories::working();
-        let last = document["setup"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|entry| entry["forge"].as_u64())
-            .max()
-            .unwrap_or(0);
-        let number = u16::try_from(last + 1).expect("playground forge number");
-        let setup =
-            temper_forge_setup::setup_file::chosen(BoxKind::Fake, deployment.forge.port(), b"ada", false, &directories)
-                .expect("world fake setup");
-        let entry = setup.entry(number, &directories).expect("fake setup entry");
-        let path = Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken);
+        let path = handover_path(deployment, story);
         machine::lay_handover(disk, &path, &crate::stories::admin_token(seed));
     }
+}
+
+/// The connector will make the playground's forge after the last setup entry.
+pub(crate) fn handover_path(
+    deployment: &documents::Configuration,
+    story: &temper_engine_domain_forge::playground_story::Story,
+) -> Box<[u8]> {
+    use temper_forge_setup::{
+        machine::BoxKind,
+        place::{File, Place},
+    };
+    let directories = jig_protocol_config::Directories::working();
+    let last = deployment["setup"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry["forge"].as_u64())
+        .max()
+        .unwrap_or(0);
+    let number = u16::try_from(last + 1).expect("playground forge number");
+    let setup =
+        temper_forge_setup::setup_file::chosen(BoxKind::Fake, deployment.forge.port(), b"ada", false, &directories)
+            .expect("world fake setup");
+    let entry = setup.entry(number, &directories, Some(story.repository())).expect("fake setup entry");
+    Place { directory: entry.directory, user: Box::new([]) }.path(File::AdminToken)
 }
 
 /// Make a harness-free world. The service is process zero.
@@ -111,7 +135,7 @@ pub fn world_with<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process
     config.wall = wall;
     config.trace = skein_sim::Trace::Off;
     let mut world = World::new(seed, config).with_machine(machine).with_meter(meter);
-    for (program, roots) in programs::programs::<H>() {
+    for (program, roots) in programs::programs_for::<H>(&document) {
         world.host_roots(program, roots);
     }
     programs::with(parameters, || {
@@ -143,8 +167,10 @@ pub fn world_with<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process
 
 /// The playground's git reaches the live peer that issues its bot's credential.
 #[must_use]
-pub fn route(document: &serde_json::Value) -> Option<skein_fake_forge_http::git::Limits> {
-    (document["world_settings"]["playground"] == true).then(|| temper_fake::forge::git_limits().git())
+pub fn route(document: &documents::Configuration) -> Option<skein_fake_forge_http::git::Limits> {
+    document
+        .git_route
+        .or_else(|| (document["world_settings"]["playground"] == true).then(|| temper_fake::forge::git_limits().git()))
 }
 
 /// The visitor follows the service and its two fake peers.

@@ -285,7 +285,14 @@ impl Document {
     /// so a file holds the run alone.
     #[must_use]
     pub fn seed(&self, seed: u64) -> (Forge, forgejo::Config) {
+        self.seed_with_limits(seed, limits().limits)
+    }
+
+    /// Let a composed host size its forge after admitting the seed document.
+    #[must_use]
+    pub fn seed_with_limits(&self, seed: u64, bounds: domain::Limits) -> (Forge, forgejo::Config) {
         let mut configuration = limits();
+        configuration.limits = bounds;
         if !self.workflows.is_empty() {
             configuration.limits.workflows = workflows::WORKFLOWS;
             configuration.limits.workflow_runs = workflows::RUNS;

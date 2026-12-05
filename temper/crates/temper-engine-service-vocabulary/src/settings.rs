@@ -2,15 +2,15 @@
 use alloc::boxed::Box;
 use skein_lib::{List, Secret};
 
-/// The scripted provider and its key file (temper/docs/design/protocol/setup/playground.md).
-#[derive(Debug)]
+/// The composed playground story and its scripted provider (temper/docs/design/protocol/setup/playground.md).
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Demo {
     pub provider: u32,
-    pub owner: Box<[u8]>,
-    pub name: Box<[u8]>,
-    pub cues: Box<[Box<[u8]>]>,
-    pub landing: Box<[u8]>,
     pub key_file: Box<[u8]>,
+    pub cues: Box<[Box<[u8]>]>,
+    pub story: temper_engine_domain_forge::playground_story::Story,
+    /// Selects the start answer boundary, not whether the prelude runs.
+    pub wait_for_arrival: bool,
 }
 
 /// A runtime forge row made from its kept record (temper/docs/design/protocol/forge/engine.md, 1).

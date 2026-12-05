@@ -179,7 +179,9 @@ fn forge_fetch_command() {
     configuration::setup(directory, 3, setup);
     let directories = temper_service_shell::jig_directories(&configuration::directories(directory));
     let setup = temper_forge_setup_shell::setup_file::read(&directories, 3, BoxKind::Owned).expect("mirrored setup");
-    let Mode::Owned(owned) = setup.entry(3, &directories).expect("forge entry").mode else { panic!("owned forge") };
+    let Mode::Owned(owned) = setup.entry(3, &directories, None).expect("forge entry").mode else {
+        panic!("owned forge")
+    };
     let platform = if cfg!(target_os = "macos") { Platform::Macos } else { Platform::Linux };
     let pins = pins(&owned, platform, std::env::consts::ARCH).expect("host pins");
     let [pin] = pins.as_ref() else { panic!("only Forgejo is fetched") };

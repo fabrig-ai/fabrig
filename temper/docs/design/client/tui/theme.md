@@ -78,6 +78,23 @@
   you's count reads the same there whether or not a need is overdue:
   the palette stays as it is, and the overdue count keeps a token of its
   own for the day it changes (the user, 2026-12-05).
+- **The ways' colours,** the user's request of 2026-12-05: a piece's
+  tag on the launchpad's Brief (`pages/launchpad.md`, 3, *Your work in
+  flight*) takes the colour of its way's place in the project's offer,
+  the words' colours of Work's tag table (`../pages/work.md`, 1, *A line
+  in flight*), its Night words in the dark theme and its Day words in
+  the light, with no ground, so that a way reads in the colour the web
+  gives it. Past six, or no longer offered, a tag is `tui-hint`'s. They
+  stand beside the palette, as the mark's colours do:
+
+  | Place | Dark | Light | Token |
+  |---|---|---|---|
+  | 1 | `#a9c8ff` | `#1e40af` | `tui-way-1` |
+  | 2 | `#cbbdfd` | `#5b34c9` | `tui-way-2` |
+  | 3 | `#cbd5e1` | `#334155` | `tui-way-3` |
+  | 4 | `#99f6e4` | `#0f766e` | `tui-way-4` |
+  | 5 | `#fcd34d` | `#92400e` | `tui-way-5` |
+  | 6 | `#f9a8d4` | `#9d174d` | `tui-way-6` |
 
 ## 2. Palette bands, regions and tokens
 
@@ -154,7 +171,7 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a goal's tasks, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad "Tab switches", a row's time, a need's "asked AGO", a role's areas and line, a piece's "N of M" and its tag past six or no longer offered, the lines "↑ N more" and "↓ N more" and the keys after them, "/needs", a row's keys, "Enter opens · r rename · d close · ? keys", and the box's words while its list holds the focus; the keys screen's words (`pages/keys.md`, 5 and 6); the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" and "Reading PROJECT's brief…" (`pages/launchpad.md`, 2 and 3); the working row's " · Esc stops it" and " · Esc folds the pane"; a turn's time in the conversation, "Worked for TIME · HH:MM" (`pages/chat.md`, 1, *a turn's time*) |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
@@ -162,8 +179,11 @@
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a role's name on the launchpad's Team, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
-  | `tui-byline` | dim | aligned to the end | "written by the status agent HH:MM" |
-  | `tui-head` | bold | | the launchpad's "Closed" and "Your goals"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
+  | `tui-byline` | dim | aligned to the end | "Written by the status agent at HH:MM" |
+  | `tui-headline` | bold | | Brief's headline on the launchpad (`pages/launchpad.md`, 3) |
+  | `tui-points` | none | the mark `•`, dim, one column in, its words a space after it and wrapping under them | the group of Brief's points, each an item |
+  | `tui-way-1` to `tui-way-6` | the way's colour of its place (section 1, *The ways' colours*) | | a piece's tag on Brief |
+  | `tui-head` | bold | | the launchpad's "Open", "Closed" and "Your work in flight"; the keys screen's "Keys" and its groups' heads (`pages/keys.md`, 6); a printed proposal's "Before" and "After" |
   | `tui-signal` | accent | | the quiet line's count of what needs the person, a need's "overdue" on the launchpad, "Proposal"; a printed person's ring `○`; a draft's section's "new"; the working row's mark, "✦" or a frame of it (`pages/chat.md`, 1, *Its mark moves*) |
 | `tui-why` | accent | | a walked need's reason line (`pages/launchpad.md`, 6) |
   | `tui-said` | the band | a band; the mark `❯`, accent, bold; pinned (skein's `ui/screen.md`, 3), so that the last prompt above the window holds the conversation's top row (`pages/chat.md`, 1, *The prompt pinned*) | the person's words |
@@ -179,7 +199,7 @@
   | `tui-option` | bold | its description dim | a list choice: its name, and its words as its description |
   | `tui-command` | bold | active name plain; its description dim | a command: its name, and its words as its description |
   | `tui-note` | dim | | a note |
-  | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, brief and goals (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
+  | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, its points with their byline, and its work (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
   | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
   | `tui-rows` | none | the mark " ", a space | the rows of the launchpad's open tab |
   | `tui-picked` | accent, over the band | a band; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |
@@ -187,9 +207,9 @@
   | `tui-tab-open` | accent, bold | | the open tab's name and count, and the rule `─` under them |
   | `tui-tab-count` | accent | | Needs you's count on the tab row, open or not |
   | `tui-tab-overdue` | alarm | | Needs you's count while a need of it is overdue |
-  | `tui-chat-waiting` | accent | | a chat's or a goal's state "waiting on you" on the launchpad (`pages/launchpad.md`, 4) |
-  | `tui-chat-working` | good | | a chat's or a goal's state at work, "Working", and the moving star before it |
-  | `tui-chat-idle` | dim | | a chat's or a goal's other state on the launchpad |
+  | `tui-chat-waiting` | accent | | a chat's or a piece's state "waiting on you" on the launchpad (`pages/launchpad.md`, 4) |
+  | `tui-chat-working` | good | | a chat's or a piece's state at work, "Working", and the moving star before it |
+  | `tui-chat-idle` | dim | | a chat's or a piece's other state on the launchpad |
   | `tui-chat-closed` | faint | | a closed chat's row on the launchpad: its title, state and time |
   | `tui-need-question` | accent | | a question's mark "?" on the launchpad's Needs you (`pages/launchpad.md`, 5) |
   | `tui-need-money` | amber | | money's mark "$" |

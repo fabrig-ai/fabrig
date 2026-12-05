@@ -6,8 +6,10 @@ use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size, render};
 
 const VERSION: &[u8] = b"0.0.0 (b948f40d6df1)";
+// Two header lines, one blank row on each side.
+const HEADER_ROWS: u32 = 4;
 
-fn row(frame: &Frame, number: u16) -> Box<[u8]> {
+pub(super) fn row(frame: &Frame, number: u16) -> Box<[u8]> {
     let mut bytes = List::with_capacity(u32::from(frame.size().columns).checked_mul(4).unwrap());
     for cell in frame.row(number).unwrap() {
         for byte in cell.glyph.encode_utf8(&mut [0; 4]).as_bytes() {
@@ -46,13 +48,13 @@ fn the_header_names_only_the_build_and_place() {
         let header = header.unwrap();
         let start = f::index(tree, header.id);
         let nodes = &tree.nodes()[start..start + usize::try_from(header.size).unwrap()];
-        let mut lines = List::with_capacity(3);
+        let mut lines = List::with_capacity(HEADER_ROWS);
         for node in nodes {
             if node.role == Role::Paragraph {
                 lines.push(node).unwrap();
             }
         }
-        assert_eq!(lines.len(), 3);
+        assert_eq!(lines.len(), HEADER_ROWS);
         assert_eq!(f::text(tree, lines.get(0).unwrap()).as_ref(), b"");
         let prefix = if plain { "" } else { " ▄█▀▀   " };
         let build = if version.is_empty() { "" } else { " 0.0.0 (b948f40d6df1)" };
@@ -62,6 +64,7 @@ fn the_header_names_only_the_build_and_place() {
         let second = concat(&[prefix.as_bytes(), place.as_bytes()]);
         assert_eq!(f::text(tree, lines.get(1).unwrap()).as_ref(), first.as_ref());
         assert_eq!(f::text(tree, lines.get(2).unwrap()).as_ref(), second.as_ref());
+        assert_eq!(f::text(tree, lines.get(3).unwrap()).as_ref(), b"");
         let name = f::find(tree, Role::Text, b"temper");
         assert_eq!(name.styles.as_slice(), &[look::NAME]);
         if !version.is_empty() {
@@ -119,7 +122,8 @@ fn the_header_names_only_the_build_and_place() {
             assert_eq!(row(&frame, 0).as_ref(), b"");
             assert_eq!(row(&frame, 1), concat(&[b" ", &first]));
             assert_eq!(row(&frame, 2), concat(&[b" ", &second]));
-            assert!(row(&frame, 3).starts_with(b" Chats   Needs you   Team   Brief"));
+            assert_eq!(row(&frame, 3).as_ref(), b"");
+            assert!(row(&frame, 4).starts_with(b" Chats   Needs you   Team   Brief"));
         }
     }
 }
@@ -144,7 +148,8 @@ fn the_narrow_header_cuts_the_ends_not_the_mark() {
             }
             assert_eq!(cells.last().unwrap().glyph, ' ');
         }
-        assert!(row(&frame, 3).starts_with(b" Chats"));
+        assert_eq!(row(&frame, 3).as_ref(), b"");
+        assert!(row(&frame, 4).starts_with(b" Chats"));
     }
 }
 
@@ -221,7 +226,7 @@ fn brief_opens_with_an_unheaded_headline_or_reading_line() {
         }
         let line = line.unwrap();
         if brief.is_some() {
-            assert!(!line.styles.as_slice().contains(&look::HEAD));
+            assert_eq!(line.styles.as_slice(), &[look::HEADLINE]);
             assert!(f::text(tree, line).ends_with(b"Nothing needs you."));
         } else {
             assert_eq!(f::text(tree, line).as_ref(), "Reading Hello's brief…".as_bytes());

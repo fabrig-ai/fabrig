@@ -74,6 +74,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::VetoTier { .. }
             | forge::Event::Settle
             | forge::Event::AppRecorded { .. }
+            | forge::Event::PlaygroundAdopted { .. }
             | forge::Event::PlaygroundMade { .. }
             | forge::Event::PlaygroundFailed { .. }
             | forge::Event::ResetActAnswered { .. }

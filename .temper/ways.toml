@@ -1,4 +1,4 @@
-offer = ["goal", "milestone", "change", "land"]
+offer = ["land", "change", "goal", "milestone"]
 default = "goal"
 
 # What an agent may decide for a person (temper/docs/design/domain/forge/attention.md, 6),

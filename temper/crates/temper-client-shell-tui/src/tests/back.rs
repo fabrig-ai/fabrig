@@ -439,7 +439,7 @@ fn many_chats() -> Host {
 
 #[test]
 fn page_keys_move_by_the_seated_window_and_stop_at_either_end() {
-    const VISIBLE: u64 = 7; // 18 rows, less the bands, tab lines and scroll hints.
+    const VISIBLE: u64 = 6; // 18 rows, less the ten launchpad bands, the Open head (or top hint), and the bottom hint.
     let mut host = many_chats();
     host.report(Report::Resize(Size { columns: 80, rows: 18 }));
     host.frame();
@@ -494,35 +494,41 @@ fn paging_a_chat_pins_the_prompt_of_the_turn_being_read() {
 
 #[test]
 fn a_chat_window_moves_one_row_and_is_kept_on_return() {
+    const VISIBLE: u64 = 12; // 24 rows, less the ten launchpad bands, the Open head, and the bottom hint.
     let mut host = many_chats();
     host.report(Report::Resize(Size { columns: 80, rows: 24 }));
     let first = text(&mut host);
-    assert!(first.contains("↓ 1 more  ·  c shows closed"), "{first}");
-    assert!(first.contains("Chat 13") && !first.contains("Chat 14"), "{first}");
+    assert!(first.lines().any(|line| line.trim() == "Open"), "{first}");
+    assert!(first.contains("↓ 2 more  ·  c shows closed"), "{first}");
+    assert!(first.contains("Chat 12") && !first.contains("Chat 13"), "{first}");
     host.report(Report::Key(Key::Up));
     let last = text(&mut host);
-    assert!(last.contains("↑ 1 more") && last.contains("❯ Chat 14"), "{last}");
+    assert!(last.contains("↑ 2 more") && last.contains("❯ Chat 14"), "{last}");
     host.report(Report::Key(Key::Escape));
     host.frame();
     host.report(Report::Key(Key::Down));
-    for _ in 0..12 {
+    for _ in 0..VISIBLE - 1 {
         host.report(Report::Key(Key::Down));
         host.frame();
         assert_eq!(host.view.window_first(), Some(0));
     }
     host.report(Report::Key(Key::Down));
     let scrolled = text(&mut host);
-    assert!(scrolled.contains("↑ 1 more") && scrolled.contains("❯ Chat 14"), "{scrolled}");
-    assert!(!scrolled.contains("Chat 01"));
+    assert!(scrolled.contains("↑ 1 more") && scrolled.contains("❯ Chat 13"), "{scrolled}");
+    assert!(!scrolled.lines().any(|line| line.trim() == "Open"), "{scrolled}");
+    assert!(!scrolled.contains("Chat 01"), "{scrolled}");
+    assert!(scrolled.contains("↓ 1 more  ·  c shows closed"), "{scrolled}");
     assert_eq!(host.event_of(&Key::Char('c')), Some(Event::ClosedChats { shown: true }));
     host.report(Report::Key(Key::Char('c')));
-    assert!(text(&mut host).contains("c hides them"));
+    let shown = text(&mut host);
+    assert!(shown.contains("↑ 1 more") && shown.contains("❯ Chat 13"), "{shown}");
+    assert!(shown.contains("↓ 1 more  ·  c hides them"), "{shown}");
     let opening = host.report(Report::Key(Key::Enter));
-    assert_eq!(host.root.pages().address(), &Address::Chat { task: FIRST + CHATS - 1 });
+    assert_eq!(host.root.pages().address(), &Address::Chat { task: FIRST + VISIBLE });
     admit(&mut host, opening);
     give(&mut host, Event::Act { act: Act::Go { address: HOME } });
     let returned = text(&mut host);
-    assert!(returned.contains("↑ 1 more") && returned.contains("❯ Chat 14"), "{returned}");
+    assert!(returned.contains("↑ 1 more") && returned.contains("❯ Chat 13"), "{returned}");
     assert!(returned.contains("c hides them"), "{returned}");
     assert_eq!(host.view.tab(), Some(Tab::Chats));
 }

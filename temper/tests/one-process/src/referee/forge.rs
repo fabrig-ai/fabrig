@@ -8,13 +8,19 @@ use skein_fake_forge_domain::{Observation, api};
 use std::collections::BTreeMap;
 use temper_playground::programs::{Harness, Process};
 
+#[derive(Clone, Copy)]
+enum Subject {
+    World(Story),
+    WhiteboardArrival,
+}
+
 pub(crate) struct Forge {
     transport: temper_fake_git_hosted::Typed,
     ledger: Option<Vec<Observation>>,
     tree: BTreeMap<Vec<u8>, Vec<u8>>,
     pub(crate) pushed: Vec<Pushed>,
     merged: Vec<(u64, u64)>,
-    story: Story,
+    subject: Subject,
     edited: bool,
     prepared: bool,
     hooks: Option<std::net::SocketAddr>,
@@ -22,11 +28,21 @@ pub(crate) struct Forge {
 }
 impl Forge {
     pub(crate) fn new(transport: temper_fake_git_hosted::Typed, story: Story) -> Self {
-        let content: &[u8] = if matches!(story, Story::Merge) { b"topic\n" } else { b"base\n" };
+        Self::for_subject(transport, Subject::World(story))
+    }
+
+    pub(crate) fn whiteboard_arrival(transport: temper_fake_git_hosted::Typed) -> Self {
+        Self::for_subject(transport, Subject::WhiteboardArrival)
+    }
+
+    fn for_subject(transport: temper_fake_git_hosted::Typed, subject: Subject) -> Self {
+        let content: &[u8] = if matches!(subject, Subject::World(Story::Merge)) { b"topic\n" } else { b"base\n" };
         let mut tree = BTreeMap::from([(b"conflict.txt".to_vec(), content.to_vec())]);
         if crate::stories::recovery::merge_granted() {
             tree.insert(b"README.md".to_vec(), crate::stories::recovery::README.to_vec());
-        } else if crate::stories::repository_walk() {
+        } else if let Subject::World(story) = subject
+            && crate::stories::repository_walk()
+        {
             tree.extend(crate::stories::walk_files(story));
         }
         Self {
@@ -35,13 +51,20 @@ impl Forge {
             tree,
             pushed: Vec::new(),
             merged: Vec::new(),
-            story,
+            subject,
             edited: false,
             prepared: false,
             hooks: None,
             hook_pushed: false,
         }
     }
+    fn is_playground(&self) -> bool {
+        match self.subject {
+            Subject::World(story) => story.is_playground(),
+            Subject::WhiteboardArrival => true,
+        }
+    }
+
     pub(crate) fn keeping_ledger(mut self) -> Self {
         self.ledger = Some(Vec::new());
         self
@@ -50,7 +73,7 @@ impl Forge {
         std::mem::take(self.ledger.as_mut().expect("ledger enabled"))
     }
     pub(crate) fn hand_hooks(&mut self, bound: std::net::SocketAddr) {
-        if self.story.is_playground() {
+        if self.is_playground() {
             return;
         }
         if self.hooks != Some(bound) {
@@ -83,7 +106,7 @@ impl Forge {
         Ok(())
     }
     pub(crate) fn adopted(&mut self) {
-        if matches!(self.story, Story::Merge) && !self.prepared {
+        if matches!(self.subject, Subject::World(Story::Merge)) && !self.prepared {
             crate::stories::prepare_merge_branch(&self.transport);
             self.prepared = true;
         }
@@ -114,14 +137,14 @@ impl Forge {
                 }
             }
             let Observation::Moved { repository, branch, from, to, by } = observed else { continue };
-            if by != 1 && !self.story.is_playground() {
+            if by != 1 && !self.is_playground() {
                 continue;
             }
             let metadata = forge.domain.metadata(&repository).map_err(|why| format!("observed repository: {why:?}"))?;
             if branch == metadata.default_branch && !self.merged.iter().any(|&(_, commit)| commit == to) {
                 green(&forge, &repository, to)?;
             }
-            if self.story.is_playground() {
+            if self.is_playground() {
                 // Keep the landing branch's move too: a queue may land the
                 // pushed head as a merge commit (temper/docs/design/domain/forge/change/gates.md, 2).
                 let landed_push = self
@@ -201,7 +224,7 @@ impl Forge {
         })
     }
     pub(super) fn saved_head(&self, task: u64) -> Option<u64> {
-        let marker = if self.story.is_copy_chat() { 'p' } else { 's' };
+        let marker = if matches!(self.subject, Subject::World(story) if story.is_copy_chat()) { 'p' } else { 's' };
         let suffix = format!("/{marker}{task}");
         self.transport
             .forge
@@ -212,14 +235,30 @@ impl Forge {
             .find_map(|(branch, head)| branch.ends_with(suffix.as_bytes()).then_some(*head))
     }
     pub(crate) fn complete(&self) -> bool {
-        if matches!(self.story, Story::PlaygroundA) && crate::world::playground_answers() != 3 {
+        if matches!(self.subject, Subject::World(Story::PlaygroundA)) && crate::world::playground_answers() != 3 {
             return false;
         }
         self.forge_complete()
     }
     /// Completion judged from the forge alone; the terminal person's replies belong to `complete`.
     pub(crate) fn forge_complete(&self) -> bool {
-        if self.story.is_playground() {
+        if matches!(self.subject, Subject::WhiteboardArrival) {
+            let forge = self.transport.forge.borrow();
+            let repository = b"playground/whiteboard";
+            let Ok(api::Answer::Commit(main)) = forge.domain.inspect(
+                &forge.config,
+                repository,
+                &api::Read::Branch { branch: b"main".as_slice().into() },
+            ) else {
+                return false;
+            };
+            return self
+                .merged
+                .iter()
+                .any(|&(head, commit)| commit == main && self.pushed.iter().any(|push| push.commit == head))
+                || self.pushed.iter().any(|push| push.commit == main);
+        }
+        if self.is_playground() {
             let outcome = crate::stories::playground::outcome(&self.transport);
             let landed = self.pushed.iter().any(|push| {
                 push.commit == outcome.main
@@ -228,7 +267,8 @@ impl Forge {
             return outcome.csv && outcome.green && landed;
         }
         self.pushed.iter().any(|push| {
-            !matches!(self.story, Story::Merge) || push.parents == [fixtures::BRANCH_HEAD, fixtures::MOVED_BASE]
+            !matches!(self.subject, Subject::World(Story::Merge))
+                || push.parents == [fixtures::BRANCH_HEAD, fixtures::MOVED_BASE]
         })
     }
 }

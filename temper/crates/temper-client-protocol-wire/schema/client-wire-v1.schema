@@ -228,7 +228,8 @@ record SetUpRefused { why: SetUpRefusal }
 enum StartRefusal { not_offered }
 record StartRefused { why: StartRefusal }
 record GroupFailed { why: bytes 256 }
-enum StartFailure { group: GroupFailed, account, adoption, not_connected }
+record PreludeFailed { act: bytes 256 }
+enum StartFailure { group: GroupFailed, account, adoption, not_connected, prelude: PreludeFailed, history }
 record StartFailed { why: StartFailure }
 
 

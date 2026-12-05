@@ -1,0 +1,171 @@
+{
+  "project": "whiteboard",
+  "owner": "playground",
+  "name": "whiteboard",
+  "landing": "main",
+  "tree": [
+    {"path":"README.md","content":"# Whiteboard\n\nDraw together, even offline. The canvas client and sync server share a board document.\n"},
+    {"path":"LICENSE","content":"MIT License\n\nPermission is hereby granted to use, copy and modify this example.\n"},
+    {"path":"package.json","content":"{\"name\":\"whiteboard\",\"type\":\"module\",\"devDependencies\":{\"typescript\":\"5.6.2\"}}\n"},
+    {"path":"tsconfig.json","content":"{\"compilerOptions\":{\"strict\":true,\"target\":\"ES2022\"},\"include\":[\"client/src\"]}\n"},
+    {"path":"Cargo.toml","content":"# The WebSocket sync server.\n[package]\nname = \"whiteboard-sync\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"},
+    {"path":".forgejo/workflows/ci.yml","content":"# Whiteboard's checks, run in order.\nname: CI\non: [push, pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n  unit:\n    needs: lint\n    runs-on: ubuntu-latest\n  e2e:\n    needs: unit\n    runs-on: ubuntu-latest\n"},
+    {"path":"client/src/main.ts","content":"// Attach the board viewport to the page.\nexport const viewport = document.querySelector('canvas');\n"},
+    {"path":"client/src/canvas/render.ts","content":"// Paint the shapes in board order.\nexport const clear = (ctx: CanvasRenderingContext2D) => ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);\n"},
+    {"path":"client/src/canvas/zoom.ts","content":"// Scale around the point under the pointer.\nexport const clampZoom = (zoom: number) => Math.min(8, Math.max(.25, zoom));\n"},
+    {"path":"client/src/canvas/pan.ts","content":"// Translate the viewport without changing board coordinates.\nexport const origin = { x: 0, y: 0 };\n"},
+    {"path":"client/src/canvas/grid.ts","content":"// Grid spacing is measured in board units.\nexport const spacing = 16;\n"},
+    {"path":"client/src/canvas/hit.ts","content":"// Find the first rectangle under the pointer, from the front.\nexport const inside = (x: number, left: number, width: number) => x >= left && x <= left + width;\n"},
+    {"path":"client/src/canvas/point.ts","content":"// A position in board coordinates.\nexport type Point = { x: number; y: number };\n"},
+    {"path":"client/src/shapes/rect.ts","content":"// A rectangle, stored by its upper left corner.\nexport const rectangle = { x: 0, y: 0, width: 80, height: 48 };\n"},
+    {"path":"client/src/shapes/ellipse.ts","content":"// Ellipses keep two radii.\nexport const ellipse = { rx: 30, ry: 24 };\n"},
+    {"path":"client/src/shapes/arrow.ts","content":"// Arrowheads are scaled with the stroke.\nexport const tip = 12;\n"},
+    {"path":"client/src/shapes/text.ts","content":"// Text defaults to a board-relative font size.\nexport const font = '16px sans-serif';\n"},
+    {"path":"client/src/shapes/path.ts","content":"// Drawn paths keep the sampled points in order.\nexport type Path = ReadonlyArray<[number, number]>;\n"},
+    {"path":"client/src/shapes/select.ts","content":"// Selection belongs to this viewport, not to the document.\nexport const selection = new Set<string>();\n"},
+    {"path":"client/src/shapes/drag.ts","content":"// Dragging preserves the pointer offset within a shape.\nexport const dragX = (pointer: number, offset: number, width: number) => pointer - offset;\n"},
+    {"path":"client/src/sync/socket.ts","content":"// Open the room's WebSocket.\nexport const connect = (url: string) => new WebSocket(url);\n"},
+    {"path":"client/src/sync/doc.ts","content":"// The document applies operations in causal order.\nexport type Move = { id: string; clock: number; x: number; y: number };\n"},
+    {"path":"client/src/sync/presence.ts","content":"// Presence is volatile and isn't part of the shared document.\nexport type Peer = { name: string; x: number; y: number };\n"},
+    {"path":"client/src/sync/offline.ts","content":"// Open the browser's local board store.\nexport const openBoards = () => indexedDB.open('whiteboard', 1);\n"},
+    {"path":"client/src/sync/queue.ts","content":"// Keep unsent operations in order.\nexport const pending: string[] = [];\n"},
+    {"path":"client/src/sync/undo.ts","content":"// Remember inverses of local operations.\nexport const inverses: string[] = [];\n"},
+    {"path":"client/src/sync/clock.ts","content":"// Compare Lamport times before the peer tie-break.\nexport const later = (a: number, b: number) => a > b;\n"},
+    {"path":"client/src/sync/retry.ts","content":"// Give the server time before reconnecting.\nexport const delay = (_attempt: number) => 250;\n"},
+    {"path":"client/src/ui/toolbar.ts","content":"// The available drawing modes.\nexport const tools = ['select', 'rectangle', 'ellipse', 'arrow', 'text', 'pen'];\n"},
+    {"path":"client/src/ui/cursors.ts","content":"// Project a remote cursor into the viewport.\nexport const cursorX = (x: number, zoom: number) => Math.round(x) * zoom;\n"},
+    {"path":"client/src/ui/viewers.ts","content":"// Keep the names currently visible beside the share button.\nexport const viewers: string[] = [];\n"},
+    {"path":"client/src/ui/export.ts","content":"// Export the viewport as a portable image.\nexport const png = (canvas: HTMLCanvasElement) => canvas.toDataURL();\n"},
+    {"path":"client/src/ui/boards.ts","content":"// Show the available board names.\nexport const boardName = (title: string) => title.trim() || 'Untitled';\n"},
+    {"path":"client/src/i18n/en.json","content":"{\"untitled\":\"Untitled\",\"share\":\"Share board\",\"offline\":\"Offline\"}\n"},
+    {"path":"client/tests/shapes.test.ts","content":"// Shape tests use a board with one rectangle.\nexport const sample = { x: 3, y: 5, width: 80, height: 48 };\n"},
+    {"path":"client/tests/sync.test.ts","content":"// Replay two independent operations against an empty board.\nexport const operations = ['move:a', 'move:b'];\n"},
+    {"path":"client/tests/offline.test.ts","content":"// Replay a move made with the socket closed.\nexport const offlineMove = { id: 'a', clock: 1, x: 16, y: 32 };\n"},
+    {"path":"client/e2e/draw.spec.ts","content":"// Draw, select and drag a rectangle.\nexport const pointerSteps = ['down', 'move', 'up'];\n"},
+    {"path":"client/e2e/offline.spec.ts","content":"// Disconnect while drawing, then reopen the board.\nexport const states = ['online', 'offline', 'online'];\n"},
+    {"path":"client/e2e/export.spec.ts","content":"// The export includes shapes outside the current viewport.\nexport const extent = { x: -40, y: -40, width: 300, height: 180 };\n"},
+    {"path":"server/src/main.rs","content":"// Start the WebSocket server.\nfn main() {}\n"},
+    {"path":"server/src/room.rs","content":"// A room relays document operations to its connected peers.\npub struct Room { pub peers: usize }\n"},
+    {"path":"server/src/doc.rs","content":"// The server keeps an ordered document log.\npub type Clock = u64;\n"},
+    {"path":"server/src/store.rs","content":"// Save compacted snapshots under their board ids.\npub struct Snapshot(pub Vec<u8>);\n"},
+    {"path":"server/src/auth.rs","content":"// Room access distinguishes read from write.\npub enum Access { View, Edit }\n"},
+    {"path":"server/src/peer.rs","content":"// Identifies a peer for sync tie-breaks.\npub struct PeerId(pub u64);\n"},
+    {"path":"server/tests/reconnect.rs","content":"// A reconnect resumes at the last seen clock.\nconst LAST_SEEN: u64 = 10;\n"},
+    {"path":"protocol/README.md","content":"# Sync messages\n\nAnnounce a board and a clock before exchanging operations. Presence is best-effort.\n"},
+    {"path":"protocol/messages.ts","content":"// Client representation of one operation on the wire.\nexport type Op = { board: string; clock: number; body: string };\n"},
+    {"path":"protocol/messages.rs","content":"// Server representation of one operation on the wire.\npub struct Op { pub board: String, pub clock: u64, pub body: String }\n"},
+    {"path":"protocol/VERSION","content":"1\n"},
+    {"path":"docs/architecture.md","content":"# Architecture\n\nThe canvas renders a local CRDT document. The sync server relays operations through each board's room.\n"},
+    {"path":"docs/protocol.md","content":"# Protocol\n\nOperations travel over WebSockets and are replayed in causal order.\n"},
+    {"path":"docs/offline.md","content":"# Working offline\n\nThe browser holds the outstanding operations until it can reach the sync server.\n"},
+    {"path":"docs/coordinates.md","content":"# Coordinates\n\nPan and zoom convert board units into screen pixels. Send board coordinates over the wire.\n"},
+    {"path":"docs/presence.md","content":"# Presence\n\nCursors can lag behind the document. They must never change its state.\n"}
+  ],
+  "issues": {"first":12,"entries":[
+    {"title":"Cursor jitters when zoomed past 400%","body":"Open the same board in two windows and zoom one to 450%. Remote cursors jump several pixels as the other person draws."},
+    {"title":"Export to PDF?","body":"Can a teacher print an entire board without taking screenshots of its pieces?"},
+    {"title":"The board list doesn't sort by last edit","body":"A recently edited board stays at the bottom of the list after reopening the app."}
+  ]},
+  "ci": {"jobs":[{"context":"lint"},{"context":"unit"},{"context":"e2e","declared":".ci/e2e"}],"head_pace":[
+    {"path":"client/src/ui/cursors.ts","pace":{"ci_ms":{"min":52000,"max":60000}}},
+    {"path":"client/src/i18n/ja.json","pace":{"ci_ms":{"min":52000,"max":60000}}},
+    {"path":"client/src/shapes/drag.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
+    {"path":"client/src/sync/comments.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
+    {"path":"client/src/canvas/pins.ts","pace":{"ci_ms":{"min":6000,"max":10000}}},
+    {"path":"server/src/mentions.rs","pace":{"ci_ms":{"min":6000,"max":10000}}},
+    {"path":"client/src/ui/threads.ts","pace":{"ci_ms":{"min":6000,"max":10000}}}
+  ]},
+  "tour_reply_pace":{"reply_ms":{"min":800,"max":1600}},
+  "status":"- 7 landed today, Offline mode is three fifths done, and one question waits for you.",
+  "otherwise":"I'm the playground's scripted model. I can play ‘Snap shapes to a grid while dragging’ or ‘Add comments to boards’. Set up temper to connect your own model.",
+  "work": [
+    {"name":"svg","title":"Export a board as SVG","words":"Export board coordinates, independent of the viewport.","report":"SVG export uses board coordinates.","change":{
+      "title":"Write the SVG exporter","words":"Serialize the full board into an SVG view box.","files":[{"path":"client/src/ui/export.ts","content":"// Export the board's extent rather than the viewport.\nexport const png = (canvas: HTMLCanvasElement) => canvas.toDataURL();\nexport const svg = (width: number, height: number, shapes: string) => `<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${width} ${height}\">${shapes}</svg>`;\n"}]}},
+    {"name":"viewers","title":"Show who's viewing a board","words":"List connected peers beside the share button.","files":[{"path":"client/src/ui/viewers.ts","content":"// Keep the names currently visible beside the share button.\nexport const viewers = (peers: { name: string }[]) => peers.map(peer => peer.name).sort();\n"}]},
+    {"name":"undo","title":"Undo across reconnects","words":"Keep operation inverses across a socket reconnect.","report":"Local undo survives a reconnect.","after":["svg"],"change":{
+      "title":"Retain the undo stack","words":"Keep inverse operations with the board instead of the socket.","files":[{"path":"client/src/sync/undo.ts","content":"// Remember inverses per board, independent of the socket.\nexport const inverses = new Map<string, string[]>();\n"}]}},
+    {"name":"dependencies","title":"Bump dependencies","words":"Update the client to the current TypeScript patch.","files":[{"path":"package.json","content":"{\"name\":\"whiteboard\",\"type\":\"module\",\"devDependencies\":{\"typescript\":\"5.6.3\"}}\n"}]},
+    {"name":"offline","title":"Offline mode","words":"Keep boards usable without a connection and replay edits when it returns.","goals":["queue","storage","backoff","conflict","offline-peers"]},
+    {"name":"queue","title":"Queue edits while offline","words":"Store unsent operations in causal order.","budget":20,"report":"Edits made offline wait in order.","change":{
+      "title":"Queue offline operations","words":"Record each unsent operation and drain it in insertion order.","files":[{"path":"client/src/sync/queue.ts","content":"// Keep unsent operations in insertion order.\nexport const pending: string[] = [];\nexport const enqueue = (op: string) => pending.push(op);\nexport const drain = () => pending.splice(0);\n"}]}},
+    {"name":"storage","title":"Keep boards in the browser's storage","words":"Store board snapshots in IndexedDB.","after":["queue"],"budget":20,"report":"Board snapshots stay in the browser.","change":{
+      "title":"Store board snapshots","words":"Open the local database with a board snapshot store.","files":[{"path":"client/src/sync/offline.ts","content":"// Open the browser's local board store.\nexport const openBoards = () => {\n  const request = indexedDB.open('whiteboard', 1);\n  request.onupgradeneeded = () => request.result.createObjectStore('boards');\n  return request;\n};\n"}]}},
+    {"name":"backoff","title":"Reconnect with backoff","words":"Retry with an increasing, bounded delay.","after":["queue"],"budget":20,"report":"Reconnects now back off.","change":{
+      "title":"Back off socket retries","words":"Increase the retry delay to a ceiling of eight seconds.","files":[{"path":"client/src/sync/retry.ts","content":"// Give the server progressively more time before reconnecting.\nexport const delay = (attempt: number) => Math.min(8000, 250 * 2 ** attempt);\n"}]}},
+    {"name":"conflict","title":"Merge edits made offline on reconnect","words":"Replay moves. Ask what to do when two people moved the same shape.\nAsks: always","after":["storage","backoff"],"budget":20,"report":"Offline moves merge using your conflict choice.","question":{
+      "words":"Two people moved the same shape while offline: keep the last move, or keep both and flag it?","why":"The last move keeps one shape and is easy to understand.",
+      "change":{"title":"Merge concurrent moves","words":"Resolve a conflict with the chosen policy and keep enough information to flag it.","files":[{"path":"client/src/sync/merge.ts","content":"// A board merges simultaneous moves with its chosen conflict policy.\nimport type { Move } from './doc';\nexport function merge(a: Move, b: Move, policy: string = '{{policy}}') {\n  return policy === 'keep-both' ? { conflict: true, moves: [a, b] } : a.clock > b.clock ? a : b;\n}\n"}]},
+      "choices":[{"words":"Keep the last move","policy":"keep-last"},{"words":"Keep both and flag it","policy":"keep-both"}]}},
+    {"name":"offline-peers","title":"Show who's offline","words":"Distinguish an offline peer from a connected viewer.","after":["conflict"],"budget":20,"report":"Offline peers are labelled in presence.","change":{
+      "title":"Label disconnected peers","words":"Keep a connection flag in presence and label offline peers.","files":[{"path":"client/src/sync/presence.ts","content":"// Presence is volatile and isn't part of the shared document.\nexport type Peer = { name: string; x: number; y: number; online: boolean };\nexport const label = (peer: Peer) => peer.online ? peer.name : `${peer.name} (offline)`;\n"}]}},
+    {"name":"japanese","title":"Add Japanese translations","words":"Add Japanese labels for the board and its connection state.","files":[{"path":"client/src/i18n/ja.json","content":"{\"untitled\":\"無題\",\"share\":\"ボードを共有\",\"offline\":\"オフライン\"}\n"}]},
+    {"name":"cursor","title":"Fix cursor jitter at high zoom","words":"Keep fractional board coordinates until projecting the remote cursor. Closes #12.","files":[{"path":"client/src/ui/cursors.ts","content":"// Round only after projecting into the viewport.\nexport const cursorX = (x: number, zoom: number) => Math.round(x * zoom);\n"}]},
+    {"name":"pair-work","title":"Snap dragged shapes to the grid","words":"Snap the drag position in board units so shapes line up.","files":[
+      {"path":"client/src/canvas/grid.ts","content":"// Grid spacing is measured in board units.\nexport const spacing = 16;\nexport const snap = (x: number) => Math.round(x / spacing) * spacing;\n"},
+      {"path":"client/src/shapes/drag.ts","content":"// Dragging preserves the pointer offset within a shape.\nimport { snap } from '../canvas/grid';\nexport const dragX = (pointer: number, offset: number, width: number) => snap(pointer - offset + width / 2) - width / 2;\n"},
+      {"path":"client/tests/shapes.test.ts","content":"// A drag yields the same position throughout one grid cell.\nimport { dragX } from '../src/shapes/drag';\nexport const stable = dragX(40, 4, 20) === dragX(43, 4, 20);\n"}
+    ],"review_fix":{
+      "path":"client/src/shapes/drag.ts","before":"snap(pointer - offset + width / 2) - width / 2","after":"snap(pointer - offset)","words":"Snap the shape's corner, not its centre, so aligned shapes line up.","approved":"The shape's corner snaps in board coordinates.","files":[
+        {"path":"client/src/shapes/drag.ts","content":"// Snap the corner in board units after applying the pointer offset.\nimport { snap } from '../canvas/grid';\nexport const dragX = (pointer: number, offset: number, _width: number) => snap(pointer - offset);\n"},
+        {"path":"client/tests/shapes.test.ts","content":"// Rectangles of different widths align by their corner.\nimport { dragX } from '../src/shapes/drag';\nexport const aligned = dragX(40, 4, 20) === 32 && dragX(40, 4, 38) === 32;\n"}]
+    }},
+    {"name":"comments","title":"Comments on boards","words":"Add threads, canvas pins, mentions and a resolved history.","goals":["threads","pins","mentions","resolve"]},
+    {"name":"threads","title":"Keep comment threads in the board's document","words":"Give each comment thread a stable id in the synced document.","budget":20,"report":"Comment threads are part of the board document.","change":{
+      "title":"Store comment threads","words":"Add a thread model keyed by id in the synced document.","files":[{"path":"client/src/sync/comments.ts","content":"// Thread ids persist with the board document.\nexport type Thread = { id: string; replies: string[]; resolved: boolean };\nexport const threads = new Map<string, Thread>();\n"}]}},
+    {"name":"pins","title":"Pin comments on the canvas","words":"Place a comment pin on its shape in board coordinates.","after":["threads"],"budget":20,"report":"Comments can be pinned to shapes.","change":{
+      "title":"Draw comment pins","words":"Draw a pin for each thread attached to a shape.","files":[
+        {"path":"client/src/canvas/pins.ts","content":"// Project the shape's pin into the viewport.\nexport const pinX = (shape: number, offset: number, zoom: number) => shape * zoom + offset;\n"},
+        {"path":".ci/e2e","content":"fail\nA pin drifts from its shape when zoomed.\n"}
+      ],"ci_fix":{
+        "path":".ci/e2e","words":"Scale the pin offset with its shape. Pins stay attached at every zoom.","files":[
+          {"path":"client/src/canvas/pins.ts","content":"// Project the shape and its pin offset together.\nexport const pinX = (shape: number, offset: number, zoom: number) => (shape + offset) * zoom;\n"},
+          {"path":"client/e2e/pins.spec.ts","content":"// At a higher zoom the pin's offset scales with its shape.\nimport { pinX } from '../src/canvas/pins';\nexport const staysAttached = pinX(10, 4, 4) === 56;\n"}
+        ]
+      }}},
+    {"name":"mentions","title":"Mention people by email and webhook","words":"Turn a mention into mail and webhook notifications.","after":["threads"],"budget":20,"report":"Mentions can notify a person by mail and webhook.","change":{
+      "title":"Queue mention notifications","words":"Emit mail and webhook destinations for each mentioned person.","files":[{"path":"server/src/mentions.rs","content":"// Notification targets for a mention.\npub enum Target { Email(String), Webhook(String) }\npub fn targets(email: String, url: String) -> [Target; 2] { [Target::Email(email), Target::Webhook(url)] }\n"}]}},
+    {"name":"resolve","title":"Resolve comments and keep their history","words":"Keep resolved threads in history. Ask who should stop seeing them on the canvas.\nAsks: always","after":["pins"],"budget":20,"report":"Resolved comments stay in the board's history.","question":{
+      "words":"Resolved comments: hide them for everyone, or only for whoever resolved them?","why":"Hiding them for everyone leaves one shared view of what's open.",
+      "change":{"title":"Hide resolved comment pins","words":"Keep resolved threads in history and hide their pins for the chosen audience.","files":[{"path":"client/src/ui/threads.ts","content":"// Hide a resolved pin for the chosen audience; keep it in history.\nexport function visible(resolved: boolean, resolver: string, viewer: string, policy: string = '{{policy}}') {\n  return !resolved || (policy === 'resolver' && viewer !== resolver);\n}\n"}]},
+      "choices":[{"words":"Hide them for everyone","policy":"everyone"},{"words":"Hide them only for whoever resolved them","policy":"resolver"}]}}
+  ],
+  "prelude": [
+    {"chat":"slow-board-chat","request":"Why does a big board load slowly?","ask_temper":true,"say":"The client replays the board's operation log before its first draw. A compacted snapshot would let drawing start much sooner."},
+    {"work":"svg","way":"goal"},
+    {"work":"viewers","way":"change"},
+    {"work":"undo","way":"goal"},
+    {"chat":"dependencies-chat","request":"Bump dependencies","offer":"dependencies","way":"land","reads":[{"path":"package.json","cue":"\"devDependencies\""}],"landed":"The TypeScript update landed on main."},
+    {"accept":"dependencies","chat":"dependencies-chat"},
+    {"chat":"offline-chat","request":"Plan offline mode","offer":"offline","way":"milestone","reads":[{"path":"docs/offline.md","cue":"# Working offline"}],"landed":"Offline mode landed. Boards can keep working when the connection drops."},
+    {"accept":"offline","chat":"offline-chat"},
+    {"triager":"triager","words":"Triage Whiteboard's open issues","start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix. #13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked. #13 PDF export and #14 board sorting are left for you."},
+    {"chat":"japanese-chat","request":"Add Japanese translations","offer":"japanese","way":"land","reads":[{"path":"client/src/i18n/en.json","cue":"\"Share board\""}],"landed":"Japanese board labels landed on main."},
+    {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
+    {"accept":"japanese","chat":"japanese-chat"}
+  ],
+  "arrival": {"landed":["svg","viewers","undo","dependencies","queue","storage","backoff"],"question":"conflict","triager":"triager","checking":"cursor","landing":"japanese","brief":true},
+  "tours": [
+    {"name":"pair","title":"Pair on a change","length":"About two minutes","request":"Snap shapes to a grid while dragging","offer":"pair-work","way":"change","reads":[
+      {"path":"client/src/shapes/drag.ts","cue":"export const dragX"},
+      {"path":"client/src/canvas/grid.ts","cue":"export const spacing"}
+    ],"say":"I'll keep the drag offset in board units and snap the resulting position to the grid.\nA small test will check that the shape stays put within the same grid cell.","landed":"Grid snapping landed on main. Shapes now line up by their corners.","steps":[
+      {"title":"Ask for it","words":"Send the request in the chat and follow the file reads.","when":"request"},
+      {"title":"Accept the offer","words":"Accept the change offer on the chat's page.","when":"offer","points_at":"offer"},
+      {"title":"Watch it go","words":"Follow the change's card, or watch Work or the terminal. CI runs, review asks for corner snapping, and the repaired head runs through the checks again.","when":"accepted","points_at":"chat-work"},
+      {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work"}
+    ]},
+    {"name":"milestone","title":"Run a milestone","length":"About seven minutes","request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
+      {"path":"client/src/sync/doc.ts","cue":"The document applies operations"},
+      {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
+    ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[
+      {"title":"Ask for it","words":"Send the request. The chat writes a four-goal plan alongside it.","when":"request"},
+      {"title":"Accept the offer","words":"Accept the milestone offer, then find it on Work.","when":"offer","points_at":"offer"},
+      {"title":"Work starts","words":"The first goal starts on its own branch.","when":"accepted","points_at":"work"},
+      {"title":"Side by side","words":"The thread store landed. Watch pins and mentions run together on Work or in the terminal.","when":"concurrent-goals","points_at":"work"},
+      {"title":"A red","words":"A pin drifts from its shape when zoomed. The end-to-end job failed.","when":"ci-failed","points_at":"failed-check"},
+      {"title":"Repaired","words":"The repair scales the pin offset with its shape. The checks are green again.","when":"ci-passed-again","points_at":"work"},
+      {"title":"A question","words":"Choose who should stop seeing resolved comments on Needs you or in the terminal's /needs.","when":"question","points_at":"need"},
+      {"title":"Landed","words":"All four goals landed. Look around or pair on a change next.","when":"milestone-ended","points_at":"work"}
+    ]}
+  ]
+}

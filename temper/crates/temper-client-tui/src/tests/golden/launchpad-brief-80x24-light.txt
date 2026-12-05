@@ -1,23 +1,23 @@
 
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
+
  Chats 12   Needs you 4+   Team 4   Brief                          Tab switches
                                     ─────
  Three pieces of work landed since you last looked. One thing needs you.
 
- 3 changes landed overnight.
- csv-export is two of three tasks in; one waits on you.
-                                              written by the status agent 07:42
+  • 3 changes landed overnight.
+  • csv-export is two of three tasks in; one waits on you.
+  • Project URLs now use names, and you can choose how work runs without
+    losing the conversation you already opened.
+  • The Whiteboard walkthrough is waiting for its prelude.
+                                           Written by the status agent at 07:42
 
- Your goals
-   csv-export                         ✦ Working       2 of 3 tasks  today 07:42
-   Porter's budget                    waiting on you                today 07:41
-
-
-
-
-
-
+ Your work in flight
+   milestone  A lived-in…           waiting on 3 delegates  0 of 3  today 07:39
+   goal       Fuzz HTTP parsers     ✦ Working               2 of 4  today 07:42
+   change     Named project URLs    Closing                         today 07:41
+   land       Group the keys        waiting on you                  today 07:40
 ────────────────────────────────────────────────────────────────────────────────
 ❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
@@ -26,27 +26,27 @@
 ................................................................................
 ..abbb...cccccc.................................................................
 .aadddd..eeeeeeeeeeeeee.........................................................
+................................................................................
 .eeeeeeee...eeeeeeeeefff...eeeeee...ggggg..........................eeeeeeeeeeee.
 ....................................ggggg.......................................
+.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc........
 ................................................................................
+..e.............................................................................
+..e.............................................................................
+..e.............................................................................
 ................................................................................
+..e.............................................................................
+...........................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ................................................................................
-................................................................................
-..............................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-................................................................................
-.cccccccccc.....................................................................
-......................................hhhhhhhhhhhhhhhheeeeeeeeeeeeeeeeeeeeeeeee.
-......................................ffffffffffffffffeeeeeeeeeeeeeeeeeeeeeeeee.
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-................................................................................
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-ffiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............................
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-.hhhhhhiiieeeeeiiieeeeeeeeeeeeeeeeeeeeee...................fffffffffffiiieeeeee.
+.ccccccccccccccccccc............................................................
+...hhhhhhhhhhh......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...iiiiiiiiiii......................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
+...kkkkkkkkkkk......................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...eeeeeeeeeee......................ffffffffffffffffffffffffeeeeeeeeeeeeeeeeeee.
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ffllllllllllllllllllllllllllllllllllllllllllllllll..............................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.jjjjjjllleeeeellleeeeeeeeeeeeeeeeeeeeee...................fffffffffffllleeeeee.
 --
 a: fore #1B76FD
 b: fore #00C4FE
@@ -55,6 +55,9 @@ d: fore #8E2CF8
 e: fore #7A736A
 f: fore #B8664E
 g: fore #B8664E bold
-h: fore #3F7D4E
-i: fore #B5AEA3
+h: fore #1E40AF
+i: fore #5B34C9
+j: fore #3F7D4E
+k: fore #334155
+l: fore #B5AEA3
 cursor 21 2

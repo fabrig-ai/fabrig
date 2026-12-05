@@ -1,0 +1,100 @@
+//! Whiteboard's browser host (temper/docs/design/playground.md, 4 and 5).
+use crate::{Fakes, Links, Start, documents, stories, story};
+use core::net::SocketAddr;
+use serde_json::{Value, json};
+use skein_lib::Wall;
+use std::{cell::RefCell, rc::Rc};
+use temper_fake::{
+    forge, llm,
+    whiteboard::{self, Screenplay},
+};
+
+const KEY_FILE: &str = "/setup/llm.key";
+
+pub(super) fn configuration(bytes: &[u8]) -> documents::Configuration {
+    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
+    let (deployment, _) = configure(bytes, &screenplay);
+    deployment
+}
+
+fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration, llm::Document) {
+    let document: Value = serde_json::from_slice(bytes).expect("Whiteboard deployment");
+    let catalogue = &document["world_settings"]["llm"];
+    let [provider] = catalogue["providers"].as_array().expect("browser providers").as_slice() else {
+        panic!("one scripted provider");
+    };
+    let [endpoint] = catalogue["endpoints"].as_array().expect("browser endpoints").as_slice() else {
+        panic!("one scripted endpoint");
+    };
+    let models: Vec<_> = catalogue["models"]
+        .as_array()
+        .expect("browser models")
+        .iter()
+        .map(|model| json!({"name":model["name"], "window":model["window"], "output":model["output"]}))
+        .collect();
+    let llm = json!({"listen":endpoint["address"], "key":KEY_FILE, "tls":null, "models":models,
+        "asked":[], "cued":[], "otherwise":[]});
+    let llm = llm::Document::decode_with_scripts(
+        &serde_json::to_vec(&llm).expect("LLM host document"),
+        Some(screenplay.scripts()),
+    )
+    .expect("checked Whiteboard LLM at the browser's endpoint");
+    let provider = u32::try_from(provider["number"].as_u64().expect("scripted provider")).expect("provider number");
+    let mut deployment = documents::configuration::whiteboard(document, llm.listen());
+    deployment.demo = Some(temper_service::settings::Demo {
+        provider,
+        key_file: llm.key().into(),
+        story: screenplay.story().clone(),
+        // At 1× the worker reaches the whole prelude after about 53 s.
+        // Answer at adoption while the same history continues.
+        wait_for_arrival: false,
+        cues: llm.asked().iter().map(|script| script.cue.clone()).collect(),
+    });
+    (deployment, llm)
+}
+
+pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) -> Start {
+    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
+    let (mut deployment, llm) = configure(bytes, &screenplay);
+    deployment.forge = address;
+    let path = story::handover_path(&deployment, screenplay.story());
+    let admin_token = [b"/setup/".as_slice(), &path].concat();
+    let forge = screenplay.forge(address, &admin_token).expect("checked Whiteboard forge at the browser's address");
+    let seeds = documents::seeds(seed);
+    let workspaces = deployment.limits.checkout.workspaces;
+    let wire = documents::configuration::whiteboard_forge_wire(workspaces);
+    // One model connection per agent, beside the engine's catalogue and Ask calls.
+    let model_connections = workspaces.checked_add(2).expect("Whiteboard model connections");
+    let llm =
+        llm::peer_with_connections(&llm, documents::KEY, seeds.llm, model_connections).expect("Whiteboard LLM peer");
+    let mut bounds = forge::limits().limits;
+    // The checked seed holds 56 files; the union of both tours and the
+    // prelude already has 64 paths, before generated goal and review files.
+    bounds.files = 96;
+    // Checked against the Git wire's worst-case base64 tree. Whiteboard's
+    // 12 KiB tool payloads and the screenplay's files fit under this cap.
+    bounds.content_bytes = 16 << 10;
+    // Retain CI for the change heads, their repairs and merges into goal and landing branches.
+    bounds.statuses = 128;
+    bounds.calls = wire.calls;
+    let (state, mut table) = forge.seed_with_limits(seeds.forge, bounds);
+    table.base = format!("http://{address}").into_bytes().into();
+    let shared = Rc::new(RefCell::new(state));
+    let transport = temper_fake_git::Typed::new(shared.clone(), &table);
+    let mut peer = skein_fake_peers::forge::Peer::new(
+        forge.listen(),
+        temper_fake::limits::peer_with_connections(wire.connections),
+        table,
+        wire,
+        shared,
+        seeds.forge,
+    )
+    .expect("Whiteboard forge peer")
+    .without_records();
+    forge::setup(peer.setup_mut(), &stories::admin_token(seed));
+    Start { seed, wall, deployment, fakes: Fakes { llm, forge: transport, peer, issuer: None }, links: Links::Print }
+}
+
+#[cfg(test)]
+#[path = "../tests/whiteboard.rs"]
+mod tests;

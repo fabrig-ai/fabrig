@@ -313,8 +313,8 @@ pub(crate) fn rerun(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
 fn range(domain: &Domain, checks: &Checks, commit: u64, context: u32) -> (Duration, Duration) {
     if !checks.head_pace.is_empty() {
         let head = domain.object(commit).expect("CI commit");
-        if let Some(parent) = head.parent {
-            let parent = domain.object(parent).expect("CI commit's first parent");
+        if let Some(parent) = head.merge_parent.or(head.parent) {
+            let parent = domain.object(parent).expect("CI commit's parent");
             for rule in &checks.head_pace {
                 if head.tree.get(&*rule.path) != parent.tree.get(&*rule.path) {
                     return (rule.min, rule.max);

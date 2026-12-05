@@ -101,6 +101,7 @@ smith-agent-world.workspace = true
 temper-fake-checkout.workspace = true
 temper-fake-git.workspace = true
 temper-fake.workspace = true
+temper-forge-setup.workspace = true
 temper-worker-checkout-world.workspace = true
 temper-worker-domain-checkout.workspace = true
 

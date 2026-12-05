@@ -15,6 +15,7 @@ pub mod oauth;
 mod read;
 pub mod steps;
 pub mod turn;
+pub mod whiteboard;
 mod wire;
 pub use read::Refusal;
 

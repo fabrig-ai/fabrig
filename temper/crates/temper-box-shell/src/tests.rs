@@ -365,9 +365,12 @@ fn the_box_builds_its_playground_from_the_scripted_provider_but_an_engine_alone_
     let demo = super::setup::playground(&fake);
     assert_eq!(demo.provider, 3);
     assert_eq!(demo.key_file.as_ref(), b"/data/demo/llm.key");
+    let screenplay = temper_fake::whiteboard::load().expect("Whiteboard");
+    assert_eq!(&demo.story, screenplay.story());
+    assert!(demo.wait_for_arrival);
     assert_eq!(
         demo.cues.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
-        [b"Add CSV export to widget".as_slice(), b"Add a dark theme to widget", b"Fix widget's empty search state",]
+        [b"Snap shapes to a grid while dragging".as_slice(), b"Add comments to boards"]
     );
     let mut engine = value.clone();
     engine["workers"] = serde_json::json!([]);

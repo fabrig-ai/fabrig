@@ -24,14 +24,6 @@ pub(crate) struct Notes {
     pub terminal_login_too_large: Option<jig_client::TooLarge>,
 }
 impl Notes {
-    pub(crate) const fn present(&self) -> bool {
-        !self.lines.is_empty()
-            || self.gave_up.is_some()
-            || self.follows_end()
-            || self.link.is_some()
-            || self.terminal_login_too_large.is_some()
-    }
-
     pub(crate) fn rows(&self, width: usize, words: &Words) -> usize {
         use crate::view::launchpad::window::wrapped;
         use temper_client_view_words::words::Word as Shared;

@@ -97,7 +97,7 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
     assert_eq!(host.view.tab(), Some(Tab::Team));
     assert_eq!(host.words(), b"fix the flaky1234nqc?");
 
-    let mut host = goal_host();
+    let mut host = milestone_host();
     let goal = Row::Goal { task: NEWEST };
     close::pick_row(&mut host, goal);
     for (key, tab, row) in [

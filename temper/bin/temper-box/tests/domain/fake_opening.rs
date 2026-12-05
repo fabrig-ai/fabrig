@@ -63,7 +63,7 @@ fn recorded_walk_chat_fixtures_select_their_opening_requests() {
 
 #[test]
 fn demo_chat_fixtures_select_their_opening_requests() {
-    let value: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("binary scripts");
+    let value: Value = serde_json::from_slice(temper_fake::demo::WIDGET_SCRIPTS).expect("binary scripts");
     let value = &value;
     for (words, prefix) in [
         ("Add CSV export to widget", "Start a playground chat in its own copy"),

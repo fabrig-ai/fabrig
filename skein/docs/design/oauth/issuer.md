@@ -461,6 +461,55 @@ pub fn valid(limits: &Limits) -> bool;
   place a generated key would replace them. An application's own tests,
   from its key file's loader up, use a 3072-bit key generated in their
   scratch directory instead (jig's are).
+- **Its fuzz targets,** in its world's `fuzz` module, each with a one-line
+  libFuzzer binary in `tests/oauth-issuer/fuzz/targets/`
+  (`skein/docs/foundation/testing-strategy.md`, 6), run by
+  `tools/fuzz/run` (`tools/fuzz/design.md`). They hold the properties a
+  reviewer of an issuer asks first: where a person can be sent, whether a
+  secret is checked, whether a state survives. Two fixture issuers, built
+  once per process from the A.2 key compiled into the world's library,
+  have the step tests' limits and two clients each, `client`,
+  confidential, and `public`, each with its own redirect URI; they differ
+  only in the confidential client's secret. Building one signs nothing,
+  and no target signs. A failure panics with the failed property and the
+  input that replays it. Beyond running to an answer:
+  - **`authorize`:** the input is an authorization's query. An
+    `Authorization` names a registered client, carries that client's
+    redirect URI exactly, a challenge of 43 URL-safe bytes, and a state
+    and a nonce within `state_bytes`; a `Refusal::Back`'s location begins
+    with the named client's registered redirect URI followed by `?` or
+    `&`, so that no input sends a person anywhere else; the same query
+    gives the same answer twice.
+  - **`token`:** the input is the `Authorization` header's value up to its
+    first LF, the `Content-Type` up to the second, and the body, an empty
+    part an absent header. A `TokenRequest` names a registered client and
+    its code is within `token_bytes`. The same input goes to the second
+    issuer: a `TokenRequest` for the confidential client from both is a
+    failure, since one of them holds another secret; a public client's
+    from both is right.
+  - **`bearer`:** the input is the `Authorization` header's value. A token
+    returned is non-empty, within `token_bytes`, and the header after
+    `Bearer`, in any case, and one space.
+  - **`state`:** a round trip, the one target that writes its own query.
+    Its first byte n splits the rest: the state is the next n bytes, the
+    nonce the remainder. The target writes a valid authorization query for
+    `client` with them, each percent-encoded by an encoder of its own. A
+    query past `request_bytes` is refused `Malformed` before its state is
+    read (section 4). Within it, with both within `state_bytes`, the
+    authorization carries exactly that state and nonce, an empty one being
+    absent, and `redirect` with a fixed code gives a location whose query,
+    read back by the target's own decoder, holds that code and that state;
+    with either past it, the answer is a refusal sent back with
+    `invalid_request`, its state echoed only as section 4 says.
+  - **Seeds** in `fuzz/seeds/<target>/`, small files written once from
+    the step tests' fixtures: a valid query and its refusals; a token
+    request by Basic and by the body, a public client's, and their
+    refusals; bearer headers; state pairs. **`fuzz/oauth.dict`:** each
+    parameter's name with its `=`, `&`, `%2F`, `%3A`, `S256`, `code`,
+    `openid`, `authorization_code`, `Basic `, `Bearer `,
+    `application/x-www-form-urlencoded`, and the fixture clients' ids.
+  - **A finding is pinned** as a step test in
+    `crates/skein-oauth-issuer/src/tests/`.
 - **Against a real client:** Forgejo, in temper's process tier, through
   jig's provider (temper's `protocol/openid-provider.md`, 8).
 

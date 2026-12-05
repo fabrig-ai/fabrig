@@ -16,10 +16,10 @@ BASELINES = {f'{tree}/scripts/old-forms.txt'
              for tree in ('skein', 'smith', 'jig', 'temper', 'hearth')}
 ROW = re.compile(rb'(\S+)([ \t]+)([0-9]+)([ \t]*(?:\r?\n)?)')
 RECORDINGS = {
-    'temper/crates/temper-playground/stories/a/story-a.log': (
+    'temper/crates/temper-playground/stories/whiteboard/arrival.log': (
         'temper/tests/playground/tests/suite/walk.rs',
         ['cargo', 'nextest', 'run', '-p', 'temper-playground-world', '--test', 'suite',
-         '-E', 'test(=walk::story_a_walks_from_the_welcome_to_the_csv_change_landed)']),
+         '-E', 'test(=walk::whiteboard_walks_from_the_welcome_to_arrival)']),
 }
 IMAGE = 'temper/tests/one-process/golden/settled-current'
 IMAGE_TEST = 'upgrade::the_settled_image_matches_the_story'

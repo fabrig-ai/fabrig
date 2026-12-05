@@ -502,22 +502,7 @@ pub fn settings_file() -> Vec<u8> {
     serde_json::to_vec(&serde_json::json!({"items":[settings::item("charter", u32::from(CHARTER_NUMBER), charter)]}))
         .expect("settings FILE")
 }
-/// The story composition's playground is typed configuration, not a document member.
-#[must_use]
-pub fn playground(document: &serde_json::Value) -> Option<temper_service::settings::Demo> {
-    if document["world_settings"]["playground"] != true {
-        return None;
-    }
-    let scripts = temper_fake::demo::scripts().expect("binary scripts");
-    Some(temper_service::settings::Demo {
-        provider: 1,
-        key_file: b"/setup/demo/llm.key".as_slice().into(),
-        owner: b"playground".as_slice().into(),
-        name: b"widget".as_slice().into(),
-        landing: b"main".as_slice().into(),
-        cues: scripts.asked.into_vec().into_iter().map(|script| script.cue).collect(),
-    })
-}
+pub use settings::playground;
 /// Typed defaults from the stock settings and composition policy.
 #[must_use]
 pub fn given(document: &Configuration) -> temper_service::stock::Given {
