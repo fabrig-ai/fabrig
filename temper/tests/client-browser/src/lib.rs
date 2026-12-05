@@ -492,7 +492,7 @@ impl Tier {
     /// Hold the sign-in link for ctl and run the box's explicit Widget fixture.
     #[must_use]
     pub fn held_widget_setup(&self) -> Setup<'_> {
-        let program = skein_scratch::paths::built("temper-client-browser-world", "temper-box-widget");
+        let program = skein_scratch::paths::built("temper-box-widget", "temper-box-widget");
         let mut setup = self.box_setup(program);
         setup.printed.sent = skein_fake_person_browser::harness::Sent::Command;
         setup

@@ -28,7 +28,13 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
     main_for(version, commit, Playground::Whiteboard)
 }
 
-pub(crate) fn main_for(version: &'static str, commit: &'static str, playground: Playground) -> ExitCode {
+/// Entry point for the Widget fixture executable (temper/docs/design/playground.md, 5.1).
+/// Its supervised children run the same executable; no command or setting selects it.
+pub fn widget_main(version: &'static str, commit: &'static str) -> ExitCode {
+    main_for(version, commit, Playground::Widget)
+}
+
+fn main_for(version: &'static str, commit: &'static str, playground: Playground) -> ExitCode {
     let captured = capture();
     match dispatch(&captured, version, commit, playground) {
         Ok(code) => code,

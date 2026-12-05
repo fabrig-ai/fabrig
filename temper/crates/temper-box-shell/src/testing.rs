@@ -3,13 +3,9 @@
 pub mod fake_backend_fixtures;
 pub mod init_fixtures;
 
+pub use crate::binary::widget_main;
 pub use crate::fake::created::Created;
 
-/// Entry point for the Widget fixture executable (temper/docs/design/playground.md, 5.1).
-/// Its supervised children run the same executable; no command or setting selects it.
-pub fn widget_main(version: &'static str, commit: &'static str) -> std::process::ExitCode {
-    crate::binary::main_for(version, commit, temper_fake::demo::Playground::Widget)
-}
 #[must_use]
 pub fn path(bytes: &[u8]) -> &std::path::Path {
     crate::path(bytes)

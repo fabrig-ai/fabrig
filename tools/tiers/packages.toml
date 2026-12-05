@@ -343,6 +343,7 @@ browser-temper = [
     { package = "smith-fake-claude", bin = "fake-claude" },
     { package = "temper", bin = "temper" },
     { package = "temper-box", bin = "temper-box" },
+    { package = "temper-box-widget", bin = "temper-box-widget" },
     { package = "temper-playground-serve", bin = "temper-playground-serve" },
 ]
 campaign-hearth = []
