@@ -63,11 +63,20 @@ impl Clock {
     }
 }
 
-/// One whole chosen row per goal or independent change, newest first.
+/// One whole chosen row per piece or independent change, newest first.
 #[derive(Debug)]
 pub struct Landings<'a> {
     pub rows: List<&'a ChangesLanded>,
     pub hours: [u32; HOURS],
+}
+
+/// The address and title of a landed piece, or of the change itself.
+#[must_use]
+pub fn subject(row: &ChangesLanded) -> (u64, &[u8]) {
+    match &row.work {
+        Some(work) => (work.piece.task, &work.piece.title),
+        None => (row.task, &row.title),
+    }
 }
 
 #[must_use]
@@ -83,11 +92,8 @@ pub fn select<'a>(rows: &'a List<ChangesLanded>, clock: &Clock) -> Landings<'a> 
     let mut seen = Set::with_capacity(rows.len());
     let mut result = Landings { rows: List::with_capacity(ordered.len()), hours: [0; HOURS] };
     for (_, (row, hour)) in &ordered {
-        let piece = match &row.goal {
-            Some(goal) => (true, goal.task),
-            None => (false, row.task),
-        };
-        if seen.insert(piece).expect("one key per piece") {
+        let (task, _) = subject(row);
+        if seen.insert(task).expect("one key per piece") {
             result.rows.push(*row).expect("one row per piece");
             let bar = result.hours.get_mut(*hour).expect("hour is in the window");
             *bar = bar.checked_add(1).expect("bounded landing count");

@@ -73,8 +73,7 @@ pub enum Word {
     MsFoldFailed,
     MsFoldClosed,
     MsLastDone,
-    WorkInMilestone,
-    WorkMilestoneComplete,
+    WorkInsidePiece,
 
     MsTag,
     MsTagTerminal,
@@ -2635,7 +2634,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3211;
+const PHRASES: u32 = 3210;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2672,10 +2671,10 @@ const PHRASES: u32 = 3211;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 6010;
+const SEGMENTS: u32 = 6007;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73489;
-const ALL: [Word; 2447] = [
+const ENGLISH_BYTES: u32 = 73472;
+const ALL: [Word; 2446] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -2703,8 +2702,7 @@ const ALL: [Word; 2447] = [
     Word::MsFoldFailed,
     Word::MsFoldClosed,
     Word::MsLastDone,
-    Word::WorkInMilestone,
-    Word::WorkMilestoneComplete,
+    Word::WorkInsidePiece,
     Word::MsTag,
     Word::MsTagTerminal,
     Word::MsComplete,
@@ -5977,8 +5975,7 @@ impl Word {
             Self::MsFoldFailed => 9762,
             Self::MsFoldClosed => 9763,
             Self::MsLastDone => 9764,
-            Self::WorkInMilestone => 9765,
-            Self::WorkMilestoneComplete => 9766,
+            Self::WorkInsidePiece => 9765,
             Self::MsTag => 9730,
             Self::MsTagTerminal => 9731,
             Self::MsComplete => 9732,
@@ -8866,8 +8863,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::MsFoldFailed => (&[b"", b" failed"], &[Number]),
         Word::MsFoldClosed => (&[b"", b" closed"], &[Number]),
         Word::MsLastDone => (&[b"", b", the last at ", b""], &[Name, Name]),
-        Word::WorkInMilestone => (&[b"in ", b""], &[Name]),
-        Word::WorkMilestoneComplete => (&[b"in ", b", now complete"], &[Name]),
+        Word::WorkInsidePiece => (&[b"in ", b""], &[Name]),
         Word::MsTag => (&[b"milestone"], &[]),
         Word::MsTagTerminal => (&[b"milestone \xc2\xb7 "], &[]),
         Word::MsComplete => (&[b"complete"], &[]),

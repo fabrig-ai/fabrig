@@ -59,7 +59,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         && let Some(landed) = &landed
         && !landed.rows.is_empty()
     {
-        last_day::draw(b, root, words, bindings, project, times, &clock, landed);
+        last_day::draw(b, words, bindings, project, times, &clock, landed);
     }
     b.close();
 }

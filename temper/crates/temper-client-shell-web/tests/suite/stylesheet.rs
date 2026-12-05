@@ -870,7 +870,7 @@ fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_co
         .find(|body| body.contains(".temper-work-day-row"))
         .expect("the Work landing phone cut");
     assert_eq!(property_values_in(phone, ".temper-work-day-row", "grid-template-columns"), ["86px minmax(0, 1fr)"]);
-    for suffix in [".temper-work-day-milestone", ".temper-work-day-commit"] {
+    for suffix in [".temper-work-day-inside", ".temper-work-day-commit"] {
         assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
     }
     for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]

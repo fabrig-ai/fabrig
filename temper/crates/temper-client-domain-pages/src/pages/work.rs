@@ -779,18 +779,6 @@ fn gather_reds(facts: &mut Facts, task: u64, owed: u32) {
     }
 }
 
-/// A named milestone on the selected row, with completion only in this window.
-#[must_use]
-pub fn window_milestone(root: &dyn Root, row: &w::ChangesLanded, clock: &recent::Clock) -> Option<LandedMilestone> {
-    let mut milestone = landed_milestone(root, row)?;
-    if let Some(at) = milestone.completed
-        && clock.hour(at).is_none()
-    {
-        milestone.completed = None;
-    }
-    Some(milestone)
-}
-
 fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMilestone> {
     row.goal.as_ref()?;
     let from = row.milestone.as_ref()?;

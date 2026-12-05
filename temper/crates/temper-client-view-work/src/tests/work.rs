@@ -510,7 +510,7 @@ fn styled(tree: &Tree, style: skein_ui::Style) -> Box<[&skein_ui::Node]> {
     clippy::too_many_lines,
     reason = "the project fixture checks goal, chat and unread landings across successive history deliveries"
 )]
-fn landed_day_names_the_goal_once_at_its_main_commit() {
+fn landed_day_names_the_piece_at_its_main_commit() {
     let mut page = Fixture::new();
     page.populate(false);
     let branch = w::ChangesLanded {
@@ -526,7 +526,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
         default_branch: false,
     };
     let landing = w::ChangesLanded {
-        work: None,
+        work: Some(w::WorkLanding { piece: origin(GOAL, b"The whole piece"), inside: None }),
         goal: Some(origin(GOAL, b"The whole goal")),
         chat: None,
         milestone: None,
@@ -564,7 +564,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
     assert!(has(&tree, "Landed, last 24 h · 1"), "counts main landings, not goal-branch changes");
     assert!(has(&tree, "One landed in the last 24 hours."));
     assert_eq!(styled(&tree, look::WORK_DAY_ROW).len(), 1);
-    assert!(has(&tree, "The whole goal"));
+    assert!(has(&tree, "The whole piece"));
     assert!(!has(&tree, "Goal-branch implementation"));
     assert!(!has(&tree, "Landing fallback"));
     assert!(has(&tree, "abababa"));
@@ -580,7 +580,7 @@ fn landed_day_names_the_goal_once_at_its_main_commit() {
     }
     assert_eq!(tasks.as_slice(), &[GOAL]);
 
-    // Rows without a goal stay change rows; a named chat keeps its provenance.
+    // Rows without a piece stay change rows; a named chat keeps its provenance.
     let mut parts = panel;
     let mut branches = List::with_capacity(2);
     for row in parts.landed.into_boxed() {
@@ -1281,33 +1281,6 @@ fn queued_change(task: u64) -> w::ChangesQueued {
         checks_since: None,
     }
 }
-fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::ChangesLanded]) {
-    let panel = w::ChangesPanel {
-        catching_up: None,
-        project: f::PROJECT,
-        landing: b"main".as_slice().into(),
-        more: 0,
-        landed_more: 0,
-        landed_default_more: 0,
-        landed_signoffs: None,
-        queues: list(&[w::ChangesQueue {
-            waiting: 0,
-            home: false,
-            way: w::Way::Queue,
-            repository: b"owner/repo".as_slice().into(),
-            branch: b"main".as_slice().into(),
-            in_flight: None,
-            red: false,
-            changes: list(queued),
-        }]),
-        landed: list(landed),
-        landed_default: list(landed),
-        attending: List::with_capacity(0),
-        attending_more: 0,
-    };
-    send_changes_panel(page, &panel);
-}
-
 fn send_changes_panel(page: &mut Fixture, panel: &w::ChangesPanel) {
     page.up(Up::FamilyDelivered {
         watch: page.changes,
@@ -1321,62 +1294,46 @@ fn send_changes_panel(page: &mut Fixture, panel: &w::ChangesPanel) {
 }
 
 #[test]
-fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change() {
-    const FIRST: u64 = NOW.as_nanos() - 23 * 3_600_000_000_000;
-    for (failed, completed, last_change, read, complete) in [
-        (0, RECENT, 21, true, true),
-        (0, FIRST, 21, true, true),
-        (0, FIRST - 1, 21, true, false),
-        (0, NOW.as_nanos() + 1, 21, true, false),
-        (0, RECENT, 22, true, false),
-        (1, RECENT, 21, true, false),
-        (0, RECENT, 21, false, false),
-    ] {
-        let mut page = Fixture::at(Address::Home { project: f::PROJECT });
-        page.populate(false);
-        let watch = page.open_milestones();
-        page.live(watch, &[]);
-        let mut own = milestone_line();
-        own.chip.phase = c::Phase::Ended;
-        own.chip.details.phase = c::ChipPhase::Ended;
-        own.chip.details.details.ending = Some(c::ChipEnding::Done(c::ResultValue::Report(text(b"done"))));
-        own.ended_at = Some(Wall::from_nanos(RECENT));
-        let mut totals = milestone_totals(1, failed, 0);
-        totals.ended = Some(completed);
-        totals.last_landing = Some(w::MilestoneLanding { at: RECENT, goal: 3, change: last_change });
-        let landing = w::ChangesLanded {
-            work: None,
-            goal: Some(origin(3, b"C4 running")),
-            chat: None,
-            milestone: Some(origin(M, b"Store shape")),
-            task: 21,
-            title: b"The landing".as_slice().into(),
-            at: RECENT,
-            commit: [0xab; 32],
-            default_branch: true,
-            signed: List::with_capacity(8),
-        };
-        send_panel(&mut page, &[], core::slice::from_ref(&landing));
-        page.serve_milestone(&own, &[], &[], true, if read { Some(&totals) } else { None });
-        for words in [f::browser_words(), f::words()] {
-            let (tree, bindings) = page.tree(&words);
-            assert!(has(&tree, "Landed, last 24 h · 1"));
-            assert!(has(&tree, "C4 running"));
-            assert!(has(&tree, "07:54"));
-            assert!(has(&tree, "abababa"));
-            assert!(has(&tree, " in Store shape"));
-            assert_eq!(has(&tree, ", now complete"), complete, "{failed} {completed} {last_change} {read}");
-            let mut links = List::uncapped();
-            for node in tree.nodes() {
-                if let Some(link) = node.link
-                    && let Some(Action::Pages(Act::Go { address: Address::Task { task } })) =
-                        bindings.decode(link.token, skein_ui::Act::Press)
-                {
-                    links.push(task).unwrap();
-                }
-            }
-            assert_eq!(links.as_slice(), &[3]);
+fn landed_rows_use_inside_rather_than_the_legacy_milestone() {
+    const PIECE: u64 = 20;
+    const PIECE_CHANGE: u64 = 21;
+    const NO_WAY: u64 = 22;
+    const ENCLOSING: u64 = 23;
+    let mut page = Fixture::new();
+    page.populate(false);
+    let no_way = w::ChangesLanded {
+        title: b"Change without a way".as_slice().into(),
+        goal: Some(origin(GOAL, b"Legacy goal")),
+        milestone: Some(origin(M, b"Legacy milestone")),
+        ..day_landing(NO_WAY, RECENT)
+    };
+    let nested = w::ChangesLanded {
+        work: Some(w::WorkLanding {
+            piece: origin(PIECE, b"Index the notes"),
+            inside: Some(origin(ENCLOSING, b"Organise the archive")),
+        }),
+        task: PIECE_CHANGE,
+        title: b"Pull title".as_slice().into(),
+        ..no_way.clone()
+    };
+    let panel = w::ChangesPanel { landed_default: list(&[nested, no_way]), ..f::home::empty_changes() };
+    send_changes_panel(&mut page, &panel);
+    for words in [f::browser_words(), f::words()] {
+        let (tree, bindings) = page.tree(&words);
+        let rows = styled(&tree, look::WORK_DAY_TITLE);
+        let [nested, independent] = rows.as_ref() else { panic!("two landing titles") };
+        for (row, task, expected) in [
+            (*nested, PIECE, "Index the notes in Organise the archive"),
+            (*independent, NO_WAY, "Change without a way"),
+        ] {
+            let link = title_link(&tree, &bindings, Address::Task { task });
+            assert!(subtree_contains(&tree, row, link));
+            assert_eq!(subtree_text(&tree, row).as_ref(), expected.as_bytes());
         }
+        let suffixes = styled(&tree, look::WORK_DAY_INSIDE);
+        let [suffix] = suffixes.as_ref() else { panic!("one enclosing piece was recorded") };
+        assert_eq!(subtree_text(&tree, suffix).as_ref(), b" in Organise the archive");
+        assert!(suffix.link.is_none(), "the suffix is not another task link");
     }
 }
 

@@ -2123,13 +2123,13 @@ const SAVE_FOLLOWUP: u64 = 902;
 const FOOT_CHANGE: u64 = 905;
 const LINK_START: u32 = 810;
 
-fn latest_landing(task: u64, title: &[u8], at: u64, goal: Option<w::ChangeFrom>) -> w::ChangesLanded {
+fn latest_landing(task: u64, title: &[u8], at: u64, work: Option<w::WorkLanding>) -> w::ChangesLanded {
     w::ChangesLanded {
-        work: None,
+        work,
         task,
         title: title.into(),
         at,
-        goal,
+        goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(EMPTY),
@@ -2176,7 +2176,7 @@ fn latest_row(kind: home::LatestKind, title: &[u8], at: u64) -> home::LatestRow 
 }
 
 #[test]
-fn latest_interleaves_starts_with_newest_landings_per_goal() {
+fn latest_interleaves_starts_with_newest_landings_per_piece() {
     use home::LatestKind::{Landed, Started};
     const AT_1819: u64 = LATEST_NOW - 5 * MINUTE;
     const AT_1810: u64 = LATEST_NOW - 14 * MINUTE;
@@ -2184,13 +2184,20 @@ fn latest_interleaves_starts_with_newest_landings_per_goal() {
     const AT_1805: u64 = LATEST_NOW - 19 * MINUTE;
     const BRANCH_CHANGE: u64 = 903;
     let mut f = fixture();
-    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let settings = w::WorkLanding {
+        piece: w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() },
+        inside: None,
+    };
+    let foot = w::ChangesLanded {
+        goal: Some(settings.piece.clone()),
+        ..latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None)
+    };
     latest_changes(
         &mut f,
         &[
             latest_landing(SAVE_FOLLOWUP, b"Persist settings", AT_1819, Some(settings.clone())),
             latest_landing(SAVE_CHANGE, b"Add settings form", AT_1810, Some(settings)),
-            latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None),
+            foot,
         ],
         &[w::ChangesLanded {
             work: None,
@@ -4120,6 +4127,7 @@ fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
     const FIRST: u64 = CURRENT - 23 * HOUR;
     const NEXT: u64 = CURRENT + HOUR;
     const READ_AT: u64 = FIRST + 9 * HOUR + 40 * TILE_MINUTE;
+    const PIECE: u64 = 30;
     const ALL_LANDINGS: u64 = 7;
     const IN_WINDOW: u32 = 5; // One landing leaves and one enters at the tick.
     const BEFORE: [u32; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
@@ -4128,16 +4136,19 @@ fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
     fixture.root.set_zone_minutes(ZONE);
     let mut status = crate::tests::fixtures::status::document(ALL_LANDINGS, 0, None);
     // The status counter is deliberately not the chart's input. A second landing
-    // for the same goal is still only one piece, counted at the newer landing.
+    // for the same piece is counted only at the newer landing.
     status.recent_main = List::from_boxed(Box::new([CURRENT]));
     let mut landings = List::uncapped();
-    let goal = w::ChangeFrom { task: 30, title: b"Finish the work".as_slice().into() };
+    let work = w::WorkLanding {
+        piece: w::ChangeFrom { task: PIECE, title: b"Finish the work".as_slice().into() },
+        inside: None,
+    };
     for (task, at) in
         [(1, FIRST - 1), (2, FIRST), (3, READ_AT - 1), (4, READ_AT), (5, CURRENT), (6, NEXT - 1), (7, NEXT)]
     {
-        landings.push(latest_landing(task, b"Change", at, if task == 6 { Some(goal.clone()) } else { None })).unwrap();
+        landings.push(latest_landing(task, b"Change", at, if task == 6 { Some(work.clone()) } else { None })).unwrap();
     }
-    landings.push(latest_landing(8, b"Earlier goal change", FIRST + 1, Some(goal))).unwrap();
+    landings.push(latest_landing(8, b"Earlier change", FIRST + 1, Some(work))).unwrap();
     latest_changes(&mut fixture, landings.as_slice(), &[]);
     for (read, [before_read, after_read]) in [
         (READ_AT, [Some(Read { hour: 9, since: 2 }), Some(Read { hour: 8, since: 3 })]),

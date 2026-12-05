@@ -1100,42 +1100,82 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
 }
 
 #[test]
-fn a_goal_uses_the_newer_landing_whole_and_ties_use_the_lower_task() {
-    use temper_client_protocol_wire::v1 as w;
-    use work::recent::{Clock, select};
+fn the_window_keeps_each_pieces_newest_landing_whole() {
+    use work::recent::{Clock, select, subject};
 
     const HOUR: u64 = 3_600_000_000_000;
     const CURRENT: u64 = 48 * HOUR + HOUR / 2;
     const NOW: u64 = CURRENT + HOUR / 2;
-    let clock = Clock::new(Wall::from_nanos(NOW), -210);
-    let mut rows = List::uncapped();
-    for (task, time, title, first_byte, goal) in [
-        (16, CURRENT, b"Other task".as_slice(), 0xab, false),
-        (17, CURRENT - HOUR, b"Older title", 0x11, true),
-        (19, CURRENT, b"Larger task", 0x22, true),
-        (18, CURRENT, b"Newer title", 0x33, true),
-        (20, NOW + 1, b"Future title", 0x44, true),
-    ] {
-        rows.push(w::ChangesLanded {
-            work: None,
-            task,
-            at: time,
-            commit: [first_byte; 32],
-            default_branch: true,
-            title: b"Change title".as_slice().into(),
-            signed: List::with_capacity(0),
-            chat: None,
-            milestone: None,
-            goal: if goal { Some(w::ChangeFrom { task: 14, title: title.into() }) } else { None },
-        })
-        .unwrap();
+    const FIRST: u64 = CURRENT - 23 * HOUR;
+    const ZONE: i32 = -210;
+    const CUSTOM: u64 = 14;
+    const OTHER_WAY: u64 = 15;
+    const LEGACY_GOAL: u64 = 13;
+    const OTHER_CHANGE: u64 = 16;
+    const OLDER: u64 = 17;
+    const NEWEST: u64 = 18;
+    const TIED: u64 = 19;
+    const FUTURE: u64 = 20;
+    const NO_WAY: u64 = 21;
+    const EXPIRED: u64 = 22;
+    const SAM: u64 = 5;
+    const KIT: u64 = 6;
+
+    let newest = w::ChangesLanded {
+        task: NEWEST,
+        at: CURRENT,
+        title: b"New pull title".as_slice().into(),
+        commit: [0x33; 32],
+        signed: list(&[signer(KIT, Some(b"Kit"))]),
+        default_branch: true,
+        chat: None,
+        milestone: None,
+        goal: Some(origin(LEGACY_GOAL)),
+        work: Some(w::WorkLanding {
+            piece: w::ChangeFrom { task: CUSTOM, title: b"Custom work".as_slice().into() },
+            inside: None,
+        }),
+    };
+    let other = w::ChangesLanded {
+        task: OTHER_CHANGE,
+        work: Some(w::WorkLanding {
+            piece: w::ChangeFrom { task: OTHER_WAY, title: b"Independent way".as_slice().into() },
+            inside: Some(origin(CUSTOM)),
+        }),
+        goal: None,
+        ..newest.clone()
+    };
+    let no_way = w::ChangesLanded {
+        task: NO_WAY,
+        at: FIRST,
+        work: None,
+        title: b"Change without a way".as_slice().into(),
+        ..newest.clone()
+    };
+    let rows = list(&[
+        other.clone(),
+        w::ChangesLanded {
+            task: OLDER,
+            at: CURRENT - HOUR,
+            commit: [0x11; 32],
+            signed: list(&[signer(SAM, Some(b"Sam"))]),
+            ..newest.clone()
+        },
+        w::ChangesLanded { task: TIED, commit: [0x22; 32], ..newest.clone() },
+        newest.clone(),
+        w::ChangesLanded { task: FUTURE, at: NOW + 1, commit: [0x44; 32], ..newest.clone() },
+        no_way.clone(),
+        w::ChangesLanded { task: EXPIRED, at: FIRST - 1, ..no_way.clone() },
+    ]);
+    let selected = select(&rows, &Clock::new(Wall::from_nanos(NOW), ZONE));
+    assert_eq!(selected.rows.as_slice(), &[&other, &newest, &no_way]);
+    let subjects =
+        [(OTHER_WAY, b"Independent way".as_slice()), (CUSTOM, b"Custom work"), (NO_WAY, b"Change without a way")];
+    for (row, expected) in selected.rows.as_slice().iter().zip(subjects) {
+        assert_eq!(subject(row), expected);
     }
-    let selected = select(&rows, &clock);
-    let [first, second] = selected.rows.as_slice() else { panic!("two pieces, newest first") };
-    assert_eq!(first.task, 16);
-    assert_eq!((second.task, second.at, second.commit), (18, CURRENT, [0x33; 32]));
-    assert_eq!(second.goal.as_ref().unwrap().title.as_ref(), b"Newer title");
-    assert_eq!(selected.hours[22..], [0, 2]);
+    // The first boundary is included; the superseded row in the previous hour is not counted.
+    assert_eq!(selected.hours, [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
 }
 
 const OTHER_PROJECT: u32 = f::PROJECT + 1;

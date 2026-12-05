@@ -2964,7 +2964,7 @@ fn home_progress_draws_grouping_rows_only_in_the_browser() {
 }
 
 fn latest_home() -> d::Domain {
-    const SETTINGS_GOAL: u64 = 812;
+    const SETTINGS_PIECE: u64 = 812;
     const SAVE_CHANGE: u64 = 901;
     const SAVE_FOLLOWUP: u64 = 902;
     const FOOT_CHANGE: u64 = 905;
@@ -2974,13 +2974,16 @@ fn latest_home() -> d::Domain {
     const AT_1807: u64 = STATUS_NOW + (18 * 60 + 7) * STATUS_MINUTE;
     const AT_1805: u64 = STATUS_NOW + (18 * 60 + 5) * STATUS_MINUTE;
     const ONE_START: u32 = 1;
-    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let settings = w::WorkLanding {
+        piece: w::ChangeFrom { task: SETTINGS_PIECE, title: b"Settings saving".as_slice().into() },
+        inside: None,
+    };
     let save = w::ChangesLanded {
-        work: None,
+        work: Some(settings),
         task: SAVE_FOLLOWUP,
         title: b"Persist settings".as_slice().into(),
         at: AT_1819,
-        goal: Some(settings),
+        goal: None,
         chat: None,
         milestone: None,
         signed: List::with_capacity(0),
@@ -2992,7 +2995,7 @@ fn latest_home() -> d::Domain {
         task: FOOT_CHANGE,
         at: AT_1805,
         title: b"Fix the foot".as_slice().into(),
-        goal: None,
+        work: None,
         ..save.clone()
     };
     let changes =
@@ -3057,10 +3060,16 @@ fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
         assert_eq!(node.styles.as_slice(), &[look::HOME_EMPTY_ROW]);
         assert!(node.text.is_empty());
     }
-    let terminal = printed(&home_view_at(&root, false, wall));
-    for line in ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"]
-    {
-        contains(&terminal, line);
+    let terminal = home_view_at(&root, false, wall);
+    let tree = terminal.tree();
+    let latest = styled(tree, look::HOME_LATEST);
+    let drawn = children(subtree(tree, latest.id));
+    let [_, lines @ ..] = drawn.as_ref() else { panic!("Latest has a heading") };
+    let expected = ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"];
+    assert_eq!(lines.len(), expected.len());
+    for (node, line) in lines.iter().zip(expected) {
+        assert_eq!(node.role, Role::Paragraph);
+        assert_eq!(f::nodes_text(subtree(tree, node.id)).as_ref(), line.as_bytes());
     }
 }
 

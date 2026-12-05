@@ -4028,18 +4028,18 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 .temper-work-day-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding-block: 8px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
 .temper-work-day-row > p { margin: 0; }
 .temper-work-day-time, .temper-work-day-commit { white-space: nowrap; font: 12px/20px var(--gf-mono); }
-.temper-work-day-time, .temper-work-day-milestone, .temper-work-day-fold { color: var(--gf-muted); }
+.temper-work-day-time, .temper-work-day-inside, .temper-work-day-fold { color: var(--gf-muted); }
 .temper-work-day-check { color: var(--gf-good); }
 .temper-work-day-commit { color: var(--gf-faint); text-align: right; }
 .temper-work-day-title { display: flex; min-width: 0; align-items: baseline; }
-.temper-work-day-title > a, .temper-work-day-milestone { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.temper-work-day-title > a, .temper-work-day-inside { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .temper-work-day-title > a { color: inherit; text-decoration: none; flex-shrink: 0; max-width: 100%; }
 .temper-work-day-title > a:hover { text-decoration: underline; }
-.temper-work-day-milestone { font-size: 13px; white-space: pre; }
+.temper-work-day-inside { font-size: 13px; white-space: pre; }
 .temper-work-day-fold { font-size: 13px; }
 .temper-work-day-fold > summary { cursor: pointer; }
 @media (width < 760px) {
   .temper-work-day-row { grid-template-columns: 86px minmax(0, 1fr); gap: 8px; }
-  .temper-work-day-milestone,
+  .temper-work-day-inside,
   .temper-work-day-commit { display: none; }
 }

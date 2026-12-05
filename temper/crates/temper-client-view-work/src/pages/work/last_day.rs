@@ -1,19 +1,16 @@
 //! The shared landing window on Work (temper/docs/design/client/pages/work.md, 1).
 use super::{
-    Address, Bindings, Builder, Domain, Hole, Role, Run, Shell, TimeForm, Times, Word, Words, link, look, section,
-    text, work,
+    Address, Bindings, Builder, Hole, Role, Run, Shell, TimeForm, Times, Word, Words, link, look, section, text, work,
 };
 use skein_lib::{Decimal, Wall};
 use skein_ui::Fraction;
 use temper_client_protocol_wire::v1::ChangesLanded;
-use work::recent::{Clock, Landings};
+use work::recent::{Clock, Landings, subject};
 
 const VISIBLE: usize = 8;
 
-#[expect(clippy::too_many_arguments, reason = "the landing subtree shares the view inputs and selected window")]
 pub(super) fn draw(
     b: &mut Builder,
-    root: &Domain,
     words: &Words,
     bindings: &mut Bindings,
     project: u32,
@@ -30,7 +27,7 @@ pub(super) fn draw(
     }
     let rows = landed.rows.as_slice();
     let (first, rest) = rows.split_at_checked(rows.len().min(VISIBLE)).expect("the cut is within the window");
-    let mut list = Rows { root, words, bindings, times, clock };
+    let mut list = Rows { words, bindings, times };
     list.draw(b, first);
     if !rest.is_empty() {
         let title = words.say(Word::WorkDayMore, &[Hole::Number(skein_lib::len_u64(rest.len()))]);
@@ -84,11 +81,9 @@ fn chart(b: &mut Builder, words: &Words, clock: &Clock, hours: &[u32; 24]) {
 }
 
 struct Rows<'a> {
-    root: &'a Domain,
     words: &'a Words,
     bindings: &'a mut Bindings,
     times: &'a mut Times,
-    clock: &'a Clock,
 }
 
 impl Rows<'_> {
@@ -102,10 +97,7 @@ impl Rows<'_> {
     }
 
     fn row(&mut self, b: &mut Builder, row: &ChangesLanded) {
-        let (task, title) = match &row.goal {
-            Some(goal) => (goal.task, &goal.title),
-            None => (row.task, &row.title),
-        };
+        let (task, title) = subject(row);
         let at = self.times.say(self.words, TimeForm::Clock, Wall::from_nanos(row.at));
         b.open(Role::Item);
         b.style(look::WORK_DAY_ROW);
@@ -118,10 +110,11 @@ impl Rows<'_> {
         b.style(look::WORK_DAY_TITLE);
         link(b, self.words, self.bindings, &crate::common::chat::row_title(title), Address::Task { task });
         b.close();
-        if let Some(milestone) = work::window_milestone(self.root, row, self.clock) {
-            let form = if milestone.completed.is_some() { Word::WorkMilestoneComplete } else { Word::WorkInMilestone };
-            let line = self.words.say(form, &[Hole::Name(milestone.name)]);
-            text(b, Role::Text, look::WORK_DAY_MILESTONE, &skein_lib::bytes::concat(&[b" ", &line]));
+        if let Some(work) = &row.work
+            && let Some(inside) = &work.inside
+        {
+            let line = self.words.say(Word::WorkInsidePiece, &[Hole::Name(inside.title.clone())]);
+            text(b, Role::Text, look::WORK_DAY_INSIDE, &skein_lib::bytes::concat(&[b" ", &line]));
         }
         b.close();
         text(b, Role::Paragraph, look::WORK_DAY_COMMIT, &crate::public::short(&row.commit));

@@ -1839,7 +1839,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-work-day-time",
         b"temper-work-day-check",
         b"temper-work-day-title",
-        b"temper-work-day-milestone",
+        b"temper-work-day-inside",
         b"temper-work-day-commit",
         b"temper-work-day-fold",
         b"temper-flight-way-1",
@@ -2572,7 +2572,7 @@ pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1025 };
 pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1026 };
 pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1027 };
 pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1028 };
-pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1029 };
+pub const WORK_DAY_INSIDE: Style = Style { owner: owner(), token: 1029 };
 pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1030 };
 pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1031 };
 
