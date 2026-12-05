@@ -118,14 +118,8 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
     match place {
         Place::Address(address) => went_address(root, env, address, returned, out),
         Place::Named { name, page } => {
-            if let Some(me) = crate::pages::accounts::current_me(&root.client) {
-                let address = crate::pages::resolve_name(me, &name, page);
-                went_address(root, env, address.clone(), returned, out);
-                out.push(Request::Show { address, replace: true });
-            } else {
-                pages(root, env, crate::pages::Event::Named { name, page }, out);
-                forge(root, env, forge::Event::Left, out);
-            }
+            pages(root, env, crate::pages::Event::Named { name, page, returning: returned }, out);
+            went_forge(root, env, out);
         }
         Place::Root | Place::Missing => {
             pages(root, env, crate::pages::Event::Root, out);
@@ -141,6 +135,10 @@ fn went_address(root: &mut Domain, env: &Env<Limits>, address: Address, returned
     let event =
         if returned { crate::pages::Event::Returned { address } } else { crate::pages::Event::Went { address } };
     pages(root, env, event, out);
+    went_forge(root, env, out);
+}
+
+fn went_forge(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if let Address::Adopt { project } = *root.pages.address() {
         forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);
     } else {
@@ -181,9 +179,15 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         false
     };
     let resolving_link = if let crate::pages::Event::Link { .. } = &event { root.pages.root_pending() } else { false };
+    #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
+    let opening_dashboard = if let crate::pages::Event::Act { act: crate::pages::Act::OpenDashboard { .. } } = &event {
+        true
+    } else {
+        false
+    };
     let adopting = if let Address::Adopt { project } = root.pages.address() { Some(*project) } else { None };
     crate::pages::routed_step(&mut Routed { root, out }, env, event, &mut child);
-    if me_changed || resolving_link {
+    if me_changed || resolving_link || opening_dashboard {
         if let Address::Adopt { project } = *root.pages.address() {
             if adopting != Some(project) {
                 forge(root, env, forge::Event::Went { address: forge::Address::Adopt { project } }, out);

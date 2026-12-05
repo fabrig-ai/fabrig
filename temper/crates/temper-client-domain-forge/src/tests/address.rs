@@ -1,6 +1,6 @@
 use crate::address::{
     Address, ChatsFilter, Filter, GoalsFilter, Kind, ModelWay, Place, ProjectPage, Step, TasksOrder, TasksView,
-    WaitsFilter, WayKind, WorkFilter, parse, print as encode, project_named, tasks_kind_cmp,
+    WaitsFilter, WayKind, parse, print as encode, print_dashboard, project_named, tasks_kind_cmp,
 };
 use jig_domain_contract::summary::Phase;
 
@@ -40,7 +40,6 @@ fn each_project_page_round_trips_at_its_name() {
     let project = 2;
     let pages: &[(Address, &[u8])] = &[
         (Address::Home { project }, b"/Fabrig"),
-        (Address::Work { project, filter: WorkFilter::All }, b"/Fabrig/work"),
         (Address::Tasks { project, task: None, view: TasksView::all(), raw: false }, b"/Fabrig/tasks"),
         (Address::Tasks { project, task: Some(12), view: TasksView::all(), raw: true }, b"/Fabrig/tasks/12?raw"),
         (Address::Goals { project, filter: GoalsFilter::Live }, b"/Fabrig/goals?state=live"),
@@ -68,7 +67,6 @@ fn each_project_page_round_trips_at_its_name() {
         assert_eq!(page.at(project), *address);
         assert_eq!(encode(address, Some(&me)).as_deref(), Some(*path));
     }
-    assert_eq!(parse(b"/FABRIG/work"), Place::Named { name: b"FABRIG".as_slice().into(), page: ProjectPage::Work });
     assert_eq!(project_named(&me, b"FABRIG"), Some(project));
 }
 
@@ -76,9 +74,12 @@ fn each_project_page_round_trips_at_its_name() {
 fn a_name_must_be_whole_and_listed_to_print_a_project_path() {
     let mut me = me();
     assert_eq!(encode(&Address::Home { project: 19 }, Some(&me)), None);
+    assert_eq!(print_dashboard(19, Some(&me)), None);
     assert_eq!(encode(&Address::Home { project: 2 }, None), None);
+    assert_eq!(print_dashboard(2, None), None);
     me.projects.get_mut(0).unwrap().name.cut = true;
     assert_eq!(encode(&Address::Home { project: 2 }, Some(&me)), None);
+    assert_eq!(print_dashboard(2, Some(&me)), None);
     assert_eq!(project_named(&me, b"fabrig"), None);
 }
 
@@ -612,18 +613,29 @@ fn the_approval_page_reads_its_code_and_prints_it_shown() {
 }
 
 #[test]
-fn work_ignores_queries() {
-    let address = Address::Work { project: 3, filter: WorkFilter::All };
+fn dashboard_links_and_work_bookmarks_name_home() {
+    let project = 2;
+    let href = print_dashboard(project, Some(&me())).expect("listed project");
+    assert_eq!(&*href, b"/Fabrig?view=dashboard");
     for path in [
-        b"/shop/work?show=drafts".as_slice(),
-        b"/shop/work?show=other",
-        b"/shop/work?x=1",
-        b"/shop/work/?show=drafts",
-        b"/shop/work?show=other&x=1&show=drafts",
+        &*href,
+        b"/Fabrig/?x=1&view=dashboard&state=live",
+        b"/Fabrig/work?show=drafts",
+        b"/Fabrig/work?show=other",
+        b"/Fabrig/work?x=1",
+        b"/Fabrig/work/?show=drafts",
+        b"/Fabrig/work?show=other&x=1&show=drafts",
     ] {
-        assert_eq!(named(path), address, "{path:?}");
+        assert_eq!(parse(path), Place::Named { name: b"Fabrig".as_slice().into(), page: ProjectPage::Dashboard });
+        let address = named(path);
+        assert_eq!(address, Address::Home { project });
+        assert_eq!(print(&address).as_ref(), b"/Fabrig");
     }
-    assert_eq!(print(&address).as_ref(), b"/shop/work");
+    for path in [b"/Fabrig".as_slice(), b"/Fabrig?view=other", b"/Fabrig?review=dashboard", b"/Fabrig?view=dashboarded"]
+    {
+        assert_eq!(parse(path), Place::Named { name: b"Fabrig".as_slice().into(), page: ProjectPage::Home });
+    }
+    assert_eq!(named(b"/Fabrig/goals?view=dashboard"), Address::Goals { project, filter: GoalsFilter::All });
 }
 
 #[test]

@@ -3299,6 +3299,69 @@ fn progress_counts_only_work_pieces_read_for_this_project() {
 }
 
 #[test]
+fn named_dashboard_entries_keep_their_mode_when_an_unread_brief_arrives() {
+    use home::{Mode, Status};
+    let mut me = super::me_named(b"fabrig");
+    me.projects.get_mut(0).unwrap().project = f::PROJECT;
+    let href = crate::address::print_dashboard(f::PROJECT, Some(&me)).unwrap();
+    let address = Address::Home { project: f::PROJECT };
+    let subject = forge::status::watch(f::PROJECT, &f::limits().forge).unwrap();
+    let read = forge::status::ask_act(f::PROJECT, w::LookAct::Read, &f::limits().forge).unwrap();
+    let status = crate::tests::fixtures::status::document(6, 3, Some(6));
+    for (path, expected) in [
+        (b"/Fabrig/work?show=drafts".as_slice(), Mode::Dashboard),
+        (href.as_ref(), Mode::Dashboard),
+        (b"/Fabrig", Mode::Brief),
+        (b"/nonmember?view=dashboard", Mode::Brief),
+        (b"/stale/work", Mode::Brief),
+    ] {
+        for (waiting, returning) in [(true, false), (false, false), (false, true)] {
+            let mut root = crate::unlinked(&f::limits(), f::SEED);
+            let watch = f::start(&mut root, List::uncapped());
+            if !waiting {
+                deliver(&mut root, watch, c::Delivery::Me(Box::new(me.clone())));
+            }
+            let place = crate::address::parse(path);
+            let mut out = event(&mut root, if returning { Event::Returned { place } } else { Event::Went { place } });
+            if waiting {
+                assert!(root.pages().root_pending());
+                assert_eq!(opened(&out, &subject), None, "no project opens before me");
+                for request in &out {
+                    if let Request::Show { .. } = request {
+                        panic!("a name must wait for me");
+                    }
+                }
+                out = deliver(&mut root, watch, c::Delivery::Me(Box::new(me.clone())));
+            }
+            assert_eq!(root.pages().address(), &address);
+            super::assert_replacement(&out, address.clone());
+            assert_eq!(
+                crate::address::print(&address, root.pages().me(root.client())).as_deref(),
+                Some(b"/fabrig".as_slice())
+            );
+            assert_eq!(home::facts(&root, f::PROJECT, Wall::EPOCH).mode, expected, "before status: {path:?}");
+            let watch = opened(&out, &subject).expect("Home opens status");
+            let delivered =
+                up(&mut root, Up::FamilyDelivered { watch, record: f::status::record(&status), digest: [0; 32] });
+            let facts = home::facts(&root, f::PROJECT, Wall::EPOCH);
+            assert_eq!(facts.mode, expected, "after status: {path:?}");
+            let Status::Shown(shown) = facts.status else { panic!("the first status was delivered") };
+            assert_eq!(shown.read, None, "entering does not mark the brief read");
+            for queue in [&out, &delivered] {
+                for request in queue {
+                    if let Request::Unlinked {
+                        request: jig_client::UnlinkedRequest::Down { down: Down::Send { request, .. } },
+                    } = request
+                    {
+                        assert_ne!(request, &read, "an entry cannot send Looked(Read)");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn home_mode_is_taken_on_the_first_status_of_each_entry() {
     use home::Mode::{Brief, Dashboard};
     let mode = |f: &Fixture| home::facts(&f.root, f::PROJECT, Wall::EPOCH).mode;

@@ -98,19 +98,37 @@ impl Address {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectPage {
     Home,
-    Work,
-    Tasks { task: Option<u64>, view: TasksView, raw: bool },
-    Goals { filter: GoalsFilter },
-    Waits { filter: WaitsFilter },
-    Team { role: Option<u64> },
-    Talk { task: u64 },
+    /// A link's entry hint, not a separate page address.
+    Dashboard,
+    Tasks {
+        task: Option<u64>,
+        view: TasksView,
+        raw: bool,
+    },
+    Goals {
+        filter: GoalsFilter,
+    },
+    Waits {
+        filter: WaitsFilter,
+    },
+    Team {
+        role: Option<u64>,
+    },
+    Talk {
+        task: u64,
+    },
     Changes,
     Settings,
     Repositories,
     Models,
     Builders,
-    Role { charter: u32 },
-    Rule { kind: u32, number: u32 },
+    Role {
+        charter: u32,
+    },
+    Rule {
+        kind: u32,
+        number: u32,
+    },
     Ask,
     Tell,
     Adopt,
@@ -119,8 +137,7 @@ impl ProjectPage {
     #[must_use]
     pub fn at(self, project: u32) -> Address {
         match self {
-            Self::Home => Address::Home { project },
-            Self::Work => Address::Work { project, filter: WorkFilter::All },
+            Self::Home | Self::Dashboard => Address::Home { project },
             Self::Tasks { task, view, raw } => Address::Tasks { project, task, view, raw },
             Self::Goals { filter } => Address::Goals { project, filter },
             Self::Waits { filter } => Address::Waits { project, filter },
@@ -333,6 +350,15 @@ fn name_in_shape(name: &[u8]) -> bool {
     }
 }
 
+const DASHBOARD_FIELD: &[u8] = b"view=dashboard";
+
+/// The link that opens Home on Dashboard (client/web/addresses.md, 1).
+#[must_use]
+pub fn print_dashboard(project: u32, me: Option<&Me>) -> Option<Box<[u8]>> {
+    let name = project_name(me?, project)?;
+    Some(concat(&[b"/", name, b"?", DASHBOARD_FIELD]))
+}
+
 /// The whole project name to print for this number, if `me` lists it.
 #[must_use]
 pub fn project_name(me: &Me, project: u32) -> Option<&[u8]> {
@@ -435,8 +461,9 @@ pub fn parse(path: &[u8]) -> Place {
 
 fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
     Some(match tail {
+        b"" if has_dashboard_field(fields) => ProjectPage::Dashboard,
         b"" => ProjectPage::Home,
-        b"work" => ProjectPage::Work,
+        b"work" => ProjectPage::Dashboard,
         b"tasks" => tasks::parse(number_field(fields, b"task="), fields),
         tail if tail.starts_with(b"tasks/") => tasks::parse(Some(decimal(tail.strip_prefix(b"tasks/")?)?), fields),
         b"goals" => ProjectPage::Goals { filter: parse_goals(fields) },
@@ -464,6 +491,20 @@ fn parse_project(tail: &[u8], fields: &[u8]) -> Option<ProjectPage> {
         b"adopt" => ProjectPage::Adopt,
         _ => return None,
     })
+}
+
+fn has_dashboard_field(query: &[u8]) -> bool {
+    let mut rest = query;
+    for _ in 0..query.len() {
+        let end = skein_lib::bytes::find(rest, b"&").unwrap_or(rest.len());
+        let (field, next) = rest.split_at_checked(end).expect("separator in query");
+        if field == DASHBOARD_FIELD {
+            return true;
+        }
+        let Some(next) = next.strip_prefix(b"&") else { return false };
+        rest = next;
+    }
+    false
 }
 
 fn parse_chats(query: &[u8]) -> ChatsFilter {

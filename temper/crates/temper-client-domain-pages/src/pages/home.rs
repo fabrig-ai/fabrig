@@ -40,6 +40,7 @@ pub struct Home {
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
+    selection: ModeSelection,
     read: Option<ReadMark>,
     refreshing_from: Option<u64>,
     attention: List<Key>,
@@ -64,7 +65,12 @@ struct Sitting {
     previous: Option<u64>,
     seen: u64,
     seen_main: u64,
-    mode: Mode,
+}
+/// A Dashboard link selects a mode for this entry even without a status document.
+#[derive(Debug)]
+enum ModeSelection {
+    FromStatus(Mode),
+    Explicit(Mode),
 }
 #[derive(Clone, Copy, Debug)]
 struct ReadMark {
@@ -90,6 +96,7 @@ impl Home {
             dashboard: None,
             document: None,
             sitting: None,
+            selection: ModeSelection::FromStatus(Mode::Brief),
             read: None,
             refreshing_from: None,
             attention: List::uncapped(),
@@ -174,12 +181,26 @@ impl Home {
         self.skip_refused = false;
         out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
+    pub(super) fn open_dashboard(&mut self) {
+        self.selection = ModeSelection::Explicit(Mode::Dashboard);
+    }
+
+    fn choose_mode(&mut self, mode: Mode) {
+        match self.selection {
+            ModeSelection::Explicit(_) => self.selection = ModeSelection::Explicit(mode),
+            ModeSelection::FromStatus(_)
+                if self.sitting.is_some() && (mode == Mode::Brief || self.document.is_some()) =>
+            {
+                self.selection = ModeSelection::FromStatus(mode);
+            }
+            ModeSelection::FromStatus(_) => {}
+        }
+    }
+
     pub(super) fn act(&mut self, act: Act, env: &Env<crate::Limits>, serial: &mut u64, out: &mut Queue<Request>) {
         let wire_act = match act {
             Act::Choose(Mode::Brief) => {
-                if let Some(sitting) = &mut self.sitting {
-                    sitting.mode = Mode::Brief;
-                }
+                self.choose_mode(Mode::Brief);
                 return;
             }
             Act::Choose(Mode::Dashboard) => w::LookAct::Read,
@@ -188,10 +209,12 @@ impl Home {
         let Some(request) = forge::status::ask_act(self.project, wire_act, &env.limits.forge) else { return };
         match act {
             Act::Choose(Mode::Dashboard) => {
-                if let (Some(sitting), Some(document)) = (&mut self.sitting, &self.document) {
-                    sitting.mode = Mode::Dashboard;
+                if let Some(document) = &self.document
+                    && self.sitting.is_some()
+                {
                     self.read = Some(ReadMark { at: env.wall.as_nanos(), main: document.main });
                 }
+                self.choose_mode(Mode::Dashboard);
             }
             Act::Choose(Mode::Brief) => return,
             Act::Refresh => {
@@ -207,7 +230,7 @@ impl Home {
                 let sitting = self.sitting.as_mut().expect("shown status has a sitting");
                 sitting.previous = Some(read);
                 sitting.seen_main = document.read_main;
-                sitting.mode = Mode::Brief;
+                self.choose_mode(Mode::Brief);
                 self.refreshing_from = Some(brief.at);
             }
         }
@@ -344,18 +367,24 @@ impl Home {
     fn status_delivered(&mut self) {
         let Some(document) = &self.document else { return };
         if self.sitting.is_none() {
-            let mode = if document.read > document.previous
-                || (document.main == document.seen_main
-                    && fresh_brief(document).is_none()
-                    && !document.writing
-                    && !document.brief_deferred)
-            {
-                Mode::Dashboard
-            } else {
-                Mode::Brief
-            };
             self.sitting =
-                Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main, mode });
+                Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main });
+            match self.selection {
+                ModeSelection::FromStatus(_) => {
+                    let mode = if document.read > document.previous
+                        || (document.main == document.seen_main
+                            && fresh_brief(document).is_none()
+                            && !document.writing
+                            && !document.brief_deferred)
+                    {
+                        Mode::Dashboard
+                    } else {
+                        Mode::Brief
+                    };
+                    self.selection = ModeSelection::FromStatus(mode);
+                }
+                ModeSelection::Explicit(_) => {}
+            }
         }
         if let Some(read) = self.read
             && document.read >= Some(read.at)
@@ -372,9 +401,10 @@ impl Home {
 
     #[must_use]
     pub fn mode(&self) -> Mode {
-        match (&self.document, &self.sitting) {
-            (Some(_), Some(sitting)) => sitting.mode,
-            (None, _) | (Some(_), None) => Mode::Brief,
+        match self.selection {
+            ModeSelection::Explicit(mode) => mode,
+            ModeSelection::FromStatus(mode) if self.document.is_some() && self.sitting.is_some() => mode,
+            ModeSelection::FromStatus(_) => Mode::Brief,
         }
     }
 

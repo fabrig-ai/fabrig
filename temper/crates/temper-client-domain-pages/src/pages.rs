@@ -219,8 +219,12 @@ pub enum Act {
     },
     AddClose,
     AddSubmit,
-    /// Skip this project's To begin (client/pages/README.md).
     Home(home::Act),
+    /// Enter Home on Dashboard without marking the brief read.
+    OpenDashboard {
+        project: u32,
+    },
+    /// Skip this project's To begin (client/pages/README.md).
     SkipToBegin,
     OpenNewChatSheet {
         project: u32,
@@ -398,7 +402,7 @@ pub enum Act {
 #[derive(Debug)]
 enum Landing {
     Home,
-    Named { name: Box<[u8]>, page: ProjectPage },
+    Named { name: Box<[u8]>, page: ProjectPage, returning: bool },
 }
 
 #[derive(Debug)]
@@ -406,7 +410,7 @@ pub enum Event {
     Push(told::Report),
     Started,
     Root,
-    Named { name: Box<[u8]>, page: ProjectPage },
+    Named { name: Box<[u8]>, page: ProjectPage, returning: bool },
     Left,
     AccountKey { value: skein_lib::Secret },
     SignInAddress { value: skein_lib::Secret },
@@ -929,7 +933,14 @@ fn step_with_approvals(
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
         Event::Root => wait_to_land(pages, env, client, Landing::Home, out),
-        Event::Named { name, page } => wait_to_land(pages, env, client, Landing::Named { name, page }, out),
+        Event::Named { name, page, returning } => {
+            let landing = Landing::Named { name, page, returning };
+            if accounts::current_me(client).is_some() {
+                pages.landing = Some(landing);
+            } else {
+                wait_to_land(pages, env, client, landing, out);
+            }
+        }
         Event::Went { address } | Event::Returned { address } => {
             if let Some(home) = unlisted_home(client, &address) {
                 open(pages, env, client, home.clone(), returning, out);
@@ -1337,6 +1348,16 @@ fn step_with_approvals(
                 | Act::Cancel),
         } => confirmation(pages, env, client, act, out),
         Event::Act { act: Act::MakeDefault } => make_default(pages, out),
+        Event::Act { act: Act::OpenDashboard { project } } => {
+            let address = Address::Home { project };
+            if unlisted_home(client, &address).is_none() {
+                let moving = pages.address != address;
+                open_dashboard(pages, env, client, project, false, out);
+                if moving {
+                    out.push(Request::Show { address });
+                }
+            }
+        }
         Event::Act { act: Act::Home(act) } => {
             if let Some(home) = &mut pages.home {
                 home.act(act, env, &mut pages.serial, out);
@@ -1543,15 +1564,12 @@ fn step_with_approvals(
     if let Some(me) = accounts::current_me(client)
         && let Some(landing) = pages.landing.take()
     {
-        let address = match landing {
-            Landing::Home => rail::root_home(Some(me)),
-            Landing::Named { name, page } => {
-                let address = resolve_name(me, &name, page);
-                open(pages, env, client, address.clone(), false, out);
-                address
+        match landing {
+            Landing::Home => out.push(Request::Replace { address: rail::root_home(Some(me)) }),
+            Landing::Named { name, page, returning } => {
+                resolve_name(pages, env, client, me, &name, page, returning, out);
             }
-        };
-        out.push(Request::Replace { address });
+        }
     }
     if pages.watching && !pages.accounts_watching && link == Link::Live {
         pages.accounts_watching = true;
@@ -2474,13 +2492,48 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
-/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
-#[must_use]
-pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
-    match crate::address::project_named(me, name) {
-        Some(project) => page.at(project),
-        None => rail::root_home(Some(me)),
+/// A name not listed opens the root's Home, without the named project's entry hint.
+#[expect(clippy::too_many_arguments, reason = "named navigation uses the current identity and shared page transition")]
+fn resolve_name(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    me: &Me,
+    name: &[u8],
+    page: ProjectPage,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    let address = if let Some(project) = crate::address::project_named(me, name) {
+        if page == ProjectPage::Dashboard {
+            open_dashboard(pages, env, client, project, returning, out);
+            Address::Home { project }
+        } else {
+            let address = page.at(project);
+            open(pages, env, client, address.clone(), returning, out);
+            address
+        }
+    } else {
+        let address = rail::root_home(Some(me));
+        open(pages, env, client, address.clone(), returning, out);
+        address
+    };
+    out.push(Request::Replace { address });
+}
+
+fn open_dashboard(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    project: u32,
+    returning: bool,
+    out: &mut Queue<Request>,
+) {
+    let address = Address::Home { project };
+    if returning || pages.address != address || pages.home.is_none() {
+        open(pages, env, client, address, returning, out);
     }
+    pages.home.as_mut().expect("an open Home has its entry state").open_dashboard();
 }
 
 fn unlisted_home(client: &Client, address: &Address) -> Option<Address> {
@@ -2525,7 +2578,11 @@ fn is_inbox_detail(address: &Address) -> bool {
 
 #[expect(clippy::match_like_matches_macro, reason = "the step subset does not use matches!")]
 fn resolves_need(event: &Event) -> bool {
-    if let Event::Went { .. } | Event::Returned { .. } | Event::Told { .. } = event { true } else { false }
+    if let Event::Went { .. } | Event::Returned { .. } | Event::Named { .. } | Event::Told { .. } = event {
+        true
+    } else {
+        false
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "one navigation transition releases page reads and opens its destination")]
@@ -3387,6 +3444,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::AddSubmit
         | Act::DefaultName { .. }
         | Act::OpenProject { .. }
+        | Act::OpenDashboard { .. }
         | Act::Project { .. }
         | Act::Accounts(_)
         | Act::ConnectModel(_)

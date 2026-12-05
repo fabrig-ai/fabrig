@@ -150,7 +150,7 @@ fn named_project_addresses_wait_for_the_first_me() {
         for page in [ProjectPage::Home, ProjectPage::Settings, ProjectPage::Repositories, ProjectPage::Ask] {
             let expected = if listed { page.clone().at(OTHER) } else { Address::Home { project: fixtures::PROJECT } };
             let mut f = fixture();
-            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page });
+            event(&mut f, Event::Named { name: b"Other".as_slice().into(), page, returning: false });
             assert!(f.pages.root_pending());
             assert_eq!(f.pages.project(), None);
             assert!(project_reads(&mut f.out, OTHER).is_empty());
