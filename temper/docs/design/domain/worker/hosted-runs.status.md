@@ -5,6 +5,7 @@
 
 
 
+- **Not yet:** 1.1, *Files*: no assignment names a chat's files; 1.2, steps 2 and 7: prepare fetches no waiting file and a run's end hands nothing.
 - **Not yet:** 1.3, *Each fetch and check out*: the worker logs no fetch or check out [in flight: change 9674].
 - **Not yet:** 1.3, *Each assignment*: serve writes no line as an assignment leaves for a worker [in flight: change 9704].
 
