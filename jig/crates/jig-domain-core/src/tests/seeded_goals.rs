@@ -142,6 +142,7 @@ fn work(context: &tasks::DelegationContext, budget: u64) -> Delegate {
         parameters: Box::new([]),
     };
     let recipes = tasks::Recipes {
+        origin: None,
         name: Box::from(*b"work"),
         shown: Box::new([]),
         source: Box::from(*b"application"),

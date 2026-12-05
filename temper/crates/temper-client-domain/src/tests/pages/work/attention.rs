@@ -62,7 +62,7 @@ fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
 fn chat_row(attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::chats::chat_line();
     line.chip.task = CHAT;
-    let record = w::ChangePart { attention, goal_branch_landing: None };
+    let record = w::ChangePart { attention, goal_branch_landing: None, recipe: None };
     line.parts = list(&[
         super::super::chats::document_part(Some(b"Draft")),
         part(record.encode(&w::CEILINGS).expect("change part")),
@@ -142,7 +142,7 @@ fn placed(fixture: &Fixture) -> work::Work {
 
 #[test]
 fn work_joins_parts_and_each_routed_need_once() {
-    let mut fixture = Fixture::open(true);
+    let mut fixture = Fixture::at(true, crate::Address::Home { project: f::PROJECT });
     fixture.lists_answering_needs(false);
     fixture.panel();
     fixture.live(fixture.goals, &[goal_row(HELD_GOAL, Some(held(HELD_GOAL, SECOND))), goal_row(WAITING_GOAL, None)]);
@@ -177,12 +177,10 @@ fn work_joins_parts_and_each_routed_need_once() {
         ]
     );
 
-    // Home keeps Work's inputs. Its tile sees the same need before the part's hold.
-    crate::tests::pages::welcome::event(
-        &mut fixture.root,
-        crate::Event::Went { place: crate::Place::Address(crate::Address::Home { project: f::PROJECT }) },
-    );
-    tile_attention(&fixture, work.in_flight.len(), 4, 1);
+    fill_way_roots(&mut fixture);
+    // Home and Work use the same routed needs and WorkParts, excluding the conversation.
+    let total = work.in_flight.len().checked_sub(1).expect("the legacy conversation is not a way root");
+    tile_attention(&fixture, total, 4, 0);
 
     // Only the needs watch changes: the hold is still there when the need clears.
     waiting(&mut fixture, false);
@@ -190,7 +188,57 @@ fn work_joins_parts_and_each_routed_need_once() {
     let goals = matching_cards(&work, Item::Goal(HELD_GOAL));
     let goal = goals.get(0).expect("the held goal");
     assert_eq!(goal.attention, Some(Attention::Part(held(HELD_GOAL, SECOND))));
-    tile_attention(&fixture, work.in_flight.len(), 3, 2);
+    tile_attention(&fixture, total, 3, 1);
+    let flight = work::flight(&fixture.root, f::PROJECT).expect("Work flight");
+    assert!(flight.usable);
+    let mut held = None;
+    for piece in &flight.pieces {
+        assert_ne!(piece.task, CHAT);
+        if piece.task == HELD_GOAL {
+            held = Some(piece.state);
+        }
+    }
+    assert_eq!(held, Some(work::WorkState::Stuck));
+}
+
+fn fill_way_roots(fixture: &mut Fixture) {
+    let ways = documents::offered_ways(f::PROJECT, &[b"goal", b"gather", b"change"]);
+    fixture.up(Up::FamilyDelivered {
+        watch: fixture.ways.expect("ways"),
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::ways_panel(&ways),
+        },
+        digest: [0; 32],
+    });
+    let mut rows = List::uncapped();
+    for (task, way, attention, reds_owed) in [
+        (HELD_GOAL, b"goal".as_slice(), Some(held(HELD_GOAL, SECOND)), 0),
+        (WAITING_GOAL, b"goal", None, 0),
+        (REPAIRING_MILESTONE, b"gather", Some(repairing()), 0),
+        (RED_MILESTONE, b"gather", None, 1),
+        (APPROVAL, b"change", None, 0),
+        (QUIET_CHANGE, b"change", None, 0),
+    ] {
+        let mut row = goal_row(task, None);
+        documents::way_root(&mut row, way);
+        row.parts = list(&[part(
+            w::WorkPart {
+                attention,
+                reds_owed,
+                source_chat: None,
+                closing: w::GoalClosing::None,
+                live_tasks: None,
+                waiting_tasks: 0,
+            }
+            .encode(&w::CEILINGS)
+            .expect("Work part"),
+        )]);
+        rows.push(row).unwrap();
+    }
+    rows.push(chat_row(Some(forge_held(FIRST)))).unwrap();
+    fixture.live(fixture.roots.expect("Work roots"), rows.as_slice());
 }
 
 fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
@@ -198,9 +246,18 @@ fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
     let tile = facts(&fixture.root, f::PROJECT, None).work.unwrap().unwrap();
     assert_eq!(tile.count, total);
     let needs_row = tile.rows.get(0).expect("needs you first");
-    let stuck_row = tile.rows.get(1).expect("stuck second");
     assert_eq!((needs_row.state, needs_row.count), (WorkState::NeedsYou, needs));
-    assert_eq!((stuck_row.state, stuck_row.count), (WorkState::Stuck, stuck));
+    let next = tile.rows.get(1).expect("the next attention row");
+    if stuck == 0 {
+        assert_eq!((next.state, next.count), (WorkState::Repairing, 1));
+        for row in &tile.rows {
+            if row.state == WorkState::Stuck {
+                assert_eq!(row.count, 0);
+            }
+        }
+    } else {
+        assert_eq!((next.state, next.count), (WorkState::Stuck, stuck));
+    }
 }
 
 const ONE_QUESTION: u32 = 1;
@@ -482,6 +539,7 @@ fn attending_changes_of_listed_goals_and_chats_add_no_card() {
     let (mut fixture, mut panel) = settled();
     let goal_change = panel.landed.get(0).unwrap().clone();
     let chat_change = w::ChangesLanded {
+        work: None,
         task: CHAT_CHANGE,
         goal: None,
         chat: Some(w::ChangeFrom { task: CHAT, title: b"Chat".as_slice().into() }),

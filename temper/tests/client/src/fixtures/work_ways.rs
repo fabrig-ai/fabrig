@@ -251,10 +251,23 @@ pub(super) fn started(driver: &Driver, reply: Token, expected: &[u8]) -> u64 {
     *task
 }
 
-/// Start a report in the adopted goal way and commit the start and its assignment.
+/// Start a report in the adopted goal way and commit its start.
 pub fn start_report_work(front: &mut Joint, project: u32, key: u8, words: &[u8], budget: Option<u64>) -> u64 {
+    start_report_work_after(front, project, key, words, budget, Box::new([]))
+}
+
+/// Start the same report behind a live predecessor.
+pub fn start_report_work_after(
+    front: &mut Joint,
+    project: u32,
+    key: u8,
+    words: &[u8],
+    budget: Option<u64>,
+    after: Box<[u64]>,
+) -> u64 {
     let mut start = start_request(project, b"goal", words);
     start.values.budget = budget.map(people::TemplateBudget::Amount);
+    start.after = after;
     let reply = Token::new(u64::from(key));
     send_start(&mut front.engine, reply, [key; 16], start);
     front.engine.settle();
@@ -421,7 +434,7 @@ fn park_with_offer(driver: &mut Driver, run: &engine::Assignment, parts: engine:
     driver.settle();
 }
 
-pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) {
+pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) -> u64 {
     use jig_domain_tasks as tasks;
     use skein_forge::api;
     driver.settle();
@@ -499,6 +512,7 @@ pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool
         },
         Protocol::pushed_part(item.tag, commit),
     );
+    run.task
 }
 
 fn admit_push(driver: &mut Driver, run: &engine::Assignment, ask: worker::Admit) -> worker::Answer {

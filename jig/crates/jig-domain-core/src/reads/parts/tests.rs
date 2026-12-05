@@ -134,6 +134,7 @@ fn parent_query(engine: &Engine) -> documents::TaskQuery {
         phase: Some(phase),
         executor: None,
         tracked: None,
+        work_roots: false,
         order: documents::QueryOrder::Number,
         parts: List::from_boxed(Box::new([PartAsk { owner: kind.owner, kind: kind.kind, version: 1 }])),
     }

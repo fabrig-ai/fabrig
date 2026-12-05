@@ -1401,6 +1401,7 @@ pub struct GoalBranchLanding {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    pub work: Option<crate::WorkLanding>,
     /// A release into the train awaits its first change decision.
     pub settling: bool,
     pub behind_wait: Option<BehindWait>,
@@ -1431,6 +1432,7 @@ pub struct ChangeRow {
     /// Whole-life delegate account; a release resets retry counts alone.
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     /// Bounded, durable observations for the landed result.
     pub result: crate::ChangeResult,
     pub task: u64,
@@ -1556,6 +1558,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
     pub handed_documents: Option<HandedDocuments>,
     pub source: Option<Box<[u8]>>,
@@ -1582,6 +1585,16 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
+/// A display name captured when the procedure's child is admitted.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChildRecipe {
+    pub task: u64,
+    pub name: Box<[u8]>,
+}
+
+/// The stock lifetime tree fits in the display account (the store's `ChangeHot.child_recipes`).
+pub const CHILD_RECIPES: u32 = 2048;
+
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the hot part keeps independent release, cohort and delegate facts")]
@@ -1603,6 +1616,7 @@ pub struct ChangeHot {
     pub ending: Option<Ending>,
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
+    pub child_recipes: Box<[ChildRecipe]>,
     pub result: crate::ChangeResult,
     pub task: u64,
     pub priority: i32,
@@ -1649,6 +1663,16 @@ pub struct ChangeHot {
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
+    #[must_use]
+    pub fn child_recipe(&self, task: u64) -> Option<&[u8]> {
+        for child in &self.child_recipes {
+            if child.task == task {
+                return Some(&child.name);
+            }
+        }
+        None
+    }
+
     /// A handed change's opening way, kept with the policy through repairs and restarts.
     #[must_use]
     pub fn opening_way(&self) -> Option<&[u8]> {
@@ -1666,6 +1690,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -1692,6 +1717,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -1748,6 +1774,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                work,
                 opened_source,
                 handed_documents,
                 source,
@@ -1792,6 +1819,7 @@ impl ChangeRow {
                 ending,
                 repair_tasks,
                 resolution_tasks,
+                child_recipes,
                 result,
                 task,
                 priority,
@@ -1838,6 +1866,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            work,
             opened_source,
             handed_documents,
             source,
@@ -1882,6 +1911,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             priority,
@@ -1923,6 +1953,7 @@ impl ChangeRow {
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         Self {
+            work,
             settling,
             behind_wait,
             room,
@@ -1949,6 +1980,7 @@ impl ChangeRow {
             ending,
             repair_tasks,
             resolution_tasks,
+            child_recipes,
             result,
             task,
             repository,
@@ -3514,6 +3546,7 @@ pub enum Event {
         task: u64,
         child: u64,
         kind: change::Delegate,
+        recipe: Option<Box<[u8]>>,
         /// For a close job only, the goal and landing tips read by its decision, if both were read.
         close_at: Option<change::CloseAt>,
     },
@@ -4567,6 +4600,7 @@ pub struct RecentMain {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct RecentLanding {
+    pub work: Option<crate::WorkLanding>,
     pub at: skein_lib::Wall,
     pub commit: skein_forge::api::Commit,
     pub task: u64,
@@ -4607,6 +4641,7 @@ pub enum LoggedVerdict {
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LoggedChange {
+    pub work: Option<crate::WorkLanding>,
     /// Sorted distinct finding numbers named by the pull request's body, at most eight.
     pub fixes: Box<[u32]>,
     pub signed: Box<[SignOff]>,

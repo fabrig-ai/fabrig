@@ -59,12 +59,12 @@
     batch, as on Work;
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
     1.1), which the Tasks tile counts (*Its tiles*). The Work tile uses
-    the same lists as Progress and the project's needs watch. A move
-    between Home and Work keeps those lists and the needs watch open. The look, sent beside the
+    Work's live root list, ways and needs, in the same batch. A move
+    between Home and Work keeps their shared watches open. The look, sent beside the
     batch, is outside the count as kept requests are. To begin may wait for further
     closed-chat pages to settle whether this person has a chat here
     (`home-to-begin.md`, 1); neither the frame nor the other first
-    reads waits. A card a delivery
+    reads wait. A card a delivery
     leaves off its row is read in one more exchange, however many it
     leaves off (`needs-you-state.md`, 1, *The needs' rows*). Open, it
     holds to Work's rule for an open page (`work.md`, 1, *Its budget*,
@@ -243,34 +243,30 @@
     run, label, number and lines in the wide cut's order with the same
     words and timing, no colour. Tasks' foot pairs are joined as
     below. No tile opens another read.
-    - *Work,* to `Work { project, filter: All }`: the same pieces, once
-      per In flight row, as `work::place` counts in Work's "In flight"
-      (`work.md`, 1, *What goes where*). Its number is that N, not the
-      number of nested goals or changes, and waits for the same complete
-      live lists as In flight (`work.md`, 1, *Complete live lists*).
-      Home and Work use the same classification. A piece takes the first
-      state that holds, without making reds owed a state:
+    - *Work,* to `Work { project, filter: All }`: count the same live
+      way roots, once per In flight row (`work.md`, 1, *What goes where*),
+      waiting for the same complete list. Home and Work use the same
+      classification of the piece's own facts, whatever its way's start.
+      A piece takes the first state that holds, without making reds owed
+      a state:
       1. *needs you:* an open need of the reader's names it (*What needs
          attention, joined*, `../forge/parts.md`, 5).
       2. *stuck:* its attention is a core-caused task hold or a forge hold
          that the work cannot resolve itself (`../forge/parts.md`, 4).
          A placed hold alone isn't stuck.
-      3. *failed:* its attention is a goal ended failed.
-      4. *repairing:* a change is repairing before landing, a goal is
-         repairing its close check, or a hold awaits the work's own live,
-         unheld goal or its closer (`../forge/parts.md`, 4).
-      5. *landing:* a goal's `closing` is `landing`; a change is in a
-         landing train (on a chat row, its changes on their way); or a
-         milestone has live goals and all of them are landing.
-      6. *waiting:* a goal waits on a dependency or for room
-         (`goals::state`); or a milestone has live goals and all of
-         them wait or are paused. A cut in a milestone's lines doesn't
-         decide what all the goals are doing.
+      3. *failed:* its attention is a task that ended failed.
+      4. *repairing:* its change is repairing or its landing check was
+         refused, its branch closer is repairing, or its hold can be
+         settled from inside the work (`../forge/parts.md`, 4).
+      5. *landing:* its branch closer is landing, its change is queued
+         or in the queue's turn, or its gathered live tasks are all landing.
+      6. *waiting:* it waits on a dependency or for room, or its gathered
+         live tasks all wait or are paused. Cut lines don't decide this.
       7. *paused:* held by a placed hold alone and none of the above.
-      8. *repairing* also when nothing remains but the reds owed: a goal
-         whose tasks are all done, with no closer work or queued change,
-         or a whole milestone with goals and none live. A missing part
-         or an empty list of delegates does not show that work is done.
+      8. *repairing* also when nothing remains but the reds owed, from
+         whole direct facts and no remaining closer work or queue turn.
+         A missing part or an empty list of delegates does not show that
+         work is done.
       9. *moving:* anything else.
 
       Draw "NAME N" starting 6 px below the number, including on a phone,
@@ -281,7 +277,7 @@
       |---|---|---|---|
       | needs you | `--gf-signal` | `--gf-signal` | a question, an approval or funds that only you can give. |
       | stuck | `--gf-signal` | `--gf-signal` | it is held and cannot move on its own. Someone needs to decide what happens next. |
-      | failed | `--gf-signal` | `--gf-signal` | one of its goals gave up and ended failed; someone decides whether to retry, drop or change it. |
+      | failed | `--gf-signal` | `--gf-signal` | one of its tasks ended failed; someone decides whether to retry, drop or change it. |
       | repairing | `--gf-signal` ring | `--gf-ink-2` | temper is handling a problem without waiting for someone outside the work. |
       | landing | `--gf-good` | `--gf-good` | all its work is built, and it is going into main. |
       | moving | `--gf-ink` | `--gf-ink-2` | under way. |
@@ -539,7 +535,7 @@
     "landed Wed 19:03" widens it rather than wrapping.
     - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
       a row in Work's current landing window (`work.md`, 1, *The landing
-      window*) by its goal's title where it names one, else its own title;
+      window*) by its piece's title, or the change's where there is no piece;
       "landed
       18:19", its `at` by *clock*.
     - *A start by a role:* "▸", the goal it started, a `decided` row

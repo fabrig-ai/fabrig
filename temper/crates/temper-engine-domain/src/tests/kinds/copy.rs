@@ -287,6 +287,7 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>) -> u64 {
         parameters: Box::new([tasks::Parameter::Bytes { name: key, value: value.into() }]),
     };
     let recipes = r::Recipes {
+        origin: None,
         name: PAIR.into(),
         shown: Box::new([]),
         source: b"fixture".as_slice().into(),

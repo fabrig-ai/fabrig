@@ -50,7 +50,7 @@ pub(super) fn order_with_reds(attention: Option<&Attention>, reds_owed: u32) -> 
     (rank, at.is_none(), at.unwrap_or(Wall::EPOCH))
 }
 
-fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
+pub(super) fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
     match part {
         w::Attention::Held(value) => (1, Some(Wall::from_nanos(value.since))),
         w::Attention::ForgeHeld(value) => (1, Some(Wall::from_nanos(value.since))),
@@ -91,6 +91,17 @@ pub(super) fn join(card: &Card, facts: &Facts) -> Option<Attention> {
         Some(part) => Some(Attention::Part(part.clone())),
         None => None,
     }
+}
+
+/// Oldest open need naming this root, without a read of its members.
+pub(super) fn waits(needs: &List<Need>, task: u64) -> Option<Wall> {
+    let mut oldest = None;
+    for need in needs {
+        if need.tasks.as_slice().contains(&task) {
+            oldest = Some(need.at.min(oldest.unwrap_or(need.at)));
+        }
+    }
+    oldest
 }
 
 fn part(parts: &List<(u64, w::Attention)>, task: u64) -> Option<&w::Attention> {

@@ -42,6 +42,7 @@ fn move_fixture() -> (Domain, Finding) {
     row.project = 5;
     row.signature = Some(FindingSignature { source: b"browser".as_slice().into(), ..signature() });
     let member = LoggedChange {
+        work: None,
         task: 51,
         pull: Some(101),
         title: b"member".as_slice().into(),

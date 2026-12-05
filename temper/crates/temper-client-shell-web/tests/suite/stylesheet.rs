@@ -887,7 +887,7 @@ fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_co
         .find(|body| body.contains(".temper-work-day-row"))
         .expect("the Work landing phone cut");
     assert_eq!(property_values_in(phone, ".temper-work-day-row", "grid-template-columns"), ["86px minmax(0, 1fr)"]);
-    for suffix in [".temper-work-day-milestone", ".temper-work-day-commit"] {
+    for suffix in [".temper-work-day-inside", ".temper-work-day-commit"] {
         assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
     }
     for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]
@@ -988,16 +988,20 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
         ["inset 0 0 0 1px currentColor"]
     );
     for (tag, bg, ink, night_bg, night_ink) in [
-        ("milestone", "#f3f0ff", "#5b34c9", "rgba(167, 139, 250, .17)", "#cbbdfd"),
-        ("agent", "#eff6ff", "#1e40af", "rgba(96, 165, 250, .16)", "#a9c8ff"),
-        ("code", "#f1f5f9", "#334155", "rgba(148, 163, 184, .16)", "#cbd5e1"),
+        ("2", "#f3f0ff", "#5b34c9", "rgba(167, 139, 250, .17)", "#cbbdfd"),
+        ("1", "#eff6ff", "#1e40af", "rgba(96, 165, 250, .16)", "#a9c8ff"),
+        ("3", "#f1f5f9", "#334155", "rgba(148, 163, 184, .16)", "#cbd5e1"),
+        ("4", "#f0fdfa", "#0f766e", "rgba(45, 212, 191, .14)", "#99f6e4"),
+        ("5", "#fffbeb", "#92400e", "rgba(251, 191, 36, .14)", "#fcd34d"),
+        ("6", "#fdf2f8", "#9d174d", "rgba(244, 114, 182, .14)", "#f9a8d4"),
     ] {
-        let day = format!(".temper-work-{tag}");
+        let day = format!(".temper-flight-way-{tag}");
         let night = format!(":root[data-night] {day}");
         for (selector, bg, ink) in [(&day, bg, ink), (&night, night_bg, night_ink)] {
             assert_eq!(property_values(selector, "background"), [bg]);
             assert_eq!(property_values(selector, "color"), [ink]);
         }
     }
-    assert_eq!(property_values(".temper-work-person", "color"), ["var(--gf-signal-ink)"]);
+    assert_eq!(property_values(".temper-flight-way-other", "box-shadow"), ["inset 0 0 0 1px var(--gf-line-2)"]);
+    assert_eq!(property_values(".temper-flight-recipe", "flex"), ["0 0 58px"]);
 }

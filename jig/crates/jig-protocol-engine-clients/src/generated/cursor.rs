@@ -385,7 +385,7 @@ pub fn part_ask_to_domain(record: crate::cursor_v2::PartAsk) -> jig_domain_core_
 }
 
 pub fn query_to_record(value: &jig_domain_core_vocabulary::documents::TaskQuery) -> Result<crate::cursor_v2::Query, crate::cursor_v2::Problem> {
-    let jig_domain_core_vocabulary::documents::TaskQuery { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009 } = value;
+    let jig_domain_core_vocabulary::documents::TaskQuery { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009, work_roots: field_000010 } = value;
     Ok(crate::cursor_v2::Query {
         project: match field_000000 {
             Some(item) => {
@@ -447,12 +447,13 @@ pub fn query_to_record(value: &jig_domain_core_vocabulary::documents::TaskQuery)
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        work_roots: *field_000010
     })
 }
 
 pub fn query_to_domain(record: crate::cursor_v2::Query) -> Result<jig_domain_core_vocabulary::documents::TaskQuery, crate::cursor_v2::Problem> {
-    let crate::cursor_v2::Query { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009 } = record;
+    let crate::cursor_v2::Query { project: field_000000, requester: field_000001, root: field_000002, parent: field_000003, label: field_000004, phase: field_000005, executor: field_000006, tracked: field_000007, order: field_000008, parts: field_000009, work_roots: field_000010 } = record;
     Ok(jig_domain_core_vocabulary::documents::TaskQuery {
         project: match field_000000 {
             Some(item) => {
@@ -514,7 +515,8 @@ pub fn query_to_domain(record: crate::cursor_v2::Query) -> Result<jig_domain_cor
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        work_roots: field_000010
     })
 }
 

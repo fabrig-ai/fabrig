@@ -62,6 +62,7 @@ pub struct Home {
 enum StatusWatch {
     Waiting,
     Watching(Handle),
+    Shared(Handle),
     Ended,
 }
 /// The first status delivery's sitting, held for the Home entry.
@@ -127,6 +128,19 @@ impl Home {
             self.watch_dashboard(next, out);
         }
     }
+    pub(super) fn share_status(&mut self, handle: Option<Handle>, client: &Client, limits: forge::Limits) {
+        if let Some(handle) = handle {
+            if self.status != StatusWatch::Shared(handle) {
+                self.status = StatusWatch::Shared(handle);
+                self.sitting = None;
+                self.receive_status(client.document(handle), limits);
+            }
+        } else {
+            self.status = StatusWatch::Ended;
+            self.document = None;
+        }
+    }
+
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
         if self.status != StatusWatch::Waiting {
             return;
@@ -265,14 +279,16 @@ impl Home {
             | Told::Page { .. } => {}
         }
         match told {
-            Told::Changed { handle } if self.status == StatusWatch::Watching(*handle) => {
+            Told::Changed { handle } if self.status_handle() == Some(*handle) => {
                 self.receive_status(client.document(*handle), limits);
                 true
             }
-            Told::Ended { handle, .. } if self.status == StatusWatch::Watching(*handle) => {
+            Told::Ended { handle, .. } if self.status_handle() == Some(*handle) => {
+                if self.status == StatusWatch::Watching(*handle) {
+                    out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
+                }
                 self.status = StatusWatch::Ended;
                 self.document = None;
-                out.push(Request::Client(jig_client::Event::Unwatch { handle: *handle }));
                 true
             }
             Told::Pending { key } if self.looking(*key) => true,
@@ -396,9 +412,14 @@ impl Home {
             Look::NotSent | Look::ToBegin | Look::Out(_) => Status::Unknown,
         }
     }
+    const fn status_handle(&self) -> Option<Handle> {
+        match self.status {
+            StatusWatch::Watching(handle) | StatusWatch::Shared(handle) => Some(handle),
+            StatusWatch::Waiting | StatusWatch::Ended => None,
+        }
+    }
     pub(super) fn status_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
-        let StatusWatch::Watching(handle) = self.status else { return None };
-        client.document(handle)?.too_large
+        client.document(self.status_handle()?)?.too_large
     }
     pub(super) fn copying(&self) -> bool {
         !self.copies.is_empty()

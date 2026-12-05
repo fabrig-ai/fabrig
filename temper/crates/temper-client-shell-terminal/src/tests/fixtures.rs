@@ -351,6 +351,7 @@ fn populate_page(
                     let mut landed = skein_lib::List::with_capacity(1);
                     landed
                         .push(w::ChangesLanded {
+                            work: None,
                             goal: None,
                             chat: None,
                             milestone: None,

@@ -5,7 +5,7 @@ use skein_lib::List;
 use temper_client_protocol_wire::v1::{GoalClosing, MilestoneLiveGoals};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[expect(clippy::manual_map, reason = "step code matches the optional headline without callbacks")]
 pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Making {
@@ -16,7 +16,7 @@ pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLi
     let Some(totals) = crate::milestones::read(forge, row.project, task, row.ended_at, facts) else {
         return unreadable();
     };
-    let (live_goals, waiting_goals) = live_goals(forge, facts, totals.live);
+    let (live_goals, waiting_goals) = direct_live(forge, facts, totals.live, true);
     let delegates = facts.delegates.iter().take(DELEGATE_LINES);
     if delegates.len() != skein_lib::usize_of(facts.delegate_lines.len()) {
         return unreadable();
@@ -48,16 +48,22 @@ pub(super) fn milestone(memory: &mut Memory, forge: &forge::Domain, row: &TaskLi
     encoded(encode::milestone(facts.concluded_at, &totals, goals.as_slice(), attention, live_goals, waiting_goals))
 }
 
-fn live_goals(forge: &forge::Domain, facts: &TaskFacts, live: u32) -> (Option<MilestoneLiveGoals>, Option<u32>) {
+/// A gathering counts only its party delegates and can report a common state.
+pub(super) fn direct_live(
+    forge: &forge::Domain,
+    facts: &TaskFacts,
+    live: u32,
+    gathering: bool,
+) -> (Option<MilestoneLiveGoals>, Option<u32>) {
     if live == 0 {
         return (None, Some(0));
     }
     let mut count = 0_u32;
     let mut waiting_count = 0_u32;
-    let mut landing = true;
-    let mut waiting = true;
+    let mut landing = gathering;
+    let mut waiting = gathering;
     for goal in &facts.delegates {
-        if goal.application_delegate || goal.ended_at.is_some() || goal.status.is_some() {
+        if (gathering && goal.application_delegate) || goal.ended_at.is_some() || goal.status.is_some() {
             continue;
         }
         count = count.checked_add(1).expect("bounded direct delegates");

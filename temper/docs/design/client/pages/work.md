@@ -10,35 +10,25 @@
   most the one column's width (`../web/look.md`, 7) and centred, its parts 60 px apart, 32 on a phone. Its
   address carries no pick (`../web/addresses.md`, 1). Goals, Changes and
   Waits keep their own pages and addresses. Landed links to Changes.
-  - **Its reads** are the three lists it joins, each as its
-    own page reads it: the goals' (*Goals*: the goals' query, the whole live
-    group and the ended group read, each row with its goal part, and the
-    project's needs);
-    the changes' (*Changes*: the subject `changes`, each row naming where it
-    came from and who signed it, `../forge/records.md`, *A project's
-    changes*); and the person's chats' (*The Chats page*: the chats' query, each
-    row with its chat part). Work also watches `status` for the landing
-    line, in the same batch, without sending `Looked`. No read is made
-    for a folded row
-    (`../forge/parts.md`, 5). Work under each filter, `Goals` and
-    `Changes` open the same three, and a move among them keeps them open, as a
-    move of Goals' filter keeps its reads; leaving them for any other page
-    closes them. With the goals' read, the project's milestones open and
-    close, each row with its milestone part (`milestone.md`, 1).
-  - **Complete live lists.** Goals, the person's chats and the project's
-    milestones each use the complete live task reader (`tasks.md`, 1.1).
-    Follow cursors only when that list's watch is cut, at its own pace.
-    Placement, the headings and the filters count from the complete live
-    lists, not the watch windows; Home's Work tile counts the same cards
-    (`home.md`, 1, *Its tiles*). A cut first delivery is not an answered
-    live list for those counts or placement. On refresh the previous
-    complete live rows stand until replaced; a failed traversal is not a
-    replacement. Ended reads and their marks stay independent, and do
-    not set up a live traversal on their own. When there is both a live
-    and an ended copy of a task, count it only once, as live.
+  - **Its reads:** the project's live work roots, a task query with
+    `work_roots` on and no label, requester, tracking or executor key
+    (jig's `client/domain/contract/reads.md`, 1.1); the project's `ways`
+    in offer order, its needs, `changes` for the landing and queue facts
+    (`../forge/records.md`, 9), and `status` for the landing line, without
+    sending `Looked`. Folded progress and attention are facts on the roots'
+    rows and parts (`../forge/parts.md`, 3); no read is made for a folded
+    row. Home and Work keep their shared watches on a same-project move.
+    Goals and Changes keep the goal, gathering, change and chat lists
+    their own views and filters read.
+  - **Complete live lists.** The root watch and the lists of live goals,
+    milestones and chats use the complete live task reader (`tasks.md`,
+    1.1). Placement and counts use complete live rows, not watch windows.
+    On refresh the last complete rows stand until replaced; a failed
+    traversal isn't a replacement. Ended marks alone don't traverse a
+    live list. Where a live and ended copy coexist, the live one wins.
   - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
-    open of Work, a reload among them, under each of its filters (All,
-    Goals' four, Changes), is drawn whole in two waves and two
+    open or reload of Work, Goals under each of its four filters, or
+    Changes is drawn whole in two waves and two
     requests after its page and bundle, whatever the project's size: the
     stream, whose hello brings `me` (`../root.md`, 1.4), then one batch
     (jig's `protocol/client/default-http.md`, 6) carrying every read and
@@ -51,7 +41,7 @@
       its folded line draws, and the frame's rail and bar.
     - *Outside it:* the cursor reads of a cut live list (*Complete live
       lists*), after its watch says it is cut; a person's acts ("More
-      goals", opening a goal, choosing a filter); values the stream brings
+      goals", opening a piece, choosing a filter); values the stream brings
       later; a lost connection's retries; answers busy; and, on a reload, the keyed
       requests the small store kept, which leave on their own routes
       beside the batch, with their keys, and hold nothing of the page.
@@ -76,12 +66,9 @@
       from most of them, and closing the others on Work only to open them
       again on the next page would cost requests that keeping them
       doesn't.
-    - *The page's members in the batch* come in its sections' order, the
-      same under every filter since the filters share their reads: the
-      goals' watch, their ended read and the project's needs watch; the milestones'
-      watch and ended read; the chats' watch and ended read; then the
-      changes' watch, with `status` on Work. The frame's and the
-      session's come before or after them.
+    - *The page's members in the batch* are its reads above, with the
+      frame's and the session's. On Goals and Changes, the lists the
+      filters use also open in the batch, with their ended reads.
     - *Its test,* focused, in `temper-client-view`'s suite: the linked
       client root (`temper_client_domain::Domain::new`) and the view, with
       an engine double that answers every exchange of a wave at once and
@@ -101,8 +88,8 @@
       moving (`../forge/parts.md`, 6), a card left off
       (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
       opens; and what one settling starts goes in one exchange
-      (`../../draft/archive/page-round-trips.md`, section 3). So Work under each
-      filter, and Home (`home.md`, 1, *Its budget*), send no request
+      (`../../draft/archive/page-round-trips.md`, section 3). Work,
+      the separate filter pages, and Home (`home.md`, 1, *Its budget*) send no request
       across a run of deliveries that move neither what they draw nor a
       live tail, and at most one exchange for a change in a whole list or
       a new need. Cursor reads use the cut live list's own pace. Its tests
@@ -117,8 +104,8 @@
       start nine equal-priority live goals in a project with an eight-row
       window, open Home's Dashboard, then start a tenth goal on its own.
       The watch's head stays put. Home's Work tile goes from nine to ten;
-      Work's In flight places the new planning goal on its own card and
-      Goals' Under way lists it.
+      Work's In flight gives the new piece its own row and Goals' Under
+      way lists it.
     - *Shown again* (`../../draft/steady-pages.md`, sections 6 and 7): a
       tab shown draws what it holds in that turn, with no "Offline" and
       no "Behind" for a stream it let go. Kept, hidden, its deliveries are
@@ -153,31 +140,27 @@
   - **All** has two sections in order, In flight and Landed, each drawn
     only while it has rows. Each draws as soon as its lists and those of
     the sections above it have answered. In flight needs the complete
-    live and ended groups as above and the needs and changes watches;
-    Landed needs the changes and milestone lists. Refused, ended or
+    root list and the ways, needs and changes watches; Landed needs the
+    changes watch. Refused, ended or
     failed lists count as answered with none; the frame does not hold a
     section. No folded row waits on a read of its own.
     - **In flight · N,** with "what needs attention first, then newest
-      started" at the right. **One stable list:** a goal in a live
-      milestone never also appears on its own. A part not made keeps its
-      last decoded facts (`../forge/parts.md`, 5), so deliveries do not
-      fold open lines or displace rows whose facts haven't changed.
+      started" at the right. **One stable list:** one row per live piece.
+      A part not made keeps its last decoded facts (`../forge/parts.md`,
+      5), so deliveries do not fold open lines or displace rows whose facts
+      haven't changed.
     - **Landed, last 24 h · M,** with "Changes" at the right, a link to
       `Changes { project }`. M is the number of pieces in the shared
       Home landing window, not of changes into goal branches (*The
       landing window*, below). With none, do not draw the section.
-  - **What goes where:** one pure placement (`work::place`), over the
-    lists `work::facts` gathers. The lists' facts, not project settings,
-    decide which rows appear.
-    - One row per live milestone and per live goal outside a drawn live
-      milestone (`Milestones::of`, `milestone.md`, 1). Its nested live
-      goals belong under its own row alone.
-    - An on-the-way change belongs to the goal its row names, else to
-      its chat, else to nothing. It is not its own row where a listed
-      live goal or chat holds it. A chat goes in flight while it has
-      such a change. Other on-the-way changes and independent changes of
-      `attending` have a row each, counting a change in both only once
-      (`../forge/records.md`, 9).
+  - **What goes where:** a piece is a task that names its way in `recipes`
+    and identifies itself as `work`, not necessarily a requester-tree
+    root. A conversation isn't a piece: its own recipe set organizes the
+    chat, not a way's start. An accepted offer shows as the piece it
+    starts, not on a chat row. The same test applies to every start,
+    whatever its recipe or starter. A way no longer offered still names
+    the work it started. Members of a piece appear under its opened row,
+    not as pieces of their own.
     - What needs attention first (`../forge/parts.md`, 5): waits on you,
       held, failed, repairing, then reds owed. Within a fact with a time,
       the oldest need, hold or failure first. Ties and the rest by the
@@ -189,55 +172,71 @@
     rule beneath. No card, dot, attention outline, reason, headline,
     byline or change rows. The name has room for a 60-character title
     with the widest state in the 1366 × 745 cut. In column order:
-    - **Tag:** goal in the agents' pale blue, change in code's colour,
-      chat in the person's; milestone `#f3f0ff` and `#5b34c9`. At night:
-      milestone `rgba(167, 139, 250, .17)` and `#cbbdfd`, goal
-      `rgba(96, 165, 250, .16)` and `#a9c8ff`, change
-      `rgba(148, 163, 184, .16)` and `#cbd5e1`.
-    - **Name:** one linked line, ellipsized on overflow, with the whole
-      title on hover. A change, goal or milestone opens its Task and a
-      chat its Chat. After the name, 8 px apart, the owed mark where
+    - **Tag:** the root's `recipes.name`, not a template's word. Use the
+      way's current place in `offer`, with one palette shared by all
+      ways. The colours are ground then words:
+
+      | Place | Day | Night |
+      |---|---|---|
+      | 1 | `#eff6ff`, `#1e40af` | `rgba(96, 165, 250, .16)`, `#a9c8ff` |
+      | 2 | `#f3f0ff`, `#5b34c9` | `rgba(167, 139, 250, .17)`, `#cbbdfd` |
+      | 3 | `#f1f5f9`, `#334155` | `rgba(148, 163, 184, .16)`, `#cbd5e1` |
+      | 4 | `#f0fdfa`, `#0f766e` | `rgba(45, 212, 191, .14)`, `#99f6e4` |
+      | 5 | `#fffbeb`, `#92400e` | `rgba(251, 191, 36, .14)`, `#fcd34d` |
+      | 6 | `#fdf2f8`, `#9d174d` | `rgba(244, 114, 182, .14)`, `#f9a8d4` |
+
+      Past six or no longer offered, a 1 px inset `--gf-line-2` and
+      `--gf-ink-2` words. The tag is a button when there are direct tasks.
+    - **Name:** the root task's own title, not a pull request's. One link to
+      its Task, ellipsized on overflow, with the whole title on hover.
+      For the owner of the chat whose accepted offer started the piece, add
+      ` · from your chat “FIRST WORDS…”` to the hover, using the chat's
+      opening words. After the name, 8 px apart, the owed mark where
       positive: "1 red", "2 reds", 12 px mono in `--gf-signal`; cut the
       name first, never the mark. Its title is Home's reds line's title
       (`home.md`, 1, *Work*). Owed reds still rank in attention, never
       replace the state.
-    - **Bar:** 100 px × 5 px; one segment per goal of a milestone or
-      direct task of a goal, 3 px gaps, up to and including eight.
-      Done in `--gf-ink`, live in `--gf-goal-running`, waiting milestone
-      goals outlined in `--gf-line-2`, and the rest `--gf-line`. Past
-      eight, one continuous proportional bar with the same categories.
-      Counts come from whole direct summaries, not the opened rows or
-      the subtree census. No bar for a change or chat, or for zero units.
+    - **Bar:** 100 px × 5 px; one segment per direct task, 3 px gaps, up
+      to and including eight. Done in `--gf-ink`, live in `--gf-goal-running`,
+      waiting segments outlined in `--gf-line-2`, and the rest `--gf-line`.
+      Past eight, one continuous proportional bar with the same categories.
+      Use whole direct summaries, not the opened rows or subtree census;
+      the count includes a change procedure's own writer and reviewer.
     - **Count:** done and total, "10 / 16", muted 12 px mono, right in
-      52 px; no count for a change or chat.
+      52 px. No bar or count at zero.
     - **State:** the domain's same state as Home's Work tile (`home.md`,
       1, *Work*), its title on hover. At 13 px: needs you, stuck and
       failed `--gf-signal`; landing `--gf-good`; waiting and paused
       `--gf-muted`; moving and repairing `--gf-ink-2`.
-  - **Opening a line:** a milestone or goal tag is a button with
-    `aria-expanded` false while folded, true while open; a second act
-    folds it. Open, a 1 px inset outline in the tag's foreground.
-    Multiple may be open, each by its own task, and delivery does not
-    fold them. Leaving or changing projects or credentials drops them.
-    A change or chat tag is not a button. The opened rows sit below the
-    name on the same grid, 13.5 px on 22 px, in `--gf-ink-2`, each title
-    a link:
-    - a milestone's live goals in join order, prefixed ▸, with its task
-      count when nonempty and its Goals state word, muted. No new read;
-    - a goal's direct delegates, as the goal page's Tasks lists them
-      (`goal.md`, 2), no cancelled ones. ✓ in `--gf-good` for landed or
-      done, ▸ running, · waiting, – closed. The count column gives the
-      recorded clock if the change landed into this goal's branch. The
-      muted state is "landed", "done", "running", "waiting" or "closed".
-      Reads start only on opening this goal and close on folding,
-      departure or removal (`../forge/parts.md`, 5).
+  - **Opening a line:** its tag button has `aria-expanded` false while
+    folded, true while open; a second act folds it. Open, a 1 px inset
+    outline in the tag's foreground. Multiple may be open, each by its
+    own task. A delivery does not fold them; leaving or changing project
+    or credential drops them.
+    Direct tasks in task order sit below the name, no cancelled ones.
+    Give the mark (✓ in `--gf-good` for landed or done, ▸ running,
+    · waiting, – closed), then the recipe's name, muted 12 px mono in a
+    58 px column, then the linked task title at 13.5 px on 22 px. Use
+    the retained recipe name, including a change procedure's named
+    writer and review recipes; leave the column blank for an unnamed
+    child. The count column gives the recorded clock where the task
+    landed. The muted state is "landed", "done", "running", "waiting"
+    or "closed". The direct delegates' live watch and ended read start
+    only on opening; release them on folding, departure or removal.
   - **The landing window:** `landed_default` (`../forge/records.md`, 9)
     in the person's current clock hour and the 23 before it, including
-    the first hour's boundary and excluding future walls. Select a goal
-    at its newest such landing and every independent change once. Sort
+    the first hour's boundary and excluding future walls. Select a
+    piece at its newest such landing, by the work root of the landed
+    task. Keep a landing with no piece under its own change task. Sort
     newest first, then lower change task; keep the chosen row's commit,
     names and wall together. Share the selection with Home's Landed
     tile and Latest; redraw at the next local hour even without news.
+    `ChangesLanded` appends `work: option WorkLanding = none`, with
+    `WorkLanding { piece: ChangeFrom, inside: option ChangeFrom }`, the
+    log's provenance (`../../domain/after-landing-storage.md`, 1).
+    Older rows can use the existing bounded lineage lookups when these
+    establish actual way-root facts; `goal`, `chat` and `milestone` remain
+    separate facts for other views. This does not move the wire version.
     - Under the section head, its 24 buckets oldest first across the
       column, 36 px tall, 3 px apart; scale to the busiest bucket,
       minimum 2 px, rounded tops of 2 px, in `--gf-line-2`. Under
@@ -245,17 +244,17 @@
       the right, 11 px mono `--gf-faint`.
     - A row 14 px on 20 px, 8 px padding above and below and a rule.
       Time and a `--gf-good` check in a 96 px mono 12 px column, by
-      `../view.md`, 6's clock; a linked goal title or change title;
-      " in NAME" in muted 13 px for a named milestone, ", now complete"
-      only for its last landing at completion in the window
-      (`milestone.md`, 2); the short commit at right in faint 12 px
+      `../view.md`, 6's clock; the linked piece's own title, or the change's
+      title for a landing with no piece; for a piece inside another piece,
+      " in TITLE" in muted 13 px, using the nearest other piece on the
+      requester's chain. The short commit is at right in faint 12 px
       mono (`../web/public.md`, 3). Show the newest eight, then a
       folded "N more in the last 24 hours" at 13 px with the rest
       underneath. No note counting goal-branch changes.
   - **On a phone** under 760 px, In flight has a tag, a name with its
     mark, a 44 px bar and the state, no count, and 11 px padding above
     and below. An opened line's rows start at the tag's edge. Landed
-    retains the chart, times and titles; no milestone or commit.
+    retains the chart, times and titles; no containing piece or commit.
   - **Who signed** (`../../domain/forge/change/gates.md`, 2, *Sign-offs
     kept at landing*), the shared wording for pages that show sign-offs: a
     landed row's `signed`, from the changes' `landed` or `landed_default`
@@ -279,8 +278,8 @@
     In flight line reads tag, linked name, reds, count, state as above,
     without a bar or opening. Landed has no chart; its rows are links.
 - **Goals** (the greenfield mock's `goals.html`), at `/projects/<project>/goals`,
-  in the project's frame, is Work under its Goals filter (1, *Work*):
-  Work's head and filters, "Goals" current, take its kicker's place, and
+  in the project's frame, keeps its own filters. Its head and filters,
+  "Goals" current, take the place of Work's kicker, and
   under them are the project's goals, the filter in its address:
   `GoalsFilter`, All, Needs, Live or Ended, whose query is `?state=needs`,
   `?state=live` or `?state=ended` (`../web/addresses.md`, 1). Choosing one is a move.

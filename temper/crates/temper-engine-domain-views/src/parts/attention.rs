@@ -10,7 +10,7 @@ use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
 
 #[cfg(test)]
-mod chat_tests;
+pub(super) mod chat_tests;
 
 #[derive(Clone, Copy)]
 enum Hold {
@@ -347,6 +347,26 @@ pub(super) fn milestone(
 
 pub(super) fn change(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> Option<w::Attention> {
     join(forge, row, facts, None).attention(forge, None, 0)
+}
+
+pub(super) fn work(
+    forge: &forge::Domain,
+    row: &TaskLine,
+    facts: &TaskFacts,
+    gathering: bool,
+    reds_owed: u32,
+) -> Option<w::Attention> {
+    let retained = if gathering {
+        Some(Retained::Milestone)
+    } else if facts.goal == Some(facts.task) {
+        Some(Retained::Goal)
+    } else {
+        None
+    };
+    // Gathering counts name ended party goals without loading their lines.
+    // The failed jobs of a change are accounted for by its forge step instead.
+    let failed = (gathering && facts.ended.failed != 0).then_some(w::AttentionFailed { at: None });
+    join(forge, row, facts, retained).attention(forge, failed, reds_owed)
 }
 
 /// The last saved forge input, for marking transitions even out of attention.

@@ -76,14 +76,7 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
                 }
             }
             Down::Open { watch, subject: Watchable::Family { record, .. }, .. } => {
-                let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
-                if let w::Watch::Changes(_) = &decoded.watch {
-                    family(root, watch, wire::changes_panel(&changes(work)), out);
-                } else if let w::Watch::Forges = &decoded.watch {
-                    super::forges_watched(root, Reference, watch, out);
-                } else if let w::Watch::Decided(key) = &decoded.watch {
-                    family(root, watch, decisions(key.project), out);
-                }
+                watch_family(root, watch, &record, work, out);
             }
             Down::Read { read, what: Readable::Jig(c::Read::Project { project }) } => {
                 if name == "members-refused" && project == 2 {
@@ -139,6 +132,20 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
     }
     assert!(out.is_empty(), "rail, Work and Deployment sample settled");
 }
+fn watch_family(root: &mut Domain, watch: Token, record: &jig_client::Family, work: Work, out: &mut Queue<Request>) {
+    let decoded = wire::decode_watching(&record.bytes, &w::CEILINGS).expect("gallery watch");
+    if let w::Watch::Changes(_) = &decoded.watch {
+        family(root, watch, wire::changes_panel(&changes(work)), out);
+    } else if let w::Watch::Ways(ways) = &decoded.watch {
+        let panel = temper_fixtures::client_documents::offered_ways(ways.project, &[b"goal", b"change"]);
+        family(root, watch, wire::ways_panel(&panel), out);
+    } else if let w::Watch::Forges = &decoded.watch {
+        super::forges_watched(root, Reference, watch, out);
+    } else if let w::Watch::Decided(key) = &decoded.watch {
+        family(root, watch, decisions(key.project), out);
+    }
+}
+
 fn family(root: &mut Domain, watch: Token, bytes: Box<[u8]>, out: &mut Queue<Request>) {
     for up in [
         Up::Watched { watch, event: c::WatchEvent::Opened },
@@ -263,6 +270,9 @@ const PAIR_CHATS: [(u64, &str); 7] = [
 ];
 fn rows(work: Work, query: &c::TaskQuery, ended: bool) -> List<c::TaskLine> {
     let mut rows = List::with_capacity(7);
+    if query.work_roots {
+        return work_roots(work, ended);
+    }
     if query.tracked == Some(true) {
         if matches!(work, Work::Whole) && !ended {
             for (number, title, report, done, total, spent, budget) in REPORTS {
@@ -311,6 +321,56 @@ fn rows(work: Work, query: &c::TaskQuery, ended: bool) -> List<c::TaskLine> {
     }
     rows
 }
+fn work_roots(work: Work, ended: bool) -> List<c::TaskLine> {
+    let mut rows = List::with_capacity(4);
+    if ended {
+        return rows;
+    }
+    if let Work::Whole = work {
+        for (number, title, _, done, total, _, _) in REPORTS {
+            let mut line = work_root(number, title, b"goal", None);
+            line.delegates_done = done;
+            line.delegates_total = total;
+            rows.push(line).expect("goal roots");
+        }
+    }
+    let panel = changes(work);
+    for queue in &panel.queues {
+        for change in &queue.changes {
+            if change.goal.is_none() {
+                let title = std::str::from_utf8(&change.title).expect("sample title");
+                let chat = change.chat.as_ref().map(|origin| origin.title.as_ref());
+                rows.push(work_root(change.task, title, b"change", chat)).expect("change roots");
+            }
+        }
+    }
+    rows
+}
+
+fn work_root(number: u64, title: &str, way: &[u8], chat: Option<&[u8]>) -> c::TaskLine {
+    use w::Record;
+    let mut task = base_task(number, title);
+    task.chip.phase = c::Phase::Running;
+    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    let mut line = super::task_line(task);
+    temper_fixtures::client_documents::way_root(&mut line, way);
+    line.parts = List::from_boxed(Box::new([c::RowPart::Value(jig_client::Family {
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        bytes: w::WorkPart {
+            source_chat: chat.map(Box::from),
+            closing: w::GoalClosing::None,
+            attention: None,
+            live_tasks: None,
+            waiting_tasks: 0,
+            reds_owed: 0,
+        }
+        .encode(&w::CEILINGS)
+        .expect("sample Work part"),
+    })]));
+    line
+}
+
 const WHOLE_QUEUED: [(u64, &str); 3] =
     [(100, "Witness rejoin fix"), (101, "Comment rewritten from the code"), (102, "Witness rejoin test")];
 const WHOLE_LANDED: [(u64, &str); 4] = [
@@ -366,6 +426,7 @@ fn changes(work: Work) -> w::ChangesPanel {
     let mut rows = List::with_capacity(u32::try_from(landed.len()).expect("few landings"));
     for (index, (task, title)) in landed.iter().enumerate() {
         rows.push(w::ChangesLanded {
+            work: change_origin(work, *task).0.map(|piece| w::WorkLanding { piece, inside: None }),
             goal: change_origin(work, *task).0,
             chat: change_origin(work, *task).1,
             milestone: None,

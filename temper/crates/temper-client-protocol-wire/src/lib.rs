@@ -87,6 +87,8 @@ pub const MILESTONE_PART: u32 = 3;
 pub const CHANGE_PART: u32 = 4;
 /// An inbox need's task provenance (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART: u32 = 5;
+/// Live way root row part (temper/docs/design/client/forge/parts.md, 2).
+pub const WORK_PART: u32 = 6;
 /// A goal part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const GOAL_PART_BYTES: u32 = 1024;
 /// A chat part's byte limit (temper/docs/design/client/forge/parts.md, 2).
@@ -97,6 +99,8 @@ pub const MILESTONE_PART_BYTES: u32 = 32768;
 pub const CHANGE_PART_BYTES: u32 = 1024;
 /// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const NEED_PART_BYTES: u32 = 1024;
+/// Maximum bytes in a live way root row part.
+pub const WORK_PART_BYTES: u32 = 2048;
 /// The application's stable owners on jig's client wire (client/forge/records.md).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Owner {
@@ -903,17 +907,23 @@ pub fn decode_milestone_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Mi
 #[must_use]
 pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ChangePart> {
     let mut reader = Reader::new(bytes);
-    match v1::ChangePart::decode(limits, &mut reader) {
-        Ok(part) if reader.is_empty() => Some(part),
+    let defaults: &[u8] = match v1::ChangePart::decode(limits, &mut reader) {
+        Ok(part) if reader.is_empty() => return Some(part),
         Err(problem)
             if reader.is_empty()
                 && problem == v1::paths::CHANGE_PART_GOAL_BRANCH_LANDING.problem(skein_codec::Reason::Short) =>
         {
-            let bytes = with_part_defaults(bytes, &[0])?;
-            v1::ChangePart::decode(limits, &mut Reader::new(&bytes)).ok()
+            &[0; 2]
         }
-        Ok(_) | Err(_) => None,
-    }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::CHANGE_PART_RECIPE.problem(skein_codec::Reason::Short) =>
+        {
+            &[0]
+        }
+        Ok(_) | Err(_) => return None,
+    };
+    let bytes = with_part_defaults(bytes, defaults)?;
+    v1::ChangePart::decode(limits, &mut Reader::new(&bytes)).ok()
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

@@ -23,6 +23,7 @@ pub fn query(me: &c::Me, project: u32) -> Option<c::TaskQuery> {
         project: Some(project),
         label: Some(jig_client::shapes::template(me, project, facts::TEMPLATE)?.label),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Priority,
         requester: None,
         root: None,
@@ -125,6 +126,7 @@ impl MilestoneRead {
             parts: List::from_boxed(Box::new([parts::asks(temper_client_protocol_wire::GOAL_PART)])),
             project: Some(self.project),
             parent: Some(self.task),
+            work_roots: false,
             order: c::QueryOrder::Number,
             requester: None,
             root: None,
@@ -611,10 +613,6 @@ impl Milestones {
             return Some(!tasks.rows.is_empty());
         }
         if self.answered { Some(false) } else { None }
-    }
-    pub(super) fn usable(&self, client: &Client) -> bool {
-        self.live_list.query.is_none()
-            || (self.live_list.rows(client, self.live).is_some() && self.ended_read.usable(client, self.live))
     }
     /// The project's milestone list has answered; a project without its template has none.
     #[must_use]

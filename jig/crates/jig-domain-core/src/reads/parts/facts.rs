@@ -205,6 +205,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
     let live_goal = current_goal(core, row.project, goal);
     let ended = row.ended_delegates;
     TaskFacts {
+        work_origin_title: None,
         task: row.number,
         root: Some(row.root),
         executor: row.executor(),
@@ -242,6 +243,7 @@ fn summary(core: &Core, limits: &Limits, row: &tasks::TaskSummary) -> TaskFacts 
     let live_goal = current_goal(core, row.project, goal);
     let ended = &row.ended_delegates;
     TaskFacts {
+        work_origin_title: None,
         task: row.number,
         root: Some(row.root),
         executor: row.executor,
@@ -345,6 +347,7 @@ pub(super) fn from_line(core: &Core, limits: &Limits, line: &documents::TaskLine
     let (goal, milestone) = place(line.chip.number, line.tracked, executor, &requester_chain);
     let live_goal = current_goal(core, line.project, goal);
     TaskFacts {
+        work_origin_title: None,
         task: line.chip.number,
         root: None,
         executor,

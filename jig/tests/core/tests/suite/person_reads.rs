@@ -260,6 +260,7 @@ fn project_tasks(project: u32, phase: Option<documents::PhaseClass>) -> reads::R
             phase,
             executor: None,
             tracked: None,
+            work_roots: false,
             order: documents::QueryOrder::Number,
         },
         live: None,
@@ -449,6 +450,7 @@ fn a_run_reads_its_project_as_its_person_and_no_other() {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: documents::QueryOrder::Number,
     };
     rows.extend(

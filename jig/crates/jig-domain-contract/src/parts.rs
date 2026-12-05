@@ -198,6 +198,8 @@ pub struct QuestionNeed {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskFacts {
     pub task: u64,
+    /// A live work root's start snapshot title, only in row parts for its party.
+    pub work_origin_title: Option<Box<[u8]>>,
     /// Absent if the owner left memory while its live line was waiting on history.
     pub root: Option<u64>,
     pub executor: ops::Executor,

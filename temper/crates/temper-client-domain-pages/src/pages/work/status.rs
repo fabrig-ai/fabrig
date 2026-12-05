@@ -1,4 +1,4 @@
-//! Work watches the branch's status without opening a Home sitting (temper/docs/design/client/pages/work.md, 1).
+//! Home and Work share the branch status watch; only Home opens a sitting (temper/docs/design/client/pages/work.md, 1).
 use super::super::Request;
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -30,6 +30,10 @@ impl BranchWatch {
             None
         };
         Self { project, handle, branch: None }
+    }
+
+    pub const fn handle(&self) -> Option<Handle> {
+        self.handle
     }
 
     pub const fn branch(&self) -> Option<&Branch> {

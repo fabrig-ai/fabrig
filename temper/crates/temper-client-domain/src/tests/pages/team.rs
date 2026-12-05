@@ -391,7 +391,7 @@ fn page(f: &mut Reads, event: Event) -> Effects {
             Request::Client(jig_client::Event::Watch {
                 handle,
                 subject: Watchable::Jig(c::Subject::Tasks { query, window }),
-            }) if query.label.is_none() && query.phase.is_none() => {
+            }) if !query.work_roots && query.label.is_none() && query.phase.is_none() => {
                 assert_eq!(window, fixtures::limits().client.domain.rows);
                 let Some(c::Requester::Person(party)) = query.requester else { panic!("person requester") };
                 assert_eq!(
@@ -406,6 +406,7 @@ fn page(f: &mut Reads, event: Event) -> Effects {
                         phase: None,
                         executor: None,
                         tracked: None,
+                        work_roots: false,
                         order: c::QueryOrder::Activity,
                     }
                 );
@@ -1437,6 +1438,7 @@ pub(super) fn landing(task: u64, at: u64, parties: &[u64]) -> w::ChangesLanded {
         signed.push(w::ChangesSigned { name: None, party: *party, head: [3; 32], at: 0 }).unwrap();
     }
     w::ChangesLanded {
+        work: None,
         goal: None,
         chat: None,
         milestone: None,
@@ -1582,6 +1584,7 @@ fn weekly_changes_from_forge() -> Box<[u8]> {
                 branch: branch.into(),
                 at: Wall::from_nanos(at),
                 changes: Box::new([forge::LoggedChange {
+                    work: None,
                     task,
                     title: b"Change".as_slice().into(),
                     signed: Box::new([forge::SignOff { person: signer, head: commit, at: Wall::EPOCH }]),

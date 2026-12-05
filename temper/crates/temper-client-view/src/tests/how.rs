@@ -44,7 +44,7 @@ struct Case {
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the project, budget and ways watch for each state")]
 fn fixture(case: &Case) -> (d::Domain, Token) {
     let (mut root, me, _, _, _, _, _, _) = f::root_at_with_values(
-        Address::Home { project: f::PROJECT },
+        Address::Team { project: f::PROJECT, role: None },
         &f::domain_limits(),
         b"Shop",
         None,
@@ -688,7 +688,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
         assert_eq!((b.finish().nodes()).len(), 0);
     }
     let (mut root, ..) = f::root_at_with_values(
-        Address::Home { project: f::PROJECT },
+        Address::Team { project: f::PROJECT, role: None },
         &f::domain_limits(),
         b"Shop",
         None,

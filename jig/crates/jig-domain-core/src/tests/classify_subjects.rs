@@ -62,6 +62,7 @@ fn rows() -> Box<[Row]> {
                     phase: None,
                     executor: None,
                     tracked: None,
+                    work_roots: false,
                     order: QueryOrder::Number,
                 },
             },

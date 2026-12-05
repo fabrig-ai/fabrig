@@ -836,6 +836,7 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
 fn work_record(row: &tasks::TaskRecord, shown: &[u8]) -> tasks::Stored {
     let name: Box<[u8]> = b"start".as_slice().into();
     let recipes = Box::new(tasks::Recipes {
+        origin: None,
         name: b"sample".as_slice().into(),
         shown: shown.into(),
         source: Box::new([255, 0]),
@@ -895,6 +896,35 @@ fn a_work_at_the_previous_layout_defaults_its_shown_name() {
     let old_bytes = convert_layout(&downgrade, &bytes);
     let restored = convert_layout(&upgrade, &old_bytes);
     assert_eq!(codec::tasks::decode(&restored, &limits, &names).unwrap(), work_record(&row, b""));
+}
+
+#[test]
+fn a_work_origin_round_trips_and_defaults_to_none_at_the_previous_layout() {
+    use jig_domain_contract::recipes::WorkOrigin;
+    let text = jig_protocol_store_tasks::SCHEMA;
+    let (before_origin, origin) = text.split_once("\nrecord WorkOrigin {").expect("origin declaration");
+    let (_, recipes) = origin.split_once("\nrecord Recipes {").expect("recipes declaration");
+    let (fields, tail) = recipes.split_once(" origin:").expect("origin field");
+    let (_, after) = tail.split_once(" }\n").expect("rest of the tasks text");
+    let previous = format!("{before_origin}\nrecord Recipes {{{fields} }}\n{after}");
+    let old = schema::parse(previous.as_bytes()).expect("previous tasks layout");
+    let current = schema::parse(text.as_bytes()).expect("current tasks layout");
+    let before = old.root(b"Row", Some(b"work")).expect("previous work root");
+    let now = current.root(b"Row", Some(b"work")).expect("current work root");
+    let downgrade = Plan::between(Mode::Read, &current, now, &[], &old, before, &[]).expect("omit origin");
+    let upgrade = Plan::derive(&old, before, &[], &current, now, &[]).expect("origin has a default");
+
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.work = row.number;
+    let mut stored = work_record(&row, b"Change");
+    let tasks::Stored::Work(work) = &mut stored else { unreachable!("work fixture") };
+    work.recipes.origin = Some(WorkOrigin { task: 31, party: 8, title: "Réparer le sommaire".as_bytes().into() });
+    let bytes = codec::tasks::encode(&stored, &limits, &names).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), stored);
+    let restored = convert_layout(&upgrade, &convert_layout(&downgrade, &bytes));
+    assert_eq!(codec::tasks::decode(&restored, &limits, &names).unwrap(), work_record(&row, b"Change"));
 }
 
 fn dev_task_layouts() -> (schema::Schema, schema::Schema) {

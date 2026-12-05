@@ -286,6 +286,7 @@ fn milestone_parts_carry_the_held_and_ended_delegate_facts() {
                     phase: Some(phase),
                     executor: Some(documents::ExecutorKind::Procedure),
                     tracked: Some(true),
+                    work_roots: false,
                     order: documents::QueryOrder::Priority,
                     parts: List::from_boxed(Box::new([parts::PartAsk {
                         owner: PART_OWNER,

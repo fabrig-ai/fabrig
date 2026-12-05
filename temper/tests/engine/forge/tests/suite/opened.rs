@@ -139,7 +139,13 @@ fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() 
     let why =
         change::Repair::LandingAt { gate, candidate, settled: Some(landings::unreported_settlement()), below: None };
     assert_eq!(step(&mut world, 300, Box::new([])), change::Decision::Delegate(change::Delegate::Repair(why.clone())));
-    world.event(top::Event::Delegated { task: 51, child: 71, kind: change::Delegate::Repair(why), close_at: None });
+    world.event(top::Event::Delegated {
+        task: 51,
+        child: 71,
+        kind: change::Delegate::Repair(why),
+        close_at: None,
+        recipe: None,
+    });
     let receipt = world
         .stored()
         .iter()

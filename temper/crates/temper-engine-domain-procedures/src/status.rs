@@ -90,6 +90,7 @@ fn read_roles(state: &mut Reads, work: &mut Queue<Work>, names: &mut PartNames, 
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: QueryOrder::Number,
         parts: List::with_capacity(0),
     };

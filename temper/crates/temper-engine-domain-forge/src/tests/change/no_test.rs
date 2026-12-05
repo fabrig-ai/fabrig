@@ -50,7 +50,13 @@ fn repairing_no_test() -> (Domain, ReceiptKey, api::Run) {
     assert!(change_words::repair_no_test(&why(), Some(&failure)));
     outputs(
         &mut d,
-        Event::Delegated { task: fixtures::CHANGE, child: 52, kind: change::Delegate::Repair(why()), close_at: None },
+        Event::Delegated {
+            task: fixtures::CHANGE,
+            child: 52,
+            kind: change::Delegate::Repair(why()),
+            close_at: None,
+            recipe: None,
+        },
     );
     run.id = 57;
     run.number = 58;

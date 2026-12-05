@@ -1109,7 +1109,7 @@ impl CommittedChat {
             && changes.project == self.task.project
         {
             let chat = w::ChangeFrom { task: LANDING_CHAT, title: b"Update README".as_slice().into() };
-            // A second change from the same chat is still queued, so Work has an in-flight chat line.
+            // Another change from the same chat is waiting to land.
             let queues = skein_lib::List::from_boxed(Box::new([w::ChangesQueue {
                 repository: b"Widget".as_slice().into(),
                 branch: b"main".as_slice().into(),
@@ -1129,6 +1129,7 @@ impl CommittedChat {
                 home: true,
             }]));
             let landed = skein_lib::List::from_boxed(Box::new([w::ChangesLanded {
+                work: None,
                 goal: None,
                 chat: Some(chat),
                 milestone: None,
@@ -1136,7 +1137,7 @@ impl CommittedChat {
                 commit: [0xab; 32],
                 default_branch: true,
                 task: 8,
-                title: b"Update README".as_slice().into(),
+                title: b"Land the README update".as_slice().into(),
                 at: 21,
             }]));
             wire::changes_panel(&w::ChangesPanel {
@@ -1153,6 +1154,10 @@ impl CommittedChat {
                 attending: skein_lib::List::with_capacity(0),
                 attending_more: 0,
             })
+        } else if let w::Watch::Ways(ways) = &watch.watch
+            && ways.project == self.task.project
+        {
+            wire::ways_panel(&temper_fixtures::client_documents::offered_ways(ways.project, &[b"change"]))
         } else {
             return None;
         };
@@ -1266,6 +1271,8 @@ fn a_committed_landing_reply_is_visible_in_its_chat() {
     let mut reading = Reading::new(CommittedChat::landing(LANDING_REPLY.as_bytes()));
     reading.select("Work");
     reading.until(|page| page.contains("Landed, last 24 h · 1") && page.contains("abababa"));
+    assert!(reading.frame().contains("Land the README update"));
+    reading.select("Home");
     reading.select("Update README");
     reading.until(|page| page.contains(LANDING_REPLY));
     assert!(reading.frame().contains("Update README"), "the reply is in its own chat");

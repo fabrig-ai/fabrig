@@ -223,6 +223,7 @@ pub(in crate::tests) fn context(task: u64, charter: u32) -> Box<tasks::RunContex
         recipes: None,
         work_root: None,
         work_charters: None,
+        work_lineage: Box::new([]),
         contract: tasks::Contract::Report { words: 64 },
         requester: tasks::Party::Person(1),
         authority: task_authority(&config(1).seed_projects[0].policy.policy.roles[0].authority),

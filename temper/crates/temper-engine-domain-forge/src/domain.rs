@@ -2833,7 +2833,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::JobSuspended { task, child, attempt } => {
             crate::job_history::suspended(d, env, task, child, attempt, out);
         }
-        Event::Delegated { task, child, kind, close_at } => delegated(d, env, task, child, kind, close_at, out),
+        Event::Delegated { task, child, kind, close_at, recipe } => {
+            delegated(d, env, task, child, kind, (close_at, recipe), out);
+        }
         Event::DelegateRefused { task, child } => delegate_refused(d, env, task, child, out),
         Event::DelegateAdmissionRefused { task, kind } => delegate_admission_refused(d, env, task, kind, out),
         Event::DelegateResult {
@@ -4680,7 +4682,7 @@ fn delegated(
     task: u64,
     child: u64,
     kind: change::Delegate,
-    close_at: Option<change::CloseAt>,
+    (close_at, recipe): (Option<change::CloseAt>, Option<Box<[u8]>>),
     out: &mut Queue<Request>,
 ) {
     let base = delegate_base(d, task, &kind);
@@ -4712,6 +4714,16 @@ fn delegated(
         | change::Delegate::Gate { .. } => {}
     }
     row.delegate = Some((child, kind.clone()));
+    // The display account never changes admission or evicts a name already kept.
+    if let Some(name) = recipe
+        && row.child_recipes.len() < skein_lib::usize_of(crate::CHILD_RECIPES)
+        && row.child_recipe(child).is_none()
+    {
+        let mut children = List::from_boxed(core::mem::replace(&mut row.child_recipes, Box::new([])));
+        children.raise(crate::CHILD_RECIPES);
+        children.push(crate::ChildRecipe { task: child, name }).expect("room in the child recipe account");
+        row.child_recipes = children.into_boxed();
+    }
     if kind == change::Delegate::Close {
         row.close_refresh = None;
     }

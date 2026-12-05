@@ -388,6 +388,7 @@ fn task_query() -> documents::TaskQuery {
         phase: None,
         executor: None,
         tracked: None,
+        work_roots: false,
         order: documents::QueryOrder::Number,
     }
 }

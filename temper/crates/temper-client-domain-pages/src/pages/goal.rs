@@ -338,6 +338,7 @@ pub(super) fn own_line_keys(task: &c::Task) -> c::TaskQuery {
         requester: Some(task.requester),
         label: Some(task.label),
         tracked: Some(true),
+        work_roots: false,
         order: c::QueryOrder::Number,
         root: None,
         parent: None,

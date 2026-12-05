@@ -66,6 +66,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
         file.faults.add(file.at(root, b"into"), member(b"into", b"a handed change lands into `base`"));
     }
     let mut producer = None;
+    let mut producer_recipe = None;
     let mut producer_llm = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
@@ -73,7 +74,11 @@ fn extract(file: &mut File) -> Option<WayChange> {
         if handed {
             file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
         }
-        producer_llm = way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope"]), Later::Procedure);
+        producer_llm =
+            way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope", b"recipe"]), Later::Procedure);
+        if let Some(raw) = file.value(table, b"recipe") {
+            producer_recipe = file.name(raw, b"recipe", b"a producer recipe name");
+        }
         producer = charter(file, table, line(raw.line));
     }
     let mut landing = None;
@@ -111,6 +116,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
         into: into?,
         questions: questions?,
         producer,
+        producer_recipe,
         producer_llm,
         handed,
         landing: landing?,
@@ -336,6 +342,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
     } else if let Some(producer) = &change.producer {
         text.put(b"\n[producer]\n");
         text.charter(producer);
+        if let Some(recipe) = &change.producer_recipe {
+            text.quoted(b"recipe", recipe);
+        }
         if let Some(llm) = &change.producer_llm {
             way_llm::write_fields(&mut text, llm, b"\n[[producer.sub_agents]]\n");
         }

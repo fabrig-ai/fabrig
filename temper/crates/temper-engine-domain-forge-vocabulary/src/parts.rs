@@ -18,6 +18,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
     let change = PartInputs { line: false, notes: false, delegates: false, delegate_notes: false, records: true };
     let milestone = PartInputs { line: true, notes: false, delegates: true, delegate_notes: true, records: true };
     let need = PartInputs { line: true, records: false, ..change };
+    let work = PartInputs { line: true, ..change };
     Box::new([
         PartKind { owner: wire::FORGE, kind: wire::GOAL_PART, connector, bytes: wire::GOAL_PART_BYTES, inputs: goal },
         PartKind { owner: wire::FORGE, kind: wire::CHAT_PART, connector, bytes: wire::CHAT_PART_BYTES, inputs: notes },
@@ -36,6 +37,7 @@ pub fn kinds(connector: u16) -> Box<[jig_domain_core_vocabulary::PartKind]> {
             inputs: change,
         },
         PartKind { owner: wire::FORGE, kind: wire::NEED_PART, connector, bytes: wire::NEED_PART_BYTES, inputs: need },
+        PartKind { owner: wire::FORGE, kind: wire::WORK_PART, connector, bytes: wire::WORK_PART_BYTES, inputs: work },
     ])
 }
 
@@ -125,16 +127,32 @@ pub fn milestone(
 }
 
 /// A change row's part (temper/docs/design/client/forge/parts.md, 3).
-pub fn change(attention: Option<w::Attention>, landing: Option<crate::GoalBranchLanding>) -> Option<Box<[u8]>> {
+pub fn change(
+    attention: Option<w::Attention>,
+    landing: Option<crate::GoalBranchLanding>,
+    recipe: Option<&[u8]>,
+) -> Option<Box<[u8]>> {
     let goal_branch_landing = match landing {
         Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
         None => None,
     };
-    w::ChangePart { attention, goal_branch_landing }.encode(&w::CEILINGS).ok()
+    let recipe = match recipe {
+        Some(name) => Some(skein_lib::bytes::copy_of(name)),
+        None => None,
+    };
+    w::ChangePart { attention, goal_branch_landing, recipe }.encode(&w::CEILINGS).ok()
 }
 
 /// An inbox need row's part (temper/docs/design/client/forge/parts.md, 3).
 pub fn need(record: &w::NeedPart) -> Option<Box<[u8]>> {
+    record.encode(&w::CEILINGS).ok()
+}
+
+/// A live way root's part (temper/docs/design/client/forge/parts.md, 3).
+pub fn work(record: &w::WorkPart) -> Option<Box<[u8]>> {
+    if record.measure(&w::CEILINGS).ok()? > wire::WORK_PART_BYTES {
+        return None;
+    }
     record.encode(&w::CEILINGS).ok()
 }
 

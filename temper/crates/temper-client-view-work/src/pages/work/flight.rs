@@ -1,14 +1,12 @@
 //! Compact Work lines and their opened detail (temper/docs/design/client/pages/work.md, 1).
 use super::{
     Address, Bindings, Box, Builder, Domain, Hole, Role, Run, Shell, Style, TimeForm, Times, Word, Words, link, look,
-    panel, work,
 };
 use crate::pages::home::tiles::work_words;
-use jig_client::contract as c;
 use skein_ui::{Fraction, State};
 use temper_client_domain::pages::{
-    Act, chats, goals,
-    work::{Card, Facts, GoalTask, GoalTaskState, Item, Progress, WorkState},
+    Act,
+    work::{DirectTask, DirectTaskState, Piece, Progress, WorkState},
 };
 
 pub(super) struct Rows<'a> {
@@ -17,39 +15,33 @@ pub(super) struct Rows<'a> {
     pub bindings: &'a mut Bindings,
     pub times: &'a mut Times,
     pub project: u32,
-    pub facts: &'a Facts,
 }
 
 impl Rows<'_> {
-    pub(super) fn draw(&mut self, b: &mut Builder, cards: &[Card]) {
+    pub(super) fn draw(&mut self, b: &mut Builder, pieces: &[Piece]) {
         b.open(Role::Slot);
         b.style(look::FLIGHT_ROWS);
         let budgets = crate::shared::budgets(self.root);
-        for card in cards {
-            let Some(title) = title(self.root, card.item) else { continue };
-            let piece = Piece::of(card.item);
-            let state = work::state(self.root, self.facts, card);
+        for piece in pieces {
+            let state = piece.state;
             let (word, hint) = work_words(state, budgets);
-            let owed = reds(self.words, card.reds_owed);
-            let progress = work::progress(self.root, card.item);
+            let owed = reds(self.words, piece.reds_owed);
+            let progress = piece.progress;
             let count = match progress {
                 Some(counts) => Some(count_words(self.words, counts.done, counts.total)),
                 None => None,
             };
             let state_word = self.words.say(word, &[]);
             match self.words.shell {
-                Shell::Terminal => self.terminal(b, &piece, title, owed.as_deref(), count.as_deref(), &state_word),
+                Shell::Terminal => self.terminal(b, piece, owed.as_deref(), count.as_deref(), &state_word),
                 Shell::Browser => {
-                    let open = match piece.toggle {
-                        Some(task) => self.root.pages().work_row_open(task),
-                        None => false,
-                    };
+                    let open = self.root.pages().work_row_open(piece.task);
                     b.open(Role::Slot);
                     b.style(look::FLIGHT_LINE);
-                    self.tag(b, &piece, open);
+                    self.tag(b, piece, open);
                     b.open(Role::Slot);
                     b.style(look::FLIGHT_NAME);
-                    name_link(b, self.words, self.bindings, title, piece.address);
+                    self.piece_name(b, piece);
                     if let Some(owed) = owed {
                         b.open(Role::Text);
                         b.style(look::FLIGHT_REDS);
@@ -58,12 +50,8 @@ impl Rows<'_> {
                         b.close();
                     }
                     b.close();
-                    if let Some(count) = count {
-                        if let Some(progress) = progress
-                            && progress.total > 0
-                        {
-                            bar(b, self.words, progress, &count);
-                        }
+                    if let (Some(count), Some(progress)) = (count, progress) {
+                        bar(b, self.words, progress, &count);
                         count_cell(b, &count);
                     }
                     b.open(Role::Text);
@@ -75,8 +63,10 @@ impl Rows<'_> {
                     b.run(Run::Plain, &state_word);
                     b.close();
                     b.close();
-                    if open {
-                        self.details(b, card, budgets);
+                    if open && let Some(tasks) = self.root.pages().work_direct_tasks(piece.task) {
+                        for row in &tasks.rows(self.root.client()) {
+                            self.task_detail(b, row);
+                        }
                     }
                 }
             }
@@ -85,36 +75,27 @@ impl Rows<'_> {
     }
 
     fn tag(&mut self, b: &mut Builder, piece: &Piece, open: bool) {
-        let words = self.words.say(piece.tag, &[]);
-        if let Some(task) = piece.toggle {
+        if piece.progress.is_some() || open {
             b.open(Role::Button);
-            b.name(&words);
-            b.bind(self.bindings.insert(Act::ToggleWorkRow { project: self.project, task }));
+            b.name(&piece.way);
+            b.bind(self.bindings.insert(Act::ToggleWorkRow { project: self.project, task: piece.task }));
             b.state(if open { State::Expanded } else { State::Collapsed });
         } else {
             b.open(Role::Text);
-            b.run(Run::Plain, &words);
+            b.run(Run::Plain, &piece.way);
         }
         b.style(look::FLIGHT_TAG);
-        b.style(piece.style);
+        b.style(palette(piece.place));
         b.close();
     }
 
-    fn terminal(
-        &mut self,
-        b: &mut Builder,
-        piece: &Piece,
-        title: &[u8],
-        reds: Option<&[u8]>,
-        count: Option<&[u8]>,
-        state: &[u8],
-    ) {
+    fn terminal(&mut self, b: &mut Builder, piece: &Piece, reds: Option<&[u8]>, count: Option<&[u8]>, state: &[u8]) {
         b.open(Role::Paragraph);
         b.style(look::FLIGHT_LINE);
         b.state(State::InlineActs);
-        self.words.text(b, piece.tag, &[]);
+        b.text(Run::Plain, &piece.way);
         b.text(Run::Plain, b" ");
-        name_link(b, self.words, self.bindings, title, piece.address.clone());
+        self.piece_name(b, piece);
         for part in [reds, count, Some(state)].into_iter().flatten() {
             self.words.text(b, Word::ToolSeparator, &[]);
             b.text(Run::Plain, part);
@@ -122,70 +103,24 @@ impl Rows<'_> {
         b.close();
     }
 
-    fn details(&mut self, b: &mut Builder, card: &Card, budgets: c::Budgets) {
-        match card.item {
-            Item::Goal(task) => {
-                if let Some(tasks) = self.root.pages().work_goal_tasks(task) {
-                    for row in &tasks.rows(self.root.client()) {
-                        self.task_detail(b, row);
-                    }
-                }
-            }
-            Item::Milestone(task) => {
-                let Some(reads) = self.root.pages().milestones() else { return };
-                let Some(milestone) = reads.milestone(task) else { return };
-                let Some(goals) = self.root.pages().goals() else { return };
-                let names = crate::pages::goals::Names::of(self.root);
-                // Placement holds the milestone's live goals in join (task-number) order.
-                let held = goals.live(self.root.client());
-                for placed in &card.goals {
-                    let line = match &held {
-                        Some(rows) => live_goal(rows.as_slice(), placed.task),
-                        None => None,
-                    };
-                    let row = match line {
-                        Some(row) => Some(row),
-                        None => live_goal(milestone.goals.as_slice(), placed.task),
-                    };
-                    let Some(row) = row else { continue };
-                    let report = goals.report(placed.task).is_some() || milestone.headline(placed.task).is_some();
-                    let state = crate::pages::goals::visible_state(
-                        budgets,
-                        &row.chip,
-                        goals.needs_person(placed.task),
-                        report,
-                        row.delegates_total,
-                    );
-                    let (status, _) = crate::pages::goals::state_word(self.words, state, &names, &row.chip);
-                    let count = if row.delegates_total > 0 {
-                        Some(count_words(self.words, row.delegates_done, row.delegates_total))
-                    } else {
-                        None
-                    };
-                    self.detail(
-                        b,
-                        Detail {
-                            task: placed.task,
-                            title: row.chip.title.bytes(),
-                            mark: "▸",
-                            good: false,
-                            count: count.as_deref(),
-                            state: &status,
-                        },
-                    );
-                }
-            }
-            Item::Change(_) | Item::Chat(_) => {}
-        }
+    fn piece_name(&mut self, b: &mut Builder, piece: &Piece) {
+        name_link(
+            b,
+            self.words,
+            self.bindings,
+            &piece.title,
+            Address::Task { task: piece.task },
+            piece.source_chat.as_deref(),
+        );
     }
 
-    fn task_detail(&mut self, b: &mut Builder, row: &GoalTask) {
+    fn task_detail(&mut self, b: &mut Builder, row: &DirectTask) {
         let (mark, good, word) = match row.state {
-            GoalTaskState::Landed => ("✓", true, Word::GoalLandedAlone),
-            GoalTaskState::Done => ("✓", true, Word::MsDone),
-            GoalTaskState::Running => ("▸", false, Word::Running),
-            GoalTaskState::Waiting => ("·", false, Word::HomeWorkWaiting),
-            GoalTaskState::Closed => ("–", false, Word::GoalClosed),
+            DirectTaskState::Landed => ("✓", true, Word::GoalLandedAlone),
+            DirectTaskState::Done => ("✓", true, Word::MsDone),
+            DirectTaskState::Running => ("▸", false, Word::Running),
+            DirectTaskState::Waiting => ("·", false, Word::HomeWorkWaiting),
+            DirectTaskState::Closed => ("–", false, Word::GoalClosed),
         };
         let clock = match row.landed_at {
             Some(at) => Some(self.times.say(self.words, TimeForm::Clock, at)),
@@ -196,6 +131,7 @@ impl Rows<'_> {
             Detail {
                 task: row.task,
                 title: &row.title,
+                recipe: row.recipe.as_deref(),
                 mark,
                 good,
                 count: clock.as_deref(),
@@ -216,7 +152,14 @@ impl Rows<'_> {
         }
         b.run(Run::Plain, row.mark.as_bytes());
         b.close();
-        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task });
+        b.open(Role::Text);
+        b.style(look::FLIGHT_RECIPE);
+        if let Some(recipe) = row.recipe {
+            b.hint(recipe);
+            b.run(Run::Plain, recipe);
+        }
+        b.close();
+        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task }, None);
         b.close();
         if let Some(count) = row.count {
             count_cell(b, count);
@@ -234,96 +177,43 @@ impl Rows<'_> {
 struct Detail<'a> {
     task: u64,
     title: &'a [u8],
+    recipe: Option<&'a [u8]>,
     mark: &'static str,
     good: bool,
     count: Option<&'a [u8]>,
     state: &'a [u8],
 }
 
-struct Piece {
-    tag: Word,
-    style: Style,
+const fn palette(place: u32) -> Style {
+    match place {
+        1 => look::FLIGHT_WAY_1,
+        2 => look::FLIGHT_WAY_2,
+        3 => look::FLIGHT_WAY_3,
+        4 => look::FLIGHT_WAY_4,
+        5 => look::FLIGHT_WAY_5,
+        6 => look::FLIGHT_WAY_6,
+        0 | 7..=u32::MAX => look::FLIGHT_WAY_OTHER,
+    }
+}
+
+fn name_link(
+    b: &mut Builder,
+    words: &Words,
+    bindings: &mut Bindings,
+    title: &[u8],
     address: Address,
-    toggle: Option<u64>,
-}
-
-impl Piece {
-    const fn of(item: Item) -> Self {
-        let (tag, style, address, toggle) = match item {
-            Item::Milestone(task) => (Word::MsTag, look::WORK_MILESTONE, Address::Task { task }, Some(task)),
-            Item::Goal(task) => (Word::WorkGoalTag, look::WORK_AGENT, Address::Task { task }, Some(task)),
-            Item::Change(task) => (Word::WorkChangeTag, look::WORK_CODE, Address::Task { task }, None),
-            Item::Chat(task) => (Word::WorkChatTag, look::WORK_PERSON, Address::Chat { task }, None),
-        };
-        Self { tag, style, address, toggle }
-    }
-}
-
-fn title(root: &Domain, item: Item) -> Option<&[u8]> {
-    let pages = root.pages();
-    let line = match item {
-        Item::Milestone(task) => goals::goal(pages.milestones()?.lines(), &[], task)?,
-        Item::Goal(task) => {
-            let goals = pages.goals()?;
-            // A held live row can also be present in a milestone part.
-            if let Some(live) = goals.live(root.client())
-                && let Some(line) = live_goal(live.as_slice(), task)
-            {
-                return Some(line.chip.title.bytes());
-            }
-            for milestone in pages.milestones()?.drawn() {
-                if let Some(line) = live_goal(milestone.goals.as_slice(), task) {
-                    return Some(line.chip.title.bytes());
-                }
-            }
-            return None;
-        }
-        Item::Change(task) => return change_title(root, task),
-        Item::Chat(task) => {
-            let chats = pages.chats()?;
-            if let Some(live) = chats.live(root.client())
-                && let Some(line) = goals::goal(live.as_slice(), &[], task)
-            {
-                return Some(line.chip.title.bytes());
-            }
-            goals::goal(chats.page.as_ref()?.live.as_slice(), chats.closed_rows(), task)?
-        }
-    };
-    Some(line.chip.title.bytes())
-}
-
-fn live_goal(rows: &[c::TaskLine], task: u64) -> Option<&c::TaskLine> {
-    let row = goals::goal(rows, &[], task)?;
-    (!chats::ended(&row.chip)).then_some(row)
-}
-
-fn change_title(root: &Domain, task: u64) -> Option<&[u8]> {
-    let panel = panel(root)?;
-    for queue in &panel.queues {
-        if let Some(flight) = &queue.in_flight
-            && flight.member == task
-        {
-            return Some(&flight.title);
-        }
-        for row in &queue.changes {
-            if row.task == task {
-                return Some(&row.title);
-            }
-        }
-    }
-    for row in &panel.attending {
-        if row.task == task {
-            return Some(&row.title);
-        }
-    }
-    None
-}
-
-fn name_link(b: &mut Builder, words: &Words, bindings: &mut Bindings, title: &[u8], address: Address) {
+    source_chat: Option<&[u8]>,
+) {
     link(b, words, bindings, &crate::common::chat::row_title(title), address);
     b.style(look::FLIGHT_LINK);
     if words.shell == Shell::Browser {
-        b.hint(title);
+        if let Some(chat) = source_chat {
+            let opening = crate::shared::heading(chat);
+            let suffix = words.say(Word::WorkFromChat, &[Hole::Name(opening)]);
+            b.hint(&skein_lib::bytes::concat(&[title, &suffix]));
+        } else {
+            b.hint(title);
+        }
     }
     b.close();
 }

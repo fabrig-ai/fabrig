@@ -167,6 +167,7 @@ pub fn frozen_rows() -> Box<[ChangeRow]> {
 pub fn opening_row() -> ChangeRow {
     use temper_engine_domain_forge_change as change;
     ChangeRow {
+        work: None,
         settling: false,
         behind_wait: None,
         room: None,
@@ -215,6 +216,7 @@ pub fn opening_row() -> ChangeRow {
         goal: None,
         ending: None,
         repair_tasks: Box::new([]),
+        child_recipes: Box::new([]),
         resolution_tasks: Box::new([]),
         result: ChangeResult::empty(),
         gate_remarks: Box::new([]),

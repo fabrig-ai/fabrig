@@ -110,7 +110,7 @@ impl Chats {
         }
         match self.closed_start {
             Some(ClosedStart::Done) => Some(true),
-            Some(ClosedStart::Left) if self.live_list.settled() || self.too_large(client).is_some() => Some(false),
+            Some(ClosedStart::Left) if self.live_list.scan_settled() || self.too_large(client).is_some() => Some(false),
             Some(ClosedStart::Left | ClosedStart::Waiting | ClosedStart::Looking { .. }) | None => None,
         }
     }

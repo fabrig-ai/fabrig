@@ -14,18 +14,6 @@ impl EndedRead {
     pub(super) const fn reading(&self) -> bool {
         self.reading
     }
-    /// Unlike `known`, a lost or refused list is not an empty list for Dashboard counts.
-    pub(super) fn usable(&self, client: &Client, live: Handle) -> bool {
-        if self.held.is_some()
-            && let Some(document) = client.document(live)
-            && document.state != jig_client::State::Ended
-            && document.too_large.is_none()
-            && let Some(Latest::Jig(c::Delivery::Tasks(_))) = document.latest
-        {
-            return true;
-        }
-        false
-    }
     pub(super) fn start(&mut self) {
         self.reading = true;
     }

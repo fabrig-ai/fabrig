@@ -1,5 +1,5 @@
 //! A refusal replaces only its watch's part (temper/docs/design/client/view.md, 4).
-use super::{Fixture, NOW, ended_page, f, has, limits, line, list, milestone_line, subtree_text};
+use super::{Fixture, NOW, ended_page, f, has, limits, line, list, milestone_line, subtree_text, way_root};
 use crate::{
     bindings::Bindings,
     pages,
@@ -23,7 +23,7 @@ enum Part {
     Changes,
     Ways,
     Goals,
-    Milestones,
+    Roots,
     Chats,
 }
 
@@ -58,9 +58,9 @@ const CASES: [Case; 5] = [
         ended_copy: None,
     },
     Case {
-        part: Part::Milestones,
+        part: Part::Roots,
         held_row: "Store shape",
-        other: "membership-handoff",
+        other: "Shop · Work",
         details: "Work: Owned.record passes its bound of 4096.",
         ended_copy: None,
     },
@@ -94,7 +94,7 @@ fn draw(part: Part, root: &Domain, words: &Words) -> Tree {
     b.open(Role::Page);
     match part {
         Part::Changes => pages::changes::main(&mut b, root, words, &mut binds, project, &mut times),
-        Part::Milestones => pages::work::main(&mut b, root, words, &mut binds, project, &mut times),
+        Part::Roots => pages::work::main(&mut b, root, words, &mut binds, project, &mut times),
         Part::Goals => pages::goals::main(&mut b, root, words, &mut binds, project, &mut times),
         Part::Chats => pages::chats::main(
             &mut b,
@@ -155,8 +155,12 @@ fn notice(tree: &Tree, shell: Shell, details: &str) {
 }
 
 fn open_ways(page: &mut Fixture) -> Token {
+    let held = page.ways;
     page.out = Queue::uncapped();
     page.go(Address::Ask { project: f::PROJECT });
+    if held != Token::new(0) {
+        return held; // Work to Ask keeps this project's catalogue.
+    }
     let wanted = temper_client_domain::pages::project_ways::watch(f::PROJECT, &limits().forge).unwrap();
     for request in &page.out {
         if let Request::Unlinked {
@@ -233,20 +237,18 @@ fn open_chats(page: &mut Fixture, ended: &[c::TaskLine]) -> Token {
 }
 
 fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
-    let mut page = Fixture::new();
-    match case.part {
-        Part::Changes | Part::Goals | Part::Milestones => {
-            if shown {
-                page.populate(true);
-            }
-        }
-        Part::Ways | Part::Chats => {}
+    let mut page = match case.part {
+        Part::Changes => Fixture::at(Address::Changes { project: f::PROJECT }),
+        Part::Goals => Fixture::at(Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }),
+        Part::Ways | Part::Roots | Part::Chats => Fixture::new(),
+    };
+    if let Part::Changes | Part::Goals | Part::Roots = case.part
+        && shown
+    {
+        page.populate(true);
     }
     let watch = match case.part {
-        Part::Changes => {
-            page.go(Address::Changes { project: f::PROJECT });
-            page.changes
-        }
+        Part::Changes => page.changes,
         Part::Ways => {
             let watch = open_ways(&mut page);
             if shown {
@@ -254,16 +256,14 @@ fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
             }
             watch
         }
-        Part::Goals => {
-            page.go(Address::Goals { project: f::PROJECT, filter: GoalsFilter::All });
-            page.goals
-        }
-        Part::Milestones => {
-            let watch = page.open_milestones();
+        Part::Goals => page.goals,
+        Part::Roots => {
             if shown {
-                page.serve_milestone(&milestone_line(), &[], &[], false, None);
+                let mut row = milestone_line();
+                way_root(&mut row, b"campaign");
+                page.live(page.roots, &[row]);
             }
-            watch
+            page.roots
         }
         Part::Chats => {
             let watch = open_chats(&mut page, &[]);

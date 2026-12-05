@@ -91,6 +91,7 @@ pub(in crate::route::land_offer) fn land_first(
     advance(domain, env, decision, request, call.task, start);
 }
 
+#[expect(clippy::too_many_arguments, reason = "the continued accept carries its named chat source and creation facts")]
 pub(super) fn start_work(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -98,10 +99,11 @@ pub(super) fn start_work(
     request: Token,
     holder: u64,
     start: forge::MilestoneStart,
+    source: Option<super::WorkOrigin>,
     creating: Option<&work::CreatingOffer>,
 ) {
     let call = request_for(holder, &start);
-    let (member, metadata) = match work_member(domain, env, decision, &start, call, creating) {
+    let (member, metadata) = match work_member(domain, env, decision, &start, call, source, creating) {
         Ok(result) => result,
         Err(why) => {
             finish(domain, env, decision, request, (holder, start.offer), why, None);
@@ -125,6 +127,7 @@ fn work_member(
     decision: &mut Decision,
     start: &forge::MilestoneStart,
     call: forge::AcceptOffer,
+    source: Option<super::WorkOrigin>,
     creating: Option<&work::CreatingOffer>,
 ) -> Result<(people::Member, forge::MilestoneWork), forge::ApplicationOutcome> {
     let copy = domain.forge.copy(call.task).expect("the checkpoint's copy");
@@ -151,6 +154,7 @@ fn work_member(
         repository,
         commit: offer.commit,
         exit,
+        source,
     };
     let (member, handed) = delegate::member(domain, env, start.person, creating, input)?;
     let metadata = if gathered {

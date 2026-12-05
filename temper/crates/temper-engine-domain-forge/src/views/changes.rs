@@ -27,7 +27,14 @@ impl RecentChanges {
         Self { rows: Map::with_capacity(bound), more: 0 }
     }
 
-    fn add(&mut self, key: HistoryKey, title: &[u8], signs: &[SignOff], default_branch: bool) -> Option<()> {
+    fn add(
+        &mut self,
+        key: HistoryKey,
+        title: &[u8],
+        signs: &[SignOff],
+        default_branch: bool,
+        work: Option<&WorkLanding>,
+    ) -> Option<()> {
         if self.rows.len() == self.rows.capacity() {
             self.more = self.more.checked_add(1)?;
             let Some((last, _)) = self.rows.last() else { return Some(()) };
@@ -42,6 +49,7 @@ impl RecentChanges {
             .insert(
                 key,
                 ChangesLanded {
+                    work: work.cloned(),
                     goal: None,
                     chat: None,
                     milestone: None,
@@ -350,6 +358,7 @@ impl Domain {
                             &change.title,
                             &change.signed,
                             true,
+                            change.work.as_ref(),
                         )?;
                     }
                 }
@@ -366,10 +375,16 @@ impl Domain {
                 }
                 let default_branch = logged.branch == adopted.landing;
                 for change in &logged.changes {
-                    landed.add((key, change.task), &change.title, &change.signed, default_branch)?;
+                    landed.add(
+                        (key, change.task),
+                        &change.title,
+                        &change.signed,
+                        default_branch,
+                        change.work.as_ref(),
+                    )?;
                     if default_branch {
                         if recent_at(logged.at, now) && !captured.contains(&(logged.commit, change.task)) {
-                            main.add((key, change.task), &change.title, &change.signed, true)?;
+                            main.add((key, change.task), &change.title, &change.signed, true, change.work.as_ref())?;
                         }
                         signoff_count = signoff_count.checked_add(1)?;
                         let key = (key, change.task);

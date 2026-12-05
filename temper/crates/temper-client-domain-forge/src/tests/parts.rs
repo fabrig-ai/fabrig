@@ -32,7 +32,7 @@ fn change_asks_name_the_kind_at_the_forge_version() {
 #[test]
 fn a_change_part_keeps_attention_and_explicit_absence() {
     for attention in [Some(reds()), None] {
-        let part = w::ChangePart { attention, goal_branch_landing: None };
+        let part = w::ChangePart { attention, goal_branch_landing: None, recipe: None };
         let bytes = part.encode(&w::CEILINGS).expect("change part");
         assert_eq!(parts::change(&row(Some(row_part(bytes)))), Some(part));
     }
@@ -40,7 +40,7 @@ fn a_change_part_keeps_attention_and_explicit_absence() {
 
 #[test]
 fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
-    let part = w::ChangePart { attention: Some(reds()), goal_branch_landing: None };
+    let part = w::ChangePart { attention: Some(reds()), goal_branch_landing: None, recipe: None };
     let encoded = part.encode(&w::CEILINGS).expect("change part");
     for part in [
         None,
@@ -57,6 +57,40 @@ fn a_change_part_refuses_other_envelopes_and_bad_payloads() {
         Some(c::RowPart::Value(Family { family: wire::FORGE, version: UNRELATED_VERSION, bytes: encoded })),
     ] {
         assert_eq!(parts::change(&row(part)), None);
+    }
+}
+
+fn work_record() -> w::WorkPart {
+    const WAITING_DELEGATES: u32 = 3;
+    w::WorkPart {
+        source_chat: Some(b"Opening words".as_slice().into()),
+        attention: Some(reds()),
+        reds_owed: OWED,
+        closing: w::GoalClosing::Closing,
+        live_tasks: Some(w::MilestoneLiveGoals::Waiting),
+        waiting_tasks: WAITING_DELEGATES,
+    }
+}
+
+#[test]
+fn a_work_part_reads_all_its_folded_facts() {
+    let part = work_record();
+    let bytes = part.encode(&w::CEILINGS).expect("work part");
+    assert_eq!(parts::work(&row(Some(row_part(bytes)))), Some(part));
+}
+
+#[test]
+fn a_work_part_refuses_other_envelopes_and_partial_values() {
+    let encoded = work_record().encode(&w::CEILINGS).expect("work part");
+    let (_, truncated) = encoded.split_last().expect("complete part");
+    for value in [
+        c::RowPart::Nothing,
+        row_part(truncated.into()),
+        row_part(bytes::concat(&[&encoded, &[0]])),
+        c::RowPart::Value(Family { family: UNRELATED_FAMILY, version: wire::CLIENT_VERSION, bytes: encoded.clone() }),
+        c::RowPart::Value(Family { family: wire::FORGE, version: UNRELATED_VERSION, bytes: encoded }),
+    ] {
+        assert_eq!(parts::work(&row(Some(value))), None);
     }
 }
 

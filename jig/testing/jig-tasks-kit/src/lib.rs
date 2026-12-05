@@ -10,6 +10,7 @@ pub mod coverage;
 pub mod referee;
 pub mod stories;
 pub mod trace;
+pub mod work_lineage;
 mod world;
 pub use world::{
     Frozen, LIMITS, RETRY, Reply, World, authority, charters, domain, efforts, run_story, run_story_choices,

@@ -1,7 +1,7 @@
 //! Bounded words for forge news, producers, reviews, repairs and resolutions
 //! (temper/docs/design/domain/forge/change/questions.md and repairs.md).
 use crate as forge;
-use crate::change_way::{WAY_GATE_FIRST, WayCharter};
+use crate::change_way::{WayCharter, shared_review};
 use crate::commit::commit_text;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
@@ -350,25 +350,14 @@ fn review_rule_words(row: &forge::ChangeRow, number: u64, touched: forge::Touche
         };
         return [b"Way gate `", &gate.name, reason];
     }
-    let Some(index) = way.shared_gate(row.review_charter) else { return [b""; 3] };
-    let Some(shared) = way.gates.get(index) else { return [b""; 3] };
-    if !way.covers_gate(shared, touched) {
-        return [b""; 3];
+    match shared_review(row, number, touched) {
+        Some(shared) => [
+            b"This review also judges way gate `",
+            &shared.name,
+            b"`: its charter is the deployment's reviewer word for word.\n",
+        ],
+        None => [b""; 3],
     }
-    // The scheduler shares the first covering floor agent gate, in the order kept on the row.
-    for gate in &row.change.gates {
-        if gate.number < WAY_GATE_FIRST && gate.kind == forge_change::GateKind::Agent {
-            if gate.number == number {
-                return [
-                    b"This review also judges way gate `",
-                    &shared.name,
-                    b"`: its charter is the deployment's reviewer word for word.\n",
-                ];
-            }
-            break;
-        }
-    }
-    [b""; 3]
 }
 
 fn review_lens(row: &forge::ChangeRow, gate: u64) -> Option<&[u8]> {

@@ -295,6 +295,7 @@ fn way_started_gathering() -> (jig_domain_tasks::TaskRecord, jig_domain_core_voc
         charters: gathering.charters,
         start: name.clone(),
         recipes: Box::new(tasks::Recipes {
+            origin: None,
             name: name.clone(),
             shown: Box::new([]),
             source: Box::from(b"ways.toml".as_slice()),

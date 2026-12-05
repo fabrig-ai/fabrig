@@ -319,6 +319,7 @@ pub fn start(
         }
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
+                work: forge::WorkLanding::from_context(context),
                 settling: false,
                 behind_wait: None,
                 room: None,
@@ -408,6 +409,7 @@ pub fn start(
                 draft,
                 ending: None,
                 repair_tasks: Box::new([]),
+                child_recipes: Box::new([]),
                 resolution_tasks: Box::new([]),
                 result: forge::ChangeResult::empty(),
                 gate_remarks: Box::new([]),

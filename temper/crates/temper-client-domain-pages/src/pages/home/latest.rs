@@ -1,5 +1,5 @@
 //! Dashboard's newest events (temper/docs/design/client/pages/home.md, 1.1, Latest).
-use super::super::{Root, decided};
+use super::super::{Root, decided, work::recent};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
 use skein_lib::{List, Map, Wall};
@@ -52,10 +52,7 @@ pub(super) fn facts(
     let bound = u32::try_from(landings.len().saturating_add(decisions.len())).expect("two bounded documents fit");
     let mut candidates = Map::with_capacity(bound);
     for (index, row) in landings.iter().enumerate() {
-        let title = match &row.goal {
-            Some(goal) => goal.title.as_ref(),
-            None => row.title.as_ref(),
-        };
+        let (_, title) = recent::subject(row);
         candidates
             .insert((Reverse(row.at), LatestKind::Landed, row.task, index), title)
             .expect("one candidate per landing");

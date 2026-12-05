@@ -75,6 +75,7 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
     let mut rows = List::with_capacity(32);
     for task in landed {
         rows.push(w::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
@@ -297,6 +298,7 @@ fn list_for_default(tasks: &[u64]) -> List<w::ChangesLanded> {
     let mut rows = List::with_capacity(32);
     for task in tasks {
         rows.push(w::ChangesLanded {
+            work: None,
             goal: None,
             chat: None,
             milestone: None,
