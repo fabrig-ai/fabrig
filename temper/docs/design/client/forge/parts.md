@@ -308,10 +308,11 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
     A non-placed hold on the goal takes precedence over its close. A
     close itself remains held, not repairing, for a held or ended goal,
     a rejected decision or a wait on someone other than that goal or
-    closer, as for any
-    hold (jig's `domain/engine/peers.md`, 5.2). This special reason also
-    covers routing and preparation before the replacement is checked.
-    Other holds of the piece keep their place;
+    closer, as for any hold (jig's `domain/engine/peers.md`, 5.2). This
+    special reason also covers routing and preparation before the
+    replacement is checked. For a milestone closing its own branch,
+    use the milestone and its closer for that close check alone
+    (`../../domain/milestones.md`, 12). Other holds keep their place;
   - *within a fact,* the oldest: the hold begun first, either kind; the
     failed goal ended first among the ended goals the milestone's part
     reads (3), `at` none where its totals count a failed goal none of
