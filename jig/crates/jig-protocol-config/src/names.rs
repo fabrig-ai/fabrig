@@ -644,7 +644,7 @@ pub static NAMES: [Name; 261] = [
         name: "people.words",
         unit: Unit::Bytes,
         applies: Applies::NextStart,
-        line: "Bounds opening words, escalation rejection and settings-proposal reason bytes, including pending and completed copies.",
+        line: "Defaults to tasks.message_bytes; bounds opening words, rejection and proposal reasons in pending or completed requests.",
         value: |limits| u64::from(limits.core.people.words),
     },
     Name {

@@ -115,7 +115,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `people.pending` | count | 32 | next start | Bounds simultaneous keyed flights, including answered moves waiting for Written. |
 | `people.waiters` | count | 4 | next start | Bounds reply destinations per flight, including its first caller. |
 | `people.identity_bytes` | bytes | 1,024 | next start | Bounds combined subject, login and display-name bytes per party. |
-| `people.words` | bytes | 8,192 | next start | Bounds opening words, escalation rejection and settings-proposal reason bytes, including pending and completed copies. |
+| `people.words` | bytes | 106,462 | next start | Defaults to tasks.message_bytes; bounds opening words, rejection and proposal reasons in pending or completed requests. |
 | `people.amendment_bytes` | bytes | 135,168 | next start | Bounds owned bytes carried by one keyed task amendment. |
 | `people.sign_in_lifetime_ms` | milliseconds | 86,400,000 | next start | Bounds the lifetime of a person sign-in. |
 | `people.request_retention_ms` | milliseconds | 86,400,000 | next start | Bounds time for which completed person keys replay their durable answers. |

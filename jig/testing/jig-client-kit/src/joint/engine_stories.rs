@@ -7,6 +7,9 @@ use jig_domain_people::operations as ops;
 // Standard's note body fits in one DocumentText, and its goal words fit one specification
 // (jig/docs/design/client/domain/client/README.md, 11; protocol/limits.md).
 const DOCUMENT_BODY_BYTES: usize = 60_000;
+const PERSON_WORDS_BYTES: usize = 100_000;
+// One past the engine's message bound still fits the client's long text.
+const MESSAGE_BYTES: u32 = 110_000;
 const LONG_TEXT: u32 = 131_072;
 // The short field beside whole document text (client/domain/client/README.md, 11).
 const FIELD_TEXT: u32 = 512;
@@ -23,6 +26,11 @@ impl LongTextStory {
     fn new(field_text: u32) -> Self {
         let (mut configuration, mut limits) = jig_core_kit::peers::fixture(8530, 0);
         limits.engine = jig_protocol_config::stock().core;
+        limits.engine.tasks.message_bytes = MESSAGE_BYTES;
+        limits.engine.tasks.result_bytes = MESSAGE_BYTES;
+        limits.engine.people.words = jig_protocol_config::profile::default_people_words(MESSAGE_BYTES);
+        // Reading activity joins the task's inbox with each line.
+        limits.engine.load_bytes = 3 * u64::from(MESSAGE_BYTES);
         jig_core_kit::peers::journal(&mut limits);
         configuration.core.defaults.rules.ceiling.notes = jig_domain_authority::Scopes::PROJECT;
         let policy = &mut configuration.core.seed_projects[0].policy.policy;
@@ -179,8 +187,10 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
     assert!(!note.body.cut);
     assert_eq!(note.body.bytes(), body.as_ref());
     let client::ReadValue::Me(me) = story.read(client::Read::Me) else { panic!("me") };
+    let mut spec = note.body.bytes().to_vec();
+    spec.resize(PERSON_WORDS_BYTES, b's');
     let draft = jig_client::shapes::GoalDraft {
-        words: client::Text::new(note.body.bytes().into(), LONG_TEXT).unwrap(),
+        words: client::Text::new(spec.clone().into_boxed_slice(), LONG_TEXT).unwrap(),
         executor: client::Executor::Agent { charter: DOCUMENT_CHARTER },
         budget: 1,
         deadline: None,
@@ -213,15 +223,54 @@ fn a_large_document_and_a_large_goal_cross_the_wire() {
             _ => None,
         })
         .expect("durable goal");
-    assert_eq!(stored.spec.words.as_ref(), body.as_ref());
+    assert_eq!(stored.spec.words.as_ref(), spec.as_slice());
+}
+
+#[test]
+fn a_hundred_kb_message_reaches_the_inbox_and_is_read_back_whole() {
+    use jig_domain_tasks as tasks;
+    use jig_test_domain as root;
+
+    let mut story = LongTextStory::new(FIELD_TEXT);
+    let task = story.chat();
+    let words = vec![b'm'; PERSON_WORDS_BYTES].into_boxed_slice();
+    let answer = story.ask(
+        2,
+        client::Ask::Message {
+            project: DOCUMENT_PROJECT,
+            task,
+            words: client::Text::new(words.clone(), LONG_TEXT).unwrap(),
+        },
+    );
+    let client::Answer::Done(client::Outcome::Document(client::DocumentOutcome::Said { message, .. })) = answer else {
+        panic!("long message admitted: {answer:?}");
+    };
+    let rows = &story.session.driver.world.store.rows;
+    let Some(root::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) =
+        rows.get(&root::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task))))
+    else {
+        panic!("task holding the message");
+    };
+    assert!(row.inbox.iter().any(|word| word.number == message && word.words.as_ref() == words.as_ref()));
+    let client::ReadValue::Activity(page) = story.read(client::Read::Activity { task, before: None, thinking: false })
+    else {
+        panic!("task activity");
+    };
+    let body = page.rows.iter().find_map(|row| match &row.source.line {
+        client::Activity::Words { message: read, words: body, .. } if *read == message => Some(body.bytes()),
+        _ => None,
+    });
+    let body = body.unwrap_or_else(|| {
+        panic!("message {message} missing in activity: {} rows (cut: {})", page.rows.len(), page.cut)
+    });
+    assert!(body == words.as_ref(), "read {} of {} bytes", body.len(), words.len());
 }
 
 #[test]
 fn a_message_still_stops_at_people_words() {
-    let words = jig_protocol_config::stock().core.people.words;
-    let mut story = LongTextStory::new(words + 1);
+    let mut story = LongTextStory::new(FIELD_TEXT);
     let chat = story.chat();
-    let message = vec![b'm'; usize::try_from(words + 1).unwrap()].into_boxed_slice();
+    let message = vec![b'm'; usize::try_from(MESSAGE_BYTES + 1).unwrap()].into_boxed_slice();
     let answer = story.ask(
         2,
         client::Ask::Message {

@@ -10,7 +10,7 @@ record ProposerTask { value: u64 }
 record ProposerParty { value: u64 }
 enum Proposer { task: ProposerTask, party: ProposerParty }
 enum ProposalChoice { accepted, rejected, passed, withdrawn, stale }
-record EscalationDecisionReject { reason: bytes 8192 }
+record EscalationDecisionReject { reason: bytes 262144 }
 enum EscalationDecision { release, reject: EscalationDecisionReject, pass }
 enum ProposalKind { batch, effect, amend, widen, release, settings }
 record EscalationOutcomePassed { revision: u64 }
@@ -104,7 +104,7 @@ record CallPartMoved { task: u64 now: Moved }
 record CallPartAgain { task: u64 required: bool }
 record CallPartPassedUp { task: u64 }
 record CallPartEffectRefused { value: TaskBytes }
-record SettingsRefusal { value: bytes 65536 }
+record SettingsRefusal { value: bytes 262166 }
 enum CallPart { again: CallPartAgain, passed_up: CallPartPassedUp, revised: CallPartRevised, moved: CallPartMoved, effect: CallPartEffect, connector: CallPartConnector, effect_denied: CallPartEffectDenied, tool_denied: CallPartToolDenied, escalation_decided: CallPartEscalationDecided, escalation_refused: CallPartEscalationRefused, proposed: CallPartProposed, proposal_decided: CallPartProposalDecided, proposal_refused: CallPartProposalRefused, controlled, control_refused: CallPartControlRefused, control_denied: CallPartControlDenied, sent: CallPartSent, introduced, message_refused: CallPartMessageRefused, subscribed: CallPartSubscribed, unsubscribed, subscription_refused: CallPartSubscriptionRefused, delegated: CallPartDelegated, delegation_denied: CallPartDelegationDenied, delegation_refused: CallPartDelegationRefused, note_written: CallPartNoteWritten, note_recalled: CallPartNoteRecalled, note_refused: CallPartNoteRefused, unavailable, effect_refused: CallPartEffectRefused, settings_refused: SettingsRefusal, hold_owner: CallPartHoldOwner, note_deleted: CallPartNoteDeleted, words_recorded: CallPartWordsRecorded }
 record CallRecord { key: CallKey part: CallPart settled: option SettledCall }
 record PartKey { task: u64 attempt: u64 number: u32 }
