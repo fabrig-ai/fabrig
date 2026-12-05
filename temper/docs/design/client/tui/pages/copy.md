@@ -495,3 +495,12 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
 - **The pane's state** is the page's (10), so a chat opened again starts
   folded and opens at half again at its first answer listing a file.
   Default: as it is, until the TUI keeps a chat's pane across its pages.
+
+## 12. Later
+
+- **The pane's foot at all:** a last row saying what follows the rows in
+  view, "↓ N more lines here, then FILE", as the user's mock of
+  2026-12-05 draws it. The pane at all (10) is drawn without it: the
+  row needs the body's rows in view, which skein's screen doesn't report
+  yet (`skein/docs/design/ui/screen.md`, 10). Default: left out until
+  skein's screen reports what is in view; the user, 2026-12-05.
