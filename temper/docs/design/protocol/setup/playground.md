@@ -5,19 +5,14 @@ A person's first run offers the playground (`../../draft/archive/first-run.md`,
 records, a fake forge's, the scripted account and the playground's
 project; the box runs a fake LLM and a fake Forgejo from temper's own
 binary for that forge, the engine sets itself up on the fake as on an
-owned one, and adopts `playground/widget` into the playground's project
+owned one, and adopts `playground/whiteboard` into the project `whiteboard`
 itself (its start, below). Once the person sets temper up, its reset
 removes them all (below). Its pages and its banner are the client's
 (`../../client/forge/family.md`, 7).
-Its bar: one suggested request landed
-end to end on the scripted model, by the engine's own loop with nothing
-staged. The chat delegates a change on `playground/widget`; its coding agent
-edits a file; the worker commits and pushes the branch with `temper-box
-fake git`, on the fake forge's git route; the change opens its pull
-request, passes the fake's CI and lands into `main`; and the chat says
-so. The other suggestions answer in text. The engine hears the fake by
-its deliveries to the box's webhooks' listener (`init.md`, 6), and polls beside
-them as it does any Forgejo.
+Whiteboard's history is ordinary work: the engine starts and admits it,
+then its scripted agents, worker and forge make the records and land the
+work. Nothing is written into the store by hand. The engine hears the
+fake's deliveries and polls it as it does any Forgejo.
 
 ## 1. Records and availability
 
@@ -25,12 +20,12 @@ them as it does any Forgejo.
   section 2), none when there is no playground, naming what its start
   makes: its fake forge's number, and, once made, its project's and its
   account's; its state *starting*, from its start's decision until its
-  acts are made, *running*, or *resetting* at its reset's step,
+  answer boundary below, *running*, or *resetting* at its reset's step,
   `project`, `forge` or `account` (below). Its fake forge is a forge's
   record (../forge/engine.md, 1), fake, its place the machine's `fake` (`init.md`
   ), its bot `temper`, its setup entry the playground's: its directory
   `playground-N`, its seed's owner `playground` and its one repository
-  `widget` (`init.md`). Its account is the deployment's account of the
+  `whiteboard` (`init.md`). Its account is the deployment's account of the
   scripted provider, the box's provider 3 (`../configuration/providers.md`, 4).
 - **Offered while no real forge is kept:** `StartPlayground` is
   refused *not offered* while any forge but the playground's own is
@@ -70,25 +65,52 @@ them as it does any Forgejo.
      such handoff at a time; a
      start that adds no account leaves the value unused, erased before
      the answer;
-  2. the playground's project: jig's `MakeProject`, named `Demo`, on
+  2. the playground's project: jig's `MakeProject`, named `whiteboard`, on
      the stock policy 1 (../configuration/stock.md), the person its owner:
      an ordinary project, which the client shows by the name its record
      holds (`../../client/pages/welcome.md`, 2);
   3. the scripted account's uses, naming the playground's project
      alone (jig's `domain/accounts-uses.md`, 1.2);
-  4. `playground/widget` adopted into the project by `Adopt`, from its
+  4. `playground/whiteboard` adopted into the project by `Adopt`, from its
      fake forge, owned, landing on `main`, the project's home, with CI.
 
-  The row keeps each of the project and the account as it is made. The
-  start is answered once all are done, *running*, the row then running;
-  or at the first that fails, *start failed*, naming why: the group's
-  `failed` with its `WHY`, the account's refusal, the project's or the
-  adoption's, or the forge not connected within `setup.deadline_ms` of
-  the start. A start while the playground runs is answered *running* at
-  once; one while another is under way waits for it and takes its
-  answer. The answer is kept in memory alone, as `SetUp`'s is
-  (`../../client/engine.md`): the same key while it is held
-  answers the same outcome, and after a restart, unknown.
+- **The prelude follows adoption.** The composition supplies the ordered
+  acts, from the screenplay (section 4). Each uses the starter's sign-in,
+  a distinct key derived from the same start, and the admission of its
+  ordinary person act. Open an Ask temper or copy chat, accept a chat's
+  standing offer, start work in a stock way, or start the standing Triager
+  with `change` in its grant and set it as the project's triager. A chat's
+  offer is accepted only when present. Later acts and marks bind to
+  earlier receipts in this start, including the milestone's ordered goals;
+  they do not guess task numbers or look up a title across projects.
+  The person keeps the stock ways through the normal acknowledgement,
+  so Home computes its first-run steps without a playground exception.
+- **Running at arrival.** The marks are the seven main-branch landings,
+  the offline question visible to the person, the Triager's saved Now,
+  the cursor change's CI pending, the translation landing under way, and
+  the Home brief saved for the person (the ordinary status run after the
+  landings and question). Check facts against the bound work and the
+  project's home, not against intermediate goal-branch merges. With the
+  marks present together, save *running* before answering the start. If
+  arrival in the browser's world takes more than about fifteen seconds,
+  that composition answers at adoption instead; the same prelude runs
+  under the same sign-in while the last work becomes visible. The box
+  still waits for arrival.
+- **Start failure and retry.** The row keeps the project and account as
+  they are made. Refusal before the answer is *start failed*: the group's
+  reason, the account, the project or adoption, or the prelude act by
+  name. The start's deadline reports the forge not connected while
+  awaiting connection, or *its history did not finish* if the prelude
+  or its marks are outstanding. After an early running answer no later
+  result can change that answer; a refused or expired history stops rather
+  than replaying partial history. After a partial history failure, reset
+  before making another start. Reset retires the continuation; no late
+  act, observation or completion advances a later start.
+- **Joined starts.** A start while the playground runs answers *running*
+  at once. One while another is under way takes its answer. The answer
+  is kept in memory alone, as `SetUp`'s is (`../../client/engine.md`):
+  the same key while it is held answers the same outcome, and after a
+  restart, unknown.
 - **The scripted model, the playground's alone:** the playground's
   project allows only the scripted model, and no other project allows
   it, so a person's own account added before the start never runs the
