@@ -250,10 +250,13 @@ The row's title the field, its caret at the end:
   chat as a chat's `/rename` does (`chat.md`, 1, *Renaming*): the
   root's rename opens on the chat's name to edit
   (`shared::name_to_edit`). On the launchpad it stands on the row
-  itself: the row's title becomes a text field (`tui-field`), its
-  value the name and its caret at the end, holding the focus; the row
-  keeps its mark `❯` and band (`tui-picked`), and draws no state and no
-  time while the field stands. The box is untouched: its words kept,
+  itself: a text field (`tui-field`) takes the row's place in the
+  list, its value the name and its caret at the end, holding the
+  focus, its own mark `❯`, the focus's, where the row's mark stood, so
+  that the row's title reads as the field; no state, no time and no
+  picked band are drawn while it stands, a field drawing its own mark
+  and none of an item's (skein's `ui/screen.md`, 3). The box is
+  untouched: its words kept,
   dim, with no caret, as while the list holds the focus; `/rename`
   typed there is cleared from it, as a command pressed is (`README.md`,
   2, *Pressed*). So the launchpad has one rename, on the row, `/rename`

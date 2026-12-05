@@ -153,7 +153,7 @@
   | `tui-spaced` | none | a blank row between two children | the parts of the launchpad's open tab: Chats' open and closed, Needs you's rows and the other projects' line, Brief's headline, brief and goals (`pages/launchpad.md`, 1); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
   | `tui-bullets` | none | the mark `•`, faint | the group around an agent's text's Markdown blocks, and around the document pane's sections (`pages/design-session.md`, 1) |
   | `tui-rows` | none | the mark " ", a space | the rows of the launchpad's open tab |
-  | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*; `pages/keys.md`, 4, renamed): its title and time; its state and a need's mark keep their own paints |
+  | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*): its title and time; its state and a need's mark keep their own paints |
   | `tui-tab` | dim | | a tab's name and count on the launchpad's tab row, but the open tab's (`pages/launchpad.md`, 1, *The tab row*) |
   | `tui-tab-open` | accent, bold | | the open tab's name and count, and the rule `─` under them |
   | `tui-tab-count` | accent | | Needs you's count on the tab row, open or not |
