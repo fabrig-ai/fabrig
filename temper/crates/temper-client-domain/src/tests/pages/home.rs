@@ -267,6 +267,7 @@ fn the_two_steps_count_only_what_is_left() {
             Facts {
                 decided: None,
                 latest: home::LatestEvents::empty(),
+                landed: None,
                 configured,
                 repository,
                 mode: home::Mode::Brief,
@@ -3797,7 +3798,7 @@ const TILE_DAY: u64 = 24 * 60 * TILE_MINUTE;
 const TILE_NOW: u64 = 6 * TILE_DAY;
 
 fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
-    home::dashboard::facts(&f.root, f::PROJECT, &home::facts(&f.root, f::PROJECT, now).status, now)
+    home::dashboard::facts(&f.root, f::PROJECT, home::facts(&f.root, f::PROJECT, now).landed)
 }
 
 #[test]
@@ -4151,7 +4152,18 @@ fn dashboard_bins_landings_in_the_viewers_last_24_clock_hours() {
     let mut fixture = enter_skipped();
     fixture.root.set_zone_minutes(ZONE);
     let mut status = crate::tests::fixtures::status::document(ALL_LANDINGS, 0, None);
-    status.recent_main = List::from_boxed(Box::new([FIRST - 1, FIRST, READ_AT - 1, READ_AT, CURRENT, NEXT - 1, NEXT]));
+    // The status counter is deliberately not the chart's input. A second landing
+    // for the same goal is still only one piece, counted at the newer landing.
+    status.recent_main = List::from_boxed(Box::new([CURRENT]));
+    let mut landings = List::uncapped();
+    let goal = w::ChangeFrom { task: 30, title: b"Finish the work".as_slice().into() };
+    for (task, at) in
+        [(1, FIRST - 1), (2, FIRST), (3, READ_AT - 1), (4, READ_AT), (5, CURRENT), (6, NEXT - 1), (7, NEXT)]
+    {
+        landings.push(latest_landing(task, b"Change", at, if task == 6 { Some(goal.clone()) } else { None })).unwrap();
+    }
+    landings.push(latest_landing(8, b"Earlier goal change", FIRST + 1, Some(goal))).unwrap();
+    latest_changes(&mut fixture, landings.as_slice(), &[]);
     for (read, [before_read, after_read]) in [
         (READ_AT, [Some(Read { hour: 9, since: 2 }), Some(Read { hour: 8, since: 3 })]),
         (FIRST - 1, [None, None]),

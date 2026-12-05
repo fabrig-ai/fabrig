@@ -931,6 +931,10 @@ pub enum Word {
     WorkChatsFilter,
     WorkFlightSection,
     WorkLandedSection,
+    WorkDayCount,
+    WorkDaySection,
+    WorkDayMore,
+    WorkDayNow,
     WorkNewest,
     WorkGoalTag,
     WorkChangeTag,
@@ -2628,7 +2632,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Tasks names the pairs, the compact total and the phase meanings (client/pages/home.md, 1.1).
 // Close-check attention adds three phrases.
 // Seven job-kind literals for the Tasks rows (client/pages/tasks.md, 2).
-const PHRASES: u32 = 3204;
+const PHRASES: u32 = 3208;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2665,10 +2669,10 @@ const PHRASES: u32 = 3204;
 // Close-check attention adds five literal and hole segments.
 // Seven job-kind literal segments for the Tasks rows (client/pages/tasks.md, 2).
 // A question path adds its node words, join and judgement segments.
-const SEGMENTS: u32 = 5995;
+const SEGMENTS: u32 = 6005;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73413;
-const ALL: [Word; 2440] = [
+const ENGLISH_BYTES: u32 = 73476;
+const ALL: [Word; 2444] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3540,6 +3544,10 @@ const ALL: [Word; 2440] = [
     Word::WorkChatsFilter,
     Word::WorkFlightSection,
     Word::WorkLandedSection,
+    Word::WorkDayCount,
+    Word::WorkDaySection,
+    Word::WorkDayMore,
+    Word::WorkDayNow,
     Word::WorkNewest,
     Word::WorkGoalTag,
     Word::WorkChangeTag,
@@ -5905,6 +5913,10 @@ impl Word {
             Self::WorkChatsFilter => 4663,
             Self::WorkFlightSection => 4664,
             Self::WorkLandedSection => 4666,
+            Self::WorkDayCount => 10416,
+            Self::WorkDaySection => 10417,
+            Self::WorkDayMore => 10418,
+            Self::WorkDayNow => 10419,
             Self::WorkNewest => 4667,
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
@@ -8725,6 +8737,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkChatsFilter => (&[b"Chats \xc2\xb7 ", b""], &[Number]),
         Word::WorkFlightSection => (&[b"In flight \xc2\xb7 ", b""], &[Number]),
         Word::WorkLandedSection => (&[b"Landed this week \xc2\xb7 ", b""], &[Number]),
+        Word::WorkDayCount => (&[b"", b" landed in the last 24 hours"], &[Name]),
+        Word::WorkDaySection => (&[b"Landed, last 24 h \xc2\xb7 ", b""], &[Number]),
+        Word::WorkDayMore => (&[b"", b" more in the last 24 hours"], &[Number]),
+        Word::WorkDayNow => (&[b"now"], &[]),
         Word::WorkNewest => (&[b"what needs attention first, then newest started"], &[]),
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),

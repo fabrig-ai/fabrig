@@ -54,7 +54,7 @@ pub fn main(
     }
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
-    let facts = temper_client_domain::pages::home::facts(root, project, times.now);
+    let mut facts = temper_client_domain::pages::home::facts(root, project, times.now);
     let parts = parts::home(&facts.parts_facts());
     b.open(Role::Main);
     b.style(look::MAIN);
@@ -69,7 +69,7 @@ pub fn main(
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
-            let counts = temper_client_domain::pages::home::dashboard::facts(root, project, &facts.status, times.now);
+            let counts = temper_client_domain::pages::home::dashboard::facts(root, project, facts.landed.take());
             tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
             b.close();
         }

@@ -1806,6 +1806,42 @@ pub const NAMES: Names<'static> = Names {
         b"temper-output-stderr",
         b"temper-output-gap",
         b"temper-output-end",
+        b"temper-reserved-996",
+        b"temper-reserved-997",
+        b"temper-reserved-998",
+        b"temper-reserved-999",
+        b"temper-reserved-1000",
+        b"temper-reserved-1001",
+        b"temper-reserved-1002",
+        b"temper-reserved-1003",
+        b"temper-reserved-1004",
+        b"temper-reserved-1005",
+        b"temper-reserved-1006",
+        b"temper-reserved-1007",
+        b"temper-reserved-1008",
+        b"temper-reserved-1009",
+        b"temper-reserved-1010",
+        b"temper-reserved-1011",
+        b"temper-reserved-1012",
+        b"temper-reserved-1013",
+        b"temper-reserved-1014",
+        b"temper-reserved-1015",
+        b"temper-reserved-1016",
+        b"temper-reserved-1017",
+        b"temper-reserved-1018",
+        b"temper-reserved-1019",
+        b"temper-work-day-chart",
+        b"temper-work-day-hours",
+        b"temper-work-day-hour",
+        b"temper-work-day-labels",
+        b"temper-work-day-label",
+        b"temper-work-day-row",
+        b"temper-work-day-time",
+        b"temper-work-day-check",
+        b"temper-work-day-title",
+        b"temper-work-day-milestone",
+        b"temper-work-day-commit",
+        b"temper-work-day-fold",
     ],
     regions: &[b"temper-link"],
 };
@@ -2495,6 +2531,19 @@ pub const OUTPUT_LOG: Style = Style { owner: owner(), token: 992 };
 pub const OUTPUT_STDERR: Style = Style { owner: owner(), token: 993 };
 pub const OUTPUT_GAP: Style = Style { owner: owner(), token: 994 };
 pub const OUTPUT_END: Style = Style { owner: owner(), token: 995 };
+
+pub const WORK_DAY_CHART: Style = Style { owner: owner(), token: 1020 };
+pub const WORK_DAY_HOURS: Style = Style { owner: owner(), token: 1021 };
+pub const WORK_DAY_HOUR: Style = Style { owner: owner(), token: 1022 };
+pub const WORK_DAY_LABELS: Style = Style { owner: owner(), token: 1023 };
+pub const WORK_DAY_LABEL: Style = Style { owner: owner(), token: 1024 };
+pub const WORK_DAY_ROW: Style = Style { owner: owner(), token: 1025 };
+pub const WORK_DAY_TIME: Style = Style { owner: owner(), token: 1026 };
+pub const WORK_DAY_CHECK: Style = Style { owner: owner(), token: 1027 };
+pub const WORK_DAY_TITLE: Style = Style { owner: owner(), token: 1028 };
+pub const WORK_DAY_MILESTONE: Style = Style { owner: owner(), token: 1029 };
+pub const WORK_DAY_COMMIT: Style = Style { owner: owner(), token: 1030 };
+pub const WORK_DAY_FOLD: Style = Style { owner: owner(), token: 1031 };
 
 #[cfg(test)]
 mod tests {

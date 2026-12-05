@@ -101,10 +101,10 @@ mod tests {
                     use temper_client_protocol_wire::{self as wire, v1 as f};
                     let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(subject.record.as_ref()))
                         .expect("family scope and window");
-                    if let f::Watch::Changes(_) =
-                        &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch
-                    {
-                        order.push("changes".into());
+                    match &wire::decode_watching(envelope.record.as_ref(), &f::CEILINGS).expect("watch").watch {
+                        f::Watch::Changes(_) => order.push("changes".into()),
+                        f::Watch::Status(_) => order.push("status".into()),
+                        _ => {}
                     }
                 }
                 w::Owner::Family(_) => {}
@@ -174,15 +174,8 @@ mod tests {
                             main.assert_contains(&change.title);
                         }
                     }
-                    for (n, landed) in project.changes.landed_default.iter().enumerate() {
+                    for landed in &project.changes.landed_default {
                         main.assert_contains(&landed.title);
-                        let signers = format!("signed by you and Signer {n}");
-                        assert!(
-                            tree.nodes()
-                                .iter()
-                                .any(|node| node.name.as_ref().is_some_and(|name| name.ends_with(signers.as_bytes()))),
-                            "every landed row's signers: {signers}"
-                        );
                     }
                 }
                 assert!(skein_lib::bytes::find(&main.text, "Drafts ·".as_bytes()).is_none());
@@ -195,9 +188,9 @@ mod tests {
                 assert_eq!(
                     name.as_ref(),
                     if project.goals.len() == 2 {
-                        b"Five in flight, two landed this week.".as_slice()
+                        b"Five in flight, two landed in the last 24 hours.".as_slice()
                     } else {
-                        b"63 in flight, 32 landed this week.".as_slice()
+                        b"63 in flight, 32 landed in the last 24 hours.".as_slice()
                     },
                     "the heading counts the fixture's cards and landings"
                 );
@@ -374,10 +367,11 @@ mod tests {
                 "each retained key keeps its route and identity"
             );
         }
-        assert_eq!(
-            page_members(&page.engine.batches[0]),
-            ["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"]
-        );
+        let mut members = vec!["watch 8", "read 8", "needs", "watch 9", "read 9", "watch 7", "read 7", "changes"];
+        if let Address::Work { .. } = address {
+            members.insert(2, "status");
+        }
+        assert_eq!(page_members(&page.engine.batches[0]), members);
         assert!(
             root.pages().goals().expect("goals").known(root.client()),
             "goals answered: {:?}",

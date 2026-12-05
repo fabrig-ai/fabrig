@@ -1,24 +1,12 @@
 //! A milestone's Work card (client/pages/work.md, 1).
 use super::{
-    Address, Bindings, Box, Builder, Domain, FromPart, Hole, Landed, List, Role, Shell, Style, TimeForm, Times, Word,
-    Words, attention_line, c, change_row, linked_from, look, text, work, work_row,
+    Address, Bindings, Box, Builder, Domain, FromPart, Hole, List, Role, Shell, Style, TimeForm, Times, Word, Words,
+    attention_line, c, change_row, linked_from, look, text, work, work_row,
 };
 use core::cmp::Reverse;
 use skein_lib::{Map, Wall};
 use temper_client_domain::pages::{attention::Attention, goals, milestones};
 use temper_client_protocol_wire::v1 as w;
-
-pub(super) fn byline(words: &Words, row: &Landed) -> Option<Box<[u8]>> {
-    let Some(milestone) = &row.milestone else { return row.signed.clone() };
-    let label = words.say(
-        if milestone.completed.is_some() { Word::WorkMilestoneComplete } else { Word::WorkInMilestone },
-        &[Hole::Name(milestone.name.clone())],
-    );
-    Some(match &row.signed {
-        Some(signed) => crate::accounts::words::join(&[signed, &words.say(Word::ToolSeparator, &[]), &label]),
-        None => label,
-    })
-}
 
 pub(super) fn card(
     b: &mut Builder,

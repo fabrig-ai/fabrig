@@ -760,7 +760,7 @@ fn refused_or_ended_lists_answer_with_no_rows() {
     }
 }
 #[test]
-fn main_landings_group_goals_but_keep_chat_and_unread_changes_and_count_goal_branches() {
+fn brief_history_groups_goals_but_keeps_chat_and_unread_changes() {
     let mut facts = Facts { known: answered(), ..Facts::default() };
     for (task, at, belongs) in [
         (22, NOW - 10_800, Belongs::Goal(7)),
@@ -837,7 +837,6 @@ fn main_landings_group_goals_but_keep_chat_and_unread_changes_and_count_goal_bra
             },
         ]
     );
-    assert_eq!(got.goal_branches, 2, "each goal-branch task once, only in the window");
     assert_eq!(got.filters.changes, 7, "default-branch history adds no filter rows");
 }
 
@@ -1080,4 +1079,42 @@ fn busy_live_goals_use_the_same_milestone_as_goals_groups() {
         crate::pages::goals::groups(&[child], root.pages().milestones(), held).as_slice(),
         [crate::pages::goals::GroupRow::Milestone(100)]
     );
+}
+
+#[test]
+fn a_goal_uses_the_newer_landing_whole_and_ties_use_the_lower_task() {
+    use temper_client_protocol_wire::v1 as w;
+    use work::recent::{Clock, select};
+
+    const HOUR: u64 = 3_600_000_000_000;
+    const CURRENT: u64 = 48 * HOUR + HOUR / 2;
+    const NOW: u64 = CURRENT + HOUR / 2;
+    let clock = Clock::new(Wall::from_nanos(NOW), -210);
+    let mut rows = List::uncapped();
+    for (task, time, title, first_byte, goal) in [
+        (16, CURRENT, b"Other task".as_slice(), 0xab, false),
+        (17, CURRENT - HOUR, b"Older title", 0x11, true),
+        (19, CURRENT, b"Larger task", 0x22, true),
+        (18, CURRENT, b"Newer title", 0x33, true),
+        (20, NOW + 1, b"Future title", 0x44, true),
+    ] {
+        rows.push(w::ChangesLanded {
+            task,
+            at: time,
+            commit: [first_byte; 32],
+            default_branch: true,
+            title: b"Change title".as_slice().into(),
+            signed: List::with_capacity(0),
+            chat: None,
+            milestone: None,
+            goal: if goal { Some(w::ChangeFrom { task: 14, title: title.into() }) } else { None },
+        })
+        .unwrap();
+    }
+    let selected = select(&rows, &clock);
+    let [first, second] = selected.rows.as_slice() else { panic!("two pieces, newest first") };
+    assert_eq!(first.task, 16);
+    assert_eq!((second.task, second.at, second.commit), (18, CURRENT, [0x33; 32]));
+    assert_eq!(second.goal.as_ref().unwrap().title.as_ref(), b"Newer title");
+    assert_eq!(selected.hours[22..], [0, 2]);
 }

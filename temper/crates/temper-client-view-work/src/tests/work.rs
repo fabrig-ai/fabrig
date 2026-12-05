@@ -76,6 +76,7 @@ struct Fixture {
     needs: Token,
     chats: Token,
     changes: Token,
+    status: Token,
     me: Token,
     milestones: Option<Token>,
     answers: List<Up>,
@@ -107,6 +108,7 @@ impl Fixture {
             needs: Token::new(0),
             chats: Token::new(0),
             changes: Token::new(0),
+            status: Token::new(0),
             me,
             milestones: None,
             answers: List::uncapped(),
@@ -130,6 +132,10 @@ impl Fixture {
                             == temper_client_domain::forge::changes::watch(f::PROJECT, &limits().forge)
                         {
                             fixture.changes = *watch;
+                        } else if Some(subject.clone())
+                            == temper_client_domain::forge::status::watch(f::PROJECT, &limits().forge)
+                        {
+                            fixture.status = *watch;
                         }
                     }
                     Watchable::Jig(c::Subject::Inbox { project: Some(f::PROJECT), .. }) => fixture.needs = *watch,
@@ -412,10 +418,13 @@ impl Fixture {
         self.live(listed, if own.chip.phase == c::Phase::Ended { &[] } else { core::slice::from_ref(&own) });
     }
     fn tree(&self, words: &Words) -> (Tree, Bindings) {
+        self.tree_at(words, &mut Times::new(NOW))
+    }
+    fn tree_at(&self, words: &Words, times: &mut Times) -> (Tree, Bindings) {
         let mut b = Builder::new(&f::tree_limits());
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         b.open(Role::Page);
-        work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
+        work::main(&mut b, &self.root, words, &mut bindings, f::PROJECT, times);
         b.close();
         (b.finish(), bindings)
     }
@@ -440,7 +449,7 @@ fn styled(tree: &Tree, style: skein_ui::Style) -> Box<[&skein_ui::Node]> {
     clippy::too_many_lines,
     reason = "the project fixture checks goal, chat and unread landings across successive history deliveries"
 )]
-fn landed_this_week_names_the_goal_once_at_its_main_commit() {
+fn landed_day_names_the_goal_once_at_its_main_commit() {
     let mut page = Fixture::new();
     page.populate(false);
     let branch = w::ChangesLanded {
@@ -489,14 +498,14 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
         digest: [0; 32],
     });
     let (tree, bindings) = page.tree(&f::words());
-    assert!(has(&tree, "Landed this week · 1"), "counts main landings, not goal-branch changes");
-    assert!(has(&tree, "One landed this week."));
-    assert_eq!(styled(&tree, look::WORK_ROW).len(), 1);
+    assert!(has(&tree, "Landed, last 24 h · 1"), "counts main landings, not goal-branch changes");
+    assert!(has(&tree, "One landed in the last 24 hours."));
+    assert_eq!(styled(&tree, look::WORK_DAY_ROW).len(), 1);
     assert!(has(&tree, "The whole goal"));
     assert!(!has(&tree, "Goal-branch implementation"));
     assert!(!has(&tree, "Landing fallback"));
     assert!(has(&tree, "abababa"));
-    assert!(has(&tree, "Also one change landed into a goal branch."));
+    assert!(!has(&tree, "landed into a goal branch"));
     let mut tasks = List::uncapped();
     for node in tree.nodes() {
         if let Some(link) = node.link
@@ -547,14 +556,14 @@ fn landed_this_week_names_the_goal_once_at_its_main_commit() {
         digest: [0; 32],
     });
     let (tree, _) = page.tree(&f::words());
-    assert!(has(&tree, "Landed this week · 3"));
+    assert!(has(&tree, "Landed, last 24 h · 3"));
     assert!(has(&tree, "Chat landing"));
     assert!(has(&tree, "Unread landing"));
     assert!(has(&tree, "Goal fallback"));
-    assert!(has(&tree, "a chat with you · 3232323"));
+    assert!(has(&tree, "3232323"));
     assert!(has(&tree, "4545454"));
     assert!(has(&tree, "6767676"));
-    assert!(has(&tree, "Also two changes landed into goal branches."));
+    assert!(!has(&tree, "landed into goal branches"));
 }
 
 fn heading_work(flight: u32, landed: u32) -> Work {
@@ -600,61 +609,39 @@ fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() 
 }
 
 #[test]
-fn filters_count_link_and_keep_current_even_when_empty() {
-    {
-        let mut page = Fixture::new();
-        page.populate(true);
-        let (tree, bindings) = page.tree(&f::browser_words());
-        let filters = styled(&tree, look::WORK_CHIP);
-        for (label, address, shown) in [
-            ("All", Address::Work { project: f::PROJECT, filter: WorkFilter::All }, true),
-            ("Goals · 1", Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, true),
-            ("Changes · 4", Address::Changes { project: f::PROJECT }, true),
-            ("Waits", Address::Waits { project: f::PROJECT, filter: temper_client_domain::WaitsFilter::ALL }, true),
-            ("Chats · 1", Address::Chats { filter: temper_client_domain::ChatsFilter::All }, true),
-        ] {
-            let mut found = None;
-            for node in &filters {
-                if node.name.as_deref() == Some(label.as_bytes()) {
-                    found = Some(*node);
-                }
-            }
-            assert_eq!(found.is_some(), shown, "{label}");
-            if let Some(node) = found {
-                assert_eq!(
-                    bindings.decode(node.binding.unwrap().token, skein_ui::Act::Press),
-                    Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Go { address }))
-                );
-            }
-        }
-        assert!(filters[0].states.as_slice().contains(&skein_ui::State::Current));
-        assert_eq!(styled(&tree, look::WORK_CARD).len(), 3, "overrides leave All's cards");
-        for (address, current) in [
-            (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1"),
-            (Address::Changes { project: f::PROJECT }, "Changes · 4"),
-        ] {
-            page.go(address);
-            let (tree, _) = page.tree(&f::browser_words());
-            let mut selected = List::uncapped();
-            for node in styled(&tree, look::WORK_CHIP) {
-                if node.states.as_slice().contains(&skein_ui::State::Current) {
-                    selected.push(node).unwrap();
-                }
-            }
-            assert_eq!(selected.len(), 1);
-            assert_eq!(selected.get(0).unwrap().name.as_deref(), Some(current.as_bytes()));
-        }
+fn work_omits_filters_and_the_other_pages_keep_their_current_filter() {
+    let mut page = Fixture::new();
+    page.populate(true);
+    let (tree, _) = page.tree(&f::browser_words());
+    assert!(styled(&tree, look::WORK_FILTERS).is_empty());
+    assert!(styled(&tree, look::WORK_CHIP).is_empty());
+    assert_eq!(styled(&tree, look::WORK_CARD).len(), 3, "Work keeps its cards");
+    let pages: [(Address, &str, Draw); 2] = [
+        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1", crate::pages::goals::main),
+        (Address::Changes { project: f::PROJECT }, "Changes · 4", crate::pages::changes::main),
+    ];
+    for (address, current, draw) in pages {
+        page.go(address);
+        let mut b = Builder::new(&f::tree_limits());
+        draw(
+            &mut b,
+            &page.root,
+            &f::browser_words(),
+            &mut Bindings::new(f::tree_limits().bindings),
+            f::PROJECT,
+            &mut Times::new(NOW),
+        );
+        let tree = b.finish();
+        let selected = styled(&tree, look::WORK_CURRENT);
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].name.as_deref(), Some(current.as_bytes()));
     }
-    let mut empty = Fixture::new();
-    empty.populate(false);
-    let (tree, _) = empty.tree(&f::browser_words());
-    assert_eq!(styled(&tree, look::WORK_CHIP).len(), 2, "All and Waits");
-    assert!(has(&tree, "Nothing in flight yet."));
 }
+
+type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
 
 #[test]
 fn work_intro_has_no_lede_on_any_filter() {
-    type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
     let filters: [(Address, Draw); 3] = [
         (Address::Work { project: f::PROJECT, filter: WorkFilter::All }, work::main),
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
@@ -663,6 +650,7 @@ fn work_intro_has_no_lede_on_any_filter() {
     let mut page = Fixture::new();
     page.populate(true);
     for (address, draw) in filters {
+        let controls = if let Address::Work { .. } = address { 0 } else { 1 };
         page.go(address);
         for words in [f::browser_words(), f::words()] {
             let mut b = Builder::new(&f::tree_limits());
@@ -672,15 +660,16 @@ fn work_intro_has_no_lede_on_any_filter() {
             let intro = styled(&tree, look::WORK_INTRO);
             let text = subtree_text(&tree, intro[0]);
             assert!(skein_lib::bytes::find(&text, b"Everything on Shop").is_none());
-            for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_FILTERS] {
+            for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING] {
                 assert_eq!(styled(&tree, style).len(), 1);
             }
+            assert_eq!(styled(&tree, look::WORK_FILTERS).len(), controls);
         }
     }
 }
 
 #[test]
-fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
+fn the_terminal_numbers_cards_with_their_from_headline_and_rows() {
     let mut page = Fixture::new();
     page.populate(true);
     let (tree, _) = page.tree(&f::words());
@@ -689,14 +678,9 @@ fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
     let printed = print.text.as_slice();
     assert!(skein_lib::bytes::find(printed, b"6 / 9: 6 / 9").is_none());
     for value in [
-        "[1] All",
-        "[2] Goals · 1",
-        "[3] Changes · 4",
-        "[4] Waits",
-        "[5] Chats · 1",
-        "[6] change Witness rejoin test",
-        "[7] chat with you",
-        "[8] goal membership-handoff",
+        "[1] change Witness rejoin test",
+        "[2] chat with you",
+        "[3] goal membership-handoff",
         "Six of nine tasks landed.",
         "Written by the goal at 07:54",
         "Witness retention",
@@ -896,12 +880,16 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
         attending: List::with_capacity(0),
         attending_more: 0,
     };
+    send_changes_panel(page, &panel);
+}
+
+fn send_changes_panel(page: &mut Fixture, panel: &w::ChangesPanel) {
     page.up(Up::FamilyDelivered {
         watch: page.changes,
         record: jig_client::Family {
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
-            bytes: wire::changes_panel(&panel),
+            bytes: wire::changes_panel(panel),
         },
         digest: [0; 32],
     });
@@ -1157,11 +1145,11 @@ fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report(
 
 #[test]
 fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change() {
-    const WEEK: u64 = 604_800_000_000_000;
+    const FIRST: u64 = NOW.as_nanos() - 23 * 3_600_000_000_000;
     for (failed, completed, last_change, read, complete) in [
         (0, RECENT, 21, true, true),
-        (0, NOW.as_nanos() - WEEK, 21, true, true),
-        (0, NOW.as_nanos() - WEEK - 1, 21, true, false),
+        (0, FIRST, 21, true, true),
+        (0, FIRST - 1, 21, true, false),
         (0, NOW.as_nanos() + 1, 21, true, false),
         (0, RECENT, 22, true, false),
         (1, RECENT, 21, true, false),
@@ -1190,21 +1178,15 @@ fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change()
             default_branch: true,
             signed: List::with_capacity(8),
         };
-        send_panel(&mut page, &[], &[landing]);
+        send_panel(&mut page, &[], core::slice::from_ref(&landing));
         page.serve_milestone(&own, &[], &[], true, if read { Some(&totals) } else { None });
-        let facts = temper_client_domain::pages::work::facts(&page.root, f::PROJECT).unwrap();
-        let placed = temper_client_domain::pages::work::place(&facts, NOW);
-        assert!(placed.in_flight.is_empty(), "ended milestone is never a card");
-        assert_eq!(placed.landed.len(), 1, "a milestone is never its own landed row");
-        let row = placed.landed.get(0).unwrap();
-        assert_eq!(row.item, Item::Goal(3));
-        assert_eq!(row.milestone.as_ref().unwrap().name.as_ref(), b"Store shape");
-        assert_eq!(row.milestone.as_ref().unwrap().completed.is_some(), complete);
         for words in [f::browser_words(), f::words()] {
             let (tree, bindings) = page.tree(&words);
-            assert!(has(&tree, "Landed this week · 1"));
+            assert!(has(&tree, "Landed, last 24 h · 1"));
             assert!(has(&tree, "C4 running"));
-            assert!(has(&tree, " · in Store shape"));
+            assert!(has(&tree, "07:54"));
+            assert!(has(&tree, "abababa"));
+            assert!(has(&tree, " in Store shape"));
             assert_eq!(has(&tree, ", now complete"), complete, "{failed} {completed} {last_change} {read}");
             let mut links = List::uncapped();
             for node in tree.nodes() {
@@ -1661,7 +1643,7 @@ fn sections_wait_for_their_reads_in_both_shells() {
         for (words, before) in words.iter().zip(&before) {
             let (tree, _) = page.tree(words);
             assert_eq!(before.len(), 2);
-            assert!(has(&tree, "Three in flight, one landed this week."));
+            assert!(has(&tree, "Three in flight, one landed in the last 24 hours."));
             assert!(has(&tree, "Goals · 1"));
         }
     }
@@ -1717,4 +1699,152 @@ fn work_places_changes_and_goals_under_cards_beyond_the_watch_heads() {
         skein_lib::bytes::find(&text, b"Store shape").is_some()
             && skein_lib::bytes::find(&text, b"An off-window milestone's goal").is_some()
     }));
+}
+
+#[test]
+fn work_head_reads_branch_age_before_the_queue_and_without_recent_landings() {
+    let mut page = Fixture::new();
+    let words = f::browser_words();
+    let (pending, _) = page.tree(&words);
+    assert!(styled(&pending, look::WORK_FILTERS).is_empty());
+    assert!(styled(&pending, look::WORK_HEADLINE)[0].name.is_none());
+    assert!(styled(&pending, look::WORK_LANDING).is_empty());
+
+    let mut status = f::home::status_parts();
+    status.branch = b"trunk".as_slice().into();
+    status.red = true;
+    status.last_main = Some(NOW.as_nanos() - 120_000_000_000);
+    status.recent_main = List::with_capacity(0);
+    page.up(Up::FamilyDelivered {
+        watch: page.status,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::project_status(&status),
+        },
+        digest: [0; 32],
+    });
+    let (status_only, _) = page.tree(&words);
+    assert!(has(&status_only, "trunk last moved 2 min ago"));
+    assert!(has(&status_only, "trunk red"));
+    assert!(!has(&status_only, "nothing queued"), "Changes is still pending");
+    assert!(!has(&status_only, "nothing has landed yet"));
+
+    page.populate(false);
+    let (ready, _) = page.tree(&words);
+    assert!(has(&ready, "Nothing in flight yet."));
+    assert!(has(&ready, "trunk last moved 2 min ago"));
+    assert!(has(&ready, "nothing queued"));
+    assert_eq!(styled(&ready, look::CHANGES_RED).len(), 1);
+    assert!(styled(&ready, look::WORK_DAY_CHART).is_empty());
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture inspects a semantic tree without rendering")]
+fn work_landing_chart_shifts_at_the_hour_and_folds_after_eight() {
+    const HOUR: u64 = 3_600_000_000_000;
+    const HALF: u64 = HOUR / 2;
+    const ZONE: i32 = 330;
+    const NEXT: u64 = NOW.as_nanos() + HALF;
+    const FIRST: u64 = NEXT - 24 * HOUR;
+    let mut page = Fixture::new();
+    page.populate(false);
+    let mut rows = List::uncapped();
+    for (task, at) in [(1, FIRST), (2, NEXT - HOUR), (3, NEXT - HOUR), (4, NEXT), (5, FIRST - 1)] {
+        rows.push(day_landing(task, at)).unwrap();
+    }
+    for task in 7..15 {
+        rows.push(day_landing(task, (NEXT - HOUR).checked_add(task).unwrap())).unwrap();
+    }
+    let mut panel = f::home::empty_changes();
+    panel.landed_default = rows;
+    send_changes_panel(&mut page, &panel);
+    let mut words = f::browser_words();
+    words.set_zone_minutes(ZONE);
+    let mut times = Times::new(Wall::from_nanos(NEXT - 1));
+    let (before, _) = page.tree_at(&words, &mut times);
+    assert_eq!(times.next, Some(Wall::from_nanos(NEXT)));
+    assert!(
+        before
+            .nodes()
+            .iter()
+            .any(|node| node.role == Role::Region && node.name.as_deref() == Some("Landed, last 24 h · 11".as_bytes()))
+    );
+    let bars = styled(&before, look::WORK_DAY_HOUR);
+    assert_eq!(bars.len(), 24);
+    for (hour, node) in bars.iter().enumerate() {
+        let count = match hour {
+            0 => 1,
+            23 => 10,
+            _ => 0,
+        };
+        assert_eq!(node.fraction, Some(skein_ui::Fraction { done: count, total: 10 }));
+    }
+    let labels = styled(&before, look::WORK_DAY_LABEL);
+    assert_eq!(labels.len(), 5);
+    for (node, label) in labels.iter().zip([b"14".as_slice(), b"20", b"02", b"08", b"now"]) {
+        assert_eq!(node.name.as_deref(), Some(label));
+    }
+    let fold = styled(&before, look::WORK_DAY_FOLD)[0];
+    assert_eq!(fold.role, Role::Disclosure);
+    assert!(!fold.states.as_slice().contains(&skein_ui::State::Expanded));
+    assert_eq!(fold.name.as_deref(), Some(b"3 more in the last 24 hours".as_slice()));
+    let all = styled(&before, look::WORK_DAY_ROW);
+    assert_eq!(all.len(), 11);
+    for (index, row) in all.iter().enumerate() {
+        assert_eq!(subtree_contains(&before, fold, row), index >= 8);
+        if index < 8 {
+            let title = day_title(14_u64.checked_sub(u64::try_from(index).unwrap()).unwrap());
+            assert!(skein_lib::bytes::find(&subtree_text(&before, row), &title).is_some());
+        }
+    }
+    let mut terminal = f::words();
+    terminal.set_zone_minutes(ZONE);
+    let (text, bindings) = page.tree_at(&terminal, &mut Times::new(Wall::from_nanos(NEXT - 1)));
+    assert!(styled(&text, look::WORK_DAY_HOUR).is_empty());
+    assert_eq!(styled(&text, look::WORK_DAY_ROW).len(), 11);
+    assert!(
+        text.nodes().iter().any(|n| n.link.is_some_and(|link| {
+            bindings.decode(link.token, skein_ui::Act::Press)
+                == Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Go {
+                    address: Address::Task { task: 1 },
+                }))
+        })),
+        "the folded remainder keeps its links in the terminal"
+    );
+
+    let (after, _) = page.tree_at(&words, &mut Times::new(Wall::from_nanos(NEXT)));
+    let bars = styled(&after, look::WORK_DAY_HOUR);
+    assert_eq!(bars[0].fraction.unwrap().done, 0);
+    assert_eq!(bars[22].fraction.unwrap().done, 10);
+    assert_eq!(bars[23].fraction.unwrap().done, 1);
+    assert!(has(&after, "Landing 4"));
+    let (empty, _) = page.tree_at(&words, &mut Times::new(Wall::from_nanos(NEXT + 24 * HOUR)));
+    assert!(!has(&empty, "Landed, last 24 h"));
+    assert!(styled(&empty, look::WORK_DAY_ROW).is_empty());
+}
+
+fn day_landing(task: u64, at: u64) -> w::ChangesLanded {
+    w::ChangesLanded {
+        task,
+        at,
+        title: day_title(task),
+        commit: [0xab; 32],
+        default_branch: true,
+        goal: None,
+        milestone: None,
+        chat: None,
+        signed: List::with_capacity(0),
+    }
+}
+
+#[expect(clippy::disallowed_methods, reason = "the fixture inspects a semantic tree without rendering")]
+fn subtree_contains(tree: &Tree, parent: &skein_ui::Node, child: &skein_ui::Node) -> bool {
+    let Some(at) = tree.nodes().iter().position(|node| core::ptr::eq(node, parent)) else { return false };
+    let end = at.checked_add(usize::try_from(parent.size).expect("test subtree size")).unwrap();
+    tree.nodes()[at..end].iter().any(|node| core::ptr::eq(node, child))
+}
+
+fn day_title(task: u64) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[b"Landing ", skein_lib::Decimal::of(task).as_bytes()])
 }

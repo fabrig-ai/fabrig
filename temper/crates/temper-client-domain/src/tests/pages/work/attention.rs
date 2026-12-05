@@ -192,11 +192,8 @@ fn work_joins_parts_and_each_routed_need_once() {
 }
 
 fn tile_attention(fixture: &Fixture, total: u32, needs: u32, stuck: u32) {
-    use crate::pages::home::{
-        Status,
-        dashboard::{WorkState, facts},
-    };
-    let tile = facts(&fixture.root, f::PROJECT, &Status::Unknown, wall(NOW)).work.unwrap().unwrap();
+    use crate::pages::home::dashboard::{WorkState, facts};
+    let tile = facts(&fixture.root, f::PROJECT, None).work.unwrap().unwrap();
     assert_eq!(tile.count, total);
     let needs_row = tile.rows.get(0).expect("needs you first");
     let stuck_row = tile.rows.get(1).expect("stuck second");

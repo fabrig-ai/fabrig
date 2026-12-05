@@ -116,6 +116,7 @@ pub struct Pages {
     shown: u64,
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
+    work_status: Option<work::status::BranchWatch>,
     quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
@@ -445,6 +446,7 @@ impl Pages {
             shown: 0,
             inbox: None,
             home: None,
+            work_status: None,
             quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
             all_home: None,
@@ -648,6 +650,10 @@ impl Pages {
     #[must_use]
     pub const fn home(&self) -> Option<&home::Home> {
         self.home.as_ref()
+    }
+    #[must_use]
+    pub fn work_branch(&self) -> Option<&work::Branch> {
+        self.work_status.as_ref()?.branch()
     }
     #[must_use]
     pub const fn project_ways(&self) -> Option<&project_ways::ProjectWays> {
@@ -935,6 +941,7 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            leave_work_status(pages, out);
             launchpad::Kept::discard(pages, out);
             pages.root_pending = false;
             if let Some(mut reads) = pages.milestones.take() {
@@ -1604,6 +1611,15 @@ fn step_with_approvals(
             home.watch_dashboard(&mut pages.next, out);
         }
     }
+    if signed_in {
+        if let Address::Work { project, .. } = pages.address
+            && pages.work_status.is_none()
+        {
+            pages.work_status = Some(work::status::BranchWatch::open(project, env.limits.forge, &mut pages.next, out));
+        }
+    } else {
+        leave_work_status(pages, out);
+    }
     launchpad::configure_projects(pages, env, client, out);
     launchpad::Kept::configure(pages, env, client, out);
     configure_project_needs(pages, env, client, signed_in, out);
@@ -1655,6 +1671,12 @@ fn step_with_approvals(
         pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
     }
 }
+fn leave_work_status(pages: &mut Pages, out: &mut Queue<Request>) {
+    if let Some(mut status) = pages.work_status.take() {
+        status.leave(out);
+    }
+}
+
 fn leave_project_needs(pages: &mut Pages, out: &mut Queue<Request>) {
     if let Some(project) = pages.needs.project.take() {
         project.leave(out);
@@ -1839,6 +1861,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     }
     if let Some(changes) = &mut pages.changes
         && changes.told(&told, client, env.limits.forge, out)
+    {
+        return true;
+    }
+    if let Some(status) = &mut pages.work_status
+        && status.told(&told, client, env.limits.forge, out)
     {
         return true;
     }
@@ -2238,6 +2265,9 @@ fn went(
     out: &mut Queue<Request>,
 ) {
     pages.root_pending = false;
+    if returned || pages.address != address {
+        leave_work_status(pages, out);
+    }
     if (returned
         || work_lists_project(&address, pages.launchpad).is_none()
         || work_lists_project(&address, pages.launchpad) != work_lists_project(&pages.address, pages.launchpad))

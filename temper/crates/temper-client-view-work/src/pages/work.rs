@@ -1,4 +1,5 @@
 //! Work's head, filters and cards (temper/docs/design/client/pages/README.md; client/web/look.md).
+mod last_day;
 pub(super) mod milestone;
 
 use crate::{
@@ -15,7 +16,10 @@ use temper_client_domain::{
     pages::{
         Act,
         changes::State,
-        work::{self, Item, Landed, Work},
+        work::{
+            self, Item, Work,
+            recent::{self, Input},
+        },
     },
 };
 use temper_client_protocol_wire::v1 as w;
@@ -24,13 +28,26 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
-    let placed = head(b, root, words, bindings, project, times);
+    let placed = work::flight(root, project);
+    let clock = recent::Clock::new(times.now, words.zone_minutes);
+    let landed = match recent::input(root, project) {
+        Input::Ready(Some(rows)) => Some(recent::select(rows, &clock)),
+        Input::Ready(None) | Input::Pending | Input::Refused(_) => None,
+    };
+    if landed.is_some() {
+        times.next = [times.next, clock.next_hour()].into_iter().flatten().min();
+    }
+    let landed_count = match &landed {
+        Some(rows) => rows.rows.len(),
+        None => 0,
+    };
+    work_intro(b, root, words, project, times, placed.as_ref(), landed_count);
     let chats_refused = match root.pages().chats() {
         Some(chats) => chats.too_large(root.client()),
         None => None,
     };
     let flight = match &placed {
-        Some(placed) => placed.in_flight.as_slice(),
+        Some(placed) => placed.as_slice(),
         None => &[],
     };
     if !flight.is_empty() {
@@ -43,36 +60,11 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     if !flight.is_empty() {
         b.close();
     }
-    if let Some(placed) = placed
-        && !placed.landed.is_empty()
+    if placed.is_some()
+        && let Some(landed) = &landed
+        && !landed.rows.is_empty()
     {
-        section(b, words, Word::WorkLandedSection, placed.landed.len(), None);
-        // The quiet link belongs at the right of the section's head.
-        link(b, words, bindings, &words.say(Word::GoalsAll, &[]), Address::Changes { project });
-        b.style(look::WORK_BYLINE);
-        b.close();
-        b.close();
-        b.open(Role::List);
-        b.style(look::WORK_ROWS);
-        for row in &placed.landed {
-            landed(b, root, words, bindings, times, row);
-        }
-        b.close();
-        if placed.goal_branches > 0 {
-            let line = if placed.goal_branches == 1 {
-                words.say(Word::WorkGoalBranchOne, &[])
-            } else {
-                words.say(
-                    Word::WorkGoalBranchMany,
-                    &[Hole::Name(super::goals::lowercase(&super::changes::count_named(
-                        u64::from(placed.goal_branches),
-                        words,
-                    )))],
-                )
-            };
-            text(b, Role::Paragraph, look::WORK_BYLINE, &line);
-        }
-        b.close();
+        last_day::draw(b, root, words, bindings, project, times, &clock, landed);
     }
     b.close();
 }
@@ -97,7 +89,78 @@ fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, chats: Option<
     }
 }
 
-/// The same head and filters on each of Work's addresses; lists wait for their answers.
+fn work_intro(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    project: u32,
+    times: &mut Times,
+    flight: Option<&List<work::Card>>,
+    landed: u32,
+) {
+    let name = super::project_name(root.pages().me(root.client()), project)
+        .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
+    b.open(Role::Slot);
+    b.style(look::WORK_INTRO);
+    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name)]));
+    if let Some(flight) = flight {
+        let title = count_heading(flight.len(), landed, Word::WorkDayCount, words);
+        text(b, Role::Heading { level: 1 }, look::WORK_HEADLINE, &title);
+    } else {
+        held_heading(b, words, 1, look::WORK_HEADLINE);
+    }
+    branch_line(b, root, words, times);
+    if let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
+    {
+        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
+    }
+    b.close();
+}
+
+fn branch_line(b: &mut Builder, root: &Domain, words: &Words, times: &mut Times) {
+    use super::changes::{LinePart, queued};
+    let mut parts = List::with_capacity(3);
+    let branch = root.pages().work_branch();
+    if let Some(branch) = branch {
+        let label = if let Some(last) = branch.last_main {
+            words.say(
+                Word::ChangesMoved,
+                &[Hole::Name(branch_name(words, branch)), Hole::Name(times.say(words, TimeForm::Ago, last))],
+            )
+        } else {
+            words.say(Word::ChangesNothingLanded, &[])
+        };
+        parts.push(LinePart { words: label, red: false }).expect("room for age");
+    }
+    if let Some(panel) = panel(root) {
+        let count = queued(panel);
+        let label = if count == 0 {
+            words.say(Word::ChangesNothingQueued, &[])
+        } else {
+            words.say(Word::ChangesQueued, &[Hole::Number(count)])
+        };
+        parts.push(LinePart { words: label, red: false }).expect("room for queue count");
+    }
+    if let Some(branch) = branch
+        && branch.red
+    {
+        let label = words.say(Word::ChangesRed, &[Hole::Name(branch_name(words, branch))]);
+        parts.push(LinePart { words: label, red: true }).expect("room for red");
+    }
+    if !parts.is_empty() {
+        b.open(Role::Paragraph);
+        b.style(look::WORK_LANDING);
+        super::changes::landing_parts(b, parts.as_slice(), words);
+        b.close();
+    }
+}
+
+fn branch_name(words: &Words, branch: &work::Branch) -> Box<[u8]> {
+    if branch.name.is_empty() { words.say(Word::ChangesLanding, &[]) } else { branch.name.clone() }
+}
+
+/// Goals and Changes retain their shared filter heading.
 pub(crate) fn head(
     b: &mut Builder,
     root: &Domain,
@@ -158,9 +221,12 @@ pub(crate) fn held_heading(b: &mut Builder, words: &Words, level: u8, style: Sty
 }
 
 pub(crate) fn heading(placed: &Work, words: &Words) -> Box<[u8]> {
+    count_heading(placed.in_flight.len(), placed.landed.len(), Word::WorkLandedCount, words)
+}
+
+fn count_heading(flight: u32, landed: u32, landed_word: Word, words: &Words) -> Box<[u8]> {
     let mut parts = List::with_capacity(3);
-    for (count, word) in [(placed.in_flight.len(), Word::WorkFlightCount), (placed.landed.len(), Word::WorkLandedCount)]
-    {
+    for (count, word) in [(flight, Word::WorkFlightCount), (landed, landed_word)] {
         if count == 0 {
             continue;
         }
@@ -562,51 +628,6 @@ fn change_row(
         }
     }
 }
-fn landed(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, times: &mut Times, row: &Landed) {
-    let Some(panel) = panel(root) else { return };
-    for change in &panel.landed_default {
-        if change.task != row.change {
-            continue;
-        }
-        let when = times.say(words, TimeForm::Clock, row.at);
-        let origin = match root.pages().changes() {
-            Some(page) => page.from(row.change),
-            None => None,
-        };
-        let (task, title) = match row.item {
-            Item::Goal(goal) => {
-                let title = match origin {
-                    Some(temper_client_domain::pages::changes::From::Goal(title)) => title,
-                    Some(temper_client_domain::pages::changes::From::Chat(_)) | None => change.title.as_ref(),
-                };
-                (goal, title)
-            }
-            Item::Change(task) => (task, change.title.as_ref()),
-            Item::Milestone(_) | Item::Chat(_) => {
-                unreachable!("landed rows are goals or changes")
-            }
-        };
-        let commit = crate::public::short(&row.commit);
-        let status = match origin {
-            Some(temper_client_domain::pages::changes::From::Chat(_)) if row.item == Item::Change(row.change) => {
-                crate::accounts::words::join(&[
-                    &words.say(Word::WorkAChatWithYou, &[]),
-                    &words.say(Word::ToolSeparator, &[]),
-                    &commit,
-                ])
-            }
-            Some(
-                temper_client_domain::pages::changes::From::Chat(_)
-                | temper_client_domain::pages::changes::From::Goal(_),
-            )
-            | None => commit.as_slice().into(),
-        };
-        let byline = milestone::byline(words, row);
-        work_row(b, words, bindings, task, &when, title, &status, byline.as_deref(), look::WORK_ROW);
-        return;
-    }
-}
-
 #[expect(clippy::too_many_arguments, reason = "a row carries its mark, link, status, byline and row token")]
 pub(crate) fn work_row(
     b: &mut Builder,

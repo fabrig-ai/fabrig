@@ -1,7 +1,10 @@
 //! Work places each item by its own facts (temper/docs/design/client/pages/work.md, 1).
 
+pub mod recent;
 mod state;
+pub(super) mod status;
 pub use state::{WorkState, state};
+pub use status::Branch;
 
 use crate::pages::{Budget, Root, attention};
 
@@ -155,7 +158,7 @@ pub struct LandedMilestone {
     pub completed: Option<Wall>,
 }
 
-/// A week's goal or independent change at its newest default-branch landing.
+/// A goal or independent change in the history kept for Brief and the filter headings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Landed {
     pub item: Item,
@@ -172,7 +175,6 @@ pub struct Work {
     pub known: bool,
     pub in_flight: List<Card>,
     pub landed: List<Landed>,
-    pub goal_branches: u32,
     pub filters: Filters,
 }
 
@@ -203,13 +205,7 @@ impl Default for Facts {
 
 impl Default for Work {
     fn default() -> Self {
-        Self {
-            known: false,
-            in_flight: List::uncapped(),
-            landed: List::uncapped(),
-            goal_branches: 0,
-            filters: Filters::default(),
-        }
+        Self { known: false, in_flight: List::uncapped(), landed: List::uncapped(), filters: Filters::default() }
     }
 }
 
@@ -236,6 +232,20 @@ pub fn place(facts: &Facts, wall: Wall) -> Work {
 /// The places of the rows read so far. Home's Progress can use them before a whole
 /// Work section has answered.
 pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
+    let mut work = flight_placements(facts);
+    let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
+    work.landed = landed_this_week(&facts.landed_default, week_start, wall);
+    work
+}
+
+/// Place Work's cards when the lists have answered; the 24-hour rows have their own input.
+#[must_use]
+pub fn flight(root: &dyn Root, project: u32) -> Option<List<Card>> {
+    let facts = gather_facts(root, project, false)?;
+    if facts.known.all() { Some(flight_placements(&facts).in_flight) } else { None }
+}
+
+fn flight_placements(facts: &Facts) -> Work {
     let changes = ordered_changes(&facts.changes);
     let mut work = Work::default();
     work.filters.changes = changes.len();
@@ -282,7 +292,6 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
             insert_in_flight(facts, &mut work.in_flight, card);
         }
     }
-    let week_start = Wall::from_nanos(wall.as_nanos().saturating_sub(LANDED_THIS_WEEK.as_nanos()));
     let mut queued = Set::with_capacity(changes.len());
     for change in &changes {
         match change.at {
@@ -311,8 +320,6 @@ pub(super) fn placements(facts: &Facts, wall: Wall) -> Work {
             change_card(facts, &mut work.in_flight, row.task);
         }
     }
-    work.goal_branches = goal_branches(&facts.changes, week_start, wall);
-    work.landed = landed_this_week(&facts.landed_default, week_start, wall);
     work
 }
 
@@ -366,22 +373,6 @@ fn on_milestone(facts: &Facts, goal: &Goal) -> bool {
         }
     }
     false
-}
-
-fn goal_branches(changes: &List<Change>, start: Wall, wall: Wall) -> u32 {
-    let mut tasks = Set::with_capacity(changes.len());
-    for change in changes {
-        match change.at {
-            Where::Landed { at, default_branch: false } if at >= start && at <= wall => match change.belongs {
-                Belongs::Goal(_) => {
-                    tasks.insert(change.task).expect("one key per goal-branch task");
-                }
-                Belongs::Chat(_) | Belongs::Nothing => {}
-            },
-            Where::Landed { .. } | Where::Queued { .. } => {}
-        }
-    }
-    tasks.len()
 }
 
 fn landed_this_week(rows: &List<Landing>, start: Wall, wall: Wall) -> List<Landed> {
@@ -592,8 +583,12 @@ pub fn signed(reader: u64, signers: &[w::ChangesSigned]) -> Option<Box<[u8]>> {
 
 /// Gather the four lists only once each has answered (client/pages/README.md, Work).
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "Work joins its four lists and each landing's signers in one facts read")]
 pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
+    gather_facts(root, project, true)
+}
+
+#[expect(clippy::too_many_lines, reason = "Work joins its four lists and each landing's signers in one facts read")]
+fn gather_facts(root: &dyn Root, project: u32, history: bool) -> Option<Facts> {
     use super::changes::State;
     let goals = root.pages().goals()?;
     let milestones = root.pages().milestones()?;
@@ -702,18 +697,20 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
                 })
                 .expect("one fact per change row");
         }
-        for row in &panel.landed_default {
-            facts
-                .landed_default
-                .push(Landing {
-                    task: row.task,
-                    commit: row.commit,
-                    at: Wall::from_nanos(row.at),
-                    belongs: origins(row.goal.as_ref(), row.chat.as_ref()),
-                    signed: signed(reader, row.signed.as_slice()),
-                    milestone: landed_milestone(root, row),
-                })
-                .expect("one fact per default-branch landing");
+        if history {
+            for row in &panel.landed_default {
+                facts
+                    .landed_default
+                    .push(Landing {
+                        task: row.task,
+                        commit: row.commit,
+                        at: Wall::from_nanos(row.at),
+                        belongs: origins(row.goal.as_ref(), row.chat.as_ref()),
+                        signed: signed(reader, row.signed.as_slice()),
+                        milestone: landed_milestone(root, row),
+                    })
+                    .expect("one fact per default-branch landing");
+            }
         }
     }
     if let Some(live) = chats.live(root.client()) {
@@ -763,6 +760,18 @@ fn gather_reds(facts: &mut Facts, task: u64, owed: u32) {
     if owed > 0 {
         facts.reds_owed.push((task, owed)).expect("one count per goal or milestone");
     }
+}
+
+/// A named milestone on the selected row, with completion only in this window.
+#[must_use]
+pub fn window_milestone(root: &dyn Root, row: &w::ChangesLanded, clock: &recent::Clock) -> Option<LandedMilestone> {
+    let mut milestone = landed_milestone(root, row)?;
+    if let Some(at) = milestone.completed
+        && clock.hour(at).is_none()
+    {
+        milestone.completed = None;
+    }
+    Some(milestone)
 }
 
 fn landed_milestone(root: &dyn Root, row: &w::ChangesLanded) -> Option<LandedMilestone> {

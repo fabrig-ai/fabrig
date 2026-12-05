@@ -9,7 +9,7 @@ use crate::pages::{Request, Root, changes};
 use alloc::boxed::Box;
 use jig_client::{Client, Handle, Latest, State, Told, Watchable, contract as c};
 use skein_lib::{Duration, List, Map, Queue, Time, Wall, bytes::copy_of, earliest};
-use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, Way};
+use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, Way};
 
 const LINGER: Duration = Duration::from_secs(60);
 const WIDE_ROWS: u32 = 4;
@@ -271,7 +271,7 @@ pub struct Read {
 
 /// The dashboard shares Home's shown status, including a read made in this entry.
 #[must_use]
-pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles {
+pub fn facts(root: &dyn Root, project: u32, landed: Option<Landed>) -> Tiles {
     let reads = match root.pages().home() {
         Some(home) if home.project == project => home.dashboard.as_ref(),
         Some(_) | None => None,
@@ -295,10 +295,6 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         Some(running(summary, reads))
     } else {
         None
-    };
-    let landed = match status {
-        Status::Shown(status) => Some(landed(status, now, root.zone_minutes())),
-        Status::Unknown | Status::TooLarge(_) => None,
     };
     let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
     let work = if let Some(reads) = reads { reads.work.tile() } else { Ok(None) };
@@ -437,49 +433,26 @@ fn name_slots(live: u32, rows: u32) -> u32 {
     if live > rows { rows.checked_sub(1).expect("room for overflow") } else { rows }
 }
 
-const MINUTE: i128 = 60_000_000_000;
-const HOUR: i128 = 3_600_000_000_000;
-const WINDOW: i128 = 24 * HOUR;
-
-fn landed(status: &ProjectStatus, now: Wall, zone_minutes: i32) -> Landed {
-    let now = i128::from(now.as_nanos());
-    let offset = i128::from(zone_minutes).checked_mul(MINUTE).expect("zone fits i128");
-    let local = now.checked_add(offset).expect("local wall fits i128");
-    let current = now.checked_sub(local.rem_euclid(HOUR)).expect("hour start fits i128");
-    let next = current.checked_add(HOUR).expect("next hour fits i128");
-    let start = next.checked_sub(WINDOW).expect("window start fits i128");
-    let read = if let Some(at) = status.read
-        && let Some(hour) = hour(at, start)
+pub(super) fn landed(
+    selected: &super::super::work::recent::Landings<'_>,
+    clock: &super::super::work::recent::Clock,
+    status: &Status,
+) -> Landed {
+    let read = if let Status::Shown(status) = status
+        && let Some(at) = status.read
+        && let Some(hour) = clock.hour(Wall::from_nanos(at))
     {
-        Some(Read { hour, since: 0 })
+        let mut since = 0_u32;
+        for row in &selected.rows {
+            if row.at > at {
+                since = since.checked_add(1).expect("bounded landing count");
+            }
+        }
+        Some(Read { hour, since })
     } else {
         None
     };
-    let next_hour = match u64::try_from(next) {
-        Ok(at) => Some(Wall::from_nanos(at)),
-        Err(_) => None,
-    };
-    let mut result = Landed { count: 0, hours: [0; 24], read, next_hour };
-    for at in &status.recent_main {
-        let Some(hour) = hour(*at, start) else { continue };
-        let bar = result.hours.get_mut(hour).expect("hour is in the window");
-        *bar = bar.checked_add(1).expect("recent landings fit");
-        result.count = result.count.checked_add(1).expect("recent landings fit");
-        if let Some(read) = &mut result.read
-            && Some(*at) > status.read
-        {
-            read.since = read.since.checked_add(1).expect("recent landings fit");
-        }
-    }
-    result
-}
-
-fn hour(at: u64, start: i128) -> Option<usize> {
-    let since = i128::from(at).checked_sub(start).expect("window difference fits i128");
-    if (0..WINDOW).contains(&since) {
-        return usize::try_from(since.checked_div(HOUR).expect("hour is nonzero")).ok();
-    }
-    None
+    Landed { count: selected.rows.len(), hours: selected.hours, read, next_hour: clock.next_hour() }
 }
 
 #[cfg(test)]

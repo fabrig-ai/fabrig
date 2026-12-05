@@ -36,12 +36,23 @@ fn subject(open: &w::Open) -> Option<w::Subject> {
         .then(|| w::Subject::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap())
 }
 
-fn is_changes(open: &w::Open) -> bool {
+fn family_watch(open: &w::Open) -> Option<f::Watch> {
     if open.subject.owner == w::Owner::Jig {
-        return false;
+        return None;
     }
     let owned = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(&open.subject.record)).unwrap();
-    if let f::Watch::Changes(_) = wire::decode_watching(&owned.record, &f::CEILINGS).unwrap().watch {
+    Some(wire::decode_watching(&owned.record, &f::CEILINGS).unwrap().watch)
+}
+
+fn is_changes(open: &w::Open) -> bool {
+    if let Some(f::Watch::Changes(_)) = family_watch(open) {
+        return true;
+    }
+    false
+}
+
+fn is_status(open: &w::Open) -> bool {
+    if let Some(f::Watch::Status(_)) = family_watch(open) {
         return true;
     }
     false
@@ -75,8 +86,11 @@ fn equal_deliveries_on_open_pages_send_nothing() {
         let rail = inbox(page, None);
         let opens = watches(page).cloned().collect::<Vec<_>>();
         assert!(opens.contains(&rail));
-        if *address == home::address() {
-            assert!(opens.iter().any(is_changes), "Home also receives equal changes deliveries");
+        assert!(opens.iter().any(is_changes), "the page receives equal changes deliveries");
+        if let Address::Home { .. } | Address::Work { .. } = address {
+            assert!(opens.iter().any(is_status), "the page receives equal status deliveries");
+        } else {
+            assert!(!opens.iter().any(is_status), "Goals and Changes do not open status");
         }
         for open in opens {
             deliver(page, project, &open);

@@ -863,3 +863,22 @@ fn home_writing_stops_the_pulse_and_spin_under_reduced_motion() {
         assert_eq!(animations, ["none"], "{selector}");
     }
 }
+
+#[test]
+fn phone_keeps_the_work_landing_chart_time_and_title_but_hides_the_suffix_and_commit() {
+    let phone = media_blocks("@media (width < 760px)")
+        .into_iter()
+        .find(|body| body.contains(".temper-work-day-row"))
+        .expect("the Work landing phone cut");
+    assert_eq!(property_values_in(phone, ".temper-work-day-row", "grid-template-columns"), ["86px minmax(0, 1fr)"]);
+    for suffix in [".temper-work-day-milestone", ".temper-work-day-commit"] {
+        assert_eq!(property_values_in(phone, suffix, "display"), ["none"]);
+    }
+    for kept in [".temper-work-day-chart", ".temper-work-day-hours", ".temper-work-day-time", ".temper-work-day-title"]
+    {
+        assert!(!property_values_in(phone, kept, "display").contains(&"none"));
+    }
+    assert_eq!(property_values(".temper-work-day-hours", "grid-template-columns"), ["repeat(24, minmax(0, 1fr))"]);
+    assert_eq!(property_values(".temper-work-day-hours", "block-size"), ["36px"]);
+    assert_eq!(property_values(".temper-work-day-hour::before", "min-block-size"), ["2px"]);
+}

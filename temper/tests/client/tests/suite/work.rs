@@ -340,9 +340,9 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         vec![
             see(Find::text("Project 1 · Work".as_bytes())),
             see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight.")),
-            see(filter(b"All")),
+            gone(filter(b"All")),
             gone(filter(b"Drafts")),
-            see(filter(b"Goals")),
+            gone(filter(b"Goals")),
             gone(filter(b"Changes")),
             gone(filter(b"Chats")),
             see(Find::named(Role::Link, FIRST_GOAL)),
@@ -370,17 +370,14 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
         (b"Goals".as_slice(), Address::Goals { project: FIRST, filter: GoalsFilter::All }, FIRST_GOAL, FIRST_CHAT),
         (b"All".as_slice(), all.clone(), FIRST_GOAL, SECOND_GOAL),
     ] {
-        run(
-            &mut world,
-            person,
-            vec![Step::Press { find: filter(label) }, see(Find::text(shown)), gone(Find::text(hidden))],
-        );
+        world.go(person, address.clone());
+        run(&mut world, person, vec![see(Find::text(shown)), gone(Find::text(hidden))]);
         assert_eq!(world.root(person).person().pages().address(), &address, "{label:?} is a move");
         assert_eq!(handles(&world, person), held, "{label:?} keeps all three reads");
         assert_eq!(
             (world.front().engine.loads.len(), world.front().note_reads, world.front().open_watches()),
-            reads,
-            "{label:?} reads nothing again",
+            (reads.0, reads.1, if address == all { reads.2 } else { reads.2 - 1 }),
+            "{label:?} keeps the lists, while only Work watches the branch status",
         );
     }
     // The sign-off wait supplies no Work filter; the shared chats route still opens.
@@ -502,12 +499,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
     let outcome = world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let root = world.root(person).person();
-    let tiles = temper_client_domain::pages::home::dashboard::facts(
-        root,
-        FIRST,
-        &temper_client_domain::pages::home::Status::Unknown,
-        skein_lib::Wall::EPOCH,
-    );
+    let tiles = temper_client_domain::pages::home::dashboard::facts(root, FIRST, None);
     assert_eq!(work_number(&world, person), Some(b"9".as_slice()), "the Dashboard holds {:?}", tiles.work);
     let (handle, before) = goal_head(&world, person);
     assert!(before.more);

@@ -496,9 +496,8 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         assert_eq!(skein_ui::outline::check(&tree), None);
         for value in [
             "Shop · Work",
-            "Three in flight, one landed this week.",
+            "Three in flight, one landed in the last 24 hours.",
             "3 queued",
-            "main red",
             "In flight · 3",
             "what needs attention first, then newest started",
             "goal",
@@ -520,8 +519,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
             "The comment is stale",
             "Comment rewritten",
             "queued 2nd",
-            "Landed this week · 1",
-            "signed by Sam",
+            "Landed, last 24 h · 1",
             "in Store shape",
         ] {
             assert!(has(&tree, value), "missing {value}");
@@ -549,7 +547,7 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
         let view_limits = crate::Limits::of(&limits(), &words).unwrap();
         let mut full_view = crate::View::new(&view_limits, &limits(), words.clone(), f::FORGE);
         crate::build(&mut full_view, &page.root, NOW, &mut Queue::uncapped());
-        assert!(has(full_view.tree(), "Three in flight, one landed this week."), "Work's root dispatch");
+        assert!(has(full_view.tree(), "Three in flight, one landed in the last 24 hours."), "Work's root dispatch");
         assert_eq!(skein_ui::outline::check(full_view.tree()), None);
         for retired in ["Drafts ·", "read-barriers.md", "Open the draft"] {
             assert!(!has(full_view.tree(), retired), "retired Work affordance: {retired}");

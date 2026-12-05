@@ -645,7 +645,7 @@ static HOLDS: [Holds; samples::N] = [
     Holds { name: "night-team", heading: "Who owns what on shop", parts: &[Part::Pressed { name: "Night mode" }] },
     Holds {
         name: "rail-new-change",
-        heading: "Four in flight, two landed this week.",
+        heading: "Four in flight, two landed in the last 24 hours.",
         parts: &[
             Part::Named { role: Role::Link, name: "New change" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
@@ -680,7 +680,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "work",
-        heading: "Four in flight, three landed this week.",
+        heading: "Four in flight, three landed in the last 24 hours.",
         parts: &[
             Part::Cards {
                 section: "In flight · 4",
@@ -691,7 +691,7 @@ static HOLDS: [Holds; samples::N] = [
                     "chatwith you · “the comment on vsr_step_many is stale”",
                 ],
             },
-            Part::Named { role: Role::Region, name: "Landed this week · 3" },
+            Part::Named { role: Role::Region, name: "Landed, last 24 h · 3" },
             Part::CardChanges {
                 title: "membership-handoff",
                 changes: &[
@@ -707,10 +707,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Progress, name: "6 / 9" },
             Part::Named { role: Role::Paragraph, name: "Written by the goal at 07:31" },
             Part::Named { role: Role::Paragraph, name: "Written by the goal at 06:55" },
-            Part::Links {
-                style: temper_client_view::look::WORK_FILTERS,
-                names: &["All", "Goals · 2", "Changes · 7", "Waits", "Chats · 1"],
-            },
+            Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Named {
                 role: Role::Paragraph,
                 name: "Six of nine tasks landed on the goal's branch. The witness rejoin fix waits on your answer; two tasks wait on it.",
@@ -720,7 +717,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "work-pair",
-        heading: "Four in flight, two landed this week.",
+        heading: "Four in flight, two landed in the last 24 hours.",
         parts: &[
             Part::Cards {
                 section: "In flight · 4",
@@ -732,10 +729,7 @@ static HOLDS: [Holds; samples::N] = [
                 ],
             },
             Part::Named { role: Role::Link, name: "New change" },
-            Part::Links {
-                style: temper_client_view::look::WORK_FILTERS,
-                names: &["All", "Changes · 6", "Waits", "Chats · 6"],
-            },
+            Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
         ],
@@ -765,7 +759,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "work-empty",
         heading: "Nothing in flight yet.",
         parts: &[
-            Part::Links { style: temper_client_view::look::WORK_FILTERS, names: &["All", "Waits"] },
+            Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Region, name: "In flight · 0" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Work", "Ask temper"] },
         ],
@@ -822,7 +816,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "night-work",
-        heading: "Four in flight, three landed this week.",
+        heading: "Four in flight, three landed in the last 24 hours.",
         parts: &[
             Part::Cards {
                 section: "In flight · 4",

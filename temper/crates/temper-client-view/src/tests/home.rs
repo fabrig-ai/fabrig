@@ -4446,10 +4446,46 @@ fn dashboard_redraws_the_rolling_landed_tile_each_local_hour() {
     for (read, in_window) in [(READ_AT, true), (FIRST - 1, false)] {
         let mut status = dashboard_status();
         status.read = Some(read);
-        status.recent_main = List::from_boxed(Box::new([FIRST - 1, FIRST, FIRST + 1, READ_AT, CURRENT, NEXT]));
+        status.recent_main = List::with_capacity(0);
         status.previous = None;
         status.last_main = None; // No wake from the queue's elapsed span.
-        let mut root = status_home(status, true, false, false);
+        let mut changes = f::home::empty_changes();
+        changes.landed_default = List::with_capacity(6);
+        for (task, at) in [(10, FIRST - 1), (11, FIRST), (12, FIRST + 1), (13, READ_AT), (14, CURRENT), (15, NEXT)] {
+            changes
+                .landed_default
+                .push(w::ChangesLanded {
+                    task,
+                    title: b"Track the day".as_slice().into(),
+                    at,
+                    default_branch: true,
+                    commit: [1; 32],
+                    signed: List::with_capacity(0),
+                    goal: None,
+                    chat: None,
+                    milestone: None,
+                })
+                .unwrap();
+        }
+        let status = StatusFixture {
+            document: Some(status),
+            changes: Some(changes),
+            answered: true,
+            goals: false,
+            shown: false,
+            goal_rows: None,
+            decisions: None,
+        };
+        let (mut root, _) = home_documents_with_status(
+            forge_rows(true),
+            true,
+            true,
+            Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
+            None,
+            Some(&[]),
+            true,
+            Some(&status),
+        );
         root.set_zone_minutes(ZONE);
         for browser in [true, false] {
             let mut view = new_home_view(browser);

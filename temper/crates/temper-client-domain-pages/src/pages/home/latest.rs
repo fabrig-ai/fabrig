@@ -1,8 +1,9 @@
 //! Dashboard's newest events (temper/docs/design/client/pages/home.md, 1.1, Latest).
-use super::super::{Root, changes, decided};
+use super::super::{Root, decided};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
-use skein_lib::{List, Map, Set, Wall};
+use skein_lib::{List, Map, Wall};
+use temper_client_protocol_wire::v1::ChangesLanded;
 
 pub const LATEST_ROWS: u32 = 5;
 
@@ -34,25 +35,14 @@ pub enum LatestKind {
     Started,
 }
 
-#[derive(Debug)]
-struct Candidate<'a> {
-    title: &'a [u8],
-    landed_goal: Option<u64>,
-}
-
-pub(super) fn facts(root: &dyn Root, project: u32, wall: Wall) -> LatestEvents {
+pub(super) fn facts(
+    root: &dyn Root,
+    project: u32,
+    wall: Wall,
+    landings: &[&ChangesLanded],
+    changes_too_large: Option<jig_client::TooLarge>,
+) -> LatestEvents {
     let pages = root.pages();
-    let (landings, changes_too_large) = match pages.changes() {
-        Some(changes) if changes.project == project => {
-            let refused = changes.too_large(root.client());
-            let rows = match changes.state() {
-                changes::State::Shown(panel) if refused.is_none() => panel.landed_default.as_slice(),
-                changes::State::Loading | changes::State::Shown(_) | changes::State::Ended => &[],
-            };
-            (rows, refused)
-        }
-        Some(_) | None => (&[][..], None),
-    };
     // Read the document, not Decided for you's seven rows: non-starts do not count here.
     let (decisions, decided_too_large) = match pages.decisions(project) {
         decided::Document::Delivered(document) => (document.rows.as_slice(), None),
@@ -62,12 +52,12 @@ pub(super) fn facts(root: &dyn Root, project: u32, wall: Wall) -> LatestEvents {
     let bound = u32::try_from(landings.len().saturating_add(decisions.len())).expect("two bounded documents fit");
     let mut candidates = Map::with_capacity(bound);
     for (index, row) in landings.iter().enumerate() {
-        let candidate = match &row.goal {
-            Some(goal) => Candidate { title: &goal.title, landed_goal: Some(goal.task) },
-            None => Candidate { title: &row.title, landed_goal: None },
+        let title = match &row.goal {
+            Some(goal) => goal.title.as_ref(),
+            None => row.title.as_ref(),
         };
         candidates
-            .insert((Reverse(row.at), LatestKind::Landed, row.task, index), candidate)
+            .insert((Reverse(row.at), LatestKind::Landed, row.task, index), title)
             .expect("one candidate per landing");
     }
     let mut expires: Option<Wall> = None;
@@ -80,19 +70,13 @@ pub(super) fn facts(root: &dyn Root, project: u32, wall: Wall) -> LatestEvents {
                 None => end,
             });
             candidates
-                .insert((Reverse(row.at), LatestKind::Started, row.task, index), Candidate { title, landed_goal: None })
+                .insert((Reverse(row.at), LatestKind::Started, row.task, index), title.as_ref())
                 .expect("one candidate per decision");
         }
     }
     let mut rows = List::with_capacity(LATEST_ROWS);
-    let mut goals = Set::with_capacity(LATEST_ROWS);
-    for ((Reverse(at), kind, _, _), row) in &candidates {
-        if let Some(goal) = row.landed_goal
-            && !goals.insert(goal).expect("at most one goal per row")
-        {
-            continue;
-        }
-        rows.push(LatestRow { at: Wall::from_nanos(*at), kind: *kind, title: row.title.into() })
+    for ((Reverse(at), kind, _, _), title) in &candidates {
+        rows.push(LatestRow { at: Wall::from_nanos(*at), kind: *kind, title: (*title).into() })
             .expect("Latest keeps five rows");
         if rows.len() == LATEST_ROWS {
             break;
