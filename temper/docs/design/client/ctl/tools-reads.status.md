@@ -1,7 +1,8 @@
 # tools-reads: status
 
-2026-12-04. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
+2026-12-05. Where the tree's code lags or departs from [tools-reads.md](tools-reads.md).
 
+- **Not yet:** 1: the tools' table has no `task output`, and `task show` takes no `--output` [in flight: change 34839].
 
 
 - **Not yet:** 1: `settings show charter NUMBER --project PROJECT` heads the
