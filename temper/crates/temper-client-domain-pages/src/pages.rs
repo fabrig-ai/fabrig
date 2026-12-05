@@ -1888,7 +1888,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return false;
     }
     if let Some(chat) = &mut pages.chat
-        && chat.copy_told(client, &told, env.limits.forge)
+        && chat.copy_told(client, &told, env, out)
     {
         return true;
     }
@@ -2526,7 +2526,7 @@ fn went(
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
             } else {
-                chat.watch_copy(out);
+                chat.watch_copy(pages.launchpad.then_some(env.limits.forge), out);
             }
             if started {
                 chat.composer_focus = 1;
