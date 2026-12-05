@@ -91,7 +91,7 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
@@ -188,7 +188,17 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   rows that ask it (5). `goal_branch_landing`, only for a change, is
   the owning goal and recorded observation time of its landing into
   that goal's branch (`../../domain/forge/change/records.md`, 1).
-  No clock for an older row without evidence. `attention`, appended to
+  No clock for an older row without evidence. `recipe` is the recorded
+  name of a change procedure's child from the change in its requester
+  (`../../domain/ways/README.md`, 7), not a charter name. Work uses it
+  only when Jig's line names no recipe. The writer's name is kept in
+  the resolved change parameter and its saved rule. At admission of a
+  writer or gate child, the change associates the selected recipe name
+  with that task number; a review shared with the floor takes its name
+  from the way-gate alias. Keep the bounded display fact with the change
+  when the child ends or a new delegate replaces it. It adds no recipe
+  edge. An unnamed job, floor-only gate or handed producer doesn't take
+  a guessed name. The older layout defaults to no names. `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its
