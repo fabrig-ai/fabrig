@@ -575,3 +575,10 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   row needs the body's rows in view, which skein's screen doesn't report
   yet (`skein/docs/design/ui/screen.md`, 10). Default: left out until
   skein's screen reports what is in view; the user, 2026-12-05.
+- **Files between a chat and its person** (`../../../draft/chat-files.md`,
+  7, *the pane*): the chat's handed files join this pane beside the
+  copy's changes. What 10 gained from the user's request of 2026-12-05
+  is kept small for them: the pane's three states and keys are as
+  before, opened by Ctrl-o alone, and a turn's row names the copy's
+  changed files alone, so handed files take their own place when the
+  milestone designs it.
