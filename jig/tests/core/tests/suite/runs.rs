@@ -939,6 +939,8 @@ fn park_with_saved_resource(world: &mut World, channel: Token, spent: u64, saved
             run: Token::new(task),
             attempt: Token::new(attempt),
             answer: host::Answer::Run(Box::new(RunAnswer {
+                bound: None,
+                cut: Box::new([]),
                 turns: 1,
                 spent,
                 read: None,
@@ -946,6 +948,7 @@ fn park_with_saved_resource(world: &mut World, channel: Token, spent: u64, saved
                 ending: Ending::Parked { work: Work { left: None, saved: None } },
             })),
             end: None,
+            stopped: tasks::RunStop::empty(),
             saved: Some(Box::new([saved])),
             invalid_saved: false,
             invalid: false,

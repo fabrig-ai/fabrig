@@ -1108,7 +1108,7 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
             let headline = temper_client_domain::pages::calls::first_line(line.bytes());
-            let row = skein_lib::bytes::concat(&[&words.say(Word::NowWritten, &[]), headline]);
+            let row = concat(&[&words.say(Word::NowWritten, &[]), headline]);
             let line = crate::common::chat::cut_title(&row, 80, false);
             b.open(Role::Paragraph);
             b.style(look::ROLE_STATUS_UPDATE);
