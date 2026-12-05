@@ -48,7 +48,7 @@ ccfffffffffffffffffffff.........................................................
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 .jjjjjjfffmmmmmfffmmmmmmmmmmmmmmmmmmmmmm............................ccccccccccc.
 --
-a: fore #7A736A back #EBEAE9
+a: fore #B8664E back #EBEAE9 bold
 b: back #EBEAE9
 c: fore #B8664E
 d: fore #24706B
