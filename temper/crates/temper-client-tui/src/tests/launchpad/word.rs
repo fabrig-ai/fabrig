@@ -1,6 +1,6 @@
 //! temper/docs/design/client/tui/pages/launchpad.md, 7, *Commands from a bare word*.
-use super::{CHAT, PROJECT, build, chat_words, f, list_home};
-use crate::{Arrow, Event, Own, Told, Tui, View, look};
+use super::{CHAT, PROJECT, build, chat_words, f, list_home, pick};
+use crate::{Arrow, Event, Own, Row, Told, Tui, View, look};
 use skein_ui::{Act, Node, Role, State};
 use skein_ui_screen::options;
 use temper_client_domain::{self as d, Domain, pages::chat_name};
@@ -89,6 +89,7 @@ fn slash_prefix_keeps_all_offered_rows_in_place() {
 fn bare_words_do_not_suggest_outside_the_project_launchpad() {
     use super::super::foot::{TaskState, root_state};
     const WORD: &[u8] = b"t";
+    const DRAFT: &[u8] = b"th";
     let mut chat = root_state(true, true, true, false, false, TaskState::Idle);
     page_act(&mut chat, d::pages::Act::MessageWords { words: WORD.into() });
     let (none, _) = f::live(Some(f::me(&[])));
@@ -98,15 +99,22 @@ fn bare_words_do_not_suggest_outside_the_project_launchpad() {
     chat_words(&mut home, WORD);
     let mut place = Tui::new(f::ADDRESS);
     place.step(Told::Place { command: Some(Own::Ask) });
+    let mut tui = Tui::new(f::ADDRESS);
+    for (root, tui) in [(&chat, &tui), (&none, &no_project), (&home, &place)] {
+        quiet(&build(root, tui), WORD);
+    }
+
     let mut renaming = list_home();
+    chat_words(&mut renaming, DRAFT);
+    pick(&mut tui, Some(Row::Chat { task: CHAT }), true);
     page_act(
         &mut renaming,
         d::pages::Act::ChatName(chat_name::Act::Open { project: PROJECT, task: CHAT, words: WORD.into() }),
     );
-    let tui = Tui::new(f::ADDRESS);
-    for (root, tui) in [(&chat, &tui), (&none, &no_project), (&home, &place), (&renaming, &tui)] {
-        quiet(&build(root, tui), WORD);
-    }
+    let view = build(&renaming, &tui);
+    quiet(&view, DRAFT);
+    let field = view.tree().find(view.row_name_node().expect("the rename is drawn on the row")).unwrap();
+    assert_eq!(field.value.as_ref().unwrap().text.as_ref(), WORD);
 }
 
 fn page_act(root: &mut Domain, act: d::pages::Act) {
