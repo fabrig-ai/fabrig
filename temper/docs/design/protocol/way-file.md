@@ -589,7 +589,7 @@ each a whole line from its first byte:
   later build's keeps its own refusal and is no row until a build reads
   it.
 - **Rendered** as the reference page `way-file` (`documentation.md`, 8),
-  from which Ask temper proposes a way (`way-gallery.md`, 3).
+  from which a chat writes a way (`way-gallery.md`, 3).
 
 ## 8. The stock ways
 
