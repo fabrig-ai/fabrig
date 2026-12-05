@@ -517,6 +517,31 @@ fn the_themes_are_valid_and_name_every_look() {
 }
 
 #[test]
+fn way_tags_take_the_webs_word_colours_without_ground() {
+    for (style, name, dark, light) in [
+        (look::WAY_1, b"tui-way-1", rgb(0xa9, 0xc8, 0xff), rgb(0x1e, 0x40, 0xaf)),
+        (look::WAY_2, b"tui-way-2", rgb(0xcb, 0xbd, 0xfd), rgb(0x5b, 0x34, 0xc9)),
+        (look::WAY_3, b"tui-way-3", rgb(0xcb, 0xd5, 0xe1), rgb(0x33, 0x41, 0x55)),
+        (look::WAY_4, b"tui-way-4", rgb(0x99, 0xf6, 0xe4), rgb(0x0f, 0x76, 0x6e)),
+        (look::WAY_5, b"tui-way-5", rgb(0xfc, 0xd3, 0x4d), rgb(0x92, 0x40, 0x0e)),
+        (look::WAY_6, b"tui-way-6", rgb(0xf9, 0xa8, 0xd4), rgb(0x9d, 0x17, 0x4d)),
+    ] {
+        assert_eq!(look::NAMES.style(style), Some(name.as_slice()));
+        for (scheme, colour) in [(Scheme::Dark, dark), (Scheme::Light, light)] {
+            let theme = theme(scheme, None);
+            let mut paint = None;
+            for row in &theme.styles {
+                if row.style == style {
+                    paint = Some(row.paint);
+                    break;
+                }
+            }
+            assert_eq!(paint, Some(fore(colour)), "{scheme:?}: {style:?}");
+        }
+    }
+}
+
+#[test]
 fn the_palette_names_eleven_colours_in_order() {
     let mut failures = skein_lib::List::with_capacity(2);
     for (scheme, colours) in [

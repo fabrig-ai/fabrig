@@ -101,7 +101,7 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .checked_add(64)?
         .checked_add(brief_header)?
         .checked_add(Word::NotKept.capacity(domain)?)?
-        .checked_add(Word::YourGoals.capacity(domain)?)?
+        .checked_add(Word::YourWorkInFlight.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
         .checked_add(256)?
         .checked_add(Word::NeedsYou.capacity(domain)?)?

@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, Watchable, contract as c, shapes};
+use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, contract as c, shapes};
 use skein_lib::{Env, List, Queue, Time, Wall};
 
 /// The launchpad's page reads while another page stands. The foreground owns
@@ -452,8 +452,6 @@ fn card_handle(need: Option<Need<'_>>) -> Option<Handle> {
 #[derive(Debug)]
 pub struct Brief {
     pub(super) shown: bool,
-    goals: Handle,
-    query: Option<c::TaskQuery>,
     work: Option<Box<WorkReads>>,
 }
 
@@ -465,22 +463,10 @@ struct WorkReads {
 }
 
 impl Brief {
-    pub(super) fn new(next: &mut u64) -> Self {
-        let goals = Handle { asker: Owner::Pages.asker(), number: *next };
-        *next = next.checked_add(1).expect("page handles fit");
-        Self { shown: true, goals, query: None, work: None }
+    pub(super) const fn new() -> Self {
+        Self { shown: true, work: None }
     }
-    #[must_use]
-    pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
-        let document = client.document(self.goals)?;
-        if document.state == jig_client::State::Ended || document.too_large.is_some() {
-            return None;
-        }
-        match document.latest {
-            Some(Latest::Jig(c::Delivery::Tasks(tasks))) => Some(tasks),
-            Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
-        }
-    }
+
     /// The live line of a piece on Brief's complete root list.
     #[must_use]
     pub fn line(&self, client: &Client, task: u64) -> Option<&c::TaskLine> {
@@ -495,11 +481,6 @@ impl Brief {
 
     #[must_use]
     pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
-        if let Some(document) = client.document(self.goals)
-            && let Some(refused) = document.too_large
-        {
-            return Some(refused);
-        }
         let reads = self.work.as_ref()?;
         reads.roots.too_large(client).or(reads.ways.too_large(client)).or(reads.changes.too_large(client))
     }
@@ -507,7 +488,7 @@ impl Brief {
     pub(super) fn configure(
         &mut self,
         project: u32,
-        me: &c::Me,
+        _me: &c::Me,
         next: &mut u64,
         limits: &Limits,
         out: &mut Queue<Request>,
@@ -519,34 +500,8 @@ impl Brief {
             changes.configure(next, limits.forge, out);
             self.work = Some(Box::new(WorkReads { roots, ways, changes }));
         }
-        let query = match shapes::template(me, project, shapes::GOAL) {
-            Some(template) => Some(c::TaskQuery {
-                parts: List::with_capacity(0),
-                project: Some(project),
-                requester: Some(c::Requester::Person(me.party.number)),
-                root: None,
-                parent: None,
-                label: Some(template.label),
-                phase: None,
-                executor: None,
-                tracked: Some(true),
-                work_roots: false,
-                order: c::QueryOrder::Activity,
-            }),
-            None => None,
-        };
-        if self.query == query {
-            return;
-        }
-        self.leave_goals(out);
-        self.query.clone_from(&query);
-        if let Some(query) = query {
-            out.push(Request::Client(jig_client::Event::Watch {
-                handle: self.goals,
-                subject: Watchable::Jig(c::Subject::Tasks { query, window: limits.client.domain.rows }),
-            }));
-        }
     }
+
     pub(super) fn told(
         &mut self,
         told: &Told,
@@ -555,11 +510,6 @@ impl Brief {
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
-        if let Told::Changed { handle } | Told::Ended { handle, .. } = told
-            && *handle == self.goals
-        {
-            return true;
-        }
         let Some(reads) = &mut self.work else { return false };
         if reads.roots.told(client, told, out) || reads.roots.list.page(told, env, next, out) {
             reads.roots.retain_parts();
@@ -579,17 +529,10 @@ impl Brief {
     }
 
     pub(super) fn leave(self, out: &mut Queue<Request>) {
-        self.leave_goals(out);
         if let Some(mut reads) = self.work {
             reads.roots.leave(out);
             reads.ways.leave(out);
             reads.changes.leave(out);
-        }
-    }
-
-    fn leave_goals(&self, out: &mut Queue<Request>) {
-        if self.query.is_some() {
-            out.push(Request::Client(jig_client::Event::Unwatch { handle: self.goals }));
         }
     }
 }
@@ -625,7 +568,7 @@ pub fn brief(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: bool,
     if let Some(inbox) = &pages.inbox {
         pages.next = pages.next.max(inbox.next);
     }
-    home.brief = Some(Brief::new(&mut pages.next));
+    home.brief = Some(Brief::new());
     if let Some(me) = me {
         home.configure(me, &mut pages.next, &env.limits, out);
     }

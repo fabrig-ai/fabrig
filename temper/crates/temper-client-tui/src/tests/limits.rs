@@ -327,9 +327,10 @@ fn the_trees_fit_their_limits() {
                     .push(launchpad::Entry::Activity(launchpad::Activity {
                         row: crate::Row::Goal { task: u64::from(task) },
                         title: title.as_bytes().into(),
+                        tag: Some(launchpad::Tag { words: b"milestone".as_slice().into(), paint: look::WAY_1 }),
                         at: b"Fri 18:40".as_slice().into(),
                         state: b"waiting on you".as_slice().into(),
-                        delegates: b"2 of 3 tasks".as_slice().into(),
+                        delegates: b"2 of 3".as_slice().into(),
                         paint: look::CHAT_WAITING,
                         closable: false,
                         tick: None,

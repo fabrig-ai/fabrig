@@ -1,7 +1,7 @@
-//! Brief's headline, latest brief and goals (temper/docs/design/client/tui/pages/launchpad.md, 3).
+//! Brief's headline, latest brief and work in flight (temper/docs/design/client/tui/pages/launchpad.md, 3).
 use super::{Entry, Launchpad, activity, add_tick, push, refused_lines};
 use crate::{
-    Row, look,
+    look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{chats, home},
+    pages::{home, launchpad},
 };
 use temper_client_view_parts::{
     common::home::{needs_sentence, number_word, top_line},
@@ -86,28 +86,23 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
     } else if !status(part, root, project, needs, words) {
         return;
     }
-    let (rows, refused) = goals(root);
-    if let Some(tasks) = rows {
-        for row in activity::newest(&tasks.rows) {
-            if row.project != project
-                || row.requester != c::Requester::Person(me.party.number)
-                || row.ended_at.is_some()
-                || chats::ended(&row.chip)
-            {
-                continue;
-            }
-            let row = activity::read(row, Row::Goal { task: row.chip.task }, false, me, words, part.wall);
-            part.entries.push(Entry::Activity(row)).expect("launchpad goal rows");
+    let Some(reads) = root.pages().launchpad_brief() else { return };
+    let client = root.client();
+    if let Some(pieces) = launchpad::work(root, project) {
+        for piece in pieces.into_boxed() {
+            let Some(line) = reads.line(client, piece.task) else { continue };
+            let row = activity::piece(piece, line, me, words, part.wall);
+            part.entries.push(Entry::Activity(row)).expect("launchpad work rows");
         }
     }
-    let heading = words.say(Word::YourGoals, &[]);
-    if !part.entries.is_empty() {
+    let refused = reads.too_large(client);
+    if !part.entries.is_empty() || refused.is_some() {
+        let heading = words.say(Word::YourWorkInFlight, &[]);
         gap(part);
         push(&mut part.before, Role::Paragraph, &heading, Some(look::HEAD));
-    }
-    if let Some(refused) = refused {
-        gap(part);
-        refused_lines(&mut part.before, words, &heading, refused);
+        if let Some(refused) = refused {
+            refused_lines(&mut part.before, words, &heading, refused);
+        }
     }
 }
 
@@ -141,12 +136,6 @@ fn status(part: &mut Launchpad, root: &Domain, project: u32, needs: home::Needs,
         home::Status::Unknown => {}
     }
     true
-}
-
-fn goals(root: &Domain) -> (Option<&c::Tasks>, Option<jig_client::TooLarge>) {
-    let Some(reads) = root.pages().launchpad_brief() else { return (None, None) };
-    let client = root.client();
-    (reads.goals(client), reads.too_large(client))
 }
 
 fn gap(part: &mut Launchpad) {

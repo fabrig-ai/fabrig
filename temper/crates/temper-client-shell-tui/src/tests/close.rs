@@ -174,7 +174,7 @@ fn left_leaves_an_empty_chat() {
     host.frame();
     host.report(Report::Key(Key::Char('h')));
     typed(&mut host, b"");
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     assert_eq!(host.focus.caret, 1, "the box can clear before the stored caret moves");
     left_goes_home(&mut host, "");
 }
@@ -252,7 +252,7 @@ fn escape_pause(words: &str) {
     host.report(Report::Key(Key::Char('/')));
     assert_eq!(host.event_of(&Key::Escape), Some(Event::Dismiss));
     empty(&host.report(Report::Key(Key::Escape)));
-    assert_eq!(host.words(), []);
+    assert_eq!(host.words(), b"");
     host.frame();
     if !words.is_empty() {
         host.report(Report::Key(Key::Paste(words.as_bytes().into())));
@@ -604,7 +604,7 @@ fn slash_close_asks_before_closing_the_picked_chat() {
         let duties = if press { host.report(Report::Key(Key::Enter)) } else { give(&mut host, Event::Send) };
         assert_eq!(sent_ask(&duties), []);
         row_close_prompt(&mut host, NEWEST);
-        assert_eq!(host.words(), []);
+        assert_eq!(host.words(), b"");
     }
 }
 
@@ -727,7 +727,7 @@ fn ignores_deletion(host: &mut Host, row: Row) {
 
 #[test]
 fn delete_and_backspace_do_nothing_on_non_chat_rows() {
-    ignores_deletion(&mut goal_host(), Row::Goal { task: NEWEST });
+    ignores_deletion(&mut milestone_host(), Row::Goal { task: NEWEST });
     let mut need = waiting_at(false);
     let object = shared_question(&need);
     give(&mut need, Event::Tab { tab: Tab::Needs });

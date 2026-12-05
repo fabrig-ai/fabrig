@@ -202,18 +202,19 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
-        styles: styles(&palette, back),
+        styles: styles(scheme, &palette, back),
         glyphs: Glyphs { focus: '❯', mask: '•' },
     }
 }
 
-fn styles(palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
+fn styles(scheme: Scheme, palette: &[(&str, Rgb); 11], back: Option<Rgb>) -> Box<[StyleLook]> {
     let common = common_styles(palette, back);
     let markdown = markdown_styles(palette);
     let copy = copy_styles(palette);
     let launchpad = launchpad_styles(palette);
+    let ways = way_styles(scheme);
     let output = output_styles(palette);
-    let groups = [common.as_slice(), &markdown, &copy, &launchpad, &output];
+    let groups = [common.as_slice(), &markdown, &copy, &launchpad, &ways, &output];
     let mut count = 0_usize;
     for group in groups {
         count = count.saturating_add(group.len());
@@ -341,6 +342,35 @@ fn launchpad_styles(palette: &[(&str, Rgb); 11]) -> [StyleLook; 14] {
         style(look::NEED_OTHER, fore(dim)),
         style(look::HEADLINE, Paint { bold: true, ..Paint::NONE }),
         StyleLook { mark: Some(Mark { glyph: '•', paint: fore(dim), gap: 1 }), ..style(look::POINTS, Paint::NONE) },
+    ]
+}
+
+fn way_styles(scheme: Scheme) -> [StyleLook; 6] {
+    let [one, two, three, four, five, six] = match scheme {
+        Scheme::Dark => [
+            rgb(0xa9, 0xc8, 0xff),
+            rgb(0xcb, 0xbd, 0xfd),
+            rgb(0xcb, 0xd5, 0xe1),
+            rgb(0x99, 0xf6, 0xe4),
+            rgb(0xfc, 0xd3, 0x4d),
+            rgb(0xf9, 0xa8, 0xd4),
+        ],
+        Scheme::Light => [
+            rgb(0x1e, 0x40, 0xaf),
+            rgb(0x5b, 0x34, 0xc9),
+            rgb(0x33, 0x41, 0x55),
+            rgb(0x0f, 0x76, 0x6e),
+            rgb(0x92, 0x40, 0x0e),
+            rgb(0x9d, 0x17, 0x4d),
+        ],
+    };
+    [
+        style(look::WAY_1, fore(one)),
+        style(look::WAY_2, fore(two)),
+        style(look::WAY_3, fore(three)),
+        style(look::WAY_4, fore(four)),
+        style(look::WAY_5, fore(five)),
+        style(look::WAY_6, fore(six)),
     ]
 }
 

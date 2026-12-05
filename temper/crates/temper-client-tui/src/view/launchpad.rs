@@ -11,6 +11,8 @@ use crate::{
     Row, Tab, Tui, look,
     words::{Word, Words},
 };
+#[cfg(test)]
+pub(crate) use activity::Tag;
 use alloc::boxed::Box;
 use jig_client::{Link, contract as c};
 use skein_lib::{
