@@ -375,27 +375,156 @@ fn the_head_scrolls_with_the_conversation_but_the_rule_stays() {
     assert!(end.contains("talking with Porter on 127.0.0.1:8367 ──"), "{end}");
 }
 
-#[test]
-fn a_refreshed_now_replaces_only_the_heads_second_row() {
-    use jig_client::{Down, Readable, UnlinkedRequest, Up};
-    let (mut root, watches) = f::talk_watching("open", &[], c::Budgets::On);
-    let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Size { columns: FULL.columns });
-    let before = frame(&build(&root, &tui), FULL, &mut Focus::default());
+// Short enough to hide earlier replies, but with room to page back inside them.
+const BACK: Size = Size { columns: 80, rows: 9 };
+const EARLIER: &[u8] = b"earlier";
+const OLDEST: &[u8] = b"oldest";
 
-    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
-    task.last_activity = WALL;
-    let mut out = chat::chat_event(
+fn history_reply(position: u64, reply: &[u8]) -> c::DecodedActivityLine {
+    let mut row = f::conversation::turn(&[c::Block::Text(f::conversation::text(reply))]);
+    let attempt = f::conversation::ATTEMPT;
+    let turn = u32::try_from(position).unwrap();
+    row.source.position = position;
+    row.source.line = c::Activity::Turn { reply: position, attempt, turn, read: None };
+    row.decoded.as_mut().unwrap().name.number = turn;
+    row
+}
+
+fn open_in_three_pages(view: &mut crate::View, at_start: bool) -> (Domain, skein_lib::Token, Focus, String) {
+    use f::conversation::{Input, activity_read, chat_limits, line, reply_activity, root_watching, task};
+    let mut role = task();
+    role.talk = Some(c::Talk { party: 73, opened: f::NOW, last: f::NOW });
+    let input = Input {
+        talk: true,
+        hold_activity: true,
+        task: Some(Box::new(role)),
+        rows: Box::new([
+            history_reply(8, b"Next to last reply"),
+            history_reply(
+                9,
+                b"Final reply has enough words to wrap at this width: its second row is still the newest.",
+            ),
+        ]),
+        ..Input::empty()
+    };
+    let (mut root, watches) = root_watching(&input, chat_limits());
+    let tui = back_tui();
+    let mut focus = Focus { follow: true, ..Focus::default() };
+    let waiting = back_frame(view, &root, &tui, &mut focus);
+    assert!(waiting.contains("a standing role") && waiting.contains("Reply"), "{waiting}");
+    let out = reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(EARLIER));
+    assert_eq!(back_frame(view, &root, &tui, &mut focus), waiting);
+    let out = reply_activity(
         &mut root,
+        activity_read(out, EARLIER),
+        Box::new([history_reply(6, b"Middle reply"), history_reply(7, b"Later reply")]),
+        Some(OLDEST),
+    );
+    assert_eq!(back_frame(view, &root, &tui, &mut focus), waiting);
+
+    let (rows, before): (Box<[_]>, _) = if at_start {
+        (
+            Box::new([
+                history_reply(2, b"Before the talk opened"),
+                line(3, c::Activity::TalkOpened { party: 73 }),
+                history_reply(5, b"First held reply"),
+            ]),
+            None,
+        )
+    } else {
+        // The third page repeats its incoming cursor, so the opening ends here.
+        (Box::new([history_reply(5, b"First held reply")]), Some(OLDEST))
+    };
+    reply_activity(&mut root, activity_read(out, OLDEST), rows, before);
+    let end = back_frame(view, &root, &tui, &mut focus);
+    (root, watches.task.unwrap(), focus, end)
+}
+
+fn back_frame(view: &mut crate::View, root: &Domain, tui: &Tui, focus: &mut Focus) -> String {
+    crate::build(view, tui, root, WALL, &mut Queue::uncapped());
+    frame(view, BACK, focus)
+}
+
+fn back_tui() -> Tui {
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: BACK.columns });
+    tui
+}
+
+#[test]
+fn a_talk_opens_once_at_the_end_after_three_pages() {
+    let (root, _, focus, end) = open_in_three_pages(&mut f::view(), true);
+    assert!(end.contains("Final reply") && end.contains("the newest."), "{end}");
+    assert!(!end.contains("First held reply"), "{end}");
+    assert!(focus.follow);
+    let start = frame(&build(&root, &back_tui()), FULL, &mut Focus::default());
+    assert!(start.contains("First held reply") && !start.contains("Before the talk opened"), "{start}");
+}
+
+#[test]
+fn a_talk_read_back_keeps_its_top_line_across_activity_and_now_reads() {
+    use f::conversation::{activity_read, line, reply_activity};
+    let view = &mut f::view();
+    let (mut root, watch, mut focus, end) = open_in_three_pages(view, false);
+    let tui = back_tui();
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+    deliver_task(&mut root, watch, &task);
+    let read = activity_read(older(&mut root), OLDEST);
+    reply_activity(&mut root, read, Box::new([history_reply(5, b"First held reply")]), Some(OLDEST));
+    assert_eq!(back_frame(view, &root, &tui, &mut focus), end);
+
+    // Page Up keeps the composer focused and moves the scroll by one page.
+    focus.follow = false;
+    focus.scroll = focus.scroll.saturating_sub(u32::from(focus.rows.saturating_sub(1).max(1)));
+    let page = back_frame(view, &root, &tui, &mut focus);
+    let line_at_top = page.lines().next().unwrap();
+    assert!(line_at_top.starts_with("✦ "), "{page}");
+    let scroll = focus.scroll;
+    let read = activity_read(older(&mut root), OLDEST);
+    reply_activity(
+        &mut root,
+        read,
+        Box::new([line(3, c::Activity::TalkOpened { party: 73 }), history_reply(4, b"One reply earlier")]),
+        None,
+    );
+    let prepended = back_frame(view, &root, &tui, &mut focus);
+    assert_eq!(prepended.lines().next(), Some(line_at_top));
+    assert!(focus.scroll > scroll);
+
+    task.last_activity = WALL;
+    let out = deliver_task(&mut root, watch, &task);
+    answer_now(&mut root, out);
+    let status = back_frame(view, &root, &tui, &mut focus);
+    assert_eq!(status.lines().next(), Some(line_at_top));
+    assert_eq!(status, prepended, "the status row is above this window");
+    assert!(frame(&build(&root, &tui), FULL, &mut Focus::default()).contains("NOW LINE"));
+
+    task.last_activity = Wall::from_nanos(WALL.as_nanos().checked_add(1).unwrap());
+    let out = deliver_task(&mut root, watch, &task);
+    answer_now(&mut root, out);
+    assert_eq!(back_frame(view, &root, &tui, &mut focus), status);
+}
+
+fn older(root: &mut Domain) -> Queue<d::Request> {
+    chat::chat_event(root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Older) })
+}
+
+fn deliver_task(root: &mut Domain, watch: skein_lib::Token, task: &c::Task) -> Queue<d::Request> {
+    chat::chat_event(
+        root,
         d::Event::Client {
             event: jig_client::Event::Up {
-                up: Up::Watched {
-                    watch: watches.task.unwrap(),
-                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))),
+                up: jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))),
                 },
             },
         },
-    );
+    )
+}
+
+fn answer_now(root: &mut Domain, mut out: Queue<d::Request>) {
+    use jig_client::{Down, Readable, UnlinkedRequest, Up};
     let (read, scope) = loop {
         if let d::Request::Unlinked {
             request:
@@ -414,7 +543,7 @@ fn a_refreshed_now_replaces_only_the_heads_second_row() {
     let mut page = launchpad::team::now(scope);
     page.rows.get_mut(0).unwrap().changed = Some(WALL);
     chat::chat_event(
-        &mut root,
+        root,
         d::Event::Client {
             event: jig_client::Event::Up {
                 up: Up::ReadDone {
@@ -424,6 +553,19 @@ fn a_refreshed_now_replaces_only_the_heads_second_row() {
             },
         },
     );
+}
+
+#[test]
+fn a_refreshed_now_replaces_only_the_heads_second_row() {
+    let (mut root, watches) = f::talk_watching("open", &[], c::Budgets::On);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: FULL.columns });
+    let before = frame(&build(&root, &tui), FULL, &mut Focus::default());
+
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+    task.last_activity = WALL;
+    let out = deliver_task(&mut root, watches.task.unwrap(), &task);
+    answer_now(&mut root, out);
     let after = frame(&build(&root, &tui), FULL, &mut Focus::default());
     let before: Vec<_> = before.lines().take(usize::from(FULL.rows)).collect();
     let after: Vec<_> = after.lines().take(usize::from(FULL.rows)).collect();

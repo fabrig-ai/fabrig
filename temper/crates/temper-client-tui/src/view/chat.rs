@@ -12,7 +12,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::{List, Wall, Writer};
-use skein_ui::{Builder, Role, Run as TextRun, Style, phrases::Hole};
+use skein_ui::{Builder, Key, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::document::Mode};
 use temper_client_view_parts::{
     cards::{CardWords as _, P},
@@ -27,7 +27,7 @@ pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
     pub intro: Option<Box<[u8]>>,
-    pub entries: Box<[Entry]>,
+    pub entries: Box<[TranscriptEntry]>,
     pub accepted: Box<[Box<[u8]>]>,
     pub notes: foot::Notes,
     pub pane: Option<pane::Pane>,
@@ -37,7 +37,7 @@ impl Chat {
     /// Whether the entries hold a folded run, even while the draft covers the conversation.
     pub(super) fn has_run(&self) -> bool {
         for entry in &self.entries {
-            match entry {
+            match &entry.entry {
                 Entry::Run(_) => return true,
                 Entry::Said(_)
                 | Entry::Delegate { .. }
@@ -64,7 +64,7 @@ impl Chat {
             return None;
         }
         for entry in &self.entries {
-            let blinking = match entry {
+            let blinking = match &entry.entry {
                 Entry::Run(line) => line.running,
                 Entry::Call(call) => call.under_way,
                 Entry::Said(_)
@@ -86,6 +86,12 @@ impl Chat {
         None
     }
 }
+#[derive(Debug)]
+pub(crate) struct TranscriptEntry {
+    pub key: Key,
+    pub entry: Entry,
+}
+
 #[derive(Debug)]
 pub(crate) enum Entry {
     Said(Box<[u8]>),
@@ -120,6 +126,9 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         part.to_end = chat.to_end();
         part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
+        if chat.opening_history() {
+            return part;
+        }
         part.entries = read::entries(root, tui.calls_shown(), words);
         let mut lines = List::uncapped();
         for accept in chat.accepts() {
@@ -300,11 +309,12 @@ fn delegate_line(b: &mut Builder, lead: &[u8], title: &[u8], state: Option<&[u8]
     b.close();
 }
 /// Draw an entry and say whether its last block has the growing end mark.
-fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
+fn entry(b: &mut Builder, item: &TranscriptEntry, words: &Words, wall: Wall) -> bool {
     let mut growing_end = false;
-    // A paragraph shares the list's spacing without taking an item's mark.
-    b.open(if let Entry::Worked { .. } = entry { Role::Paragraph } else { Role::Item });
-    match entry {
+    // A quiet timing row takes no item's mark, but holds its place like an item.
+    b.open(if let Entry::Worked { .. } = item.entry { Role::Slot } else { Role::Item });
+    b.key(item.key);
+    match &item.entry {
         Entry::Said(bytes) => {
             b.style(look::SAID);
             paragraphs(b, bytes, b"");
@@ -349,8 +359,7 @@ fn entry(b: &mut Builder, entry: &Entry, words: &Words, wall: Wall) -> bool {
             let worked = words.say(Word::WorkedFor, &[Hole::Name(elapsed)]);
             let (clock, _) = words.view().time(TimeForm::Clock, *at, *at);
             let line = join(&[&worked, &words.say(Word::Separator, &[]), &clock]);
-            b.style(look::HINT);
-            b.text(TextRun::Plain, &line);
+            text(b, Role::Paragraph, &line, Some(look::HINT));
         }
         Entry::DelegateStarted { tag, title } => {
             delegate_line(b, &join(&[b"Started ", tag, b": "]), title, None, words);

@@ -110,6 +110,7 @@ pub struct Chat {
     to_end: u64,
     initial_pages: u32,
     opening: Opening,
+    opening_history: bool,
     pub words: Box<[u8]>,
     pub beyond: u64,
     pub composer_focus: u64,
@@ -150,6 +151,12 @@ impl Chat {
     #[must_use]
     pub fn to_end(&self) -> u64 {
         self.to_end
+    }
+
+    /// Whether a whole opening still has history reads to settle.
+    #[must_use]
+    pub fn opening_history(&self) -> bool {
+        self.opening_history
     }
 
     /// The supplied call under way (temper/docs/design/client/pages/README.md).
@@ -209,6 +216,7 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
+            opening_history: limits.opening == Opening::Whole,
             thread,
             to_end: 0,
             words: Box::default(),
@@ -713,6 +721,7 @@ impl Chat {
         } else {
             self.asking.answered();
             self.initial_pages = 0;
+            self.opening_history = false;
             self.thread.failed();
         }
     }
@@ -730,6 +739,7 @@ impl Chat {
                     || self.thread.lines.rows.len().saturating_add(page.rows.len()) > self.thread.limits.lines
                 {
                     self.initial_pages = 0;
+                    self.opening_history = false;
                     self.thread.reading = None;
                     return self.thread.moved(self.thread.committed);
                 }
@@ -766,6 +776,7 @@ impl Chat {
         {
             return self.thread.older();
         }
+        self.opening_history = false;
         // An empty chat keeps its remaining initial budget for its first committed history.
         if !empty || self.thread.loaded > 0 {
             self.initial_pages = 0;
