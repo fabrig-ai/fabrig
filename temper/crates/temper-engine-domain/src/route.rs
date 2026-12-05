@@ -311,7 +311,10 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
             let filled =
                 crate::engine::step(&mut domain.engine, env, core::Event::Store(store::In::Fill { bytes: fill }));
             // Arrival and a tour's Needs read only durable facts.
-            if !filled.is_empty() || playground::arriving(domain).is_some() || playground::tours::needs_due(domain) {
+            if !filled.is_empty()
+                || playground::arriving(domain).is_some()
+                || domain.tours.kept.needs_due(&domain.forge, domain.commit_position(), domain.deployment().commits)
+            {
                 let mut decision = load_decision(domain, &env.limits);
                 route_engine_requests(domain, env, &mut decision, filled);
                 route_into(domain, env, &mut decision);

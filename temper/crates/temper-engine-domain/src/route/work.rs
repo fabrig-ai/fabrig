@@ -76,12 +76,12 @@ pub(super) fn chat_admitted(
     facts: &requests::PartyFacts,
 ) {
     let project = chat.project;
-    let candidate = super::playground::tours::candidate(domain, project, person, &chat.words);
+    let candidate = domain.tours.kept.candidate(&domain.forge, project, person, &chat.words);
     let prepared = start_chat(domain, env, decision, person, chat, facts);
     if prepared.is_ok()
         && let Some(candidate) = candidate
     {
-        super::playground::tours::starting(domain, admission.request, candidate);
+        domain.tours.kept.starting(admission.request, candidate);
     }
     answer_start(domain, env, decision, admission, project, prepared);
 }

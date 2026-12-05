@@ -1,223 +1,98 @@
-//! Kept tours for the running playground (temper/docs/design/client/forge/family.md, 7.1).
-mod progress;
-
-use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit, forge};
-use crate::ForgeReadAnswer;
-use crate::route::page_reads;
-use alloc::boxed::Box;
-use core::reads::{Answer, Read, Reader, Why};
-use forge::playground_story::{TourFocus, TourProgress, TourReached, TourStart, TourWhen};
-pub(super) use progress::observe;
-use progress::{NeedRead, reach};
-pub(in crate::route) use progress::{accepted, need_answered, needs_due, repaired};
-use skein_forge::api::Commit;
-use skein_lib::{List, Map, Queue, ReplyTo, Token};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-struct Instance {
-    project: u32,
-    forge: u16,
-}
-
-fn running(row: Option<&forge::Playground>) -> Option<Instance> {
-    let row = row?;
-    if row.state != forge::PlaygroundState::Running {
-        return None;
-    }
-    Some(Instance { project: row.project?, forge: row.forge })
-}
-
-#[derive(Debug, Hash)]
-struct Armed {
-    tour: u32,
-    person: u64,
-    chat: Option<u64>,
-    offer: Option<u32>,
-    work: Option<Accepted>,
-    red: Option<Red>,
-    needs_at: Option<u64>,
-    reached: Option<TourReached>,
-}
-
-#[derive(Debug, Hash)]
-struct Accepted {
-    task: u64,
-    goals: Box<[u64]>,
-}
-
-#[derive(Debug, Hash)]
-struct Red {
-    goal: u64,
-    task: u64,
-    failed_head: Commit,
-    repaired_head: Option<Commit>,
-}
+//! Keep the running playground's tours, route their reads and publish progress
+//! (temper/docs/design/client/forge/family.md, 7.1).
+use super::{Decision, Domain, Env, Limits, core, emit};
+use crate::route::{application, page_reads};
+use core::reads::{Answer, ApplicationFacts, Why};
+use skein_lib::{Map, ReplyTo, Token};
+use temper_engine_domain_forge::playground_story::TourStart;
+use temper_engine_domain_settings::playground::tours::{Ledger, Observation, ReadFlight, Reading, denied};
 
 #[derive(Debug, Hash)]
 pub(crate) struct Tours {
-    instance: Option<Instance>,
-    armed: List<Armed>,
-    chats: Map<Token, u32>,
-    reads: Map<Token, ReadFlight>,
-    need: Option<NeedRead>,
-    revision: u32,
+    pub(crate) kept: Ledger,
+    pub(in crate::route) reads: Map<Token, ReadFlight>,
 }
 
 impl Tours {
     pub(crate) fn new(reads: u32) -> Self {
-        Self {
-            instance: None,
-            armed: List::uncapped(),
-            chats: Map::uncapped(),
-            reads: Map::with_capacity(reads),
-            need: None,
-            revision: 0,
-        }
-    }
-
-    pub(crate) const fn revision(&self) -> u32 {
-        self.revision
+        Self { kept: Ledger::new(), reads: Map::with_capacity(reads) }
     }
 
     pub(crate) fn idle(&self) -> bool {
-        self.chats.is_empty() && self.reads.is_empty() && self.need.is_none()
+        self.kept.idle() && self.reads.is_empty()
     }
 }
 
-fn publish(domain: &mut Domain) {
-    domain.tours.revision = domain.tours.revision.checked_add(1).expect("playground revision space");
-    domain.mark_forges();
+fn publish(domain: &mut Domain, previous: u32) {
+    for _ in previous..domain.tours.kept.revision() {
+        domain.mark_forges();
+    }
 }
 
 pub(in crate::route) fn retire(domain: &mut Domain) {
-    if domain.tours.instance.take().is_some() {
-        domain.tours.armed.clear();
-        domain.tours.chats = Map::uncapped();
-        publish(domain);
-    }
-}
-
-pub(crate) fn bound_chat(domain: &Domain, name: &[u8]) -> Option<u64> {
-    let active = running(domain.forge.playground())?;
-    if domain.tours.instance != Some(active) {
-        return None;
-    }
-    let tour = named(domain, name)?;
-    for armed in &domain.tours.armed {
-        if armed.tour == tour {
-            return armed.chat;
-        }
-    }
-    None
-}
-
-fn named(domain: &Domain, name: &[u8]) -> Option<u32> {
-    let config = domain.forge.playground_config()?;
-    for (index, row) in config.story.tours.iter().enumerate() {
-        if row.name.as_ref() == name {
-            return Some(u32::try_from(index).expect("bounded screenplay tours"));
-        }
-    }
-    None
+    let previous = domain.tours.kept.revision();
+    domain.tours.kept.retire();
+    publish(domain, previous);
 }
 
 pub(in crate::route) fn arm(domain: &mut Domain, project: u32, person: u64, name: &[u8]) -> TourStart {
-    let Some(instance) = running(domain.forge.playground()) else { return TourStart::Refused };
-    if instance.project != project {
-        return TourStart::Refused;
-    }
-    let Some(tour) = named(domain, name) else { return TourStart::Refused };
-    if domain.tours.instance != Some(instance) {
-        retire(domain);
-        domain.tours.instance = Some(instance);
-    }
-    for row in &domain.tours.armed {
-        if row.tour == tour {
-            return TourStart::Refused;
-        }
-    }
-    domain
-        .tours
-        .armed
-        .push(Armed { tour, person, chat: None, offer: None, work: None, red: None, needs_at: None, reached: None })
-        .expect("one arm per tour");
-    publish(domain);
-    TourStart::Started
-}
-
-/// The ordinary chat admission supplies exact request bytes, not a title or a later message.
-pub(in crate::route) fn candidate(domain: &Domain, project: u32, person: u64, words: &[u8]) -> Option<u32> {
-    let instance = running(domain.forge.playground())?;
-    if instance.project != project || domain.tours.instance != Some(instance) {
-        return None;
-    }
-    let story = &domain.forge.playground_config()?.story;
-    for (index, row) in domain.tours.armed.as_slice().iter().enumerate() {
-        let tour = story.tours.get(usize::try_from(row.tour).expect("tour ordinal"))?;
-        if row.person == person && row.chat.is_none() && tour.request.as_ref() == words {
-            return Some(u32::try_from(index).expect("bounded armed tours"));
-        }
-    }
-    None
-}
-
-pub(in crate::route) fn starting(domain: &mut Domain, request: Token, armed: u32) {
-    domain.tours.chats.insert(request, armed).expect("one candidate per admitted chat");
-}
-
-pub(in crate::route) fn chat_refused(domain: &mut Domain, request: Token) {
-    domain.tours.chats.remove(&request);
+    let previous = domain.tours.kept.revision();
+    let outcome = domain.tours.kept.arm(&domain.forge, project, person, name);
+    publish(domain, previous);
+    outcome
 }
 
 pub(in crate::route) fn chat_done(domain: &mut Domain, request: Token, token: Token) {
-    let Some(armed) = domain.tours.chats.remove(&request) else { return };
-    let Some(instance) = running(domain.forge.playground()) else { return };
-    if domain.tours.instance != Some(instance) {
-        return;
-    }
-    let Some(forge::ApplicationOutcome::Work(forge::WorkOutcome::Started { task, .. })) =
-        domain.forge.application_outcome(token)
-    else {
-        return;
-    };
-    let row = domain.tours.armed.get_mut(armed).expect("the candidate's arm");
-    if row.chat.is_none() {
-        row.chat = Some(*task);
-        reach(domain, armed, TourWhen::Request, None);
-    }
+    let previous = domain.tours.kept.revision();
+    domain.tours.kept.chat_done(&domain.forge, request, token);
+    publish(domain, previous);
 }
 
-/// A read keeps a snapshot while checking its targets with ordinary task reads.
-#[derive(Debug, Hash)]
-pub(in crate::route) struct ReadFlight {
-    reply: ReplyTo,
-    sign_in: u64,
-    person: u64,
-    row: forge::Playground,
-    tours: Box<[TourProgress]>,
-    checking: (u32, u64),
-    remaining: Queue<(u32, u64)>,
+pub(in crate::route) fn accepted(domain: &mut Domain, holder: u64, offer: u32, token: Token) {
+    let previous = domain.tours.kept.revision();
+    domain.tours.kept.accepted(&domain.forge, holder, offer, token);
+    publish(domain, previous);
 }
 
-fn snapshot(domain: &Domain, row: &forge::Playground) -> Box<[TourProgress]> {
-    let Some(config) = domain.forge.playground_config() else { return Box::new([]) };
-    let count = u32::try_from(config.story.tours.len()).expect("bounded screenplay tours");
-    let mut tours = List::with_capacity(count);
-    let active = running(Some(row));
-    for index in 0..count {
-        let mut progress = TourProgress::default();
-        if active.is_some() && domain.tours.instance == active {
-            for armed in &domain.tours.armed {
-                if armed.tour == index {
-                    progress.started = true;
-                    progress.reached.clone_from(&armed.reached);
-                    break;
-                }
+pub(super) fn observe(domain: &mut Domain, env: &Env<Limits>, decision: &Decision) -> bool {
+    let previous = domain.tours.kept.revision();
+    let commit = domain.commit_position();
+    let durable = domain.deployment().commits;
+    for armed in 0..domain.tours.kept.armed_count() {
+        let advanced = match domain.tours.kept.observe(&domain.forge, armed, decision.write_free(), commit, durable) {
+            Observation::None => false,
+            Observation::Advanced => true,
+            Observation::Context(read) => {
+                let facts = application::facts(domain, env, read);
+                domain.tours.kept.concurrent(
+                    &domain.forge,
+                    armed,
+                    &facts,
+                    temper_client_protocol_wire::v1::CEILINGS.tour_work_tasks,
+                )
             }
+            Observation::Need => {
+                let token = domain.fresh_part();
+                let work = domain.tours.kept.issue_need(&domain.forge, armed, token, commit);
+                domain.work.push(work);
+                return true;
+            }
+        };
+        if advanced {
+            publish(domain, previous);
+            return true;
         }
-        tours.push(progress).expect("one progress value per story tour");
     }
-    tours.into_boxed()
+    false
+}
+
+pub(in crate::route) fn need_answered(domain: &mut Domain, token: Token, facts: Option<&ApplicationFacts>) -> bool {
+    let previous = domain.tours.kept.revision();
+    let commit = domain.commit_position();
+    let durable = domain.deployment().commits;
+    let owned = domain.tours.kept.need_answered(&domain.forge, token, facts, commit, durable);
+    publish(domain, previous);
+    owned
 }
 
 pub(in crate::route) fn read(
@@ -229,138 +104,43 @@ pub(in crate::route) fn read(
 ) {
     let frame = match page_reads::frame(domain, env, decision, sign_in) {
         Ok(frame) => frame,
-        Err(why) => return refused(env, decision, reply, why),
+        Err(why) => return emit(decision, &env.limits, denied(reply, why)),
     };
-    let Some(row) = domain.forge.playground().copied() else {
-        return deliver(env, decision, reply, None, Box::new([]));
-    };
-    let mut tours = snapshot(domain, &row);
-    let mut remaining = Queue::uncapped();
-    for (index, tour) in tours.iter_mut().enumerate() {
-        let Some(reached) = &mut tour.reached else { continue };
-        let number = u32::try_from(index).expect("bounded tours");
-        // Needs you identities belong to the question's recipient, the tour's person.
-        if let Some(TourFocus::Need { .. }) = &reached.focus
-            && !owned(&domain.tours.armed, number, frame.party)
-        {
-            reached.focus = None;
-        }
-        if let Some(focus) = &reached.focus {
-            match focus {
-                TourFocus::Offer { chat, .. } => remaining.push((number, *chat)),
-                TourFocus::ChatWork { task } | TourFocus::Need { task, .. } | TourFocus::FailedCheck { task } => {
-                    remaining.push((number, *task));
-                }
-                TourFocus::Work { tasks } => {
-                    for &task in tasks {
-                        remaining.push((number, task));
-                    }
-                }
-            }
-        }
-    }
-    let Some(checking) = remaining.pop() else {
-        return deliver(env, decision, reply, Some(row), tours);
-    };
-    issue(domain, env, decision, ReadFlight { reply, sign_in, person: frame.party, row, tours, checking, remaining });
-}
-
-fn owned(armed: &List<Armed>, tour: u32, person: u64) -> bool {
-    for row in armed {
-        if row.tour == tour {
-            return row.person == person;
-        }
-    }
-    false
-}
-
-fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, read: ReadFlight) {
-    let token = domain.fresh_part();
-    let reader = Reader::Application { reply: ReplyTo::new(token), party: read.person };
-    let task = read.checking.1;
-    match domain.tours.reads.insert(token, read) {
-        Ok(_) => domain.work.push(Work::Engine(core::Event::Party(core::engine::party::In::Read {
-            reader,
-            read: Read::Task { task },
-        }))),
-        Err((_, read)) => refused(env, decision, read.reply, Why::Busy),
-    }
-}
-
-pub(in crate::route) fn take_read(domain: &mut Domain, token: Token) -> Option<ReadFlight> {
-    domain.tours.reads.remove(&token)
+    let reading = domain.tours.kept.read(&domain.forge, reply, sign_in, frame.party);
+    route_read(domain, env, decision, reading);
 }
 
 pub(in crate::route) fn read_answered(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
-    mut read: ReadFlight,
+    flight: ReadFlight,
     answer: &Answer,
 ) {
-    if domain.forge.playground() != Some(&read.row) {
-        // A reset cannot complete a read carrying identities from the retired instance.
-        let row = domain.forge.playground().copied();
-        let mut tours = match &row {
-            Some(row) => snapshot(domain, row),
-            None => Box::new([]),
-        };
-        for tour in &mut tours {
-            if let Some(reached) = &mut tour.reached {
-                reached.focus = None;
-            }
-        }
-        return deliver(env, decision, read.reply, row, tours);
-    }
-    let (index, task) = read.checking;
-    let visible = match temper_engine_domain_views::task_lineage::task_document(answer) {
-        Some(row) => Some(row.project) == read.row.project,
-        None => false,
+    let project = match temper_engine_domain_views::task_lineage::task_document(answer) {
+        Some(row) => Some(row.project),
+        None => None,
     };
-    if !visible
-        && let Some(tour) = read.tours.get_mut(usize::try_from(index).expect("tour ordinal"))
-        && let Some(reached) = &mut tour.reached
-    {
-        redact(reached, task);
-    }
-    if let Some(checking) = read.remaining.pop() {
-        read.checking = checking;
-        issue(domain, env, decision, read);
-    } else {
-        match page_reads::frame(domain, env, decision, read.sign_in) {
-            Ok(frame) if frame.party == read.person => deliver(env, decision, read.reply, Some(read.row), read.tours),
-            Ok(_) => refused(env, decision, read.reply, Why::Unknown),
-            Err(why) => refused(env, decision, read.reply, why),
-        }
-    }
+    let reading = domain.tours.kept.read_answered(&domain.forge, flight, project);
+    route_read(domain, env, decision, reading);
 }
 
-fn redact(reached: &mut TourReached, task: u64) {
-    if let Some(TourFocus::Work { tasks }) = &mut reached.focus {
-        let mut visible = List::with_capacity(u32::try_from(tasks.len()).expect("bounded work focus"));
-        for &number in tasks.as_ref() {
-            if number != task {
-                visible.push(number).expect("at most the previous targets");
+fn route_read(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, reading: Reading) {
+    let delivery = match reading {
+        Reading::Check(flight) => {
+            let token = domain.fresh_part();
+            let work = flight.task_read(token);
+            match domain.tours.reads.insert(token, flight) {
+                Ok(_) => return domain.work.push(work),
+                Err((_, flight)) => denied(flight.into_reply(), Why::Busy),
             }
         }
-        if !visible.is_empty() {
-            *tasks = visible.into_boxed();
-            return;
-        }
-    }
-    reached.focus = None;
-}
-
-fn deliver(
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    reply: ReplyTo,
-    row: Option<forge::Playground>,
-    tours: Box<[TourProgress]>,
-) {
-    emit(decision, &env.limits, Delivery::ForgeRead { reply, answer: ForgeReadAnswer::Playground { row, tours } });
-}
-
-fn refused(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, why: Why) {
-    emit(decision, &env.limits, Delivery::Read { reply, answer: Answer::None(why) });
+        Reading::Verify { sign_in, person, reply, answer } => match page_reads::frame(domain, env, decision, sign_in) {
+            Ok(frame) if frame.party == person => super::Delivery::ForgeRead { reply, answer },
+            Ok(_) => denied(reply, Why::Unknown),
+            Err(why) => denied(reply, why),
+        },
+        Reading::Ready(delivery) => delivery,
+    };
+    emit(decision, &env.limits, delivery);
 }

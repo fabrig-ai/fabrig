@@ -250,7 +250,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 super::playground::arrival::answered(domain, *answer, facts);
             } else if super::playground::tours::need_answered(domain, token, facts.as_deref()) {
                 // The tour owns this observation, including its answer after a reset.
-            } else if let Some(read) = super::playground::tours::take_read(domain, token) {
+            } else if let Some(read) = domain.tours.reads.remove(&token) {
                 super::playground::tours::read_answered(domain, env, decision, read, &answer);
             } else if domain.status_reading.contains_key(&token) {
                 forge_route::status_route::read_answered(domain, env, token, *answer, facts);

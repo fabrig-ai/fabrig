@@ -426,7 +426,7 @@ impl Domain {
     #[doc(hidden)]
     #[must_use]
     pub fn test_playground_tour_chat(&self, name: &[u8]) -> Option<u64> {
-        crate::route::playground::tours::bound_chat(self, name)
+        self.tours.kept.bound_chat(&self.forge, name)
     }
 
     /// Deliver the observer's ready receipt in a domain world without an observer.
@@ -579,7 +579,7 @@ impl Domain {
     /// The playground invalidation carried on Forges (client/forge/family.md, 7.1).
     #[must_use]
     pub const fn playground_revision(&self) -> u32 {
-        self.tours.revision()
+        self.tours.kept.revision()
     }
     /// The composition's typed playground settings (protocol/setup/playground.md, 2).
     #[must_use]
