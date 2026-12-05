@@ -1,9 +1,12 @@
 use jig_client::{Ask, Asker, Handle, Key, Readable, Readout, Watchable, contract as c};
+use jig_client_protocol_wire as wire;
 use jig_client_protocol_world::{
     client::Story,
     fixtures::{self, PROJECT},
 };
-use skein_lib::{Duration, length::len_u64};
+use jig_domain_core::{TurnRecord, reads};
+use jig_protocol_engine_clients::translate::{activity, objects};
+use skein_lib::{Duration, List, Reader, Wall, Writer, length::len_u64};
 use smith_transcript::Record;
 // These handles belong to this story's single read, activity page and task watch.
 const TURN: Handle = Handle { asker: Asker::JIG, number: 31 };
@@ -263,32 +266,170 @@ fn a_message_past_text_reads_back_whole_through_the_engine() {
 }
 
 // The component's core peer supplies the carrier; the core world checks who gets each mark.
-fn private_turn() -> jig_domain_core::TurnRecord {
+fn private_turn() -> TurnRecord {
     use smith_transcript::v8 as s;
     let mut turn = smith_transcript::decode_archived(&s::CEILINGS, &fixtures::callable_turn()).expect("callable turn");
     turn.system = Some(Box::from(b"## Preferences\n\n1. A private preference\n\n## Work\nDo the work.\n".as_slice()));
-    let turn = turn;
-    let mut bytes = skein_lib::Writer::new(skein_lib::length::usize_of(
-        turn.measure(&smith_transcript::CEILINGS).expect("bounded transcript"),
-    ));
-    turn.write(&smith_transcript::CEILINGS, &mut bytes).expect("measured turn");
-    jig_domain_core::TurnRecord {
+    turn_record(&turn)
+}
+
+fn turn_record(turn: &smith_transcript::v8::Turn) -> TurnRecord {
+    TurnRecord {
         opens_window: true,
         task: 1,
         attempt: 1,
         turn: 1,
         spent: 1,
         read: None,
-        at: skein_lib::Wall::EPOCH,
-        transcript: bytes.finish(),
+        at: Wall::EPOCH,
+        transcript: turn.encode(&smith_transcript::CEILINGS).expect("bounded fixture turn"),
     }
 }
 
-fn private_turn_over_wire(record: jig_domain_core::TurnRecord, person: u64, withheld: bool) -> c::ArchivedTurn {
-    use jig_client_protocol_wire as w;
-    use jig_domain_core::{self as core, reads};
+const PRIVATE_MARKER: &[u8] = b"earlier private result marker";
+const PUBLIC_TOOL: &[u8] = b"public_tool";
+// Tool projection must fit even before the replay copy is shortened.
+const RESULT: &[u8] = b"Ordinary result kept with the tool call.";
+
+#[derive(Clone, Copy)]
+pub(super) enum ReplayFixture {
+    Reasoning,
+    Malformed,
+    Unrelated,
+}
+
+fn replay_block(fixture: ReplayFixture, withheld: bool) -> smith_transcript::v8::Block {
+    use ReplayFixture::{Malformed, Reasoning, Unrelated};
+    use smith_transcript::v8 as s;
+    const POPULATED: &[u8] = br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[{"type":"summary_text","text":"earlier private result marker"}]}"#;
+    const CLEARED: &[u8] = br#"{"type":"reasoning","id":"rs_one","encrypted_content":"cipher one","summary":[]}"#;
+    const THINKING: &[u8] = br#"{"type":"thinking","signature":"unrelated"}"#;
+    let (tag, json) = match (fixture, withheld) {
+        (Reasoning, false) => (3, POPULATED),
+        (Reasoning, true) => (3, CLEARED),
+        (Unrelated, _) => (2, THINKING),
+        (Malformed, _) => {
+            let bytes: Box<[u8]> = if withheld { Box::new([]) } else { Box::from(PRIVATE_MARKER) };
+            return s::Block::Opaque(s::Opaque { dialect: 3, bytes });
+        }
+    };
+    let mut bytes = Writer::new(7 + json.len());
+    bytes.put(&[0, 1, tag]).expect("envelope header");
+    bytes.put(&u32::try_from(json.len()).expect("small payload").to_be_bytes()).expect("payload length");
+    bytes.put(json).expect("payload");
+    s::Block::Opaque(s::Opaque { dialect: u32::from(tag), bytes: bytes.finish() })
+}
+
+fn replay_turn(replay: &[ReplayFixture], private_call: bool, withheld: bool) -> TurnRecord {
+    use smith_transcript::v8 as s;
+    let mut turn = smith_transcript::decode_archived(&s::CEILINGS, &fixtures::callable_turn()).expect("callable turn");
+    let message = turn.messages.get(0).expect("callable message");
+    let [s::Block::Text(text), s::Block::Call(call)] = message.blocks.as_slice() else { panic!("callable blocks") };
+    let mut call = call.clone();
+    let redacted_call = withheld && private_call;
+    if !private_call {
+        call.name = Box::from(PUBLIC_TOOL);
+    } else if redacted_call {
+        call.input = Box::from(b"{}".as_slice());
+    }
+    let mut blocks = List::with_capacity(u32::try_from(replay.len()).expect("small mix") + message.blocks.len());
+    for &fixture in replay {
+        blocks.push(replay_block(fixture, withheld)).expect("one replay block per fixture");
+    }
+    let id = call.id.clone();
+    blocks.push(s::Block::Text(text.clone())).expect("ordinary text");
+    blocks.push(s::Block::Call(call)).expect("call");
+    let result = if redacted_call { jig_protocol_transcript::WITHHELD.as_bytes() } else { RESULT };
+    let returned = s::Returned::Said(s::Said { text: Box::from(result), error: false });
+    turn.messages = List::from_boxed(Box::new([
+        s::Message { role: s::Role::Assistant, blocks },
+        s::Message {
+            role: s::Role::User,
+            blocks: List::from_boxed(Box::new([s::Block::Result(s::ToolResult { id, returned })])),
+        },
+    ]));
+    turn_record(&turn)
+}
+
+fn activity_archive(
+    record: &TurnRecord,
+    withheld: bool,
+    private: &jig_protocol_transcript::Private,
+    limits: &wire::Limits,
+) -> wire::ArchivedTurn {
+    use jig_domain_tasks as tasks;
+    let line = tasks::ActivityLine {
+        task: record.task,
+        position: COMMITTED_TURN,
+        at: record.at,
+        line: tasks::Line::Turn { reply: 1, attempt: record.attempt, turn: record.turn, read: record.read },
+    };
+    let turn =
+        if withheld { reads::PageTurn::Withheld(record.clone()) } else { reads::PageTurn::Carried(record.clone()) };
+    let row = activity::page_turn(record.task, &line, Some(&turn), private, limits).expect("activity fits");
+    let bytes = row.encode(limits).expect("wire row encodes");
+    wire::DecodedActivityLine::decode(limits, &mut Reader::new(&bytes))
+        .expect("wire row decodes")
+        .decoded
+        .expect("activity carries the turn")
+}
+
+fn named_archive(
+    record: &TurnRecord,
+    withheld: bool,
+    private: &jig_protocol_transcript::Private,
+    limits: &wire::Limits,
+) -> wire::ArchivedTurn {
+    let value = if withheld {
+        reads::EndedValue::WithheldTurn(record.clone())
+    } else {
+        reads::EndedValue::Turn(record.clone())
+    };
+    let answer = reads::Answer::Ended(Box::new(reads::Ended { value, at: Some(record.at), by: None }));
+    let value = objects::document(&answer, &[], private, limits).expect("named read fits");
+    let bytes = value.encode(limits).expect("wire value encodes");
+    let wire::ReadValue::Turn(archive) =
+        wire::ReadValue::decode(limits, &mut Reader::new(&bytes)).expect("wire value decodes")
+    else {
+        panic!("named read carries the turn")
+    };
+    archive
+}
+
+pub(super) fn check_replay_archives(replay: &[ReplayFixture], private_call: bool, spare_bytes: u32) {
+    let record = replay_turn(replay, private_call, false);
+    let redacted = replay_turn(replay, private_call, true);
+    let limits = wire::Limits {
+        turn_carried_bytes: u32::try_from(record.transcript.len()).expect("small turn") + spare_bytes,
+        ..wire::CEILINGS
+    };
+    let private = jig_protocol_transcript::Private {
+        title: Box::new([]),
+        tools: List::from_boxed(Box::new([Box::from(fixtures::TURN_TOOL)])),
+    };
+    for (withheld, expected) in [(false, &record.transcript), (true, &redacted.transcript)] {
+        for archive in [
+            activity_archive(&record, withheld, &private, &limits),
+            named_archive(&record, withheld, &private, &limits),
+        ] {
+            let wire::TurnBytes::Carried(carried) = archive.turn else { panic!("turn stays readable") };
+            assert_eq!(carried.bytes.windows(PRIVATE_MARKER.len()).any(|window| window == PRIVATE_MARKER), !withheld);
+            // Whole carried bytes also pin the ordinary blocks, order, and existing tool projection.
+            assert_eq!(&carried.bytes, expected);
+        }
+    }
+}
+
+#[test]
+fn activity_and_named_turns_strip_summary_bytes_for_withheld_readers() {
+    for private_call in [true, false] {
+        check_replay_archives(&[ReplayFixture::Reasoning], private_call, 0);
+    }
+}
+
+fn private_turn_over_wire(record: TurnRecord, person: u64, withheld: bool) -> c::ArchivedTurn {
+    use jig_domain_core as core;
     use jig_engine_clients_kit::fixtures as engine;
-    use skein_lib::{List, Reader, Writer};
     let mut settings = engine::settings();
     settings.private = jig_protocol_transcript::Private {
         title: Box::from(b"Preferences".as_slice()),
@@ -333,8 +474,8 @@ fn private_turn_over_wire(record: jig_domain_core::TurnRecord, person: u64, with
             by: None,
         })),
     );
-    let w::ReadAnswer::Value(envelope) =
-        w::ReadAnswer::decode(&limits, &mut Reader::new(peer.answered(socket).expect("wire answer")))
+    let wire::ReadAnswer::Value(envelope) =
+        wire::ReadAnswer::decode(&limits, &mut Reader::new(peer.answered(socket).expect("wire answer")))
             .expect("read answer")
     else {
         panic!("turn value")
