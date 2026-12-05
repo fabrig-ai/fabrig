@@ -95,10 +95,12 @@ pub(super) struct Summary {
     pub failed: bool,
 }
 
-pub(super) fn summarize(returned: &smith::Returned) -> Summary {
-    let mut builder = Builder { bytes: Intake::with_capacity(256), failed: true };
+const FRAMING_BYTES: u32 = 256;
+
+pub(super) fn summarize(returned: &smith::Returned, include_interrupted_output: bool) -> Summary {
+    let mut builder = Builder { bytes: Intake::with_capacity(FRAMING_BYTES), failed: true };
     match returned {
-        smith::Returned::Outcome(outcome) => builder.outcome(&outcome.value),
+        smith::Returned::Outcome(outcome) => builder.outcome(&outcome.value, include_interrupted_output),
         smith::Returned::Said(said) => {
             // This arm is handled directly by the receiving text budget.
             builder.put(b"Tool returned text");
@@ -172,7 +174,7 @@ impl Builder {
         self.put(Decimal::of(value).as_bytes());
     }
     #[expect(clippy::too_many_lines, reason = "each transcript outcome has its explicit summary")]
-    fn outcome(&mut self, outcome: &smith::Outcome) {
+    fn outcome(&mut self, outcome: &smith::Outcome, include_interrupted_output: bool) {
         match outcome {
             smith::Outcome::Read(read) => {
                 self.failed = false;
@@ -231,7 +233,7 @@ impl Builder {
                 self.number(u64::from(running.job));
                 self.output(running.head.as_ref(), running.last.as_ref(), running.dropped);
             }
-            smith::Outcome::Interrupted(interrupted) => self.interrupted(interrupted),
+            smith::Outcome::Interrupted(interrupted) => self.interrupted(interrupted, include_interrupted_output),
             smith::Outcome::Job(job) => self.job(job),
             smith::Outcome::NotGranted => self.put(b"Tool refused: not granted"),
             smith::Outcome::Outside(_) => self.put(b"Tool refused: outside workspace"),
@@ -276,7 +278,16 @@ impl Builder {
             smith::Outcome::NulByte => self.put(b"Tool refused: NUL byte"),
         }
     }
-    fn interrupted(&mut self, interrupted: &smith::Interrupted) {
+    fn interrupted(&mut self, interrupted: &smith::Interrupted, include_output: bool) {
+        if include_output {
+            // Each recorded output byte can become a four-byte escape.
+            let head = u32::try_from(interrupted.head.len()).expect("head length is schema-bounded");
+            let last = u32::try_from(interrupted.last.len()).expect("tail length is schema-bounded");
+            let retained = head.checked_add(last).expect("retained output is schema-bounded");
+            let escaped = retained.checked_mul(4).expect("escaped output is schema-bounded");
+            let capacity = FRAMING_BYTES.checked_add(escaped).expect("interrupted summary fits in u32");
+            self.bytes = Intake::with_capacity(capacity);
+        }
         self.put(b"interrupted by a worker restart after ");
         match interrupted.ran_ms {
             Some(ms) => {
@@ -284,6 +295,9 @@ impl Builder {
                 self.put(b" s");
             }
             None => self.put(b"an unknown time"),
+        }
+        if !include_output {
+            return;
         }
         if !interrupted.head.is_empty() {
             self.put(b"\n");

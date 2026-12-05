@@ -463,7 +463,7 @@ fn result_text(returned: &smith::Returned, outcome: Option<u32>, budget: &mut Bu
         | smith::Returned::Invalid(_)
         | smith::Returned::NotRun(_)
         | smith::Returned::Withdrawn => {
-            let summary = summary::summarize(returned);
+            let summary = summary::summarize(returned, outcome.is_none());
             ResultText { text: returned_text(&summary.bytes, outcome, budget), failed: summary.failed }
         }
     }

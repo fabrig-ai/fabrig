@@ -704,6 +704,36 @@ fn interrupted_commands_read_as_restart_results_with_their_output() {
     }
 }
 
+#[test]
+fn long_interrupted_output_renders_in_the_transcript_and_brief() {
+    let head = [b'x'; 300];
+    let returned = owned(smith::Outcome::Interrupted(smith::Interrupted {
+        ran_ms: Some(1000),
+        head: Box::from(head.as_slice()),
+        last: b"done\r\n".as_slice().into(),
+        dropped: 10,
+    }));
+    let line = b"interrupted by a worker restart after 1 s";
+    let tail = b"\n... 10 bytes dropped ...\ndone\\x0d\n\nThis call may be run again.";
+    let expected = [line.as_slice(), b"\n", &head, tail].concat();
+    assert_result(returned.clone(), &expected, true);
+
+    let bytes = encode(&source(&[
+        message(smith::Role::Assistant, &[call(b"id")]),
+        message(smith::Role::User, &[result(b"id", returned)]),
+    ]));
+    let turn = decode(&limits(), &bytes).unwrap();
+    assert_eq!(call_at(&turn, 0, 0).outcome.as_ref().unwrap().bytes(), line);
+    let brief = brief_text(&limits(), &bytes).unwrap();
+    assert!(brief.ends_with(b"This call may be run again.\n"));
+
+    let mut bounds = limits();
+    bounds.turn.text = 128;
+    let turn = decode(&bounds, &bytes).unwrap();
+    assert!(turn.cut);
+    assert_text_budget(&turn, 128);
+}
+
 fn job(end: smith::JobEnd) -> smith::Outcome {
     smith::Outcome::Job(smith::JobRead {
         job: 1,
