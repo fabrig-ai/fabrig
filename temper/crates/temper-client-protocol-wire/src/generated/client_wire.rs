@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x90, 0x72, 0xad, 0x64, 0x7d, 0x12, 0xe5, 0xd5, 0x5a, 0x64, 0xea, 0x17, 0x52, 0x87, 0x46, 0x94, 0xa0, 0x9e, 0xb8,
-    0x7e, 0xcf, 0x50, 0x17, 0xbb, 0xb8, 0xfa, 0x26, 0x75, 0x7e, 0xc6, 0xa1, 0x01,
+    0x0d, 0x64, 0x21, 0x14, 0x47, 0x7d, 0x88, 0xd4, 0x8a, 0x09, 0x9f, 0xbf, 0x42, 0x2c, 0x35, 0x94, 0x50, 0x28, 0x9c,
+    0x24, 0x91, 0x92, 0x55, 0x62, 0x16, 0xa1, 0x4d, 0xc2, 0x33, 0x76, 0x29, 0xb2,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -37161,6 +37161,8 @@ pub enum Attention {
     Repairing(AttentionRepairing),
     Reds(AttentionReds),
     CloseRepairing(Box<AttentionClose>),
+    HeldRepairing(AttentionHeld),
+    ForgeHeldRepairing(AttentionForgeHeld),
 }
 
 // Record: Attention.
@@ -37173,7 +37175,9 @@ impl Attention {
         skein_codec::bounds::Node::Named("AttentionReds"),
         skein_codec::bounds::Node::Named("AttentionClose"),
         skein_codec::bounds::Node::Boxed { item: 5, size: size_of::<AttentionClose>() },
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 6] },
+        skein_codec::bounds::Node::Named("AttentionHeld"),
+        skein_codec::bounds::Node::Named("AttentionForgeHeld"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -37209,6 +37213,8 @@ impl Record for Attention {
             Self::Repairing(value) => { field::put(out, &[3], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::Reds(value) => { field::put(out, &[4], paths::ATTENTION_TAG)?; value.write(limits, out) },
             Self::CloseRepairing(value) => { field::put(out, &[5], paths::ATTENTION_TAG)?; value.write(limits, out) },
+            Self::HeldRepairing(value) => { field::put(out, &[6], paths::ATTENTION_TAG)?; value.write(limits, out) },
+            Self::ForgeHeldRepairing(value) => { field::put(out, &[7], paths::ATTENTION_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -37221,7 +37227,9 @@ impl Record for Attention {
             3 => Ok(Self::Repairing(AttentionRepairing::read(limits, reader)?)),
             4 => Ok(Self::Reds(AttentionReds::read(limits, reader)?)),
             5 => Ok(Self::CloseRepairing(Box::new(AttentionClose::read(limits, reader)?))),
-            6..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
+            6 => Ok(Self::HeldRepairing(AttentionHeld::read(limits, reader)?)),
+            7 => Ok(Self::ForgeHeldRepairing(AttentionForgeHeld::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::ATTENTION_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

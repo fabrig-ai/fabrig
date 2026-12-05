@@ -54,7 +54,10 @@ fn part_order(part: &w::Attention) -> (u8, Option<Wall>) {
             };
             (2, at)
         }
-        w::Attention::Repairing(_) | w::Attention::CloseRepairing(_) => (3, None),
+        w::Attention::Repairing(_)
+        | w::Attention::CloseRepairing(_)
+        | w::Attention::HeldRepairing(_)
+        | w::Attention::ForgeHeldRepairing(_) => (3, None),
         w::Attention::Reds(_) => (4, None),
     }
 }

@@ -3614,6 +3614,7 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
     let waiting =
         c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([PROGRESS_DONE])), more: false, holds: false };
     let placed = c::HoldCategory::Placed { hold: TILE_WORK };
+    let failed_landing = w::AttentionForgeHeld { since: PROGRESS_WALL.as_nanos(), hold: w::Hold::Failed };
     for (phase, closing, attention, expected) in [
         (waiting.clone(), w::GoalClosing::Landing, None, WorkState::Landing),
         (waiting, w::GoalClosing::Closing, None, WorkState::Waiting),
@@ -3628,6 +3629,18 @@ fn dashboard_work_uses_goal_closer_waits_and_the_exact_hold_category() {
             w::GoalClosing::None,
             Some(held_part(PROGRESS_ACTIVE, HoldCategory::EffectFailed)),
             WorkState::Stuck,
+        ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeld(failed_landing.clone())),
+            WorkState::Stuck,
+        ),
+        (
+            c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 },
+            w::GoalClosing::None,
+            Some(w::Attention::ForgeHeldRepairing(failed_landing)),
+            WorkState::Repairing,
         ),
     ] {
         if let c::ChipPhase::Held { reason, .. } = phase {
