@@ -63,6 +63,32 @@ fn a_project_with_direct_only_hand_it_over_and_milestone_lists_land_alone() {
 }
 
 #[test]
+fn a_delegate_exit_taking_diff_names_the_landing_exit_it_lands_through() {
+    let ship = format!("headline = 'Ship the patch'\n{LANDING}");
+    let mut world = method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, b"offer = ['milestone', 'ship']"),
+            (b".temper/ways/milestone.toml", b"headline='Milestone'\nline='Design first.'\nstart='milestone'\ntakes=['diff', 'words']\n[tasks.milestone]\nexecutor='gathering'\ngathers='goal'\n[tasks.goal]\nexecutor={agent='careful'}"),
+            (SHIP, ship.as_bytes()),
+            (CHAT_CHARTER, CHARTER_WORDS),
+            (CHARTER, CHARTER_WORDS),
+        ],
+    );
+    let chat = start_chat(&mut world);
+    assert_eq!(
+        section(&chat).as_deref(),
+        Some(
+            b"- `milestone`, a delegate exit: Milestone. Design first. Accepting it lands what you made through `ship` first, then starts the work. Deliver with way `milestone`.\n\
+- `ship`, a landing exit: Ship the patch. Deliver with way `ship`."
+                .as_slice()
+        )
+    );
+    reply(&mut world, &chat, engine::Parts::none());
+    world.close();
+}
+
+#[test]
 fn a_restored_pair_lists_the_stock_exits() {
     let mut world = world();
     let chat = start_chat(&mut world);

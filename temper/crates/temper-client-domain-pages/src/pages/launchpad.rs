@@ -5,8 +5,9 @@ use super::{
 };
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, contract as c, shapes};
-use skein_lib::{Env, List, Queue, Time, Wall};
+use core::cmp::Reverse;
+use jig_client::{Client, Handle, Key, Latest, Link, Outcome, Told, Watchable, contract as c, shapes};
+use skein_lib::{Env, List, Map, Queue, Time, Wall};
 
 /// The launchpad's page reads while another page stands. The foreground owns
 /// its own Home, inbox, composer and team slots.
@@ -36,6 +37,8 @@ impl Kept {
             pages.team.leave(out);
             return;
         }
+        // Unlike the Chats list, these supplementary watches are only for Home's rows.
+        home.leave_lone_delegates(out);
         home.hide_brief();
         if let Some(chats) = &mut pages.chats {
             chats.leave_composer();
@@ -224,6 +227,133 @@ impl Pages {
     pub(super) fn kept_inbox(&self) -> Option<&inbox::Inbox> {
         self.kept_launchpad.as_ref()?.inbox.as_ref()
     }
+}
+
+pub(super) fn configure_lone_delegates(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    signed_in: bool,
+    chats_changed: bool,
+    out: &mut Queue<Request>,
+) {
+    let Some(home) = &mut pages.home else { return };
+    if signed_in
+        && home.launchpad
+        && let Address::Home { project } = pages.address
+        && let Some(chats) = &pages.chats
+        && let Some(rows) = chats.active_live(client)
+    {
+        if chats_changed || home.lone_delegates.is_none() {
+            let reads = home.lone_delegates.get_or_insert(LoneDelegates::new(env.limits.client.domain.reads));
+            reads.reconcile(project, rows.as_slice(), &mut pages.next, out);
+        }
+    } else {
+        home.leave_lone_delegates(out);
+    }
+}
+
+pub(super) fn lone_delegate_told(pages: &Pages, told: &Told) -> bool {
+    if let Some(home) = &pages.home
+        && let Some(reads) = &home.lone_delegates
+    {
+        return reads.told(told);
+    }
+    false
+}
+
+/// The foreground launchpad's lone-delegate watches (temper/docs/design/client/tui/pages/waiting.md, 3).
+#[derive(Debug)]
+pub(super) struct LoneDelegates {
+    watches: Map<u64, Handle>,
+}
+
+impl LoneDelegates {
+    const fn new(bound: u32) -> Self {
+        Self { watches: Map::with_capacity(bound) }
+    }
+
+    fn reconcile(&mut self, project: u32, rows: &[c::TaskLine], next: &mut u64, out: &mut Queue<Request>) {
+        let bound = self.watches.capacity();
+        let mut chosen = Map::with_capacity(bound);
+        for row in rows {
+            if row.project != project
+                || row.ended_at.is_some()
+                || chats::ended(&row.chip)
+                || row.chip.details.details.live_delegates != 1
+            {
+                continue;
+            }
+            let key = (Reverse(row.last_activity), row.chip.task);
+            if chosen.len() == bound {
+                let Some((&oldest, ())) = chosen.last() else { break };
+                if key >= oldest {
+                    continue;
+                }
+                chosen.remove(&oldest).expect("the oldest selected chat was present");
+            }
+            assert!(chosen.insert(key, ()).is_ok(), "a selected chat has room");
+        }
+        let mut kept = Map::with_capacity(bound);
+        let mut opening = Queue::with_capacity(bound);
+        for (&(_, chat), ()) in &chosen {
+            let watch = match self.watches.remove(&chat) {
+                Some(watch) => watch,
+                None => {
+                    let watch = super::handle(next);
+                    opening.push(Request::Client(jig_client::Event::Watch {
+                        handle: watch,
+                        subject: delegate_subject(project, chat),
+                    }));
+                    watch
+                }
+            };
+            assert!(kept.insert(chat, watch).is_ok(), "one watch per selected chat");
+        }
+        // Release the displaced watches before asking for their replacements.
+        self.leave(out);
+        self.watches = kept;
+        for request in opening.into_boxed() {
+            out.push(request);
+        }
+    }
+
+    pub(super) fn leave(&self, out: &mut Queue<Request>) {
+        for (_, &watch) in &self.watches {
+            super::unwatch(watch, out);
+        }
+    }
+
+    fn told(&self, told: &Told) -> bool {
+        if let Told::Changed { handle } | Told::Ended { handle, .. } = told {
+            for (_, watch) in &self.watches {
+                if handle == watch {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+fn delegate_subject(project: u32, chat: u64) -> Watchable {
+    Watchable::Jig(c::Subject::Tasks {
+        // A Tasks watch delivers only the live group, across all live phases.
+        query: c::TaskQuery {
+            project: Some(project),
+            requester: Some(c::Requester::Task(chat)),
+            root: None,
+            parent: None,
+            label: None,
+            phase: None,
+            executor: None,
+            tracked: None,
+            work_roots: false,
+            order: c::QueryOrder::Activity,
+            parts: List::with_capacity(0),
+        },
+        window: 1,
+    })
 }
 
 /// Whether the open launchpad Home has whole answers for its start's reads.
@@ -601,6 +731,19 @@ impl Pages {
             Some(RowClose::Answered { outcome }) => Some(outcome),
             Some(RowClose::Prepared { .. } | RowClose::Sent { .. }) | None => None,
         }
+    }
+
+    /// The one live delegate of a Chats row's chat, once its read answers
+    /// (temper/docs/design/client/tui/pages/waiting.md, 3, *On the launchpad*).
+    #[must_use]
+    pub fn lone_delegate<'a>(&'a self, client: &'a Client, chat: u64) -> Option<&'a c::TaskLine> {
+        let reads = self.home.as_ref()?.lone_delegates.as_ref()?;
+        let document = client.document(*reads.watches.get(&chat)?)?;
+        if document.state == jig_client::State::Ended || document.too_large.is_some() {
+            return None;
+        }
+        let Latest::Jig(c::Delivery::Tasks(tasks)) = document.latest? else { return None };
+        tasks.rows.get(0)
     }
 
     /// The launchpad's open chat, from the same live read as its row.

@@ -278,7 +278,7 @@ fn prepare(
         forge::routing::tree_branch(&repository, holder.root, b'o', call.task, None, env.limits.forge.name_bytes)
             .ok_or(core_error.clone())?;
     let commit = forge::commit_text(&offer.offer.commit);
-    let words = landing_words(person, call, &commit, &repository.landing, &offer.offer.body);
+    let words = landing_words(&offer.offer);
     let (call, expected_way, expected_recipe) = if let Some(landing) = &offer.offer.landing {
         (
             forge::AcceptOffer { budget: forge::OpenBudget::Amount(0), ..call },

@@ -121,6 +121,23 @@ fn catalogue_names_ellipsize_beside_and_above_the_pane() {
 }
 
 #[test]
+fn a_ways_line_is_cut_at_the_two_lines_its_box_holds() {
+    for selector in [".temper-catalogue-line", ".temper-catalogue-pane-head > .temper-catalogue-removed"] {
+        for (property, value) in [
+            ("display", "-webkit-box"),
+            ("-webkit-box-orient", "vertical"),
+            ("-webkit-line-clamp", "2"),
+            ("overflow", "hidden"),
+            ("max-width", "560px"),
+            ("min-height", "3.1em"),
+            ("line-height", "1.55"),
+        ] {
+            assert_eq!(property_values(selector, property), [value], "{selector} {property}");
+        }
+    }
+}
+
+#[test]
 fn a_need_from_line_sets_work_links_in_ink_and_metadata_in_muted_mono() {
     let from = "#app > .temper-home .temper-need-from";
     assert_eq!(property_values(from, "font"), ["400 13px/1.6 var(--gf-mono)"]);
@@ -1067,7 +1084,7 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
     for (tag, bg, ink, night_bg, night_ink) in [
         ("1", "#e3e9f3", "#2c4a86", "rgba(120, 150, 220, .2)", "#bccbec"),
         ("2", "#e9e4f3", "#583d96", "rgba(160, 135, 230, .2)", "#d1c4f2"),
-        ("3", "#e8e8e4", "#3f3f46", "rgba(160, 160, 170, .18)", "#d4d4d8"),
+        ("3", "#dbebf3", "#125d7c", "rgba(83, 176, 222, .18)", "#aad9f2"),
         ("4", "#ddece8", "#1e665c", "rgba(80, 190, 170, .17)", "#a9e0d6"),
         ("5", "#f1e7d3", "#83560f", "rgba(220, 170, 80, .18)", "#eed3a0"),
         ("6", "#f1e2e8", "#8a3456", "rgba(220, 120, 160, .17)", "#efbad0"),

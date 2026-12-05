@@ -34,7 +34,9 @@ Settings and accounts' look is split from [the browser's look](look.md).
   The selected row and pane take `--gf-hover`. Under 884 px of available
   width the tabs go above the pane, with the same headline rules. The
   pane's corners are 8 px and padding 18 px 24 px 14 px. Its line is at
-  14 px on 1.55, in two line-heights and at most 560 px; if the small
+  14 px on 1.55, in two line-heights and at most 560 px, and ends in an
+  ellipsis at the second line where the pane is too narrow for it; the
+  whole line is on hover and in its accessible name. If the small
   underlined acts do not fit beside it they go beneath. Change, Remove
   and Add show their name once. A removed row has a faint pill; its
   pane's content fades to .35, with Put back remaining usable. The gallery is two

@@ -259,7 +259,7 @@ fn offers_yield_to_a_question_or_typed_words() {
 }
 
 #[test]
-fn accepted_offers_follow_entries_and_delegate_cards() {
+fn accepted_offers_follow_entries_and_precede_the_waiting_row() {
     let mut task = c::task();
     let mut chip = task.chip.clone();
     chip.task = WORK;
@@ -298,13 +298,16 @@ fn accepted_offers_follow_entries_and_delegate_cards() {
         ));
     }
     let printed = shown(&h.frame(120));
-    let card = printed
-        .lines()
-        .find(|line| line.starts_with('✦') && line.contains("Retry a short io_uring read once · "))
-        .unwrap();
-    let mut lines = vec!["Try both changes", card];
+    let mut lines = vec!["Try both changes"];
     lines.extend(expected.iter().map(String::as_str));
+    lines.extend(["◷ Waiting on an approval: Retry a short io_uring read once · Running · 0 s", "\n────"]);
     in_order(&printed, &lines);
+    assert!(
+        !printed
+            .lines()
+            .any(|line| line.trim_start().starts_with('✦') && line.contains("Retry a short io_uring read once")),
+        "{printed}"
+    );
 }
 
 #[test]
@@ -358,8 +361,9 @@ fn a_full_accept_history_fits_the_tree_limits() {
     assert_eq!(nodes, ACCEPTS);
     // The lines must fit their own allowance, not spare room in the page fixture.
     let (other_nodes, other_text) = super::limits::front_and_copy_without_accepts(&h.limits);
-    assert!(bounds.nodes >= page.nodes + other_nodes + nodes);
-    assert!(bounds.text_bytes >= page.text_bytes + other_text + bytes);
+    let (delegate_nodes, delegate_text) = super::limits::delegate_band_and_anchors(&h.limits);
+    assert!(bounds.nodes >= page.nodes + other_nodes + delegate_nodes + nodes);
+    assert!(bounds.text_bytes >= page.text_bytes + other_text + delegate_text + bytes);
 }
 
 #[test]

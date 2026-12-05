@@ -151,8 +151,10 @@ pub(crate) fn reaches(
     let title = w.say(Word::HowReaches, &[]);
     b.name(&title);
     b.text(Run::Plain, &title);
-    let count = root.pages().limits_focus();
-    if count > 0 && root.pages().switcher().renaming().is_none() {
+    if let Some(count) = root.pages().reaches_focus(project)
+        && root.pages().switcher().renaming().is_none()
+        && bindings.take_reaches_focus(count)
+    {
         b.focus(count);
     }
     b.close();

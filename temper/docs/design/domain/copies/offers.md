@@ -349,12 +349,12 @@ milestone (3.3) and an offer that lands first (3.4).
    funded by `--budget`, reserved from the person's pool. It keeps the
    way's resolved recipes, with the destination, landing and gates the
    recipe asks for under the floor (`../ways/README.md`, 7). Its title is the
-   offer's title and its body the offer's description. Its source
-   (parameter 19) is the offer ref at the offer's commit, and its link
-   to the chat is parameter 20 (`../forge/change/opened.md`, 3.1). Its
-   words: `Landed by person N from offer K of task T at COMMIT into
-   INTO.`, then a blank line and the description. jig's refusals of the
-   creation come back whole, as a work start's do.
+   offer's title and its body the offer's description. The new work's words
+   are the title, a blank line, then the description; work already started
+   keeps its stored words. Its source (parameter 19) is the offer ref at the
+   offer's commit, and its link to the chat is parameter 20
+   (`../forge/change/opened.md`, 3.1). jig's refusals of the creation come
+   back whole, as a work start's do.
 5. **Taking, for a handed change,** keeps the offer's commit at once,
    reading no ref, so a delivery that moves the offer meanwhile changes
    nothing of it; where the offer's finish relation is `other` it runs

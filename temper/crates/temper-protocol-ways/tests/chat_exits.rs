@@ -50,6 +50,7 @@ fn exits_keep_offer_order_and_the_ways_words() {
     let own = read_way(b"ship", format!("{HEAD}takes = ['diff']\n{HANDED}").as_bytes()).expect("a renamed exit reads");
     assert_eq!(exit_kind(&own), Some(ExitKind::Landing));
     assert!(!lands_first(&own));
+    assert!(!land.lands_first(), "a landing exit takes `diff` and lands as itself");
     let direct = read_way(b"build", format!("{HEAD}takes = []\n{AGENT}").as_bytes()).expect("empty takes reads");
     assert_eq!(exit_kind(&direct), None);
     let delegate = read_way(
@@ -104,6 +105,9 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
         assert_eq!(way.takes.as_ref(), expected, "{body}");
         assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
         assert!(!lands_first(&way), "{body}");
+        let offered = exits(core::slice::from_ref(&way));
+        let [exit] = offered.as_ref() else { panic!("one exit: {body}") };
+        assert!(!exit.lands_first(), "{body}");
     }
     let land_first: &[(&str, &[Take])] = &[
         ("['diff', 'words']", &[Take::Diff, Take::Words]),
@@ -117,6 +121,9 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
             assert_eq!(way.takes.as_ref(), expected, "{body}");
             assert_eq!(exit_kind(&way), Some(ExitKind::Delegate), "{body}");
             assert!(lands_first(&way), "{body}");
+            let offered = exits(core::slice::from_ref(&way));
+            let [exit] = offered.as_ref() else { panic!("one exit: {body}") };
+            assert!(exit.lands_first(), "{body}");
         }
     }
 }

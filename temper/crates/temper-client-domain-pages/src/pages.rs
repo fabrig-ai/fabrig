@@ -109,7 +109,8 @@ pub struct Pages {
     decided: decided::Store,
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
-    limits_focus: u64,
+    reaches_focus_count: u64,
+    reaches_focus_for: Option<u32>,
     address: Address,
     landing: Option<Landing>,
     project: Option<u32>,
@@ -466,7 +467,8 @@ impl Pages {
             hand_area: None,
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
-            limits_focus: 0,
+            reaches_focus_count: 0,
+            reaches_focus_for: None,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
             landing: None,
             project: None,
@@ -807,6 +809,11 @@ impl Pages {
         self.landing.is_some()
     }
     #[must_use]
+    pub fn pending_inbox_path(&self) -> Option<Box<[u8]>> {
+        let Some(Landing::Named { name, page }) = &self.landing else { return None };
+        page.pending_inbox_path(name)
+    }
+    #[must_use]
     pub const fn address(&self) -> &Address {
         &self.address
     }
@@ -1007,6 +1014,7 @@ fn step_with_approvals(
             }
         }
         Event::Left => {
+            pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
             leave_work_reads(pages, out);
             launchpad::Kept::discard(pages, out);
@@ -1755,11 +1763,13 @@ fn step_with_approvals(
         }
     }
     let checking_chat = !pages.launchpad && home::entry_project(pages).is_some();
-    if let Some(chats) = &mut pages.chats {
+    let chats_changed = if let Some(chats) = &mut pages.chats {
         chats.configure(if chats_offered { work_me } else { None }, project, &env.limits, out);
         chats.check_start(checking_chat, work_me, &mut pages.next, out);
-        chats.reconcile(client);
-    }
+        chats.reconcile(client)
+    } else {
+        false
+    };
     if me.is_some()
         && client.link().state == Link::Live
         && let Some(changes) = &mut pages.changes
@@ -1780,6 +1790,7 @@ fn step_with_approvals(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
+    launchpad::configure_lone_delegates(pages, env, client, signed_in, chats_changed, out);
     if let Some(roots) = &mut pages.work_roots {
         roots.retain_parts();
     }
@@ -1796,6 +1807,7 @@ fn step_with_approvals(
         chat.next = chat.next.max(pages.next);
         chat.refresh_talk(client, out);
     }
+    configure_waiting(pages, env, client, out);
     chat_inbox(pages, env, client, out);
     choice::refresh(pages, client);
     redirect_chat(pages, client, out);
@@ -1803,6 +1815,24 @@ fn step_with_approvals(
         pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
     }
 }
+fn configure_waiting(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    if !pages.launchpad {
+        return;
+    }
+    let Some(chat) = &mut pages.chat else { return };
+    // A chat's address has no project; the task supplies the query's scope.
+    let project = match pages.address.project() {
+        Some(project) => project,
+        None => {
+            let Some(task) = chat.task(client) else { return };
+            task.project
+        }
+    };
+    chat.watch_ended(project, env.limits.client.domain.rows, out);
+    pages.next = pages.next.max(chat.next);
+    watch_project_ways(pages, project, env, out);
+}
+
 fn watch_project_ways(pages: &mut Pages, project: u32, env: &Env<Limits>, out: &mut Queue<Request>) {
     if pages.project_ways.is_none() {
         pages.project_ways = Some(project_ways::ProjectWays::new(project, &mut pages.next, env.limits.forge, out));
@@ -1977,7 +2007,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
         return true;
     }
-    if pages.projects.told(&told, client, env.limits.forge, out) {
+    if launchpad::lone_delegate_told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
@@ -2468,12 +2498,15 @@ fn contains(me: &Me, project: Option<u32>) -> bool {
     false
 }
 
-/// Resolve a parsed project name against the current identity; a name not listed opens the root's Home.
+/// Resolve a parsed project page against the current identity; a missing page opens the root's Home.
 #[must_use]
 pub fn resolve_name(me: &Me, name: &[u8], page: ProjectPage) -> Address {
-    match crate::address::project_named(me, name) {
-        Some(project) => page.at(project),
-        None => rail::root_home(Some(me)),
+    if let Some(project) = crate::address::project_named(me, name)
+        && let Some(address) = page.at(project)
+    {
+        address
+    } else {
+        rail::root_home(Some(me))
     }
 }
 
@@ -2539,6 +2572,11 @@ fn went(
         work::expand::leave(pages, out);
     }
     let changing = returned || pages.address != address;
+    if let Some(project) = pages.reaches_focus_for
+        && (returned || address != (Address::Settings { project }))
+    {
+        pages.reaches_focus_for = None;
+    }
     if changing {
         pages.chat_sheet = None;
     }
@@ -2796,7 +2834,7 @@ fn went(
         if let Some(page) = pages.how.take() {
             page.leave(out);
         }
-        let keep_ways = !returned
+        let keep_ways = !(returned || pages.launchpad && pages.chat.is_some())
             && match &pages.project_ways {
                 Some(ways) => {
                     let project = ways.project();

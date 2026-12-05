@@ -5,6 +5,7 @@ pub(super) use copy::attend;
 pub use copy::{ACCEPTS, Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
+mod ended;
 mod request;
 mod talking;
 mod views;
@@ -86,6 +87,7 @@ pub struct Chat {
     goal_read: Handle,
     request: request::Reader,
     copy: Option<copy::Watching>,
+    ended: Option<ended::Ended>,
     goal_watched: Option<u64>,
     goal_task: GoalRead,
     draft_asking: Asking,
@@ -188,6 +190,7 @@ impl Chat {
             goal_read: handle(first.checked_add(3).expect("chat handles fit")),
             request: request::Reader::new(limits.client.domain.long_text),
             copy: None,
+            ended: None,
             goal_watched: None,
             goal_task: GoalRead::Unasked,
             draft_asking: Asking::new(),
@@ -264,6 +267,9 @@ impl Chat {
         }
         self.request.leave(out);
         self.leave_copy(out);
+        if let Some(ended) = &self.ended {
+            ended.leave(out);
+        }
         self.views.leave(out);
         for (handle, _) in &self.decisions {
             unwatch(*handle, out);
@@ -404,6 +410,12 @@ impl Chat {
     }
     #[expect(clippy::too_many_lines, reason = "one dispatch routes the chat's independent read handles")]
     pub fn told(&mut self, now: Time, client: &Client, told: Told, out: &mut Queue<Request>) -> bool {
+        let told = if let Some(ended) = &mut self.ended {
+            let Some(told) = ended.told(client, told, out) else { return true };
+            told
+        } else {
+            told
+        };
         if let Some(talk) = &mut self.talking
             && talk.told(&told, out)
         {
@@ -961,7 +973,10 @@ impl Chat {
                 for block in message.blocks.iter().rev() {
                     called.clear();
                     match block {
-                        c::Block::Call(call) => delegation::delegated(call, &mut called),
+                        c::Block::Call(call) => {
+                            delegation::delegated(call, &mut called);
+                            delegation::started(call, &mut called);
+                        }
                         c::Block::Result { summary, .. } => delegation::results(summary.bytes(), &mut called),
                         c::Block::Text(_) | c::Block::Thinking(_) | c::Block::Opaque { .. } => continue,
                     }

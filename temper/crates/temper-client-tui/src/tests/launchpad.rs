@@ -300,6 +300,7 @@ fn next_read(out: &mut Queue<Request>, staged: bool) -> Option<Request> {
 struct HomeWatches {
     rail: Option<skein_lib::Token>,
     work: Option<skein_lib::Token>,
+    delegate: Option<skein_lib::Token>,
 }
 
 #[expect(clippy::too_many_arguments, reason = "the fixture supplies independent public reads for two projects")]
@@ -366,7 +367,7 @@ fn read_home(
     if let Some(loading) = &mut loading {
         loading.frame_after(&root, LoadRead::Other);
     }
-    let mut watches = HomeWatches { rail: None, work: None };
+    let mut watches = HomeWatches { rail: None, work: None, delegate: None };
     while let Some(request) = next_read(&mut out, loading.is_some()) {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let kind = if loading.is_some() { load_read(&down) } else { LoadRead::Other };
@@ -399,6 +400,12 @@ fn read_home(
                 result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(team::now(scope))))),
             },
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
+                if let Some(c::Requester::Task(chat)) = query.requester {
+                    if chat == CHAT {
+                        watches.delegate = Some(watch);
+                    }
+                    continue;
+                }
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(work.len())).unwrap());
                 let source = if query.phase.is_some() {
                     &[][..]
@@ -1206,14 +1213,90 @@ fn chats_are_ordered_and_not_capped_at_three() {
     assert_eq!(item_lines(&view).len(), 4);
 }
 
-fn tag_style(tree: &skein_ui::Tree, tag: &[u8]) -> skein_ui::Style {
+fn span_style(tree: &skein_ui::Tree, words: &[u8]) -> skein_ui::Style {
     for node in tree.nodes() {
-        if node.role == Role::Text && f::text(tree, node).trim_ascii_end() == tag {
-            let [style] = node.styles.as_slice() else { unreachable!("one way token per tag") };
+        if node.role == Role::Text && f::text(tree, node).trim_ascii_end() == words {
+            let [style] = node.styles.as_slice() else { unreachable!("one token per row span") };
             return *style;
         }
     }
-    unreachable!("way tag in the work list: {tag:?}")
+    unreachable!("row span not found: {words:?}")
+}
+
+const WAITED_TASK: u64 = 20;
+const ONE_DELEGATE: u32 = 1;
+const TWO_DELEGATES: u32 = 2;
+const THREE_DELEGATES: u32 = 3;
+
+fn waiting_on(mut row: c::TaskLine, count: u32) -> c::TaskLine {
+    row.waits_on = c::WaitsOn::Delegates;
+    row.chip.details.details.live_delegates = count;
+    row
+}
+
+fn delegating_home(count: u32) -> (Domain, HomeWatches) {
+    let chat = waiting_on(line(CHAT, ASKING_TITLE, BRIEF_AT, false), count);
+    read_home(
+        Some(false),
+        &[chat],
+        &[],
+        &List::with_capacity(0),
+        None,
+        Address::Home { project: PROJECT },
+        &BRIEF_POINTS,
+        false,
+        None,
+        None,
+    )
+}
+
+fn deliver_delegate(root: &mut Domain, watch: skein_lib::Token, mut delegate: c::TaskLine) {
+    delegate.requester = c::Requester::Task(CHAT);
+    let up = Up::Watched {
+        watch,
+        event: c::WatchEvent::Delivered(c::Delivery::Tasks(Box::new(c::Tasks {
+            live_tail: None,
+            ended_mark: 0,
+            rows: List::from_boxed(Box::new([delegate])),
+            more: false,
+        }))),
+    };
+    f::client(root, jig_client::Event::Up { up });
+}
+
+#[test]
+fn chats_word_a_lone_delegate_by_its_tag() {
+    let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
+    let mut task = line(WAITED_TASK, b"Plain task", BRIEF_AT, false);
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.recipes = None;
+    let mut question = task.clone();
+    question.chip.executor = c::ChipExecutor::Party { party: PARTY };
+    for (delegate, expected) in
+        [(goal, b"waiting on a goal".as_slice()), (question, b"waiting on your answer"), (task, b"waiting on a task")]
+    {
+        let (mut root, watches) = delegating_home(ONE_DELEGATE);
+        deliver_delegate(&mut root, watches.delegate.expect("lone delegate watch"), delegate);
+        let view = build(&root, &on(Tab::Chats));
+        assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
+    }
+}
+
+#[test]
+fn chats_show_the_count_without_a_lone_delegate_answer() {
+    for (count, expected) in [(ONE_DELEGATE, b"waiting on 1".as_slice()), (THREE_DELEGATES, b"waiting on 3")] {
+        let (root, _) = delegating_home(count);
+        let view = build(&root, &on(Tab::Chats));
+        assert_eq!(span_style(view.tree(), expected), look::CHAT_IDLE);
+    }
+}
+
+#[test]
+fn brief_keeps_the_shared_words_for_a_pieces_wait() {
+    let goal = waiting_on(piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT), TWO_DELEGATES);
+    let root = work_home(&[], &[goal]);
+    let view = build(&root, &on(Tab::Brief));
+    assert_eq!(span_style(view.tree(), b"waiting on 2 delegates"), look::CHAT_IDLE);
 }
 
 #[test]
@@ -1231,7 +1314,7 @@ fn brief_tags_follow_offer_places_in_work_order() {
     let view = build(&root, &on(Tab::Brief));
     assert_eq!(view.rows().as_slice(), TAGS.map(|(task, _, _)| Row::Goal { task }));
     for (_, tag, paint) in TAGS {
-        assert_eq!(tag_style(view.tree(), tag), paint, "{tag:?}");
+        assert_eq!(span_style(view.tree(), tag), paint, "{tag:?}");
     }
 }
 
@@ -1240,7 +1323,7 @@ fn brief_replaces_invalid_utf8_in_retained_way_names() {
     const PIECE: u64 = 22;
     let root = work_home(&[], &[piece(PIECE, b"old-\xff-way", b"In flight", BRIEF_AT)]);
     let view = build(&root, &on(Tab::Brief));
-    assert_eq!(tag_style(view.tree(), b"old-?-way"), look::HINT);
+    assert_eq!(span_style(view.tree(), b"old-?-way"), look::HINT);
 }
 
 const LIST_PIECE: u64 = 7;

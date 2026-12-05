@@ -25,7 +25,7 @@ pub use box_line::BoxLine;
 pub use box_stage::{BoxEnd, BoxStage};
 pub use choices::{ReplyChoice, ReplyChoices, reply_choices};
 pub use diff::{DiffLine, diff_lines};
-pub use event::{EXIT, Event, LOG_COMMAND, Own, PROJECT_INPUT, QUIT, Row, Tab, WalkStep, command_name};
+pub use event::{EXIT, Event, LOG_COMMAND, Own, PROJECT_INPUT, QUIT, Row, Tab, WaitingPick, WalkStep, command_name};
 pub use limits::limits;
 pub use marks::marked;
 pub use note::Note;

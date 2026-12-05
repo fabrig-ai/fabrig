@@ -1,6 +1,11 @@
 //! The first standing list (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
-use crate::{Own, PROJECT_INPUT, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
+use crate::{
+    Own, PROJECT_INPUT, Scheme, Tui, WalkStep,
+    theme::ThemeChoice,
+    view::{front, page_address},
+    words::Word,
+};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
@@ -10,7 +15,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    address::{self, Filter},
+    address::Filter,
     pages::{
         Act,
         chat::Copy,
@@ -570,7 +575,15 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Project | Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => {}
+            Own::Project
+            | Own::Brief
+            | Own::Needs
+            | Own::Waiting
+            | Own::Open
+            | Own::Rename
+            | Own::Close
+            | Own::Tell
+            | Own::Theme => {}
         }
     }
     for command in commands {
@@ -605,6 +618,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     Own::Project
                     | Own::Brief
                     | Own::Needs
+                    | Own::Waiting
                     | Own::Open
                     | Own::Rename
                     | Own::Close
@@ -627,6 +641,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Brief => words.say(Word::BriefCommand, &[]),
         Own::Needs => words.say(Word::NeedsCommand, &[]),
+        Own::Waiting => words.say(Word::WaitingCommand, &[]),
         Own::Open => words.say(Word::OpenCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
@@ -676,10 +691,8 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
         }
         shared::NeedAct::Review { words, address } => (words, address),
         shared::NeedAct::Web => {
-            let path =
-                address::print(&Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } }, None)
-                    .expect("an inbox path needs no project name");
-            (words.say(Word::OpenOnWeb, &[]), crate::origin::page(tui.address(), &path))
+            let page = Address::Inbox { filter: Filter { project: prompt.project, ..Filter::ALL } };
+            (words.say(Word::OpenOnWeb, &[]), page_address(root, tui.address(), &page))
         }
     };
     let mut items = List::with_capacity(2);

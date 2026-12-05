@@ -5,6 +5,7 @@ use skein_lib::List;
 use skein_ui::{Role, Tree, phrases::Hole};
 
 const WIRE_STOPS: u32 = temper_client_protocol_wire::v1::CEILINGS.branch_path_stops;
+const WIRE_DOCUMENT_TEXT: u32 = jig_client_protocol_wire::CEILINGS.document_text_bytes;
 
 // Keep the supplied page's text bound larger than the TUI's own screens.
 pub(super) const LARGE_PAGE: skein_ui::Limits = skein_ui::Limits {
@@ -28,13 +29,37 @@ pub(super) fn front_and_copy_without_accepts(domain: &temper_client_domain::Limi
     let front_text = 2 * 50 * 512 + 8192 + 4096;
     let front_nodes = 192 + 2 * 50;
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    // The copy's close confirmation shows each live delegate's whole title and state.
+    let record = u32::try_from(domain.client.domain.document_bytes).unwrap();
+    let close_line = record.min(WIRE_DOCUMENT_TEXT) + 64;
     let copy_text = domain.client.domain.text.max(forge.adoption_name).max(domain.forge.field_bytes)
         + forge.adoption_landing_some
         + 64
         + forge.copy_answer_exits * (forge.chat_exit_headline + 4)
-        + domain.client.domain.delegates * (domain.client.domain.long_text + 64)
+        + domain.client.domain.delegates * close_line
         + 192;
     (front_nodes + domain.client.domain.delegates + 4, front_text + copy_text)
+}
+
+#[expect(clippy::arithmetic_side_effects, reason = "the fixture's known bounds fit in a u32")]
+pub(super) fn delegate_band_and_anchors(domain: &temper_client_domain::Limits) -> (u32, u32) {
+    // A row's title and result are two document texts in one record. Allow
+    // 192 extra bytes for the way tag, state, time, punctuation and cut marks.
+    let record = u32::try_from(domain.client.domain.document_bytes).unwrap();
+    let band_words = record.min(2 * WIRE_DOCUMENT_TEXT) + 192;
+    // The list can draw the live delegates and one page of ended rows.
+    let rows = domain.client.domain.delegates + domain.client.domain.rows;
+    // The band takes 18 nodes for the frame and headings, then an item
+    // and up to ten spans with text per row; the waiting row fits this too.
+    let band_nodes = 18 + rows * 21;
+    // One padded heading and up to a full terminal width of spaces per row.
+    let columns = u32::from(u16::MAX);
+    let band_text = columns + 192 + rows * (columns + band_words);
+    // Each watched delegate can have a four-node start and a six-node end;
+    // both lines include its full title plus the tag and other fixed words.
+    let watched = temper_client_domain::pages::delegation::bound(domain);
+    let anchor_words = record.min(WIRE_DOCUMENT_TEXT) + 192;
+    (band_nodes + watched * (4 + 6), band_text + watched * 2 * anchor_words)
 }
 
 pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
@@ -90,17 +115,18 @@ fn the_trees_fit_their_limits() {
     assert!(skein_ui::valid(&bounds));
     let chat = LARGE_PAGE;
     let (other_nodes, other_text) = front_and_copy_without_accepts(&domain);
+    let (delegate_nodes, delegate_text) = delegate_band_and_anchors(&domain);
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
     let title = 3 * forge.standing_offer_title;
     let headline = 3 * forge.chat_exit_headline.max(forge.chat_exit_name);
     // UTF-8 literals, up to 20 digits per task, and up to three bytes per wire byte.
     let landed = 31 + 20 + title + (3 * forge.standing_offer_prompt_some + 3).max(1);
     let started = 22 + 20 + headline + title + 21 + 21 + 20;
-    let extra_nodes = other_nodes + 16 + PANE_NODES;
+    let extra_nodes = other_nodes + delegate_nodes + 16 + PANE_NODES;
     let with_tui = skein_ui::Limits {
         nodes: chat.nodes + extra_nodes,
-        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started) + PANE_BYTES,
-        bindings: chat.bindings + 1,
+        text_bytes: chat.text_bytes + other_text + delegate_text + 16 * landed.max(started) + PANE_BYTES,
+        bindings: chat.bindings + 1, // The waiting band uses keys, not bindings.
         patches: chat.patches + extra_nodes * 4,
         ..chat
     };
@@ -108,7 +134,7 @@ fn the_trees_fit_their_limits() {
     let words = f::words();
     assert!(bounds.text_per_node >= u32::try_from(crate::BoxLine::MOST).unwrap());
     assert!(bounds.nodes >= 610);
-    assert!(bounds.bindings >= 15);
+    assert!(bounds.bindings >= 16); // The command menu includes /waiting.
     assert_eq!((crate::limits::BOX_LOG, crate::limits::LOG_LINE, crate::limits::STEP), (50, 512, 64));
     let step = "s".repeat(64);
     let title = "t".repeat(usize::try_from(domain.client.domain.text).unwrap());

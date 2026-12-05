@@ -120,8 +120,15 @@ fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out:
         Place::Named { name, page } => {
             if let Some(me) = crate::pages::accounts::current_me(&root.client) {
                 let address = crate::pages::resolve_name(me, &name, page);
-                went_address(root, env, address.clone(), returned, out);
-                out.push(Request::Show { address, replace: true });
+                let canonical = Request::Show { address: address.clone(), replace: true };
+                if let Address::InboxDetail { .. } = address {
+                    // A missing detail can replace this entry with its list while opening.
+                    out.push(canonical);
+                    went_address(root, env, address, returned, out);
+                } else {
+                    went_address(root, env, address, returned, out);
+                    out.push(canonical);
+                }
             } else {
                 pages(root, env, crate::pages::Event::Named { name, page }, out);
                 forge(root, env, forge::Event::Left, out);

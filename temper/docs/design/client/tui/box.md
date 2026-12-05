@@ -464,8 +464,8 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   may read, a chat's start and then its wait with nothing read between:
   an Ask temper chat waiting on its person's words, never drawn
   "Working", Ctrl+C then stopping the box at once, and a chat in its own
-  copy waiting on its live delegate, drawn "waiting on 1
-  delegate", each Ctrl+C read after it asking (section 7); of the run, with fakes for its children and pipes,
+  copy waiting on its live delegate, drawn with its waiting row
+  ("◷ Waiting on", `pages/waiting.md`, 1), each Ctrl+C read after it asking (section 7); of the run, with fakes for its children and pipes,
   for the configuration directory absent, empty and with an entry, the
   fetch's lines, `found` and its failure, the box's spawn and its
   descriptors, the link read and refused, the lines read, the life pipe
@@ -485,8 +485,8 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   and, its delegate never ending, every key read after the chat was
   first read working asking; and that life with each of its passing
   facts (writing, working, a tool's call) left unread by a seeded
-  choice, as a watch delivers its latest document: the chat drawn
-  "waiting on 1 delegate" once its wait is read, whatever was left
+  choice, as a watch delivers its latest document: the chat drawn with
+  its waiting row once its wait is read, whatever was left
   unread, and every key read after that drawing asking. The process tier, written
   and compiled, run after landing: `temper box` on a pseudo-terminal
   with a `temper-box` beside it, the local link on its pipe signing the
@@ -505,7 +505,7 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   working. Accepted, the hand-over's change is made and checked and
   then waits, ready to land, and the chat waits on its live delegate
   until the box stops. Ctrl+C is
-  sent once the chat is drawn "waiting on 1 delegate", and meets the
+  sent once the chat is drawn with its waiting row, and meets the
   question on every run: that drawing stays while the delegate lives,
   and `work_runs` reads the chat as working at every read from the one
   that drew it. A story waits on a state that stays drawn, never on one

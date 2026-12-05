@@ -188,7 +188,12 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   per exit, in `offer`'s order, its name, kind, headline and line, and
   how to deliver for it; or one line saying the project offers none, so
   nothing delivered can be offered. The exits' words come from the ways'
-  files, never from the charter (`../../draft/one-door.md`, 3.1).
+  files, never from the charter (`../../draft/one-door.md`, 3.1). A
+  delegate exit taking `diff` says what it does from the way, never
+  from its line: ``Accepting it lands what you made through `land`
+  first, then starts the work.``, naming the project's landing exit
+  (`../../protocol/way-file.md`, 4.4), before how to deliver for it. A
+  way's line describes the way for a person and an agent alike.
 - **The host pushes to its copy and offer alone** (2), and the agent
   holds no forge credential, as an implementer holds none
   (`../forge/writes.md`, 2).

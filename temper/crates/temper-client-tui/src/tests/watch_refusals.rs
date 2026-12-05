@@ -148,9 +148,9 @@ fn a_talk_task_refusal_stays_in_the_head() {
 
     let view = draw(&root);
     let nodes = view.tree().nodes();
-    let at = notice(nodes, b"Talk: Owned.record passes its bound of 16.");
-    assert!(kit::chat_helpers::named_position(&nodes[..at], Role::Heading { level: 1 }, None).is_some());
-    assert!(contains(log(nodes), COMMITTED));
+    let log = log(nodes);
+    let at = notice(log, b"Talk: Owned.record passes its bound of 16.");
+    assert!(contains(&log[at..], COMMITTED));
     assert!(named(nodes, Role::TextArea, b"Message").is_some());
 }
 
