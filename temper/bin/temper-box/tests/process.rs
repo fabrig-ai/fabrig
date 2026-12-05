@@ -62,7 +62,7 @@ fn an_adopt_cut_by_a_signal_is_made_once() {
         &forgejo,
         vec![
             Step::Run(Call::sign_in()),
-            Step::Run(Call::new(&["project", "make", "Project 1", "--key", "first-project"])),
+            Step::Run(Call::new(&["project", "make", "project-1", "--key", "first-project"])),
             Step::Run(Call::new(&["me", "--json"])),
             Step::Until(Call::new(&["forge", "list", "--json"]), b"\"state\":\"connected\""),
             Step::Pause,
@@ -107,8 +107,8 @@ fn temper_open_adopts_a_repository_by_commands() {
     let open = support::terminal::open(scratch.path(), &scratch.path().join("client"), link.as_ref());
     let mut typist = support::terminal::Typist::new(open, serve, link);
     typist.wait_for(b"== No project yet == Live", support::WITHIN);
-    typist.type_on(b"Project name: (empty) (enter sends)", b"Project 1");
-    typist.wait_for(b"== Project 1 is ready. == Live", support::WITHIN);
+    typist.type_on(b"Project name: (empty) (enter sends)", b"project-1");
+    typist.wait_for(b"== project-1 is ready. == Live", support::WITHIN);
     typist.type_on(b"Deployment", b"");
     typist.type_on(b"Forges", b"");
     typist.wait_for(b"Forge 1 \xc2\xb7 Forgejo \xc2\xb7 Connected as temper", support::WITHIN);
@@ -652,7 +652,7 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
         Step::Run(Call::new(&["me", "--json"])),
         Step::Run(Call::new(&["account", "connect", "1", "--key", "connect-plan"])),
         Step::Run(Call::new(&["account", "list", "--until", "settled", "--json"])),
-        Step::Run(Call::new(&["project", "make", "Plan chat", "--key", "plan-project"])),
+        Step::Run(Call::new(&["project", "make", "Plan-chat", "--key", "plan-project"])),
         Step::Run(Call::new(&[
             "chat",
             "start",

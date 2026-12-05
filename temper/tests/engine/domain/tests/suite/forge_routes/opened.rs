@@ -170,10 +170,10 @@ fn a_pushed_work_checks_repository_choice_and_source_name_before_taking() {
             151,
             None,
             SOURCE,
-            "project Project 1 has several repositories, org/repo, org/other: name one with --repository",
+            "project project-1 has several repositories, org/repo, org/other: name one with --repository",
         ),
-        (152, Some(b"absent".as_slice()), SOURCE, "org/absent is not a repository of project Project 1"),
-        (153, Some(b"context".as_slice()), SOURCE, "org/context is not a repository of project Project 1"),
+        (152, Some(b"absent".as_slice()), SOURCE, "org/absent is not a repository of project project-1"),
+        (153, Some(b"context".as_slice()), SOURCE, "org/context is not a repository of project project-1"),
         (154, Some(b"repo".as_slice()), long.as_bytes(), long_reason.as_str()),
         (
             155,

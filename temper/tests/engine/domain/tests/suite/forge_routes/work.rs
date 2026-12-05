@@ -1186,10 +1186,10 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
                 (Some(b"milestone".as_slice()), Some(PERSON_BRANCH), "way `milestone` takes no code: leave out --from"),
             ][..],
         ),
-        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "Project 1 offers no way that lands code you hand in")][..]),
+        (&mut no_diff, &[(None, Some(PERSON_BRANCH), "project-1 offers no way that lands code you hand in")][..]),
         (
             &mut no_repository,
-            &[(None, Some(PERSON_BRANCH), "project Project 1 has no repository a change lands into")][..],
+            &[(None, Some(PERSON_BRANCH), "project project-1 has no repository a change lands into")][..],
         ),
     ] {
         world.work_answers = Some(Vec::new());
@@ -1318,7 +1318,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(
         &world.web_replies[replies..],
         &[people::Reply::Refused(people::Refusal::Recipe {
-            words: b"task 1 would be a root of work, which starts in a way; Project 1 offers change, goal, milestone"
+            words: b"task 1 would be a root of work, which starts in a way; project-1 offers change, goal, milestone"
                 .as_slice()
                 .into(),
         })]

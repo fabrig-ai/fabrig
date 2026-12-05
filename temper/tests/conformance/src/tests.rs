@@ -175,7 +175,7 @@ fn cached_root_inputs_keep_seed_scenario_and_story_and_are_independent_copies() 
     assert_eq!(other_story.core.seed_projects[0].policy.policy.roles.len(), 1);
     let (again, _) = config::root(103, None, Some(stories::Story::RepairCi));
     assert_eq!(again.core.seed, 103);
-    assert_eq!(again.core.seed_projects[0].name.as_ref(), "Project 1");
+    assert_eq!(again.core.seed_projects[0].name.as_ref(), "project-1");
     assert_eq!(again.core.seed_projects[0].policy.policy.roles.len(), 3);
 }
 

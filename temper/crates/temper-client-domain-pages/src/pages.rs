@@ -74,6 +74,10 @@ pub mod waits;
 pub mod welcome;
 pub mod work;
 
+fn project_name_bytes() -> u32 {
+    u32::try_from(jig_domain_contract::ops::party::NAME_BYTES).expect("jig's project name bound fits u32")
+}
+
 /// A page's cold-open ceiling (temper/docs/design/client/pages/work.md, 1, Its budget).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget {
@@ -1410,7 +1414,7 @@ fn step_with_approvals(
         Event::Act { act: Act::DefaultName { words } } => {
             let state = &mut pages.default_project;
             if state.making.is_none()
-                && let Ok(words) = jig_client::contract::Text::new(words, welcome::NAME_BYTES)
+                && let Ok(words) = jig_client::contract::Text::new(words, project_name_bytes())
             {
                 state.written = Some(words.into_bytes());
                 state.unnamed = false;
@@ -3627,7 +3631,7 @@ fn make_default(pages: &mut Pages, out: &mut Queue<Request>) {
         return;
     }
     let offered = welcome::offered(pages.welcome_first(), pages.welcome_copies());
-    let Ok(asked) = jig_client::contract::Text::new(pages.default_project.asked(&offered).into(), welcome::NAME_BYTES)
+    let Ok(asked) = jig_client::contract::Text::new(pages.default_project.asked(&offered).into(), project_name_bytes())
     else {
         return;
     };

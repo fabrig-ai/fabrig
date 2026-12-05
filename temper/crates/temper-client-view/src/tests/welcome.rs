@@ -1769,7 +1769,7 @@ fn ready_making_and_its_endings_keep_one_retry_act() {
             }
         }
         let view = f::page_view(&root);
-        let id = node(view.tree(), Role::Button, "Creating My project…");
+        let id = node(view.tree(), Role::Button, "Creating my-project…");
         assert!(view.tree().disabled(id));
         let field = node(view.tree(), Role::TextField, "Your first project");
         assert!(view.tree().disabled(field));
@@ -1915,7 +1915,7 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
                 assert_eq!(
                     *request,
                     jig_client::Ask::Jig(Box::new(c::Ask::MakeProject {
-                        name: c::Text::new(b"My project".as_slice().into(), 64).unwrap(),
+                        name: c::Text::new(b"my-project".as_slice().into(), 64).unwrap(),
                         policy: 1,
                     }))
                 );
@@ -1932,7 +1932,7 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
     project.project = 77;
     let templates = f::chat::messaging_root();
     project.templates = templates.pages().me(templates.client()).unwrap().projects.get(0).unwrap().templates.clone();
-    project.name = c::DocumentText::complete(c::Text::new(b"My project".as_slice().into(), 64).unwrap());
+    project.name = c::DocumentText::complete(c::Text::new(b"my-project".as_slice().into(), 64).unwrap());
     me.projects = skein_lib::List::with_capacity(2);
     me.projects.push(existing).unwrap();
     me.projects.push(project).unwrap();
@@ -1986,8 +1986,8 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
     f::home::deliver_ways(&mut root, watch, &panel);
     super::home::settle_home(&mut root, &mut out, None, Some(&chats), None);
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        node(view.tree(), Role::Heading { level: 1 }, "My project is ready.");
-        let project = node(view.tree(), Role::Button, "My project");
+        node(view.tree(), Role::Heading { level: 1 }, "my-project is ready.");
+        let project = node(view.tree(), Role::Button, "my-project");
         assert!(
             view.tree().nodes().iter().find(|n| n.id == project).unwrap().states.as_slice().contains(&State::Pressed)
         );
@@ -1999,8 +1999,8 @@ fn ready_creates_and_selects_an_empty_project_while_the_playground_read_is_out()
 #[test]
 fn ready_names_its_first_project_in_a_form() {
     for (rows, offered, unnamed) in [
-        (owned_adopted_rows(), "My project", "A name for it: My project, or one of yours."),
-        (forge::first_rows(forge::connected(), forge::made()), "Hello", "A name for it: Hello, or one of yours."),
+        (owned_adopted_rows(), "my-project", "A name for it: my-project, or one of yours."),
+        (forge::first_rows(forge::connected(), forge::made()), "hello", "A name for it: hello, or one of yours."),
     ] {
         let mut root = ready_root(rows);
         let mut view = f::page_view(&root);
@@ -2008,7 +2008,7 @@ fn ready_names_its_first_project_in_a_form() {
         node(
             tree,
             Role::Paragraph,
-            if offered == "Hello" {
+            if offered == "hello" {
                 "Everything is connected. Create your first project, with work/hello in it, and start working."
             } else {
                 "Everything is connected. Create your first project and start working."
@@ -2927,7 +2927,7 @@ fn ready_copies_name_the_project_and_lead_in_both_shells() {
                 .iter()
                 .find(|node| node.role == Role::TextField && node.name.as_deref() == Some(b"Your first project"))
                 .unwrap();
-            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"Widget");
+            assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"widget");
             let text = String::from_utf8_lossy(&f::text(view.tree())).into_owned();
             assert!(!text.contains(" made"));
             assert!(!text.contains("Copying"));

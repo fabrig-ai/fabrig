@@ -9,7 +9,7 @@ use std::path::Path;
 use temper_client_domain::{Address, ChatsFilter, Step};
 use temper_client_shell_terminal::client::{NativeClient, Settings, Start};
 
-const HOME_HEADLINE: &[u8] = b"My project is ready.";
+const HOME_HEADLINE: &[u8] = b"my-project is ready.";
 
 /// The browser's client bounds over the native transport (client/README.md, 2).
 pub(super) fn browser_bounds() -> temper_client_shell_terminal::limits::Limits {
@@ -69,7 +69,7 @@ impl Referee<NativeClient> for Judge {
                 }
                 Page::Home
                     if named(client, Role::Heading { level: 1 }, HOME_HEADLINE).is_some()
-                        && named(client, Role::Button, b"My project")
+                        && named(client, Role::Button, b"my-project")
                             .is_some_and(|node| node.states.as_slice().contains(&State::Pressed))
                         && live(client) =>
                 {
@@ -78,7 +78,7 @@ impl Referee<NativeClient> for Judge {
                 }
                 Page::Chats
                     if named(client, Role::Heading { level: 1 }, b"Talk to an agent.").is_some()
-                        && named(client, Role::Button, b"My project")
+                        && named(client, Role::Button, b"my-project")
                             .is_some_and(|node| !self.press || node.states.as_slice().contains(&State::Pressed))
                         && live(client) =>
                 {
@@ -148,7 +148,7 @@ impl Referee<NativeClient> for Judge {
 impl Judge {
     fn unmet(&self, client: &NativeClient) -> Vec<&'static str> {
         let present = |role, name| named(client, role, name).is_some();
-        let project = named(client, Role::Button, b"My project")
+        let project = named(client, Role::Button, b"my-project")
             .is_some_and(|node| !self.press || node.states.as_slice().contains(&State::Pressed));
         let mut conditions = match self.page {
             Page::Starting => vec![
@@ -163,16 +163,16 @@ impl Judge {
             Page::Home => vec![
                 (
                     present(Role::Heading { level: 1 }, HOME_HEADLINE),
-                    "Heading level 1 \"My project is ready.\" present",
+                    "Heading level 1 \"my-project is ready.\" present",
                 ),
-                (project, "Button \"My project\" pressed"),
+                (project, "Button \"my-project\" pressed"),
             ],
             Page::Chats => vec![
                 (
                     present(Role::Heading { level: 1 }, b"Talk to an agent."),
                     "Heading level 1 \"Talk to an agent.\" present",
                 ),
-                (project, if self.press { "Button \"My project\" pressed" } else { "Button \"My project\" present" }),
+                (project, if self.press { "Button \"my-project\" pressed" } else { "Button \"my-project\" present" }),
             ],
             Page::Forges => vec![
                 (

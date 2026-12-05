@@ -7,6 +7,29 @@ extern crate alloc;
 /// The printed link's page (temper/docs/design/client/sign-in.md, section 1).
 pub const LINK_PAGE: &[u8] = b"/sign-in";
 
+/// First segments reserved for temper's own addresses (temper/docs/design/client/web/addresses.md, 1).
+pub const RESERVED_NAMES: &[&str] = &[
+    "needs",
+    "home",
+    "chats",
+    "tasks",
+    "accounts",
+    "forges",
+    "deployment",
+    "welcome",
+    "terminal",
+    "told",
+    "remembered",
+    "oauth",
+    "public",
+    "jig",
+    "bundle",
+    "robots.txt",
+    "sw.js",
+    "manifest.webmanifest",
+    "sign-in",
+];
+
 /// The current family schema text (skein/docs/design/data/codec/golden.md, section 1).
 #[expect(clippy::disallowed_macros, reason = "the owner embeds its current schema text once")]
 pub const CLIENT_SCHEMA: &str = include_str!("../schema/client-wire-v1.schema");

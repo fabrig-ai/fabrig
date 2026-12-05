@@ -5,6 +5,7 @@ use crate::{
     pages::{self, Act, welcome::FirstRun},
 };
 use jig_client::{Down, Link, Readout, Told, Up, contract as c};
+use jig_domain_contract::ops::party::NAME_BYTES;
 use skein_lib::{List, Queue, Secret, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
@@ -738,7 +739,7 @@ fn ready_makes_default_once_per_press_with_its_own_key() {
             assert_eq!(
                 request,
                 jig_client::Ask::Jig(Box::new(c::Ask::MakeProject {
-                    name: c::Text::new(b"Hello".as_slice().into(), 64).unwrap(),
+                    name: c::Text::new(b"hello".as_slice().into(), 64).unwrap(),
                     policy: 1,
                 }))
             );
@@ -825,7 +826,7 @@ fn ready_makes_the_first_project_as_named() {
         root.pages()
             .default_project()
             .shown(&pages::welcome::offered(root.pages().welcome_first(), root.pages().welcome_copies())),
-        b"Hello"
+        b"hello"
     );
     assert!(name_default(&mut root, b"  Shop ").is_empty());
     let mut out = press_default(&mut root);
@@ -863,7 +864,7 @@ fn ready_asks_for_a_name_before_making_anything() {
     name_default(&mut root, b"S");
     assert!(!root.pages().default_project().unnamed);
     // jig's name bound holds the field: a longer name leaves it as it was.
-    name_default(&mut root, &[b'x'; 65]);
+    name_default(&mut root, &[b'x'; NAME_BYTES + 1]);
     assert_eq!(
         root.pages()
             .default_project()
@@ -908,20 +909,27 @@ fn default_is_refused_until_both_forge_and_model_are_done() {
 
 #[test]
 fn ready_offers_the_first_repository_name_within_jigs_bound() {
-    const NAME_BYTES: usize = 64; // jig's project name bound.
+    const LONG_REPOSITORY_BYTES: usize = 40;
     let at_bound = [b'A'; NAME_BYTES];
-    let over_bound = [b'a'; NAME_BYTES + 1];
+    let over_bound = [b'a'; LONG_REPOSITORY_BYTES];
+    let cut = [b'a'; NAME_BYTES];
     for (name, expected) in [
-        (b"hello".as_slice(), b"Hello".as_slice()),
-        ("éa".as_bytes(), "éa".as_bytes()),
-        (b"".as_slice(), b"My project".as_slice()),
+        (b"hello".as_slice(), b"hello".as_slice()),
+        (b".github".as_slice(), b"github".as_slice()),
+        ("éa".as_bytes(), b"a".as_slice()),
+        (b"".as_slice(), b"my-project".as_slice()),
+        (b"--".as_slice(), b"my-project".as_slice()),
+        ("aéb".as_bytes(), b"my-project".as_slice()),
+        (b"home".as_slice(), b"my-project".as_slice()),
+        (b"Sign-In".as_slice(), b"my-project".as_slice()),
         (at_bound.as_slice(), at_bound.as_slice()),
-        (over_bound.as_slice(), b"My project".as_slice()),
+        (over_bound.as_slice(), cut.as_slice()),
+        (b"abcdefghijklmnopqrstuvwxyz12345-TAIL".as_slice(), b"abcdefghijklmnopqrstuvwxyz12345".as_slice()),
     ] {
         let first = pages::welcome::First { forge: 3, org: b"work".as_slice().into(), name: name.into() };
-        assert_eq!(pages::welcome::offered(Some(&first), None).as_ref(), expected);
+        assert_eq!(pages::welcome::offered(Some(&first), None).as_ref(), expected, "{name:?}");
     }
-    assert_eq!(pages::welcome::offered(None, None).as_ref(), b"My project");
+    assert_eq!(pages::welcome::offered(None, None).as_ref(), b"my-project");
 }
 fn shown_name(root: &Domain) -> Box<[u8]> {
     root.pages()
@@ -932,19 +940,19 @@ fn shown_name(root: &Domain) -> Box<[u8]> {
 #[test]
 fn ready_follows_first_repository_rows_until_the_person_writes() {
     let (mut root, _, _, forges) = opened(true, Step::Ready);
-    assert_eq!(shown_name(&root).as_ref(), b"My project");
+    assert_eq!(shown_name(&root).as_ref(), b"my-project");
     forge_rows(&mut root, forges.unwrap(), Some(3), false);
     assert_eq!(
         root.pages().welcome_first(),
         Some(&pages::welcome::First { forge: 3, org: b"work".as_slice().into(), name: b"hello".as_slice().into() })
     );
-    assert_eq!(shown_name(&root).as_ref(), b"Hello");
+    assert_eq!(shown_name(&root).as_ref(), b"hello");
     forge_rows(&mut root, forges.unwrap(), Some(3), true);
-    assert_eq!(shown_name(&root).as_ref(), b"My project");
+    assert_eq!(shown_name(&root).as_ref(), b"my-project");
 }
 #[test]
 fn ready_keeps_written_and_emptied_names_across_new_rows() {
-    for written in [b"Shop".as_slice(), b"".as_slice(), b"My project".as_slice()] {
+    for written in [b"Shop".as_slice(), b"".as_slice(), b"my-project".as_slice()] {
         let (mut root, _, _, forges) = opened(true, Step::Ready);
         name_default(&mut root, written);
         forge_rows(&mut root, forges.unwrap(), Some(3), false);

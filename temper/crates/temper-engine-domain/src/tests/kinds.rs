@@ -1903,7 +1903,7 @@ fn follow_reader(role: Option<jig_domain_people::Role>) -> (Domain, Env<RootLimi
     // The application read resolves membership only for a project that exists in jig.
     let mut config = resume_fixture::config_with_project_room(7, 2);
     let first = config.core.seed_projects.first().unwrap().clone();
-    let second = jig_domain_core::SeedProject { number: 2, name: "Project 2".into(), policy: first.policy.clone() };
+    let second = jig_domain_core::SeedProject { number: 2, name: "project-2".into(), policy: first.policy.clone() };
     config.core.seed_projects = Box::new([first, second]);
     let mut limits = resume_fixture::limits();
     limits.people.projects = 3;

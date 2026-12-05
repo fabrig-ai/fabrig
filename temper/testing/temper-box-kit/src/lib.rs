@@ -858,7 +858,7 @@ fn native_settings_setup(directory: &Path, agents: Option<serde_json::Value>, te
         steps.push(Step::Project {
             scratch: directory.into(),
             client: directory.join("private"),
-            name: "Project 1",
+            name: "project-1",
             number: 1,
         });
     }

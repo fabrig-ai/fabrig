@@ -158,7 +158,7 @@ pub fn configuration(deployment: &super::Configuration) -> jig_protocol_config::
         .iter()
         .map(|policy| jig_protocol_config::Project {
             number: policy.number,
-            name: format!("Project {}", policy.number).into_boxed_str(),
+            name: format!("project-{}", policy.number).into_boxed_str(),
             policy: policy.policy.clone(),
             roles: policy.roles.clone(),
             templates: policy.templates.clone(),

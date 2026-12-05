@@ -66,7 +66,7 @@ fn ready_sends_make_then_ctl_adoption_and_opens_home_before_the_answer() {
     let jig_client::Ask::Jig(ask) = &make.get(0).unwrap().1 else { panic!("MakeProject first") };
     assert_eq!(
         ask.as_ref(),
-        &c::Ask::MakeProject { name: c::Text::new(b"Hello".as_slice().into(), 64).unwrap(), policy: 1 }
+        &c::Ask::MakeProject { name: c::Text::new(b"hello".as_slice().into(), 64).unwrap(), policy: 1 }
     );
     assert!(root.pages().adopting().is_none());
     let send = sends(project_answer(&mut root, made()));
@@ -308,7 +308,7 @@ fn ready_makes_project_then_sends_every_copy_at_once() {
         let [(_, jig_client::Ask::Jig(ask))] = sent.as_slice() else { panic!("MakeProject alone first") };
         assert_eq!(
             ask.as_ref(),
-            &c::Ask::MakeProject { name: c::Text::new(b"Widget".as_slice().into(), 64).unwrap(), policy: 1 }
+            &c::Ask::MakeProject { name: c::Text::new(b"widget".as_slice().into(), 64).unwrap(), policy: 1 }
         );
         let serial = root.pages.serial;
         let sent = sends(project_answer(&mut root, made()));
@@ -376,8 +376,8 @@ fn copies_choose_lowest_real_forge_and_offer_its_first_name() {
     for (address, expected) in copies.addresses.iter().zip(ADDRESSES) {
         assert_eq!(address.as_ref(), *expected);
     }
-    assert_eq!(pages::welcome::offered(None, Some(&copies)).as_ref(), b"Widget");
+    assert_eq!(pages::welcome::offered(None, Some(&copies)).as_ref(), b"widget");
     let first =
         pages::welcome::First { forge: COPY_FORGE, org: b"work".as_slice().into(), name: b"hello".as_slice().into() };
-    assert_eq!(pages::welcome::offered(Some(&first), Some(&copies)).as_ref(), b"Hello");
+    assert_eq!(pages::welcome::offered(Some(&first), Some(&copies)).as_ref(), b"hello");
 }

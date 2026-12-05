@@ -1,4 +1,5 @@
 use super::fixtures;
+use jig_client::contract as c;
 use jig_client_protocol_wire::Record as _;
 use skein_ui::{Act, Role};
 use temper_client_domain::{Action, ChatsFilter, pages};
@@ -1693,7 +1694,7 @@ fn a_pending_new_project_disables_its_field_and_create() {
     }
 }
 
-fn refuse_switcher(root: &mut temper_client_domain::Domain, attempt: skein_lib::Token) {
+fn refuse_switcher(root: &mut temper_client_domain::Domain, attempt: skein_lib::Token, refusal: c::Refusal) {
     fixtures::root_event(
         root,
         temper_client_domain::Event::Client {
@@ -1702,7 +1703,7 @@ fn refuse_switcher(root: &mut temper_client_domain::Domain, attempt: skein_lib::
                     attempt,
                     envelope: skein_lib::RequestEnvelope::Final,
                     answer: Some(jig_client::Answered::Jig(jig_client::contract::Answer::Refused {
-                        refusal: jig_client::contract::Refusal::NameTaken,
+                        refusal,
                         at: None,
                     })),
                     why: None,
@@ -1721,13 +1722,13 @@ fn a_refused_new_project_shows_why() {
     ] {
         switcher_act(&mut root, S::NewWords { words: b"Shop".as_slice().into() });
         let attempt = send_switcher(&mut root, S::Create);
-        refuse_switcher(&mut root, attempt);
+        refuse_switcher(&mut root, attempt, c::Refusal::NameTaken);
         for words in [fixtures::words(), fixtures::browser_words()] {
             let mut view = fixtures::view_of(words);
             fixtures::build(&mut view, &root);
             let field = switcher_node(&view, Role::TextField, name);
             assert_eq!(field.value.as_ref().unwrap().text.as_ref(), b"Shop");
-            assert_refusal_under_field(&view, b"New project", name);
+            assert_refusal_under_field(&view, b"New project", name, b"Another project has that name");
             assert!(
                 !switcher_node(&view, Role::Button, b"Create").states.as_slice().contains(&skein_ui::State::Disabled)
             );
@@ -1756,18 +1757,54 @@ fn a_refused_rename_keeps_the_words_and_shows_why() {
     switcher_act(&mut root, S::Rename);
     switcher_act(&mut root, S::RenameWords { words: b"Second".as_slice().into() });
     let attempt = send_switcher(&mut root, S::Save);
-    refuse_switcher(&mut root, attempt);
+    refuse_switcher(&mut root, attempt, c::Refusal::NameTaken);
     let view = fixtures::page_view(&root);
     assert_eq!(switcher_node(&view, Role::TextField, b"Rename").value.as_ref().unwrap().text.as_ref(), b"Second");
-    assert_refusal_under_field(&view, b"Rename Shop", b"Rename");
+    assert_refusal_under_field(&view, b"Rename Shop", b"Rename", b"Another project has that name");
     assert!(!switcher_node(&view, Role::Button, b"Save").states.as_slice().contains(&skein_ui::State::Disabled));
 }
 
-fn assert_refusal_under_field(view: &crate::View, form_name: &[u8], field_name: &[u8]) {
+#[test]
+fn a_rename_with_bad_characters_explains_the_name_shape() {
+    use pages::switcher::Act as S;
+    let mut root = switcher_owner(false);
+    switcher_act(&mut root, S::Rename);
+    switcher_act(&mut root, S::RenameWords { words: b"Bad name".as_slice().into() });
+    let attempt = send_switcher(&mut root, S::Save);
+    refuse_switcher(
+        &mut root,
+        attempt,
+        c::Refusal::Malformed { at: 0, why: c::Malformed::Name(c::NameRule::Character) },
+    );
+    let mut view = fixtures::view_of(fixtures::browser_words());
+    fixtures::build(&mut view, &root);
+    assert_refusal_under_field(
+        &view,
+        b"Rename Shop",
+        b"Rename",
+        b"Use letters, digits, '-', '_' or '.', beginning and ending with a letter or a digit",
+    );
+}
+
+#[test]
+fn a_new_project_with_a_reserved_name_explains_the_conflict() {
+    use pages::switcher::Act as S;
+    let mut root = fixtures::root_in_project(None);
+    switcher_act(&mut root, S::NewWords { words: b"Needs".as_slice().into() });
+    let attempt = send_switcher(&mut root, S::Create);
+    refuse_switcher(
+        &mut root,
+        attempt,
+        c::Refusal::Malformed { at: 0, why: c::Malformed::Name(c::NameRule::Reserved) },
+    );
+    let mut view = fixtures::view_of(fixtures::browser_words());
+    fixtures::build(&mut view, &root);
+    assert_refusal_under_field(&view, b"New project", b"New project", b"temper's addresses use that name");
+}
+
+fn assert_refusal_under_field(view: &crate::View, form_name: &[u8], field_name: &[u8], why: &[u8]) {
     let form = switcher_node(view, Role::Form, form_name).id;
     let field = switcher_node(view, Role::TextField, field_name).id;
-    let why =
-        fixtures::words().say_word(jig_client::words::Word::refusal(&jig_client::contract::Refusal::NameTaken), &[]);
     let nodes = view.tree().nodes();
     let mut form_at = None;
     let mut field_at = None;
@@ -1779,7 +1816,7 @@ fn assert_refusal_under_field(view: &crate::View, form_name: &[u8], field_name: 
         if node.id == field {
             field_at = Some(index);
         }
-        if node.role == Role::Status && node.name.as_deref() == Some(why.as_ref()) {
+        if node.role == Role::Status && node.name.as_deref() == Some(why) {
             refusal = Some(index);
         }
     }

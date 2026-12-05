@@ -1095,7 +1095,7 @@ fn sign_in_other_project(world: &mut World) {
         act: Box::new({
             let intent = jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Deployment,
-                jig_domain_contract::ops::Op::MakeProject { name: "Other project".into(), policy: 1, maker: None },
+                jig_domain_contract::ops::Op::MakeProject { name: "Other-project".into(), policy: 1, maker: None },
             );
             jig_domain_contract::ops::Act {
                 by: jig_domain_contract::ops::Actor::Party {

@@ -75,7 +75,7 @@ fn a_stopped_checkpoint_is_held_restored_and_removed() {
 
     let later = projects(
         root,
-        vec![Step::Run(Call::new(&["project", "make", "After checkpoint", "--key", "after-checkpoint"]))],
+        vec![Step::Run(Call::new(&["project", "make", "After-checkpoint", "--key", "after-checkpoint"]))],
     );
     assert_ne!(before, later, "a committed project distinguishes the states");
     let restored = stopped(root, "restore", &[name]);

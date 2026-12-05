@@ -133,15 +133,41 @@ fn a_fresh_init_names_the_standard_profiles() {
     assert_eq!(limits.tasks.inbox_bytes, limits.tasks.inbox_messages * limits.tasks.message_bytes);
 }
 
-#[test]
-fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
-    const EMPTY: Token = Token::new(901);
-    const READ: Token = Token::new(902);
+fn started_owner() -> Driver {
     let (config, limits) = generated();
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
     driver.settle();
     sign_in_owner(&mut driver);
     driver.settle();
+    driver
+}
+
+#[test]
+fn a_fresh_engine_refuses_a_name_reserved_by_temper() {
+    const REQUEST: u8 = 1;
+    let mut driver = started_owner();
+    ask(
+        &mut driver,
+        REQUEST,
+        jig_domain_people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            jig_domain_contract::ops::Op::MakeProject { name: "Needs".into(), policy: 1, maker: None },
+        ),
+    );
+    assert_eq!(
+        reply(&driver, REQUEST),
+        &people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
+            at: 0,
+            why: people::Malformed::Name(people::NameRule::Reserved),
+        }))
+    );
+}
+
+#[test]
+fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
+    const EMPTY: Token = Token::new(901);
+    const READ: Token = Token::new(902);
+    let mut driver = started_owner();
     driver.send(Event::Party(PartyInput::Read {
         reply_to: ReplyTo::new(EMPTY),
         sign_in: driver.session(),
@@ -354,7 +380,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
             jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Deployment,
                 jig_domain_contract::ops::Op::MakeProject {
-                    // Welcome permits editing the project name independently; jig caps it at 64.
+                    // Keep the full repository name for adoption and the project name at jig's bound.
                     name: str::from_utf8(&name[..people::NAME_BYTES]).expect("ASCII project name").into(),
                     policy: 1,
                     maker: None,
@@ -426,7 +452,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
             jig_domain_people::PartyIntent::one(
                 jig_domain_contract::requests::ApplicationScope::Deployment,
                 jig_domain_contract::ops::Op::MakeProject {
-                    name: format!("Project {key}").into(),
+                    name: format!("project-{key}").into(),
                     policy: 1,
                     maker: None,
                 },
@@ -442,7 +468,7 @@ fn real_init_policy_fits_with_two_long_github_repositories() {
         capacity + 1,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Deployment,
-            jig_domain_contract::ops::Op::MakeProject { name: "Past capacity".into(), policy: 1, maker: None },
+            jig_domain_contract::ops::Op::MakeProject { name: "Past-capacity".into(), policy: 1, maker: None },
         ),
     );
     assert_eq!(
