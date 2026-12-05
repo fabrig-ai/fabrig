@@ -129,6 +129,10 @@
     mode. Within an entry the switch changes it and a Refresh opens
     Brief; a delivery never does. Before the first delivery, or with the
     watch refused or ended, the mode is Brief, the area's room empty.
+    A link that opens Dashboard selects it for this entry instead, even
+    before `status`; a later delivery does not undo that choice. It does
+    not mark the brief read. A regular Home entry still uses the first
+    delivery's rule. To begin takes precedence over either mode.
   - *The switch,* `temper-home-switch`: at the right end of the top line,
     on its baseline row, the chat page's two-way control, `.temper-seg`
     (`../web/look-chats.md`, 1), with icons only: two buttons of 30 x 26 px in its
