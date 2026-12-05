@@ -50,17 +50,19 @@ Ask temper's `see ways` and views (`../../agent/ask-temper.md`, 1;
      "design" in its place where the template's work says its
      coordinator designs first, then "produce ×n", the producer's
      charter, the goal's changes being one stop as a flow has one path.
-  2. *"check",* code, where a covering rule that enforces asks CI and
+  2. *CI,* code, where a covering rule that enforces asks CI and
      the repository was adopted with CI; under `turn`, none, since no CI
-     runs on a pushed head (`../../landing.md`, section 3).
+     runs on a pushed head (`../../landing.md`, section 3). Its words
+     are "check" on a work's own path and "CI" on a way's offered path
+     (2.1).
   3. *Each gate* the forge asks a change there for (`gates.md`, 1 and 3): the
      covering rules' gates, enforced or not, once by number in the order
      the rules give them, each an agent's review, "review", the reviews'
      charter's; and, for a repository adopted without CI, each of its
      checks, "check", the producer's charter's, which runs it.
   4. *One "repair",* the producer's, on the first segment where a
-     check or a gate precedes it, once on the whole path; then "check"
-     again where step 2 drew one. What a repair goes back through, its
+     check or a gate precedes it, once on the whole path; then CI
+     again where step 2 drew it, with the same words. What a repair goes back through, its
      reviews and approvals, the line doesn't repeat; its card says so.
   5. *Each role's sign-off,* one stop a role, for every approval of it
      the covering rules that enforce ask, at its first approval's place
@@ -115,7 +117,7 @@ recipes jig keeps on its root (`../../ways/README.md`, 6), over its
 project as section 1 gathers it for the reader, the floor as it
 stands then (`../../../draft/ways-recipes.md`, 5):
 
-- **From its start recipe:** a change, or an agent holding no branch
+- **A work's own path, from its recorded start recipe:** a change, or an agent holding no branch
   that delegates one, draws "you ask", the person, then "produce", its
   change recipe's producer's; an agent holding a branch, or a gathering
   of one by `gathers`, draws "draft", the person, then "plan", the
@@ -130,7 +132,7 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   the "goal branch" bar, the milestone's segment for the goal's landing
   into it, the "milestone branch" bar, then the landing branch's
   segment for the milestone's landing (`../../milestones.md`, 12). Its
-  start's "draft" and "plan" are drawn once, on the first segment.
+  first stops are drawn once, on the first segment.
 - **A catch-up by way:** on a branch's segment whose recipe says
   `catch_up = "after-each-landing"`, "catch up", code, opening nothing,
   as step 7 draws it, but not made only when needed: temper makes one
@@ -168,17 +170,35 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   inputs (section 1) with that start, as a work's path is. A way with
   `takes` is a chat's exit (`../../../protocol/way-file.md`, 4.4) and
   one without a direct start; both derive from their start recipe as
-  above, their first stops drawn in today's words, and the row they
-  ride on says which (`../../../client/forge/records.md`, 13, `WayRow`).
+  above, and the row they ride on says which
+  (`../../../client/forge/records.md`, 13, `WayRow`). The catalogue, the
+  gallery, and previews of an edited catalogue draw how work goes from
+  the chat, without starting it:
+  - "you talk", the person's `Ask`, replaces "you ask" and "draft".
+    A delegate exit's card says its work starts when the person accepts
+    the chat's offer.
+  - A handed change's next stop is "it makes", the chat's agent, and
+    then "check", code's `Check`, only where the current home's last
+    good tree lists `.temper/hooks/deliver`
+    (`../temper-dir.md`, 3). This check runs as the chat offers. Then
+    "you accept", the person's `Approve`, before the ordinary landing
+    segment. These are not new landing gates or evidence a check ran.
+  - Other producers take their recipe's name, with " ×n" on a
+    `ProduceMany`; a goal's agent still says "plan". CI says "CI" both
+    before the gates and after a repair where drawn. Agent check gates,
+    tiers and the branch segments keep their words and order.
+
   A start that lands nothing has no path; `ways.toml`'s `[chat]` is no
-  way and is never drawn.
+  way and is never drawn. None of these words change a recorded work's
+  path, including work begun from `temper ctl`.
 - **What a gathering repeats:** where a way's start is a gathering, its
   path carries `gathered`, the gathered recipe's name and the stops each
   piece runs, `first` to `end`, exclusive, so that a page bands them as
   run once a piece, at once. It is taken from the start recipe before
   the derivation puts the gathered goal in a branchless gathering's
   place. `first` is the piece's own first stop, its "plan", after the
-  start's "draft", which the gathering's person writes once. `end` is,
+  start's "draft" ("you talk" on an offered path), which happens once.
+  `end` is,
   for a gathering holding no branch, the final bar, each piece landing
   on its own; for one holding a branch, the first of the gathering's own
   stops after its pieces' landings into it, its segment's "catch up" or
@@ -256,8 +276,8 @@ stands then (`../../../draft/ways-recipes.md`, 5):
   - "close-out": `who` "an agent · after the landing, brings what the
     goal leaves up to date"; after the agent's facts, "Lands", "as one
     change into BRANCH, by BRANCH's rules", BRANCH the landing branch.
-- **A stop whose setting is absent isn't drawn:** no "check" without
-  CI, no tier's stops without a tier, no approval no rule asks.
+- **A stop whose setting is absent isn't drawn:** no CI stop without
+  CI, no tier's stops without a tier, no role approval no rule asks.
 - **No agent's stop below the line:** a conflict, a merge, a catch-up,
   a prepare, a proof and a turn are code's whatever the settings, the
   derivation having no other actor for them.
@@ -322,9 +342,16 @@ stands then (`../../../draft/ways-recipes.md`, 5):
     first of its files;
   - a person's, code's and a branch's bar's: fixed words of the
     derivation's, beside its `who` words, one line for each `who` it
-    draws, so that the terminal and the web say the same. They are new
-    words; the words a stop is drawn with, and those before a path, stay
-    as they are.
+    draws, so that the terminal and the web say the same.
+  - an offered path's "you talk": "a person · works it out with the
+    chat"; its line "You and the chat work out what to do." A delegate
+    exit adds the fact "Starts", "when you accept the chat's offer".
+    "It makes" opens the chat's agent, in its copy, not a coding agent
+    on a separate branch: "an agent · makes the change with you".
+    The delivery check is "code · runs the delivery check as the chat
+    offers"; its line "The delivery check runs before you accept the
+    change." "You accept" is "a person · decides whether it lands",
+    with the same fixed line as a role's sign-off but no role or count.
   A gallery's entry whose own charter a way names reads that charter's
   "Charter" fact as `NAME, the gallery's`, its file being the entry's
   and not yet the project's (`../../../protocol/way-gallery.md`, 2).

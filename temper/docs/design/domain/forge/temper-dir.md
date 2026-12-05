@@ -106,6 +106,9 @@ file. What is read of the files, and the judgement made of them, is
     (`../../protocol/temper-dir.md`, 2);
   - `files`, the method's files that read gave, each a path and its
     bytes, within the judgement's bounds;
+  - whether the tree lists `.temper/hooks/deliver`, default false in a
+    row from a layout that did not retain it; this is a hint for drawing
+    offered ways, not a judgement of whether a hook can run;
   - `observed`, the latest observation it took (below);
   - `refused`, none, or the latest read since that failed or judged with
     a fault: its commit, where one was read; its observation; and its
@@ -118,13 +121,13 @@ file. What is read of the files, and the judgement made of them, is
   temper's method, whatever its hooks (4). The tree is laid on itself
   (`../../protocol/temper-dir.md`, 8), as the landing branch's, so a
   way's line past 160 bytes that landed reads cut, never a fault, and so
-  does it in a repository's own revision (3.1). Where its home, `method` or
-  `files` differ from the record's, `number` moves to the next and the
-  record takes the read's `home`, `commit`, `method` and `files`; where
-  they are the same, the revision stands. Either way `observed` moves
+  does it in a repository's own revision (3.1). Where its home, `method`,
+  `files` or delivery-hook presence differ from the record's, `number`
+  moves to the next and the record takes them with the read's commit;
+  where they are the same, the revision stands. Either way `observed` moves
   and `refused` clears.
 - **The last good revision holds:** a read that failed, or a tree with a
-  fault, leaves `number`, `commit`, `method` and `files` as they were
+  fault, leaves the good revision as it was
   and sets `refused`. Work started meanwhile takes the last good
   revision; before the first good one there is none.
 - **Observations, in order:** each read is stamped, as it starts, with
