@@ -241,9 +241,14 @@ The acts of both, each one act and one request (`root.md`, 1.6):
   6.1), which the terminal shows and the browser's sheet hides. An empty
   name, or the name unchanged, sends nothing and closes the form,
   keeping the old name. Answered renamed, the form closes, and `me`
-  brings the new name wherever the project's name shows; refused (the
-  name taken, its shape, the role), the form stays and says why under
-  its field. A closed form leaves the focus on the switcher's summary
+  brings the new name wherever the project's name shows, the address
+  among them (`web/addresses.md`, 1); refused (the name taken, its
+  shape, a word temper reserves, the role), the form stays and says why
+  under its field: a name out of shape by its rule, one outside the
+  characters "Use letters, digits, '-', '_' or '.', beginning and
+  ending with a letter or a digit", and a reserved one "temper's
+  addresses use that name" (jig's `domain/model.md`, 6.1). The new
+  project's form and the welcome's Ready say the same. A closed form leaves the focus on the switcher's summary
   (skein's `ui/web/patches.md`, 1), or on a page's own field where the page asks
   it (a new chat, Ask temper's page, a composer after a send, `pages/README.md`).
 - **A new project:** the list ends with a form, "New project", holding

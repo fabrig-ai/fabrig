@@ -1,6 +1,6 @@
 # first-run-projects: status
 
-2026-11-08. Where the design lags or departs from [first-run-projects.md](first-run-projects.md).
+2026-12-05. Where the design lags or departs from [first-run-projects.md](first-run-projects.md).
 
 - **Design departs:**
   - 5, 6: "the chats page's side pane", "the project's chats page offers": `../client/pages/README.md`: the Chats page has no pane and no such offer: a project with no repository says so in its band and in `NewChat`'s line, and the offer is Home's first step's and the rail's "Ask temper"; the user's request `ui-chats`, 2026-11-05, and `ask-temper.md`, section 9 (the user, 2026-11-07).
@@ -9,6 +9,7 @@
   - 3, "The way out is prominent": `../client/view-navigation.md`, 1, and `../client/pages/welcome.md`, 2: on a project's page the rail's foot offers "Set up temper", not the banner, by the same request.
   - 5, 6: `../client/pages/README.md`: Ready opens the project's Home, so a project with no repository says so in Home's second step while To begin shows, and the first chat is first offered by Home's first step; the chats page keeps its band, by the same request.
   - 4, 5: "So is a Forgejo set up with "Nothing for now"", and its "Adopt a repository": `../client/pages/README.md`: Home's second step on an owned or managed Forgejo with none to adopt is "Add a repository", with "Make an empty one", "Copy a public one" and the quiet "Adopt another…" to the adoption form (the request of ui-welcome, 2026-11-05).
+  - 1, 4: "Hello" for `work/hello`, or "My project": `../client/pages/welcome.md`, 1: Ready offers the repository's name as it is, "hello", its ends trimmed and cut to 32 bytes, or "my-project", since a project's name is now its address and in an address's shape (`project-addresses.md`, 4, which offers "github" for `.github`; the user, 2026-12-05).
 - **Open:**
   - 9: a taken name at Ready, the offered one unless the person wrote another. For now, while the user is away (2026-11-03), Ready opens the person's project of that name rather than making "Hello 2": it makes no new name and is easy to change (`../client/pages/README.md` and `../client/README.md`, 5).
   - 9: Demo after a reset. For now a second playground run makes "Demo" again, the first having been deleted, and reuses nothing but the name, as the bullet says (`../protocol/setup/playground.md` and `../protocol/setup/README.md`, 10).

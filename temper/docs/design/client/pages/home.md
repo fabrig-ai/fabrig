@@ -18,18 +18,15 @@
   context line instead (`welcome.md`, 2). Where the page draws it is the look's
   (`../web/journeys.md`, 7); its words and its link are these.
 - **Home** (the user's greenfield mock's `home.html`; `../web/journeys.md`,
-  7): `Home { project }`, at `/projects/<project>`, is the page the
+  7): `Home { project }`, at `/<name>`, the project's name
+  (`../web/addresses.md`, 1), is the page the
   welcome's Ready and "+ New project" (`../view-navigation.md`, 1) open, and the brand's link.
-  Going to it opens that project as a project's button does (`../view-navigation.md`, 1); with
-  no such project in `me`, it says "Project N is not one of yours.", N
-  the address's number, and the chats' link. *A deleted project:* with
-  no such project in `me`, the page reads the project, jig's
-  `Read::Project { project }`, once for its address, and draws its
-  heading alone until the read answers; answered gone, a project
-  deleted (jig's `client/domain/contract/reads.md`, section 1), it says
-  "Project N was deleted." in that sentence's place, with the same
-  link; any other answer, the sentence above. How work runs says the
-  same where it says a project is not one of yours (`settings.md`, 1).
+  Going to it opens that project as a project's button does (`../view-navigation.md`, 1).
+  A project's page is shown only for a project `me` lists: one `me`
+  doesn't list, never listed, deleted or the person removed, opens what
+  a path that is no page opens, Home by the root's rule, its address
+  replaced (`../web/addresses.md`, 1), so no page says a project is not
+  the person's or was deleted.
   With no project left, the column "No project yet" draws instead, as
   on every address (`welcome.md`, 1). One column of prose, in
   this order:

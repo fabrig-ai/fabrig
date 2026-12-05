@@ -1,7 +1,8 @@
 # answers: status
 
-2026-11-30. Where the tree's code lags or departs from [answers.md](answers.md).
+2026-12-05. Where the tree's code lags or departs from [answers.md](answers.md).
 
+- **Not yet:** 1: a project's name refused as reserved by the application, and as a character outside its shape, each saying its rule [in flight: change 34714].
 
 
 Section 1 has no known gap in a program declaration's name-taken
