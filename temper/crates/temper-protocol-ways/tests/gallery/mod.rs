@@ -9,6 +9,8 @@ use temper_protocol_ways::{
     AgentCharter, Executor, GalleryKind, gallery, gallery_reference, read_grant, read_way, read_ways_toml, stock_ways,
 };
 
+mod copy;
+
 #[test]
 fn gallery_has_ordered_unique_names_and_complete_entries() {
     use GalleryKind::{Defaults, Grant, Way};

@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{GalleryEntry, GalleryKind, Name, charter_names, gallery, read_way};
+use temper_protocol_ways::{Name, way_copy};
 
 mod offer;
 
@@ -51,18 +51,16 @@ pub(super) struct WayCopy {
 impl WayCopy {
     fn new(call: &Call, json: bool) -> Result<Self, Vec<u8>> {
         let Some(Value::Text(name)) = value(call, 0) else { unreachable!("way copy takes a name") };
-        let entry = gallery_way(gallery(), name)?;
-        let (way, charters) = entry.files.split_first().expect("the built way's file comes first");
-        let name = entry.name;
+        let copy = way_copy(name).map_err(|why| why.words(name, b"temper help way-gallery").into_vec())?;
+        let (way, charters) = copy.entry.files.split_first().expect("the built way's file comes first");
+        let name = copy.entry.name;
         let text = way.text;
         let into = if let Some(Value::Text(path)) = value(call, 1) { Some(path.as_ref()) } else { None };
         let destination = Destination::new(into).ok_or_else(|| BAD_PATH.to_vec())?;
         let target = destination.target(Kind::Way, name, json).ok_or_else(|| BAD_PATH.to_vec())?;
-        let copy = Copy { target, bytes: text.into(), expected: file::Expect::Absent };
+        let way = Copy { target, bytes: text.into(), expected: file::Expect::Absent };
         let offers = destination.target(Kind::Offer, b"", json).ok_or_else(|| BAD_PATH.to_vec())?;
-        let mut checks = vec![Check::Way(copy), Check::Offer(offers)];
-        let way = read_way(name, text).expect("the built-in way reads");
-        let mut stock = charter_names(&way).into_boxed().into_vec();
+        let mut checks = vec![Check::Way(way), Check::Offer(offers)];
         for file in charters {
             let name = file
                 .path
@@ -70,11 +68,10 @@ impl WayCopy {
                 .and_then(|leaf| leaf.strip_suffix(b".md"))
                 .expect("a charter file of the way is .temper/charters/NAME.md");
             assert!(!name.contains(&b'/'), "a charter name is one path component");
-            stock.retain(|candidate| candidate.as_ref() != name);
             let target = destination.target(Kind::WayCharter, name, json).ok_or_else(|| BAD_PATH.to_vec())?;
             checks.push(Check::Charter { words: CharterWords::Gallery(file.text), target });
         }
-        for name in stock {
+        for name in copy.charters {
             let target = destination.target(Kind::WayCharter, &name, json).ok_or_else(|| BAD_PATH.to_vec())?;
             checks.push(Check::Charter { words: CharterWords::Deployment(name), target });
         }
@@ -270,42 +267,4 @@ impl OneShot {
             self.finish(0, false);
         }
     }
-}
-
-fn gallery_way<'a>(entries: &'a [GalleryEntry], name: &[u8]) -> Result<&'a GalleryEntry, Vec<u8>> {
-    let Some(entry) = entries.iter().find(|entry| entry.name == name) else {
-        let mut words = [b"the gallery has no way named ", name, b"; its ways: "].concat();
-        let built = entries.iter().filter(|entry| entry.kind == GalleryKind::Way && entry.needs.is_none());
-        for (index, way) in built.enumerate() {
-            if index > 0 {
-                words.extend_from_slice(b", ");
-            }
-            words.extend_from_slice(way.name);
-        }
-        return Err(words);
-    };
-    if entry.kind != GalleryKind::Way {
-        return Err(
-            [name, b" is ", entry.kind.words(), b", not a way; temper help way-gallery shows its files"].concat()
-        );
-    }
-    if let Some(needs) = entry.needs {
-        return Err([b"way ", name, b" isn't in this build: it needs ", needs].concat());
-    }
-    Ok(entry)
-}
-
-#[test]
-fn names_what_a_held_way_needs() {
-    let held = GalleryEntry {
-        name: b"handoff",
-        kind: GalleryKind::Way,
-        line: b"Hand off the chat's notes.",
-        needs: Some(b"document exits"),
-        files: &[],
-    };
-    assert_eq!(
-        gallery_way(&[held], b"handoff").expect_err("the handoff is held in the gallery"),
-        b"way handoff isn't in this build: it needs document exits",
-    );
 }
