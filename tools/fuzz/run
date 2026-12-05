@@ -250,7 +250,7 @@ def verify(root, out, targets, seconds, report):
                 raise CheckError('toolchain', 'tool cache inside checkout')
         env.update(RUSTFLAGS='-Cinstrument-coverage', CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0',
                    CARGO_TARGET_DIR=str(build), CARGO_BUILD_BUILD_DIR=str(build), TMPDIR=directory,
-                   TEMPER_BUNDLE='none', TEMPER_INTERNAL_BUNDLE='none')
+                   TEMPER_INTERNAL_BUNDLE='none')
         try:
             command(['git', 'diff', '--quiet', 'HEAD', '--'], 'checkout', cwd=root)
         except CheckError:
