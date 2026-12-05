@@ -2,7 +2,7 @@
 use super::*;
 use jig_domain_core::test_access;
 
-const STOCK: &[u8] = b"- `land`, a landing exit: Land what you and the agent made. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
+const STOCK: &[u8] = b"- `land`, a landing exit: Land. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
 - `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n\
 - `goal`, a delegate exit: Goal. Build one goal on its own branch and land it when done. Deliver with way `goal`.\n\
 - `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Deliver with way `milestone`.";

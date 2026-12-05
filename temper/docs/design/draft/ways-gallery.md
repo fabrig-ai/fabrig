@@ -11,7 +11,7 @@ Land this, the chat's landing exit ([one-door.md](one-door.md), 7), in Pair's pl
 ```toml
 # .temper/ways/land.toml
 format = 1
-headline = "Land what you and the agent made"
+headline = "Land"
 line = "The change you made together, checked by CI, lands in main."
 start = "land"
 takes = ["diff"]
