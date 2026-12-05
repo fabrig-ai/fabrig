@@ -134,7 +134,7 @@ fn work_look(state: WorkState, budgets: Budgets) -> (Word, Word, skein_ui::Style
         WorkState::NeedsYou => (Word::HomeWorkNeedsYou, Word::HomeWorkNeedsYouTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Stuck => (Word::HomeWorkStuck, Word::HomeWorkStuckTitle, look::HOME_TILE_WORK_SIGNAL),
         WorkState::Failed => (Word::HomeWorkFailed, Word::HomeWorkFailedTitle, look::HOME_TILE_WORK_SIGNAL),
-        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_SIGNAL),
+        WorkState::RedOnMain => (Word::HomeWorkRedOnMain, Word::HomeWorkRedOnMainTitle, look::HOME_TILE_WORK_REPAIRING),
         WorkState::Repairing => (Word::HomeWorkRepairing, Word::HomeWorkRepairingTitle, look::HOME_TILE_WORK_REPAIRING),
         WorkState::Landing => (Word::HomeWorkLanding, Word::HomeWorkLandingTitle, look::HOME_TILE_WORK_LANDING),
         WorkState::Moving => (Word::HomeWorkMoving, Word::HomeWorkMovingTitle, look::HOME_TILE_WORK_MOVING),

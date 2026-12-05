@@ -3629,8 +3629,28 @@ fn dashboard_work_titles_keep_only_the_non_budget_clauses() {
 const NO_BUDGET_STUCK_TITLE: &str =
     "temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it.";
 
+const WORK_RED_TITLE: &str = "after it landed, tests on main went red and were blamed on it; it owes their repair.";
+
 #[test]
-fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order() {
+fn dashboard_work_draws_red_as_an_unaccented_ring() {
+    use crate::look::{HOME_TILE_WORK_REPAIRING as RING, HOME_TILE_WORK_STATE as STATE};
+    const GOAL: u64 = 10;
+    let goal = work_tile_goal(
+        GOAL,
+        c::ChipPhase::Active(c::RunStage::Idle),
+        w::GoalClosing::None,
+        Some(w::Attention::Reds(w::AttentionReds { owed: 1 })),
+    );
+    let root = work_tile_root(&[goal], &[]);
+    let mut view = status_view(&root, true);
+    let lines = ["red after landing 1"];
+    check_tile(&mut view, "Work", "1", &lines, WORK_ADDRESS, true);
+    check_work_styles(&view, &[(WORK_RED_TITLE, &[STATE, RING])], false);
+    check_work_terminal(&root, "1", &lines);
+}
+
+#[test]
+fn dashboard_work_selects_priority_then_count_and_keeps_display_order() {
     use crate::look::{
         HOME_TILE_NARROW_ONLY as NARROW, HOME_TILE_WIDE_ONLY as WIDE, HOME_TILE_WORK_LANDING as LANDING,
         HOME_TILE_WORK_REPAIRING as REPAIR, HOME_TILE_WORK_SIGNAL as SIGNAL, HOME_TILE_WORK_STATE as STATE,
@@ -3655,26 +3675,42 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         (&waiting, NotLanding, None),
         (&paused, NotLanding, None),
     ];
-    let signals: [(&str, &[skein_ui::Style]); 4] = [
+    let signals: [(&str, &[skein_ui::Style]); 3] = [
         ("a question, an approval or funds that only you can give.", &[STATE, SIGNAL]),
         (WORK_STUCK_TITLE, &[STATE, SIGNAL]),
         (
             "one of its goals gave up and ended failed; someone decides whether to retry, drop or change it.",
             &[STATE, SIGNAL, WIDE],
         ),
-        ("tests went red on main after it landed, and were blamed on it; a repair is owed.", &[STATE, SIGNAL, WIDE]),
     ];
+    let red: (&str, &[skein_ui::Style]) = (WORK_RED_TITLE, &[STATE, REPAIR, WIDE]);
     let repairing: (&str, &[skein_ui::Style]) = (
         "before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself.",
         &[STATE, REPAIR, WIDE],
     );
     let landing: (&str, &[skein_ui::Style]) =
         ("all its work is built, and it is going into main.", &[STATE, LANDING, WIDE]);
+    let wide_other: (&str, &[skein_ui::Style]) = ("", &[WIDE]);
     for (counts, count, last_lines, tail_styles) in [
-        // Exactly six states, then overflow with a largest count and with a tie.
-        ([1_u32, 1, 2, 1, 3, 5, 0, 0, 0], "13", ["repairing 3", "landing 5", "other 11"], [repairing, landing]),
-        ([1, 1, 2, 1, 3, 5, 3, 1, 3], "20", ["landing 5", "other 10", "other 18"], [landing, ("", &[WIDE])]),
-        ([1, 1, 2, 1, 3, 3, 3, 1, 3], "18", ["repairing 3", "other 10", "other 16"], [repairing, ("", &[WIDE])]),
+        // Exactly six states, then overflow with a low red count and with a tie.
+        (
+            [1_u32, 1, 2, 1, 3, 5, 0, 0, 0],
+            "13",
+            ["red after landing 1", "repairing 3", "landing 5", "other 11"],
+            [red, repairing, landing],
+        ),
+        (
+            [1, 1, 2, 1, 3, 5, 3, 1, 3],
+            "20",
+            ["repairing 3", "landing 5", "other 8", "other 18"],
+            [repairing, landing, wide_other],
+        ),
+        (
+            [1, 1, 2, 3, 3, 3, 3, 1, 1],
+            "18",
+            ["red after landing 3", "repairing 3", "other 8", "other 16"],
+            [red, repairing, wide_other],
+        ),
     ] {
         let mut goals = List::with_capacity(MAX_GOALS);
         for ((phase, closing, attention), size) in cases.iter().zip(counts) {
@@ -3685,12 +3721,12 @@ fn dashboard_work_selects_signal_then_count_and_draws_each_cut_in_display_order(
         }
         let root = work_tile_root(goals.as_slice(), &[c::ObjectKey::Question { task: FIRST, message: 1 }]);
         let mut view = status_view(&root, true);
-        let [fifth, sixth, narrow_other] = last_lines;
-        let lines = ["needs you 1", "stuck 1", "failed 2", "red on main 1", fifth, sixth, narrow_other];
+        let [fourth, fifth, sixth, narrow_other] = last_lines;
+        let lines = ["needs you 1", "stuck 1", "failed 2", fourth, fifth, sixth, narrow_other];
         check_tile(&mut view, "Work", count, &lines, WORK_ADDRESS, true);
-        let [needs, stuck, failed, red] = signals;
-        let [fifth, sixth] = tail_styles;
-        check_work_styles(&view, &[needs, stuck, failed, red, fifth, sixth, ("", &[NARROW])], true);
+        let [needs, stuck, failed] = signals;
+        let [fourth, fifth, sixth] = tail_styles;
+        check_work_styles(&view, &[needs, stuck, failed, fourth, fifth, sixth, ("", &[NARROW])], true);
         check_work_terminal(&root, count, &lines[..WIDE_LINES]);
     }
 }

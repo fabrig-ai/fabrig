@@ -2668,7 +2668,7 @@ const PHRASES: u32 = 3205;
 // A question path adds its node words, join and judgement segments.
 const SEGMENTS: u32 = 5996;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 73573;
+const ENGLISH_BYTES: u32 = 73583;
 const ALL: [Word; 2441] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -9257,8 +9257,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeWorkStuckTitleWithoutBudgets => (&[b"temper stopped it after repeated failures or a failed step. Nothing moves until someone releases or cancels it."], &[]),
         Word::HomeWorkFailed => (&[b"failed"], &[]),
         Word::HomeWorkFailedTitle => (&[b"one of its goals gave up and ended failed; someone decides whether to retry, drop or change it."], &[]),
-        Word::HomeWorkRedOnMain => (&[b"red on main"], &[]),
-        Word::HomeWorkRedOnMainTitle => (&[b"tests went red on main after it landed, and were blamed on it; a repair is owed."], &[]),
+        Word::HomeWorkRedOnMain => (&[b"red after landing"], &[]),
+        Word::HomeWorkRedOnMainTitle => (&[b"after it landed, tests on main went red and were blamed on it; it owes their repair."], &[]),
         Word::HomeWorkRepairing => (&[b"repairing"], &[]),
         Word::HomeWorkRepairingTitle => (&[b"before landing, a check, the gate or a review failed one of its changes, and temper is fixing it by itself."], &[]),
         Word::HomeWorkLanding => (&[b"landing"], &[]),

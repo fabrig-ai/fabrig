@@ -35,10 +35,10 @@ pub enum WorkState {
 }
 
 impl WorkState {
-    const fn signal(self) -> bool {
+    const fn prioritized(self) -> bool {
         match self {
-            Self::NeedsYou | Self::Stuck | Self::Failed | Self::RedOnMain => true,
-            Self::Repairing | Self::Landing | Self::Moving | Self::Waiting | Self::Paused => false,
+            Self::NeedsYou | Self::Stuck | Self::Failed => true,
+            Self::RedOnMain | Self::Repairing | Self::Landing | Self::Moving | Self::Waiting | Self::Paused => false,
         }
     }
 }
@@ -46,6 +46,7 @@ impl WorkState {
 #[derive(Debug, PartialEq, Eq)]
 pub struct WorkTile {
     pub count: u32,
+    /// Whether the stuck count is positive.
     pub signal: bool,
     pub rows: List<WorkRow>,
     pub wide_other: u32,
@@ -122,11 +123,11 @@ impl Kept {
         let mut signal = false;
         for (index, (state, count)) in STATES.into_iter().zip(counts.by_state).enumerate() {
             if count > 0 {
-                let signaled = state.signal();
-                signal |= signaled;
-                // Signals keep display order regardless of count. Rank the rest by count, then display order.
-                let rank = if signaled { 0 } else { count };
-                ranked.insert((!signaled, Reverse(rank), index), state).expect("one rank per positive state");
+                signal |= state == WorkState::Stuck;
+                let prioritized = state.prioritized();
+                // Prioritized states keep display order; the rest rank by count, then display order.
+                let rank = if prioritized { 0 } else { count };
+                ranked.insert((!prioritized, Reverse(rank), index), state).expect("one rank per positive state");
             }
         }
         let wide = self.cut(&ranked, WIDE);
@@ -328,4 +329,51 @@ fn live_goal(root: &dyn Root, task: u64) -> Option<&c::TaskLine> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Counts, Kept, STATES, Time, WorkRow, WorkState};
+
+    #[test]
+    fn work_tile_accents_only_a_positive_stuck_count() {
+        const ONE_CARD: u32 = 1;
+        let empty = Counts { total: 0, by_state: [0; STATES.len()] };
+        for (index, state) in STATES.into_iter().enumerate() {
+            let mut kept = Kept::new();
+            let mut counts = empty;
+            counts.total = ONE_CARD;
+            *counts.by_state.get_mut(index).unwrap() = ONE_CARD;
+            kept.accept(Ok(Some(counts)), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            assert_eq!(tile.signal, state == WorkState::Stuck, "positive {state:?}");
+
+            kept.accept(Ok(Some(empty)), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            assert!(!tile.signal, "lingering {state:?}");
+            assert_eq!(tile.rows.as_slice(), &[WorkRow { state, count: 0, wide_only: false }]);
+        }
+    }
+
+    #[test]
+    fn work_tile_ranks_red_by_count_in_both_cuts() {
+        use WorkState::{Failed, Landing, Moving, NeedsYou, RedOnMain, Repairing, Stuck};
+        // Each total is the sum of its fixture's individual state counts.
+        for (by_state, total, expected, other) in [
+            // Low red loses to repairing and moving even in the wide cut.
+            ([1, 1, 1, 1, 3, 2, 4, 0, 0], 13, [NeedsYou, Stuck, Failed, Repairing, Moving], (3, 11)),
+            // High red wins a tie with moving for the narrow cut's second name.
+            ([1, 0, 0, 4, 3, 2, 4, 1, 1], 16, [NeedsYou, RedOnMain, Repairing, Landing, Moving], (2, 11)),
+        ] {
+            let mut kept = Kept::new();
+            kept.accept(Ok(Some(Counts { total, by_state })), Time::ZERO);
+            let tile = kept.tile().unwrap().unwrap();
+            // An overflowing five-name wide cut has two named rows in the narrow cut.
+            assert_eq!(tile.rows.as_slice().len(), expected.len());
+            for ((row, state), wide_only) in tile.rows.iter().zip(expected).zip([false, false, true, true, true]) {
+                assert_eq!((row.state, row.wide_only), (state, wide_only), "counts {by_state:?}");
+            }
+            assert_eq!((tile.wide_other, tile.narrow_other), other);
+        }
+    }
 }
