@@ -605,7 +605,7 @@ each a whole line from its first byte:
   goal, landing `into = "base"` with `gates = []`; its change lands
   `into = "parent"`.
 - **`land`,** the stock way taking `diff`, is `../draft/one-door.md`, 7's
-  file whole: `headline = "Land what you and the agent made"`, `line =
+  file whole: `headline = "Land"`, `line =
   "The change you made together, checked by CI, lands in main."`,
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
