@@ -256,6 +256,17 @@ fn goal_script(piece: &Piece, goal: &Goal, toured: bool) -> Script {
     match &goal.route {
         Route::Build(build) => script.add(b"", goal_start(build, None)),
         Route::Ask(question) => {
+            // The chosen policy is in the delegated spec. Record the answer
+            // when the next run sees the unread-message reminder, not ask again.
+            const HEARD: Take = Take::conversation(b"heard", b"You heard message ", b" and left it:");
+            script.add(
+                b"You heard message ",
+                Turn::tools(Box::new([
+                    call(b"mark_read", obj(Box::new([(b"messages", array(Box::new([s(b"{{#heard}}")])))]))),
+                    wait(),
+                ]))
+                .taking(&[HEARD]),
+            );
             script.add(b". Ask your requester with message", ask(question));
             script.add(b" reads no questions, so it went to ", Turn::tools(Box::new([wait()])));
             script.add(b"Message ", Turn::tools(Box::new([wait()])));
@@ -316,6 +327,9 @@ fn scope() -> Json {
 }
 
 fn triager(source: &Source) -> Script {
+    // Standing runs pass the Task section in the opening message.
+    const ROLE_TASK: Take = Take::conversation(b"task", b"[This task: ", b",");
+    const ROLE_PROJECT: Take = Take::conversation(b"project", b", in project ", b"]");
     let role = &source.triager;
     let change = source.piece(&role.start);
     let mut script = Script::new(&task_cue(&role.words), false);
@@ -329,10 +343,10 @@ fn triager(source: &Source) -> Script {
             (b"recalled", s(b"{{#revision}}")),
         ])),
     )
-    .taking(&[TASK, PROJECT, NOW, REVISION]);
+    .taking(&[ROLE_TASK, ROLE_PROJECT, NOW, REVISION]);
     let initial =
         Turn::call(b"note", obj(Box::new([(b"scope", scope()), (b"description", s(b"now")), (b"body", s(&role.now))])))
-            .taking(&[TASK, PROJECT]);
+            .taking(&[ROLE_TASK, ROLE_PROJECT]);
     // If both reads come back together, the Now hit outranks #12. A wake
     // refreshes the same Now regardless of what else was in its inbox.
     script.add(b": now\n", revise);
@@ -358,7 +372,7 @@ fn triager(source: &Source) -> Script {
             ),
             call(b"read_issues", obj(Box::new([(b"what", s(b"items")), (b"item_kind", s(b"issue"))]))),
         ]))
-        .taking(&[TASK, PROJECT]),
+        .taking(&[ROLE_TASK, ROLE_PROJECT]),
     );
     script
 }

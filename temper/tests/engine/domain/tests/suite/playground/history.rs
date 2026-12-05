@@ -76,7 +76,7 @@ fn task_rows(d: &Driver, project: u32) -> Vec<&tasks::TaskRecord> {
         .collect()
 }
 
-fn from_words<'a>(d: &'a Driver, project: u32, prefix: &[u8]) -> &'a tasks::TaskRecord {
+pub(super) fn from_words<'a>(d: &'a Driver, project: u32, prefix: &[u8]) -> &'a tasks::TaskRecord {
     task_rows(d, project)
         .into_iter()
         .find(|row| row.spec.words.starts_with(prefix))
@@ -189,24 +189,7 @@ pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
 }
 
 pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u32) {
-    use skein_forge::api::{Answer, Read};
-    use temper_protocol_worker_wire::v1::{self as w, Record};
-    connect_worker(d, slots);
-    let run = d
-        .delivered
-        .iter()
-        .find_map(|value| match value {
-            Delivery::Assigned { assignment, .. } if assignment.task == chat => Some(assignment.clone()),
-            _ => None,
-        })
-        .expect("copy assigned under the fixture's git credential grant");
-    let item = &run.workspace.repositories[0];
-    let branch = &item.copy.as_ref().expect("copy offer ref").offer;
-    let Answer::Commit(head) =
-        d.forge.as_mut().expect("fake forge").read(item.provider, Read::Branch { branch: branch.clone() })
-    else {
-        panic!("the offer ref starts at the base")
-    };
+    use temper_protocol_worker_wire::v1 as w;
     let goals = [
         w::Goal {
             name: b"one".as_slice().into(),
@@ -227,6 +210,71 @@ pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u
             budget_line: Some(9),
         },
     ];
+    commit_offer(
+        d,
+        chat,
+        slots,
+        w::OfferFacts {
+            way: Some(b"milestone".as_slice().into()),
+            title: b"The offered milestone".as_slice().into(),
+            body: b"Two goals".as_slice().into(),
+            hook: None,
+            finish: w::FinishHook::None,
+            goals: w::DeliveryGoals::Read(w::Goals { goals: skein_lib::List::from_boxed(Box::new(goals)) }),
+        },
+        None,
+    );
+}
+
+pub(super) fn land_offer(d: &mut Driver, chat: u64, title: &[u8], check: skein_forge::api::Check) {
+    use temper_protocol_worker_wire::v1 as w;
+    commit_offer(
+        d,
+        chat,
+        1,
+        w::OfferFacts {
+            way: Some(b"land".as_slice().into()),
+            title: title.into(),
+            body: b"Translate the board labels".as_slice().into(),
+            hook: None,
+            finish: w::FinishHook::None,
+            goals: w::DeliveryGoals::None,
+        },
+        Some(check),
+    );
+}
+
+fn commit_offer(
+    d: &mut Driver,
+    chat: u64,
+    slots: u32,
+    facts: temper_protocol_worker_wire::v1::OfferFacts,
+    check: Option<skein_forge::api::Check>,
+) {
+    use skein_forge::api::{Answer, Read};
+    use temper_protocol_worker_wire::v1::{self as w, Record};
+    connect_worker(d, slots);
+    let run = d
+        .delivered
+        .iter()
+        .find_map(|value| match value {
+            Delivery::Assigned { assignment, .. } if assignment.task == chat => Some(assignment.clone()),
+            _ => None,
+        })
+        .expect("copy assigned under the fixture's git credential grant");
+    let item = &run.workspace.repositories[0];
+    let branch = &item.copy.as_ref().expect("copy offer ref").offer;
+    let Answer::Commit(base) =
+        d.forge.as_mut().expect("fake forge").read(item.provider, Read::Branch { branch: branch.clone() })
+    else {
+        panic!("the offer ref starts at the base")
+    };
+    let mut head = base;
+    if let Some(check) = check {
+        let peer = d.forge.as_mut().expect("fake forge");
+        head = peer.advance_file(item.provider.repository, branch, b"board", &facts.title);
+        super::arrival::publish_ci(d, item.provider, head, check);
+    }
     let (number, event) = d.protocol.admit(
         (CHANNEL, chat, run.attempt),
         w::Admit {
@@ -234,16 +282,9 @@ pub(super) fn make_offer(d: &mut Driver, chat: u64, first_words: &[u8], slots: u
             documents: None,
             tag: item.tag,
             branch: branch.clone(),
-            expected: Some(head),
+            expected: Some(base),
             commit: head,
-            offer: Some(w::OfferFacts {
-                way: Some(b"milestone".as_slice().into()),
-                title: b"The offered milestone".as_slice().into(),
-                body: b"Two goals".as_slice().into(),
-                hook: None,
-                finish: w::FinishHook::None,
-                goals: w::DeliveryGoals::Read(w::Goals { goals: skein_lib::List::from_boxed(Box::new(goals)) }),
-            }),
+            offer: Some(facts),
             rewind: false,
         },
     );

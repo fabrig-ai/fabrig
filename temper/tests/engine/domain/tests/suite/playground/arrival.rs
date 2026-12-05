@@ -80,7 +80,7 @@ fn save_now(d: &mut Driver, project: u32, role: u64) {
     d.settle();
 }
 
-fn publish_ci(d: &mut Driver, repository: api::Repository, commit: api::Commit, check: api::Check) {
+pub(super) fn publish_ci(d: &mut Driver, repository: api::Repository, commit: api::Commit, check: api::Check) {
     let peer = d.forge.as_mut().expect("fake peer");
     peer.call(
         Token::new(89),
@@ -460,10 +460,81 @@ fn an_approved_change_takes_its_turn_to_complete_arrival() {
     let change = receipt(&d, TRANSLATION);
     connect_worker(&mut d, 1);
     produce(&mut d, change, TRANSLATIONS, api::Check::Passed);
+    let project = row(&d).expect("playground row").project.expect("project");
+    let panel = d
+        .root
+        .forge()
+        .panel(change, people::ApplicationScope::Project(project), d.env.wall, &d.env.limits.forge)
+        .expect("bound translation's panel");
+    assert_eq!(panel.ci, temper_engine_domain_forge_change::Status::Passed);
+    assert!(!d.root.forge().change_landing_in_flight(change));
     starting(&d);
     approve(&mut d, change);
     assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
     end(&mut d, sign_in);
+}
+
+fn awaiting_a_land_offer(check: api::Check, waiting_now: bool) -> (Driver, u64) {
+    const CHAT: &[u8] = b"translation-chat";
+    let mut prelude = vec![Act::Chat { name: CHAT.into(), words: TRANSLATIONS.into(), ask_temper: false }];
+    if waiting_now {
+        prelude.push(roles());
+    }
+    prelude.push(Act::Accept {
+        name: TRANSLATION.into(),
+        chat: CHAT.into(),
+        way: b"land".as_slice().into(),
+        goals: Box::new([]),
+    });
+    let story = Story {
+        prelude: prelude.into_boxed_slice(),
+        arrival: Arrival {
+            landing: Some(TRANSLATION.into()),
+            triager: waiting_now.then(|| TRIAGER.into()),
+            ..Arrival::default()
+        },
+        ..Story::widget()
+    };
+    let (mut d, sign_in) = history::history_driver(&Demo { wait_for_arrival: true, ..demo(story) });
+    start(&mut d, sign_in);
+    let project = row(&d).expect("playground row").project.expect("project");
+    let chat = history::from_words(&d, project, TRANSLATIONS).number;
+    history::land_offer(&mut d, chat, TRANSLATIONS, check);
+    (d, sign_in)
+}
+
+#[test]
+fn a_land_offer_checking_its_head_completes_arrival_without_a_turn() {
+    let (mut d, sign_in) = awaiting_a_land_offer(api::Check::Pending, false);
+    let (task, translation) =
+        d.root.forge().changes().find(|(_, row)| row.title.as_ref() == TRANSLATIONS).expect("translation change");
+    assert!(matches!(translation.change.state, temper_engine_domain_forge_change::State::Checking { .. }));
+    assert!(!d.root.forge().change_landing_in_flight(*task));
+    assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
+    end(&mut d, sign_in);
+}
+
+#[test]
+fn held_and_terminal_land_offers_do_not_complete_arrival() {
+    use temper_engine_domain_forge_change::{Cause, Hold, State};
+    for terminal in [false, true] {
+        let (mut d, sign_in) = awaiting_a_land_offer(api::Check::Pending, true);
+        let task = receipt(&d, TRANSLATION);
+        let role = receipt(&d, TRIAGER);
+        let project = row(&d).expect("playground row").project.expect("project");
+        let mut row = d.root.forge().change(task).expect("bound translation").clone();
+        row.change.state = if terminal {
+            State::Ended
+        } else {
+            State::Held { was: Box::new(row.change.state), hold: Hold::new(Cause::Stalled, d.env.wall) }
+        };
+        // Install the retained phase as a fixture; Change would try to register it again.
+        d.send(engine::Event::Forge(Box::new(forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) })));
+        d.settle();
+        save_now(&mut d, project, role);
+        starting(&d);
+        end(&mut d, sign_in);
+    }
 }
 
 #[test]

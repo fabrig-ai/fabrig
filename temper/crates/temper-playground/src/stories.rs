@@ -48,23 +48,19 @@ mod whiteboard;
 /// Story A's model catalogue.
 pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
 
-/// Story A's kept session log. Separate from `Story` so the worker does not link it.
-pub const A_RECORDING: &[u8] = include_bytes!("../stories/a/story-a.log");
+/// The kept Whiteboard arrival. Separate from `Story` so the worker does not link it.
+pub const WHITEBOARD_RECORDING: &[u8] = include_bytes!("../stories/whiteboard/arrival.log");
 
-/// The frame's current catalogue. The worker also accepts Whiteboard by name.
+/// The frame offers Whiteboard; Widget is an explicit fixture.
 #[must_use]
 pub fn all() -> &'static [Story] {
-    &[A.story]
+    &[WHITEBOARD]
 }
 
 /// The story a start message names, by its `name`.
 #[must_use]
 pub fn named(name: &[u8]) -> Option<&'static Story> {
-    if name == WHITEBOARD.name.as_bytes() {
-        Some(&WHITEBOARD)
-    } else {
-        all().iter().find(|story| story.name.as_bytes() == name)
-    }
+    if name == A.name.as_bytes() { Some(&A.story) } else { all().iter().find(|story| story.name.as_bytes() == name) }
 }
 
 /// The synthetic admin credential accepted by this story's forge peer.

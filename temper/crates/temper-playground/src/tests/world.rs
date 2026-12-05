@@ -170,11 +170,11 @@ fn handover_reads_its_path_and_bounds_the_file_before_reading() {
 }
 
 #[test]
-#[ignore = "story A's kept log is recorded by hand, not per landing (2026-11-12): record it, then run this"]
+#[ignore = "the kept arrival is recorded and replayed by hand, not per landing"]
 #[expect(clippy::result_large_err, reason = "the replay wrapper preserves the complete mismatch diagnostic")]
-fn story_a_start_makes_its_project_and_adopts_widget() {
+fn whiteboard_start_makes_its_project_and_adopts_its_home() {
     // The native page's inputs through Try the playground, before its reply.
-    let mut log = skein_ui_web::log::read(crate::stories::A_RECORDING).expect("story A's session log");
+    let mut log = skein_ui_web::log::read(crate::stories::WHITEBOARD_RECORDING).expect("Whiteboard session log");
     let start = log
         .entries
         .iter()
@@ -187,7 +187,7 @@ fn story_a_start_makes_its_project_and_adopts_widget() {
         .expect("the welcome's first request starts the playground");
     log.entries.truncate(start + 1);
     log.end = skein_ui_web::log::End::Cut;
-    let world = story::world(crate::stories::A.start(log.seed, log.start));
+    let world = story::world(crate::stories::WHITEBOARD.start(log.seed, log.start));
     let parameters = story::parameters(&world);
     let mut world =
         crate::programs::with(parameters, || skein_playground::replay::replay(world, story::reach(), &log, &mut ()))
@@ -202,6 +202,11 @@ fn story_a_start_makes_its_project_and_adopts_widget() {
             assert_eq!(project, 1, "the fresh story's project");
             assert_eq!(playground.account, Some(1), "the scripted account precedes its project");
             if playground.state == temper_engine_domain_forge::PlaygroundState::Running {
+                let home = engine.project_home(project).expect("the adopted repository");
+                assert_eq!(
+                    (home.owner.as_ref(), home.name.as_ref()),
+                    (b"playground".as_slice(), b"whiteboard".as_slice())
+                );
                 return;
             }
         }
@@ -211,5 +216,5 @@ fn story_a_start_makes_its_project_and_adopts_widget() {
             world.advance(due);
         }
     }
-    panic!("StartPlayground did not make its project and adopt widget");
+    panic!("StartPlayground did not make its project and adopt Whiteboard");
 }

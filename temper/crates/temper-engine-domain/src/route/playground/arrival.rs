@@ -282,9 +282,14 @@ fn in_flight(
     if let Some(name) = &marks.landing {
         let Some(task) = attempt.task(name) else { return false };
         let Some(row) = domain.forge.change(task) else { return false };
-        return row.repository == home.provider
-            && row.base == home.landing
-            && domain.forge.change_landing_in_flight(task);
+        if row.repository != home.provider || row.base != home.landing || row.terminal() || row.ending.is_some() {
+            return false;
+        }
+        if let change::State::Held { .. } = row.change.state {
+            return false;
+        }
+        // A stock land offer checks the handed head before it takes its turn.
+        return domain.forge.change_landing_in_flight(task) || pending_ci(domain, env, home.project, task);
     }
     true
 }
@@ -297,14 +302,18 @@ fn checking(domain: &Domain, env: &Env<Limits>, home: &forge::Repository, role: 
         let Some(context) = domain.forge.procedure_context(task) else { continue };
         if context.project == home.project
             && context.requester == tasks::Party::Task(role)
-            && let Some(panel) =
-                domain.forge.panel(task, super::ApplicationScope::Project(home.project), env.wall, &env.limits.forge)
-            && panel.hold.is_none()
-            && panel.ci_required
-            && panel.ci == change::Status::Pending
+            && pending_ci(domain, env, home.project, task)
         {
             return true;
         }
     }
     false
+}
+
+fn pending_ci(domain: &Domain, env: &Env<Limits>, project: u32, task: u64) -> bool {
+    let Some(panel) = domain.forge.panel(task, super::ApplicationScope::Project(project), env.wall, &env.limits.forge)
+    else {
+        return false;
+    };
+    panel.hold.is_none() && panel.ci_required && panel.ci == change::Status::Pending
 }

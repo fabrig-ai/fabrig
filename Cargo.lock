@@ -8638,6 +8638,7 @@ dependencies = [
 name = "temper-playground-world"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-core",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "serde_json",
@@ -8656,6 +8657,9 @@ dependencies = [
  "temper-client-domain",
  "temper-client-shell-web",
  "temper-client-walk-world",
+ "temper-engine-domain",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-forge-setup",
  "temper-playground",
  "temper-service",

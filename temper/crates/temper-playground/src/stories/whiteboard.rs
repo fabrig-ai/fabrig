@@ -45,6 +45,8 @@ fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration
         provider,
         key_file: llm.key().into(),
         story: screenplay.story().clone(),
+        // At 1× the worker reaches the whole prelude after about 53 s.
+        // Answer at adoption while the same history continues.
         wait_for_arrival: false,
         cues: llm.asked().iter().map(|script| script.cue.clone()).collect(),
     });

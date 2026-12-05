@@ -10,6 +10,14 @@ use temper_engine_domain_forge::playground_story::{Act, Story};
 const SEED: u64 = 7;
 
 #[test]
+fn only_whiteboard_has_room_for_its_arrival_rate() {
+    use crate::stories::A;
+    assert_eq!(WHITEBOARD.configuration().temper_value("forge.client.rate"), 800);
+    assert_eq!(A.configuration().temper_value("forge.client.rate"), 100);
+    assert_eq!(documents::Configuration::stock(Value::Null).temper_value("forge.client.rate"), 100);
+}
+
+#[test]
 fn whiteboard_worker_starts_at_its_default_forge() {
     let input = skein_ui_web::bridge::Start { story: b"whiteboard".as_slice().into(), seed: SEED, start: Wall::EPOCH };
     let mut slices = story::start_slices(&input, Time::ZERO).expect("the worker resolves Whiteboard");

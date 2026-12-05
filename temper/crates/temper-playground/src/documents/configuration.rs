@@ -272,11 +272,13 @@ pub(crate) fn whiteboard(document: Value, address: core::net::SocketAddr) -> Con
         ("brief.brief_bytes", 32 << 10),
         ("core.run_bytes", 64 << 10),
     ]);
+    world.temper_over("forge.client.entries", 8);
+    // Arrival debits 607 calls in its busiest 10 s window; leave room for paced tours.
+    world.temper_over("forge.client.rate", 800);
     // The durable writes in a landing include both the change and its goal;
     // the recent Changes document and landing log should not discard history.
     for (name, value) in [
         ("forge.entries", 8_u64),
-        ("forge.client.entries", 8),
         ("forge.issues", 8),
         ("root.brief.briefs", 8),
         ("forge.brief_sections", 8 * 10 * 2),

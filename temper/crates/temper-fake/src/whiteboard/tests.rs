@@ -376,6 +376,18 @@ fn check_question(doc: &llm::Document, toured: bool) {
         let written = one(&step(doc, &implementation, &["missing path"], toured), b"write");
         assert!(written["content"].as_str().expect("the chosen patch").contains(&format!("'{policy}'")));
     }
+    let reminded = reply(
+        doc,
+        &goal,
+        vec![user(
+            "17: You heard message 86 and left it: record it with mark_read or a note's records, or defer it naming what you wait for.",
+        )],
+        toured,
+    );
+    let acknowledged = calls(&reminded);
+    let [(mark, arguments), (waiting, _)] = acknowledged.as_slice() else { panic!("record and wait") };
+    assert_eq!((*mark, *waiting), (b"mark_read".as_slice(), b"wait".as_slice()));
+    assert_eq!(arguments["messages"], json!([86]));
     let denied = reply(doc, &goal, vec![user(choices[0].0), previous(), user("An unrelated wake")], toured);
     one(&denied, b"decided");
     let note = one(&step(doc, &goal, &["Delegated tasks: 311"], toured), b"note");
@@ -468,7 +480,12 @@ fn whiteboard_stock_openings_select_their_own_way() {
 #[test]
 fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
     let doc = document(&load().expect("story"));
-    let mut system = task_brief("You are the project's triager.", "Triage Whiteboard's open issues");
+    let system = "You are the project's triager.";
+    // Standing runs send the complete Task section as user text, not system text.
+    let mut opening = task_brief("", "Triage Whiteboard's open issues");
+    let after = |opening: &str, outputs: &[&str]| {
+        reply(&doc, system, vec![user(opening), previous_calls(0, outputs.len()), receipts_at(0, outputs)], false)
+    };
     let listed =
         "#12 Cursor jitters when zoomed past 400%\n#13 Export to PDF?\n#14 The board list doesn't sort by last edit";
     for (wake, now) in [
@@ -479,12 +496,12 @@ fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
         ),
     ] {
         if wake {
-            system.push_str("\n## Now\n\nNote 31, revision 7, written at 123 ns since Unix epoch.\n#12: started the cursor jitter fix.");
+            opening.push_str("\n## Now\n\nNote 31, revision 7, written at 123 ns since Unix epoch.\n#12: started the cursor jitter fix.");
         }
-        let opener = reply(&doc, &system, vec![user("The project's Triager is due.")], false);
+        let opener = reply(&doc, system, vec![user(&opening)], false);
         let read = calls(&opener);
         assert_eq!(read.iter().map(|(name, _)| *name).collect::<Vec<_>>(), [b"recall".as_slice(), b"read_issues"]);
-        let branch = step(&doc, &system, &[now, listed], false);
+        let branch = after(&opening, &[now, listed]);
         let note = if wake {
             let note = one(&branch, b"note");
             assert_eq!(note["name"], 31);
@@ -499,12 +516,12 @@ fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
                     .expect("Triager's start words")
                     .starts_with("Fix cursor jitter at high zoom\n")
             );
-            one(&step(&doc, &system, &["Delegated tasks: 42"], false), b"note")
+            one(&after(&opening, &["Delegated tasks: 42"]), b"note")
         };
         assert_eq!(note["description"], "now");
         assert!(note["body"].as_str().expect("Now's words").contains("#13 PDF export and #14 board sorting"));
         assert_eq!(note["scope"]["goal"], 97);
-        one(&step(&doc, &system, &["Note 31 revision 8 written · 1 lines"], false), b"wait");
+        one(&after(&opening, &["Note 31 revision 8 written · 1 lines"]), b"wait");
     }
 }
 

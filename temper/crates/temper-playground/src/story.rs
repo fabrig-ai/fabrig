@@ -135,7 +135,7 @@ pub fn world_with<H: Harness, N: Meter>(start: Start, meter: N) -> World<Process
     config.wall = wall;
     config.trace = skein_sim::Trace::Off;
     let mut world = World::new(seed, config).with_machine(machine).with_meter(meter);
-    for (program, roots) in programs::programs::<H>() {
+    for (program, roots) in programs::programs_for::<H>(&document) {
         world.host_roots(program, roots);
     }
     programs::with(parameters, || {
