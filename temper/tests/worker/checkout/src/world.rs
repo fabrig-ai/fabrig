@@ -789,7 +789,8 @@ impl World {
                 way => repositories[0].name = names[usize::try_from(way - 2).expect("small")].into(),
             }
         }
-        let spec = Spec { documents: None, rerun: None, key: key.into(), repositories: repositories.into() };
+        let spec =
+            Spec { files: None, documents: None, rerun: None, key: key.into(), repositories: repositories.into() };
         let client = self.clients.get_mut(&name).expect("a client submitted");
         client.repos = repos;
         client.operation = Some(Operation::Prepare);
@@ -955,6 +956,8 @@ impl World {
             | Request::CheckOfferWay { .. }
             | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
+            | Request::AskFiles { .. }
+            | Request::FilesHanded { .. }
             | Request::TellDocuments { .. } => {
                 panic!("merged dependency questions use the hold-level stories")
             }
@@ -1308,6 +1311,7 @@ impl World {
             | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
+            | Op::ChatFiles { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
@@ -1379,6 +1383,7 @@ impl World {
                 | Done::Failed { .. }
                 | Done::FailedWithOutput { .. }
                 | Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -1451,6 +1456,7 @@ impl World {
             | Op::ProjectHead { .. }
             | Op::WriteFiles { .. }
             | Op::Push { .. }
+            | Op::ChatFiles { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Look { .. }
@@ -1557,6 +1563,7 @@ impl World {
             | Done::Failed { .. }
             | Done::FailedWithOutput { .. }
             | Done::DocumentFiles { .. }
+            | Done::ChatFiles(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -1607,7 +1614,8 @@ impl World {
                 match op {
                     Kind::Make => told.makes += 1,
                     Kind::Clone => told.clones += 1,
-                    Kind::Keep
+                    Kind::Files
+                    | Kind::Keep
                     | Kind::Reds
                     | Kind::Reset
                     | Kind::Pack
@@ -1742,6 +1750,8 @@ fn describe_event(event: &Event) -> String {
     match event {
         Event::DependencyLanded { hold, landed } => format!("dependency landed {} {landed}", hold.raw()),
         Event::PushAdmission { hold, answer } => format!("push admission {} {answer:?}", hold.raw()),
+        Event::FilesAnswered { hold, .. } => format!("files answered {}", hold.raw()),
+        Event::HandFiles { hold } => format!("hand files {}", hold.raw()),
         Event::DocumentsTold { hold, answer } => format!("documents told {} {answer:?}", hold.raw()),
         Event::PrepareMergeJob { client, spec } => format!("prepare merge job {} {:?}", client.raw(), spec.key),
         Event::PreMerge { hold, answer } => format!("pre-merge {} {answer:?}", hold.raw()),
@@ -1770,6 +1780,8 @@ fn describe_request(request: &Request) -> String {
             format!("admit push {} {branch:?} {expected:?} {commit:?}", client.raw())
         }
         Request::WithdrawAdmission { client } => format!("withdraw admission {}", client.raw()),
+        Request::AskFiles { client, .. } => format!("ask files {}", client.raw()),
+        Request::FilesHanded { client, .. } => format!("handed files {}", client.raw()),
         Request::TellDocuments { client, outcome, .. } => format!("tell documents {} {outcome:?}", client.raw()),
         Request::Results { client, check, repository, .. } => {
             format!("results {} {check} repository {repository}", client.raw())

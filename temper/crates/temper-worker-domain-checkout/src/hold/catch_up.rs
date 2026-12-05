@@ -101,6 +101,7 @@ pub(super) fn pushed(
         }
         Done::ParentUnreachable { .. } => unreachable!("catch-up commits have no snapshot"),
         Done::DocumentFiles { .. }
+        | Done::ChatFiles(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -124,6 +125,7 @@ pub(super) fn pushed(
                 Done::Committed { commit } => commit,
                 Done::Unchanged => head,
                 Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -155,6 +157,7 @@ pub(super) fn pushed(
             match done {
                 Done::Committed { .. } => {}
                 Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -191,6 +194,7 @@ pub(super) fn pushed(
             match done {
                 Done::Fetched { commit } => super::tips_mut(holding, repository).landing = Some(commit),
                 Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -220,6 +224,7 @@ pub(super) fn pushed(
             }
             Done::IsAncestor { contains: false } => Step::Merge,
             Done::DocumentFiles { .. }
+            | Done::ChatFiles(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -247,6 +252,7 @@ pub(super) fn pushed(
                     tips.merging = tips.landing;
                 }
                 Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -277,6 +283,7 @@ pub(super) fn pushed(
                     tips.merging = None;
                 }
                 Done::DocumentFiles { .. }
+                | Done::ChatFiles(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }

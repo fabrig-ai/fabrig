@@ -3,8 +3,9 @@ use crate::{Limits, Settings, invocation, output::Markers, sequence::Next};
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, List, Token, bytes};
-use temper_worker_domain_checkout::git;
+use temper_worker_domain_checkout::{self as checkout, git};
 mod caches;
+mod chat;
 mod documents;
 mod index;
 mod kept;
@@ -79,6 +80,7 @@ pub(crate) struct Task {
 #[derive(Debug)]
 pub(crate) enum Phase {
     Documents(Box<documents::Directory>),
+    ChatFiles(Box<chat::Directory>),
     Reds(reds::Files),
     Results(results::File),
     Layout(Layout, Option<kept::Layout>),
@@ -174,6 +176,33 @@ impl Task {
             word: Some(word),
             pending: Token::new(0),
             phase: Phase::Documents(Box::new(documents::Directory::new(at, files))),
+        }
+    }
+    pub fn chat_files(at: checkout::files::Place, operation: checkout::files::Operation) -> Self {
+        Self {
+            word: Some(b"chat files"),
+            pending: Token::new(0),
+            phase: Phase::ChatFiles(Box::new(chat::Directory::new(at, operation))),
+        }
+    }
+    pub fn is_chat_files(&self) -> bool {
+        match &self.phase {
+            Phase::ChatFiles(_) => true,
+            Phase::Documents(_)
+            | Phase::Layout(_, _)
+            | Phase::KeptLayout(_)
+            | Phase::Keep(_)
+            | Phase::Make(_)
+            | Phase::Look(_)
+            | Phase::Store(_)
+            | Phase::WriteFile(_)
+            | Phase::View(_)
+            | Phase::Scan(_)
+            | Phase::Index(_)
+            | Phase::Sweep(_)
+            | Phase::Reds(_)
+            | Phase::Results(_)
+            | Phase::Closing => false,
         }
     }
     pub fn replaces_documents(&self) -> bool {
@@ -281,6 +310,7 @@ impl Task {
             Phase::Reds(_)
             | Phase::Results(_)
             | Phase::Documents(_)
+            | Phase::ChatFiles(_)
             | Phase::Layout(_, _)
             | Phase::KeptLayout(_)
             | Phase::Keep(_)
@@ -302,6 +332,7 @@ impl Task {
             Phase::Reds(files) => files.first(settings),
             Phase::Results(file) => file.first(settings),
             Phase::Documents(directory) => directory.first(dirs),
+            Phase::ChatFiles(directory) => directory.first(dirs),
             Phase::Layout(_, _) => Action::Run(mkdir(settings.root, b"trash")),
             Phase::KeptLayout(layout) => layout.first(dirs, settings),
             Phase::Keep(file) => file.first(dirs),
@@ -371,6 +402,7 @@ impl Task {
             Phase::Reds(files) => files.complete(complete.result, settings, stop),
             Phase::Results(file) => file.complete(complete, settings, stop),
             Phase::Documents(directory) => directory.complete(complete, dirs, limits, stop),
+            Phase::ChatFiles(directory) => directory.complete(complete, limits.read_bytes, stop),
             Phase::Layout(stage, kept) => {
                 let action = layout(stage, complete.result, dirs, settings);
                 if stop {

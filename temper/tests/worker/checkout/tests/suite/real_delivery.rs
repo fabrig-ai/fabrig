@@ -25,6 +25,7 @@ fn store_token(remote: &[u8]) -> Token {
 
 fn delivery_spec(remote: &[u8], push: &[u8], start: checkout::Start) -> checkout::Spec {
     checkout::Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"delivery".as_slice().into(),
@@ -171,6 +172,7 @@ impl World {
         remote: &[u8],
     ) -> (Token, Box<[checkout::Conflicts]>) {
         let spec = checkout::Spec {
+            files: None,
             documents: None,
             rerun: None,
             key: b"view".as_slice().into(),
@@ -976,6 +978,7 @@ fn a_kept_one_directory_checkout_is_taken_on_without_running_its_filters() {
     fs::write(work_tree.join("README.md"), b"dirty kept README\n").expect("dirty tracked file");
     assert!(!world.root.join("gitdirs/0/specimen").exists());
     let spec = checkout::Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"kept".as_slice().into(),
@@ -1096,6 +1099,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
     world.run_git("seed", &["push", &remote_text, "main"]);
     let remote: Box<[u8]> = remote_text.as_bytes().into();
     let spec = checkout::Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: b"paged-merge".as_slice().into(),
@@ -1551,6 +1555,7 @@ fn a_settled_prepare_prefix_records_the_staged_tree_and_parents() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the real save and restore use one bare repository fixture")]
 fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
     use checkout::documents::Saved;
     const REF: &str = "refs/temper/temper/1/d2";
@@ -1561,6 +1566,7 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
     let mut world = bare_remote_world(scratch.path());
     world.run_git(".", &["init", "--bare", REMOTE]);
     let spec = |start| checkout::Spec {
+        files: None,
         key: b"documents".as_slice().into(),
         rerun: None,
         repositories: Box::new([]),

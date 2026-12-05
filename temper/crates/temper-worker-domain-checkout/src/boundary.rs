@@ -115,6 +115,10 @@ pub enum Event {
     PushAdmission { hold: Token, answer: Result<Admitted, Box<[u8]>> },
     /// The engine settled this hold's documents push, or explicitly refused its outcome.
     DocumentsTold { hold: Token, answer: Result<(), Box<[u8]>> },
+    /// A piece exchange or the received tell settled.
+    FilesAnswered { hold: Token, answer: crate::files::Answer },
+    /// Hand files after step 7 saves (if any), before releasing the workspace.
+    HandFiles { hold: Token },
     /// A clear supersedes check writes still in flight.
     Reds { hold: Token, action: crate::git::Reds },
     /// Prepare a workspace for `spec`, on behalf of `client`, which holds it
@@ -190,6 +194,15 @@ pub enum Request {
         hold: Token,
         outcome: Box<Landing>,
         phase: DocumentsSavePhase,
+    },
+    AskFiles {
+        client: Token,
+        hold: Token,
+        ask: crate::files::Ask,
+    },
+    FilesHanded {
+        client: Token,
+        report: crate::files::Report,
     },
     WithdrawAdmission {
         client: Token,
@@ -268,6 +281,7 @@ pub struct Spec {
     /// The repositories, side by side, each named once.
     pub repositories: Box<[Repository]>,
     pub documents: Option<Box<crate::documents::Item>>,
+    pub files: Option<Box<crate::files::FilesItem>>,
 }
 
 /// A repository of a spec.

@@ -89,6 +89,8 @@ pub(crate) fn assign(
     };
     let checked = if items.documents.is_some() {
         Err(b"documents require a hosted run".as_slice())
+    } else if items.files.is_some() {
+        Err(b"chat files require a hosted run".as_slice())
     } else if job.kind != tooling::PUBLISH_WAYS_KIND && crate::assignment::has_publication(&items) {
         Err(b"create-only access requires publish ways".as_slice())
     } else if !items.repositories.is_empty() && job.workspace.is_none() {

@@ -255,6 +255,7 @@ impl Operation {
                 diagnostic: diagnostic.named(diagnostic.command().unwrap_or(word)),
             },
             other @ (git::Done::DocumentFiles { .. }
+            | git::Done::ChatFiles(_)
             | git::Done::InvalidDocuments(_)
             | git::Done::Results { .. }
             | git::Done::Paths { .. }
@@ -520,6 +521,7 @@ impl Operation {
                 | git::Op::Merge { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
+                | git::Op::ChatFiles { .. }
                 | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. },
             )
@@ -557,6 +559,7 @@ impl Operation {
                 | Next::Run(_)
                 | Next::Snapshot { .. }
                 | Next::Look { .. }
+                | Next::ChatFiles
                 | Next::Keep
                 | Next::Make
                 | Next::Store
@@ -647,6 +650,7 @@ impl Operation {
                         | git::Op::Brings { .. }
                         | git::Op::IsAncestor { .. }
                         | git::Op::Push { .. }
+                        | git::Op::ChatFiles { .. }
                         | git::Op::Documents { .. }
                         | git::Op::PushLeased { .. },
                     )

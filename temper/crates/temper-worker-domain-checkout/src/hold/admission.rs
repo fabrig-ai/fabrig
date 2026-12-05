@@ -112,6 +112,7 @@ pub(super) fn read_done(
         | Done::Exists
         | Done::Rejected
         | Done::DocumentFiles { .. }
+        | Done::ChatFiles(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }

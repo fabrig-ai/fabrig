@@ -215,28 +215,10 @@ pub struct DocumentsItem {
 }
 
 /// A chat's file directories and waiting file metadata (temper/docs/design/domain/copies/files.md, 3.4).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct FilesItem {
-    pub received: Box<[u8]>,
-    pub to_hand: Box<[u8]>,
-    pub waiting: Box<[WaitingFile]>,
-    pub hand: HandBounds,
-}
+pub use temper_worker_domain_checkout::files::{FilesItem, HandBounds, WaitingFile};
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WaitingFile {
-    pub number: u64,
-    pub name: Box<[u8]>,
-    pub size: u32,
-    pub sha256: [u8; 32],
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct HandBounds {
-    pub file_bytes: u32,
-    pub files: u32,
-    pub bytes: u32,
-}
+/// Entries still in the chat's hand directory and why (temper/docs/design/domain/copies/files.md, 4.1).
+pub use temper_worker_domain_checkout::files::{Unhand, Unhanded};
 
 /// The items a run works with (`domain/worker/hosted-runs.md`, 1.1). The checkout
 /// that holds them is keyed by jig's workstream, the holding task's number.
@@ -418,24 +400,6 @@ pub struct Work {
     pub replayed: Box<[Replayed]>,
     pub unhanded: Box<[Unhanded]>,
     pub unhanded_more: u32,
-}
-
-/// An entry still in the chat's hand directory (temper/docs/design/domain/copies/files.md, 4.1).
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub struct Unhanded {
-    pub name: Box<[u8]>,
-    pub why: Unhand,
-}
-
-#[derive(PartialEq, Eq, Hash, Debug)]
-pub enum Unhand {
-    NotRegular,
-    Name,
-    TooLarge,
-    PastTurn,
-    Unreadable,
-    Refused { words: Box<[u8]> },
-    Unanswered,
 }
 
 /// A replay that conflicted and kept the old copy.

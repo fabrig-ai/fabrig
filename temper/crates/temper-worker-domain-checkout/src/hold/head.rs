@@ -155,6 +155,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::Exists
         | Done::Rejected
         | Done::DocumentFiles { .. }
+        | Done::ChatFiles(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }

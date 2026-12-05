@@ -111,6 +111,7 @@ fn render(world: &World, op: &Op) -> Option<Box<[u8]>> {
             | Next::Run(_)
             | Next::Snapshot { .. }
             | Next::Look { .. }
+            | Next::ChatFiles
             | Next::Keep
             | Next::Make
             | Next::Store

@@ -100,7 +100,8 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::Commit { identity, .. }
         | git::Op::Push { identity, .. }
         | git::Op::PushLeased { identity, .. } => Some(*identity),
-        git::Op::Reds { .. }
+        git::Op::ChatFiles { .. }
+        | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
         | git::Op::Point { .. }
@@ -165,7 +166,8 @@ pub(crate) fn pick(
                 email: email.clone(),
             }));
         }
-        git::Op::Reds { .. }
+        git::Op::ChatFiles { .. }
+        | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
         | git::Op::Point { .. }

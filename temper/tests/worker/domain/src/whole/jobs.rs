@@ -366,7 +366,7 @@ impl World {
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }
                     | git::Op::Tracked { .. }
-                    | git::Op::Documents { .. } | git::Op::PushLeased { .. }
+                    | git::Op::Documents { .. } | git::Op::ChatFiles { .. } | git::Op::PushLeased { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Contents { .. }

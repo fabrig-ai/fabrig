@@ -2646,7 +2646,8 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Push { remote, .. }
         | Op::PushLeased { remote, .. } => remote,
         Op::Commit { snapshot: Some(snapshot), .. } => &mut snapshot.remote,
-        Op::Reds { .. }
+        Op::ChatFiles { .. }
+        | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
         | Op::Point { .. }

@@ -23,7 +23,7 @@ pub(crate) const SAVED: &[u8] = checkout::SAVED;
 /// the same order, each reached as its identity.
 #[expect(clippy::manual_map, reason = "step code translates the optional item without Option::map")]
 pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Workspace) -> checkout::Spec {
-    let wire::Workspace { rerun, repositories, documents, .. } = workspace;
+    let wire::Workspace { rerun, repositories, documents, files, .. } = workspace;
     let count = u32::try_from(repositories.len()).expect("the root checked the repositories against its limits");
     let mut specs = List::with_capacity(count);
     for repository in repositories {
@@ -46,7 +46,14 @@ pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Worksp
     } else {
         None
     };
-    checkout::Spec { rerun, key: Box::new(workstream.to_be_bytes()), repositories: specs.into_boxed(), documents }
+    let files = if let Some(item) = files { Some(Box::new(item)) } else { None };
+    checkout::Spec {
+        rerun,
+        key: Box::new(workstream.to_be_bytes()),
+        repositories: specs.into_boxed(),
+        documents,
+        files,
+    }
 }
 
 /// The workstream a checkout's key names: the inverse of [`spec`]'s, for the

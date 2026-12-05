@@ -449,7 +449,7 @@ impl World {
 
     fn git(&mut self, op: Op) -> Done {
         match op {
-            Op::Documents { .. } => unreachable!("not a documents fixture"),
+            Op::Documents { .. } | Op::ChatFiles { .. } => unreachable!("not a documents fixture"),
             Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy fixture"),
             Op::Reds { .. }
             | Op::Reset { .. }

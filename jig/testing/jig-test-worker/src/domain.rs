@@ -431,7 +431,9 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
         host::Request::Deliver { owner, workspace, title, body, .. } => {
             delivered(domain, env, owner, workspace, title, body);
         }
-        host::Request::Save { owner, workspace: _ } => hub(domain, env, HubEvent::Saved { owner, at: None }),
+        host::Request::Save { owner, workspace: _ } | host::Request::FinishWorkspace { owner, workspace: _ } => {
+            hub(domain, env, HubEvent::Saved { owner, at: None });
+        }
         host::Request::Release { workspace } => domain.workspace.release(workspace),
     }
 }

@@ -69,6 +69,7 @@ pub(crate) struct Items {
     attempt: Token,
     documents: Option<Document>,
     saved_documents: Option<Box<wire::Landing>>,
+    hand: Option<checkout::files::Report>,
     hook_timeout_max_seconds: u32,
     spec: Option<wire::Workspace>,
     tags: Box<[u64]>,
@@ -103,7 +104,7 @@ pub(crate) fn stage(
     mut items: wire::Workspace,
 ) -> Option<host::Assignment> {
     let run = &mut assignment.assignment;
-    if items.repositories.is_empty() && items.documents.is_none() {
+    if items.repositories.is_empty() && items.documents.is_none() && items.files.is_none() {
         run.workspace = None;
         run.save = false;
         return Some(assignment);
@@ -181,6 +182,7 @@ fn stage_items(
             None
         },
         saved_documents: None,
+        hand: None,
         hook_timeout_max_seconds: items.hook_timeout_max_seconds,
         spec: Some(items),
         tags: tags.into_boxed(),
@@ -269,6 +271,8 @@ fn work_parts(
     let mut replayed: Box<[wire::Replayed]> = Box::new([]);
     let mut saved = None;
     let mut documents = None;
+    let mut unhanded: Box<[wire::Unhanded]> = Box::new([]);
+    let mut unhanded_more = 0;
     if let Some(work) = work {
         if let Some(left) = work.left {
             let items = domain.items.get(&left).expect("a run's items live to its answer");
@@ -285,6 +289,10 @@ fn work_parts(
             let items = domain.items.get(&at).expect("a run's items live to its answer");
             saved.clone_from(&items.saved);
             documents.clone_from(&items.saved_documents);
+            if let Some(report) = &items.hand {
+                unhanded.clone_from(&report.unhanded);
+                unhanded_more = report.more;
+            }
         }
     }
     let preparation = match preparation {
@@ -297,17 +305,7 @@ fn work_parts(
         }
         None => None,
     };
-    (
-        wire::Work {
-            unhanded: Box::new([]),
-            unhanded_more: 0,
-            documents,
-            landed: landed.into_boxed(),
-            saved,
-            replayed,
-        },
-        preparation,
-    )
+    (wire::Work { unhanded, unhanded_more, documents, landed: landed.into_boxed(), saved, replayed }, preparation)
 }
 
 /// The engine is done with the answer of the run `run`'s attempt `attempt`,
@@ -332,6 +330,7 @@ pub(crate) struct Workspace {
     /// may be written, in the assignment's order.
     roots: Box<[Root]>,
     documents: Option<Box<Root>>,
+    files: Option<Box<[Box<[u8]>; 2]>>,
     conflicts: Box<[checkout::Conflicts]>,
     state: State,
     report_write: Option<(Token, Write)>,
@@ -412,6 +411,11 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
         roots: roots.into_boxed(),
         documents: if let Some(item) = &spec.documents {
             Some(Box::new(Root { name: item.name.clone(), writable: item.writable, head: None, qualified: None }))
+        } else {
+            None
+        },
+        files: if let Some(item) = &spec.files {
+            Some(Box::new([item.received.clone(), item.to_hand.clone()]))
         } else {
             None
         },
@@ -502,12 +506,18 @@ pub(crate) fn save(domain: &mut Domain, env: &Env<Limits>, owner: Token, workspa
     write(domain, env, owner, workspace, Write::Save);
 }
 
-/// A push or a save, as the host asks it.
+/// Step 7 for a workspace that needs no repository or documents save.
+pub(crate) fn finish(domain: &mut Domain, env: &Env<Limits>, owner: Token, workspace: Token) {
+    write(domain, env, owner, workspace, Write::HandFiles);
+}
+
+/// A push, save, or finish, as the host asks it.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Write {
     Unchecked { deadline: Time },
     Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
     Save,
+    HandFiles,
 }
 
 /// The host is done with `workspace`.
@@ -712,12 +722,30 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, mut o
     record.state = match state {
         State::Ready { hold, directory, asked: Some(writing) } => {
             let done = record_written(next, items, landings, push, feedback, changed);
-            written(hold, directory, writing.owner, done, &mut then)
+            if !push && record.files.is_some() {
+                // The checkout's save, including its documents settlement, has ended.
+                asked(hold, directory, writing.owner, Write::HandFiles, &mut then)
+            } else {
+                written(hold, directory, writing.owner, done, &mut then)
+            }
         }
         State::Ready { asked: None, .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
             unreachable!("a push or a save ends once, as the workspace stays held")
         }
     };
+    follow(domain, env, id, then);
+}
+
+pub(crate) fn handed(domain: &mut Domain, env: &Env<Limits>, client: Token, report: checkout::files::Report) {
+    let id = Id::<Workspace>::from_token(client);
+    let record = domain.workspaces.get_mut(id).expect("the handing workspace is held");
+    let State::Ready { hold, directory, asked: Some(writing) } = record.state else {
+        unreachable!("step 7 is in flight");
+    };
+    let items = record.items;
+    domain.items.get_mut(&items).expect("items live until the answer").hand = Some(report);
+    let mut then = Then::NOTHING;
+    record.state = written(hold, directory, writing.owner, Written::Saved(items), &mut then);
     follow(domain, env, id, then);
 }
 
@@ -892,7 +920,7 @@ fn abandon(hold: Token, then: &mut Then) -> State {
 fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut Then) -> State {
     let unchecked = match &write {
         Write::Unchecked { .. } => true,
-        Write::Push { .. } | Write::Save => false,
+        Write::Push { .. } | Write::Save | Write::HandFiles => false,
     };
     then.checkout = Some(match write {
         Write::Unchecked { deadline } => checkout::Event::PushUnchecked { hold, deadline },
@@ -900,6 +928,7 @@ fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut T
             checkout::Event::Push { hold, message: checkout::Message { title, body }, way }
         }
         Write::Save => checkout::Event::Save { hold, message: translate::saved() },
+        Write::HandFiles => checkout::Event::HandFiles { hold },
     });
     State::Ready { hold, directory, asked: Some(Writing { owner, unchecked }) }
 }
@@ -1039,7 +1068,10 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
         State::Preparing { .. } | State::Releasing | State::Closed => unreachable!("only a prepared workspace starts"),
     };
     let mut roots = List::with_capacity(
-        record.repositories.checked_add(u32::from(record.documents.is_some())).expect("room for a documents mount"),
+        record
+            .repositories
+            .saturating_add(u32::from(record.documents.is_some()))
+            .saturating_add(if record.files.is_some() { 2 } else { 0 }),
     );
     for root in &record.roots {
         roots
@@ -1071,6 +1103,22 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
                 conflicts: Box::new([]),
             })
             .expect("room for documents mount");
+    }
+    if let Some(names) = &record.files {
+        for name in names.as_ref() {
+            roots
+                .push(agent::Directory {
+                    results: None,
+                    hooks: None,
+                    root: directory,
+                    name: name.clone(),
+                    host: Box::new([]),
+                    writable: true,
+                    git: false,
+                    conflicts: Box::new([]),
+                })
+                .expect("room for chat file directories");
+        }
     }
     (directory, roots.into_boxed())
 }

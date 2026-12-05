@@ -35,6 +35,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::ProjectHead { .. }
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
+        | git::Op::ChatFiles { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => false,
     }
@@ -188,6 +189,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::ProjectHead { .. }
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
+        | git::Op::ChatFiles { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => unreachable!("snapshot sequence belongs to a delivery"),
     }

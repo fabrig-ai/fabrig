@@ -79,6 +79,10 @@ pub enum Event {
         jobs: Box<[crate::JobBound]>,
     },
     Down(crate::LinkDown),
+    /// A hosted assignment with step-7 workspace work even when no save is due.
+    AssignFinishing {
+        assignment: crate::Assignment,
+    },
     /// Terminal for `Prepare`: the workspace is ready, and `workspace` names it
     /// from now on.
     Prepared {
@@ -182,6 +186,11 @@ pub enum Request {
     },
     /// Ask the workspace to save unfinished work.
     Save {
+        owner: Token,
+        workspace: Token,
+    },
+    /// Finish the workspace without saving unfinished work. Answered by `Saved`.
+    FinishWorkspace {
         owner: Token,
         workspace: Token,
     },
@@ -456,7 +465,7 @@ impl Event {
     pub fn new_work(&self) -> bool {
         match self {
             Event::Agent(event) => event.new_work(),
-            Event::Opened { .. } | Event::Ask { .. } => true,
+            Event::Opened { .. } | Event::Ask { .. } | Event::AssignFinishing { .. } => true,
             Event::Down(event) => event.new_work(),
             Event::LinkLost
             | Event::UsageRead { .. }

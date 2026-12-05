@@ -66,6 +66,10 @@ pub struct Trees {
 /// names, in [`Done::Succeeded`] if it names none, or in [`Done::Failed`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Op {
+    ChatFiles {
+        at: crate::files::Place,
+        operation: Box<crate::files::Operation>,
+    },
     Documents {
         at: crate::documents::Place,
         operation: Box<crate::documents::Operation>,
@@ -386,6 +390,7 @@ pub enum Want {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 pub enum Done {
+    ChatFiles(crate::files::Done),
     DocumentFiles {
         files: Box<[crate::documents::File]>,
     },
@@ -543,6 +548,7 @@ pub enum Missing {
 /// An operation's kind, for the facts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
+    Files,
     Keep,
     Reset,
     Reds,
@@ -572,6 +578,7 @@ impl Op {
     #[must_use]
     pub fn kind(&self) -> Kind {
         match self {
+            Op::ChatFiles { .. } => Kind::Files,
             Op::Documents { operation, .. } => match operation.as_ref() {
                 crate::documents::Operation::Prepare { .. } | crate::documents::Operation::Tip { .. } => Kind::Fetch,
                 crate::documents::Operation::Empty => Kind::Make,
@@ -642,7 +649,8 @@ impl Op {
             | Op::FinishHook { .. }
             | Op::Tracked { .. }
             | Op::Keep { .. }
-            | Op::Make { .. } => false,
+            | Op::Make { .. }
+            | Op::ChatFiles { .. } => false,
         }
     }
 }

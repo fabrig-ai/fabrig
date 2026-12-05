@@ -84,6 +84,7 @@ fn full_spec(limits: &Limits, n: u32) -> Spec {
         });
     }
     Spec {
+        files: None,
         documents: None,
         rerun: None,
         key: name(limits.name_bytes, n),
@@ -128,6 +129,8 @@ impl Fill {
                 | Request::CheckOfferWay { .. }
                 | Request::AdmitPush { .. }
                 | Request::WithdrawAdmission { .. }
+                | Request::AskFiles { .. }
+                | Request::FilesHanded { .. }
                 | Request::TellDocuments { .. } => {
                     panic!("this fixture starts on one branch")
                 }

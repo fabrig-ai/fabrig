@@ -51,6 +51,7 @@ impl Access {
                 | git::Op::WriteFiles { .. }
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
+                | git::Op::ChatFiles { .. }
                 | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },

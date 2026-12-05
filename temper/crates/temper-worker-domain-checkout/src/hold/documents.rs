@@ -105,7 +105,8 @@ pub(super) fn prepared(holding: &mut Holding, done: Done) -> Next {
                 fault
             },
         )),
-        other @ (Done::InvalidDocuments(_)
+        other @ (Done::ChatFiles(_)
+        | Done::InvalidDocuments(_)
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
