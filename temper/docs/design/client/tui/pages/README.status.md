@@ -24,9 +24,9 @@
   line*, and 2, *`/open`*: on the launchpad Esc, Ctrl-g and Left on an
   empty box don't reach the list, the quiet line says "Enter opens ·
   Esc back to the box", and `/open` opens Home on a need's or a role's
-  row.
+  row [in flight: change 34519].
 - **Not yet:** 2, *`/help`'s note*: it says "↑ reaches the list" where
-  it says "? shows the keys".
+  it says "? shows the keys" [in flight: change 34524].
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known

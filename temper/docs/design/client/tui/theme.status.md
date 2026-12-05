@@ -19,8 +19,8 @@
   on a delegated task's " · " and state on its card in a chat [in
   flight: change 8714].
 - **Not yet:** 2, *Its tokens*: `tui-hint` is drawn on "Enter opens ·
-  Esc back to the box", not on a row's keys.
+  Esc back to the box", not on a row's keys [in flight: change 34519].
 - **Not yet:** 2, *Its tokens*: `tui-field` is not drawn on a chat's
-  name renamed on its launchpad row.
+  name renamed on its launchpad row [in flight: change 34522].
 - **Not yet:** 2, *Its tokens*: `tui-head` and `tui-hint` are not drawn
-  on the keys screen.
+  on the keys screen [in flight: change 34524].
