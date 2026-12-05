@@ -77,7 +77,7 @@ fn open_uses_the_selected_chat_or_linked_goal() {
             give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: NEWEST } } });
         }
         if selected {
-            host.report(Report::Key(Key::Up));
+            host.report(Report::Key(Key::Down));
         }
         assert_eq!(give(&mut host, Event::Own { command: Own::Open }).open.as_deref(), address);
     }
@@ -181,7 +181,7 @@ fn arrows_and_emacs_aliases_select_and_draw_launchpad_rows() {
     let first = Row::Chat { task: NEWEST };
     let second = Row::Chat { task: OLDER };
     for (key, row, title) in [
-        (Key::Up, first, "Newest"),
+        (Key::Down, first, "Newest"),
         (Key::Control(b'n'), second, "Older"),
         (Key::Up, first, "Newest"),
         (Key::Down, second, "Older"),
@@ -221,9 +221,9 @@ fn escape_returns_to_the_box_with_its_words() {
 }
 
 #[test]
-fn typing_returns_to_the_box_and_appends_at_the_end() {
+fn slash_returns_to_the_box_and_appends_at_the_end() {
     let mut host = picked_chat_with_words();
-    check_return_to_box(&mut host, Key::Char('x'), b"halfx", Event::Typed { value: b"halfx".as_slice().into() });
+    check_return_to_box(&mut host, Key::Char('/'), b"half/", Event::Typed { value: b"half/".as_slice().into() });
 }
 
 #[test]
@@ -237,30 +237,13 @@ fn paste_returns_to_the_box_and_appends_at_the_end() {
     );
 }
 
-#[test]
-fn backspace_on_a_chat_row_edits_at_the_end() {
-    let mut host = picked_chat_with_words();
-    check_return_to_box(&mut host, Key::Backspace, b"hal", Event::Typed { value: b"hal".as_slice().into() });
-}
-
-// Delete on a chat row is covered by close::delete_asks_then_enter_sends_only_the_picked_close.
-#[test]
-fn delete_on_a_need_row_returns_to_the_box() {
-    let mut host = waiting_at(false);
-    let object = shared_question(&host);
-    typed(&mut host, b"half");
-    give(&mut host, Event::Tab { tab: Tab::Needs });
-    give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
-    check_return_to_box(&mut host, Key::Delete, b"half", Event::Picked { row: None });
-}
-
 fn picked_chat_with_words() -> Host {
     let mut host = left_off_host();
     host.frame();
     typed(&mut host, b"half");
     host.report(Report::Key(Key::Home));
     assert_eq!(host.event_of(&Key::Down), Some(Event::Picked { row: Some(Row::Chat { task: NEWEST }) }));
-    host.report(Report::Key(Key::Up));
+    host.report(Report::Key(Key::Down));
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
     assert_eq!(host.words(), b"half");
     host
@@ -279,6 +262,10 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     let mut host = selected_chat();
     host.report(Report::Key(Key::Char('/')));
     host.frame();
+    assert_eq!(host.words(), b"/");
+    assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
+    assert_eq!(host.event_of(&Key::Control(b'g')), None);
+    empty(&host.report(Report::Key(Key::Control(b'g'))));
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert_eq!(host.event_of(&Key::Down), None);
     host.report(Report::Key(Key::Down));
@@ -304,16 +291,19 @@ fn a_closed_picked_chat_returns_to_the_box() {
 
 #[test]
 fn a_need_row_starts_the_walk_before_up_moves_the_prompt() {
+    const DRAFT: &[u8] = b"/unfinished words";
     let mut host = waiting_at(false);
     let object = shared_question(&host);
     give(&mut host, Event::Tab { tab: Tab::Needs });
+    typed(&mut host, DRAFT);
     for key in [Key::Right, Key::Enter] {
         give(&mut host, Event::Picked { row: Some(Row::Need { object }) });
         assert_eq!(host.event_of(&key), Some(Event::WalkFrom { object }));
         host.report(Report::Key(key));
         assert_eq!(host.state().picked(), None);
         assert_eq!(host.state().walk().unwrap().first(), Some(object));
-        host.frame();
+        assert_eq!(host.words(), DRAFT);
+        assert!(host.frame().cursor().is_some());
         assert!(!matches!(host.event_of(&Key::Tab), Some(Event::Tab { .. })));
         host.report(Report::Key(Key::Down));
         assert_eq!(
@@ -335,13 +325,12 @@ fn a_goal_row_opens_its_page() {
     let mut host = goal_host();
     let row = Row::Goal { task: NEWEST };
     let address = b"http://127.0.0.1:8367/tasks/9".as_slice();
-    for key in [Key::Enter, Key::Right] {
-        assert_eq!(host.event_of(&Key::Up), Some(Event::Picked { row: Some(row) }));
-        give(&mut host, Event::Picked { row: Some(row) });
+    host.report(Report::Key(Key::Down));
+    for key in [Key::Enter, Key::Right, Key::Char('o')] {
         assert_eq!(host.event_of(&key), Some(Event::Open { address: address.into() }));
         assert_eq!(host.report(Report::Key(key)).open.as_deref(), Some(address));
-        assert_eq!(host.state().picked(), None);
-        assert!(host.frame().cursor().is_some());
+        assert_eq!(host.state().picked(), Some((row, true)));
+        assert!(host.frame().cursor().is_none());
     }
 }
 
@@ -375,7 +364,7 @@ fn a_team_role_row_opens_a_talk() {
 
 fn selected_chat() -> Host {
     let mut host = left_off_host();
-    host.report(Report::Key(Key::Up));
+    host.report(Report::Key(Key::Down));
     host
 }
 
@@ -711,7 +700,7 @@ fn tab_switches_without_typing_and_keeps_the_kind_of_focus() {
     give(&mut host, Event::Tab { tab: Tab::Needs });
     host.report(Report::Key(Key::Up));
     assert_eq!(host.view.picked(), Some((Row::Need { object }, true)));
-    assert_eq!(host.event_of(&Key::Char('c')), typed_c);
+    assert_eq!(host.event_of(&Key::Char('c')), None);
     assert_eq!(host.event_of(&Key::Tab), Some(Event::Tab { tab: Tab::Team }));
     host.report(Report::Key(Key::Tab));
     assert_eq!(host.view.tab(), Some(Tab::Team));

@@ -8,7 +8,7 @@ use jig_client::{ApprovalCode, Link, NotAsked, NotSignedIn, Taking};
 use skein_lib::{List, Queue, Token, Wall, bytes::copy_of};
 use skein_ui::phrases::Hole;
 use skein_ui::{Act, Binding, Builder, EntryKind, NodeId, Patch, Role, Run, State, Style, Tree};
-use temper_client_domain::{Address, Domain, asked, pages::chat::document::Mode};
+use temper_client_domain::{Address, Domain, address::Filter, asked, pages::chat::document::Mode};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod chat;
@@ -30,6 +30,7 @@ pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
 pub(crate) const BOX: Token = Token::new(3);
+const ROW_NAME: Token = Token::new(0);
 #[derive(Debug)]
 pub(crate) struct Binds {
     events: List<Event>,
@@ -70,12 +71,20 @@ struct LaunchpadKeys {
     closed_shown: bool,
     open_chats: u32,
     first: usize,
+    page_rows: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum BoxWords {
+    Empty,
+    Slash,
+    Other,
 }
 
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the frame's conversation, box, list and return facts are independent"
+    reason = "the frame's conversation, list, picker and return facts are independent"
 )]
 pub struct View {
     render: skein_ui::View,
@@ -91,13 +100,15 @@ pub struct View {
     show_offers: Option<u64>,
     rows: List<Row>,
     launchpad: Option<LaunchpadKeys>,
+    // The shown state when `?` is a keys-screen act, absent when it types or does nothing.
+    keys: Option<bool>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
     page: Option<Box<[u8]>>,
     focus: Option<Box<[u8]>>,
     pane: Option<(Mode, Mode)>,
     conversation: bool,
-    box_empty: bool,
+    box_words: BoxWords,
     list_entry: bool,
     projects_open: bool,
     chat_return_seen: bool,
@@ -119,13 +130,14 @@ impl View {
             show_offers: None,
             rows: List::with_capacity(0),
             launchpad: None,
+            keys: None,
             picked: None,
             row_event: None,
             page: None,
             focus: None,
             pane: None,
             conversation: false,
-            box_empty: false,
+            box_words: BoxWords::Other,
             list_entry: false,
             projects_open: false,
             chat_return_seen: false,
@@ -153,7 +165,19 @@ impl View {
         self.projects_open
     }
 
-    /// The tab drawn in the last tree, if the launchpad is ready.
+    /// Whether the last tree draws the launchpad's keys screen.
+    #[must_use]
+    pub const fn keys_shown(&self) -> bool {
+        if let Some(shown) = self.keys { shown } else { false }
+    }
+
+    /// What `?` makes in the tree last built, if it acts on the keys screen.
+    #[must_use]
+    pub fn keys_key(&self) -> Option<Event> {
+        Some(Event::Keys { shown: !self.keys? })
+    }
+
+    /// The open tab, even behind the keys screen, if the launchpad is ready.
     #[must_use]
     pub fn tab(&self) -> Option<Tab> {
         Some(self.launchpad.as_ref()?.tab)
@@ -163,6 +187,17 @@ impl View {
     #[must_use]
     pub fn first_row(&self) -> Option<Row> {
         self.rows.get(0).copied()
+    }
+
+    /// Whether the list holds an open chat that takes chat editing keys.
+    #[must_use]
+    pub fn open_chat_picked(&self) -> bool {
+        if let Some((index, true)) = self.picked
+            && let Some(keys) = &self.launchpad
+        {
+            return self.list_focused() && keys.tab == Tab::Chats && index < keys.open_chats;
+        }
+        false
     }
 
     /// The open tab's window offset for the frame the host lays.
@@ -217,8 +252,18 @@ impl View {
     /// The box's node for a key that returns from the list to edit it.
     #[must_use]
     pub fn box_node(&self) -> Option<NodeId> {
+        self.bound_node(BOX)
+    }
+
+    /// The launchpad's chat name field, when it takes the row's place.
+    #[must_use]
+    pub fn row_name_node(&self) -> Option<NodeId> {
+        self.bound_node(ROW_NAME)
+    }
+
+    fn bound_node(&self, token: Token) -> Option<NodeId> {
         for node in self.tree().nodes() {
-            if self.tree().bound(node.id) == Some(Binding { owner: look::OWNER, token: BOX }) {
+            if node.binding == Some(Binding { owner: look::OWNER, token }) {
                 return Some(node.id);
             }
         }
@@ -583,7 +628,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.rows.clear();
         view.launchpad = None;
         view.picked = None;
-        view.box_empty = false;
+        view.keys = None;
+        view.box_words = BoxWords::Other;
         view.list_entry = false;
         view.projects_open = false;
         view.chat_return_seen = true;
@@ -607,7 +653,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             foot::bottom(&mut b, &state, look::DOWN, words);
             None
         } else {
-            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, None)
+            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, None, false)
         };
         b.close();
         view.render.finish(b, view.shown, out);
@@ -679,7 +725,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     start_ended
 }
 #[expect(clippy::manual_map, reason = "the step records the drawn tab without a closure")]
-fn launchpad_keys(view: &mut View, signed: &Signed) -> Option<Word> {
+fn launchpad_keys(view: &mut View, signed: &Signed, project: Option<u32>) -> Option<Word> {
     let Body::Launchpad(part) = &signed.body else {
         view.chat_return_seen = true;
         view.rows.clear();
@@ -694,6 +740,7 @@ fn launchpad_keys(view: &mut View, signed: &Signed) -> Option<Word> {
             closed_shown: part.closed_shown,
             open_chats: u32::try_from(part.open_chats).expect("open chat count fits"),
             first: part.window_first(),
+            page_rows: part.window_rows(),
         }),
         None => None,
     };
@@ -702,17 +749,15 @@ fn launchpad_keys(view: &mut View, signed: &Signed) -> Option<Word> {
         if view.rows.get(index) != Some(&row) {
             continue;
         }
-        view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close)));
-        view.row_event = Some(row_event(row, &part.address));
-        let page = match row {
-            Row::Chat { task } => Some(Address::Chat { task }),
-            Row::Goal { task } => Some(Address::Task { task }),
-            Row::Need { .. } | Row::Role { .. } => None,
+        view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close || part.renaming())));
+        let address = page_address(&part.address, &row_page(row, project));
+        view.row_event = Some(row_event(row, &address));
+        view.focus = Some(address);
+        return if part.renaming() {
+            Some(Word::RowRenameKeys)
+        } else {
+            view.list_focused().then_some(part.row_keys(row))
         };
-        if let Some(page) = page {
-            view.focus = Some(page_address(&part.address, &page));
-        }
-        return view.list_focused().then_some(part.row_keys(row));
     }
     None
 }
@@ -743,15 +788,24 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
     view.row_event = None;
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
-    let row_keys = launchpad_keys(view, signed);
+    let row_keys = launchpad_keys(view, signed, root.pages().project());
     view.reply.clone_from(&signed.foot.reply);
-    view.box_empty = match &signed.foot.composer {
-        Some(composer) => composer.value.is_empty(),
-        None => false,
+    view.box_words = match &signed.foot.composer {
+        Some(composer) if composer.value.is_empty() => BoxWords::Empty,
+        Some(composer) if composer.value.starts_with(b"/") => BoxWords::Slash,
+        Some(_) | None => BoxWords::Other,
     };
+    view.keys = match &signed.body {
+        Body::Launchpad(part) if part.keys_shown => Some(true),
+        Body::Launchpad(_) if view.list_focused() || (view.list_entry && view.box_words == BoxWords::Empty) => {
+            Some(false)
+        }
+        Body::Launchpad(_) | Body::Starting(_) | Body::Welcome(_) | Body::Chat(_) | Body::Place(_) => None,
+    };
+    let keys_shown = view.keys_shown();
     view.show_offers = None;
     if view.list_entry
-        && view.box_empty
+        && view.box_words == BoxWords::Empty
         && let Some((chat, _)) = &signed.foot.offer_hint
     {
         view.show_offers = Some(*chat);
@@ -781,18 +835,20 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
             }
         }
     }
-    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys);
-    view.back = back_event(signed);
-    if escape_pauses {
+    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys, keys_shown);
+    view.back = back_event(view, signed);
+    if keys_shown {
+        view.escape = Some(Event::Keys { shown: false });
+    } else if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
-    if signed.foot.list.is_none() && view.escape.is_none() && view.picked.is_some() {
-        view.escape = Some(Event::Picked { row: None });
+    if view.escape.is_none() {
+        view.escape = arrow(view, Arrow::Escape);
     }
     b.close();
     view.render.finish(b, view.shown, out);
 }
-fn back_event(signed: &Signed) -> Option<Event> {
+fn back_event(view: &View, signed: &Signed) -> Option<Event> {
     // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
     if let Some(list) = &signed.foot.list {
         let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = &list.escape else {
@@ -802,6 +858,9 @@ fn back_event(signed: &Signed) -> Option<Event> {
     match &signed.body {
         Body::Chat(_) if signed.foot.talk_name.is_some() => Some(Event::Leave),
         Body::Place(_) | Body::Chat(_) => Some(Event::Back),
+        Body::Launchpad(_) if view.box_words == BoxWords::Empty && !view.list_focused() => {
+            arrow(view, Arrow::EnterList)
+        }
         Body::Starting(_) | Body::Welcome(_) | Body::Launchpad(_) => None,
     }
 }
@@ -810,7 +869,7 @@ fn back_event(signed: &Signed) -> Option<Event> {
 #[must_use]
 pub fn back(view: &View, node: NodeId, caret: u32) -> Option<Event> {
     // The renderer clamps the caret to the field's value, even after a send clears it.
-    if caret != 0 && !view.box_empty {
+    if caret != 0 && view.box_words != BoxWords::Empty {
         return None;
     }
     let event = view.back.as_ref()?;
@@ -857,7 +916,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
     }
     match bound.act {
         Act::Input { value } => {
-            if bound.binding.token == look::LINK || bound.binding.token == BOX {
+            if bound.binding.token == look::LINK || bound.binding.token == BOX || bound.binding.token == ROW_NAME {
                 Some(Event::Typed { value })
             } else {
                 None
@@ -866,7 +925,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
         Act::Submit => {
             if bound.binding.token == look::LINK {
                 Some(Event::SignIn)
-            } else if bound.binding.token == BOX {
+            } else if bound.binding.token == BOX || bound.binding.token == ROW_NAME {
                 Some(Event::Send)
             } else {
                 None
@@ -938,17 +997,34 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
 pub enum Arrow {
     Up,
     Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Escape,
+    EnterList,
     Tab,
     BackTab,
+    SelectTab(Tab),
     ClosedChats,
     Open,
+    Web,
 }
 
-fn row_event(row: Row, origin: &crate::Origin) -> Event {
+fn row_page(row: Row, project: Option<u32>) -> Address {
+    match row {
+        Row::Chat { task } => Address::Chat { task },
+        Row::Goal { task } => Address::Task { task },
+        Row::Need { .. } => Address::Inbox { filter: Filter { project, ..Filter::ALL } },
+        Row::Role { project, task } => Address::Team { project, role: Some(task) },
+    }
+}
+
+fn row_event(row: Row, web: &[u8]) -> Event {
     use temper_client_domain::pages::Act;
     match row {
         Row::Chat { task } => Event::Act { act: Act::Go { address: Address::Chat { task } } },
-        Row::Goal { task } => Event::Open { address: page_address(origin, &Address::Task { task }) },
+        Row::Goal { .. } => Event::Open { address: copy_of(web) },
         Row::Need { object } => Event::WalkFrom { object },
         Row::Role { project, task } => Event::Act { act: Act::Go { address: Address::Talk { project, task } } },
     }
@@ -974,25 +1050,48 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     if !view.list_entry {
         return None;
     }
+    let keys = view.launchpad.as_ref()?;
+    let last = view.rows.len().saturating_sub(1);
     if arrow == Arrow::Tab || arrow == Arrow::BackTab {
-        return Some(Event::Tab { tab: turn_tab(view.tab()?, arrow == Arrow::Tab) });
+        return Some(Event::Tab { tab: turn_tab(keys.tab, arrow == Arrow::Tab) });
     }
     let Some((index, true)) = view.picked else {
-        return match arrow {
-            Arrow::Up | Arrow::Down => Some(Event::Picked { row: Some(view.first_row()?) }),
-            Arrow::Tab | Arrow::BackTab | Arrow::ClosedChats | Arrow::Open => None,
-        };
+        let row = match arrow {
+            Arrow::Down => view.first_row(),
+            Arrow::Up => view.rows.get(last).copied(),
+            Arrow::Escape | Arrow::EnterList => match view.picked() {
+                Some((row, false)) if view.box_words == BoxWords::Slash => Some(row),
+                Some(_) | None => view.first_row(),
+            },
+            Arrow::Home
+            | Arrow::End
+            | Arrow::PageUp
+            | Arrow::PageDown
+            | Arrow::Tab
+            | Arrow::BackTab
+            | Arrow::SelectTab(_)
+            | Arrow::ClosedChats
+            | Arrow::Open
+            | Arrow::Web => None,
+        }?;
+        return Some(Event::Picked { row: Some(row) });
     };
     let next = match arrow {
+        Arrow::Escape => return Some(Event::Picked { row: None }),
         Arrow::Up if index == 0 => return Some(Event::Picked { row: None }),
         Arrow::Up => index.saturating_sub(1),
         Arrow::Down => index.saturating_add(1),
+        Arrow::Home => 0,
+        Arrow::End => last,
+        Arrow::PageUp => index.saturating_sub(keys.page_rows),
+        Arrow::PageDown => index.saturating_add(keys.page_rows).min(last),
+        Arrow::SelectTab(tab) => return Some(Event::Tab { tab }),
         Arrow::ClosedChats => {
-            let keys = view.launchpad.as_ref()?;
             return (keys.tab == Tab::Chats).then_some(Event::ClosedChats { shown: !keys.closed_shown });
         }
         Arrow::Open => return view.row_event.clone(),
-        Arrow::Tab | Arrow::BackTab => return None,
+        Arrow::Web => return Some(Event::Open { address: view.focus.clone()? }),
+        Arrow::EnterList | Arrow::Tab | Arrow::BackTab => return None,
     };
     Some(Event::Picked { row: view.rows.get(next).copied() })
 }
