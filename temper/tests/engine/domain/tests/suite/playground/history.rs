@@ -171,6 +171,10 @@ fn playground_history_admits_both_chats_then_binds_the_standing_offers_receipts(
 pub(super) const CHANNEL: Token = Token::new(7);
 
 pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
+    connect_worker_for(d, slots, Duration::from_secs(60));
+}
+
+pub(super) fn connect_worker_for(d: &mut Driver, slots: u32, valid: Duration) {
     use temper_engine_domain_world::protocol;
     let model = stock::box_model();
     let mut bounds = jig_test_profile::fixtures::bounds();
@@ -183,7 +187,7 @@ pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
         window: model.window,
         output: model.output,
     }]);
-    d.send(engine::Event::Credential { number: 1, generation: 1, valid: Duration::from_secs(60) });
+    d.send(engine::Event::Credential { number: 1, generation: 1, valid });
     d.send(protocol::hello_with(CHANNEL, 0, slots, bounds, Box::new([])));
     d.settle();
 }

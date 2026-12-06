@@ -155,15 +155,18 @@ desktop browsers are well supported (the user, 10-26).
 ### 5.1 What a story is
 
 - **One screenplay** (`temper-fake`'s `stories/whiteboard.json`): the
-  repository and issues, work and its dependencies, the acts and marks
-  of arrival, and the tours. `temper-fake` expands it into the checked
-  model and forge documents (`protocol/setup/playground.md`, 4 and 9).
+  repository and issues, work and its dependencies, each piece's state
+  at arrival with the chats, the Triager and Home's brief, and the
+  tours. `temper-fake` expands it into the checked model and forge
+  documents (`protocol/setup/playground.md`, 4 and 9) and the typed
+  arrival (`protocol/setup/playground-laying.md`, 2).
   The deployment names listeners and a scripted provider; it contains
   no project or adopted forge. A story needs no generated files.
 - **The settings boundary:** the box and the browser worker carry the
   screenplay. They give the engine the same typed story: project and
-  repository, ordered prelude, arrival marks and tour descriptions and
-  steps. It gets neither fake documents nor scripts. The same identity
+  repository, ordered prelude and arrival marks derived from the
+  arrival's facts, and tour descriptions and steps. It gets neither
+  fake documents nor scripts. The same identity
   names the seeded repository, the adoption and the playground read.
   The page and the client do not link the screenplay. The old Widget
   documents can still be used by tests that explicitly run that fixture.

@@ -346,6 +346,16 @@ impl EmbeddedScripts {
     pub(crate) fn into_scripts(self) -> api::Scripts {
         self.scripts
     }
+
+    pub(crate) fn for_transcript(self) -> (domain::Domain, domain::Config) {
+        // Play the admitted document with no external faults or cache. The
+        // chooser still applies its system/request cues, input rules and takes.
+        let limits = domain::Config { strict: true, ..LIMITS };
+        let domain =
+            domain::Domain::played_by_input(&limits, crate::backends::SEED, self.scripts, empty_menu(), self.rules)
+                .expect("embedded scripts were admitted with these bounds");
+        (domain, limits)
+    }
 }
 
 pub(crate) fn embedded_scripts(bytes: &[u8], p: &Path) -> Result<EmbeddedScripts, Refusal> {

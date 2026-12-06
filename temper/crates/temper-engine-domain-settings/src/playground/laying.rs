@@ -1,9 +1,12 @@
 //! Lay a playground's base records before the engine opens (temper/docs/design/protocol/setup/playground-laying.md, 3).
 mod connector;
+mod ended;
+mod history;
 mod question;
 mod tasks;
 #[cfg(test)]
 mod tests;
+mod triager;
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{
@@ -14,7 +17,7 @@ use skein_forge::api::Commit;
 use skein_lib::{Duration, List, Map, Wall};
 use temper_engine_domain_forge::{
     self as forge,
-    playground_story::{Name, PieceState, Requester, Seed},
+    playground_story::{ChatKind, Name, PieceState, Requester, Seed, SeedPiece},
 };
 use temper_engine_domain_store::Record;
 
@@ -34,8 +37,26 @@ struct Numbered {
     task: u64,
     attempt: Option<u64>,
     question: Option<u64>,
+    note: Option<u64>,
+    offer: Option<u32>,
+    copy_topic: Option<u64>,
+    result_position: Option<u64>,
+    closer: Option<Box<CloserNumbers>>,
     decision: Option<u32>,
     branch: Option<Box<[u8]>>,
+}
+
+#[derive(Debug)]
+struct CloserNumbers {
+    closer: EndedNumbers,
+    close: EndedNumbers,
+    land: EndedNumbers,
+}
+
+#[derive(Debug)]
+struct EndedNumbers {
+    task: u64,
+    result_position: u64,
 }
 
 /// The ordinary project and active settings the composition lays the seed into.
@@ -53,6 +74,8 @@ pub struct Site {
     pub funding: jig::tasks::FundingRecord,
     pub last_decision: u32,
     pub ask: jig::Template,
+    /// Deployment template, charter wake policy and person's funding pool for a standing Triager.
+    pub triager: Option<Standing>,
     /// Deployment endpoint used to render the seed's conversation windows.
     pub transcript_endpoint: u32,
     pub limits: jig::tasks::Limits,
@@ -60,6 +83,22 @@ pub struct Site {
     pub checking: Option<Box<forge::change_way::ChangeWay>>,
     /// Deployment reviewer for the landing floor, as on ordinary change rows.
     pub review_charter: u32,
+}
+
+#[derive(Debug)]
+pub struct Standing {
+    pub template: jig::Template,
+    pub wake: jig::tasks::WakePolicy,
+    pub funding: PersonPool,
+}
+
+#[derive(Debug)]
+pub enum PersonPool {
+    Kept(jig::tasks::FundingRecord),
+    /// The deployment's allotment for the person's pool if this is its first task.
+    Unopened {
+        budget: u64,
+    },
 }
 
 /// The commits and pull identities returned by the forge.
@@ -75,12 +114,21 @@ pub struct ForgedChange {
     pub head: Commit,
     pub pull: u64,
     pub base: Commit,
+    /// The commit made by the landing, if this change is already merged.
+    pub merge: Option<Commit>,
 }
 
 impl Numbers {
     pub fn at_site(mut self, site: Site) -> Self {
         self.site = Some(site);
         self
+    }
+
+    /// The project and person supplied by the composition, if it has adopted a site.
+    #[must_use]
+    pub fn conversation_site(&self) -> Option<(u32, u64)> {
+        let site = self.site.as_ref()?;
+        Some((site.project, site.person))
     }
 
     /// The header read before allocation and the one that must commit with the rows.
@@ -99,6 +147,21 @@ impl Numbers {
         self.names.get(name)?.branch.as_deref()
     }
 
+    #[must_use]
+    pub fn question(&self, name: &[u8]) -> Option<u64> {
+        self.names.get(name)?.question
+    }
+
+    #[must_use]
+    pub fn note(&self, name: &[u8]) -> Option<u64> {
+        self.names.get(name)?.note
+    }
+
+    #[must_use]
+    pub fn offer(&self, chat: &[u8]) -> Option<u32> {
+        self.names.get(chat)?.offer
+    }
+
     /// Name an owned workspace branch before the site is adopted, for the forge's part.
     #[must_use]
     pub fn workspace_branch(&self, seed: &Seed, name: &[u8], marker: u8) -> Box<[u8]> {
@@ -113,6 +176,10 @@ impl Numbers {
         self.names.get(name).expect("a seed reference names a numbered task")
     }
 
+    fn triager(&self, seed: &Seed) -> u64 {
+        self.get(&seed.triager.as_ref().expect("a seed requester names the standing Triager").name).task
+    }
+
     fn insert(&mut self, name: &Name, entry: Numbered) {
         let previous = self.names.insert(name.clone(), entry).expect("seed numbering has room for every name");
         assert!(previous.is_none(), "seed names are unique");
@@ -124,44 +191,108 @@ pub fn number(seed: &Seed, deployment: &Deployment) -> Numbers {
     let mut counters = Counters::new(*deployment);
     let mut numbers = Numbers { previous: *deployment, deployment: *deployment, names: Map::uncapped(), site: None };
     for chat in &seed.chats {
-        let entry = take(&mut counters, !chat.conversation.is_empty());
+        let mut entry = take(&mut counters, true);
+        if chat.offer.is_some() {
+            entry.offer = Some(forge::CopyRecord::FIRST_OFFER);
+        }
+        match chat.kind {
+            ChatKind::Copy => entry.copy_topic = Some(next(&mut counters, Family::Message)),
+            ChatKind::AskTemper => {}
+        }
         numbers.insert(&chat.name, entry);
     }
     let mut decision = 0_u32;
     for piece in &seed.pieces {
-        let mut entry = take(&mut counters, !piece.conversation.is_empty());
+        let goal = piece.way.as_ref() == b"goal";
+        let ran = match &piece.state {
+            PieceState::Asking { .. } | PieceState::Ended { .. } => true,
+            PieceState::Landed { .. } => goal,
+            PieceState::Checking { .. } | PieceState::Waiting | PieceState::Running => false,
+        };
+        let mut entry = take(&mut counters, ran);
         match &piece.state {
             PieceState::Asking { .. } => {
                 entry.question = Some(next(&mut counters, Family::Message));
                 decision = decision.checked_add(1).expect("seed decision counter fits");
                 entry.decision = Some(decision);
             }
+            PieceState::Landed { .. } => {
+                if goal {
+                    entry.note = Some(next(&mut counters, Family::Message));
+                }
+                entry.result_position = Some(next(&mut counters, Family::Message));
+            }
+            PieceState::Ended { .. } => entry.result_position = Some(next(&mut counters, Family::Message)),
             PieceState::Checking { .. } | PieceState::Waiting | PieceState::Running => {}
         }
         numbers.insert(&piece.name, entry);
     }
+    if let Some(triager) = &seed.triager {
+        let mut entry = take(&mut counters, true);
+        entry.note = Some(next(&mut counters, Family::Message));
+        numbers.insert(&triager.name, entry);
+    }
     for piece in &seed.pieces {
-        match &piece.state {
-            PieceState::Checking { .. } => {
-                let tree = tree(seed, &numbers, &piece.name);
-                let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
-                entry.branch = Some(branch(tree.root, b'c', entry.task));
-            }
-            PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running => {}
+        if let Requester::Triager = piece.requester {
+            numbers.triager(seed);
+        }
+        let branch = piece_branch(seed, &numbers, piece);
+        let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
+        entry.branch = branch;
+        if let PieceState::Landed { .. } = piece.state
+            && piece.way.as_ref() == b"goal"
+        {
+            entry.closer = Some(Box::new(CloserNumbers {
+                closer: take_ended(&mut counters),
+                close: take_ended(&mut counters),
+                land: take_ended(&mut counters),
+            }));
         }
     }
     numbers.deployment = counters.next_commit();
     numbers
 }
 
+fn piece_branch(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Box<[u8]>> {
+    let marker = match &piece.state {
+        PieceState::Waiting => None,
+        PieceState::Checking { .. } | PieceState::Landed { .. }
+            if piece.way.as_ref() == b"change" || piece.way.as_ref() == b"land" =>
+        {
+            Some(b'c')
+        }
+        PieceState::Asking { .. }
+        | PieceState::Running
+        | PieceState::Checking { .. }
+        | PieceState::Landed { .. }
+        | PieceState::Ended { .. } => (piece.way.as_ref() == b"goal").then_some(b'g'),
+    }?;
+    Some(numbers.workspace_branch(seed, &piece.name, marker))
+}
+
 fn next(counters: &mut Counters, family: Family) -> u64 {
     fresh(counters, family).expect("the offline deployment counters have room for the seed")
 }
 
-fn take(counters: &mut Counters, has_turn: bool) -> Numbered {
+fn take(counters: &mut Counters, ran: bool) -> Numbered {
     let task = next(counters, Family::Task);
-    let attempt = if has_turn { Some(next(counters, Family::Run)) } else { None };
-    Numbered { task, attempt, question: None, decision: None, branch: None }
+    let attempt = if ran { Some(next(counters, Family::Run)) } else { None };
+    Numbered {
+        task,
+        attempt,
+        question: None,
+        note: None,
+        offer: None,
+        copy_topic: None,
+        result_position: None,
+        closer: None,
+        decision: None,
+        branch: None,
+    }
+}
+
+fn take_ended(counters: &mut Counters) -> EndedNumbers {
+    EndedNumbers { task: next(counters, Family::Task), result_position: next(counters, Family::Message) }
 }
 
 struct Tree {
@@ -177,7 +308,11 @@ fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
             return Tree { root: numbers.get(current).task, depth };
         };
         match &piece.requester {
+            Requester::Chat(_) if piece.way.as_ref() == b"land" => {
+                return Tree { root: numbers.get(current).task, depth };
+            }
             Requester::Person => return Tree { root: numbers.get(current).task, depth },
+            Requester::Triager => current = &seed.triager.as_ref().expect("the seed names its Triager").name,
             Requester::Chat(parent) | Requester::Piece(parent) => current = parent,
         }
         depth = depth.checked_add(1).expect("seed tree depth fits");
@@ -186,7 +321,7 @@ fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
 }
 
 #[expect(clippy::manual_find, reason = "the seed's order is scanned without a closure")]
-fn piece<'a>(seed: &'a Seed, name: &[u8]) -> Option<&'a forge::playground_story::SeedPiece> {
+fn piece<'a>(seed: &'a Seed, name: &[u8]) -> Option<&'a SeedPiece> {
     for piece in &seed.pieces {
         if piece.name.as_ref() == name {
             return Some(piece);
@@ -206,13 +341,18 @@ fn branch(root: u64, marker: u8, task: u64) -> Box<[u8]> {
 /// The project, person and adoption already exist in `site`.
 #[must_use]
 pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
-    let mut laying = Laying { now, records: List::uncapped(), reserved: 0 };
+    let mut laying = Laying { now, records: List::uncapped(), reserved: 0, landings: Map::uncapped() };
     laying.core(jig::CoreRecord::Deployment(numbers.deployment));
     for chat in &seed.chats {
-        tasks::chat(&mut laying, seed, numbers, chat, forged.home);
+        tasks::chat(&mut laying, seed, numbers, chat, forged);
     }
     for piece in &seed.pieces {
         tasks::piece(&mut laying, seed, numbers, piece, forged);
+    }
+    if let Some(triager) = &seed.triager {
+        let entry = numbers.get(&triager.name);
+        tasks::triager(&mut laying, seed, numbers, triager);
+        triager::setting(&mut laying, numbers.site(), entry.task);
     }
     if laying.reserved != 0 {
         let mut funding = numbers.site().funding;
@@ -223,6 +363,24 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
             .expect("the kept source has room for the seed allotments");
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
+    let site = numbers.site();
+    let (landed, main) = history::write(&mut laying, site);
+    if let Some(brief) = &seed.brief {
+        // The seed lays no findings, so the open findings have no mark.
+        let brief = forge::brief_from_report(&brief.points, laying.before(brief.at), landed, main, None)
+            .expect("the seed's brief has points");
+        laying.forge(forge::Stored::PersonBrief(forge::PersonBrief {
+            party: site.person,
+            project: site.project,
+            brief: Some(brief),
+            running: None,
+            unpaid: None,
+        }));
+    }
+    laying.forge(forge::Stored::Dismissed {
+        party: site.person,
+        what: forge::PersonFact::Ways { project: site.project },
+    });
     laying.records.into_boxed()
 }
 
@@ -230,6 +388,7 @@ struct Laying {
     now: Wall,
     records: List<Record>,
     reserved: u64,
+    landings: Map<(Wall, u64), forge::LoggedLanding>,
 }
 
 impl Laying {

@@ -553,6 +553,8 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    pub const FIRST_OFFER: u32 = 1;
+
     #[must_use]
     pub fn file_assignment(&self, attempt: u64) -> Option<&[u64]> {
         if self.turn?.attempt == attempt { self.turn_files.as_deref() } else { None }
@@ -650,7 +652,7 @@ impl CopyRecord {
             copy_head: base,
             offer_head: base,
             saved: None,
-            next_offer: 1,
+            next_offer: Self::FIRST_OFFER,
             offer: None,
             offers: Box::default(),
             older_offers: Box::default(),

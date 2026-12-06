@@ -53,6 +53,17 @@ pub fn branch(domain: &mut Domain, repository: &[u8], branch: &[u8], commit: u64
     Ok(())
 }
 
+/// Removes a branch without effects, keeping its commits in the repository.
+pub fn drop_branch(domain: &mut Domain, repository: &[u8], branch: &[u8]) -> Result<(), Error> {
+    let id = domain.id(repository);
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    if repository.default.as_ref() == branch || !repository.on_branch(branch).is_empty() {
+        return Err(Error::Refused);
+    }
+    repository.branches.remove(branch).ok_or(Error::Missing(What::Branch))?;
+    Ok(())
+}
+
 /// An issue, or a pull request where `pull` is some.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Item {

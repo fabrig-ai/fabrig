@@ -1,10 +1,10 @@
 //! A status agent's report as heard by the forge (temper/docs/design/domain/forge/attention.md, 3).
-use super::{
-    BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, PURPOSE_NAME_BYTES, PURPOSE_PIECES, PURPOSES, Purpose, StatusRunning,
-};
+use super::{BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, PURPOSE_NAME_BYTES, PURPOSE_PIECES, PURPOSES, Purpose};
 use skein_lib::{List, Wall, bytes};
 
-pub(super) fn brief(words: &[u8], now: Wall, running: &StatusRunning) -> Option<Brief> {
+/// Read the status agent's report at the facts it covers, whether heard or laid.
+#[must_use]
+pub fn brief_from_report(words: &[u8], at: Wall, landed: u64, main: u64, findings: Option<[u8; 32]>) -> Option<Brief> {
     let mut points = List::with_capacity(u32::try_from(BRIEF_POINTS).expect("point bound"));
     let mut purposes = List::with_capacity(u32::try_from(PURPOSES).expect("purpose bound"));
     let mut progress = false;
@@ -41,14 +41,7 @@ pub(super) fn brief(words: &[u8], now: Wall, running: &StatusRunning) -> Option<
         }
         points.push(crate::text::fit(first, BRIEF_POINT_BYTES, b"...")).expect("first point room");
     }
-    Some(Brief {
-        points: points.into_boxed(),
-        purposes: purposes.into_boxed(),
-        at: now,
-        landed: running.landed,
-        findings: running.findings,
-        main: running.main,
-    })
+    Some(Brief { points: points.into_boxed(), purposes: purposes.into_boxed(), at, landed, findings, main })
 }
 
 fn purpose(line: &[u8]) -> Option<Purpose> {

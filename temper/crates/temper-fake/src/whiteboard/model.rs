@@ -19,12 +19,13 @@ const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
 const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
 const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
 
-const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
+pub(super) const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
 const PULL: Take = Take::system(b"pull", b"\nPull request: #", b"\n");
 const GOALS_PATH: &[u8] = b"/documents/goals.md";
 const POLICY: Take = Take::system(b"policy", b"\nChosen policy: ", b"\n");
 const DELEGATED: &[u8] = b"Delegated tasks: ";
 const NOTE_WRITTEN: &[u8] = b" written \xc2\xb7 ";
+pub(super) const TURNS: u32 = 16;
 
 pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     let mut cued = List::with_capacity(crate::llm::SCRIPT_COUNT);
@@ -61,11 +62,14 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     }
     // Specific review subjects precede the common receipt prefix at the same
     // byte. The brief's named head is still read before returning any verdict.
-    keep(&mut cued, ordinary_review())?;
+    keep(&mut cued, ordinary_review(&source.review_approval))?;
     keep(&mut cued, triager(source))?;
     // A completed milestone is listed before the open findings in the ordinary brief.
     keep(&mut cued, status(b"\n- Comments on boards: complete at ", &source.status_comments_complete))?;
-    keep(&mut cued, status(b"\nOpen findings: ", &source.status))?;
+    keep(
+        &mut cued,
+        status(b"\nOpen findings: ", &source.arrival.brief.as_ref().expect("Whiteboard has a brief").points),
+    )?;
     let mut measure = Encoder::measure(&super::LIMITS);
     write_scripts(source, cued.as_slice(), asked.as_slice(), &mut measure);
     let mut out = Encoder::write(super::measured(measure)?, &super::LIMITS);
@@ -128,14 +132,14 @@ fn toured(source: &Source, piece: &Piece) -> bool {
     false
 }
 
-fn task_cue(title: &[u8]) -> Text {
+pub(super) fn task_cue(title: &[u8]) -> Text {
     // Stock work briefs put the complete words immediately after the heading.
     read::joined(&[b"## Task\n\n", title, b"\n"])
 }
 
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
-    let cue = read::joined(&[b"## Task\n\n", &chat.request, b"\n[Report: at most "]);
+    let cue = task_cue(&chat.request);
     let mut script = Script::new(&cue, chat.toured);
     let Some(offer) = &chat.offer else {
         script.add(b"", Turn::say(chat.say.as_deref().expect("words-only chat")));
@@ -146,6 +150,10 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
         if offer.way.as_ref() == b"milestone" { b"Result from task ".as_slice() } else { b"Your work landed: task " };
     // News for other descendants is not the milestone's ending.
     script.add(landmark, Turn::say(&offer.landed));
+    if offer.way.as_ref() == b"land" {
+        // A person's handed land speaks through the copy's own topic.
+        script.add(b" landed at ", Turn::say(&offer.landed));
+    }
     let offered = read::joined(&[b", way `", &offer.way, b"`"]);
     script.add(&offered, Turn::spoken(b"Offer {{offer}} is ready to accept here.", wait()).taking(&[OFFER]));
     if let Shape::Milestone(goals) = &piece.shape {
@@ -345,7 +353,8 @@ fn triager(source: &Source) -> Script {
     const ROLE_PROJECT: Take = Take::conversation(b"project", b", in project ", b"]");
     let role = &source.triager;
     let change = source.piece(&role.start);
-    let mut script = Script::new(&task_cue(&role.words), false);
+    let standing = source.arrival.triager.as_ref().expect("Whiteboard has a Triager");
+    let mut script = Script::new(&task_cue(&standing.words), false);
     let revise = Turn::call(
         b"note",
         obj(Box::new([
@@ -363,14 +372,21 @@ fn triager(source: &Source) -> Script {
         obj(Box::new([
             (b"scope", scope()),
             (b"description", s(b"now")),
-            (b"headline", s(headline(&role.now))),
-            (b"body", s(now_detail(&role.now))),
+            (b"headline", s(headline(&standing.now))),
+            (b"body", s(now_detail(&standing.now))),
         ])),
     )
     .taking(&[ROLE_TASK, ROLE_PROJECT]);
-    // If both reads come back together, the Now hit outranks #12. A wake
-    // refreshes the same Now regardless of what else was in its inbox.
-    script.add(b": now\n", revise);
+    // A recall receipt puts the headline directly below the description.
+    // The brief's NotesIndex only lists `N rR: now`, without the body.
+    // If both reads come back together, the Now hit outranks #12.
+    let recalled = read::joined(&[b": now\n", headline(&standing.now)]);
+    let recalled_again = read::joined(&[b": now\n", headline(&role.again)]);
+    let revision_turn = script.turns.len();
+    script.add(&recalled, revise);
+    if recalled_again != recalled {
+        script.inputs.push((recalled_again, revision_turn)).expect("the revised Now shares its revision turn");
+    }
     script.add(DELEGATED, initial);
     script.add(NOTE_WRITTEN, Turn::tools(Box::new([wait()])));
     script.add(
@@ -448,9 +464,9 @@ fn ci_repair(title: &[u8], fix: &Fix, toured: bool) -> Script {
     repair
 }
 
-fn ordinary_review() -> Script {
+fn ordinary_review(approval: &[u8]) -> Script {
     let mut script = Script::new(REVIEW_TITLE, false);
-    script.add(b"\n->\n", verdict(b"1", b"The change is ready at this head."));
+    script.add(b"\n->\n", verdict(b"1", approval));
     script.add(
         b"",
         Turn::call(
@@ -542,7 +558,7 @@ struct Script {
 
 impl Script {
     fn new(cue: &[u8], toured: bool) -> Self {
-        Self { cue: cue.into(), toured, turns: List::with_capacity(16), inputs: List::with_capacity(16) }
+        Self { cue: cue.into(), toured, turns: List::with_capacity(TURNS), inputs: List::with_capacity(TURNS) }
     }
 
     fn counted(&mut self, turn: Turn) {
@@ -563,7 +579,7 @@ impl Script {
         out.string(&self.cue);
         out.key(b"pace");
         if self.toured {
-            super::value(&source.seed.document, source.tour_pace, out);
+            super::value(&source.forge.document, source.tour_pace, out);
         } else {
             out.object_start();
             out.key(b"reply_ms");

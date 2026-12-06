@@ -7,6 +7,7 @@ use skein_lib::{Duration, Env, List, Queue, Set, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::status::*;
 
 mod report;
+pub use report::brief_from_report;
 mod words;
 
 pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_main: bool, out: &mut Queue<Request>) {
@@ -19,6 +20,14 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
         Some(row) => row,
         None => empty_facts(project, now),
     };
+    record_project_landing(&mut row, now, counts_main);
+    out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
+    out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
+    d.project_facts.insert(project, row).expect("project facts room checked");
+}
+
+/// Advance only the durable facts a landing moves, in landing order.
+pub fn record_project_landing(row: &mut ProjectFacts, now: Wall, counts_main: bool) {
     row.landed = row.landed.checked_add(1).expect("project landing count fits u64");
     row.last_landed = now;
     if counts_main {
@@ -31,9 +40,6 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
         walls.push(now);
         row.recent_main = walls.into_boxed();
     }
-    out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
-    out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
-    d.project_facts.insert(project, row).expect("project facts room checked");
 }
 
 fn empty_facts(project: u32, now: Wall) -> ProjectFacts {
@@ -479,7 +485,7 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
         let running = row.running.as_ref().expect("named run");
         if !old(now, running.since)
             && let Some(report) = report
-            && let Some(brief) = report::brief(&report, now, running)
+            && let Some(brief) = brief_from_report(&report, now, running.landed, running.main, running.findings)
         {
             row.brief = Some(brief);
         }

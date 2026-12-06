@@ -2,7 +2,11 @@
 mod arrival;
 pub(crate) mod history;
 mod laid;
+mod laid_landed;
+mod laid_triager;
 mod tours;
+mod whiteboard;
+mod whiteboard_continues;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;

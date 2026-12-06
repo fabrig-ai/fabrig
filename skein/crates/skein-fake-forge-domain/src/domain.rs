@@ -459,6 +459,14 @@ impl Domain {
         self.repositories.get(*id).expect("live repository name").protection.as_ref()
     }
 
+    /// A repository's configured CI contexts, in their order, without effects.
+    #[must_use]
+    pub fn check_contexts(&self, repository: &[u8]) -> Option<&[Box<[u8]>]> {
+        let id = self.names.get(repository)?;
+        let stored = self.repositories.get(*id).expect("live repository name");
+        Some(&stored.checks.contexts)
+    }
+
     /// Metadata for the protocol's provider-specific repository document.
     pub fn metadata(&self, repository: &[u8]) -> Result<Metadata, Error> {
         let Some(&id) = self.names.get(repository) else {

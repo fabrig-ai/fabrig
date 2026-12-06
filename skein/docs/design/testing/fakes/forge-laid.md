@@ -68,6 +68,13 @@ Its first owner is temper's playground, whose arrival is laid from a seed
   open pull request the branch heads follows it, as on a push; nothing
   else moves: no observation, no CI, no hook, no protection asked, and
   no mergeability check started. It keeps no time: a branch has none.
+- **`lay::drop_branch`** removes a branch of a repository, as a merge's
+  deletion of its head branch leaves it, so a branch a merged pull
+  request needed as its base while it was laid can be gone afterwards.
+  It refuses the default branch (`Refused`), a branch an open pull
+  request heads or bases (`Refused`), and a missing one
+  (`Missing(Branch)`). The commits stay the repository's; as
+  `lay::branch`, it observes nothing, hooks nothing and keeps no time.
 
 ### 2.3 Issues, pull requests and comments
 
@@ -132,7 +139,10 @@ Its first owner is temper's playground, whose arrival is laid from a seed
   records (`temper/docs/design/draft/playground-seed.md`, 5.2): the
   branches and their tips, every item by `inspect` with each pull
   request's head, base and merge, and each head's statuses, runs, jobs
-  and logs. No read is added.
+  and logs. No read is added. One inspection is, beside `Domain`'s
+  others (`inspect_protection`): `Domain::check_contexts`, the names of a
+  repository's CI contexts in their order, with no effect, so whoever
+  lays a head's checks knows how many states to give.
 
 ## 4. Handed over
 

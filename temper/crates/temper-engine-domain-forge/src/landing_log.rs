@@ -68,19 +68,7 @@ pub(crate) fn landed(
         crate::follows::followed(d, project, follows.follow, &follows.commits, out);
     }
     let change = d.changes.get(&task).expect("landed change");
-    let logged = LoggedChange {
-        work: change.work.clone(),
-        task,
-        fixes: fixes(&change.body),
-        pull: change.pull,
-        title: crate::text::fit(&change.title, LOGGED_TITLE_BYTES, b"..."),
-        signed,
-        goal: change.goal,
-        milestone: change.milestone,
-        person: change.person,
-        goal_title: change.goal_title.clone(),
-        draft: change.draft.clone(),
-    };
+    let logged = logged_change(change, signed);
     let branch = change.base.clone();
     let adopted = d.repositories.get(&repository).expect("adopted landing");
     // Read the retained history before adding the change or evicting earlier landings.
@@ -150,6 +138,24 @@ pub(crate) fn landed(
     d.landing_logs.insert(repository, row).expect("one log per adopted repository");
 }
 
+/// Project a change into the retained landing history.
+#[must_use]
+pub fn logged_change(change: &crate::ChangeRow, signed: Box<[crate::SignOff]>) -> LoggedChange {
+    LoggedChange {
+        work: change.work.clone(),
+        task: change.task,
+        fixes: fixes(&change.body),
+        pull: change.pull,
+        title: crate::text::fit(&change.title, LOGGED_TITLE_BYTES, b"..."),
+        signed,
+        goal: change.goal,
+        milestone: change.milestone,
+        person: change.person,
+        goal_title: change.goal_title.clone(),
+        draft: change.draft.clone(),
+    }
+}
+
 fn logging_tiers(d: &Domain, repository: Repository, branch: &[u8], into_base: bool) -> Box<[LoggedTier]> {
     let mut tiers = List::with_capacity(d.landing.limits.tiers.tiers);
     for tier in crate::tiers::configured_all(d, repository) {
@@ -168,7 +174,9 @@ fn logging_tiers(d: &Domain, repository: Repository, branch: &[u8], into_base: b
 }
 
 // Record the destination even if its commit already belongs to another branch's verdict log.
-fn capture_main(row: &mut LandingLog, branch: &[u8], now: Wall, commit: Commit, logged: &LoggedChange) -> bool {
+/// Record a landing in the retained display history of the adopted base.
+#[must_use]
+pub fn capture_main(row: &mut LandingLog, branch: &[u8], now: Wall, commit: Commit, logged: &LoggedChange) -> bool {
     if let Some(recent) = &row.recent_main
         && recent.branch.as_ref() == branch
     {

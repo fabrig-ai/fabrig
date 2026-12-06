@@ -13,7 +13,7 @@
 //! Both directions are typed: a [`Call`] arrives decoded by the protocol layer
 //! from the JSON the LLM wrote, its paths split into parts ([`Path`]), and an
 //! [`Outcome`] goes back for the protocol layer to render as the text the LLM
-//! reads.
+//! reads, using the stateless [`render_outcome`] helper.
 //!
 //! What happens is also told as content-free [`Fact`]s, kept in an uncapped
 //! queue the parent drains ([`Domain::pop_fact`]).
@@ -52,6 +52,7 @@ mod kit;
 mod knowledge;
 mod limits;
 mod path;
+mod render;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -69,3 +70,4 @@ pub use jobs::{Job as InspectionJob, Jobs as InspectionJobs};
 pub use kit::Kit as InspectionKit;
 pub use limits::{Derivation, Field, Limits, batch_result_bound, derive, result_bound, valid};
 pub use path::{Name, Namespace, Part, Path, Place, Resolved};
+pub use render::{CUT_MARKER_BYTES, RenderError, WRITE_SIZE_SUFFIX, cut_text, render_outcome, size_refusal_bound};

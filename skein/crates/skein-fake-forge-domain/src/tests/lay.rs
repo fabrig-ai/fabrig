@@ -4,6 +4,9 @@ use crate::api::{CommitMessage, Conclusion, ContextCue, Ended, JobWait, Run, Run
 use crate::lay::{self, Head, Job, Merged};
 
 const FEATURE: &[u8] = b"feature";
+const GOAL: &[u8] = b"goal";
+const MISSING: &[u8] = b"missing";
+const FEATURE_PULL: u64 = 1;
 const NOW: u64 = 5_000;
 
 fn at(secs: u64) -> Time {
@@ -158,6 +161,49 @@ fn laid_branches_upload_ancestry_and_move_only_open_pull_heads() {
 }
 
 #[test]
+fn dropping_a_laid_branch_keeps_its_commits_without_effects() {
+    let mut h = Harness::new(calm());
+    let head = commit(&mut h, Some(FIRST), None, &[(b"goal", b"done")]);
+    branch(&mut h, GOAL, head);
+    // A closed pull may continue to name the branch as its base.
+    let mut merged = pull(FEATURE_PULL, head, Some(Merged { commit: head, ago: Duration::ZERO }));
+    merged.pull.as_mut().unwrap().base = copy_of(GOAL);
+    item(&mut h, merged).unwrap();
+    let before = h.domain.tally();
+
+    lay::drop_branch(&mut h.domain, REPOSITORY, GOAL).unwrap();
+
+    assert_eq!(h.domain.branch(REPOSITORY, GOAL), None);
+    assert!(h.domain.has(REPOSITORY).contains(&head));
+    assert_eq!(h.pull(FEATURE_PULL).base.as_ref(), GOAL);
+    assert_eq!(h.pull(FEATURE_PULL).merged, Some(head));
+    assert_eq!(h.domain.pop_observation(), None);
+    assert_eq!(h.domain.deliveries(), 0);
+    assert_eq!(h.domain.next_deadline(), None);
+    assert_eq!(h.domain.tally(), before);
+}
+
+#[test]
+fn refusing_to_drop_a_branch_keeps_the_forge_unchanged() {
+    let mut h = Harness::new(calm());
+    branch(&mut h, FEATURE, FIRST);
+    branch(&mut h, GOAL, FIRST);
+    let mut open = pull(FEATURE_PULL, FIRST, None);
+    open.pull.as_mut().unwrap().base = copy_of(GOAL);
+    item(&mut h, open).unwrap();
+    let before = h.domain.image().unwrap();
+    for (name, error) in [
+        (MAIN, Error::Refused),
+        (FEATURE, Error::Refused),
+        (GOAL, Error::Refused),
+        (MISSING, Error::Missing(What::Branch)),
+    ] {
+        assert_eq!(lay::drop_branch(&mut h.domain, REPOSITORY, name), Err(error), "{name:?}");
+        assert_eq!(h.domain.image().unwrap(), before);
+    }
+}
+
+#[test]
 fn laid_items_keep_numbers_times_and_open_or_merged_pull_state() {
     let config = Config { skew: Skew::Ahead(Duration::from_secs(20)), resolution: Duration::from_secs(10), ..calm() };
     let mut h = Harness::new(config);
@@ -248,6 +294,19 @@ fn sequence() -> Harness {
         ..calm()
     };
     Harness::with(config, setup)
+}
+
+#[test]
+fn inspection_returns_the_repositorys_contexts_in_ci_order() {
+    let mut without = setup();
+    without.checks.contexts = Box::new([]);
+    let without = Harness::with(calm(), without);
+    let with = sequence();
+    for (h, expected) in [(&with, &[b"lint".as_slice(), b"unit", b"e2e"][..]), (&without, &[][..])] {
+        let before = h.domain.image().unwrap();
+        assert_eq!(h.domain.check_contexts(REPOSITORY), Some(names(expected).as_ref()));
+        assert_eq!(h.domain.image().unwrap(), before);
+    }
 }
 
 fn laid() -> (Harness, u64) {

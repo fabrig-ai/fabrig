@@ -7,32 +7,35 @@ use skein_forge::api;
 use skein_lib::{Duration, ReplyTo, Time, Token, Wall};
 use temper_engine_domain::{self as engine, Delivery, ways};
 use temper_engine_domain_forge::{self as forge, playground_story::*};
-use temper_engine_domain_settings::playground::laying::{self, Forged, ForgedChange, Numbers, Site};
+use temper_engine_domain_settings::playground::{
+    laying::{self, Forged, ForgedChange, Numbers, PersonPool, Site, Standing},
+    person,
+};
 use temper_engine_domain_world::{starting, stock};
 
 const PLAN: &[u8] = b"plan";
 const OFFLINE: &[u8] = b"offline";
 const MERGE: &[u8] = b"merge";
 const PRESENCE: &[u8] = b"presence";
-const CURSOR: &[u8] = b"cursor";
+pub(super) const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
 const SLOW: &[u8] = b"slow";
-const MAIN: &[u8] = b"main";
-const PROJECT: u32 = 1; // The world's ordinary seeded project.
-const PERSON: u64 = 1; // The first sign-in, by the configured owner.
+pub(super) const MAIN: &[u8] = b"main";
+pub(super) const PROJECT: u32 = 1; // The world's ordinary seeded project.
+pub(super) const PERSON: u64 = 1; // The first sign-in, by the configured owner.
 // Four outer allotments share the world's ordinary project period of 1,000.
 const ROOT_SPEND: u64 = 200;
 const GOAL_SPEND: u64 = 20; // Each of the milestone's two goal allotments.
 // Main, two copy refs, an asking goal ref and a change ref; room for new work.
 const ARRIVAL_BRANCHES: u32 = 8;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
-const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
+pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
 const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
-const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
+pub(super) const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
 
 pub(super) fn small_seed() -> Seed {
     let milestone = b"Offline mode".as_slice();
@@ -73,32 +76,37 @@ pub(super) fn small_seed() -> Seed {
         piece(PRESENCE, b"goal", b"Show who's offline", Requester::Piece(OFFLINE.into()), PieceState::Waiting);
     waiting.after = Box::new([MERGE.into()]);
     waiting.spend = Some(GOAL_SPEND);
-    let cursor = piece(
-        CURSOR,
-        b"change",
-        b"Fix cursor jitter at high zoom",
-        Requester::Person,
-        PieceState::Checking {
-            files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
-            ci_left: CHECK_LEFT,
-        },
-    );
     Seed {
         chats,
         pieces: Box::new([
             piece(OFFLINE, b"milestone", milestone, Requester::Chat(PLAN.into()), PieceState::Running),
             asking,
             waiting,
-            cursor,
+            cursor(Requester::Person),
         ]),
+        triager: None,
+        brief: None,
     }
 }
 
-fn past(created: u64, activity: u64) -> SeedTimes {
+pub(super) fn cursor(requester: Requester) -> SeedPiece {
+    piece(
+        CURSOR,
+        b"change",
+        b"Fix cursor jitter at high zoom",
+        requester,
+        PieceState::Checking {
+            files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
+            checks: Box::new([SeedCheck::Running { left: CHECK_LEFT }]),
+        },
+    )
+}
+
+pub(super) fn past(created: u64, activity: u64) -> SeedTimes {
     SeedTimes { created: Duration::from_secs(created), activity: Duration::from_secs(activity) }
 }
 
-fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: PieceState) -> SeedPiece {
+pub(super) fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: PieceState) -> SeedPiece {
     SeedPiece {
         name: name.into(),
         way: way.into(),
@@ -118,7 +126,7 @@ pub(super) fn slow_script() -> llm::Script {
     script(b"You are temper;", &[SLOW_FIRST, SLOW_NEXT])
 }
 
-fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
+pub(super) fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
     llm::Script {
         cue: cue.into(),
         pace: None,
@@ -133,7 +141,7 @@ fn script(cue: &[u8], answers: &[&[u8]]) -> llm::Script {
     }
 }
 
-fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
+pub(super) fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
     let model = stock::box_model();
     let wire = temper_fake::transcript::Model {
         endpoint: TRANSCRIPT_ENDPOINT.into(),
@@ -145,20 +153,54 @@ fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation {
     temper_fake::transcript::text_prefix(script, 1, opening, &wire).expect("first scripted text turn")
 }
 
-struct World {
-    store: Store,
-    config: engine::Config,
-    limits: engine::Limits,
-    forge: ForgeStand,
-    site: Site,
+pub(super) struct World {
+    pub(super) store: Store,
+    pub(super) config: engine::Config,
+    pub(super) limits: engine::Limits,
+    pub(super) forge: ForgeStand,
+    pub(super) site: Site,
 }
 
-fn ordinary_world() -> World {
+fn ordinary_world(seed: &Seed) -> World {
+    world_with_forge(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES), seed)
+}
+
+pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
+    world_with_adoption(forge, seed, fixtures::adoption(1), None)
+}
+
+pub(super) fn world_with_adoption(
+    forge: ForgeStand,
+    seed: &Seed,
+    adoption: forge::Adoption,
+    restore_page_rows: Option<u32>,
+) -> World {
     let source = starting::unadopted();
     let mut config = source.restart_configuration();
-    let limits = source.env.limits;
+    let mut limits = source.env.limits;
     drop(source);
+    if let Some(rows) = restore_page_rows {
+        limits.loads.rows = rows;
+    }
     config.core.budgets = core::settings::Budgets::Off;
+    if seed.triager.is_some() {
+        let kind = forge::settings::Kind::ProjectTriager.number();
+        let connector = config.core.connectors[0];
+        let triager = temper_engine_service_stock::stock::kinds(&limits, connector)
+            .into_iter()
+            .find(|row| row.number == kind)
+            .expect("stock project triager kind");
+        if !config.core.kinds.iter().any(|row| row.number == kind) {
+            config.core.kinds = config.core.kinds.into_vec().into_iter().chain([triager]).collect();
+        }
+        // The world's scripted peer serves the fixture's Sol-shaped model without a prompt cache.
+        for model in &mut config.core.settings.models {
+            model.cache_life_ms = 0;
+        }
+        for row in &mut config.core.defaults.models {
+            row.model.cache_life_ms = 0;
+        }
+    }
     let mut driver = Driver::configured(
         Store::with_limits(&limits),
         [
@@ -167,19 +209,19 @@ fn ordinary_world() -> World {
         ],
         &limits,
     );
-    driver.forge = Some(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES));
+    driver.forge = Some(forge);
     driver.connect_forges();
     driver.settle();
     driver.sign_in();
     driver.settle();
-    super::super::applications::adopt(&mut driver, fixtures::adoption(1), 95);
-    let site = site(&driver, &config, &limits);
+    super::super::applications::adopt(&mut driver, adoption, 95);
+    let site = site(&driver, &config, &limits, seed.triager.is_some());
     let forge = driver.forge.take().expect("ordinary forge");
     let store = driver.take_store();
     World { store, config, limits, forge, site }
 }
 
-fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Site {
+fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triager: bool) -> Site {
     use temper_protocol_temper_dir as method;
     let repo = driver.root.project_home(PROJECT).expect("ordinary adoption");
     let shapes = config.core.defaults.templates.as_ref();
@@ -204,7 +246,7 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
     };
     let copy = ways::resolve_chat(&input, &method::stock_chat()).expect("stock copy way");
     let mut ways = vec![copy];
-    for name in [b"milestone".as_slice(), b"goal", b"change"] {
+    for name in [b"milestone".as_slice(), b"goal", b"change", b"land"] {
         input.name = name.into();
         let way = ways::work::offers::named(b"project", &ways::work::offers::Catalog::Stock, name).expect("stock way");
         ways.push(ways::resolve(&input, &way).expect("resolve the stock way"));
@@ -212,12 +254,22 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
     let mut authority =
         jig_domain_core_vocabulary::translate::task_authority(&config.core.seed_projects[0].policy.policy.ceiling);
     authority.budget.spend = ROOT_SPEND;
-    let source = t::Funder::Period { project: PROJECT, period: 1 };
-    let key = engine::Key::Core(core::Key::Tasks(t::Key::Ledger(source)));
-    let Some(engine::Record::Core(core::Record::Tasks(t::Stored::Ledger(funding)))) = driver.store.rows.get(&key)
-    else {
-        panic!("the ordinary project period is open");
-    };
+    let standing = triager.then(|| Standing {
+        template: shapes
+            .iter()
+            .find(|row| row.number == person::ROLE_TEMPLATE)
+            .expect("stock standing template")
+            .clone(),
+        wake: config
+            .core
+            .defaults
+            .charters
+            .iter()
+            .find(|row| row.number == person::TRIAGER_CHARTER)
+            .expect("stock Triager charter")
+            .wake,
+        funding: person_pool(driver),
+    });
     Site {
         repository: repo.provider,
         project: PROJECT,
@@ -227,15 +279,32 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits) -> Si
         settings: driver.root.settings_revision(),
         charters: 0,
         authority,
-        funding: *funding,
+        funding: funding(driver, t::Funder::Period { project: PROJECT, period: 1 }).expect("ordinary project funding"),
         last_decision: 0,
         ask: shapes.iter().find(|row| row.number == 5).expect("stock Ask temper template").clone(),
+        triager: standing,
         transcript_endpoint: stock::box_model().endpoint,
         limits: limits.tasks,
         ways: ways.into_boxed_slice(),
         checking: Some(Box::new(checking_way())),
         review_charter: driver.root.forge().charters().review,
     }
+}
+
+fn person_pool(driver: &Driver) -> PersonPool {
+    let (source, numbers) = core::test_access::core(driver.root.test_engine()).person_pool(PROJECT, PERSON);
+    match funding(driver, source) {
+        Some(record) => PersonPool::Kept(record),
+        None => PersonPool::Unopened { budget: numbers.budget },
+    }
+}
+
+fn funding(driver: &Driver, source: t::Funder) -> Option<t::FundingRecord> {
+    let key = engine::Key::Core(core::Key::Tasks(t::Key::Ledger(source)));
+    let engine::Record::Core(core::Record::Tasks(t::Stored::Ledger(funding))) = driver.store.rows.get(&key)? else {
+        panic!("a ledger key names funding: {source:?}");
+    };
+    Some(*funding)
 }
 
 fn checking_way() -> forge::change_way::ChangeWay {
@@ -277,16 +346,20 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
     }
     let mut changes = Vec::new();
     for piece in &seed.pieces {
-        let (files, ci_left) = match &piece.state {
+        let (files, checks) = match &piece.state {
             PieceState::Asking { .. } => {
-                let branch = numbers.workspace_branch(seed, &piece.name, b'g');
-                create_branch(peer, repository, branch, home, limits);
+                let branch = numbers.branch(&piece.name).expect("numbered goal branch");
+                create_branch(peer, repository, branch.into(), home, limits);
                 continue;
             }
-            PieceState::Checking { files, ci_left } => (files, ci_left),
+            PieceState::Checking { files, checks } => (files, checks),
             PieceState::Running | PieceState::Waiting => continue,
+            PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only the small seed is laid here"),
         };
-        let pending_age = piece.times.activity.as_nanos() + ci_left.as_nanos();
+        let [SeedCheck::Running { left }] = checks.as_ref() else {
+            panic!("the small seed has a single running check")
+        };
+        let pending_age = piece.times.activity.as_nanos() + left.as_nanos();
         assert!(
             limits.forge.change_policy.stall.as_nanos() > pending_age,
             "the pending check ends before the stall bound"
@@ -325,7 +398,7 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
             ),
             api::Answer::Done
         );
-        changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home });
+        changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home, merge: None });
     }
     Forged { home, changes: changes.into_boxed_slice() }
 }
@@ -343,7 +416,12 @@ fn create_branch(
     );
 }
 
-fn write(peer: &mut ForgeStand, repository: api::Repository, op: api::Write, limits: &engine::Limits) -> api::Answer {
+pub(super) fn write(
+    peer: &mut ForgeStand,
+    repository: api::Repository,
+    op: api::Write,
+    limits: &engine::Limits,
+) -> api::Answer {
     peer.call(Token::new(89), repository, api::Op::Write(op), &limits.forge.client);
     let [event]: [engine::Event; 1] = peer.replies().try_into().expect("one fake write terminal");
     let engine::Event::Forge(answer) = event else { panic!("a forge write answers through its connector") };
@@ -353,7 +431,7 @@ fn write(peer: &mut ForgeStand, repository: api::Repository, op: api::Write, lim
     answer
 }
 
-struct Laid {
+pub(super) struct Laid {
     store: Store,
     config: engine::Config,
     limits: engine::Limits,
@@ -362,32 +440,79 @@ struct Laid {
 }
 
 fn lay(world: World, seed: &Seed) -> Laid {
+    let numbers = laying::number(seed, &world.store.header());
+    lay_numbered(world, seed, numbers)
+}
+
+pub(super) type ForgePart = fn(&mut ForgeStand, &Site, &Seed, &Numbers, &engine::Limits) -> Forged;
+
+fn lay_numbered(world: World, seed: &Seed, numbers: Numbers) -> Laid {
+    lay_with(world, seed, numbers, forge_part, None)
+}
+
+pub(super) fn lay_fixture(world: World, seed: &Seed, forge_part: ForgePart) -> (Driver, Numbers) {
+    let numbers = laying::number(seed, &world.store.header());
+    open(lay_with(world, seed, numbers, forge_part, None))
+}
+
+fn lay_with(
+    world: World,
+    seed: &Seed,
+    numbers: Numbers,
+    forge_part: ForgePart,
+    clock: Option<&skein_shell::Clock>,
+) -> Laid {
     let World { mut store, config, limits, mut forge, site } = world;
-    let deployment = store.header();
-    let numbers = laying::number(seed, &deployment);
+    let begin = clock.map(|clock| clock.now().now);
     let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
+    let forged_at = measure(clock, begin, "forge");
     let numbers = numbers.at_site(site);
     let rows = laying::rows(seed, &numbers, &forged, START);
+    let rows_at = measure(clock, forged_at, "rows");
+    commit(&mut store, &numbers, rows);
+    let _committed = measure(clock, rows_at, "commit");
+    Laid { store, config, limits, forge, numbers }
+}
+
+pub(super) fn commit(store: &mut Store, numbers: &Numbers, rows: Box<[engine::Record]>) {
+    let (deployment, _) = numbers.deployments();
     let next = deployment.commits + 1;
     store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
     assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
-    assert_eq!(store.applied, deployment.commits + 1);
-    Laid { store, config, limits, forge, numbers }
+    assert_eq!(store.applied, next);
 }
 
 fn open(laid: Laid) -> (Driver, Numbers) {
     let Laid { store, config, limits, forge, numbers } = laid;
-    let mut driver = Driver::cold(store, config, &limits);
-    driver.env.wall = START;
+    (restart(store, config, &limits, forge, START), numbers)
+}
+
+pub(super) fn restart(
+    store: Store,
+    config: engine::Config,
+    limits: &engine::Limits,
+    forge: ForgeStand,
+    wall: Wall,
+) -> Driver {
+    let mut driver = Driver::cold(store, config, limits);
+    driver.env.wall = wall;
     driver.period_sent = true;
     driver.forge = Some(forge);
+    // Page the cold store first, then drain the newly connected forge's catch-up.
+    for _ in 0..200 {
+        if driver.root.ready() || driver.stopped {
+            break;
+        }
+        driver.advance(true);
+    }
+    assert!(driver.root.ready(), "laid restart: {:?}", driver.root.start_stop());
     driver.connect_forges();
     driver.settle();
-    (driver, numbers)
+    driver
 }
 
 pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
-    open(lay(ordinary_world(), seed))
+    open(lay(ordinary_world(seed), seed))
 }
 
 #[test]
@@ -411,9 +536,11 @@ fn a_laid_seed_opens_as_laid() {
     let merge = task(&numbers, MERGE);
     let milestone = driver.task(task(&numbers, OFFLINE)).expect("the milestone is live");
     assert_eq!(milestone.delegates.as_ref(), [merge, task(&numbers, PRESENCE)]);
+    assert!(!driver.task(merge).expect("the asking goal").application_delegate);
     assert!(milestone.procedure().expect("milestone gathers goals").concluded.is_some());
     let presence = driver.task(task(&numbers, PRESENCE)).expect("the dependent is live");
     assert_eq!(presence.phase, t::Phase::Waiting);
+    assert!(!presence.application_delegate);
     assert_eq!(presence.dependencies.as_ref(), [merge]);
     driver.sign_in();
     driver.settle();
@@ -484,14 +611,29 @@ fn a_laid_chat_answers_new_words_by_its_script() {
     assert_eq!(saved.transcript, body);
 }
 
-fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
-    use jig_protocol_worker_agents::route;
+pub(super) const SCRIPT_STEPS: u32 = 20_000; // The Smith agent world's settlement bound.
+
+pub(super) fn scripted_agent(
+    run: &engine::Assignment,
+    script: llm::Script,
+) -> (smith_agent_world::World, smith_agent_world::Settings, smith_protocol_channel::Endpoints) {
+    let (settings, endpoints, start) = scripted_start(run);
+    let agent = smith_agent_world::World::with_workspace_scripts_start(
+        settings,
+        temper_fake_checkout::Checkout::new(),
+        Box::new([script]),
+        smith_domain::Event::Start(start),
+    );
+    (agent, settings, endpoints)
+}
+
+pub(super) fn scripted_start(
+    run: &engine::Assignment,
+) -> (smith_agent_world::Settings, smith_protocol_channel::Endpoints, smith_domain::Start) {
     use skein_lib::List;
-    use smith_agent_world::messages_referee::Seen;
     use smith_protocol_channel::{Endpoint, Endpoints, decode_transcript, transcript_piece};
 
     const SEED: u64 = 191;
-    const SCRIPT_STEPS: u32 = 20_000;
     let model = &run.run.policy.model;
     let endpoints = Endpoints::new(List::from_boxed(Box::new([Endpoint {
         number: model.endpoint,
@@ -500,8 +642,10 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
     }])));
     let mut charter = temper_engine_smith::charter(run);
     let mut settings = smith_agent_world::Settings::calm(SEED);
-    // The laid world runs with engine budgets off; stay inside Smith's fixture ceiling.
+    // Run the assignment inside Smith's fixture ceiling, without moving either world's limits.
     charter.budget.spend = charter.budget.spend.min(settings.budget.spend);
+    charter.budget.turns = charter.budget.turns.min(settings.budget.turns);
+    charter.budget.time = charter.budget.time.min(settings.budget.time);
     settings.endpoint = charter.llm.endpoint.0;
     settings.window = model.window;
     settings.output = model.output;
@@ -510,11 +654,13 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
     let mut start = smith_agent_world::fixture::start(charter, true);
     start.host_run = Token::new(run.task);
     start.activation = run.attempt;
-    let piece = transcript_piece(&run.transcript).expect("the worker's length-framed transcript");
-    let turns = u32::try_from(piece.len() / 4).expect("bound by the framed bytes");
-    let limits = smith_transcript::CEILINGS;
-    start.transcript =
-        decode_transcript(&piece, turns, limits.found_hits, &limits, &endpoints).expect("Smith decodes the laid turns");
+    if !run.transcript.is_empty() {
+        let piece = transcript_piece(&run.transcript).expect("the worker's length-framed transcript");
+        let turns = u32::try_from(piece.len() / 4).expect("bound by the framed bytes");
+        let limits = smith_transcript::CEILINGS;
+        start.transcript = decode_transcript(&piece, turns, limits.found_hits, &limits, &endpoints)
+            .expect("Smith decodes the laid turns");
+    }
     start.messages = run
         .messages
         .iter()
@@ -526,12 +672,13 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
         })
         .collect();
     start.grants[0].name.account = fixtures::FIRST_LLM_SOURCE;
-    let mut agent = smith_agent_world::World::with_workspace_scripts_start(
-        settings,
-        temper_fake_checkout::Checkout::new(),
-        Box::new([slow_script()]),
-        smith_domain::Event::Start(start),
-    );
+    (settings, endpoints, start)
+}
+
+fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain::Turn) {
+    use smith_agent_world::messages_referee::Seen;
+
+    let (mut agent, settings, endpoints) = scripted_agent(run, slow_script());
     agent.acknowledge_each_turn();
     agent.run(SCRIPT_STEPS);
     let turns: Vec<_> =
@@ -544,18 +691,29 @@ fn answer_slow(run: &engine::Assignment) -> (jig_domain_host::Turn, smith_domain
             String::from_utf8_lossy(agent.answer_detail())
         );
     };
-    let turn = turn.as_ref().clone();
+    let up = encode_turn(&settings, &endpoints, *number, *opens_window, *read, *spent, turn);
+    (up, turn.as_ref().clone())
+}
+
+pub(super) fn encode_turn(
+    settings: &smith_agent_world::Settings,
+    endpoints: &smith_protocol_channel::Endpoints,
+    number: u32,
+    opens_window: bool,
+    read: Option<Token>,
+    spent: smith_domain_run::Spend,
+    turn: &smith_domain::Turn,
+) -> jig_domain_host::Turn {
     let capacity = smith_domain::max_turn_bytes(&settings.limits).expect("bounded turn ownership");
     let envelope = smith_host_domain::Turn {
-        opens_window: *opens_window,
-        number: *number,
-        read: *read,
+        opens_window,
+        number,
+        read,
         spent: spent.units,
         body: smith_host_domain::TurnValue::new(turn.clone(), capacity).expect("the worker owns the new turn"),
     };
-    let up = route::encode_turn(envelope, &smith_host_protocol_fixtures::small(), &endpoints)
-        .expect("the worker encodes the new turn");
-    (up, turn)
+    jig_protocol_worker_agents::route::encode_turn(envelope, &smith_host_protocol_fixtures::small(), endpoints)
+        .expect("the worker encodes the new turn")
 }
 
 #[test]
@@ -629,7 +787,7 @@ fn a_laid_change_lands_when_its_check_ends() {
     assert_eq!(bytes.as_ref(), CURSOR_BYTES);
 }
 
-fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
+pub(super) fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
     branch_tip(driver, repository, MAIN)
 }
 
@@ -716,7 +874,13 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     );
 }
 
-fn assert_landing(driver: &Driver, repository: api::Repository, branch: &[u8], head: api::Commit, task: u64) {
+pub(super) fn assert_landing(
+    driver: &Driver,
+    repository: api::Repository,
+    branch: &[u8],
+    head: api::Commit,
+    task: u64,
+) {
     let log = driver.root.forge().landing_log(repository).expect("landing log");
     assert!(
         log.landings.iter().any(|entry| {
@@ -736,7 +900,7 @@ fn close_change(driver: &Driver, merge: u64, branch: &[u8]) -> u64 {
     landing
 }
 
-fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {
+pub(super) fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {
     use engine::{Record, Write};
 
     let ended = driver
@@ -789,7 +953,7 @@ fn review_goal_changes(driver: &mut Driver) {
     assert_eq!(kinds::revision(&driver.store.rows), against + 1, "project review rule");
 }
 
-fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
+pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
     use jig_domain_contract::ops::{Act, Actor};
     use jig_domain_contract::requests::ApplicationScope;
 
@@ -806,7 +970,7 @@ fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
     driver.settle();
 }
 
-fn assert_waiting(driver: &Driver, presence: u64) {
+pub(super) fn assert_waiting(driver: &Driver, presence: u64) {
     assert_eq!(driver.task(presence).expect("live dependent").phase, t::Phase::Waiting);
     assert!(
         !driver
@@ -816,7 +980,7 @@ fn assert_waiting(driver: &Driver, presence: u64) {
     );
 }
 
-fn branch_tip(driver: &mut Driver, repository: api::Repository, branch: &[u8]) -> api::Commit {
+pub(super) fn branch_tip(driver: &mut Driver, repository: api::Repository, branch: &[u8]) -> api::Commit {
     let peer = driver.forge.as_mut().expect("fake forge");
     let api::Answer::Commit(tip) = peer.read(repository, api::Read::Branch { branch: branch.into() }) else {
         panic!("{} has a tip", String::from_utf8_lossy(branch));
@@ -848,7 +1012,7 @@ fn report_goal(driver: &mut Driver, run: &engine::Assignment, answer: u64, inner
     super::arrival::finish_run(driver, run, t::TaskResult::Report { words: REPORT.as_bytes().into() });
 }
 
-fn task(numbers: &Numbers, name: &[u8]) -> u64 {
+pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {
     numbers.task(name).expect("named task was allocated")
 }
 
@@ -875,6 +1039,10 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
     let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
     assert_eq!(need.object, core::documents::InboxObject::Question { message });
+    let answer = read(driver, reads::Read::Question { task: plan, message });
+    let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
+    let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
+    assert_eq!(question.words.bytes.as_ref(), QUESTION);
     let decision = driver
         .store
         .rows
@@ -936,7 +1104,7 @@ fn check_chats(driver: &mut Driver, numbers: &Numbers, seed: &Seed) {
     }
 }
 
-fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
+pub(super) fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
     let token = Token::new(98);
     driver.send(engine::Event::Party(engine::PartyInput::Read {
         reply_to: ReplyTo::new(token),
@@ -955,18 +1123,34 @@ fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
         .expect("answered person read")
 }
 
+pub(super) fn measure(clock: Option<&skein_shell::Clock>, begin: Option<Time>, layer: &str) -> Option<Time> {
+    let finish = clock?.now().now;
+    eprintln!("timing {layer}: wall_ns={}", finish.as_nanos() - begin?.as_nanos());
+    Some(finish)
+}
+
 #[test]
 #[ignore = "host timing diagnostic; not a timing assertion"]
 fn laying_timing() {
-    let seed = small_seed();
-    let world = ordinary_world();
+    use super::laid_landed as landed;
+    let mut seed = small_seed();
+    super::laid_triager::add_to(&mut seed);
+    time_seed("live seed with Triager", &seed, ordinary_world(&seed), forge_part);
+    let seed = landed::timing_seed();
+    time_seed("landed seed with Home's brief", &seed, landed::world(&seed), landed::forge_part);
+}
+
+fn time_seed(name: &str, seed: &Seed, world: World, forge: ForgePart) {
+    eprintln!("{name}:");
+    let deployment = world.store.header();
     let clock = skein_shell::Clock::new();
-    let begin = clock.now().now;
-    let laid = lay(world, &seed);
-    let committed = clock.now().now;
-    let opened = open(laid);
-    let settled = clock.now().now;
-    eprintln!("timing laying: wall_ns={}", committed.as_nanos() - begin.as_nanos());
-    eprintln!("timing open: wall_ns={}", settled.as_nanos() - committed.as_nanos());
-    drop(opened);
+    let clock = Some(&clock);
+    let begin = clock.map(|clock| clock.now().now);
+    let numbers = laying::number(seed, &deployment);
+    let _numbered = measure(clock, begin, "numbering");
+    let laid = lay_with(world, seed, numbers, forge, clock);
+    let committed = clock.map(|clock| clock.now().now);
+    let (mut driver, _) = open(laid);
+    let _opened_at = measure(clock, committed, "open");
+    driver.keep_work_home(PROJECT);
 }

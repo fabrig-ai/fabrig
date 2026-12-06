@@ -3,9 +3,7 @@
 use super::{Domain, Env, Limits, Stage, refuse, signer};
 use alloc::boxed::Box;
 use jig_domain_core::{self as core, engine::application};
-use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_settings::playground::person::{self, Shape};
-use w::Record;
 
 pub(super) fn create(domain: &mut Domain, env: &Env<Limits>, shape: Shape, words: Box<[u8]>) {
     let Some(member) = member(domain, env, shape, words) else {
@@ -30,10 +28,8 @@ fn member(domain: &mut Domain, env: &Env<Limits>, shape: Shape, words: Box<[u8]>
 }
 
 pub(super) fn set_triager(domain: &mut Domain, project: u32, task: u64) {
-    let record = w::ProjectTriager { owner: w::AreaOwner::Task(w::AreaTask { number: task }) };
-    let raw = record.encode(&w::CEILINGS).expect("a task reference fits the setting record");
     let against = domain.settings_revision();
     let (reply, sign_in, key, _) = signer(domain, Stage::SettingTriager(task));
-    let work = person::set_triager(reply, sign_in, key, project, task, against, raw);
+    let work = person::set_triager(reply, sign_in, key, project, task, against);
     domain.work.push(work);
 }

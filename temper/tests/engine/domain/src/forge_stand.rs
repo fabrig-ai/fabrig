@@ -13,6 +13,7 @@ pub struct ForgeStand {
     pending: std::collections::BTreeMap<Token, api::Op>,
     limits: skein_forge_client::Limits,
     repositories: std::collections::BTreeMap<u32, Box<[u8]>>,
+    job_hooks: bool,
     pub calls: u32,
     pub writes: u32,
 }
@@ -34,9 +35,16 @@ impl ForgeStand {
         self.forge = forge;
         self
     }
+    /// Forward completed jobs as ordinary forge hints, letting the connector read the verdict.
+    #[must_use]
+    pub fn with_job_hooks(mut self) -> Self {
+        self.job_hooks = true;
+        self
+    }
+
     #[must_use]
     pub fn quiescent(&self) -> bool {
-        self.pending.is_empty() && self.out.is_empty()
+        self.pending.is_empty() && self.out.is_empty() && (!self.job_hooks || !self.domain.is_due(self.env.now))
     }
     #[must_use]
     pub fn new() -> ForgeStand {
@@ -125,6 +133,12 @@ impl ForgeStand {
     pub fn with_setup_and_branches(setups: Box<[raw::Setup]>, branches: u32) -> ForgeStand {
         let mut config = temper_engine_forge_world::fake_config();
         config.limits.branches = branches;
+        Self::with_setup_and_config(setups, config)
+    }
+
+    /// Use the fake's configuration for a fixture that keeps a whole history.
+    #[must_use]
+    pub fn with_setup_and_config(setups: Box<[raw::Setup]>, mut config: fake::Config) -> ForgeStand {
         config.limits.repositories = u32::try_from(setups.len()).expect("bounded repositories");
         // The fake holds owner/repository as one name; callers can supply long
         // names to exercise the real root's independent field admission limits.
@@ -166,9 +180,16 @@ impl ForgeStand {
             pending: std::collections::BTreeMap::new(),
             limits: crate::fixtures::forge_limits().forge.client,
             repositories: names,
+            job_hooks: false,
             calls: 0,
             writes: 0,
         }
+    }
+
+    /// Lay a settled story directly on the fake, before opening its engine.
+    pub fn laying(&mut self) -> (&mut fake::Domain, &mut Env<fake::Config>) {
+        assert!(self.quiescent(), "lay between stand calls");
+        (&mut self.domain, &mut self.env)
     }
 
     /// Push one commit on a new branch, as `forge_routes.rs`'s `check_gate_landing` does.
@@ -462,16 +483,28 @@ impl ForgeStand {
             fake::fire(&mut self.domain, &self.env, &mut self.out);
         }
         for _ in 0..self.out.len() {
-            if let fake::Request::Reply { to, result } = self.out.pop().expect("stand output") {
-                let call = to.into_token();
-                let op = self.pending.remove(&call).expect("one stand terminal");
-                let result = match result {
-                    Ok(answer) => translate::answer(&op, answer, &self.limits),
-                    Err(error) => Err(translate::error(error, self.env.now)),
-                };
-                replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Client(
-                    skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
-                ))));
+            match self.out.pop().expect("stand output") {
+                fake::Request::Reply { to, result } => {
+                    let call = to.into_token();
+                    let op = self.pending.remove(&call).expect("one stand terminal");
+                    let result = match result {
+                        Ok(answer) => translate::answer(&op, answer, &self.limits),
+                        Err(error) => Err(translate::error(error, self.env.now)),
+                    };
+                    replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Client(
+                        skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
+                    ))));
+                }
+                ref hook @ fake::Request::Hook { ref repository, change: raw::Change::Job, ended: Some(_), .. }
+                    if self.job_hooks =>
+                {
+                    let (&number, _) =
+                        self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
+                    let repo = api::Repository { forge: self.forge, repository: number };
+                    let hint = translate::hint(repo, hook).expect("completed job's hint");
+                    replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+                }
+                fake::Request::Hook { .. } => {}
             }
         }
         self.domain.reclaim();

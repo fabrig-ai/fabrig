@@ -350,6 +350,46 @@ impl History {
         }
     }
 
+    // A parking call can share a completion with a host call. There will be
+    // no next prompt, but the paired feedback is kept in its concrete turn.
+    fn parked_turn(&mut self, turn: &smith_domain::Turn) -> Result<(), &'static str> {
+        use smith_domain::session::llm as concrete;
+        let Some(call) = &self.provider_call else { return Ok(()) };
+        if self.feedback || self.submissions.is_empty() {
+            return Ok(());
+        }
+        for (assistant, user) in turn.messages.iter().zip(turn.messages.iter().skip(1)) {
+            if assistant.role != concrete::Role::Assistant || user.role != concrete::Role::User {
+                continue;
+            }
+            let position = usize::try_from(call.position).expect("bounded block index");
+            if !matches!(assistant.content.get(position), Some(concrete::Block::ToolCall(origin))
+                if origin.id == call.id && origin.name == call.name && origin.input == call.input)
+            {
+                continue;
+            }
+            let [result] = user
+                .content
+                .iter()
+                .filter_map(|block| match block {
+                    concrete::Block::ToolResult { id, result } if *id == call.id => Some(result),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .try_into()
+                .map_err(|_| "parked turn must pair one result with the host call")?;
+            let concrete::Returned::Text { text, error, replay: None } = result else {
+                return Err("parked turn rewrote host feedback");
+            };
+            let Some(answer) = &self.answered else { return Err("parked turn has no host terminal") };
+            if (answer.text(), answer.error()) != (text.as_ref(), *error) {
+                return Err("parked turn rewrote host feedback");
+            }
+            return self.feedback(&run::Returned::HostAnswered(answer.clone()));
+        }
+        Ok(())
+    }
+
     /// Record outside cancellation or final failed-run shutdown evidence.
     pub fn shutdown(&mut self, at: Time) {
         self.shutdown = self.shutdown.or(Some(at));
@@ -382,6 +422,95 @@ impl History {
     /// Exact observed operations for replay and immutable recovery assertions.
     #[must_use]
     pub fn submissions(&self) -> &[Submission] {
+        &self.submissions
+    }
+}
+
+/// The hosted bridge can have several independent operations in one completion.
+/// Each keeps its own relay and provider origin under the same referee.
+#[derive(Debug)]
+pub(crate) struct Batch {
+    calls: Vec<History>,
+    submissions: Vec<Submission>,
+    reply_cap: u32,
+}
+
+impl Batch {
+    pub(crate) fn new(reply_cap: u32) -> Self {
+        Self { calls: Vec::new(), submissions: Vec::new(), reply_cap }
+    }
+
+    pub(crate) fn called(&mut self, message: u32, position: u32, id: Box<[u8]>, name: Box<[u8]>, input: Box<[u8]>) {
+        let mut history = History::with_reply_cap(self.reply_cap);
+        history.called(message, position, id, name, input).expect("fresh operation");
+        self.calls.push(history);
+    }
+
+    pub(crate) fn submit(&mut self, submission: Submission) {
+        let history = if submission.relay.attempt == 1 {
+            self.calls.iter_mut().find(|call| {
+                call.submissions.is_empty()
+                    && call.provider_call.as_ref().is_some_and(|origin| {
+                        origin.position == submission.name.position
+                            && origin.name == submission.tool
+                            && origin.input.as_ref() == submission.input.bytes()
+                    })
+            })
+        } else {
+            self.calls
+                .iter_mut()
+                .find(|call| call.submissions.first().is_some_and(|first| first.name == submission.name))
+        }
+        .expect("one observed operation owns the submission");
+        history.submit(submission.clone()).expect("valid relay history");
+        self.submissions.push(submission);
+    }
+
+    pub(crate) fn terminal(&mut self, at: Time, relay: run::RelayName, reply: &run::HostReply) {
+        self.calls
+            .iter_mut()
+            .find(|call| call.live == Some(relay))
+            .expect("the live relay")
+            .terminal(at, relay, reply)
+            .expect("one host terminal");
+    }
+
+    pub(crate) fn withdraw(&self, relay: run::RelayName) {
+        self.calls
+            .iter()
+            .find(|call| call.live == Some(relay))
+            .expect("the live relay")
+            .withdraw(relay)
+            .expect("withdraw retains terminal");
+    }
+
+    pub(crate) fn prompt(&mut self, prompt: &llm::Prompt) {
+        for call in &mut self.calls {
+            if !call.submissions.is_empty() {
+                call.prompt(prompt).expect("exact paired feedback in the continuation");
+            }
+        }
+    }
+
+    pub(crate) fn turn(&mut self, turn: &smith_domain::Turn) {
+        for call in &mut self.calls {
+            call.parked_turn(turn).expect("exact paired feedback in the kept turn");
+        }
+    }
+
+    pub(crate) fn shutdown(&mut self, at: Time) {
+        for call in &mut self.calls {
+            call.shutdown(at);
+        }
+    }
+
+    pub(crate) fn finish(&self, continuation: bool) {
+        for call in &self.calls {
+            call.finish(continuation).expect("host calls settle with their exact feedback");
+        }
+    }
+
+    pub(crate) fn submissions(&self) -> &[Submission] {
         &self.submissions
     }
 }

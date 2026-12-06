@@ -9,6 +9,7 @@ pub mod check;
 pub mod credential;
 pub mod demo;
 pub mod forge;
+pub mod laid;
 pub mod limits;
 pub mod llm;
 pub mod oauth;
@@ -35,3 +36,7 @@ mod tests;
 #[cfg(test)]
 #[path = "tests/forge.rs"]
 mod source_tests;
+
+#[cfg(test)]
+#[path = "tests/laid.rs"]
+mod laid_tests;

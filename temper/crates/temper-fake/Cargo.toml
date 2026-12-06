@@ -8,14 +8,19 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+smith-domain-tools.workspace = true
 smith-transcript.workspace = true
+jig-domain-contract.workspace = true
+jig-domain-core-vocabulary.workspace = true
 temper-engine-service-stock.workspace = true
+temper-engine-service-vocabulary.workspace = true
 skein-fake-forge-http.workspace = true
 skein-fake-forge-github.workspace = true
 temper-forge-setup.workspace = true
 skein-forge-setup.workspace = true
 temper-protocol-store.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
+temper-engine-domain-settings.workspace = true
 temper-protocol-ways.workspace = true
 skein-fake-forge-domain.workspace = true
 skein-fake-forge-forgejo.workspace = true
@@ -42,6 +47,7 @@ jig-domain-core.workspace = true
 smith-domain.workspace = true
 smith-domain-run.workspace = true
 smith-protocol-llm.workspace = true
+smith-protocol-translate.workspace = true
 smith-shapes.workspace = true
 smith-agent-world.workspace = true
 temper-engine-service-startup.workspace = true

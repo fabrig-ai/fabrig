@@ -1,4 +1,5 @@
 //! The running playground's keyed tours and their ordinary receipts (client/forge/family.md, 7.1).
+mod laid_work;
 mod progress;
 use super::*;
 use forge::playground_story::TourStart;
@@ -96,6 +97,64 @@ fn chat_task(answer: engine::ApplicationAnswer) -> u64 {
         engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, .. }) => task,
         other => panic!("the ordinary chat started: {other:?}"),
     }
+}
+
+fn accept_offer(
+    d: &mut Driver,
+    demo: &Demo,
+    sign_in: u64,
+    key: u8,
+    project: u32,
+    chat: u64,
+    offer: u32,
+) -> (u64, Box<[u64]>) {
+    let answer = apply(
+        d,
+        demo,
+        sign_in,
+        project,
+        key,
+        key,
+        w::Request::AcceptOffer(w::AcceptOffer { project, task: chat, offer, budget: w::OpenBudget::AsAllowed }),
+    );
+    let engine::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
+        panic!("the ordinary accept did not succeed: {answer:?}");
+    };
+    (task, goals)
+}
+
+fn admit_patch(
+    d: &mut Driver,
+    attempt: (Token, u64, u64),
+    repo: &engine::ForgeRepository,
+    expected: Option<skein_forge::api::Commit>,
+    commit: skein_forge::api::Commit,
+) {
+    use temper_protocol_worker_wire::v1 as worker;
+
+    let (number, event) = d.protocol.admit(
+        attempt,
+        worker::Admit {
+            documents: None,
+            documents_parent: None,
+            offer: None,
+            rewind: false,
+            tag: repo.tag,
+            branch: repo.push.clone().expect("patch writer"),
+            expected,
+            commit,
+        },
+    );
+    d.send(event);
+    d.settle();
+    let admitted = temper_protocol_worker_wire::answer(&worker::Answer::Admitted);
+    assert!(d.delivered.iter().any(|out| matches!(
+        out,
+        Delivery::Link {
+            down: jig_domain_link::LinkDown::Asked { number: answered, answer: jig_domain_link::AskAnswer::Bytes(bytes), .. },
+            ..
+        } if *answered == number && *bytes == admitted
+    )), "worker's push was admitted");
 }
 
 fn read(d: &mut Driver, demo: &Demo, sign_in: u64) -> Option<client::Playground> {

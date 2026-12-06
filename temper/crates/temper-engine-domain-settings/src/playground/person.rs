@@ -19,32 +19,52 @@ pub enum Shape {
     Triager,
 }
 
+pub const ROLE_TEMPLATE: u32 = 7;
+pub const TRIAGER_CHARTER: u32 = 14;
+
+impl Shape {
+    const fn template(self) -> u32 {
+        match self {
+            Self::Ask => 5,
+            Self::Triager => ROLE_TEMPLATE,
+        }
+    }
+}
+
 #[must_use]
 pub fn member(
-    mut authority: tasks::Authority,
+    authority: tasks::Authority,
     templates: Box<[Template]>,
     shape: Shape,
     words: Box<[u8]>,
 ) -> Option<people::Member> {
-    const ASK_TEMPLATE: u32 = 5;
-    const ROLE_TEMPLATE: u32 = 7;
-    const TRIAGER_CHARTER: u32 = 14;
-    // The stock standing Triager's weekly budget (protocol/configuration/stock-settings.md, 1).
-    const TRIAGER_BUDGET: u64 = 25_000;
-
-    let (number, chosen, given) = match shape {
-        Shape::Ask => (ASK_TEMPLATE, None, None),
-        Shape::Triager => (ROLE_TEMPLATE, Some(TRIAGER_CHARTER), Some(TRIAGER_BUDGET)),
-    };
-    let mut found = None;
     for template in templates {
-        if template.number == number {
-            found = Some(template);
-            break;
+        if template.number == shape.template() {
+            let delegate = template_delegate(authority, &template, shape, words)?;
+            let models =
+                people::Models::from_parts(delegate.authority.models.bits(), delegate.authority.models.is_all());
+            let mut member = temper_engine_domain_ways::work::party(delegate, template.resources).ok()?;
+            member.authority.models = Some(models);
+            return Some(member);
         }
     }
-    let template = found?;
-    if template.shallower == 0 {
+    None
+}
+
+/// The deployment template and authority, interpreted the same way for play and lay.
+pub(super) fn template_delegate(
+    mut authority: tasks::Authority,
+    template: &Template,
+    shape: Shape,
+    words: Box<[u8]>,
+) -> Option<core::Delegate> {
+    // The stock standing Triager's weekly budget (protocol/configuration/stock-settings.md, 1).
+    const TRIAGER_BUDGET: u64 = 25_000;
+    let (chosen, given) = match shape {
+        Shape::Ask => (None, None),
+        Shape::Triager => (Some(TRIAGER_CHARTER), Some(TRIAGER_BUDGET)),
+    };
+    if template.number != shape.template() || template.shallower == 0 {
         return None;
     }
     let words = match shape {
@@ -73,15 +93,14 @@ pub fn member(
         TemplateBudget::AsAllowed { cap } => (people::Budget::AsAllowed { cap }, 0),
     };
     authority.budget.spend = spend;
-    let models = people::Models::from_parts(authority.models.bits(), authority.models.is_all());
-    let delegate = core::Delegate {
+    Some(core::Delegate {
         charter: None,
         recipe: None,
         recipes: None,
         executor: tasks::Executor::Agent { charter },
         charter_scope: tasks::CharterScope::Project,
         spec: tasks::Spec { words, parameters: Box::new([]), inputs: Box::new([]), asks: false, job: None },
-        contract: template.contract,
+        contract: template.contract.clone(),
         authority,
         budget,
         deadline,
@@ -91,11 +110,8 @@ pub fn member(
         tracked: template.tracked,
         label: template.label,
         flags: template.flags,
-        llm: template.llm,
-    };
-    let mut member = temper_engine_domain_ways::work::party(delegate, template.resources).ok()?;
-    member.authority.models = Some(models);
-    Some(member)
+        llm: template.llm.clone(),
+    })
 }
 
 fn triager_words(words: Box<[u8]>) -> Option<Box<[u8]>> {
@@ -117,28 +133,13 @@ pub fn create(reply: ReplyTo, sign_in: u64, key: [u8; 16], project: u32, member:
 }
 
 #[must_use]
-pub fn set_triager(
-    reply: ReplyTo,
-    sign_in: u64,
-    key: [u8; 16],
-    project: u32,
-    task: u64,
-    against: u32,
-    raw: Box<[u8]>,
-) -> Work {
-    use forge::settings::{AreaOwner, Kind, ProjectTriager, SizedValue, Value};
-    let kind = Kind::ProjectTriager.number();
-    let number = 1;
-    let size = u32::try_from(raw.len()).expect("setting size fits u32");
-    let kinds = Box::new([KindValue {
-        kind,
-        scope: project,
-        number,
-        value: SizedValue { size, value: Value::ProjectTriager(ProjectTriager { owner: AreaOwner::Task(task) }) },
-    }]);
+pub fn set_triager(reply: ReplyTo, sign_in: u64, key: [u8; 16], project: u32, task: u64, against: u32) -> Work {
+    let (setting, raw) = triager_setting(project, task);
+    let KindValue { kind, scope, number, .. } = setting;
+    let kinds = Box::new([setting]);
     let digest = sha256::digest(&raw);
     let items: Box<[settings::Item]> = Box::new([settings::Item {
-        setting: settings::Setting::Application { kind, scope: project, number },
+        setting: settings::Setting::Application { kind, scope, number },
         edit: settings::Edit::Set(settings::Value::Application(raw)),
     }]);
     let projects = settings::application::projects(&items);
@@ -156,4 +157,21 @@ pub fn set_triager(
         })),
         kinds,
     }
+}
+
+pub(super) fn triager_setting(project: u32, task: u64) -> (KindValue, Box<[u8]>) {
+    use forge::settings::{AreaOwner, Kind, ProjectTriager, SizedValue, Value};
+    use temper_client_protocol_wire::v1 as w;
+    use w::Record;
+
+    let row = w::ProjectTriager { owner: w::AreaOwner::Task(w::AreaTask { number: task }) };
+    let raw = row.encode(&w::CEILINGS).expect("a task reference fits the setting record");
+    let size = u32::try_from(raw.len()).expect("setting size fits u32");
+    let value = KindValue {
+        kind: Kind::ProjectTriager.number(),
+        scope: project,
+        number: 1,
+        value: SizedValue { size, value: Value::ProjectTriager(ProjectTriager { owner: AreaOwner::Task(task) }) },
+    };
+    (value, raw)
 }

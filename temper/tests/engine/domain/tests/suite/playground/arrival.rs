@@ -147,7 +147,7 @@ pub(super) fn approve(d: &mut Driver, change: u64) {
     );
 }
 
-fn home_status(d: &mut Driver, sign_in: u64, project: u32) -> &forge::StatusView {
+pub(super) fn home_status(d: &mut Driver, sign_in: u64, project: u32) -> &forge::StatusView {
     let watcher = Token::new(87);
     d.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher,

@@ -16,6 +16,9 @@ looks for.
  it again. The walk keeps its own checks and writes the log when asked;
  the replays run by hand after recording.
 
+- **Not yet:** 5.1: the screenplay holds the acts and marks of arrival,
+  not each piece's state, and temper-fake makes no typed arrival
+  `[in flight: change 36671]`.
 - **Not yet:** 9: the hosted walk's fake forge starts fresh on each
   Start over `[in flight: change 35728]`.
 - **Not yet:** 9: Whiteboard's two-client terminal tour walk, through

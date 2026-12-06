@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 
 use skein_lib::{Decimal, Token, Writer, bytes};
 use skein_llm::client;
-use smith_domain::{Event, llm};
+use smith_domain::{Event, llm, tools::WRITE_SIZE_SUFFIX};
 
 use crate::{Context, Error};
 
@@ -193,8 +193,6 @@ pub fn problem(problem: llm::Problem, maximum: u32) -> Result<Box<[u8]>, Error> 
 fn printable(byte: u8) -> bool {
     (32..=126).contains(&byte) && byte != b'"' && byte != b'\\'
 }
-
-pub(crate) const WRITE_SIZE_SUFFIX: &[u8] = b" bytes; make a smaller write or an edit. For a larger file, write its first part within the bound, then extend it with edits; put as many edits in one call as fit the bound";
 
 fn call_size_problem(bytes: u64, bound: Option<u32>, maximum: u32) -> Result<Box<[u8]>, Error> {
     let size = Decimal::of(bytes);

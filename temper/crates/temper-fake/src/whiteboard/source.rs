@@ -1,29 +1,35 @@
-//! Admit authored facts and bind names to the prelude's typed receipts.
+//! Admit the authored screenplay (temper/docs/design/protocol/setup/playground-laying.md, 2).
 use crate::{Refusal, read as input};
 use alloc::boxed::Box;
 use jig_protocol_config::{Path, read::Object};
 use skein_json::{Document, Kind};
-use skein_lib::{List, bytes};
+use skein_lib::{Duration, List, Set, bytes};
 use temper_engine_domain_forge_vocabulary::playground_story::{
-    Act, Arrival, Name, Story, Tour, TourPoint, TourStep, TourWhen, Triaged,
+    ChatKind, Name, Seed, SeedBrief, SeedChat, SeedCheck, SeedOffer, SeedTimes, SeedTriager, Story, Tour, TourPoint,
+    TourStep, TourWhen,
 };
 
+mod arrival;
+mod played;
+
+pub(super) use self::arrival::check_ci;
 pub(super) type Text = Box<[u8]>;
 
 pub(super) struct Source {
     pub story: Story,
-    pub seed: Seed,
+    pub forge: ForgeSource,
+    pub arrival: Seed,
     pub pieces: Box<[Piece]>,
     pub chats: Box<[Chat]>,
     pub triager: Triager,
-    pub status: Text,
+    pub review_approval: Text,
     pub status_comments_complete: Text,
     pub otherwise: Text,
     pub tour_pace: u32,
 }
 
 #[derive(Debug)]
-pub(super) struct Seed {
+pub(super) struct ForgeSource {
     pub document: Document,
     pub tree: u32,
     pub issues: u32,
@@ -37,6 +43,30 @@ pub(super) struct Piece {
     pub words: Text,
     pub after: Box<[Name]>,
     pub shape: Shape,
+    pub path: Path,
+    pub at: Option<At>,
+}
+
+#[derive(Debug)]
+pub(super) struct At {
+    times: SeedTimes,
+    state: AtState,
+    reviewed: bool,
+}
+
+#[derive(Debug)]
+enum AtState {
+    Asking,
+    Waiting,
+    Running,
+    Checking(Box<[Check]>),
+    Landed,
+}
+
+#[derive(Debug)]
+struct Check {
+    context: Text,
+    state: SeedCheck,
 }
 
 #[derive(Debug)]
@@ -131,11 +161,8 @@ pub(super) struct Read {
 }
 
 pub(super) struct Triager {
-    pub name: Name,
-    pub words: Text,
     pub start: Name,
     pub read_issue: Text,
-    pub now: Text,
     pub again: Text,
 }
 
@@ -210,6 +237,28 @@ impl Record {
         Ok(Some(input::integer(d, at, max, &self.path.member(field))?))
     }
 
+    fn offset(&mut self, d: &Document, field: &[u8]) -> Result<Duration, Refusal> {
+        let seconds = self.number(d, field, MAX_OFFSET)?.ok_or(self.why(field, b"missing member"))?;
+        Ok(Duration::from_secs(seconds))
+    }
+
+    fn times(&mut self, d: &Document) -> Result<SeedTimes, Refusal> {
+        let created = self.offset(d, b"created")?;
+        let activity = self.offset(d, b"activity")?;
+        if activity > created {
+            return Err(self.why(b"activity", b"last event precedes creation"));
+        }
+        Ok(SeedTimes { created, activity })
+    }
+
+    fn name(&mut self, d: &Document) -> Result<Name, Refusal> {
+        let name = self.text(d, b"name", 32)?;
+        if name.contains(&b'/') {
+            return Err(self.why(b"name", b"a screenplay name cannot contain /"));
+        }
+        Ok(name)
+    }
+
     fn records(&mut self, d: &Document, field: &[u8], min: u32, max: u32) -> Result<List<Record>, Refusal> {
         let at = self.required(d, field)?;
         let p = self.path.member(field);
@@ -255,6 +304,9 @@ impl Record {
     }
 }
 
+// Offsets are written in seconds and must convert without saturation.
+const MAX_OFFSET: u64 = u64::MAX / 1_000_000_000;
+
 pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let document = input::document(bytes)?;
     let d = &document;
@@ -267,83 +319,172 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let issues = root.required(d, b"issues")?;
     let ci = root.required(d, b"ci")?;
     let tour_pace = root.required(d, b"tour_reply_pace")?;
-    let status = root.text(d, b"status", 4096)?;
+    let brief = brief(d, &mut root)?;
+    let review_approval = root.text(d, b"review_approval", 4096)?;
     let status_comments_complete = root.text(d, b"status_comments_complete", 4096)?;
     let otherwise = root.text(d, b"otherwise", 4096)?;
     let rows = root.records(d, b"work", 1, 32)?;
+    let chat_rows = root.records(d, b"chats", 1, 8)?;
+    let tour_rows = root.records(d, b"tours", 1, 2)?;
+    let chat_count = chat_rows.len().saturating_add(tour_rows.len());
+    let mut names = Set::with_capacity(rows.len().saturating_add(chat_count).saturating_add(1));
     let mut pieces = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         let item = piece(d, row)?;
-        if find_piece(pieces.as_slice(), &item.name).is_some() {
-            return Err(root.why(b"work", b"duplicate piece name"));
-        }
+        unique(&mut names, &item.name, &item.path)?;
         pieces.push(item).expect("one value per admitted row");
     }
-    let pieces = pieces.into_boxed();
-    let (prelude, mut chats, triager, bindings) = prelude(d, &mut root, &pieces)?;
-    let arrival_at = root.required(d, b"arrival")?;
-    let arrival = arrival(d, root.nested(d, arrival_at, b"arrival")?, &triager, &pieces, bindings.as_slice())?;
-    let rows = root.records(d, b"tours", 1, 2)?;
-    let mut tours: List<Tour> = List::with_capacity(rows.len());
-    for row in rows.into_boxed() {
-        let (tour, chat) = tour(d, row, &pieces)?;
-        for prior in &tours {
-            if prior.name == tour.name {
-                return Err(root.why(b"tours", b"duplicate tour name"));
-            }
-        }
-        chats.push((tour.name.clone(), chat)).expect("one value per admitted row");
+    let mut scripts = List::with_capacity(chat_count);
+    let mut chats = List::with_capacity(chat_rows.len());
+    let mut origins = arrival::Origins::with_capacity(pieces.len());
+    for mut row in chat_rows.into_boxed() {
+        let name = row.name(d)?;
+        unique(&mut names, &name, &row.path)?;
+        let (script, seed) = arrival_chat(d, &mut row, name, pieces.as_slice(), &mut origins)?;
+        keep_chat(&mut scripts, script, &row.path)?;
+        chats.push(seed).expect("one seed per chat");
+        row.finish(d)?;
+    }
+    let (triager, role) = triager(d, &mut root, pieces.as_slice(), &mut origins, &mut names)?;
+    let mut tours = List::with_capacity(tour_rows.len());
+    for row in tour_rows.into_boxed() {
+        let path = row.path.clone();
+        let (tour, chat) = tour(d, row, pieces.as_slice())?;
+        unique(&mut names, &tour.name, &path)?;
+        arrival::offer(
+            &mut origins,
+            pieces.as_slice(),
+            &tour.name,
+            chat.offer.as_ref().expect("tour offer"),
+            false,
+            &path,
+        )?;
+        keep_chat(&mut scripts, chat, &path)?;
         tours.push(tour).expect("one value per admitted row");
     }
-    let mut scripts: List<Chat> = List::with_capacity(chats.len());
-    for (_, chat) in chats.into_boxed() {
-        for prior in &scripts {
-            if prior.request == chat.request {
-                return Err(root.why(b"tours", b"duplicate chat request"));
-            }
-        }
-        scripts.push(chat).expect("one value per admitted row");
-    }
     root.finish(d)?;
-    let story = Story { project, owner, name, landing, prelude, arrival, tours: tours.into_boxed() };
+    let pieces = pieces.into_boxed();
+    let expanded = arrival::pieces(&pieces, &mut origins, &review_approval)?;
+    let arrival = Seed { chats: chats.into_boxed(), pieces: expanded, triager: Some(role), brief: Some(brief) };
+    let (prelude, marks) = played::derive(&pieces, &arrival)?;
+    let story = Story { project, owner, name, landing, prelude, arrival: marks, tours: tours.into_boxed() };
     Ok(Source {
         story,
-        seed: Seed { document, tree, issues, ci },
+        forge: ForgeSource { document, tree, issues, ci },
+        arrival,
         pieces,
         chats: scripts.into_boxed(),
         triager,
-        status,
+        review_approval,
         status_comments_complete,
         otherwise,
         tour_pace,
     })
 }
 
-type NamedChats = List<(Name, Chat)>;
-type Prelude = (Box<[Act]>, NamedChats, Triager, List<Binding>);
-
-fn prelude(d: &Document, root: &mut Record, pieces: &[Piece]) -> Result<Prelude, Refusal> {
-    let mut chats: NamedChats = List::with_capacity(24);
-    let mut triager = None;
-    let mut bindings = List::with_capacity(64);
-    let rows = root.records(d, b"prelude", 1, 16)?;
-    let mut prelude = List::with_capacity(rows.len());
-    for row in rows.into_boxed() {
-        let (act, binding) = act(d, row, pieces, chats.as_slice(), bindings.as_slice(), &mut triager)?;
-        if let (Act::Chat { name, .. }, Some(chat)) = (&act, binding) {
-            chats.push((name.clone(), chat)).expect("one value per admitted row");
-        }
-        bind(&act, pieces, &mut bindings)?;
-        prelude.push(act).expect("one value per admitted row");
+fn unique(names: &mut Set<Name>, name: &Name, path: &Path) -> Result<(), Refusal> {
+    if !names.insert(name.clone()).expect("one name per admitted row") {
+        return Err(input::why(&path.member(b"name"), b"duplicate screenplay name"));
     }
-    let Some(triager) = triager else {
-        return Err(root.why(b"prelude", b"missing Triager act"));
+    Ok(())
+}
+
+fn keep_chat(chats: &mut List<Chat>, chat: Chat, path: &Path) -> Result<(), Refusal> {
+    for prior in &*chats {
+        if prior.request == chat.request {
+            return Err(input::why(&path.member(b"request"), b"duplicate chat request"));
+        }
+    }
+    chats.push(chat).expect("one script per admitted row");
+    Ok(())
+}
+
+fn brief(d: &Document, root: &mut Record) -> Result<SeedBrief, Refusal> {
+    let at = root.required(d, b"brief")?;
+    let mut row = root.nested(d, at, b"brief")?;
+    let points = row.text(d, b"status", 4096)?;
+    let at = row.offset(d, b"ago")?;
+    row.finish(d)?;
+    Ok(SeedBrief { points, at })
+}
+
+fn triager(
+    d: &Document,
+    root: &mut Record,
+    pieces: &[Piece],
+    origins: &mut arrival::Origins,
+    names: &mut Set<Name>,
+) -> Result<(Triager, SeedTriager), Refusal> {
+    let at = root.required(d, b"triager")?;
+    let mut row = root.nested(d, at, b"triager")?;
+    let name = row.name(d)?;
+    unique(names, &name, &row.path)?;
+    let times = row.times(d)?;
+    let words = row.text(d, b"words", 120)?;
+    let start = row.text(d, b"start", 32)?;
+    let target = find(pieces, &start, &row, b"start")?;
+    let Some(at) = &target.at else {
+        return Err(row.why(b"start", b"must name a seeded change"));
     };
-    Ok((prelude.into_boxed(), chats, triager, bindings))
+    let eligible = match at.state {
+        AtState::Checking(_) => true,
+        AtState::Asking | AtState::Waiting | AtState::Running | AtState::Landed => false,
+    };
+    if !eligible || at.times.created > times.created || at.times.created < times.activity {
+        return Err(row.why(b"start", b"must name a checking change started during the Triager session"));
+    }
+    arrival::bind(origins, &start, arrival::Origin::Triager, &row.path.member(b"start"))?;
+    let read_issue = row.text(d, b"read_issue", 256)?;
+    let now = row.text(d, b"now", 4096)?;
+    let again = row.text(d, b"again", 4096)?;
+    row.finish(d)?;
+    let role = SeedTriager { name, words, now, times, conversation: Box::new([]) };
+    Ok((Triager { start, read_issue, again }, role))
+}
+
+fn arrival_chat(
+    d: &Document,
+    row: &mut Record,
+    name: Name,
+    pieces: &[Piece],
+    origins: &mut arrival::Origins,
+) -> Result<(Chat, SeedChat), Refusal> {
+    let times = row.times(d)?;
+    let accepted = row.flag(d, b"accepted")?;
+    let script = chat(d, row, pieces, false)?;
+    let (kind, offer) = if let Some(offer) = &script.offer {
+        arrival::offer(origins, pieces, &name, offer, accepted, &row.path)?;
+        let piece = find(pieces, &offer.work, row, b"offer")?;
+        if let Some(at) = &piece.at
+            && at.times.created > times.created
+        {
+            return Err(row.why(b"offer", b"work was accepted before the chat opened"));
+        }
+        (
+            ChatKind::Copy,
+            Some(SeedOffer {
+                way: offer.way.clone(),
+                title: piece.title.clone(),
+                words: piece.words.clone(),
+                accepted,
+            }),
+        )
+    } else {
+        if accepted {
+            return Err(row.why(b"accepted", b"Ask temper has no offer to accept"));
+        }
+        (ChatKind::AskTemper, None)
+    };
+    let seed = SeedChat { name, kind, words: script.request.clone(), offer, conversation: Box::new([]), times };
+    Ok((script, seed))
 }
 
 fn piece(d: &Document, mut row: Record) -> Result<Piece, Refusal> {
-    let name = row.text(d, b"name", 32)?;
+    let name = row.name(d)?;
+    let at = match row.take(d, b"at") {
+        Some(at) => Some(at_work(d, row.nested(d, at, b"at")?)?),
+        None => None,
+    };
     let title = title(d, &mut row)?;
     let words = row.text(d, b"words", 4096)?;
     let after = row.names(d, b"after")?;
@@ -355,8 +496,44 @@ fn piece(d: &Document, mut row: Record) -> Result<Piece, Refusal> {
     } else {
         Shape::Patch(patch(d, &mut row)?)
     };
+    let path = row.path.clone();
     row.finish(d)?;
-    Ok(Piece { name, title, words, after, shape })
+    Ok(Piece { name, title, words, after, shape, path, at })
+}
+
+fn at_work(d: &Document, mut row: Record) -> Result<At, Refusal> {
+    let times = row.times(d)?;
+    let reviewed = row.flag(d, b"reviewed")?;
+    let state = match row.text(d, b"state", 32)?.as_ref() {
+        b"asking" => AtState::Asking,
+        b"waiting" => AtState::Waiting,
+        b"running" => AtState::Running,
+        b"checking" => {
+            let rows = row.records(d, b"checks", 1, crate::forge::limits().limits.contexts)?;
+            let mut checks = List::with_capacity(rows.len());
+            for row in rows.into_boxed() {
+                checks.push(check(d, row)?).expect("one state per context");
+            }
+            AtState::Checking(checks.into_boxed())
+        }
+        b"landed" => AtState::Landed,
+        _ => return Err(row.why(b"state", b"unknown arrival state")),
+    };
+    row.finish(d)?;
+    Ok(At { times, state, reviewed })
+}
+
+fn check(d: &Document, mut row: Record) -> Result<Check, Refusal> {
+    let context = row.text(d, b"context", 100)?;
+    let state = if let Some(ago) = row.number(d, b"ago", MAX_OFFSET)? {
+        SeedCheck::Passed { ago: Duration::from_secs(ago) }
+    } else if let Some(left) = row.number(d, b"left", MAX_OFFSET)? {
+        SeedCheck::Running { left: Duration::from_secs(left) }
+    } else {
+        SeedCheck::Blocked
+    };
+    row.finish(d)?;
+    Ok(Check { context, state })
 }
 
 fn title(d: &Document, row: &mut Record) -> Result<Text, Refusal> {
@@ -496,18 +673,6 @@ fn component(part: &[u8]) -> bool {
     !part.is_empty() && part != b"." && part != b".." && !part.contains(&0)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Receipt {
-    Chat,
-    Work,
-    Goal,
-    Land,
-    Milestone,
-    Triager,
-}
-
-type Binding = (Name, Receipt);
-
 #[expect(clippy::manual_find, reason = "step code searches the source without an iterator closure")]
 fn find_piece<'a>(pieces: &'a [Piece], name: &[u8]) -> Option<&'a Piece> {
     for piece in pieces {
@@ -522,202 +687,15 @@ fn find<'a>(pieces: &'a [Piece], name: &[u8], row: &Record, field: &[u8]) -> Res
     find_piece(pieces, name).ok_or(row.why(field, b"names no piece of work"))
 }
 
-fn receipt(way: &[u8], piece: &Piece, row: &Record) -> Result<Receipt, Refusal> {
-    match (&piece.shape, way) {
-        (Shape::Patch(_), b"land") => Ok(Receipt::Land),
-        (Shape::Patch(_), b"change") => Ok(Receipt::Work),
-        (Shape::Goal(_), b"goal") => Ok(Receipt::Goal),
-        (Shape::Milestone(_), b"milestone") => Ok(Receipt::Milestone),
-        (Shape::Patch(_) | Shape::Goal(_) | Shape::Milestone(_), _) => {
-            Err(row.why(b"way", b"way does not fit the piece of work"))
-        }
-    }
-}
-
-fn accept(
-    d: &Document,
-    row: &mut Record,
-    wanted: Name,
-    pieces: &[Piece],
-    chats: &[(Name, Chat)],
-) -> Result<Act, Refusal> {
-    let chat = row.text(d, b"chat", 32)?;
-    let mut offered = None;
-    for (name, opened) in chats {
-        if *name == chat {
-            offered = opened.offer.as_ref();
-        }
-    }
-    let Some(offer) = offered else {
-        return Err(row.why(b"chat", b"expected an earlier chat with an offer"));
-    };
-    if wanted != offer.work {
-        return Err(row.why(b"accept", b"must name the work offered by the chat"));
-    }
-    let goals = match &find(pieces, &wanted, row, b"accept")?.shape {
-        Shape::Milestone(goals) => goals.clone(),
-        Shape::Goal(_) | Shape::Patch(_) => Box::new([]),
-    };
-    Ok(Act::Accept { name: wanted, chat, way: offer.way.clone(), goals })
-}
-
-fn act(
-    d: &Document,
-    mut row: Record,
-    pieces: &[Piece],
-    chats: &[(Name, Chat)],
-    bindings: &[Binding],
-    triager: &mut Option<Triager>,
-) -> Result<(Act, Option<Chat>), Refusal> {
-    let (act, chat) = if let Some(at) = row.take(d, b"await") {
-        let landed = row.names_at(d, at, b"await")?;
-        require_landable(bindings, &landed, &row, b"await")?;
-        (Act::Await { landed }, None)
-    } else if let Some(at) = row.take(d, b"accept") {
-        let wanted = row.nonempty(d, at, b"accept", 32)?;
-        (accept(d, &mut row, wanted, pieces, chats)?, None)
-    } else if let Some(at) = row.take(d, b"work") {
-        let name = row.nonempty(d, at, b"work", 32)?;
-        let piece = find(pieces, &name, &row, b"work")?;
-        let way = row.text(d, b"way", 32)?;
-        if ![Receipt::Goal, Receipt::Work].contains(&receipt(&way, piece, &row)?) {
-            return Err(row.why(b"way", b"this way needs a copy offer"));
-        }
-        for after in &piece.after {
-            require_binding(bindings, after, &[Receipt::Work, Receipt::Goal, Receipt::Land], &row, b"work")?;
-        }
-        (Act::Work { name, way, words: words(&piece.title, &piece.words), after: piece.after.clone() }, None)
-    } else if let Some(at) = row.take(d, b"triager") {
-        let name = row.nonempty(d, at, b"triager", 32)?;
-        if triager.is_some() {
-            return Err(row.why(b"triager", b"only one project Triager"));
-        }
-        let words = row.text(d, b"words", 120)?;
-        let start = row.text(d, b"start", 32)?;
-        let Shape::Patch(_) = find(pieces, &start, &row, b"start")?.shape else {
-            return Err(row.why(b"start", b"must name a change"));
-        };
-        *triager = Some(Triager {
-            name: name.clone(),
-            words: words.clone(),
-            start,
-            read_issue: row.text(d, b"read_issue", 256)?,
-            now: row.text(d, b"now", 4096)?,
-            again: row.text(d, b"again", 4096)?,
-        });
-        (Act::Triager { name, words }, None)
-    } else {
-        let name = row.text(d, b"chat", 32)?;
-        let ask_temper = row.flag(d, b"ask_temper")?;
-        let chat = chat(d, &mut row, pieces, false)?;
-        if ask_temper == chat.offer.is_some() {
-            return Err(row.why(b"chat", b"Ask temper replies in words; a copy chat offers work"));
-        }
-        (Act::Chat { name, words: chat.request.clone(), ask_temper }, Some(chat))
-    };
-    row.finish(d)?;
-    Ok((act, chat))
-}
-
-fn bind(act: &Act, pieces: &[Piece], bindings: &mut List<Binding>) -> Result<(), Refusal> {
-    let p = Path::root().member(b"prelude");
-    let (name, receipt) = match act {
-        Act::Await { .. } => return Ok(()),
-        Act::Chat { name, .. } => (name, Receipt::Chat),
-        Act::Triager { name, .. } => (name, Receipt::Triager),
-        Act::Accept { name, way, .. } if way.as_ref() == b"land" => (name, Receipt::Land),
-        Act::Accept { name, way, .. } if way.as_ref() == b"milestone" => (name, Receipt::Milestone),
-        Act::Work { name, way, .. } | Act::Accept { name, way, .. } if way.as_ref() == b"goal" => (name, Receipt::Goal),
-        Act::Work { name, .. } | Act::Accept { name, .. } => (name, Receipt::Work),
-    };
-    add_binding(bindings, name, receipt, &p)?;
-    let Act::Accept { goals, .. } = act else { return Ok(()) };
-    for goal in goals {
-        let Some(Piece { shape: Shape::Goal(_), .. }) = find_piece(pieces, goal) else {
-            return Err(input::why(&p, b"milestone names work that is not a goal"));
-        };
-        add_binding(bindings, goal, Receipt::Goal, &p)?;
-    }
-    Ok(())
-}
-
-fn add_binding(bindings: &mut List<Binding>, name: &[u8], receipt: Receipt, path: &Path) -> Result<(), Refusal> {
-    for (known, _) in &*bindings {
-        if known.as_ref() == name {
-            return Err(input::why(path, b"two receipts bind the same name"));
-        }
-    }
-    if bindings.push((name.into(), receipt)).is_err() {
-        return Err(input::why(path, b"too many receipt bindings"));
-    }
-    Ok(())
-}
-
-fn require_binding(
-    bindings: &[Binding],
-    name: &[u8],
-    receipts: &[Receipt],
-    row: &Record,
-    field: &[u8],
-) -> Result<(), Refusal> {
-    for (known, receipt) in bindings {
-        if known.as_ref() == name && receipts.contains(receipt) {
-            return Ok(());
-        }
-    }
-    Err(row.why(field, b"name does not bind to a receipt of that kind"))
-}
-
-fn require_landable(bindings: &[Binding], names: &[Name], row: &Record, field: &[u8]) -> Result<(), Refusal> {
-    for name in names {
-        require_binding(bindings, name, &[Receipt::Goal, Receipt::Work, Receipt::Land], row, field)?;
-    }
-    Ok(())
-}
-
-fn arrival(
-    d: &Document,
-    mut row: Record,
-    role: &Triager,
-    pieces: &[Piece],
-    bindings: &[Binding],
-) -> Result<Arrival, Refusal> {
-    let landed = row.names(d, b"landed")?;
-    let question = row.optional(d, b"question", 32)?;
-    let triager = row.optional(d, b"triager", 32)?;
-    let landing = row.optional(d, b"landing", 32)?;
-    let checking = if let Some(work) = row.optional(d, b"checking", 32)? {
-        if work != role.start {
-            return Err(row.why(b"checking", b"must name the change the Triager starts"));
-        }
-        Some(Triaged { role: role.name.clone(), title: find(pieces, &work, &row, b"checking")?.title.clone() })
-    } else {
-        None
-    };
-    require_landable(bindings, &landed, &row, b"landed")?;
-    if let Some(goal) = &question {
-        require_binding(bindings, goal, &[Receipt::Goal], &row, b"question")?;
-        let Shape::Goal(Goal { route: Route::Ask(_), .. }) = &find(pieces, goal, &row, b"question")?.shape else {
-            return Err(row.why(b"question", b"must name a goal with a question"));
-        };
-    }
-    if let Some(role) = &triager {
-        require_binding(bindings, role, &[Receipt::Triager], &row, b"triager")?;
-    }
-    if let Some(work) = &landing {
-        require_binding(bindings, work, &[Receipt::Land], &row, b"landing")?;
-    }
-    let brief = row.flag(d, b"brief")?;
-    row.finish(d)?;
-    Ok(Arrival { landed, question, triager, checking, landing, brief })
-}
-
 fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Result<Chat, Refusal> {
     let request = row.text(d, b"request", 220)?;
     let say = row.optional(d, b"say", 4096)?;
     let offer = if let Some(work) = row.optional(d, b"offer", 32)? {
         let way = row.text(d, b"way", 32)?;
-        receipt(&way, find(pieces, &work, row, b"offer")?, row)?;
+        let piece = find(pieces, &work, row, b"offer")?;
+        if !arrival::fits(piece, &way) {
+            return Err(row.why(b"way", b"way does not fit the piece of work"));
+        }
         let rows = row.records(d, b"reads", 1, 4)?;
         let mut reads = List::with_capacity(rows.len());
         for mut row in rows.into_boxed() {
@@ -727,7 +705,7 @@ fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Resul
             reads.push(Read { path, cue }).expect("one value per admitted row");
         }
         let reads = reads.into_boxed();
-        if let Shape::Milestone(goals) = &find(pieces, &work, row, b"offer")?.shape {
+        if let Shape::Milestone(goals) = &piece.shape {
             let mut asks = false;
             for goal in goals {
                 let Shape::Goal(goal) = &find(pieces, goal, row, b"offer")?.shape else {
@@ -753,7 +731,7 @@ fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Resul
 }
 
 fn tour(d: &Document, mut row: Record, pieces: &[Piece]) -> Result<(Tour, Chat), Refusal> {
-    let name = row.text(d, b"name", 32)?;
+    let name = row.name(d)?;
     let title = titled(d, &mut row, 96)?;
     let length = row.text(d, b"length", 48)?;
     let chat = chat(d, &mut row, pieces, true)?;

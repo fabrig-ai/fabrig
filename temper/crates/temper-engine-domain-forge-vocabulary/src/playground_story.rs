@@ -69,11 +69,13 @@ pub enum Act {
 }
 
 /// Facts at arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
-/// Allocation visits chats first, then pieces, in the order of each slice.
+/// Allocation visits the chats, then the pieces, then the standing Triager.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Seed {
     pub chats: Box<[SeedChat]>,
     pub pieces: Box<[SeedPiece]>,
+    pub triager: Option<SeedTriager>,
+    pub brief: Option<SeedBrief>,
 }
 
 /// The bodies of committed worker turns, in conversation order.
@@ -122,6 +124,7 @@ pub enum Requester {
     Person,
     Chat(Name),
     Piece(Name),
+    Triager,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -129,7 +132,42 @@ pub enum PieceState {
     Asking { question: Box<[u8]>, choices: Box<[Box<[u8]>]> },
     Waiting,
     Running,
-    Checking { files: Box<[SeedFile]>, ci_left: Duration },
+    Checking { files: Box<[SeedFile]>, checks: Box<[SeedCheck]> },
+    Landed { files: Box<[SeedFile]>, report: Option<Box<[u8]>> },
+    Ended { result: SeedResult },
+}
+
+/// One per CI context, in repository order: passed first, then at most one
+/// running. Blocked contexts follow only a running context.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SeedCheck {
+    Passed { ago: Duration },
+    Running { left: Duration },
+    Blocked,
+}
+
+/// How an agent inside a change ended.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SeedResult {
+    Change,
+    Approved { words: Box<[u8]> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedTriager {
+    pub name: Name,
+    pub words: Box<[u8]>,
+    /// The headline line, a newline, and the rest of the standing agent's Now.
+    pub now: Box<[u8]>,
+    pub conversation: Conversation,
+    pub times: SeedTimes,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SeedBrief {
+    pub points: Box<[u8]>,
+    /// How long before the start the brief was written.
+    pub at: Duration,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
