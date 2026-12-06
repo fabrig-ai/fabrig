@@ -3,8 +3,6 @@
 2026-12-06. Where the tree's code lags or departs from [keys.md](keys.md).
 
 
-- **Not yet:** 3 and 7: Status's ended work rows and Show more key
-  are not yet built [in flight: change 36265].
 
 - **Design departs:** 1 and 3: `/` in the list and `n` on a chat's row
   keep the box's words, where the request has `/` open the commands'

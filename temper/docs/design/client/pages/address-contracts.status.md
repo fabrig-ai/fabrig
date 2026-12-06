@@ -5,8 +5,6 @@
 
 
 
-- **Not yet:** 1, `Work { project }`: the page does not yet open its
-  reads or take its acts [in flight: change 36256].
 
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
   because `temper-client-view`'s `pages/terminal.rs`, `under`, reuses
