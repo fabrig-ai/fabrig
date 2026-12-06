@@ -1,6 +1,15 @@
 offer = ["land", "change", "goal", "milestone"]
 default = "goal"
 
+# The chat's recipe (temper/docs/design/protocol/way-file.md, 6.1): the stock's,
+# with a second model its sub-agents may run on, for the review its charter asks
+# of each draft. It names no main model: the one a chat starts on stays its own.
+[chat]
+executor = { agent = "chat", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
+contract = "report"
+holds = ["copy"]
+conversation = true
+
 # What an agent may decide for a person (temper/docs/design/domain/forge/attention.md, 6),
 # for every way here. The stock's classes, with product choices at must-ask, so
 # that a hands-off dial decides everything but those, and the kinds that always
