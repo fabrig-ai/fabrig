@@ -6,7 +6,7 @@
 )]
 use super::*;
 use crate::backend::fixtures::COMPLETION;
-use alloc::{string::ToString, vec, vec::Vec};
+use alloc::{format, string::ToString, vec, vec::Vec};
 use fixtures::records as active;
 use fixtures::{env, request};
 use smith_domain::tools::{Effect, Grants};
@@ -273,6 +273,57 @@ fn repeated_structured_calls_use_the_last_position_and_the_result_outcome() {
         assert!(up.is_empty(), "one completion and no structured built-in results");
         assert!(below.is_empty(), "program-owned calls have no smith reply");
         assert_eq!(backend.startup.phase(), State::Running);
+    }
+}
+
+#[test]
+fn a_result_resolves_a_full_backlog_and_its_open_message_in_order() {
+    use serde_json::json;
+
+    let mut backend = active();
+    fixtures::retain_request(report_request(&backend), &mut backend);
+    let mut up = Queue::with_capacity(32);
+    let mut below = Queue::with_capacity(64);
+    for sequence in 1_u64..=5 {
+        let record = json!({
+            "type":"assistant",
+            "message":{
+                "id":format!("message-{sequence}"),
+                "content":[
+                    {"type":"text","text":format!("part {sequence}")},
+                    {"type":"tool_use","id":format!("outcome-{sequence}"),"name":"StructuredOutput","input":{"outcome":{}}}
+                ],
+                "usage":{"input_tokens":sequence}
+            }
+        });
+        backend.line(&env(0), &serde_json::to_vec(&record).expect("record"), &mut up, &mut below);
+        assert!(up.is_empty(), "the outcome is still pending");
+    }
+    assert_eq!(backend.turns.ready.len(), 4);
+    assert!(backend.turns.message.is_some());
+
+    backend.line(&env(0), br#"{"type":"result","is_error":false,"structured_output":{"outcome":{"form":"report","text":"done","fields":{}}}}"#, &mut up, &mut below);
+    match up.pop() {
+        Some(ToDomain::Text { .. }) => {}
+        Some(ToDomain::Failed { detail, .. }) => panic!("{}", alloc::string::String::from_utf8_lossy(&detail)),
+        _ => panic!("first completion's text"),
+    }
+    let Some(ToDomain::Completed { completion: first, .. }) = up.pop() else { panic!("first completion") };
+    assert!(up.is_empty());
+    assert!(backend.turns.message.is_none());
+    assert_eq!(backend.turns.ready.len(), 4);
+    for (sequence, completion) in (1_u64..=5).zip(core::iter::once(&first).chain(backend.turns.ready.iter())) {
+        assert_eq!(completion.usage.input_tokens, Some(sequence));
+        let expected = format!("part {sequence}");
+        let mut blocks = completion.content.iter();
+        let Some(llm::Said::Text { text, .. }) = blocks.next() else { panic!("ordered text") };
+        assert_eq!(text.as_ref(), expected.as_bytes());
+        if sequence == 5 {
+            let Some(llm::Said::ToolCall { name, input, .. }) = blocks.next() else { panic!("last outcome") };
+            assert_eq!(name.as_ref(), b"finish");
+            assert_eq!(input.as_ref(), br#"{"form":"report","text":"done","fields":{}}"#);
+        }
+        assert!(blocks.next().is_none());
     }
 }
 

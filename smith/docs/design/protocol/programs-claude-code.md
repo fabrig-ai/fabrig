@@ -280,6 +280,9 @@
   It waits within the bounded completion backlog until that result supplies
   the finish input, which replaces the call in its block position in that
   same completion. No extra completion is synthesized for that call.
+  The backlog holds four completions while an assistant message is open.
+  The final result can close that message behind all four before resolving
+  the outcome. Ordinary message boundaries retain the four-completion bound.
   Following messages retain their own blocks and single-counted usage,
   and cannot pass the held outcome. If the model calls `StructuredOutput`
   more than once before the result, that result supplies one `finish`
