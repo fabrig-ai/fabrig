@@ -537,8 +537,6 @@ Each waits for what is named, and adds without changing what `tree.md`, sections
 - **A block kept read:** `read_growing` reads its whole text at each call,
   and a closed block's nodes come out the same (`markdown.md`). Keeping them,
   so a block is read once, waits for a text whose reading a person can see.
-- **The file picker part** (web/README.md, section 12): an effect's part in a
-  browser, waiting for its first application.
 - **Parts for a phone or a desktop,** as `skein-ui-web`'s are a
   browser's: each waits for an application shipping on that platform;
   until then its shell is the application's (`shells.md`).

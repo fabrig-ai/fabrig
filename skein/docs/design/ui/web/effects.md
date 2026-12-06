@@ -133,7 +133,7 @@ its own closed enum, asking its platform for what is outside the tree (a
 share sheet, a clipboard write, a file picked).
 
 - **Carried out by its shell:** its own code over the glue, or a part of
-  skein's where one exists (the file picker, when it comes: `README.md`, section 12),
+  skein's where one exists (the clipboard, full screen and files, below),
   giving back **exactly one report per effect,** carrying its token:
   done, refused, failed, or its result (a file's name, type and bytes,
   within the bound the effect states). One the shell cannot carry out is
@@ -176,6 +176,45 @@ share sheet, a clipboard write, a file picked).
     person is the application's, which draws it.
   - *A page with none,* the worker's or a test's unless it says
     otherwise, reports each request `Refused`.
+- **Files,** a part of skein's: the files a person gives the page,
+  picked, dropped or pasted, each read whole within the bound the
+  application states, never cut (../README.md, section 11):
+  - *The bound:* at most a number of files, each at most a number of
+    bytes, the application's, given as it makes the part, for drops and
+    pastes, and with each pick.
+  - *Picked,* asked in the turn of a person's act, as a tab is: the
+    part's own `<input type="file">`, outside the page's tree and never
+    drawn, `multiple` where the bound takes more than one file, its
+    `click()` within the act's event. The person's choice reports
+    `Picked`, its files in the order the browser lists them; a cancel,
+    the input's `cancel`, reports `Refused`. A pick asked while one is
+    open, or with no person's activation (`navigator.userActivation`
+    not active), where the browser would open none and say nothing, is
+    reported `Refused` at once.
+  - *Dropped:* a drag carrying files (`Files` among its
+    `dataTransfer.types`) has its `dragover`'s default prevented and its
+    drop effect `copy`, wherever on the page it is, so that the browser
+    never opens a dropped file in the page's tab; its drop reports
+    `Dropped` with its files. A drag carrying no file, text or a link,
+    stays the browser's.
+  - *Pasted:* a paste whose clipboard holds a file and no `text/plain`
+    (a screenshot copied, an image copied from a page) has its default
+    prevented and reports `Pasted` with its files. One holding text
+    stays the browser's, so a spreadsheet's cells, copied with their
+    picture beside them, come as text.
+  - *Listened on the document:* a drop or a paste is reported wherever
+    on the page it lands, naming no node; the application takes the
+    files where its page takes them, and lets them go elsewhere. A page
+    whose shell makes no files part keeps the browser's own drop and
+    paste.
+  - *Each file* is reported with its name, as the browser gives it, its
+    media type, perhaps empty, and its size; and its bytes, read whole
+    (`Blob.arrayBuffer`), `Whole` where within the bound; `Past` beyond
+    it, unread; `Unread` where the read failed. Files past the bound's
+    number are counted, unread. Each pick, drop or paste is one report,
+    once all its files are read, through the inbox.
+  - *A page with none,* the worker's or a test's unless it says
+    otherwise, reports each pick `Refused`.
 - **A reload ends what is in flight:** an effect asked before it gives
   no report after it; the state machine starts again from its small
   store (`README.md`, section 4), which holds no effect in flight. A reload leaves
