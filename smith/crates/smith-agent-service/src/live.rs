@@ -1,7 +1,7 @@
-//! Holds admitted runs of main-conversation text and tool input until a piece or interval ends.
+//! Sends main-conversation tool starts and holds live text and input until a piece or interval ends.
 //! Never chooses a completion or retains provider bytes past the held-byte bound.
 //! `act` advances the buffer through a concrete host connection; `deadline` names its oldest hold.
-//! Contracts: smith/docs/design/protocol/channel.md, 7; smith/docs/design/protocol/limits-derivation.md, 1.6.
+//! Contracts: smith/docs/design/protocol/channel.md, 4 and 7; smith/docs/design/protocol/limits-derivation.md, 1.6.
 use crate::service::link::HostLink;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Map, Queue, Time, Token, Writer};
@@ -115,7 +115,7 @@ impl Live {
                 self.open(owner, self.last_turn.checked_add(1).expect("bounded turns"), retry, room);
             }
             Action::Delta { owner, bytes } => self.delta(owner, bytes, now, room),
-            Action::Call { owner, index, id, tool } => self.call(owner, index, id, tool),
+            Action::Call { owner, index, id, tool } => self.call(owner, index, id, tool, room),
             Action::Arguments { owner, index, bytes } => self.arguments(owner, index, bytes, now, room),
             Action::End { turn } => {
                 self.end(room);
@@ -132,11 +132,15 @@ impl Live {
         self.input_next = 0;
     }
 
-    fn call(&mut self, owner: Token, index: u32, id: &[u8], tool: &[u8]) {
-        match &self.stream {
-            Some(stream) if stream.owner == owner && !stream.ended => {}
+    fn call(&mut self, owner: Token, index: u32, id: &[u8], tool: &[u8], room: &mut HostLink<'_>) {
+        match &self.ask {
+            Some(ask) if ask.input => {}
             Some(_) | None => return,
         }
+        let (turn, retry) = match &self.stream {
+            Some(stream) if stream.owner == owner && !stream.ended => (stream.turn, stream.retry),
+            Some(_) | None => return,
+        };
         if let Some(previous) = self.current.take()
             && self.calls.get(&previous).expect("open call").held == 0
         {
@@ -153,6 +157,13 @@ impl Live {
         if identity.measure(&smith_channel::CEILINGS).is_err() {
             return;
         }
+        // A start closes the preceding piece, but must not overtake held bytes.
+        self.pump(Time::from_nanos(u64::MAX), room);
+        let kind = channel::PieceKind::Input { id: &identity.id, tool: &identity.tool };
+        if self.first.is_none() && room.takes(kind, 0) {
+            room.send(Piece { kind, turn, retry, offset: 0, bytes: &[] });
+        }
+        // A start without room is dropped, not queued for a later call to overtake.
         self.calls.insert(index, Call { identity, held: 0 }).expect("one identity per held byte plus open call");
         self.current = Some(index);
     }
