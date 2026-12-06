@@ -25,6 +25,8 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 
 ## 3. A holding
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 8: a finding routed to a goal starts no holding there; it is part of the goal's acceptance, which its closer checks.
+
 - **Who and what:** an owner (a connector, such as temper's findings, or jig itself for questions and proposals), a subject the owner names in at most 64 bytes (`2/174`, a question's number), the holder task, and a **generation** the owner advances each time the holding starts again: filed, handed back, reopened after a repair. Receipts, deferrals and reminders are kept per generation, so a stale receipt or settle from an earlier holding of the same subject changes nothing.
 - **Started by the assignment,** in the owner's decision that assigns the work, before and whatever any send does: a finding filed to its holder or routed to a goal, a question asked. A holding whose first signal was refused, merged away or never sent is owed all the same.
 - **Ended by the owner:** settled (5), or transferred, the old generation ending as the new holder's starts, or ended with the holder, as a task that ends leaves the owner to reassign or close it.
@@ -41,7 +43,7 @@ Draft, 2026-12-01, on the user's word, revised the same day after its review rou
 ## 5. Settled, deferred, owed
 
 - **Settled,** by the owner's own act on the work, in one decision that also retires the holding's pending signals and reminders: a finding the triager routed, repaired, backlogged, dropped or handed on; a finding routed to a goal, when the goal ends and its tier judges it, or the goal hands it on; a question answered; a proposal decided. A fence that commits after a settle completes its offer and reopens nothing; a settle after a receipt still ends the holding.
-- **Deferred,** by the holder: the work, why, and until what, as `deferred-questions.md`, 4 defers a question: an answer it asked for, a task's end, or a time, at most six hours ahead (the user, 2026-12-01); a deferral reaching six hours ends and the holding is owed again. A finding's `defer` is the `finding` tool's act; a question's stays `message`'s `defer` form. Met, it wakes the holder with "your deferral of 2/174 is met"; dead, the holding is owed again. A triager's queue of findings it means to group becomes deferrals with their reason, "grouping with 2/162 and 2/163", instead of silence. `waits-and-proofs.md` narrows this: a deferral names no time and no task outside the holder's work (5), a triager groups by routing together or by the backlog (7), and a finding routed to a goal is no holding there but part of the goal's acceptance (8).
+- **Deferred,** by the holder: the work, why, and until what, as `deferred-questions.md`, 4 defers a question: an answer it asked for, a task's end, or a time, at most six hours ahead (the user, 2026-12-01); a deferral reaching six hours ends and the holding is owed again. A finding's `defer` is the `finding` tool's act; a question's stays `message`'s `defer` form. Met, it wakes the holder with "your deferral of 2/174 is met"; dead, the holding is owed again. A triager's queue of findings it means to group becomes deferrals with their reason, "grouping with 2/162 and 2/163", instead of silence. `waits-and-proofs.md` narrows this: a deferral names no time and no task outside the holder's work (6), a triager groups by routing together or by the backlog (7), and a finding routed to a goal is no holding there but part of the goal's acceptance (8).
 - **Owed:** heard, neither settled nor deferred. So for every holding the owner can say which: unheard, blocked, owed, deferred until what, or settled.
 
 ## 6. What the holder sees
@@ -77,6 +79,8 @@ So the code is one holding record in jig's task domain, used first by questions 
 
 ## 10. Where it applies
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 8: a finding routed to a goal starts no holding there; the goal's closer checks it instead.
+
 Ranked by the harm a lost or forgotten one does today, from the survey of 12-01.
 
 | What | Owner | Settled when | Kind |
@@ -103,6 +107,8 @@ Once a thing is confirmed in a person's inbox, the person owns it (the user, 202
 - **One decision for both halves:** a receipt and the fence, a settle and the retiring of its signals, are committed together, through the root's decision as connector asks and writes already are.
 
 ## 13. How it's tested
+
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6 and 8: no case defers until a time, or starts a finding's holding at a goal.
 
 Focused and fuzzy suites only.
 

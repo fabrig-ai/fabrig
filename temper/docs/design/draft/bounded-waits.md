@@ -130,6 +130,8 @@ A bound is wall time from *since*. A worker's suspension or a forge outage the e
 
 ### 5.1 What can wake a parked task
 
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6: no run arms a timer or subscribes; a parked task's wakes are those its work installs, a delegate's `wake` mark among them.
+
 A task parked, with no live run, can be moved by its **wakes**: a timer it armed; a subscription to a task that can still end or message it; an entry waiting at a party; or a source of messages its wake policy lets through, a requester's words to a chat or a standing role among them. Its **prerequisites**, dependencies and resource holds, are a separate matter: they are bounded by its deadline and by the queue's bound (4.1), and jig checks them for circles when they are made (`jig/docs/design/domain/tasks/holds.md`, 7).
 
 A wake is **dead** when it can't come: a subscription to a task that waits, through an open question or a held answer, on this task's own answer; a task that has ended without messaging; an entry that has been withdrawn.
@@ -153,6 +155,8 @@ An answer that a change's or a closer's relay holds, for a pending dependency or
 Every message a route accepts is delivered, recorded, or refused with words saying why and what to do instead. A party's words to a change with no live producer are refused, naming the amendment that would carry them (`../domain/forge/change/questions.md`, 1). A party's words to a change with a live producer pass to it, as a task's do. An answer that matches no open question, at a change or at a closer, is refused to its sender, naming the question that is open.
 
 ### 6.3 A wait on any task its party can read
+
+Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 6: no agent watches a task by `subscribe`; a deferral names only the holder's own work. Dependencies on any readable task stand.
 
 A task may depend on, or watch, any task in its project that the party who requested its tree can read, not only one it references. The admission checks that read access when the edge is made, with the circle check for a dependency (5.1). A later loss of access ends the watch, with a notice to the watcher. A change's `after` may name such a task, and so may a run's `subscribe`. Person and authorized-maker batches keep the wider admission they have.
 
