@@ -29,7 +29,7 @@ open questions await the user (section 9).
   while a read the person waits on is out.
 - **Opened at once, then caught up** (section 5): opening a kept chat
   draws what is kept, then reads what was committed since, which comes
-  in at the conversation's end.
+  in at the conversation's end. Meanwhile the working row says so.
 - **What doesn't change** (section 8): the engine, the wire, the
   browser, the watches' room, and what a chat draws and how it reads
   back.
@@ -134,11 +134,14 @@ open questions await the user (section 9).
 - **Taken, not copied:** the page takes the chat's window out of the
   store and resumes its thread from it. While open, the chat is not
   kept. The page watches the task's document and its run as today.
-- **Drawn at once:** where the window fills the body or holds the
-  chat's start, the conversation is drawn in the first frame, following
-  its end. Otherwise the opening reads earlier pages from the window's
-  oldest line, as `../client/tui/pages/chat.md`, 1, *It opens at its
-  end*, has it from nothing.
+- **Drawn at once** (the user's choice of 2026-12-06, "yes, maybe with
+  a loading indicator", over waiting a round trip for the task's
+  document): where the window fills the body or holds the chat's start,
+  the conversation is drawn in the first frame, following its end,
+  before the TUI knows whether turns were committed since. Otherwise the
+  opening reads earlier pages from the window's oldest line, as
+  `../client/tui/pages/chat.md`, 1, *It opens at its end*, has it from
+  nothing.
 - **Caught up at its end:** the document's first delivery says how far
   the chat has committed. Where that is past the window's end, the
   thread reads the tail from the end. The new lines come in at the
@@ -151,6 +154,23 @@ open questions await the user (section 9).
   while it was kept shows its kept end for at most three round trips:
   the document's, then two pages. jig's thread holds this bound, which
   its catch-up lacks today (section 2).
+- **Said while it catches up:** the working row, at the conversation's
+  end where the new lines come in (`../client/tui/pages/chat.md`, 1,
+  *The working row*), takes one more case, after the agent's work and
+  the chat's wait and before *Otherwise*, so that "Working" still says
+  first that lines are coming. Its words are in `tui-hint`, with no mark
+  and no time, like "Loading earlier turns…" at the conversation's top:
+  - "Checking for newer turns…" from the first frame until the task's
+    document first comes. That takes a round trip, whether or not
+    anything is newer.
+  - "Loading newer turns…" while the tail is read, until it meets the
+    kept end or replaces the window.
+  - "Couldn't load newer turns." after a lasting failure of that read,
+    until a later read of the end succeeds.
+  - Nothing once the chat is caught up. Its blank row stands alone, as
+    in *Otherwise*, so the conversation does not move when the words go.
+  A chat opened from nothing, or a kept one whose document has come,
+  shows none of them.
 
 ## 6. Its figures
 
@@ -189,12 +209,17 @@ the plan's to check against that section.
    with a scripted client: after the start's reads, the five newest
    are read in turn, the sixth never; no read is asked while the page's
    is out; a state change reads that chat's tail.
-4. **The TUI:** a kept chat draws its conversation in the first frame.
-   Checked by a temper-client-shell-tui test: open a chat, go back, open
-   it again, and the first frame holds its lines with no activity read
-   out.
-5. **The design:** `../client/tui/pages/chat.md`, 1, *Reading back*,
-   `../client/tui/pages/launchpad.md`, 2,
+4. **The TUI:** a kept chat draws its conversation in the first frame,
+   and its working row says how far the catch-up has got. Checked by
+   temper-client-shell-tui tests: open a chat, go back, open it again,
+   and the first frame holds its lines, no activity read out and
+   "Checking for newer turns…" in the working row. Then the document
+   comes with nothing newer, and the row says nothing. Then the
+   document comes with newer turns, the row says "Loading newer turns…",
+   and the tail's lines come in at the end. A "Working" chat's row says
+   "Working" throughout.
+5. **The design:** `../client/tui/pages/chat.md`, 1, *Reading back* and
+   *The working row*, `../client/tui/pages/launchpad.md`, 2,
    jig's `client/domain/client/conversations.md`, 1 and 4, and
    `../protocol/configuration/limits-client.md`, 1, written from this
    draft.
@@ -210,17 +235,13 @@ the plan's to check against that section.
 
 ## 9. Open questions
 
-1. **Draw a kept chat before its document says it is current?**
-   Recommended: yes, draw it at once and let the newest turns come in at
-   its end (section 5). The alternative waits for the document, one
-   round trip, and draws it caught up; still faster than today.
-2. **Which kept chats the read ahead refreshes after the start.**
+1. **Which kept chats the read ahead refreshes after the start.**
    Recommended: a top-five chat whose row's state changed (section 4).
    Alternatives: none after the start, refreshed only on opening; or a
    watch on each top-five chat's document, which takes 5 of the 48
    watches.
-3. **The figures** of section 6, all of them the user's to set.
+2. **The figures** of section 6, all of them the user's to set.
    Recommended as written: 10 MiB is the user's figure, and the rest
    follow from a page being 2 rows of a few KiB each.
-4. **The browser.** Recommended: not now, its figures zero. The store
+3. **The browser.** Recommended: not now, its figures zero. The store
    is the root's, so turning it on there is a figure, not a design.
