@@ -1,10 +1,10 @@
 //! Actions runs and jobs retained separately for commit CI and dispatches (testing/fakes/forge.md, 2.3).
 use crate::api::{Answer, Check, Cue, Error, JobRef, What};
-use crate::domain::{self, Config, Domain};
+use crate::domain::Domain;
 use crate::store::Repository;
 use alloc::boxed::Box;
 use skein_lib::bytes::copy_of;
-use skein_lib::{Decimal, Env, Id, List, Time, usize_of};
+use skein_lib::{Decimal, Id, List, Time, usize_of};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RunEvent {
@@ -69,14 +69,7 @@ pub(crate) struct Kept {
     pub(crate) artifact: Option<crate::api::Artifact>,
 }
 
-pub(crate) fn start(
-    domain: &mut Domain,
-    env: &Env<Config>,
-    id: Id<Repository>,
-    commit: u64,
-    user: u64,
-    pull: Option<u64>,
-) {
+pub(crate) fn start(domain: &mut Domain, id: Id<Repository>, commit: u64, user: u64, pull: Option<u64>, at: Time) {
     let repository = domain.repositories.get_mut(id).expect("a CI repository");
     domain.runs = domain.runs.checked_add(1).expect("run ids fit");
     repository.run_number = repository.run_number.checked_add(1).expect("run numbers fit");
@@ -91,7 +84,7 @@ pub(crate) fn start(
         state: RunState::Running,
         wait: None,
         conclusion: None,
-        created: domain::clock(env).max(domain.floor),
+        created: at,
         inputs: Box::new([]),
     };
     let capacity = u32::try_from(repository.checks.contexts.len()).expect("bounded contexts");

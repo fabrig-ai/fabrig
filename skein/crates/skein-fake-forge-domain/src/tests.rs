@@ -8,6 +8,7 @@ mod fell;
 mod held_reads;
 mod issues;
 mod lag;
+mod lay;
 mod locate;
 mod next;
 mod promises;

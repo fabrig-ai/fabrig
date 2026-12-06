@@ -60,6 +60,7 @@ mod hooks;
 pub mod image;
 mod issues;
 mod lag;
+pub mod lay;
 mod limits;
 mod next;
 mod object;

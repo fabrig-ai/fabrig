@@ -317,7 +317,7 @@ pub fn commit(
     if git::same(&object.tree, &tree) {
         return Ok(None);
     }
-    fits(message, message_limit(&config.limits)?)?;
+    fits(message, git::message_limit(&config.limits)?)?;
     let commit = domain.store(Object {
         time: domain.wall.as_secs(),
         parent: Some(parent),
@@ -345,7 +345,7 @@ pub fn merge_commit(
         return Err(Error::Missing(What::Commit));
     }
     let tree = git::tree(&config.limits, files)?;
-    fits(message, message_limit(&config.limits)?)?;
+    fits(message, git::message_limit(&config.limits)?)?;
     domain.store(Object {
         time: domain.wall.as_secs(),
         parent: Some(parent),
@@ -355,11 +355,6 @@ pub fn merge_commit(
         author: None,
         committer: None,
     })
-}
-
-fn message_limit(limits: &crate::limits::Limits) -> Result<u32, Error> {
-    let bytes = limits.title_bytes.checked_add(limits.body_bytes).ok_or(Error::TooLarge)?;
-    bytes.checked_add(2).ok_or(Error::TooLarge)
 }
 
 /// Another party commits on `branch` of `repository`, writing `path` with
@@ -485,16 +480,7 @@ pub fn commit_tree(
     files: Box<[File]>,
     message: &[u8],
 ) -> Result<u64, Error> {
-    if parent.is_none() && merging.is_some() {
-        return Err(Error::Missing(What::Commit));
-    }
-    for commit in parent.into_iter().chain(merging) {
-        if !domain.commits.contains_key(&commit) {
-            return Err(Error::Missing(What::Commit));
-        }
-    }
-    let tree = git::tree(&config.limits, files)?;
-    fits(message, message_limit(&config.limits)?)?;
+    let tree = git::commit_tree(domain, &config.limits, parent, merging, files, message)?;
     domain.store(Object {
         time: domain.wall.as_secs(),
         parent,

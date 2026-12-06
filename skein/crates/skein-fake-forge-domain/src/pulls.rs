@@ -62,20 +62,7 @@ pub(crate) fn open(
         return Err(Error::Empty);
     }
     repository.room()?;
-    let pull = Pull {
-        head,
-        base,
-        commit,
-        checked: skein_lib::Time::ZERO,
-        lagging: None,
-        merged: None,
-        queue_merged: false,
-        dequeued: None,
-        group: None,
-        queued_by: 0,
-        requested: Set::with_capacity(limits.users),
-        reviews: List::with_capacity(limits.reviews),
-    };
+    let pull = Pull::new(limits, head, base, commit);
     let item = Item {
         title,
         body,
