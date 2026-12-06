@@ -471,6 +471,108 @@ fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
     tree.nodes().iter().any(|node| node.styles.as_slice().contains(&style) && f::text(tree, node).as_ref() == words)
 }
 
+fn foreground_inbox_watch(out: &Queue<d::Request>, project: Option<u32>) -> skein_lib::Token {
+    for request in out {
+        if let d::Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        jig_client::Down::Open {
+                            watch,
+                            subject: jig_client::Watchable::Jig(c::Subject::Inbox { project: shown, parts, .. }),
+                            ..
+                        },
+                },
+        } = request
+            && *shown == project
+            && !parts.is_empty()
+        {
+            return *watch;
+        }
+    }
+    panic!("foreground inbox watch for {project:?}");
+}
+
+fn assert_link_line(view: &mut crate::View, tui: &Tui, root: &Domain, left: &str, state: &str, style: skein_ui::Style) {
+    f::build(view, tui, root);
+    let (line, _) = f::bottom_halves(view.tree());
+    assert_eq!(f::text(view.tree(), line).as_ref(), left.as_bytes());
+    assert!(has(view.tree(), style, state.as_bytes()), "{state} has the link's paint");
+}
+
+#[test]
+fn a_dropped_foreground_inbox_marks_the_quiet_line_until_redelivery() {
+    use jig_client::{Link, Up};
+    use temper_fixtures::client_documents::{inbox, inbox_delivery};
+    const PROJECT: u32 = 1;
+    const LIVE: &str = "● Live · Demo · model · high";
+    let mut me = f::me(&[b"Demo"]);
+    let project = me.projects.get_mut(0).unwrap();
+    project.templates = List::from_boxed(Box::new([template(jig_client::shapes::CHAT)]));
+    project.defaults = model_defaults();
+    project.models = List::from_boxed(Box::new([model()]));
+    let mut document = inbox(List::with_capacity(0), 0, c::Count { value: 0, limited: false }, 0, false);
+    document.party = me.party.number;
+    let (mut root, _) = f::live(Some(me));
+    f::event(&mut root, Event::Launchpad);
+    let opened = f::event(&mut root, Event::Went { place: Place::Address(Address::Home { project: PROJECT }) });
+    let watch = foreground_inbox_watch(&opened, Some(PROJECT));
+    f::client(&mut root, jig_client::Event::Up { up: inbox_delivery(watch, document.clone()) });
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    assert_link_line(&mut view, &tui, &root, LIVE, "● Live", look::LIVE);
+
+    f::client(&mut root, jig_client::Event::Up { up: Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert_eq!(root.client().link().state, Link::Live);
+    assert_link_line(&mut view, &tui, &root, "● Live · Behind · Demo · model · high", "● Live · Behind", look::LIVE);
+
+    let env =
+        skein_lib::Env { now: root.client().next_deadline().expect("inbox retry"), wall: f::NOW, limits: f::limits() };
+    let mut out = Queue::uncapped();
+    d::fire(&mut root, &env, &mut out);
+    let reopened = foreground_inbox_watch(&out, Some(PROJECT));
+    assert_ne!(reopened, watch);
+    d::step(
+        &mut root,
+        &env,
+        Event::Client { event: jig_client::Event::Up { up: inbox_delivery(reopened, document) } },
+        &mut out,
+    );
+    assert_link_line(&mut view, &tui, &root, LIVE, "● Live", look::LIVE);
+}
+
+#[test]
+fn a_dropped_me_watch_reads_offline_until_redelivery() {
+    let me = f::me(&[]);
+    let (mut root, watch) = f::live(Some(me.clone()));
+    let tui = Tui::new(f::ADDRESS);
+    let mut view = f::view();
+    f::client(&mut root, jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert!(shared::behind(&root));
+    assert_link_line(&mut view, &tui, &root, "● Offline", "● Offline", look::DOWN);
+
+    f::deliver(&mut root, watch, me);
+    assert_link_line(&mut view, &tui, &root, "● Live", "● Live", look::LIVE);
+}
+
+#[test]
+fn connecting_does_not_mark_a_dropped_foreground_inbox() {
+    let mut root = f::signed_out();
+    let opened = f::event(
+        &mut root,
+        Event::Start {
+            address: Address::Inbox { filter: d::address::Filter::ALL },
+            kept: List::with_capacity(0),
+            with: Some(jig_client::With::Transport),
+        },
+    );
+    let watch = foreground_inbox_watch(&opened, None);
+    f::client(&mut root, jig_client::Event::Up { up: jig_client::Up::WatchEnded { watch, end: c::WatchEnd::Dropped } });
+    assert!(shared::behind(&root));
+    assert!(root.pages().me(root.client()).is_none());
+    assert_link_line(&mut f::view(), &Tui::new(f::ADDRESS), &root, "● Connecting", "● Connecting", look::WAITING);
+}
+
 #[test]
 fn a_named_handshake_failure_stands_on_the_sign_in_and_launchpads_state_line_until_cleared() {
     use crate::{Handshake, Origin};
@@ -777,6 +879,66 @@ fn read_states() {
         f::build(&mut view, &tui, &f::signed_out());
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
         assert_eq!(focus.node, Some(f::find(view.tree(), Role::TextField, b"Link").id), "{name}");
+    }
+}
+
+#[test]
+fn copy_close_names_its_work_and_numbered_choices() {
+    use f::conversation as chat;
+    use temper_client_protocol_wire::v1 as w;
+
+    const PLAIN: u64 = 16;
+    const MILESTONE: u64 = 17;
+    let mut plain = chat::delegate(PLAIN, b"Index the records").chip;
+    plain.phase = c::Phase::Running;
+    let milestone = chat::delegate(MILESTONE, b"Read barriers").chip;
+    let mut task = chat::task();
+    task.acts = List::from_boxed(Box::new([c::Offered {
+        act: c::ActKind::Cancel,
+        admission: c::Admission::Allowed,
+        effect: None,
+    }]));
+    task.delegates = List::from_boxed(Box::new([
+        c::LiveDelegate { chip: plain, takeover_budget: 1 },
+        c::LiveDelegate { chip: milestone, takeover_budget: 1 },
+    ]));
+    let mut copy = super::copy::held_answer(&[], false);
+    copy.started = List::from_boxed(Box::new([w::CopyStarted {
+        offer: 1,
+        way: b"milestone".as_slice().into(),
+        task: MILESTONE,
+        state: b"running".as_slice().into(),
+        milestone: Some(w::CopyWorkMilestone { goals: 3, landed: 0 }),
+        reds: List::with_capacity(0),
+        questions: List::with_capacity(0),
+        answered: 0,
+        cut: false,
+        title: b"Read barriers".as_slice().into(),
+    }]));
+    let mut root = chat::root(&chat::Input {
+        task: Some(Box::new(task)),
+        copy: Some(chat::CopyFixture::new(chat::CopyRead::Held(copy), None)),
+        delegate_pending: Some(PLAIN),
+        ..chat::Input::empty()
+    });
+    act(&mut root, d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Close }));
+
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let tree = view.tree();
+    let mut previous = None;
+    for (role, words) in [
+        (Role::Text, "Close this chat? Its work goes on, and what it asks comes to you."),
+        (Role::Text, "  Index the records · Running"),
+        (Role::Text, "  Read barriers · a milestone · 0 of 3 goals in"),
+        (Role::MenuItem, "1. Close it"),
+        (Role::MenuItem, "2. Keep it open"),
+    ] {
+        let at = f::index(tree, f::find(tree, role, words.as_bytes()).id);
+        if let Some(before) = previous {
+            assert!(before < at, "{words} stands after the preceding line");
+        }
+        previous = Some(at);
     }
 }
 

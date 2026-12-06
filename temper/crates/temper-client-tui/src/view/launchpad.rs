@@ -23,7 +23,7 @@ use skein_lib::{
 use skein_ui::{Binding, Builder, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{launchpad, needs::Count},
+    pages::{home, launchpad, needs::Count, rail},
 };
 use temper_client_view_parts::shared;
 use temper_client_view_words::words::Word as Shared;
@@ -426,7 +426,13 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
     }
     part.tab = Some(tui.tab());
     part.tour = super::playground::note(root, number, words);
-    let count = launchpad::needs(root, number);
+    part.needs_count = rail::count(root, number);
+    let count = match launchpad::needs(root, number) {
+        home::Needs::Unknown => home::Needs::Unknown,
+        home::Needs::Count { findings, .. } => {
+            home::Needs::Count { count: part.needs_count.count, cut: part.needs_count.cut, findings }
+        }
+    };
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
     team::read(part, root, me, number, words);
