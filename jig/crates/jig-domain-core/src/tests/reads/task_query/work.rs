@@ -318,7 +318,8 @@ fn by_party(task: &tasks::TaskRecord, summary: Option<Box<tasks::TaskSummary>>) 
 #[test]
 fn project_work_queries_respect_the_ended_index_selection_order() {
     use crate::reads::ended::{EndedPart, ended_part};
-    let work = TaskQuery { label: Some(9), work_roots: true, ..all() };
+    let tracked = TaskQuery { label: Some(9), tracked: Some(true), ..all() };
+    let work = TaskQuery { work_roots: true, ..tracked.clone() };
     for (query, expected) in [
         (work.clone(), EndedPart::WorkByProject { project: 1 }),
         (TaskQuery { phase: Some(PhaseClass::Working), ..work.clone() }, EndedPart::None),
@@ -333,7 +334,10 @@ fn project_work_queries_respect_the_ended_index_selection_order() {
         (TaskQuery { requester: Some(tasks::Party::Deployment { project: 1 }), ..work.clone() }, EndedPart::None),
         (TaskQuery { parent: Some(ROOT), ..work.clone() }, EndedPart::Delegates { requester: ROOT }),
         (TaskQuery { project: None, ..work.clone() }, EndedPart::None),
-        (TaskQuery { work_roots: false, ..work }, EndedPart::ByProject { project: 1, label: Some(9) }),
+        (TaskQuery { project: None, ..tracked.clone() }, EndedPart::None),
+        (tracked.clone(), EndedPart::TrackedByProject { project: 1 }),
+        (TaskQuery { tracked: Some(false), ..tracked.clone() }, EndedPart::ByProject { project: 1, label: Some(9) }),
+        (TaskQuery { tracked: None, ..tracked }, EndedPart::ByProject { project: 1, label: Some(9) }),
     ] {
         assert_eq!(ended_part(&query), expected, "{query:?}");
     }

@@ -1234,6 +1234,7 @@ fn task_live(
         ended::EndedPart::ByParty { .. }
         | ended::EndedPart::ByProject { .. }
         | ended::EndedPart::WorkByProject { .. }
+        | ended::EndedPart::TrackedByProject { .. }
         | ended::EndedPart::Delegates { .. } => {
             EndedGroup::Rows { rows: List::with_capacity(0), next: None, cut: false }
         }

@@ -342,6 +342,9 @@ fn mark_ended_groups(core: &mut Core, record: &tasks::TaskSummary) {
     if record.work == record.number {
         core.ended_work_changed(record.project);
     }
+    if record.tracked.is_some() {
+        core.ended_tracked_changed(record.project);
+    }
 }
 
 fn erase_ended_indexes(core: &mut Core, record: &tasks::TaskSummary, out: &mut Queue<Output>) {

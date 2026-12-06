@@ -14,12 +14,12 @@ fn owner_number(key: &core::Key) -> Result<u64, Failure> {
             tasks::Key::EndedDelegate { task, .. }
             | tasks::Key::EndedByParty { task, .. }
             | tasks::Key::EndedByProject { task, .. }
-            | tasks::Key::EndedWorkByProject { task, .. },
+            | tasks::Key::EndedWorkByProject { task, .. }
+            | tasks::Key::EndedTrackedByProject { task, .. },
         ) => Ok(*task),
         core::Key::Tasks(tasks::Key::Update { task, .. }) => Ok(task.value()),
         core::Key::Tasks(
-            tasks::Key::EndedTrackedByProject { .. }
-            | tasks::Key::Live(_)
+            tasks::Key::Live(_)
             | tasks::Key::Ended(_)
             | tasks::Key::PlacedHold(_)
             | tasks::Key::Summary(_)

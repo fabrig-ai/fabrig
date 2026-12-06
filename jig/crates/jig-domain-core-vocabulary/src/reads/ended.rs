@@ -10,8 +10,9 @@ use jig_domain_tasks as tasks;
 pub enum EndedPart {
     ByParty { party: u64, label: Option<u32> },
     Delegates { requester: u64 },
-    ByProject { project: u32, label: Option<u32> },
     WorkByProject { project: u32 },
+    TrackedByProject { project: u32 },
+    ByProject { project: u32, label: Option<u32> },
     None,
 }
 /// Choose one ended index; a live-only query has no ended part.
@@ -28,6 +29,7 @@ pub fn ended_part(query: &TaskQuery) -> EndedPart {
         (Some(tasks::Party::Deployment { .. }), _) => EndedPart::None,
         (None, None) => match query.project {
             Some(project) if query.work_roots => EndedPart::WorkByProject { project },
+            Some(project) if query.tracked == Some(true) => EndedPart::TrackedByProject { project },
             Some(project) => EndedPart::ByProject { project, label: query.label },
             None => EndedPart::None,
         },
@@ -46,9 +48,11 @@ pub fn position(query: &TaskQuery, key: &Key) -> bool {
             EndedPart::ByProject { project: *project, label: query.label.and(Some(*label)) }
         }
         Key::Tasks(tasks::Key::EndedWorkByProject { project, .. }) => EndedPart::WorkByProject { project: *project },
+        Key::Tasks(tasks::Key::EndedTrackedByProject { project, .. }) => {
+            EndedPart::TrackedByProject { project: *project }
+        }
         Key::Tasks(
-            tasks::Key::EndedTrackedByProject { .. }
-            | tasks::Key::Live(_)
+            tasks::Key::Live(_)
             | tasks::Key::Ended(_)
             | tasks::Key::Summary(_)
             | tasks::Key::Retention { .. }

@@ -468,6 +468,22 @@ fn tracked_store() -> Store {
     store
 }
 
+#[test]
+fn a_projects_tracked_index_joins_its_task() {
+    let mut store = fixtures::opened();
+    let index = core::Record::Tasks(tasks::Stored::EndedTrackedByProject(tasks::EndedTrackedByProject {
+        project: PROJECT,
+        ended_at: skein_lib::Wall::from_nanos(GOAL),
+        task: GOAL,
+    }));
+    keep(&mut store, &[indexed_owner(GOAL, true), index.clone()]);
+    let query = documents::TaskQuery { project: Some(PROJECT), requester: None, tracked: Some(true), ..task_query() };
+    let (rows, next) = page(load(&mut store, fixtures::read(ALICE, reads::Scope::Tasks { query })));
+    assert_eq!(values(&rows).as_ref(), [index]);
+    assert_eq!(owner_numbers(&rows).as_ref(), [GOAL]);
+    assert_eq!(next, None);
+}
+
 fn tracked_range() -> reads::Range {
     let query = documents::TaskQuery { tracked: Some(true), ..task_query() };
     let mut range = fixtures::read(ALICE, reads::Scope::Tasks { query });

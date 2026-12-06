@@ -940,6 +940,59 @@ fn assert_summary_line_on_wire(line: &d::TaskLine) {
 }
 
 #[test]
+fn project_tracked_marks_follow_unlisted_puts_and_erases() {
+    use crate::retention;
+    use skein_lib::Duration;
+
+    const READ: u64 = 500;
+    const WATCH: u64 = 600;
+    for forgotten in [true, false] {
+        let mut w = retention::tracked_work_world(1230, forgotten, Duration::from_nanos(800 * retention::DAY));
+        w.client_peer = Some(ClientPeer::default());
+        let query = crate::ended_indexes::tracked_query(1);
+        open(&mut w, WATCH, query.clone());
+        let before = lines(&w, WATCH).ended_mark;
+
+        let record = retention::finish(&mut w);
+        assert!(!record.flags.listed);
+        let index = retention::tracked_index(&record);
+        assert!(w.store.rows.contains_key(&index));
+        read(&mut w, READ, query.clone());
+        let put = page(&w, READ).ended_mark;
+        assert!(put > before);
+        ack(&mut w, WATCH);
+        assert_eq!(lines(&w, WATCH).ended_mark, put);
+
+        retention::read(&mut w, &record);
+        ack(&mut w, WATCH);
+        let before_erase = if forgotten {
+            put
+        } else {
+            retention::at(&mut w, &record, 31);
+            retention::pass(&mut w);
+            assert!(w.store.rows.contains_key(&index));
+            read(&mut w, READ, query.clone());
+            let shrunk = page(&w, READ).ended_mark;
+            assert!(shrunk > put);
+            assert_eq!(lines(&w, WATCH).ended_mark, shrunk);
+            ack(&mut w, WATCH);
+            retention::at(&mut w, &record, 366);
+            retention::pass(&mut w);
+            shrunk
+        };
+        assert!(!w.store.rows.contains_key(&index));
+        read(&mut w, READ, query);
+        let erased = page(&w, READ).ended_mark;
+        assert!(erased > before_erase, "forgotten={forgotten}");
+        assert_eq!(lines(&w, WATCH).ended_mark, erased);
+        close(&mut w, WATCH);
+        if forgotten {
+            retention::pass(&mut w);
+        }
+    }
+}
+
+#[test]
 fn a_shown_recipe_name_change_advances_the_ended_work_mark() {
     const WATCH: u64 = 600;
     const READ: u64 = 500;
