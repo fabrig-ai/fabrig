@@ -62,7 +62,7 @@ Same as `charter`, replacing each default whole: `rest`, `waiting`, `resume`, `t
 
 ## charter-part
 Instructions after shared text, read when run reasons meet `on`.
-- on:[14] `first|question|question_answered|question_ended|question_owed|escalation|proposal|person_stalled|result|notice|nothing_awaited|news|timer|words`;Nonempty unique names; refuses those offered to every run.
+- on:[15] `first|question|question_answered|question_ended|question_owed|escalation|proposal|person_stalled|result|notice|nothing_awaited|news|timer|words|cadence`;Nonempty unique names; refuses those offered to every run.
 - instructions:t[1114240];Append after shared instructions when chosen.
 
 ## document

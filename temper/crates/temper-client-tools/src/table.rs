@@ -407,7 +407,17 @@ fn argument_words(
         out.put(b"--")?;
     }
     out.put(spec.name)?;
-    if (!compact || short_words.is_some()) && !spec.shown.is_empty() {
+    // A word flag's inline alternatives would repeat the choices in its value refusal.
+    let show_operand = if let ArgumentRule::Value { .. } = rule
+        && let Kind::Word { .. } = spec.kind
+        && spec.place == Place::Flag
+        && spec.shown.contains(&b'|')
+    {
+        false
+    } else {
+        !compact || short_words.is_some()
+    };
+    if show_operand && !spec.shown.is_empty() {
         out.put(b" ")?;
         out.put(spec.shown)?;
     }

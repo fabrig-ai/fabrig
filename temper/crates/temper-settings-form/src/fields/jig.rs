@@ -1,4 +1,21 @@
 use super::{Bound, Choice, Field, Form, Limit, Shape, Value, Width, Word};
+use crate::view::REASON_NAMES;
+
+const CHARTER_PART_REASONS: ([Word; REASON_NAMES.len()], Bound) = {
+    let mut words = [const { Word { word: b"", line: b"" } }; REASON_NAMES.len()];
+    let mut slots = words.as_mut_slice();
+    let mut names = REASON_NAMES.as_slice();
+    let mut count = 0_u32;
+    while let Some((name, remaining)) = names.split_first() {
+        let (word, rest) = slots.split_first_mut().expect("one word slot per reason");
+        word.word = name;
+        slots = rest;
+        names = remaining;
+        count = count.checked_add(1).expect("reason count fits u32");
+    }
+    (words, Bound::Most(count))
+};
+
 pub static FORMS: [Form; 97] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
@@ -323,7 +340,7 @@ pub static FIELDS: [Field; 372] = [
     },
     Field { shape: Shape::Overlay, name: b"parts", value: Value::Shape(Shape::CharterPart), list: Some(Bound::Limit(Limit::CharterParts)), null: false, line: b"Optional; added text; absent=empty; excludes charters." },
     Field { shape: Shape::Overlay, name: b"charters", value: Value::Text(Bound::Most(u32::MAX)), list: Some(Bound::Most(u32::MAX)), null: false, line: b"Optional nonempty settings-file-relative directories replace instructions/parts; charters 5/2 only. Markdown counts in file bound." },
-    Field { shape: Shape::CharterPart, name: b"on", value: Value::Words(&[Word { word: b"first", line: b"" }, Word { word: b"question", line: b"" }, Word { word: b"question_answered", line: b"" }, Word { word: b"question_ended", line: b"" }, Word { word: b"question_owed", line: b"" }, Word { word: b"escalation", line: b"" }, Word { word: b"proposal", line: b"" }, Word { word: b"person_stalled", line: b"" }, Word { word: b"result", line: b"" }, Word { word: b"notice", line: b"" }, Word { word: b"nothing_awaited", line: b"" }, Word { word: b"news", line: b"" }, Word { word: b"timer", line: b"" }, Word { word: b"words", line: b"" }]), list: Some(Bound::Most(14)), null: false, line: b"Nonempty unique names; refuses those offered to every run." },
+    Field { shape: Shape::CharterPart, name: b"on", value: Value::Words(&CHARTER_PART_REASONS.0), list: Some(CHARTER_PART_REASONS.1), null: false, line: b"Nonempty unique names; refuses those offered to every run." },
     Field { shape: Shape::CharterPart, name: b"instructions", value: Value::Text(Bound::Limit(Limit::CharterPartInstructions)), list: None, null: false, line: b"Append after shared instructions when chosen." },
     Field { shape: Shape::Document, name: b"forge", value: Value::Text(Bound::Limit(Limit::DocumentSegment)), list: None, null: false, line: b"Resource `host`:port from `see settings`/`project repositories` or `temper ctl DIR forge list`, not a forge number/web address." },
     Field { shape: Shape::Document, name: b"repository", value: Value::Text(Bound::Limit(Limit::DocumentRepository)), list: None, null: false, line: b"OWNER/NAME; if no project adopts it, the section says so." },
