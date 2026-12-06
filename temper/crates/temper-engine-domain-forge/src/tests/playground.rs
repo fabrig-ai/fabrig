@@ -262,7 +262,7 @@ fn a_kept_answer_holds_its_step_for_the_next_start() {
     let mut restored = configured();
     outputs(&mut restored, Event::Restore { record: Stored::Playground(*d.playground().unwrap()) });
     let mut out = Queue::uncapped();
-    crate::playground::restart(&mut restored, &mut out);
+    crate::playground::restart(&mut restored, env().now, &mut out);
     assert_eq!(out.pop(), Some(Request::ResetAct { key, act }));
 }
 
@@ -370,6 +370,50 @@ fn failed_and_expired_starts_keep_starting_and_retry_the_same_forge() {
         );
         assert_eq!(d.records.len(), 1);
     }
+}
+
+fn laid_at_open(under_box: bool, connection: Option<Connection>) -> (Domain, Box<[Request]>) {
+    let mut d = deployment(under_box);
+    let row = Playground { state: PlaygroundState::Laid, forge: 1, project: Some(5), account: Some(3) };
+    outputs(&mut d, Event::Restore { record: Stored::Forge(removal::record(row.forge, Mode::Fake)) });
+    outputs(&mut d, Event::Restore { record: Stored::Playground(row) });
+    if let Some(state) = connection {
+        outputs(&mut d, Event::Connection { forge: row.forge, state });
+    }
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    let sent = outputs(&mut d, Event::CatchUp);
+    (d, sent)
+}
+
+#[test]
+fn a_laid_forge_asks_for_its_group_only_when_needed() {
+    let group = Request::BoxGroup { forge: 1, kind: BoxKind::Fake, request: Token::new(0) };
+    for (under_box, connection, expected) in [
+        (true, None, true),
+        (false, None, false),
+        (true, Some(Connection::Connecting), false),
+        (true, Some(Connection::Connected { id: 7, login: b"temper".as_slice().into() }), false),
+    ] {
+        let (_, sent) = laid_at_open(under_box, connection);
+        assert_eq!(sent.contains(&group), expected, "open requests: {sent:?}");
+    }
+}
+
+#[test]
+fn a_group_failure_keeps_the_laid_start_retryable() {
+    let (mut d, _) = laid_at_open(true, None);
+    let why: Box<[u8]> = b"forge could not start".as_slice().into();
+    assert!(ask(&mut d, 1, Ask::StartPlayground).is_empty());
+    outputs(&mut d, Event::Connection { forge: 1, state: Connection::SetUpFailed { why: why.clone() } });
+    assert_eq!(
+        d.application_answer(Token::new(101)),
+        Some(Answered::StartPlayground(StartAnswer::Failed(StartFailure::Group { why })))
+    );
+    assert_eq!(d.playground().unwrap().state, PlaygroundState::Laid);
+    let retry = ask(&mut d, 2, Ask::StartPlayground);
+    assert!(retry.contains(&Request::BoxGroup { forge: 1, kind: BoxKind::Fake, request: Token::new(2) }));
+    connect(&mut d);
+    assert_eq!(d.application_answer(Token::new(102)), Some(Answered::StartPlayground(StartAnswer::Running)));
 }
 
 #[test]

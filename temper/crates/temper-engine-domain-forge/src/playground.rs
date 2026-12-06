@@ -1,7 +1,7 @@
 //! Playground records and reset (temper/docs/design/protocol/setup/playground.md).
 use crate::{
     Answered, Bot, BoxKind, Connection, Domain, EndAnswer, ForgeState, Key, Kind, Mode, Playground, PlaygroundConfig,
-    PlaygroundState, Request, ResetAct, ResetStep, StartAnswer, StartFailure, Stored,
+    PlaygroundState, Request, ResetAct, ResetStep, SetUpAnswer, StartAnswer, StartFailure, Stored,
 };
 use alloc::boxed::Box;
 use skein_lib::{Queue, Time, Token};
@@ -103,6 +103,12 @@ pub(crate) fn start(d: &mut Domain, now: Time, request: Token, token: Token, out
                 answer_starts(d, StartAnswer::NotOffered, out);
                 return;
             }
+            PlaygroundState::Laid => {
+                if d.playground_due.is_none() {
+                    start_laid(d, now, row, request, out);
+                }
+                return;
+            }
             PlaygroundState::Starting => {
                 // A failed partial history must be reset, not admitted a second time.
                 if d.playground_history_started {
@@ -175,7 +181,84 @@ fn start_effects(d: &mut Domain, request: Token, out: &mut Queue<Request>) {
     connected(d, out);
 }
 
-pub(crate) fn connected(d: &mut Domain, out: &mut Queue<Request>) {
+fn start_laid(d: &mut Domain, now: Time, row: Playground, request: Token, out: &mut Queue<Request>) {
+    let Some(config) = &d.playground_config else {
+        answer_starts(d, StartAnswer::NotOffered, out);
+        return;
+    };
+    d.playground_due = Some(now.saturating_add(config.deadline));
+    if needs_group(d, row.forge) {
+        d.playground_request = Some(request);
+        out.push(Request::BoxGroup { forge: row.forge, kind: BoxKind::Fake, request });
+    }
+    match d.connection(row.forge) {
+        Connection::Connected { .. } => {
+            retire(d);
+            publish_running(d, out);
+        }
+        Connection::NotConnected
+        | Connection::NotSetUp
+        | Connection::SettingUp { .. }
+        | Connection::SetUpFailed { .. }
+        | Connection::Connecting
+        | Connection::Stopped { .. } => {}
+    }
+}
+
+/// The box says whether it could take the group request, before the group itself answers.
+pub(crate) fn group_answered(
+    d: &mut Domain,
+    forge: u16,
+    request: Token,
+    answer: SetUpAnswer,
+    out: &mut Queue<Request>,
+) {
+    let Some(row) = d.playground else { return };
+    if row.state == PlaygroundState::Laid && row.forge == forge && d.playground_request == Some(request) {
+        match answer {
+            SetUpAnswer::SettingUp => {}
+            SetUpAnswer::Refused(_) => failed(
+                d,
+                request,
+                StartFailure::Group { why: b"the box could not start the group".as_slice().into() },
+                out,
+            ),
+        }
+    }
+}
+
+pub(crate) fn connection(d: &mut Domain, forge: u16, out: &mut Queue<Request>) {
+    let Some(row) = d.playground else { return };
+    if row.forge != forge {
+        return;
+    }
+    match row.state {
+        PlaygroundState::Laid => {
+            if d.playground_due.is_none() {
+                return;
+            }
+            match d.connection(forge) {
+                Connection::Connected { .. } => {
+                    retire(d);
+                    publish_running(d, out);
+                }
+                Connection::SetUpFailed { why } => {
+                    retire(d);
+                    answer_starts(d, StartAnswer::Failed(StartFailure::Group { why }), out);
+                }
+                Connection::NotConnected
+                | Connection::NotSetUp
+                | Connection::SettingUp { .. }
+                | Connection::Connecting
+                | Connection::Stopped { .. } => {}
+            }
+        }
+        PlaygroundState::Starting => connected(d, out),
+        PlaygroundState::Running | PlaygroundState::Resetting(_) => {}
+    }
+}
+
+fn connected(d: &mut Domain, out: &mut Queue<Request>) {
     let Some(row) = d.playground else { return };
     if row.state != PlaygroundState::Starting || d.playground_request.is_some() {
         return;
@@ -220,8 +303,9 @@ pub(crate) fn made(d: &mut Domain, request: Token, out: &mut Queue<Request>) {
 
 fn publish_running(d: &mut Domain, out: &mut Queue<Request>) {
     let Some(mut row) = d.playground else { return };
-    if row.state != PlaygroundState::Starting {
-        return;
+    match row.state {
+        PlaygroundState::Starting | PlaygroundState::Laid => {}
+        PlaygroundState::Running | PlaygroundState::Resetting(_) => return,
     }
     row.state = PlaygroundState::Running;
     save(d, row, out);
@@ -260,7 +344,7 @@ pub(crate) fn end(d: &mut Domain, request: Token, token: Token, out: &mut Queue<
         return;
     };
     match row.state {
-        PlaygroundState::Starting | PlaygroundState::Running => {
+        PlaygroundState::Starting | PlaygroundState::Laid | PlaygroundState::Running => {
             retire(d);
             answer_starts(d, StartAnswer::NotOffered, out);
             row.state = PlaygroundState::Resetting(ResetStep::Project);
@@ -292,7 +376,7 @@ fn reset(d: &mut Domain, out: &mut Queue<Request>) {
     for _ in 0_u8..3 {
         let Some(mut row) = d.playground else { return };
         match row.state {
-            PlaygroundState::Starting | PlaygroundState::Running => return,
+            PlaygroundState::Starting | PlaygroundState::Laid | PlaygroundState::Running => return,
             PlaygroundState::Resetting(ResetStep::Project) => {
                 if let Some(project) = row.project {
                     out.push(Request::ResetAct {
@@ -337,7 +421,7 @@ fn finish(d: &mut Domain, out: &mut Queue<Request>) {
 pub(crate) fn act_answered(d: &mut Domain, key: [u8; 16], keep: bool, out: &mut Queue<Request>) {
     let Some(mut row) = d.playground else { return };
     match row.state {
-        PlaygroundState::Starting | PlaygroundState::Running => return,
+        PlaygroundState::Starting | PlaygroundState::Laid | PlaygroundState::Running => return,
         PlaygroundState::Resetting(step) => {
             if keep || key != reset_key(row.forge, step) {
                 return;
@@ -372,8 +456,8 @@ pub(crate) fn removed(d: &mut Domain, out: &mut Queue<Request>) {
     }
 }
 
-/// Reset a restored start or running playground (temper/docs/design/protocol/setup/playground.md).
-pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
+/// Resume a laid start or reset one whose work did not survive the restart.
+pub(crate) fn restart(d: &mut Domain, now: Time, out: &mut Queue<Request>) {
     let Some(mut row) = d.playground else { return };
     match row.state {
         PlaygroundState::Starting | PlaygroundState::Running => {
@@ -383,6 +467,8 @@ pub(crate) fn restart(d: &mut Domain, out: &mut Queue<Request>) {
             reset(d, out);
         }
         PlaygroundState::Resetting(_) => reset(d, out),
+        // The group starts at open, with no pending application to own its request.
+        PlaygroundState::Laid => start_laid(d, now, row, Token::new(0), out),
     }
 }
 

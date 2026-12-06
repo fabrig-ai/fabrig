@@ -1761,7 +1761,7 @@ pub fn playground_answer(
     }
     let answer = w::PlaygroundAnswer {
         state: match row.state {
-            forge::PlaygroundState::Starting => w::PlaygroundState::Starting,
+            forge::PlaygroundState::Starting | forge::PlaygroundState::Laid => w::PlaygroundState::Starting,
             forge::PlaygroundState::Running => w::PlaygroundState::Running,
             forge::PlaygroundState::Resetting(_) => w::PlaygroundState::Resetting,
         },

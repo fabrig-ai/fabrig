@@ -49,6 +49,7 @@ fn the_playground_read_answers_from_the_row_and_the_settings() {
     demo.story.name = b"canvas".as_slice().into();
     for (state, project, expected) in [
         (forge::PlaygroundState::Starting, None, w::PlaygroundState::Starting),
+        (forge::PlaygroundState::Laid, Some(13), w::PlaygroundState::Starting),
         (forge::PlaygroundState::Running, Some(13), w::PlaygroundState::Running),
         (forge::PlaygroundState::Resetting(forge::ResetStep::Project), Some(13), w::PlaygroundState::Resetting),
         (forge::PlaygroundState::Resetting(forge::ResetStep::Forge), Some(13), w::PlaygroundState::Resetting),

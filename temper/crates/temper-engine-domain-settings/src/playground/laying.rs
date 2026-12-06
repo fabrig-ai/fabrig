@@ -63,6 +63,18 @@ struct EndedNumbers {
 /// None of these depend on the screenplay.
 #[derive(Debug)]
 pub struct Site {
+    /// Number of the playground's fake forge.
+    pub forge: u16,
+    /// Number of the kept scripted account.
+    pub account: u32,
+    /// The fake forge's API host, as furnished to an ordinary adoption.
+    pub host: Box<[u8]>,
+    /// The owner of the repository named in the forge's document.
+    pub owner: Box<[u8]>,
+    /// The repository's name under that owner.
+    pub name: Box<[u8]>,
+    /// Filled by the forge's part with the answers the bot would read at connection.
+    pub adoption_facts: Option<forge::AdoptionFacts>,
     pub repository: skein_forge::api::Repository,
     pub project: u32,
     pub landing: Box<[u8]>,
@@ -338,7 +350,7 @@ fn branch(root: u64, marker: u8, task: u64) -> Box<[u8]> {
 }
 
 /// Build the records of one commit, including the moved deployment header.
-/// The project, person and adoption already exist in `site`.
+/// The project and person already exist; the adoption and playground do not.
 #[must_use]
 pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
     let mut laying = Laying { now, records: List::uncapped(), reserved: 0, landings: Map::uncapped() };
@@ -364,6 +376,13 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
     let site = numbers.site();
+    connector::adoption(&mut laying, site);
+    laying.forge(forge::Stored::Playground(forge::Playground {
+        state: forge::PlaygroundState::Laid,
+        forge: site.forge,
+        project: Some(site.project),
+        account: Some(site.account),
+    }));
     let (landed, main) = history::write(&mut laying, site);
     if let Some(brief) = &seed.brief {
         // The seed lays no findings, so the open findings have no mark.

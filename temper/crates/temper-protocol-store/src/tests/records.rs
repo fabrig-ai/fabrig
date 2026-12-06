@@ -2993,6 +2993,7 @@ fn playground_round_trips_every_state() {
     for state in [
         forge::PlaygroundState::Starting,
         forge::PlaygroundState::Running,
+        forge::PlaygroundState::Laid,
         forge::PlaygroundState::Resetting(forge::ResetStep::Project),
         forge::PlaygroundState::Resetting(forge::ResetStep::Forge),
         forge::PlaygroundState::Resetting(forge::ResetStep::Account),

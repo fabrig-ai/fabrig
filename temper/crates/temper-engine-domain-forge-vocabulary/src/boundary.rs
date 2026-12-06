@@ -780,6 +780,7 @@ pub enum PlaygroundState {
     Starting,
     Running,
     Resetting(ResetStep),
+    Laid,
 }
 /// The reset's ordered acts (temper/docs/design/protocol/setup/playground.md).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

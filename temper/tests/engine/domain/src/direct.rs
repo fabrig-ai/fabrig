@@ -26,6 +26,11 @@ enum WindowText {
     Service,
 }
 
+pub(crate) enum WorkHome {
+    Ordinary,
+    Laid(u32),
+}
+
 pub struct Driver {
     pub ends: crate::ends::Ends,
     pub(crate) store_checks: check::Run,
@@ -33,7 +38,7 @@ pub struct Driver {
     pub(crate) broken: crate::oracle::Fixture,
     pub(crate) restart_config: engine::Config,
     /// A story started work from a home the cold oracle will have to read again.
-    pub(crate) work_home: Option<u32>,
+    pub(crate) work_home: Option<WorkHome>,
     /// Set to `Some(Default::default())` to capture the next successful oracle close.
     pub close_observation: Option<crate::oracle::CloseObservation>,
     creating: jig_test_profile::fixtures::Creating,
@@ -250,8 +255,16 @@ impl Driver {
     }
 
     /// Reconnect the forge when the oracle reopens a home with laid work.
-    pub fn keep_work_home(&mut self, project: u32) {
-        self.work_home = Some(project);
+    pub fn keep_work_home(&mut self, _project: u32) {
+        if !matches!(self.work_home, Some(WorkHome::Laid(_))) {
+            self.work_home = Some(WorkHome::Ordinary);
+        }
+    }
+
+    /// The cold readback of laid work opens on the same laid site, not a
+    /// restarted running playground (whose reset is tested separately).
+    pub fn keep_laid_playground(&mut self, project: u32) {
+        self.work_home = Some(WorkHome::Laid(project));
     }
 
     /// Play routing access for this fixture's configured fake forges.

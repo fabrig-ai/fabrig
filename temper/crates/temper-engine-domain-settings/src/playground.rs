@@ -252,16 +252,27 @@ pub fn chat_grace(facts: &jig_domain_contract::settings::Facts) -> Option<Durati
 
 #[must_use]
 pub fn adoption(project: u32, forge: u16, host: Box<[u8]>, story: &forge::playground_story::Story) -> forge::Adoption {
+    adoption_at(project, forge, host, story.owner.clone(), story.name.clone(), story.landing.clone())
+}
+
+fn adoption_at(
+    project: u32,
+    forge: u16,
+    host: Box<[u8]>,
+    owner: Box<[u8]>,
+    name: Box<[u8]>,
+    landing: Box<[u8]>,
+) -> forge::Adoption {
     forge::Adoption {
         project,
         home: true,
         forge,
         host,
-        owner: story.owner.clone(),
-        name: story.name.clone(),
+        owner,
+        name,
         prefix: Box::from(BRANCH_PREFIX),
         role: forge::Role::Owned,
-        landing: story.landing.clone(),
+        landing,
         ci: true,
         checks: Box::new([]),
     }
