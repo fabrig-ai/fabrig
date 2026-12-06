@@ -12,6 +12,15 @@
   would take a stored field, a wire variant and a forge-reading read
   per past turn as a chat opens. Ctrl-o shows the whole change and the
   last turn either way. Decided for Free, 2026-12-05.
+- **Design departs:** 10, *Loading the diff*: the request has a bar
+  with how much has arrived replace the line after about a second, or
+  else "Loading the diff · 28 KB so far"; the line says the time waited
+  instead ("Loading the diff · 3 s"), since the terminal holds nothing
+  of a read's answer until it is whole: the engine answers once its
+  forge reads are in, and jig's client hands each answer up whole, so a
+  bar or a byte count would stand still, then jump. The request's own
+  words make the line or a time all that is honest there. Decided for
+  Free, 2026-12-06.
 
 
 - **Departs:** 8: on an immediate quit, the terminal clears its attend
