@@ -214,9 +214,10 @@ tui key paste "Choose a report format"
 tui key enter
 tui see "1. Change"
 tui key enter
-tui see "report-format: text or table?"
+tui see "The format card is on Needs you."
 tui key paste "/new"
 tui key enter
+tui see "What do you want to do in "
 tui see "1 needs you \xc2\xb7 Tab"
 tui key tab
 tui see "Choose a report format: report-format"
@@ -230,8 +231,8 @@ tui see "Nothing else needs you."
 tui mark
 "#,
     );
-    // The playground's first chat is T1; the producer asks its change, T2.
-    // T2 passes question 3 to the chat, which records its judgement without a choice.
+    // The producer asks its change, T2, which passes the question up to
+    // the chat. The chat opens a card and answers once its person picks.
     fs::write(
         f.root().join(TUI).join("question/scripts.json"),
         r###"{
@@ -246,15 +247,24 @@ tui mark
         "way": "change", "title": "Ask which report format.",
         "body": "Ask the person to choose Text or Table before proceeding."
       }}}], "finish": "tool_calls", "tokens": 32
-    }, "The report format still needs a decision.", {
+    }, "The change is under way.", {
       "lines": [{"call": "decided", "arguments": {
         "answers": 3, "question": "report-format: text or table?",
         "options": ["Text", "Table"], "took": 0,
         "why": "Text is easier to skim.", "kind": "implementation"
       }}], "finish": "tool_calls", "tokens": 32
-    }],
-    "inputs": [{"cue": "implementation asks your person", "turn": 2},
-               {"cue": "report-format: text or table?", "turn": 3},
+    }, {
+      "lines": [
+        {"take": "asker", "before": "; answer with message target=", "after": ","},
+        {"take": "question", "before": ", form=answer, question=", "after": ")"},
+        {"call": "message", "arguments": {
+          "target": "{{#asker}}", "form": "answer", "question": "{{#question}}",
+          "words": "Use Text for the report."
+        }}], "finish": "tool_calls", "tokens": 32
+    }, "The format card is on Needs you."],
+    "inputs": [{"cue": ":\nText", "turn": 4},
+               {"cue": "Your question waits for your person as task", "turn": 5},
+               {"cue": "Use plain text or a table?", "turn": 3},
                {"cue": "offer 1, way `change`", "turn": 2},
                {"cue": "file created", "turn": 1}, {"cue": "", "turn": 0}]
   }, {
@@ -262,7 +272,7 @@ tui mark
     "turns": [{
       "lines": [{"call": "message", "arguments": {
         "target": 2, "form": "question",
-        "words": "report-format: text or table?\nChoice: Text (recommended)\nChoice: Table"
+        "words": "Use plain text or a table?"
       }}], "finish": "tool_calls", "tokens": 32
     }, {
       "lines": [{"call": "wait", "arguments": {}}],
@@ -272,7 +282,7 @@ tui mark
         "form": "failure", "reason": "The format is agreed; this scripted change writes no files."
       }}], "finish": "tool_calls", "tokens": 16
     }],
-    "inputs": [{"cue": "Text", "turn": 2}, {"cue": "Table", "turn": 2},
+    "inputs": [{"cue": "Use Text for the report.", "turn": 2},
                {"cue": "Message ", "turn": 1}, {"cue": "", "turn": 0}]
   }],
   "otherwise": ["No scripted request matched."]

@@ -6922,6 +6922,7 @@ dependencies = [
  "skein-ui-screen",
  "skein-ui-screen-terminal",
  "skein-ui-web",
+ "smith-agent-service",
  "temper-client-domain",
  "temper-client-shell-tui",
  "temper-client-shell-web",

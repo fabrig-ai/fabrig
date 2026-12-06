@@ -162,7 +162,7 @@ pub const INBOX: Tool = Tool {
     ]],
     keyed: Keyed::Never,
     area: 1,
-    notes: b"Questions, proposals, escalations and person tasks come first.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
+    notes: b"Questions, proposals, escalations and person tasks come first.\nA chat's card is a person task; under it, `asks about task T's question Q` names the question it asks about.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
 pub const WAITS_AT: u8 = 116;
 pub(crate) const WAIT_KINDS: [WaitKind; 12] = [
