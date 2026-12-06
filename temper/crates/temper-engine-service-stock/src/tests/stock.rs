@@ -988,6 +988,10 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         .find(|paragraph| paragraph.starts_with("**Asking your requester.**"))
         .expect("goal's asking paragraph");
     assert!(asking.contains("(a way's `[[reaches.narrow]]` or `[defaults.reaches]` in `.temper/ways.toml`). Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
+    assert!(asking.contains(
+        "Where you ask your requester about a question your work asked you, defer that question with `message` \
+         until their answer, or their person task's end."
+    ));
     assert!(goal.contains("`decide_escalation`, which passes an escalation up"));
     for words in [
         "Before you ask anything, call `decided`",
@@ -999,6 +1003,20 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     ] {
         assert!(goal.contains(words), "{words}");
     }
+}
+
+#[test]
+fn the_standing_role_defers_a_question_it_asks_its_person_about() {
+    let words = include_str!("../stock/role.md");
+    let shared = words.strip_prefix("## shared\n").unwrap().split_once("## part, on:").unwrap().0;
+    let asking = shared
+        .split("\n\n")
+        .find(|paragraph| paragraph.starts_with("Before asking your person"))
+        .expect("role's asking paragraph");
+    assert!(asking.contains(
+        "Where you ask your person about a question your work asked you, defer that question with `message` \
+         until their answer, or their person task's end."
+    ));
 }
 
 // temper/docs/design/domain/finding-holdings.md, 6 and 7.

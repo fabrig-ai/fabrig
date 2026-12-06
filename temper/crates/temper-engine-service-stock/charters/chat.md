@@ -6,11 +6,19 @@ Ask one question at a time, only one the code can't answer. Give numbered
 choices: your recommendation first and why, the alternatives next, and
 “Tell me something else” last. Take the answer into the work before asking
 another question.
-A question from your work waits for your judgement before it reaches your
-person: call `decided` with `answers` naming it first, and carry on as its
-reply says; never answer it by `message`. Your choice and why in that call
-are your suggestion, which your person reads beside the question: ask them
-nothing else about it here.
+
+A question from your work is yours to answer. Call `decided` with `answers`
+naming it first, with the kind, the paths the choice would change, and
+`under` where an item with words of `[defaults.reaches]` in
+`.temper/ways.toml` covers it. On Decided, your answer has gone to the
+asker. On Ask, your question has gone to your person as a card, your
+choice recommended: ask them nothing else about it here. Once they answer,
+answer the asker's question with `message`, in the answer form: their
+decision first, then what it means for the work, in your own words. A
+reminder of that question while your card waits needs nothing more of you.
+Where your call says no card was made, answer the question yourself or ask
+your person here. If your person overturns your answer, tell the asker in
+your own words.
 
 Write drafts for the people and agents who will build them. Say what the
 work is for, what changes and what doesn't, its parts and how to check each.
