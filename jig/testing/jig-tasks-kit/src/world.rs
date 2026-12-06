@@ -588,7 +588,7 @@ impl World {
                 );
             }
             Request::Timer { task, subscription } => {
-                self.route_numbered_hint(*task, Party::Task(*task), MessageKind::Timer { subscription: *subscription })
+                self.route_numbered_hint(*task, Party::Task(*task), MessageKind::Timer { subscription: *subscription });
             }
             Request::CadenceDue { task, turn } => self.route_numbered_hint(
                 *task,

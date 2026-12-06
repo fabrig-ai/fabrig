@@ -379,7 +379,7 @@ fn argument_refusal(
         return out.put(b"work start needs --budget AMOUNT or --as-allowed; temper ctl help work start");
     }
     // The prefix and final newline leave 227 of the error's 240 bytes.
-    let mut measured = skein_lib::Writer::new(227);
+    let mut measured = skein_lib::Writer::measure(227);
     let compact = argument_words(rule, row, spec, false, &mut measured).is_err();
     argument_words(rule, row, spec, compact, out)
 }
@@ -394,13 +394,20 @@ fn argument_words(
         help,
         table::{Occurs, Place},
     };
+    let short_words =
+        match rule {
+            ArgumentRule::Value { .. } if compact && spec.place != Place::Switch => {
+                if let Kind::Word { set } = spec.kind { Some(set.len()) } else { None }
+            }
+            ArgumentRule::Value { .. } | ArgumentRule::Missing | ArgumentRule::Twice | ArgumentRule::Many => None,
+        };
     out.put(row.name)?;
     out.put(b": ")?;
     if spec.place != Place::Positional {
         out.put(b"--")?;
     }
     out.put(spec.name)?;
-    if !compact && !spec.shown.is_empty() {
+    if (!compact || short_words.is_some()) && !spec.shown.is_empty() {
         out.put(b" ")?;
         out.put(spec.shown)?;
     }
@@ -418,6 +425,10 @@ fn argument_words(
         ArgumentRule::Value { long } => {
             if spec.place == Place::Switch {
                 out.put(b" is a switch: omit it or use true in --call")?;
+            } else if let Some(count) = short_words {
+                out.put(b" takes one of ")?;
+                out.put(skein_lib::Decimal::of(skein_lib::len_u64(count)).as_bytes())?;
+                out.put(if spec.name == b"reason" { b" reasons" } else { b" words" })?;
             } else if row.name == b"account declare" && (spec.name == b"adapter" || spec.name == b"name") {
                 out.put(if long { b" is too long" } else { b" has an invalid value" })?;
             } else {
@@ -427,7 +438,7 @@ fn argument_words(
             }
         }
     }
-    out.put(b"; temper ctl help ")?;
+    out.put(if short_words.is_some() { b", listed by temper ctl help " } else { b"; temper ctl help " })?;
     out.put(row.name)
 }
 pub const USAGE: &[u8] = b"usage: temper ctl DIR GROUP VERB [ARGUMENT...]; temper ctl help GROUP VERB prints one tool";
