@@ -57,6 +57,7 @@ pub fn route(document: &w::Findings, about: Option<&About>) -> Goes {
 fn about_task(about: &About) -> Option<u64> {
     match &about.address {
         Address::Task { task }
+        | Address::Work { task }
         | Address::Talk { task, .. }
         | Address::Chat { task }
         | Address::Team { role: Some(task), .. } => Some(*task),

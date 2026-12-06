@@ -69,6 +69,7 @@ pub fn banner(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Home { .. }
             | Address::Changes { .. }
             | Address::Team { .. }

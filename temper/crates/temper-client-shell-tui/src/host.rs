@@ -1349,6 +1349,7 @@ impl Host {
             | Address::ConnectModel { .. }
             | Address::Welcome { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Changes { .. }
             | Address::Waits { .. }
@@ -1991,7 +1992,8 @@ impl Host {
             | Address::ConnectForge { .. }
             | Address::ConnectModel { .. }
             | Address::Welcome { .. }
-            | Address::Task { .. } => None,
+            | Address::Task { .. }
+            | Address::Work { .. } => None,
         };
         if let Some(project) = project.or(self.root.pages().project()) {
             self.went(Address::Home { project });

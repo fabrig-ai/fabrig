@@ -77,6 +77,7 @@ pub const fn open(address: &Address) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
@@ -158,6 +159,7 @@ pub fn address(current: &Address, way: Option<ModelWay>) -> Address {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
@@ -195,6 +197,7 @@ pub fn way(pages: &Pages, client: &Client) -> Option<Way> {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }

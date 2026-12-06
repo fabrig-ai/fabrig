@@ -335,6 +335,7 @@ fn root_at_with_documents(
         | temper_client_domain::Address::Chat { .. }
         | temper_client_domain::Address::Talk { .. }
         | temper_client_domain::Address::Task { .. }
+        | temper_client_domain::Address::Work { .. }
         | temper_client_domain::Address::ConnectModel { .. } => false,
     };
     if fresh {

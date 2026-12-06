@@ -13,6 +13,7 @@ pub const RESERVED_NAMES: &[&str] = &[
     "home",
     "chats",
     "tasks",
+    "work",
     "accounts",
     "forges",
     "deployment",

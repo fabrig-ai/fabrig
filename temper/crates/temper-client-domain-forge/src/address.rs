@@ -24,6 +24,7 @@ pub enum Address {
     Chat { task: u64 },
     Talk { project: u32, task: u64 },
     Task { task: u64 },
+    Work { task: u64 },
     Tasks { project: u32, task: Option<u64>, view: TasksView, raw: bool },
     Home { project: u32 },
     AllHome,
@@ -83,6 +84,7 @@ impl Address {
             | Self::Welcome { .. }
             | Self::Chat { .. }
             | Self::Task { .. }
+            | Self::Work { .. }
             | Self::AllHome
             | Self::Members
             | Self::Remembered
@@ -311,6 +313,7 @@ pub fn print(address: &Address, me: Option<&Me>) -> Option<Box<[u8]>> {
         Address::NewChat => b"/chats/new".as_slice().into(),
         Address::Chat { task } => concat(&[b"/chats/", Decimal::of(*task).as_bytes()]),
         Address::Task { task } => concat(&[b"/tasks/", Decimal::of(*task).as_bytes()]),
+        Address::Work { task } => concat(&[b"/work/", Decimal::of(*task).as_bytes()]),
         Address::Talk { task, .. } => concat(&[b"/", name, b"/talk/", Decimal::of(*task).as_bytes()]),
         Address::Home { .. } => concat(&[b"/", name]),
         Address::Tasks { task, view, raw, .. } => tasks::print(name, *task, view, *raw),
@@ -450,12 +453,13 @@ pub fn parse(path: &[u8]) -> Place {
             };
             Address::Chat { task }
         }
-        (b"tasks", _, b"") => {
+        (b"tasks" | b"work", _, b"") => {
             let Some(task) = decimal(number) else {
                 return Place::Missing;
             };
-            Address::Task { task }
+            if name == b"work" { Address::Work { task } } else { Address::Task { task } }
         }
+        _ if name.eq_ignore_ascii_case(b"work") => return Place::Missing,
         (
             b"terminal" | b"forges" | b"accounts" | b"home" | b"deployment" | b"told" | b"remembered" | b"welcome"
             | b"chats" | b"tasks" | b"oauth",

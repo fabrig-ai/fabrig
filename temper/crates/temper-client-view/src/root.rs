@@ -174,6 +174,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Chat { .. }
             | temper_client_domain::Address::Talk { .. }
             | temper_client_domain::Address::Task { .. }
+            | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::AllHome
             | temper_client_domain::Address::Inbox { .. }
             | temper_client_domain::Address::InboxDetail { .. }
@@ -380,6 +381,9 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         crate::pages::tell::main(&mut builder, root, &view.forge_words, &mut view.pages, *project);
     } else if let temper_client_domain::Address::Task { .. } = root.pages().address() {
         view.task_main(&mut builder, root, &mut times);
+    } else if let temper_client_domain::Address::Work { .. } = root.pages().address() {
+        builder.open(Role::Main);
+        builder.close();
     } else if let temper_client_domain::Address::ConnectModel { .. } = root.pages().address() {
         crate::pages::connect_model::main(
             &mut builder,

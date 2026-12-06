@@ -466,6 +466,44 @@ fn a_tasks_state_query_reads_as_the_plain_address() {
 }
 
 #[test]
+fn work_is_a_fixed_decimal_address_without_me() {
+    for (path, task, canonical) in [
+        (b"/work/9".as_slice(), 9, b"/work/9".as_slice()),
+        (b"/work/9?raw&task=19", 9, b"/work/9"),
+        (b"/work/9/", 9, b"/work/9"),
+        (b"/work/0", 0, b"/work/0"),
+        (b"/work/18446744073709551615/?state=live", u64::MAX, b"/work/18446744073709551615"),
+    ] {
+        let address = Address::Work { task };
+        assert_eq!(parse(path), Place::Address(address.clone()), "{path:?}");
+        assert_eq!(address.project(), None);
+        assert_eq!(encode(&address, None).as_deref(), Some(canonical));
+    }
+}
+
+#[test]
+fn malformed_work_addresses_are_missing_not_project_pages() {
+    for path in [
+        b"/work".as_slice(),
+        b"/work/",
+        b"/work/tasks",
+        b"/Work/tasks",
+        b"/Work/9",
+        b"/work/09",
+        b"/work/+9",
+        b"/work/-9",
+        b"/work/%39",
+        b"/work/18446744073709551616",
+        b"/work/9/10",
+        b"/work//9",
+        b"/work/9//",
+    ] {
+        assert_eq!(parse(path), Place::Missing, "{path:?}");
+    }
+    assert_eq!(parse(b"/workbench"), Place::Named { name: b"workbench".as_slice().into(), page: ProjectPage::Home });
+}
+
+#[test]
 fn chats_drop_each_unreadable_field_independently() {
     for (path, canonical) in [
         (b"/chats?state=nope".as_slice(), b"/chats".as_slice()),
@@ -636,6 +674,7 @@ fn dashboard_links_and_work_bookmarks_name_home() {
     for path in [
         &*href,
         b"/Fabrig/?x=1&view=dashboard&state=live",
+        b"/Fabrig/work",
         b"/Fabrig/work?show=drafts",
         b"/Fabrig/work?show=other",
         b"/Fabrig/work?x=1",

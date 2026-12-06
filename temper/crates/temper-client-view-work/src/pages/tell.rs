@@ -121,6 +121,7 @@ pub fn filed(root: &Domain, w: &Words, project: u32, goes: Option<&Goes>) -> Box
 fn title(w: &Words, about: &About) -> Box<[u8]> {
     match &about.address {
         Address::Task { task }
+        | Address::Work { task }
         | Address::Talk { task, .. }
         | Address::Chat { task }
         | Address::Team { role: Some(task), .. } => match &about.title {

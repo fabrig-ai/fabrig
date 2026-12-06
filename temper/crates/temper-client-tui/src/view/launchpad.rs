@@ -287,6 +287,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Goals { .. }

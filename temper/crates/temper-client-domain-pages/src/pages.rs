@@ -1221,6 +1221,7 @@ fn step_inner(
                     | Address::Chat { .. }
                     | Address::Talk { .. }
                     | Address::Task { .. }
+                    | Address::Work { .. }
                     | Address::Changes { .. }
                     | Address::Settings { .. }
                     | Address::Role { .. }
@@ -1618,6 +1619,7 @@ fn step_inner(
                 | Address::Chat { .. }
                 | Address::Talk { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Adopt { .. } => {}
             }
         }
@@ -1800,6 +1802,7 @@ fn step_inner(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Told
             | Address::Remembered
             | Address::Members
@@ -2597,6 +2600,7 @@ fn rail_chats(address: &Address) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Team { .. }
         | Address::Models { .. }
         | Address::Builders { .. }
@@ -2929,6 +2933,7 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -2961,6 +2966,7 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Home { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
@@ -3137,6 +3143,7 @@ fn went(
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
@@ -3996,6 +4003,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
