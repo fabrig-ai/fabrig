@@ -42,8 +42,9 @@ pub fn registered_store_limits() -> crate::Limits {
     let mut limits = store_limits();
     limits.store.budget = 2_097_152;
     // The first commit includes the map and frame registries, plus the root's writes.
-    // Timeline and EndedTrackedByProject each add a layout and order row.
-    limits.store.ops = 144 + 2 + 2;
+    // Timeline and EndedTrackedByProject each need a layout and order row.
+    // The first commit also marks the ended-tracked-by-project job done.
+    limits.store.ops = 144 + 2 + 2 + 1;
     limits
 }
 

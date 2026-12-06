@@ -214,10 +214,19 @@ fn forgotten_remains_drop_history_with_the_summary_not_the_read_mark() {
 
 #[test]
 fn an_ended_task_is_erased_whole_and_its_record_last() {
+    for tracked in [None, Some(1)] {
+        assert_whole_ended_task_erasure(tracked);
+    }
+}
+
+fn assert_whole_ended_task_erasure(tracked: Option<u32>) {
     let (mut core, limits) = make_tree();
-    let mut record = fixtures::ended_report(9, tasks::Party::Person(1));
+    let party = 1;
+    let task = 9;
+    let mut record = fixtures::ended_report(task, tasks::Party::Person(party));
     record.flags.listed = true;
-    record.work = record.number;
+    record.work = task;
+    record.tracked = tracked;
     let out = ended(&mut core, &limits, record.clone());
     assert_eq!(load(&out).1.scope, crate::reads::Scope::TaskRows { task: 9 });
     let values = Box::new([
@@ -263,12 +272,21 @@ fn an_ended_task_is_erased_whole_and_its_record_last() {
     let rows = page(&mut core, &limits, &out, values, None);
     assert_eq!(erases(&rows), keys);
     let (cleanup, record_out) = finish_rows(&mut core, &limits, &rows);
-    let expected = crate::reads::forget::record_keys(&crate::reads::forget::Owner::of_row(&record).unwrap());
-    for key in &expected {
-        if *key != tasks::Key::Ended(9) {
-            assert!(erases(&cleanup).contains(&Key::Tasks(*key)));
-        }
+    let erased = erases(&cleanup);
+    let at = record.ended_at.unwrap();
+    let project = record.project;
+    let label = record.label;
+    for key in [
+        tasks::Update { party, at, task, object: tasks::UpdateObject::Result }.key(),
+        tasks::Key::Result { party, position: record.result_position },
+        tasks::EndedByParty { party, label, ended_at: at, task }.key(),
+        tasks::EndedByProject { project, label, ended_at: at, task }.key(),
+        tasks::EndedWorkByProject { project, ended_at: at, task }.key(),
+    ] {
+        assert!(erased.contains(&Key::Tasks(key)), "missing erase of {key:?}");
     }
+    let key = tasks::EndedTrackedByProject { project, ended_at: at, task }.key();
+    assert_eq!(erased.contains(&Key::Tasks(key)), tracked.is_some());
     let mut dropped = false;
     for request in &cleanup {
         if let Output::Port(Request::Write(Write::DropTranscript { task: 9 })) = request {

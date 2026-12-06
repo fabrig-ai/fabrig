@@ -173,11 +173,16 @@ fn every_live_need_pages_oldest_first_past_the_cache_and_stops_without_the_store
         panic!("me")
     };
     assert_eq!(me.needs, 7);
-    let (filtered, lengths) = all(&mut core, &limits, Some(2));
-    assert_eq!(times(&filtered).as_ref(), [2, 5]);
-    assert_eq!(lengths.as_ref(), [1, 1, 0], "the continuation precedes the project filter");
-    for entry in &filtered {
-        assert_eq!(entry.project, Some(2));
+    // Only matching needs fill a page, and trailing nonmatches do not give a cursor.
+    for (rows, expected) in [(3, [2].as_slice()), (1, [1, 1].as_slice())] {
+        let mut scoped = limits;
+        scoped.documents.rows = rows;
+        let (filtered, lengths) = all(&mut core, &scoped, Some(2));
+        assert_eq!(times(&filtered).as_ref(), [2, 5]);
+        assert_eq!(lengths.as_ref(), expected);
+        for entry in &filtered {
+            assert_eq!(entry.project, Some(2));
+        }
     }
 
     core.people.remember_result(
