@@ -95,7 +95,8 @@ versioned record ChangePart { attention: option Attention goal_branch_landing: o
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
-versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] }
+record NeedCard { asker: u64 question: u64 reach: Reach }
+versioned record NeedPart { requester: option ChangeFrom milestone: option ChangeFrom goal: option ChangeFrom path: list 4 NeedNode = [] card: option NeedCard = none }
 versioned record WorkPart { attention: option Attention reds_owed: u32 closing: GoalClosing live_tasks: option MilestoneLiveGoals waiting_tasks: u32 source_chat: option text 256 = none }
 ```
 
@@ -258,7 +259,16 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
     paths, and a change passes one question up at a time, so the path
     stands for the need's life. Appended with its default, it moves the client wire's
     layout, its version frozen, and a part of an engine before reads
-    none.
+    none. A chat's card's need walks the same from the card's asker
+    (`card`, below), the card's requester, the chat, ending it.
+  - *`card`,* of a person task that is a chat's card
+    (`../../domain/copies/following.md`, 5): the question it asks
+    about, by its asker and number, from jig's card link, and the reach
+    of the chat's call that made it, from the forge's card record; none
+    for every other need, and where the record is gone. The engine's
+    root joins it as it joins the path, from the live tasks and the
+    forge's records. Appended with its default, it moves the client
+    wire's layout, its version frozen, and an older client reads none.
 
 ## 4. Made by the engine's root
 

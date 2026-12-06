@@ -86,6 +86,12 @@
     drawn again where the engine made it again). The work an accept starts
     is the chat's delegate, drawn as a delegate's card is (`../../view.md`,
     5).
+  - *Its cards:* each card of the chat's waiting for its person
+    (`../../../domain/copies/following.md`, 5), in a region named "Asks
+    you" above "Offers", drawn as Needs you draws a person task in words
+    (`../needs-you.md`, 1), its recommended choice first, with its acts,
+    which answer the card, never words in the conversation; nothing while
+    none waits. It stays on Needs you too, one need.
   - *Not drawn on the web:* the terminal's first line, its list's keys and
     "Tell it something else", setting the list aside, and attending.
   - *Its files,* sent from the composer and handed by the chat: their

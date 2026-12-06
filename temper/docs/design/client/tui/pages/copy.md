@@ -137,7 +137,8 @@ An offer · Enter accepts it
 - **Where:** an options menu in the region `tui-list` under the box, as
   the chat's question's is (`chat.md`, 2), while the box is empty, no
   other list stands and the person hasn't set it aside (7). The chat's
-  question comes first: while its list stands, the offers' doesn't.
+  question, or its card (8), comes first: while its list stands, the
+  offers' doesn't.
 - **Its head** (`tui-list-head`): "An offer · Enter accepts it" while
   one stands; with more, their count, a word up to ten as the
   launchpad's headline counts (`number_word`), else figures, then
@@ -267,6 +268,13 @@ An offer · Enter accepts it
   (`../../../domain/copies/following.md`, 7). The terminal's Needs you
   reading it is the following step's
   (`../../../draft/one-door.execution.md`, C5).
+- **Its card, inline:** while attended, a card of the chat's waiting for
+  its person (`../../../domain/copies/following.md`, 5) is drawn under
+  the box as the chat's question is (`chat.md`, 2): its question, its
+  line form's choices, the recommended one first, and "Tell it
+  something else" for words. Enter on a choice, or the words sent, answers
+  the card, its person task's `Answer`, never words in the conversation.
+  It stays on Needs you too, one need.
 
 ## 9. Closing
 
@@ -295,10 +303,11 @@ Close this chat? Its work goes on, and what it asks comes to you.
   funds and ends the chat, as the person's own close does
   (`../../../domain/copies/README.md`, 5), in one act as `temper ctl`'s
   close of a copy chat sends it: the root's close prepared with every
-  delegate's fate Move (`Chat::prepare_close`). Then as any close: the
+  delegate's fate Move but a card's, which the chat's cancel ends
+  (`Chat::prepare_close`; `../../../domain/copies/README.md`, 5). Then as any close: the
   launchpad, and the notice "Closed TN · TITLE" (`chat.md`, 1,
   *Closing*). The browser's close sheet, which asks each delegate's
-  fate, is unchanged.
+  fate, lists no card.
 
 ## 10. Its changes, in the pane and the conversation
 

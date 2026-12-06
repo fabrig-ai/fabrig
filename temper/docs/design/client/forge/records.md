@@ -152,12 +152,10 @@
   it or its milestone has its words amended. The client reads no task for
   a row (`../pages/home-decisions.md`, 1). The fields change the client
   wire's layout, its version frozen (`../../protocol/wires.md`, 9).
-  *A chat's answers and suggestions*
-  (`../../domain/copies/following.md`, 4, 5 and 7): `Decision` and
-  `Asked` each end with `answered`, an option `= none` of `Answered {
-  asker: u64, question: u64, head: option bytes 64 }`, and `Asked` then
-  with `suggestion`, an option `= none` of `Suggestion { options: list 6
-  bytes 120, took: u8, why: bytes 400 }`.
+  *A chat's answers* (`../../domain/copies/following.md`, 4 and 8):
+  `Decision` and `Asked` each end with `answered`, an option `= none` of
+  `Answered { asker: u64, question: u64, head: option bytes 64 }`;
+  `Asked`'s `suggestion` after it is dropped by its tombstone.
   *The goal it started* (`../pages/home-decisions.md`, 1, *On Home*):
   `Decision` then ends with `goal_title`, an option `= none` of bytes 256,
   the chip title of the goal the row's `goal` names

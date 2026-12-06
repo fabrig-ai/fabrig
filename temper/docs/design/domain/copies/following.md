@@ -2,12 +2,14 @@
 
 2026-11-30. How a chat holding a copy (`README.md`) follows the work its
 offers started (`offers.md`, 3.2 and 3.3): what it hears of that work,
-what it may answer for its person and what it only suggests, when its
-person is attending it, and what its person reads of it. Written from
-`../../draft/one-door.md`, 6, and the reads its section 8 draws from;
-revised 2026-12-04 from `../../draft/autonomy-dial.md`, 5.2, so that a
-question of its work waits for its judgement before it reaches its
-person (5).
+how it answers its work's questions and asks its person by a card of
+its own, when its person is attending it, and what its person reads of
+it. Written from `../../draft/one-door.md`, 6, and the reads its
+section 8 draws from. Revised on 2026-12-04 from
+`../../draft/autonomy-dial.md`, 5.2. Revised again on 2026-12-06 from
+`../../draft/answered-where-asked.md`, 4 to 7, so that a question of
+its work is the chat's to answer, as a goal's builders' questions are
+the goal's (4 and 5).
 
 ## 1. In one page
 
@@ -18,16 +20,17 @@ person (5).
   its work's goals record or end are news in its timeline, each kept for
   its next turn; its work's questions and their answers reach it as a chat's
   delegates' do today (3).
-- **It answers only what code lets it:** `decided`, naming the question
-  by `answers`, judged for its person by the asker's way's classes; where
-  it says decided, the chat's answer to that question alone is made in
-  the same decision, and listed in Decided for you (4).
-- **It judges first** (5): a question of its work is held for its
-  judgement, out of its person's inbox, for up to 10 minutes; where it
-  says ask, the call's options, the one it would take and why are kept
-  beside the question, which then enters its person's inbox, one card
-  from the top of its chain; a chat that can't judge it, closing,
-  held or past the bound, leaves it to its person with no suggestion.
+- **It answers its work's questions** (4): each is the chat's, never in
+  its person's inbox. It judges one by `decided`, naming it by
+  `answers`, judged for its person by the asker's way's classes; where
+  that says decided, the chat's answer to that question alone is made in
+  the same decision, and listed in Decided for you.
+- **It asks its person by a card of its own** (5): where it says ask,
+  the forge has jig make the chat's card, a person task beneath it
+  asking the chat's question, its pick recommended. The person's answer
+  wakes the chat, which answers the asker in its own words. The card
+  ends with its question; the chat's close cancels it and makes every
+  question the chat holds its person's.
 - **Attended** while a client has the chat open, by a lease the client
   renews, held in memory (6).
 - **What its person reads:** each work's state on the chat's copy read
@@ -81,17 +84,24 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
 - **A question and an answer:** its work's root's question to its
   requester, and a milestone's goal's passing the milestone (jig's
   `domain/tasks/gatherings.md`, 4), reach the chat as its delegates'
-  questions do, and its person's answer as the notice they do today; a
-  question deeper in its work goes to its asker's requester, never the
-  chat.
+  questions do, and are the chat's to answer (4 and 5); a question
+  deeper in its work goes to its asker's requester, never the chat.
 - **Bounded:** each line within the core's message bound, TITLE and WHY
   cut at a character's boundary to fit, the rest whole.
 
-## 4. Answering what code lets it
+## 4. Answering its work's questions
 
+- **Its own:** a question of its work asked of the chat, passed up to it
+  by a change (`../forge/change/questions.md`, 1) or a milestone (3), or
+  offered to it past a bound, is the chat's: temper lists the chat's
+  charter, 17, in jig's `answering_charters` (jig's
+  `domain/people/cards.md`, 2), a constant of temper's code. It wakes
+  the chat as its delegates' questions do; its person's inbox holds no
+  entry for it, and their answer by its number is refused. The chat
+  answers it, by `decided` (below) or by `message` in the answer form,
+  or asks its person by its card (5).
 - **`decided`'s `answers`** (`../agent/tools.md`, 7): an optional
-  number, a question open in the calling chat's inbox, from its work,
-  held for its judgement (5) or already its person's. A
+  number, a question open in the calling chat's inbox, from its work. A
   call with it is judged as any call (`../forge/attention.md`, 5 and 6),
   with these in place of the caller's own:
   - *the person:* the chat's;
@@ -105,98 +115,154 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   chat answers its work's questions``; a question not open in its
   inbox, ``answers: question N is not open in your inbox``; one whose
   asker isn't of its work (2), ``answers: question N is not from your
-  work``; one an earlier call named, ``answers: question N was judged by
-  your call already``, so a question is judged once.
+  work``; one a card of the chat's asked about, its record standing (5,
+  *Its record*), ``answers: question N was judged by your call
+  already``, so a question is judged once. The `decided` rows, bounded
+  and aging out, are not read for it.
 - **Decided:** the decision that writes the row makes the chat's answer
   to that question, its words the taken option, a blank line and the
-  call's `why`: the asker hears it as its requester's answer, and the
-  question, answered by the chat, never reaches the person or leaves
-  their inbox where it was released already (jig's
-  `domain/people/README.md`, 5). Nothing broader: the answer settles
-  that question alone, and grants nothing for the next. The call
-  answers ``Decided: your answer TOOK went to task T's question N.``
-  Where the question was answered meanwhile, no answer is made, the row
-  stays, and the call answers ``Decided, but question N was answered
-  meanwhile.``
+  call's `why`, admitted as the chat's (jig's `domain/people/cards.md`,
+  2): the asker hears it as its requester's answer, and the question
+  never reaches the person. Nothing broader: the answer settles that
+  question alone, and grants nothing for the next. The call answers
+  ``Decided: your answer TOOK went to task T's question N.`` Where the
+  question was answered meanwhile, no answer is made, the row stays, and
+  the call answers ``Decided, but question N was answered meanwhile.``
 - **The row** (`../forge/attention.md`, 5, *Its row*) keeps what it
   answered, `answered`, an option `= none` of `{ asker, question, head }`:
   the asking task, the question's number and, where the asker is a
   change, the head it had pushed when the call was judged, none
   otherwise. In Decided for you a row whose task is a chat and whose
   `answered` is set is the chat's, "from your chat".
-- **Overturned** as any row; the client's words then go to the row's
-  asker, the work, not the chat, so they reach it whether the chat is
-  open or not.
-- **A chat's own `message` answer** to such a question stays refused,
-  its person answering in their inbox (`../agent/agents.md`, 2).
+- **Overturned** as any row (`../forge/attention.md`, 5): the client's
+  words go to the chat while it lives, which tells the asker in its own
+  words (its charter, below); once the chat is closed, to the row's
+  asker, the work, as they did before (`../../draft/answered-where-asked.md`,
+  4.7). The words to a chat are `../../client/pages/home-decisions.md`,
+  1's.
+- **Its own `message` answer** to such a question is admitted as any
+  holder's: it answers so once its card is answered, or wherever it
+  answers in its own words.
 - **Its charter,** `chat`, charter 17
-  (`../../protocol/configuration/stock.md`, 2), says: a question of
-  your work waits for your judgement before it reaches your person, so
-  call `decided` with `answers` naming it first, and carry on as its
-  answer says; never answer it by `message`; your call's choice and why
-  are your suggestion, which your person reads beside the question, so
-  ask them nothing else of it (5, *One card per question*).
+  (`../../protocol/configuration/stock.md`, 2), says, in
+  `../../draft/answered-where-asked.md`, 4.8's words: a question from
+  your work is yours to answer; call `decided` with `answers` naming it
+  first; on Decided your answer has gone to the asker; on Ask your
+  question has gone to your person as a card, your choice recommended,
+  so ask them nothing else about it here; once they answer, answer the
+  asker with `message` in the answer form, their decision first, then
+  what it means for the work, in your own words; a reminder of that
+  question while your card waits needs nothing more; where no card was
+  made, answer it yourself or ask your person here; and if your person
+  overturns your answer, tell the asker in your own words.
 
-## 5. Judged before its person
+## 5. Its card
 
-A question of the chat's work reaches its person once, from the top of
-its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
-5.2), on jig's hold.
+A question of the chat's work that the chat may not decide climbs one
+boundary: the chat asks its person a question of its own, in its own
+words, and answers its asker once it has the reply
+(`../../draft/answered-where-asked.md`, 2 and 4).
 
-- **Held at the chat.** Each question asked of the chat, its work's
-  root's, a change's passed up (`../forge/change/questions.md`, 1) and
-  a milestone's goal's passing the milestone (3), is held for the
-  chat's judgement before it enters its person's inbox: temper lists
-  the chat's charter, 17, among the core's question holds with a bound
-  of 10 minutes from the asking, a constant of temper's, as
-  the draft gives it. While it is held the chat hears it and is woken
-  by it as today, its person's inbox holds no entry for it, its work's
-  state doesn't read `asks you` for it (7), and its person may still
-  answer it by its number.
-- **Decided:** as 4, the chat's answer settles it, and it never reaches
-  its person; it is listed in Decided for you, from the chat.
-- **Asked, released with its suggestion:** a call with `answers`
-  answered ask keeps on its row the call's options, `took` and `why`,
-  the chat's suggestion, which an asked row of any other call never
-  keeps, and in the same decision the forge releases the question (jig's
-  `ReleaseQuestion`), so that it
-  enters its person's inbox with the suggestion beside it. The call
-  answers ``Ask: REASON. Your suggestion TOOK waits beside question N
-  for your person.`` A call past the project's bound with no row to
-  erase keeps none, is answered ask as today, and releases the question
-  all the same.
-- **Once:** one call judges a question (4), so one suggestion stands
-  beside it until the question is answered.
-- **Released at once where the chat can't judge it,** with no
-  suggestion, by jig: its close begun, by a cancel with a grace or by a
-  close moving its work to its person (`README.md`, 5); the chat
-  held, for its funds, for its run's failures past their tries, or for
-  any other cause (the same, 4.4); and in any case at the bound (the
-  same, 4.2). A run that fails and is tried again holds on, since the
-  chat may still judge within the bound: the draft's "its run failed"
-  is read as a run past its tries (`../../draft/autonomy-dial.status.md`).
-  A call refused (4) releases nothing; the bound does.
-- **Still the chat's to judge:** a question released without a judgement
-  stays open for the chat's `answers` until its person answers it, its
-  call judged as any (4); a suggestion then kept stands beside it.
-- **One card per question:** the chat asks its person only in its
-  conversation, and starts no task, a person task included (`README.md`,
-  4), so nothing of the chat's own is refused while it holds a
-  question; its charter has it judge a question of its work first and
-  ask its person nothing else of it, its call's choice and why being
-  its suggestion (4, *Its charter*).
+- **Made in the call's decision:** a call with `answers` judged ask has
+  jig make the chat's card for that question (jig's
+  `domain/people/cards.md`, 3), with the forge's words (below), in the
+  call's decision: person task P beneath the chat, addressed to its
+  person, linked to the question, the question's escalation link set to
+  P and the question deferred until P's end, its words ``asked your
+  person as task P``. The call answers ``Ask: REASON. Your question
+  waits for your person as task P; once they answer, answer question N
+  with `message`, in the answer form.``, REASON from its reach as any
+  call's (`../forge/attention.md`, 5). Its stored outcome is
+  `DecidedFeedback`'s added variant `carded`, naming the question and
+  P. The asked row keeps no choice of the chat's: the card holds it.
+- **Refused by jig,** nothing made: the call answers ``Ask: REASON. No
+  card was made: WHY; answer question N yourself, or ask your person
+  here.``, its stored outcome the added variant `uncarded`, naming the
+  question and the refusal:
+
+  | jig's refusal | WHY |
+  |---|---|
+  | `no_person` | `your chat has no person to ask` |
+  | `closing` | `your chat is closing` |
+  | `held` | `your chat is held` |
+  | `not_open` | `question N is no longer open` |
+  | `not_held` | `question N has passed on from you` |
+  | `linked` | `you have asked above about question N already` |
+  | `room` | `there is no room for another task beneath your chat` |
+
+- **Past the project's bound,** a call with no row to erase keeps no row
+  (`../forge/attention.md`, 5) and makes its card all the same: the
+  card's record holds its reach.
+- **Its words,** the line form (`../agent/agents.md`, 2, *A question's
+  line form*), made by the forge from the call:
+  - its first line is the call's `question`, its line breaks made
+    spaces;
+  - its context is the call's `why`, a blank line, then `Your work
+    asks: ` and the asker's question's first line, cut at a character's
+    boundary to 400 bytes. That line ends the context, so no line of
+    `why` is read as a trailing line;
+  - its choices are a `Choice:` line per option, its line breaks made
+    spaces: `took` first, ending ` (recommended)`, then the others in
+    the call's order;
+  - its contract is jig's, a report of 4096 bytes.
+- **Its record:** the forge keeps, per card, `ChatCard { chat, card,
+  asker, question, reach }`, stored in its family (8), from the decision
+  that makes the card until its question is settled or ends, or the
+  chat's close begins (`README.md`, 5), dropped in that decision. It
+  gives the card's why line and path (7), so a `decided` row refused for
+  a full list, or aged out, takes nothing from the card, and it judges
+  the question once (4), after its card has ended too. One stands per
+  question at most, so the records are bounded by the questions the
+  chat holds.
+- **Its person's answer:** they answer the card on Needs you, or inline
+  in the chat while they attend it (6); inline answers the card, the
+  same act, not words in the conversation. Its result wakes the chat as
+  a delegate's result does, with its deferral's met entry (jig's
+  `domain/tasks/deferrals.md`, 5). The chat answers the asker with
+  `message`, in the answer form: the decision first, then what it means
+  for the asker's work, in its own words. The person's own words stay
+  on the card for whoever reads it, and never travel beside the chat's
+  answer (the user, 2026-12-06).
+- **Answered in conversation instead:** where its person answers in the
+  conversation while the card waits, the chat may answer the asker from
+  those words; its answer settles the question, which cancels the card.
+- **Declined:** a card its person says can't be done fails with their
+  reason. The chat hears it, and answers the asker with that reason or
+  asks its person in the conversation; it makes no second card, its
+  call refused as judged (4).
+- **First commit wins:** the question settled first cancels its card in
+  that decision, and a later answer to the card is refused as ended;
+  the card answered first reaches the chat, which answers the question
+  (jig's `domain/people/cards.md`, 4).
+- **One question climbs at a time:** while the card waits, the
+  question's escalation link holds its bound (jig's
+  `domain/tasks/deferrals.md`, 6.2), so the person is never asked it
+  beside the card; once the card ends with the question open, its bound
+  counts `waits.question` afresh.
+- **The person as the fallback:** a question the chat leaves unlinked
+  past `waits.question`, never judged or its card ended, is offered on
+  as any question past its holder's bound (jig's
+  `domain/tasks/messages.md`, 2): the next task above that may decide,
+  then the person, either answering it, the first answer settling it.
+  A held chat, for its funds, its run's failures past their tries or
+  any other cause, keeps its work's questions: its person hears of the
+  hold, a release lets the chat answer, and the bound offers on a
+  question left unlinked (the user, 2026-12-06).
+- **Its close:** in the decision that begins it (`README.md`, 5), each
+  of its cards is cancelled and every question it holds becomes its
+  person's, as its asker wrote it (jig's `domain/people/cards.md`, 5),
+  and the forge drops its card records.
 - **Its builder judged for its person:** a change its offer started, of
   a way of the project's own `ways.toml`, has its builder's `decided`
   judged for the chat's person by that way's classes
   (`../forge/attention.md`, 5, *The caller's person*), so on
-  `hands-off` the builder decides what `ask` classes and nothing
-  reaches the chat or its person.
-- **Read beside the question:** the `decided` document's asked rows
-  carry the suggestion (7), `temper ctl task show` on the chat prints it
-  under the question (7), and the question's card draws its path, each
-  node up to the chat and the chat's judgement
-  (`../../client/pages/needs-you.md`, 1, *Its path*), from its need's
-  part (`../../client/forge/parts.md`, 3, `NeedPart`).
+  `hands-off` the builder decides what `ask` classes, and nothing
+  reaches the chat or its person: no card at all.
+- **Read beside the work:** the card is a person task in words on Needs
+  you, its why line and path drawn from its need's part, which carries
+  the card's record (`../../client/forge/parts.md`, 3, `NeedPart`;
+  `../../client/pages/needs-you.md`, 1.2); the chat's copy read counts
+  it for its work (7).
 
 ## 6. Attended
 
@@ -213,7 +279,7 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   watches do, and a client renews within the lease. A lease past its
   wall reads as not attended at the next read or mark.
 - **Nothing decides by it:** it is a fact for the clients, which draw a
-  chat's suggestion and offers inline while attended and on Needs you
+  chat's card and offers inline while attended and on Needs you
   while not (`../../draft/one-door.md`, 6 and 8). The terminal attends
   a chat in its own copy while it is on screen
   (`../../client/tui/pages/copy.md`, 8); the web sends none yet.
@@ -226,9 +292,10 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   client wire (fields added, version frozen) and printed by `temper ctl
   task show` under its offer: the first that holds of
   - `landed`, `failed`, `cancelled`: the root ended so;
-  - `asks you`: a question of its work waits in the person's inbox, not
-    held for the chat (5), or a hold, escalation or proposal of its work
-    waits for them;
+  - `asks you`: a card of the chat's about a question of its work waits
+    for the person (5), or a question of its work does, offered to them
+    past the chat, or a hold, escalation or proposal of its work waits
+    for them;
   - `in review`: its change into the base waits for a review or a
     person's approval (`../forge/change/gates.md`);
   - `landing`: its change into the base is live;
@@ -236,19 +303,20 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   - `working`.
   Beside it: its root's title, cut at a character's boundary to 240
   bytes; for a milestone, its goals made and landed; its open reds;
-  its questions waiting for the person, each with the chat's suggestion
-  where one stands (5); and the count of rows answered for the person
-  from the chat (4).
+  its questions waiting for the person, each by its asker and number,
+  with the chat's card that asks about it where one waits (5); and the
+  count of rows answered for the person from the chat (4). The read
+  counts the chat's cards, person tasks it skips otherwise, by their
+  card link (jig's `domain/people/cards.md`, 3).
 - **Marked as its work moves:** a decision that changes a fact a work's
   state or what is beside it reads marks the chat's copy subject, so its
   `Copy { task }` watch is delivered again (`README.md`, 6): a task of
   its work made, saved in another phase, held, released or ended; a
   question, escalation or proposal of its work opened or settled; a
-  question held for the chat released into its person's inbox, in the
-  decision that releases it, whatever releases it (5); its
+  card of the chat's made or ended (5); its
   change's review or landing moving; a milestone's goal made or landed;
   a red recorded or ended by a goal of its work; a row answered from
-  the chat, or keeping its suggestion, written, overturned or erased.
+  the chat written, overturned or erased.
   The chat is found as hearing finds it (3), and for a task ending, or
   a row erased, before the decision forgets what found it. The chat's
   own task saved in another phase, or its close begun (`README.md`, 5),
@@ -299,34 +367,51 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
     from the copies' records, the core's tasks and the person's inbox,
     as the copy read joins one chat's.
 - **Decided for you:** the `decided` document's `Decision` and `Asked`
-  each gain `answered` (4), and `Asked` the suggestion, `options`,
-  `took` and `why` (5), options `= none` (`../../client/forge/records.md`, 6).
+  each gain `answered` (4), an option `= none`
+  (`../../client/forge/records.md`, 6); an asked row of the chat's keeps
+  no choice of its own, the card holding it (5).
 - **Needs you through `temper ctl inbox`**
   (`../../client/ctl/tools-reads.md`, 1), a client's join of the reads
-  above, adding none: under a question of a chat's work, the chat's
-  suggestion where one stands, from the `decided` document's asked row
-  whose `answered` names that asker and question; after the needs, each
-  standing offer of the `offers` subject whose chat isn't attended, with
-  the line that accepts it. An attended chat's offers are drawn inline
-  by the client open on it (6), so they are left out; its work's
-  questions stay, being the person's inbox.
+  above, adding none: a chat's card as any person task in words, with
+  the question it asks about under it, `asks about task T's question
+  Q`, from its need's part (`../../client/forge/parts.md`, 3); after
+  the needs, each standing offer of the `offers` subject whose chat
+  isn't attended, with the line that accepts it. An attended chat's
+  offers are drawn inline by the client open on it (6), so they are
+  left out; its cards stay, being the person's inbox.
 - **Decided for you through `temper ctl decided`**
   (`../../client/ctl/tools-reads.md`, 1;
   `../../client/ctl/tools-acts.md`, 1): `decided list` prints a
   project's `decided` document, a row answered from a chat marked so;
   `decided overturn` sends `Overturn` and, once answered, the words a
-  page sends (`../forge/attention.md`, 5) to the row's asker where
-  `answered` names one, else to its task, so a chat's answer is
-  overturned whether the chat is open, closed or ended.
+  page sends (`../forge/attention.md`, 5): for a chat's row, to the
+  chat while it lives, else to the row's asker; for any other row, to
+  its task (4, *Overturned*).
 
 ## 8. Upgrades
 
-- **Nothing to convert:** a row of the build before has no `answered`
-  and no suggestion; a copy record has no work's state until read
-  afresh; leases start empty. An inbox message of the build before is
-  no *each* news, its added member's default, and merges as before. A
-  question asked before the build that holds them entered its person's
-  inbox then and stays there, its line holding none.
+- **Nothing to convert:** a row of the build before has no `answered`;
+  a copy record has no work's state until read afresh; leases start
+  empty. An inbox message of the build before is no *each* news, its
+  added member's default, and merges as before.
+- **The suggestion's tombstones** (`../../draft/answered-where-asked.md`,
+  6): the store's `Decided` row's `suggestion`, the client wire's
+  `Asked`'s `suggestion` and `CopyWorkQuestion`'s `suggestion` are each
+  dropped by its tombstone (`skein/docs/design/data/codec/README.md`,
+  3), with the records only they named; an asked row keeps `answered`.
+  A client of the build before reads the dropped fields as none.
+- **Stored variants stay readable:** a retained call's answer keeps its
+  variant, `DecidedFeedback`'s `suggested` among them, and renders its
+  words as before; `carded` and `uncarded` are added variants. A chat's
+  run adopted across the upgrade reads its retained replies as they
+  were, and its next call gets the new outcome and its words.
+- **Questions in flight:** a question stored as its person's, in their
+  inbox or held for the chat, stays theirs, a held one in their inbox
+  at the upgrade (jig's `domain/people/cards.md`, 6); one asked after
+  it is the chat's.
+- **The card's record** is an added row of the forge's family, so a
+  store of the build before holds none, and no card is read as standing.
+  An older client draws a card as any person task in words.
 - **The host tools' contract moves by one** for `decided`'s `answers`,
   with its kept text and the adapter handing an older call on unchanged
   (`../agent/tools.md`, 7, *`findings` moved the host tools' contract*).
@@ -344,27 +429,31 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
   branch none; a red recorded and ended; none to a chat of today's
   pages; none after the close. Two lines sent between turns both read
   by the next, in order; past the inbox's room, merged.
-- **Answering:** each refusal in order; decided, the asker answered by
-  the chat in the same decision, no inbox entry, the row's
-  `answered`; the asker's way's classes, not the chat's, judging; asked,
-  the suggestion kept and read; a second call refused; answered
-  meanwhile.
-- **Judged first** (`../../draft/autonomy-dial.md`, 5.3, the `change`
-  walk, under its section 3's file): on `as-set`, the builder's
-  `dependency` call asked and its row kept, its question passed up to
-  the chat and held, no need; the chat's `answers` answered ask: one
-  need in that decision, the row's suggestion beside it; on
-  `hands-off`, the builder's call decided and listed, no question and no
-  need. The chat's judgement deciding: the asker answered, no need before
-  the bound or after it. The bound: no need a nanosecond before 10
-  minutes, one at it with no suggestion, and the chat's later call
-  keeping one. The chat's close while it holds one: the need in the
-  close's decision. Each release marking the chat's copy subject.
-- **Its charter:** the stock `chat` charter's words judge first and ask
-  nothing else (4, *Its charter*).
+- **Answering:** each refusal in order, the judged-once refusal after
+  the question's card has ended too; decided, the asker answered by
+  the chat in the same decision, no inbox entry, the row's `answered`;
+  the asker's way's classes, not the chat's, judging; answered
+  meanwhile; the chat's own `message` answer reaching the asker.
+- **Its card** (`../../draft/autonomy-dial.md`, 5.3's second walk, the
+  `change` walk, under its section 3's file; `../../draft/answered-where-asked.md`,
+  9, part 5): on `as-set`, the builder's `dependency` call asked and
+  its row kept, its question passed up to the chat, no need; the chat's
+  `answers` answered ask: one need, the chat's card, in that decision,
+  its recommended choice the chat's `took`, its words word for word and
+  the call's answer naming P; the person's answer waking the chat,
+  whose `message` answer reaches the builder through the change; no
+  second need past `waits.question` while the card waits; each
+  refusal's words; a call past the project's bound making its card,
+  its record holding the reach. On `hands-off`, the builder's call
+  decided and listed, no card at all. The chat closing with a card
+  open: the card cancelled and the question its person's, in the
+  close's decision. Each card made or ended marking the chat's copy
+  subject.
+- **Its charter:** the stock `chat` charter's words (4, *Its charter*).
 - **Attended:** admitted for the person, refused for another; renewed,
   lapsed, left; none after a restart.
-- **Reads:** each work state; `offer list`; `task show`'s suggestion.
+- **Reads:** each work state, `asks you` while a card waits; `offer
+  list`; `task show`'s card under its question.
 - **A person's chats:** rows across two projects and for one, newest
   activity first; the cut past 32 rows; each field of a row from a chat
   with its change, a goal and a milestone; the watch delivered again as
@@ -374,16 +463,20 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
   for each kind of fact 7 names, a work's task ending among them, and
   none for a closed chat; a close begun marking the copy and the
   person's `offers`, its offers gone from them and its accepts refused.
-- **Through `temper ctl`:** `inbox` with a suggestion under a question
-  and an unattended chat's offers after the needs, none of an attended
-  one's; `decided list` marking a chat's row; `decided overturn` of a
-  closed chat's answer reaching its asker.
+- **Through `temper ctl`:** `inbox` with a chat's card naming its
+  asker's question, and an unattended chat's offers after the needs,
+  none of an attended one's; `decided list` marking a chat's row;
+  `decided overturn` of a live chat's answer reaching the chat, and of
+  a closed chat's reaching its asker.
 
 ## 10. Later
 
 - What a push and the digest do while a chat is attended
   (`../forge/being-told.md`).
-- A question's path in `temper ctl inbox`, which prints the chat's
-  suggestion under it and no path (7).
+- A card's path in `temper ctl inbox`, which prints the asker's
+  question under it and no path (7).
 - The pages' drawing of all of it, the user's design of the terminal and
   the web (`../../draft/one-door.execution.md`, C5 and C6).
+- A chat answering from what its person already said, citing where in
+  its conversation they settled the choice in place of asking again
+  (`../../draft/answered-where-asked.md`, 10).

@@ -25,9 +25,10 @@ client step remains deferred in temper's `client/ctl/README.md`, section 11.
   `Core::person_answers()` (`jig-domain-core/src/inbox.rs`), because
   each application opts in before the first step, as temper does. With
   it off, the asked task answers and relays. With it on, the inbox holds
-  unanswered questions to a person's conversations alone, for that person
-  to answer; a question to any other task its person asked for is the
-  task's to answer. Credits stored
+  unanswered questions to a person's conversations alone, but those
+  under a charter the application lists as answering their own
+  (`cards.md`, 2), for that person to answer; a question to any other
+  task its person asked for is the task's to answer. Credits stored
   before it was set, naming a task answerer, route by the question's
   current inbox owner, and moving a recipient re-points its incoming
   person-answerer credits to its new person.

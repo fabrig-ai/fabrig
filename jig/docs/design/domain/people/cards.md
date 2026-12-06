@@ -165,6 +165,10 @@ generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
     the person, stays, or is not the conversation's delegate at all, as
     a question passed up through a gathering that moves alone. A
     question whose asker the same decision cancels ends with it.
+- **A card is never moved:** a `Move` naming one is refused as not
+  offered (`acts.md`, 1), so a close leaves it to the conversation's
+  cancel; the deployment's close finds it funded by the conversation,
+  not its person, and cancels it as any such delegate.
 - **Where its requester is no person,** there is no one to make them
   for: its questions end with the conversation as any ended holder's do.
 - **A held conversation** is no close: its questions wait at it, for its

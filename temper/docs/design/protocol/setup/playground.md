@@ -90,7 +90,7 @@ fake's deliveries and polls it as it does any Forgejo.
   The person keeps the stock ways through the normal acknowledgement,
   so Home computes its first-run steps without a playground exception.
 - **Running at arrival.** The marks are the seven main-branch landings,
-  the offline question visible to the person, the Triager's saved Now,
+  the chat's offline card visible to the person, the Triager's saved Now,
   the cursor change's CI pending, the translation landing under way (its
   change live and unheld, its head's CI pending or main's turn its), and
   the Home brief saved for the person (the ordinary status run after the
@@ -230,9 +230,10 @@ only the steps that its run could take on any project.
   declaration and fixes the pin.
 - **Milestone:** a copy chat writes the goals, dependencies, words and
   budgets, and offers them together. A question from a goal uses the
-  normal question form with two choices. The requester chat routes the
-  choice to the person without answering it, and the goal's script
-  follows the answer when it arrives.
+  normal question form with two choices. The requester chat asks its
+  person by its card, the two choices its own, and answers the goal
+  with the person's pick, which the goal's script follows
+  (`../../domain/copies/following.md`, 5).
 - **Ask temper and the Home brief:** scripted text in their ordinary
   chat and status runs. **Triager:** its standing run reads #12–#14,
   starts the cursor fix, and records the other two in Now. A further

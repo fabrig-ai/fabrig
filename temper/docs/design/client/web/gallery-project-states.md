@@ -189,6 +189,7 @@ The gallery's project and settings states are split from [the gallery](gallery.m
 | `chat-terminal-light` | the terminal in its light theme and IBM Plex Mono, its draft beside it |
 | `chat-terminal-closed` | a closed chat in the terminal: the box for commands, "/new starts another chat" |
 | `chat-terminal-question` | a chat whose goal asked the person: the question's list under the box |
+| `chat-terminal-card` | a chat in its own copy, attended in the terminal: its card's list under the box, the recommended choice first |
 | `chat-terminal-proposal` | an Ask temper chat's proposal in the terminal: its one line and its acts |
 | `chat-goal-linked` | a chat with its goal started: its "Started goal" line |
 | `ask-chat-document` | an Ask temper chat in Chat, its document written |
