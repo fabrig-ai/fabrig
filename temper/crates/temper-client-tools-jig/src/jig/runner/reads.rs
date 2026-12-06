@@ -595,6 +595,7 @@ fn accept_page(
         && !reading.called.json
         && let Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) = &page
         && by_person_task(page)
+        && let Some(parts) = reading.parts.inbox_need_parts()
     {
         let project = match client.document(runner.me()) {
             Some(document) => match document.latest {
@@ -607,11 +608,7 @@ fn accept_page(
             runner,
             &mut reading,
             INBOX_NEED_PARTS,
-            c::Subject::Inbox {
-                window: env.limits.rows,
-                project,
-                parts: temper_client_domain_forge::parts::need_asks(),
-            },
+            c::Subject::Inbox { window: env.limits.rows, project, parts },
             out,
         );
     }

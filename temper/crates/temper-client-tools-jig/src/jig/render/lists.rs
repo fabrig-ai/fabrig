@@ -295,20 +295,17 @@ pub(super) fn inboxes(
     next(&reading.called.call, 3, inbox_cursor(reading, rows).as_ref(), empty, out);
 }
 fn card_about(row: &c::InboxEntry, reading: &Reading, out: &mut Text) {
-    if let Some(part) = temper_client_domain_forge::parts::need(row)
-        && let Some(card) = part.card
-    {
-        print_card_about(card.asker, card.question, out);
+    if let Some((asker, question)) = reading.parts.card_about(row) {
+        print_card_about(asker, question, out);
         return;
     }
     if let Some(c::Delivery::Inbox(inbox)) = reading.documents.get(&INBOX_NEED_PARTS) {
         for watched in &inbox.needs {
             if watched.cursor == row.cursor
                 && watched.project == row.project
-                && let Some(part) = temper_client_domain_forge::parts::need(watched)
-                && let Some(card) = part.card
+                && let Some((asker, question)) = reading.parts.card_about(watched)
             {
-                print_card_about(card.asker, card.question, out);
+                print_card_about(asker, question, out);
                 return;
             }
         }

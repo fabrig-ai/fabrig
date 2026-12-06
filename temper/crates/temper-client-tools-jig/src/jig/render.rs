@@ -20,7 +20,7 @@ use jig_client::{
     contract::{self, Delivery, ReadNone, ReadResult, ReadValue},
 };
 use skein_json::writer::{Encoder, Limits as JsonLimits};
-use skein_lib::Writer;
+use skein_lib::{List, Writer};
 /// The supplementary read or the last delivery of a task's supplementary watch.
 #[derive(Clone, Copy, Debug)]
 pub enum TaskDetails<'a> {
@@ -280,6 +280,14 @@ pub trait Parts: core::fmt::Debug {
     fn inbox_delivery(&self, _record: &jig_client::Family, _inbox: &mut crate::jig::runner::inbox::Inbox) -> bool {
         false
     }
+    /// Supplemental parts to watch for person-task rows in the inbox.
+    fn inbox_need_parts(&self) -> Option<List<contract::PartAsk>> {
+        None
+    }
+    /// The asker and question a person-task row asks about.
+    fn card_about(&self, _row: &contract::InboxEntry) -> Option<(u64, u64)> {
+        None
+    }
     fn inbox_offers_text(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Text) {}
     fn inbox_offers_json(&self, _inbox: &crate::jig::runner::inbox::Inbox, _out: &mut Encoder) {}
     /// Supplemental application reads use the same retained read set and call identity.
@@ -296,6 +304,10 @@ pub trait Parts: core::fmt::Debug {
     }
     /// Whether the retained task identifies itself as a copy chat after its copy has gone.
     fn recorded_copy_chat(&self, _task: &contract::Task) -> bool {
+        false
+    }
+    /// A delegate that closes with the copy chat instead of being moved out of it.
+    fn copy_person_delegate(&self, _delegate: &contract::LiveDelegate) -> bool {
         false
     }
     /// Watch the supplemental document beside its task, for the offered condition.

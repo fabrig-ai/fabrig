@@ -85,7 +85,7 @@ pub(super) fn judged(
     reach: Option<temper_protocol_reaches::Reach>,
     question: Option<forge::QuestionDecision>,
 ) {
-    use forge::{DecidedFeedback as Feedback, QuestionDecision};
+    use forge::QuestionDecision;
     match question {
         Some(QuestionDecision::Answer { asker, question, words }) => {
             let right = to.into_token();
@@ -99,16 +99,7 @@ pub(super) fn judged(
                 words,
             };
             let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
-            if let Some(part) = written_part(&routed, key) {
-                let feedback = if let super::core::CallPart::Sent { .. } = part {
-                    Feedback::Answered { asker, question }
-                } else if let super::core::CallPart::MessageRefused(problem) = part
-                    && let tasks::Refusal::QuestionAnswered { .. } = problem.why
-                {
-                    Feedback::Meanwhile(question)
-                } else {
-                    Feedback::NotSent(question)
-                };
+            if let Some(feedback) = copy_decisions::answer_feedback(&routed, key, asker, question) {
                 let answer = CallAnswer::Decided { took, reach, feedback: Some(feedback) };
                 assert!(
                     super::keep_connector_answer(domain, key, answer) == Ok(None),
@@ -139,8 +130,6 @@ fn card(
     question: u64,
     words: Box<[u8]>,
 ) {
-    use super::core::CallPart;
-    use forge::DecidedFeedback as Feedback;
     let right = to.into_token();
     let project = super::call_project(domain, key, right).expect("the admitted call's project");
     let input = super::core::engine::host::Hosting::ApplicationCard {
@@ -152,54 +141,20 @@ fn card(
         words,
     };
     let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
-    let part = written_part(&routed, key);
-    let feedback = if let Some(CallPart::Carded { asker, question, task }) = part {
-        let row = forge::ChatCard { chat: key.task, card: *task, asker: *asker, question: *question, reach };
-        domain.forge.keep_chat_card(row);
-        super::save(
-            decision,
-            &env.limits,
-            super::Write::Save(super::Record::Forge { row: Box::new(forge::Stored::ChatCard(row)) }),
-        );
-        super::copy_marks::work_changed(domain, row.chat);
-        Some(Feedback::Carded { question: *question, task: *task })
-    } else if let Some(CallPart::CardRefused { question, why }) = part {
-        Some(Feedback::Uncarded { question: *question, why: card_why(*why) })
-    } else {
-        None
-    };
-    if let Some(feedback) = feedback {
+    if let Some((feedback, row)) = copy_decisions::card_feedback(&routed, key, reach) {
+        if let Some(row) = row {
+            domain.forge.keep_chat_card(row);
+            super::save(
+                decision,
+                &env.limits,
+                super::Write::Save(super::Record::Forge { row: Box::new(forge::Stored::ChatCard(row)) }),
+            );
+            super::copy_marks::work_changed(domain, row.chat);
+        }
         let answer = CallAnswer::Decided { took: None, reach: Some(reach), feedback: Some(feedback) };
         assert!(super::keep_connector_answer(domain, key, answer) == Ok(None), "reserved named decision payload");
     }
     super::route_engine_requests(domain, env, decision, routed);
-}
-
-fn card_why(why: super::core::CardRefusal) -> forge::CardWhy {
-    use super::core::CardRefusal;
-    use forge::CardWhy;
-    match why {
-        CardRefusal::NoPerson => CardWhy::NoPerson,
-        CardRefusal::Closing => CardWhy::Closing,
-        CardRefusal::Held => CardWhy::Held,
-        CardRefusal::NotOpen => CardWhy::NotOpen,
-        CardRefusal::NotHeld => CardWhy::NotHeld,
-        CardRefusal::Linked { .. } => CardWhy::Linked,
-        CardRefusal::Room => CardWhy::Room,
-    }
-}
-
-fn written_part(outputs: &skein_lib::Queue<super::core::Request>, key: CallKey) -> Option<&super::core::CallPart> {
-    for output in outputs {
-        if let super::core::Request::Write(super::store::Write::Save(super::core::Record::Core(
-            super::core::CoreRecord::Call(row),
-        ))) = output
-            && row.key == key
-        {
-            return Some(&row.part);
-        }
-    }
-    None
 }
 
 fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {

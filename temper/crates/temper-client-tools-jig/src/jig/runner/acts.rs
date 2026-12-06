@@ -457,7 +457,7 @@ pub(super) fn page(
     let parts = runner.parts.expect("host vocabulary");
     if let Some(Follow::Close(task)) = reading.follow.take() {
         let ask = match parts.task_details_has_copy(&page) {
-            Some(true) => copy_close(&called.call, &task, me, &env.limits),
+            Some(true) => copy_close(&called.call, &task, me, &env.limits, parts),
             Some(false) => build(&called.call, &c::ReadValue::Task(task), me, &env.limits, None, parts),
             None => Err(Failed::Fixed(b"could not tell whether the chat holds a copy; nothing was sent")),
         };
@@ -1178,11 +1178,11 @@ fn cancel_grace(call: &Call) -> Option<skein_lib::Duration> {
 
 // jig/docs/design/domain/people/acts.md, 3: move the person-funded work,
 // then cancel the chat in the same decision.
-fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) -> Prepared {
+fn copy_close(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let mut delegates = List::with_capacity(task.delegates.len());
     let mut moves = List::with_capacity(task.delegates.len());
     for delegate in &task.delegates {
-        if temper_client_domain_forge::parts::copy_person_delegate(delegate) {
+        if parts.copy_person_delegate(delegate) {
             continue;
         }
         let task = delegate.chip.task;

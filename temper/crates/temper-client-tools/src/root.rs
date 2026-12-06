@@ -736,6 +736,13 @@ impl jig::render::Parts for Parts {
     fn inbox_delivery(&self, record: &jig_client::Family, inbox: &mut runner::inbox::Inbox) -> bool {
         crate::inbox::delivery(record, inbox)
     }
+    fn inbox_need_parts(&self) -> Option<List<jig_client::contract::PartAsk>> {
+        Some(temper_client_domain_forge::parts::need_asks())
+    }
+    fn card_about(&self, row: &jig_client::contract::InboxEntry) -> Option<(u64, u64)> {
+        let card = temper_client_domain_forge::parts::need(row)?.card?;
+        Some((card.asker, card.question))
+    }
     fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
         crate::inbox::offers_text(inbox, out);
     }
@@ -750,6 +757,9 @@ impl jig::render::Parts for Parts {
     }
     fn recorded_copy_chat(&self, task: &jig_client::contract::Task) -> bool {
         crate::copy::recorded_chat(task)
+    }
+    fn copy_person_delegate(&self, delegate: &jig_client::contract::LiveDelegate) -> bool {
+        temper_client_domain_forge::parts::copy_person_delegate(delegate)
     }
     fn task_details_watch(&self, task: u64) -> Option<jig_client::Watchable> {
         Some(crate::copy::watch(task))
