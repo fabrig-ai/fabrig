@@ -17,10 +17,12 @@ const REASONING_NOT_CARRIED: &[u8] = b"[reasoning not carried over]";
 #[derive(Debug)]
 pub(super) enum Compaction {
     Idle,
-    /// A restored foreign window awaits compaction on the charter's LLM.
-    CarryOver {
-        next: Option<crate::record::Llm>,
+    /// A kept window can compact on its previous model until the new model answers.
+    ModelChange {
+        previous: crate::record::Llm,
     },
+    /// A restored foreign window awaits compaction on the charter's LLM.
+    CarryOver,
     Asking {
         held: List<Box<[u8]>>,
         announced: bool,
@@ -31,14 +33,26 @@ pub(super) enum Compaction {
 impl Compaction {
     pub(super) const fn asking(&self) -> bool {
         match self {
-            Self::Idle | Self::CarryOver { .. } => false,
+            Self::Idle | Self::ModelChange { .. } | Self::CarryOver => false,
             Self::Asking { .. } => true,
+        }
+    }
+
+    pub(super) const fn previous_model(&self) -> Option<&crate::record::Llm> {
+        match self {
+            Self::ModelChange { previous } => Some(previous),
+            Self::Idle | Self::CarryOver | Self::Asking { .. } => None,
         }
     }
 }
 
-/// Retain the charter model while the old window is compacted at its own rates.
-pub(super) fn change_model(conversation: &mut Conversation, llm: crate::record::Llm, limits: &Limits) -> Option<End> {
+/// Remember the retained window's own model without changing ordinary requests.
+fn remember_model(
+    conversation: &mut Conversation,
+    llm: crate::record::Llm,
+    bytes: &mut u64,
+) -> Result<(), crate::record::Refusal> {
+    use crate::record::Refusal;
     let effort_bytes = match &llm.effort {
         Some(effort) => effort.len(),
         None => 0,
@@ -50,27 +64,31 @@ pub(super) fn change_model(conversation: &mut Conversation, llm: crate::record::
         || llm.output == 0
         || llm.prices.unit == 0
     {
-        return Some(End::TranscriptRefused { reason: crate::record::Refusal::Malformed });
+        return Err(Refusal::Malformed);
     }
-    let cost = model_bytes(&llm);
-    if !super::charge(conversation, cost, limits) {
-        return Some(End::TranscriptRefused { reason: crate::record::Refusal::TooLarge });
-    }
-    let next = crate::record::Llm {
+    *bytes = bytes.checked_add(model_bytes(&llm).ok_or(Refusal::TooLarge)?).ok_or(Refusal::TooLarge)?;
+    conversation.compaction = Compaction::ModelChange { previous: llm };
+    Ok(())
+}
+
+fn swap_model(conversation: &mut Conversation, llm: crate::record::Llm) -> crate::record::Llm {
+    crate::record::Llm {
         effort: mem::replace(&mut conversation.effort, llm.effort),
         model: mem::replace(&mut conversation.model, llm.model),
         window: mem::replace(&mut conversation.model_window, llm.window),
         output: mem::replace(&mut conversation.output, llm.output),
         prices: mem::replace(&mut conversation.spending.prices, llm.prices),
         speed: mem::replace(&mut conversation.spending.speed, llm.speed),
-    };
-    conversation.compaction = match mem::replace(&mut conversation.compaction, Compaction::Idle) {
-        Compaction::Idle | Compaction::CarryOver { .. } => Compaction::CarryOver { next: Some(next) },
-        Compaction::Asking { .. } => unreachable!("the opening chooses its model before asking"),
-    };
-    conversation.window.stage = WindowState::Used;
-    conversation.window.following = conversation.transcript.len().saturating_sub(1);
-    None
+    }
+}
+
+/// A new ordinary answer replaces the old model's baseline. So does losing the native session.
+pub(super) fn forget_model(conversation: &mut Conversation) {
+    if let Some(previous) = conversation.compaction.previous_model() {
+        let bytes = model_bytes(previous).expect("retained model was counted");
+        conversation.bytes = conversation.bytes.checked_sub(bytes).expect("retained model is charged");
+        conversation.compaction = Compaction::Idle;
+    }
 }
 
 fn model_bytes(llm: &crate::record::Llm) -> Option<u64> {
@@ -86,12 +104,9 @@ fn model_bytes(llm: &crate::record::Llm) -> Option<u64> {
 }
 
 pub(super) fn due(conversation: &mut Conversation, limits: &Limits) -> bool {
-    let carried = match conversation.compaction {
-        Compaction::CarryOver { .. } => true,
-        Compaction::Idle | Compaction::Asking { .. } => false,
-    };
-    if carried {
-        return true;
+    match conversation.compaction {
+        Compaction::CarryOver => return true,
+        Compaction::Idle | Compaction::ModelChange { .. } | Compaction::Asking { .. } => {}
     }
     conversation.window.appended = Bytes(appended_bytes(conversation).unwrap_or(u64::MAX));
     match prompt_bytes(conversation) {
@@ -163,19 +178,27 @@ pub(super) fn window_limit(conversation: &Conversation, evidence: Evidence, atte
     End::Failed { failure, evidence, attempts, detail: Box::default() }
 }
 
-/// Move only opener text appended after the last ordinary completion out of the request.
+/// A restored window can compact even if its own first ordinary answer has not been made.
+pub(super) const fn can_start(conversation: &Conversation) -> bool {
+    match conversation.compaction {
+        Compaction::ModelChange { .. } | Compaction::CarryOver => true,
+        Compaction::Asking { .. } => false,
+        Compaction::Idle => match conversation.window.stage {
+            WindowState::Fresh => false,
+            WindowState::Used => true,
+        },
+    }
+}
+
+/// Move only opener text appended after the retained history out of the request.
 pub(super) fn start(
     conversation: &mut Conversation,
     limits: &Limits,
     evidence: Evidence,
     attempts: u32,
 ) -> Option<End> {
-    match conversation.window.stage {
-        WindowState::Fresh => return Some(window_limit(conversation, evidence, attempts)),
-        WindowState::Used if conversation.compaction.asking() => {
-            return Some(window_limit(conversation, evidence, attempts));
-        }
-        WindowState::Used => {}
+    if !can_start(conversation) {
+        return Some(window_limit(conversation, evidence, attempts));
     }
     conversation.display = None;
     super::builtin::forget(conversation);
@@ -227,11 +250,12 @@ pub(super) fn start(
     let text = mem::replace(&mut conversation.summary, Box::new([]));
     let content: Box<[Block]> = Box::new([Block::Text { text, replay: None }]);
     place.append(conversation, Message { role: Role::User, content }, "compaction instruction admission");
-    conversation.compaction = match mem::replace(&mut conversation.compaction, Compaction::Idle) {
-        Compaction::Idle => Compaction::Asking { held, announced: false, next: None },
-        Compaction::CarryOver { next } => Compaction::Asking { held, announced: false, next },
+    let next = match mem::replace(&mut conversation.compaction, Compaction::Idle) {
+        Compaction::Idle | Compaction::CarryOver => None,
+        Compaction::ModelChange { previous } => Some(swap_model(conversation, previous)),
         Compaction::Asking { .. } => unreachable!("a window compacts once"),
     };
+    conversation.compaction = Compaction::Asking { held, announced: false, next };
     None
 }
 
@@ -250,7 +274,9 @@ pub(super) fn open_window(
     let asking = Compaction::Asking { held: List::with_capacity(0), announced: true, next: None };
     let (held, next) = match mem::replace(&mut conversation.compaction, asking) {
         Compaction::Asking { held, next, .. } => (held, next),
-        Compaction::Idle | Compaction::CarryOver { .. } => unreachable!("a summary answers a compaction"),
+        Compaction::Idle | Compaction::ModelChange { .. } | Compaction::CarryOver => {
+            unreachable!("a summary answers a compaction")
+        }
     };
     let count = held.len().checked_add(3).expect("held offer plus task, preamble and summary fits u32");
     let summary_bytes = skein_lib::len_u64(text.len());
@@ -270,13 +296,9 @@ pub(super) fn open_window(
             unreachable!("a compaction asks with the summary text last")
         }
     };
+    let summary_tokens = usage.output_tokens.unwrap_or(u64::from(conversation.output));
     if let Some(llm) = next {
-        conversation.model = llm.model;
-        conversation.effort = llm.effort;
-        conversation.model_window = llm.window;
-        conversation.output = llm.output;
-        conversation.spending.prices = llm.prices;
-        conversation.spending.speed = llm.speed;
+        let _previous = swap_model(conversation, llm);
     }
     let Some(bytes) = new_bytes(conversation, &content) else {
         return Some(super::history::limit(limits.history_bytes));
@@ -294,7 +316,7 @@ pub(super) fn open_window(
         super::history::Place::at(conversation, 0).expect("validated history limits admit the window opening message");
     place.append(conversation, Message { role: Role::User, content }, "replacement window admission");
     conversation.bytes = bytes;
-    conversation.window = Window::fresh(number, usage.output_tokens.unwrap_or(u64::from(conversation.output)));
+    conversation.window = Window::fresh(number, summary_tokens);
     conversation.window.summary_bytes = summary_bytes;
     conversation.cursor.told = 0;
     super::tell_turn(conversation, out)
@@ -423,7 +445,7 @@ pub(super) fn follow(conversation: &mut Conversation, facts: &mut crate::facts::
                     conversation.effort.as_deref(),
                 ));
             }
-            Compaction::Asking { .. } | Compaction::Idle | Compaction::CarryOver { .. } => {}
+            Compaction::Asking { .. } | Compaction::Idle | Compaction::ModelChange { .. } | Compaction::CarryOver => {}
         },
         Request::Turn { turn, .. } => match turn.kind {
             crate::record::Kind::Window(_) => facts.push(crate::FactKind::CompactionEnded {
@@ -463,10 +485,17 @@ pub(super) fn follow(conversation: &mut Conversation, facts: &mut crate::facts::
 
 pub(super) fn restore(
     conversation: &mut Conversation,
-    transcript: &crate::record::Transcript,
+    transcript: &mut crate::record::Transcript,
+    window_llm: Option<crate::record::Llm>,
     bytes: &mut u64,
 ) -> Result<(), crate::record::Refusal> {
     let first = transcript.turns.first().expect("validated nonempty transcript");
+    let last = transcript.turns.last().expect("validated nonempty transcript");
+    let reported_output = last.usage.output_tokens;
+    let window_llm = match window_llm {
+        Some(llm) if llm.model == last.model && llm.model != conversation.model => Some(llm),
+        Some(_) | None => None,
+    };
     let mut messages = 0_u32;
     let mut following = 0_u32;
     for turn in &transcript.turns {
@@ -495,6 +524,7 @@ pub(super) fn restore(
     match first.kind {
         crate::record::Kind::Window(_) if transcript.turns.len() == 1 => {
             conversation.window = Window::fresh(1, first.usage.output_tokens.unwrap_or(u64::from(conversation.output)));
+            conversation.window.following = messages;
             if let Some(block) = first.messages.first().expect("one window message").content.get(2)
                 && let Some(text) = block.text()
             {
@@ -502,19 +532,28 @@ pub(super) fn restore(
             }
         }
         crate::record::Kind::First(_) | crate::record::Kind::Window(_) | crate::record::Kind::Ordinary => {
-            conversation.window.completed(
-                transcript.turns.last().expect("nonempty").usage,
-                conversation.output,
-                following,
-                0,
-            );
+            conversation.window.completed(last.usage, conversation.output, following, 0);
+        }
+    }
+    carry_over(conversation, transcript, bytes)?;
+    if let Some(llm) = window_llm {
+        match conversation.compaction {
+            Compaction::Idle => {
+                // The old answer may not have reported how much output it used.
+                if reported_output.is_none() {
+                    conversation.window.last_output = window::Tokens(u64::from(llm.output));
+                }
+                remember_model(conversation, llm, bytes)?;
+            }
+            Compaction::CarryOver => {}
+            Compaction::ModelChange { .. } | Compaction::Asking { .. } => unreachable!("the window is opening"),
         }
     }
     Ok(())
 }
 
 /// Carry a foreign window onto the charter's LLM, pricing only its portable history.
-pub(super) fn carry_over(
+fn carry_over(
     conversation: &mut Conversation,
     transcript: &mut crate::record::Transcript,
     bytes: &mut u64,
@@ -542,7 +581,7 @@ pub(super) fn carry_over(
     }
     conversation.window.stage = WindowState::Used;
     conversation.window.following = messages;
-    conversation.compaction = Compaction::CarryOver { next: None };
+    conversation.compaction = Compaction::CarryOver;
     Ok(())
 }
 
@@ -602,6 +641,7 @@ pub(super) fn session_gone(conversation: &mut Conversation, limits: &Limits) -> 
         });
     }
     conversation.gone_window = Some(conversation.window.number);
+    forget_model(conversation);
     let mut messages = conversation.transcript.len().saturating_sub(1);
     let mut bytes = conversation.bytes;
     for index in 0..conversation.transcript.len() {
@@ -620,6 +660,6 @@ pub(super) fn session_gone(conversation: &mut Conversation, limits: &Limits) -> 
     }
     conversation.window.stage = WindowState::Used;
     conversation.window.following = messages;
-    conversation.compaction = Compaction::CarryOver { next: None };
+    conversation.compaction = Compaction::CarryOver;
     None
 }

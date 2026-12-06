@@ -211,7 +211,7 @@ struct Conversation {
     final_turn: crate::final_turn::Final,
     output: u32,
     model_window: u32,
-    /// Run-derived line, in tokens, held across a model swap.
+    /// The charter model's guard line, in tokens, for ordinary completions.
     line: u64,
     window: crate::window::Window,
     compaction: compaction::Compaction,
@@ -599,6 +599,7 @@ pub(crate) fn open(
         Some(transcript) => match restore(
             &mut conversation,
             transcript,
+            window_llm,
             answered,
             if cut.is_some() { None } else { withheld.as_deref() },
             &env.limits,
@@ -625,12 +626,6 @@ pub(crate) fn open(
                 return;
             }
         }
-    }
-    if let Some(llm) = window_llm
-        && let Some(end) = compaction::change_model(&mut conversation, llm, &env.limits)
-    {
-        refuse(&mut domain.facts, opener, end, out);
-        return;
     }
     conversation.cursor.sequence = sequence;
     conversation.cursor.told = told;

@@ -123,12 +123,13 @@ pub(super) fn tell_turn(conversation: &mut Conversation, out: &mut Queue<Request
         crate::record::Kind::Window(_) => conversation.answer_told = conversation.transcript.len(),
         crate::record::Kind::First(_) | crate::record::Kind::Ordinary => {}
     }
+    let (model, effort) = turn_model(conversation);
     let turn = crate::record::Turn {
         version: crate::record::VERSION,
         kind,
         endpoint: Some(conversation.endpoint),
-        model: conversation.model.clone(),
-        effort: conversation.effort.clone(),
+        model,
+        effort,
         dialect,
         sequence: next,
         usage,
@@ -262,18 +263,27 @@ pub(super) fn result(conversation: &Conversation, block: &Block, out: &mut Queue
 }
 
 fn part_body(conversation: &Conversation, messages: Box<[Message]>) -> crate::record::Turn {
+    let (model, effort) = turn_model(conversation);
     crate::record::Turn {
         version: crate::record::VERSION,
         kind: crate::record::Kind::Ordinary,
         endpoint: Some(conversation.endpoint),
-        model: conversation.model.clone(),
-        effort: conversation.effort.clone(),
+        model,
+        effort,
         dialect: conversation.cursor.dialect,
         sequence: next_sequence(conversation),
         usage: conversation.cursor.pending.unwrap_or(Usage::NONE),
         spent: conversation.spending.total,
         jobs: conversation.jobs.highest,
         messages,
+    }
+}
+
+/// A restored cut answer and its results still belong to the previous model.
+fn turn_model(conversation: &Conversation) -> (Box<[u8]>, Option<Box<[u8]>>) {
+    match conversation.compaction.previous_model() {
+        Some(previous) => (previous.model.clone(), previous.effort.clone()),
+        None => (conversation.model.clone(), conversation.effort.clone()),
     }
 }
 

@@ -4,7 +4,6 @@
 
 use super::{Conversation, End, Limits, Request, Run, Session, Slot, State, compaction};
 use crate::llm::{Block, Cap, Decoded, Evidence, Failure, Limit, Message, NotRun, Returned, Role};
-use crate::window::State as WindowState;
 use alloc::boxed::Box;
 use core::mem::size_of;
 use skein_lib::{Decimal, Env, Id, List, Map, Queue, Writer};
@@ -106,10 +105,10 @@ fn wanted_bytes(conversation: &Conversation, limits: &Limits, summary: bool) -> 
 }
 
 pub(super) fn start(conversation: &mut Conversation, limits: &Limits, bound: u64) -> Option<End> {
-    match conversation.window.stage {
-        WindowState::Fresh => Some(limit(bound)),
-        WindowState::Used if conversation.compaction.asking() => Some(limit(bound)),
-        WindowState::Used => compaction::start(conversation, limits, Evidence::Unsent, 0),
+    if compaction::can_start(conversation) {
+        compaction::start(conversation, limits, Evidence::Unsent, 0)
+    } else {
+        Some(limit(bound))
     }
 }
 
@@ -121,7 +120,9 @@ pub(super) fn hold_note(conversation: &mut Conversation, text: Box<[u8]>, limits
     }
     match &mut conversation.compaction {
         compaction::Compaction::Asking { held, .. } => held.push(text).expect("one held offer beyond old history"),
-        compaction::Compaction::Idle | compaction::Compaction::CarryOver { .. } => {
+        compaction::Compaction::Idle
+        | compaction::Compaction::ModelChange { .. }
+        | compaction::Compaction::CarryOver => {
             unreachable!("successful history trigger asks for a summary")
         }
     }

@@ -83,9 +83,6 @@ pub(super) fn validate_transcript(
         if turn.version != VERSION {
             return Err(Refusal::Version);
         }
-        if turn.model != transcript.turns.first().expect("a turn implies nonempty history").model {
-            return Err(Refusal::Malformed);
-        }
         sequence = recorded_sequence(turn, opening, sequence)?;
         opening = false;
         sequence = sequence.checked_add(1).ok_or(Refusal::Malformed)?;
@@ -223,6 +220,7 @@ pub(super) fn resumed_tail(tail: &Message, withheld: Option<&[u8]>, withheld_nam
 pub(super) fn restore(
     conversation: &mut Conversation,
     mut transcript: crate::record::Transcript,
+    window_llm: Option<crate::record::Llm>,
     mut answered: Box<[crate::record::Answered]>,
     withheld_name: Option<&[u8]>,
     limits: &Limits,
@@ -231,8 +229,7 @@ pub(super) fn restore(
     let (sequence, mut bytes, resumed) =
         validate_transcript(conversation, &transcript, &answered, withheld_name, limits)?;
     conversation.jobs.highest = transcript.turns.last().expect("validated nonempty history").jobs;
-    compaction::restore(conversation, &transcript, &mut bytes)?;
-    compaction::carry_over(conversation, &mut transcript, &mut bytes)?;
+    compaction::restore(conversation, &mut transcript, window_llm, &mut bytes)?;
     let mut blocks = 1_u32;
     for turn in &transcript.turns {
         for message in &turn.messages {
