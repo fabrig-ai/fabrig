@@ -547,7 +547,7 @@
     after its rows, in the foot's face: "A chat suits one change."; and "Show goals", to
     `Settings`, once `Settings` has that switch, not before.
   - *The foot,* `temper-home-facts`, after the last section, 13.5 px and
-    muted: "Landing: ", then the landing's line (`../forge/pages.md`, *Changes*), the
+    muted: "Landing: ", then the landing's line (`../forge/pages.md`, *The landing's line*), the
     same function's, from `queued`, `last_main`, `branch` and `red`:
     "3 queued · last landed 6 min ago"; "main last moved 1 h ago ·
     nothing queued"; "nothing has landed yet"; then " · main red" in the

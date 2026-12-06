@@ -311,7 +311,7 @@
   document, `ChangesPanel`:
   - `project`;
   - `landing`, the branch to name while nothing is queued: the newest
-    landing's, else the landing branch of the project's home repository
+    landing's into a landing branch, else the landing branch of the project's home repository
     (`../../domain/forge/adoption.md`, 12), else of its first, else empty;
   - `queues`, at most 32, by repository then branch, one per landing branch
     with ready changes, a change owning its queue, or red (`README.md`, section 3), each a
@@ -330,7 +330,9 @@
     change, its first among them; and `home`, whether it is the train of
     the home repository's landing branch
     (`../../domain/forge/adoption.md`, 12), which `status`'s `branch`
-    and `red` name (11). Past 32 queues the home's takes the last place;
+    and `red` name (11); and `batch`, at most 32, its landing in flight's
+    other members that haven't left, in its order, as `ChangesQueued`
+    rows. Past 32 queues the home's takes the last place;
   - `more`, the rows past `forge.changes_rows` (32 in `small`), counted
     across the queues, which fill in order; the changes queued are the
     rows listed and `more`;
@@ -402,8 +404,8 @@
   declared after `Attention`,
   and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
   `attending_more: u32 = 0`; `TrainLanding`'s `members: u16 = 0` and
-  `since: u64 = 0`; `ChangesQueue`'s `waiting: u32 = 0` and `home: bool
-  = false`.
+  `since: u64 = 0`; `ChangesQueue`'s `waiting: u32 = 0`, `home: bool
+  = false` and `batch: list 32 ChangesQueued = []`.
 
   *Where each row came from* (`../../draft/archive/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
@@ -412,7 +414,7 @@
   256 }`, the task's number and its chip's title: its goal, the change
   task's nearest tracked ancestor, as its task document's `goal` names it;
   the chat it came from, the root of its lineage where that root is on the
-  charter of the project's chat template (`pages.md`, *Changes*); and its
+  charter of the project's chat template; and its
   milestone, its goal's requester where that is a milestone
   (`../../domain/milestones.md`, section 7). The engine's root assembles
   this provenance in `temper-engine-domain-views/src/changes_from.rs`

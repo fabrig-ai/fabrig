@@ -120,13 +120,14 @@
       batch's deliveries; and the shell's, kept and hidden, no drawing
       across a run of deliveries, then one at shown
       (`../web/shell.md`, 1).
-  - **Its head:** Goals and Changes keep their shared kicker, count
-    heading and landing line (`../forge/pages.md`, *Changes*); Dashboard
-    does not draw that head. While its counts are pending the browser
-    holds the heading line unnamed and the terminal prints no line.
-    The counts use words to nine, then digits. Their shared filters keep
-    their counts; “All” opens Home on Dashboard. Waits keeps its own
-    filters and reads.
+  - **Its head:** Goals keeps the shared kicker, count heading, landing
+    line (`../forge/pages.md`, *The landing's line*) and filters;
+    Changes no longer does, its head being Work's with Goals and Waits
+    as quiet links (`../forge/pages.md`, *Changes*), and Dashboard does
+    not draw that head. While its counts are pending the browser holds
+    the heading line unnamed and the terminal prints no line. The counts
+    use words to nine, then digits. Its filters keep their counts; “All”
+    opens Home on Dashboard. Waits keeps its own filters and reads.
   - **All** is Dashboard's two sections in order, In flight and Landed, each drawn
     only while it has rows. Each draws as soon as its lists and those of
     the sections above it have answered. In flight needs the complete
@@ -286,8 +287,9 @@
     piece at its newest such landing, by the work root of the landed
     task. Keep a landing with no piece under its own change task. Sort
     newest first, then lower change task; keep the chosen row's commit,
-    names and wall together. Home's Landed tile and its Work sections
-    use the same selection; redraw at the next local hour even without news.
+    names and wall together. Home's Landed tile, its Work sections and
+    Changes' Landed, last 24 h (`../forge/pages.md`, *Changes*) use the
+    same selection; redraw at the next local hour even without news.
     `ChangesLanded` appends `work: option WorkLanding = none`, with
     `WorkLanding { piece: ChangeFrom, inside: option ChangeFrom }`, the
     log's provenance (`../../domain/after-landing-storage.md`, 1).
