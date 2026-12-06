@@ -39,5 +39,5 @@ independent of readable turns.
 - **Not yet:** 14, 16: the one-shot mode and its story, and a service in a host or world
   (the client takes `With::Service`).
 
-- **Not yet:** 6, *Reads out, counted*: `Client` does not say how many reads are out.
+- **Not yet:** 6, *Reads out, counted*: `Client` does not say how many reads are out. [in flight: change 36574]
 
