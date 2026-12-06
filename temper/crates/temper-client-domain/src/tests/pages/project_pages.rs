@@ -334,12 +334,8 @@ fn choosing_a_project_keeps_the_builders_tab_or_team() {
     }
 }
 
-fn work_addresses(project: u32) -> [Address; 3] {
-    [
-        Address::Goals { project, filter: GoalsFilter::All },
-        Address::Goals { project, filter: GoalsFilter::Needs },
-        Address::Changes { project },
-    ]
+fn goals_addresses(project: u32) -> [Address; 2] {
+    [Address::Goals { project, filter: GoalsFilter::All }, Address::Goals { project, filter: GoalsFilter::Needs }]
 }
 
 fn work_me() -> c::Me {
@@ -535,7 +531,7 @@ fn check_piece_moves(project: u32) {
     for watch in watches {
         assert!(distinct.insert(watch.number));
     }
-    for destination in work_addresses(project) {
+    for destination in goals_addresses(project) {
         let moved = piece_move(&mut f, destination.clone());
         for (index, (subject, handle)) in subjects.iter().zip(watches).enumerate() {
             assert_eq!(released(&moved, handle), index != 2 && index != 3, "{destination:?}: {subject:?}");
@@ -553,6 +549,7 @@ fn check_piece_moves(project: u32) {
             }
         }
     }
+    check_changes_moves(&mut f, project, &subjects, &mut watches);
     let switched = piece_move(&mut f, Address::Home { project: OTHER });
     assert_eq!(f.pages.changes().unwrap().project, OTHER);
     for (new_subject, old) in piece_subjects(OTHER).iter().zip(watches) {
@@ -572,17 +569,47 @@ fn check_piece_moves(project: u32) {
     }
 }
 
+fn check_changes_moves(f: &mut Fixture, project: u32, subjects: &[Watchable; 5], watches: &mut [Handle; 5]) {
+    let [roots, ways, needs, changes, status] = *watches;
+    let [roots_subject, ways_subject, needs_subject, changes_subject, status_subject] = subjects;
+    let goals = f.pages.goals().expect("Home's goals list");
+    let chats = f.pages.chats().expect("Home's chats list");
+    let legacy = [goals.live, goals.ended, chats.live, chats.closed, chats.goals];
+    let moved = piece_move(f, Address::Changes { project });
+    for handle in legacy {
+        assert!(released(&moved, handle));
+    }
+    assert!(f.pages.goals().is_none() && f.pages.chats().is_none());
+    assert!(released(&moved, needs) && released(&moved, status));
+    assert!(page_watch(&moved, needs_subject).is_none() && page_watch(&moved, status_subject).is_none());
+    let working = piece_move(f, Address::WorkOverview { project });
+    let returned = piece_move(f, Address::Home { project });
+    for requests in [&moved, &working, &returned] {
+        for (subject, handle) in [(roots_subject, roots), (ways_subject, ways), (changes_subject, changes)] {
+            assert!(!released(requests, handle), "kept {subject:?}");
+            assert!(page_watch(requests, subject).is_none(), "not reopened: {subject:?}");
+        }
+    }
+    let fresh_needs = page_watch(&working, needs_subject).expect("Work reopens project needs");
+    assert_ne!(fresh_needs, needs);
+    assert!(!released(&returned, fresh_needs));
+    assert!(page_watch(&returned, needs_subject).is_none());
+    let fresh_status = page_watch(&returned, status_subject).expect("Home reopens status");
+    assert_ne!(fresh_status, status);
+    *watches = [roots, ways, fresh_needs, changes, fresh_status];
+}
+
 #[test]
-fn works_addresses_open_and_keep_the_three_reads() {
+fn changes_keeps_its_watch_when_legacy_lists_close() {
     let project = fixtures::PROJECT;
     check_piece_moves(project);
-    for address in work_addresses(project) {
+    for address in goals_addresses(project) {
         let mut f = fixture();
         deliver(&mut f, work_me());
         requests(&mut f);
         event(&mut f, Event::Went { address: address.clone() });
         let WorkReads { goal_handles, chat_handles, change, chat_query } = work_reads(&mut f, &address);
-        for destination in work_addresses(project) {
+        for destination in goals_addresses(project) {
             assert!(piece_move(&mut f, destination.clone()).is_empty(), "the legacy lists stay open");
             assert_eq!(f.pages.goals().unwrap().live, goal_handles[0]);
             assert_eq!(f.pages.chats().unwrap().live, chat_handles[0]);

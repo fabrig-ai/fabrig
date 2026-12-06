@@ -240,7 +240,8 @@ impl Document {
                     size = size
                         .saturating_add(queue.repository.len())
                         .saturating_add(queue.branch.len())
-                        .saturating_add(size_of_val(queue.changes.as_ref()));
+                        .saturating_add(size_of_val(queue.changes.as_ref()))
+                        .saturating_add(size_of_val(queue.batch.as_ref()));
                     if let Some(flight) = &queue.in_flight {
                         size = size.saturating_add(flight.title.len()).saturating_add(from_bytes(
                             flight.goal.as_ref(),
@@ -248,7 +249,7 @@ impl Document {
                             flight.milestone.as_ref(),
                         ));
                     }
-                    for change in &queue.changes {
+                    for change in queue.changes.iter().chain(&queue.batch) {
                         size = size.saturating_add(change.title.len()).saturating_add(from_bytes(
                             change.goal.as_ref(),
                             change.chat.as_ref(),

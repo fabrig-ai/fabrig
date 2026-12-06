@@ -96,38 +96,11 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         ),
         None => (0, false),
     };
-    let mut needs = if across(root) {
+    let needs = if across(root) {
         root.pages().needs().count_across(root.client(), root.forge().approvals())
     } else {
-        root.pages().needs().count(root.client(), root.forge().approvals(), project)
+        count(root, project)
     };
-    if root.pages().address() == &(Address::Home { project }) {
-        let session = root.pages().needs();
-        if session.project_too_large(root.client(), project).is_some() {
-            needs = super::needs::Count::default();
-        } else if let Some(count) = session.project_count(root.client(), root.forge().approvals(), project) {
-            needs = count;
-        }
-    }
-    if let Some(inbox) = root.pages().inbox()
-        && inbox.filter.project == Some(project)
-        && inbox.filter.kind.is_none()
-        && inbox.filter.goal.is_none()
-    {
-        if inbox.too_large(root.client()).is_some() {
-            needs = super::needs::Count::default();
-        } else if inbox.known()
-            && let super::home::Needs::Count { count, cut, .. } =
-                root.pages().needs().counted(inbox, root.forge().approvals())
-        {
-            needs = super::needs::Count { count, cut };
-        }
-    }
-    if let Some(document) = root.client().document(super::needs::handle())
-        && document.too_large.is_some()
-    {
-        needs = super::needs::Count::default();
-    }
     Facts {
         projects,
         needs: needs.count,
@@ -137,6 +110,43 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         asking,
         beginning: super::home::beginning(root, project, wall),
     }
+}
+
+/// One project's needs for both views (temper/docs/design/client/pages/needs-you-state.md, 1).
+#[must_use]
+pub fn count(root: &dyn Root, project: u32) -> super::needs::Count {
+    let client = root.client();
+    if let Some(document) = client.document(super::needs::handle())
+        && document.too_large.is_some()
+    {
+        return super::needs::Count::default();
+    }
+    let pages = root.pages();
+    let session = pages.needs();
+    let approvals = root.forge().approvals();
+    if let Some(inbox) = pages.inbox()
+        && inbox.filter.project == Some(project)
+        && inbox.filter.kind.is_none()
+        && inbox.filter.goal.is_none()
+    {
+        if inbox.too_large(client).is_some() {
+            return super::needs::Count::default();
+        }
+        if inbox.known()
+            && let super::home::Needs::Count { count, cut, .. } = session.counted(inbox, approvals)
+        {
+            return super::needs::Count { count, cut };
+        }
+    }
+    if pages.address() == &(Address::Home { project }) {
+        if session.project_too_large(client, project).is_some() {
+            return super::needs::Count::default();
+        }
+        if let Some(count) = session.project_count(client, approvals, project) {
+            return count;
+        }
+    }
+    session.count(client, approvals, project)
 }
 
 /// Whether the page is one across projects.

@@ -2704,6 +2704,7 @@ fn five_progress_pieces(status: w::ProjectStatus) -> d::Domain {
             .unwrap();
     }
     changes.queues = List::from_boxed(Box::new([w::ChangesQueue {
+        batch: List::with_capacity(0),
         waiting: 0,
         home: false,
         way: w::Way::Queue,
@@ -4290,6 +4291,7 @@ fn queue_dashboard() -> f::home::DashboardEntry {
 
 fn home_queue(way: w::Way, waiting: u32) -> w::ChangesQueue {
     w::ChangesQueue {
+        batch: List::with_capacity(0),
         repository: b"owner/repo".as_slice().into(),
         // The visible branch and its red come from status, not the queue.
         branch: b"queued-branch".as_slice().into(),

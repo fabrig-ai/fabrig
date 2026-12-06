@@ -1909,7 +1909,7 @@ fn step_inner(
             (Some(me), Some(project)) => jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some(),
             (Some(_), None) | (None, Some(_) | None) => false,
         };
-    if let Address::Goals { project, .. } | Address::Changes { project } | Address::Home { project } = pages.address
+    if let Address::Goals { project, .. } | Address::Home { project } = pages.address
         && let Some(goals) = &mut pages.goals
     {
         goals.configure(work_me, project, client, &env.limits, out);
@@ -1956,7 +1956,7 @@ fn step_inner(
         changes.configure(&mut pages.next, env.limits.forge, out);
     }
     pages.has_goals.configure(
-        me,
+        if let Address::Changes { .. } = pages.address { None } else { me },
         pages.project,
         pages.goals.as_ref(),
         pages.milestones.as_ref(),
@@ -2876,7 +2876,7 @@ fn went(
     }
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
-    let changes_project = if let Address::WorkOverview { project } = address { Some(project) } else { lists };
+    let changes_project = piece_project(&address, launchpad).or(lists);
     let keep_changes = !returned
         && match &pages.changes {
             Some(changes) => changes_project == Some(changes.project),
@@ -3783,7 +3783,7 @@ fn task_confirmation(pages: &mut Pages, client: &Client, act: jig_client::contra
 
 // The separate filters and browser Home Progress still use goal, milestone and chat facts.
 fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::Goals { project, .. } | Address::Changes { project } = address {
+    if let Address::Goals { project, .. } = address {
         Some(*project)
     } else if let Address::Home { project } = address
         && !launchpad
@@ -3795,7 +3795,7 @@ fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
 }
 
 fn piece_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::WorkOverview { project } = address {
+    if let Address::WorkOverview { project } | Address::Changes { project } = address {
         Some(*project)
     } else if let Address::Home { project } = address
         && !launchpad
@@ -3823,11 +3823,7 @@ fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn milestones_project(address: &Address) -> Option<u32> {
-    if let Address::Home { project }
-    | Address::WorkOverview { project }
-    | Address::Goals { project, .. }
-    | Address::Changes { project } = address
-    {
+    if let Address::Home { project } | Address::WorkOverview { project } | Address::Goals { project, .. } = address {
         Some(*project)
     } else {
         None

@@ -1608,7 +1608,9 @@ fn changes_panel(value: forge::ChangesView, limits: &w::Limits) -> Option<Box<[u
         return None;
     }
     for queue in &value.queues {
-        if queue.changes.len() > skein_lib::usize_of(limits.changes_queue_changes) {
+        if queue.changes.len() > skein_lib::usize_of(limits.changes_queue_changes)
+            || queue.batch.len() > skein_lib::usize_of(limits.changes_queue_batch)
+        {
             return None;
         }
     }

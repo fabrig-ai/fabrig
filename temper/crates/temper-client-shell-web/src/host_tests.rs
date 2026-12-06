@@ -975,54 +975,48 @@ fn named_home_entries_replace_the_path_before_status_and_keep_their_choice() {
 }
 
 #[test]
-fn all_from_goals_and_changes_opens_fabrig_dashboard_and_back_restores_the_page() {
+fn all_from_goals_opens_fabrig_dashboard_and_back_restores_the_page() {
     use root::pages::home::{Mode, Status, facts};
     const PROJECT: u32 = 1;
-    for (from, address) in [
-        (
-            b"/fabrig/goals?state=ended".as_slice(),
-            Address::Goals { project: PROJECT, filter: root::GoalsFilter::Ended },
-        ),
-        (b"/fabrig/changes".as_slice(), Address::Changes { project: PROJECT }),
-    ] {
-        let mut host = named_start(from);
-        named_me(&mut host, b"fabrig");
-        assert_eq!(host.report(Report::Start).show, None);
-        assert_eq!(host.root.pages().address(), &address);
-        build(&mut host);
-        let tree = host.tree();
-        let at = tree
-            .nodes()
-            .iter()
-            .position(|node| node.styles.as_slice().contains(&view::look::WORK_FILTERS))
-            .expect("the shared filters");
-        let end = at + usize::try_from(tree.nodes()[at].size).unwrap();
-        let all = tree.nodes()[at..end]
-            .iter()
-            .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"All"))
-            .expect("the shared All link");
-        assert!(!all.states.as_slice().contains(&skein_ui::State::Current));
-        let id = all.id;
-        assert_eq!(host.href(id).as_deref(), Some(b"/fabrig?view=dashboard".as_slice()));
-        host.act(id, Act::Press);
-        let watch = named_status_watch(&host, PROJECT);
-        let opened = host.report(Report::Start);
-        assert_eq!(opened.show, Some((b"/fabrig".as_slice().into(), false)), "push canonical Home");
-        assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
-        deliver_named_status(&mut host, watch, PROJECT);
-        let home = facts(&host.root, PROJECT, Wall::EPOCH);
-        assert_eq!(home.mode, Mode::Dashboard);
-        let Status::Shown(status) = home.status else { panic!("the unread brief arrived") };
-        assert!(status.brief.is_some() && status.read.is_none());
-        build(&mut host);
-        let dashboard = node(&host, Role::Button, b"Dashboard");
-        assert!(host.tree().find(dashboard).unwrap().states.as_slice().contains(&skein_ui::State::Pressed));
+    let from = b"/fabrig/goals?state=ended".as_slice();
+    let address = Address::Goals { project: PROJECT, filter: root::GoalsFilter::Ended };
+    let mut host = named_start(from);
+    named_me(&mut host, b"fabrig");
+    assert_eq!(host.report(Report::Start).show, None);
+    assert_eq!(host.root.pages().address(), &address);
+    build(&mut host);
+    let tree = host.tree();
+    let at = tree
+        .nodes()
+        .iter()
+        .position(|node| node.styles.as_slice().contains(&view::look::WORK_FILTERS))
+        .expect("the shared filters");
+    let end = at + usize::try_from(tree.nodes()[at].size).unwrap();
+    let all = tree.nodes()[at..end]
+        .iter()
+        .find(|node| node.role == Role::Link && node.name.as_deref() == Some(b"All"))
+        .expect("the shared All link");
+    assert!(!all.states.as_slice().contains(&skein_ui::State::Current));
+    let id = all.id;
+    assert_eq!(host.href(id).as_deref(), Some(b"/fabrig?view=dashboard".as_slice()));
+    host.act(id, Act::Press);
+    let watch = named_status_watch(&host, PROJECT);
+    let opened = host.report(Report::Start);
+    assert_eq!(opened.show, Some((b"/fabrig".as_slice().into(), false)), "push canonical Home");
+    assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+    deliver_named_status(&mut host, watch, PROJECT);
+    let home = facts(&host.root, PROJECT, Wall::EPOCH);
+    assert_eq!(home.mode, Mode::Dashboard);
+    let Status::Shown(status) = home.status else { panic!("the unread brief arrived") };
+    assert!(status.brief.is_some() && status.read.is_none());
+    build(&mut host);
+    let dashboard = node(&host, Role::Button, b"Dashboard");
+    assert!(host.tree().find(dashboard).unwrap().states.as_slice().contains(&skein_ui::State::Pressed));
 
-        let back = host.report(Report::Place { path: from.into() });
-        assert_eq!(back.show, None, "no new entry when going back");
-        assert_eq!(back.viewport, Some(Viewport::Restore));
-        assert_eq!(host.root.pages().address(), &address);
-    }
+    let back = host.report(Report::Place { path: from.into() });
+    assert_eq!(back.show, None, "no new entry when going back");
+    assert_eq!(back.viewport, Some(Viewport::Restore));
+    assert_eq!(host.root.pages().address(), &address);
 }
 
 #[test]
