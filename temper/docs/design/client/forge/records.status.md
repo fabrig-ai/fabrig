@@ -1,6 +1,11 @@
 # records: status
 
-2026-12-04. Where the tree's code lags or departs from [records.md](records.md).
+2026-12-06. Where the tree's code lags or departs from [records.md](records.md).
+
+- **Not yet:** 9: `landing` names the newest landing's branch, a goal's
+  branch among them [in flight: change 37284].
+- **Not yet:** 9: `ChangesQueue` has no `batch`, so a landing in flight
+  names its first member alone [in flight: change 37292].
 
 
 
