@@ -582,6 +582,15 @@ pub(crate) fn settle(
     word: &Word,
     out: &mut Queue<Request>,
 ) {
+    let asker = &mut task_mut(domain, heard.task).expect("answer accepted on live asker").record;
+    crate::timeline::answered(
+        asker,
+        crate::timeline::NeedObject::Question { message: answer.question },
+        answer.by.party(),
+        None,
+        env.wall,
+        out,
+    );
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
     holdings::conditions::answer_met(domain, heard.task, answer.question, out);
     let ticket = credit.ticket(heard.task);

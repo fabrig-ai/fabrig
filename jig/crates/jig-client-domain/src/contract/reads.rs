@@ -352,12 +352,57 @@ pub enum TimelineEnding {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TimelineKind {
-    Made { actor: Option<super::Actor>, requester: Option<super::Actor>, source: Option<TimelineTask> },
-    Delegated { first: bool, members: Box<[TimelineTask]> },
+    Made {
+        actor: Option<super::Actor>,
+        requester: Option<super::Actor>,
+        source: Option<TimelineTask>,
+    },
+    Delegated {
+        first: bool,
+        members: Box<[TimelineTask]>,
+    },
     FirstStart,
-    Ended { ending: TimelineEnding },
-    Words { sender: u64, snippet: Option<Box<[u8]>> },
-    Amended { actor: super::Actor },
-    Held { actor: Option<super::Actor>, why: super::HoldCategory },
-    Released { actor: super::Actor },
+    Ended {
+        ending: TimelineEnding,
+    },
+    Words {
+        sender: u64,
+        snippet: Option<Box<[u8]>>,
+    },
+    Amended {
+        actor: super::Actor,
+    },
+    Held {
+        actor: Option<super::Actor>,
+        why: super::HoldCategory,
+    },
+    Released {
+        actor: super::Actor,
+    },
+    /// The asking task and its title are carried by the enclosing event.
+    NeedAsked {
+        need: super::InboxIdentity,
+        question: TimelineQuestion,
+    },
+    /// An accepted resolution, with a choice label only for a structured answer.
+    NeedAnswered {
+        need: super::InboxIdentity,
+        actor: super::Actor,
+        choice: Option<Box<[u8]>>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TimelineQuestion {
+    Question { words: super::DocumentText },
+    PersonTask { words: super::DocumentText, form: TimelinePersonForm },
+    Proposal { reason: super::DocumentText, kind: super::MessageProposalKind },
+    Escalation { why: super::HoldCategory },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TimelinePersonForm {
+    Words,
+    Choice,
+    Approval,
 }

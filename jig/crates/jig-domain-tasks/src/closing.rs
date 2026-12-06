@@ -362,6 +362,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::waits::remove(domain, number);
     crate::connector_holdings::end(&mut ended, out);
     ended.questions = Box::new([]);
+    crate::timeline::prune(&mut ended);
     ended.notice_credits = Box::new([]);
     crate::context::ended(domain, &ended, work, out);
     crate::questions::unindex(domain, number);

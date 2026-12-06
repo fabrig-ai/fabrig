@@ -25,6 +25,12 @@ use skein_lib::Reader;
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
 #[cfg(test)]
 pub(crate) const EMPTY: wire::Limits = wire::Limits {
+    exposure_also: 0,
+    exposure_title: 0,
+    need_scope_audience: 0,
+    need_text_bytes: 0,
+    timeline_need_answered_choice_some: 0,
+    timeline_progress_open: 0,
     timeline_delegated_members: 0,
     timeline_fact_also: 0,
     timeline_task_title: 0,
@@ -220,6 +226,12 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         true,
     )?;
     let limits = wire::Limits {
+        exposure_also: domain.depth,
+        exposure_title: wire::CEILINGS.exposure_title,
+        need_scope_audience: wire::CEILINGS.need_scope_audience,
+        need_text_bytes: wire::CEILINGS.need_text_bytes,
+        timeline_need_answered_choice_some: wire::CEILINGS.timeline_need_answered_choice_some,
+        timeline_progress_open: domain.inbox_messages.checked_add(3)?,
         timeline_delegated_members: domain.batch,
         timeline_fact_also: domain.depth,
         timeline_task_title: wire::CEILINGS.timeline_task_title,

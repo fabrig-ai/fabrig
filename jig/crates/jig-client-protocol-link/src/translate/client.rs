@@ -21,6 +21,13 @@ pub(crate) fn output_label_to_domain(bytes: Box<[u8]>) -> Result<c::Text, skein_
     }
 }
 
+pub(crate) fn timeline_need_key_to_domain(record: w::TimelineNeedKey) -> c::InboxIdentity {
+    c::InboxIdentity::Owner {
+        task: record.task,
+        object: crate::generated::client::inbox_object_to_domain(record.object),
+    }
+}
+
 pub(crate) fn document_text_to_domain(record: w::DocumentText, limits: &Limits) -> Result<c::DocumentText, w::Problem> {
     let w::DocumentText { bytes, cut } = record;
     match c::Text::new(bytes, limits.receiving().document_text_bytes) {

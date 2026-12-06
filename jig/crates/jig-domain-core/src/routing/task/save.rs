@@ -1,6 +1,8 @@
 //! Task records, their projections, and the people entries they update
 //! (jig/docs/design/domain/engine/vocabulary.md, 1.4).
 
+mod needs;
+
 use crate::engine::Request;
 use crate::{
     Core, CoreRecord, Limits, Output, Record, Write,
@@ -83,6 +85,9 @@ pub(crate) fn save(
         if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {
             core.project(&env.limits, people::RestoreProjection::Waiting { source, entries, first_questions });
         } else {
+            if let people::NeedSource::Task(task) = source {
+                needs::projected(core, env, task, &entries, pending);
+            }
             append_people(core, env, people::Event::Waiting { source, entries, first_questions }, out);
         }
     }

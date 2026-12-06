@@ -196,7 +196,11 @@ pub(crate) fn value_selected(bytes: &[u8], limits: &Limits, thinking: bool) -> R
             };
             let mut events = skein_lib::List::with_capacity(record.events.len());
             for event in record.events.into_boxed() {
-                events.push(client::timeline_event_to_domain(event)).expect("wire's counted history");
+                let event = match client::timeline_event_to_domain(event, limits) {
+                    Ok(event) => event,
+                    Err(problem) => return Err(super::classify(problem)),
+                };
+                events.push(event).expect("wire's counted history");
             }
             c::ReadValue::Timeline(Box::new(c::TimelinePage { events, next }))
         }

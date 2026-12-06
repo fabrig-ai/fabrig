@@ -470,6 +470,10 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     // The inline record includes Spec::asks and the durable asked_requester latch.
     bytes(size_of::<TaskRecord>())?
         .checked_add(task_work_bytes(task)?)?
+        .checked_add(match &task.timeline {
+            Some(timeline) => timeline.owned()?,
+            None => 0,
+        })?
         .checked_add(charter_ref_bytes(task.scope())?)?
         .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,

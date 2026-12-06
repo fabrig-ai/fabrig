@@ -5,8 +5,10 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{
     reads::{TimelinePage, TimelinePosition},
     tasks::{
-        Newest, Party,
-        timeline::{TimelineEnding, TimelineKind, TimelineTask},
+        Newest, Party, ProposalKind,
+        timeline::{
+            NeedIdentity, NeedObject, NeedQuestion, NeedText, PersonForm, TimelineEnding, TimelineKind, TimelineTask,
+        },
     },
 };
 use skein_lib::{List, Reader, Writer, length::len_u64};
@@ -54,7 +56,7 @@ pub(super) fn page(value: &TimelinePage, limits: &w::Limits) -> Result<w::ReadVa
                 number: event.number,
                 at: event.at.as_nanos(),
                 task: task(&event.task),
-                kind: kind(&event.kind),
+                kind: kind(event.task.task, &event.kind),
             })
             .or(Err(w::paths::TIMELINE_PAGE_EVENTS.problem(skein_codec::Reason::Bound)))?;
     }
@@ -84,7 +86,7 @@ fn optional_actor(value: Option<Party>) -> Option<w::Actor> {
     }
 }
 
-fn kind(value: &TimelineKind) -> w::TimelineKind {
+fn kind(asker: u64, value: &TimelineKind) -> w::TimelineKind {
     match value {
         TimelineKind::Made { actor: by, requester, source } => w::TimelineKind::Made(w::TimelineMade {
             actor: optional_actor(*by),
@@ -120,5 +122,63 @@ fn kind(value: &TimelineKind) -> w::TimelineKind {
             why: mapped::hold_category_to_record(why),
         }),
         TimelineKind::Released { actor: by } => w::TimelineKind::Released(w::TimelineActor { actor: actor(*by) }),
+        TimelineKind::NeedAsked { need, question, .. } => w::TimelineKind::NeedAsked(w::TimelineNeedAsked {
+            need: need_key(asker, *need),
+            question: question_facts(question),
+        }),
+        TimelineKind::NeedAnswered { need, actor: by, choice, .. } => {
+            w::TimelineKind::NeedAnswered(w::TimelineNeedAnswered {
+                need: need_key(asker, *need),
+                actor: actor(*by),
+                choice: choice.clone(),
+            })
+        }
+    }
+}
+
+fn need_key(asker: u64, need: NeedIdentity) -> w::TimelineNeedKey {
+    let object = match need.object {
+        NeedObject::Question { message } => w::InboxObject::Question(w::InboxObjectQuestion { message }),
+        NeedObject::PersonTask => w::InboxObject::PersonTask,
+        NeedObject::Proposal { number } => w::InboxObject::Proposal(w::InboxObjectProposal {
+            proposer: w::Proposer::Task(w::ProposerTask { value: asker }),
+            number,
+        }),
+        NeedObject::Escalation { revision } => w::InboxObject::Escalation(w::InboxObjectEscalation { revision }),
+    };
+    w::TimelineNeedKey { task: need.task, object }
+}
+
+fn text(value: &NeedText) -> w::DocumentText {
+    w::DocumentText { bytes: value.bytes.clone(), cut: value.cut }
+}
+
+fn question_facts(value: &NeedQuestion) -> w::TimelineQuestion {
+    match value {
+        NeedQuestion::Question { words } => {
+            w::TimelineQuestion::Question(w::TimelineQuestionWords { words: text(words) })
+        }
+        NeedQuestion::PersonTask { words, form } => w::TimelineQuestion::PersonTask(w::TimelineQuestionPersonTask {
+            words: text(words),
+            form: match form {
+                PersonForm::Words => w::TimelinePersonForm::Words,
+                PersonForm::Choice => w::TimelinePersonForm::Choice,
+                PersonForm::Approval => w::TimelinePersonForm::Approval,
+            },
+        }),
+        NeedQuestion::Proposal { reason, kind } => w::TimelineQuestion::Proposal(w::TimelineQuestionProposal {
+            reason: text(reason),
+            kind: match kind {
+                ProposalKind::Batch => w::MessageProposalKind::Batch,
+                ProposalKind::Effect => w::MessageProposalKind::Effect,
+                ProposalKind::Amend => w::MessageProposalKind::Amend,
+                ProposalKind::Widen => w::MessageProposalKind::Widen,
+                ProposalKind::Release => w::MessageProposalKind::Release,
+                ProposalKind::Settings => w::MessageProposalKind::Settings,
+            },
+        }),
+        NeedQuestion::Escalation { why } => {
+            w::TimelineQuestion::Escalation(w::TimelineQuestionEscalation { why: mapped::hold_category_to_record(why) })
+        }
     }
 }

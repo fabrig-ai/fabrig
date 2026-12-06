@@ -324,7 +324,11 @@ record Update { party: u64 at: u64 task: u64 object: UpdateObject }
 record ResultRow { party: u64 position: u64 task: u64 }
 record Edge { requester: u64 task: u64 }
 record TranscriptState { ever_turned: bool }
-record TimelineProgress { last: u64 started: option bool delegated: option bool }
+enum NeedObject { question: Number, person_task, proposal: Number, escalation: Number }
+record NeedIdentity { task: u64 object: NeedObject }
+record NeedScope { project: u32 audience: list 128 PersonAddress }
+record Exposure { need: NeedIdentity title: bytes 256 also: list 128 Number scope: NeedScope }
+record TimelineProgress { last: u64 started: option bool delegated: option bool open: list 133 Exposure = [] }
 record TimelineTask { task: u64 title: bytes 256 }
 record TimelineSource { task: TimelineTask person: u64 project: u32 }
 record TimelineMade { actor: option Party requester: option Party source: option TimelineSource }
@@ -335,7 +339,16 @@ record TimelineEnded { ending: TimelineEnding }
 record TimelineWords { sender: u64 snippet: option bytes 256 }
 record TimelineActor { actor: Party }
 record TimelineHeld { actor: option Party why: Hold }
-enum TimelineKind { made: TimelineMade, delegated: TimelineDelegated, first_start, ended: TimelineEnded, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor }
+record NeedText { bytes: bytes 4096 cut: bool }
+enum PersonForm { words, choice, approval }
+record TimelineQuestionWords { words: NeedText }
+record TimelineQuestionPersonTask { words: NeedText form: PersonForm }
+record TimelineQuestionProposal { reason: NeedText kind: ProposalKind }
+record TimelineQuestionEscalation { why: Hold }
+enum NeedQuestion { question: TimelineQuestionWords, person_task: TimelineQuestionPersonTask, proposal: TimelineQuestionProposal, escalation: TimelineQuestionEscalation }
+record TimelineNeedAsked { need: NeedIdentity question: NeedQuestion scope: NeedScope }
+record TimelineNeedAnswered { need: NeedIdentity actor: Party choice: option bytes 256 scope: NeedScope }
+enum TimelineKind { made: TimelineMade, delegated: TimelineDelegated, first_start, ended: TimelineEnded, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
 record TimelineEvent { number: u64 at: u64 task: TimelineTask kind: TimelineKind }
 record TimelineFact { event: TimelineEvent also: list 128 Number }
 record TimelineIndex { address: u64 at: u64 source: u64 number: u64 commit: u64 }

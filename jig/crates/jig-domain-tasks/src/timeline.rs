@@ -3,6 +3,10 @@ use crate::{Domain, Ending, Hold, New, Party, Request, Stored, TaskRecord, domai
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
+mod needs;
+pub use needs::{Exposure, NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, PersonForm};
+pub(crate) use needs::{answered, prune};
+
 pub const TITLE_BYTES: usize = 256;
 pub const SNIPPET_BYTES: usize = 256;
 
@@ -37,6 +41,8 @@ pub enum TimelineKind {
     Amended { actor: Party },
     Held { actor: Option<Party>, why: Hold },
     Released { actor: Party },
+    NeedAsked { need: NeedIdentity, question: NeedQuestion, scope: NeedScope },
+    NeedAnswered { need: NeedIdentity, actor: Party, choice: Option<Box<[u8]>>, scope: NeedScope },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -74,15 +80,21 @@ pub struct TimelineSeal {
 }
 
 /// Live progress, saved with the fact. Unknown flags are for pre-timeline live rows.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TimelineProgress {
     pub last: u64,
     pub started: Option<bool>,
     pub delegated: Option<bool>,
+    pub open: Box<[Exposure]>,
 }
 impl TimelineProgress {
-    pub(crate) const NEW: Self = Self { last: 0, started: Some(false), delegated: Some(false) };
-    const LEGACY: Self = Self { last: 0, started: None, delegated: None };
+    pub(crate) fn new() -> Self {
+        Self { last: 0, started: Some(false), delegated: Some(false), open: Box::new([]) }
+    }
+
+    fn legacy() -> Self {
+        Self { last: 0, started: None, delegated: None, open: Box::new([]) }
+    }
 }
 
 impl TimelineTask {
@@ -109,12 +121,24 @@ pub(crate) fn prefix(words: &[u8], bound: usize) -> Box<[u8]> {
 /// The storage hook: the deciding owner supplies payload and the extra (validated)
 /// stream addresses and publishes the source task in the same decision.
 pub fn record(task: &mut TaskRecord, at: Wall, kind: TimelineKind, also: Box<[u64]>, out: &mut Queue<Request>) {
-    let progress = task.timeline.get_or_insert(TimelineProgress::LEGACY);
+    let title = TimelineTask::from_record(task);
+    titled_fact(task, at, title, kind, also, out);
+}
+
+fn titled_fact(
+    task: &mut TaskRecord,
+    at: Wall,
+    title: TimelineTask,
+    kind: TimelineKind,
+    also: Box<[u64]>,
+    out: &mut Queue<Request>,
+) {
+    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
     progress.last = progress.last.checked_add(1).expect("task timeline identity room");
     let number = progress.last;
     out.push(Request::Save {
         record: Stored::Timeline(Box::new(TimelineFact {
-            event: TimelineEvent { number, at, task: TimelineTask::from_record(task), kind },
+            event: TimelineEvent { number, at, task: title, kind },
             also,
         })),
     });
@@ -134,7 +158,7 @@ fn direct(task: &TaskRecord) -> Box<[u64]> {
 }
 
 pub(crate) fn started(task: &mut TaskRecord, at: Wall, out: &mut Queue<Request>) {
-    let progress = task.timeline.get_or_insert(TimelineProgress::LEGACY);
+    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
     // An accepted start on a legacy first attempt is provably its first. Later
     // legacy claims alone cannot distinguish prior starts from refusals.
     if progress.started.unwrap_or(task.attempt != 1) {
@@ -176,7 +200,7 @@ pub(crate) fn delegated(
         no_old_batch &= Some(member) == closer;
     }
     let task = &mut domain::task_mut(domain, number).expect("admitted parent live").record;
-    let progress = task.timeline.get_or_insert(TimelineProgress::LEGACY);
+    let progress = task.timeline.get_or_insert(TimelineProgress::legacy());
     let first = !progress.delegated.unwrap_or(!no_old_batch);
     progress.delegated = Some(true);
     own(task, at, TimelineKind::Delegated { first, members: members.into_boxed() }, out);
@@ -209,6 +233,10 @@ pub fn owned(row: &TimelineFact) -> Option<u64> {
             Some(text) => len_u64(text.len()),
             None => 0,
         },
+        TimelineKind::NeedAsked { question, scope, .. } => question.owned().checked_add(scope.owned())?,
+        TimelineKind::NeedAnswered { choice, scope, .. } => {
+            len_u64(choice.as_deref().unwrap_or_default().len()).checked_add(scope.owned())?
+        }
         TimelineKind::FirstStart
         | TimelineKind::Ended { .. }
         | TimelineKind::Amended { .. }

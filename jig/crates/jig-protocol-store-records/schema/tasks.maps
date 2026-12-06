@@ -359,7 +359,11 @@ record Update = d::Update { at via s::wall }
 record ResultRow = d::ResultRow
 record Edge = d::Edge
 record TranscriptState stands for ever_turned
-record TimelineProgress = tl::TimelineProgress
+enum NeedObject = tl::NeedObject { question { value = message }, proposal { value = number }, escalation { value = revision } }
+record NeedIdentity = tl::NeedIdentity
+record NeedScope = tl::NeedScope { audience slice }
+record Exposure = tl::Exposure { also slice }
+record TimelineProgress = tl::TimelineProgress { open slice }
 record TimelineTask = tl::TimelineTask
 record TimelineSource = tl::TimelineSource
 record TimelineMade
@@ -370,6 +374,15 @@ record TimelineEnded
 record TimelineWords
 record TimelineActor
 record TimelineHeld
+record NeedText = tl::NeedText
+enum PersonForm = tl::PersonForm
+record TimelineQuestionWords
+record TimelineQuestionPersonTask
+record TimelineQuestionProposal
+record TimelineQuestionEscalation
+enum NeedQuestion = tl::NeedQuestion
+record TimelineNeedAsked
+record TimelineNeedAnswered
 enum TimelineKind = tl::TimelineKind
 record TimelineEvent = tl::TimelineEvent { at via s::wall }
 record TimelineFact = tl::TimelineFact { also slice }

@@ -2,7 +2,10 @@
 use super::{Answer, Position, Range, Scope, TimelineRows, Why};
 use crate::{Core, routing::task::erase::erasing_timeline};
 use alloc::boxed::Box;
-use jig_domain_tasks::{Party, timeline::TimelineKind};
+use jig_domain_tasks::{
+    Party, PersonAddress,
+    timeline::{NeedScope, TimelineKind},
+};
 use skein_lib::List;
 
 pub(super) fn completed(core: &Core, range: &Range, rows: TimelineRows) -> Answer {
@@ -34,7 +37,9 @@ pub(super) fn completed(core: &Core, range: &Range, rows: TimelineRows) -> Answe
         if erasing_timeline(core, event.task.task) {
             continue;
         }
-        filter_kind(core, range.party, &mut event.kind);
+        if !filter_kind(core, range.party, &mut event.kind) {
+            continue;
+        }
         decoded.push(event).expect("subset of the bounded page");
     }
     page.events = decoded;
@@ -47,7 +52,7 @@ fn visible(core: &Core, party: u64, project: u32) -> bool {
 
 // Payload visibility is decided here, after the store has selected and charged
 // the immutable facts; new private fact kinds must pass the same completion check.
-fn filter_kind(core: &Core, party: u64, kind: &mut TimelineKind) {
+fn filter_kind(core: &Core, party: u64, kind: &mut TimelineKind) -> bool {
     match kind {
         TimelineKind::Words { sender, snippet } if *sender != party => *snippet = None,
         TimelineKind::Made { source, .. } => {
@@ -63,6 +68,8 @@ fn filter_kind(core: &Core, party: u64, kind: &mut TimelineKind) {
                 }
             }
         }
+        TimelineKind::NeedAsked { scope, .. } => return scoped(core, party, scope, None),
+        TimelineKind::NeedAnswered { scope, actor, .. } => return scoped(core, party, scope, Some(*actor)),
         TimelineKind::Delegated { .. }
         | TimelineKind::FirstStart
         | TimelineKind::Ended { .. }
@@ -71,4 +78,23 @@ fn filter_kind(core: &Core, party: u64, kind: &mut TimelineKind) {
         | TimelineKind::Held { .. }
         | TimelineKind::Released { .. } => {}
     }
+    true
+}
+
+fn scoped(core: &Core, party: u64, scope: &NeedScope, actor: Option<Party>) -> bool {
+    if !core.open_project(scope.project) {
+        return false;
+    }
+    let Some(held) = core.people.role(party, scope.project) else { return false };
+    if actor == Some(Party::Person(party)) {
+        return true;
+    }
+    for address in &scope.audience {
+        match *address {
+            PersonAddress::Person(person) if person == party => return true,
+            PersonAddress::Role(role) if role == held.number() => return true,
+            PersonAddress::Person(_) | PersonAddress::Role(_) => {}
+        }
+    }
+    false
 }

@@ -484,7 +484,7 @@ fn task_history(
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(source.ended_at),
         revision: source.revision,
-        timeline: write_timeline(source.timeline),
+        timeline: write_timeline(source.timeline.as_ref())?,
     })
 }
 
@@ -1034,7 +1034,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(*ended_at),
         revision: *revision,
-        timeline: write_timeline(*timeline),
+        timeline: write_timeline(timeline.as_ref())?,
     };
     let run = task_run(source, hosted, context)?;
     let definition = wire::HotDefinition {
@@ -1398,10 +1398,12 @@ pub(super) fn decode_recipes(
     }
 }
 
-fn write_timeline(value: Option<domain::timeline::TimelineProgress>) -> Option<wire::TimelineProgress> {
+fn write_timeline(
+    value: Option<&domain::timeline::TimelineProgress>,
+) -> Result<Option<wire::TimelineProgress>, wire::Problem> {
     match value {
-        Some(value) => Some(mapped::timeline_progress_to_record(&value)),
-        None => None,
+        Some(value) => Ok(Some(mapped::timeline_progress_to_record(value)?)),
+        None => Ok(None),
     }
 }
 fn read_timeline(value: Option<wire::TimelineProgress>) -> Option<domain::timeline::TimelineProgress> {

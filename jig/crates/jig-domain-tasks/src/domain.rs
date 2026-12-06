@@ -1917,6 +1917,7 @@ pub(crate) fn schedule_alarm(domain: &mut Domain, env: &Env<Limits>, number: u64
 }
 
 pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
+    crate::timeline::prune(&mut task_mut(domain, number).expect("published task live").record);
     crate::decision_holdings::published(domain, env, number);
     crate::questions::index(domain, number);
     crate::questions::holdings::pace::published(domain, number);
@@ -2266,7 +2267,7 @@ pub(crate) fn make_admitted(
             ended_below: crate::Endings::ZERO,
             ended_delegates: crate::Endings::ZERO,
             ordinary_endings: None,
-            timeline: Some(crate::timeline::TimelineProgress::NEW),
+            timeline: Some(crate::timeline::TimelineProgress::new()),
             question_lines: Box::new([]),
             hold: 0,
             proposal_rows: Box::new([]),

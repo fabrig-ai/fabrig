@@ -2,7 +2,10 @@ use super::{ALICE, CHILD, GOAL, Store, core, fixtures, load, reads, tasks};
 use crate::{Event, Request, Write};
 use core::engine::store::{Answer, Rows};
 use skein_lib::{List, Token, Wall};
-use tasks::timeline::{TimelineEvent, TimelineFact, TimelineKind, TimelineSeal, TimelineTask};
+use tasks::timeline::{
+    NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, TimelineEvent, TimelineFact, TimelineKind,
+    TimelineSeal, TimelineTask,
+};
 
 fn owner(store: &mut Store) {
     fixtures::committed(
@@ -16,12 +19,16 @@ fn owner(store: &mut Store) {
 }
 
 fn fact(source: u64, number: u64, at: u64) -> Write {
+    event(source, number, at, TimelineKind::FirstStart)
+}
+
+fn event(source: u64, number: u64, at: u64, kind: TimelineKind) -> Write {
     fixtures::save(core::Record::Tasks(tasks::Stored::Timeline(Box::new(TimelineFact {
         event: TimelineEvent {
             number,
             at: Wall::from_nanos(at),
             task: TimelineTask { task: source, title: Box::from(&b"One part"[..]) },
-            kind: TimelineKind::FirstStart,
+            kind,
         },
         also: if source == CHILD { Box::new([GOAL]) } else { Box::new([]) },
     }))))
@@ -62,8 +69,31 @@ fn written(store: &mut Store, source: u64, first: u64, last: u64) {
         } else {
             42
         };
-        fixtures::committed(store, Box::new([fixtures::header(next), fact(source, number, at)]));
+        let write = match (source, number) {
+            (CHILD, 1) => event(source, number, at, asked()),
+            (CHILD, 18) => event(source, number, at, answered()),
+            _ => fact(source, number, at),
+        };
+        fixtures::committed(store, Box::new([fixtures::header(next), write]));
     }
+}
+
+const NEED: NeedIdentity = NeedIdentity { task: GOAL, object: NeedObject::Question { message: 19 } };
+
+fn need_scope() -> NeedScope {
+    NeedScope { project: 1, audience: Box::new([tasks::PersonAddress::Person(ALICE)]) }
+}
+
+fn asked() -> TimelineKind {
+    TimelineKind::NeedAsked {
+        need: NEED,
+        scope: need_scope(),
+        question: NeedQuestion::Question { words: NeedText { bytes: Box::from(&b"Keep both?"[..]), cut: false } },
+    }
+}
+
+fn answered() -> TimelineKind {
+    TimelineKind::NeedAnswered { need: NEED, scope: need_scope(), actor: tasks::Party::Person(ALICE + 1), choice: None }
 }
 
 #[test]
@@ -74,6 +104,8 @@ fn timeline_seek_keeps_the_wall_order_and_original_commit_cut_across_restart() {
     written(&mut store, CHILD, 1, 18);
     let first = read(&mut store, ALICE, None, 32_768).unwrap();
     assert_eq!(first.events.len(), 32);
+    assert_eq!(first.events.get(18).unwrap().kind, asked());
+    assert_eq!(first.events.get(18).unwrap().task.task, CHILD, "the relay key is not the asker");
     let cursor = first.next.unwrap();
     assert_eq!(read(&mut store, ALICE + 1, Some(cursor), 32_768), Err(reads::Why::Malformed));
     written(&mut store, GOAL, 37, 100);
@@ -98,6 +130,11 @@ fn timeline_seek_keeps_the_wall_order_and_original_commit_cut_across_restart() {
         let page = read(&mut store, ALICE, after, 32_768).unwrap();
         if cursor == after.unwrap() {
             assert_eq!(page.events.len(), 4, "only the old remainder at wall 44 precedes the cut");
+            assert_eq!(
+                page.events.get(3).unwrap().kind,
+                answered(),
+                "the cold resolution is joined after the lifecycle page cut"
+            );
         } else if turn == 1 {
             assert!(page.events.is_empty() && page.next.is_some());
         }
