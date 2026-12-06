@@ -374,7 +374,11 @@ smith's agent processes, and declares in its hello the kinds it runs:
   found (`../../protocol/hooks.md`, 2.2 and 4.2) and runs it once per
   trial, `.temper/hooks/trial SOURCE ID...`, a fresh process each, with
   no credential, each within its time (`../../protocol/hooks.md`, 2.3),
-  measuring each process group's CPU, user and system. It stops at the
+  measuring each trial's CPU, user and system, as the process layer
+  reports it for the finished child and the descendants it reaped
+  (skein's `runtime/io/processes.md`, 1); a descendant left unreaped
+  goes uncounted, the project's own tooling holding its budget
+  (`../finding-proofs.md`, 11). It stops at the
   first trial that doesn't pass, at `trials` passed, or where the job's
   deadline leaves less than one trial's time. Its result is the worker
   wire's `TrialResult`: `passed`, the trials passed, `cpu_ms`, and its
