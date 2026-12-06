@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [view.md](view.md).
 
-- **Not yet:** 4: the TUI's chat opening at its end with a lead of
-  three screens; it opens whole [in flight: change 35911].
 
 
 

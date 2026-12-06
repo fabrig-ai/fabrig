@@ -2,9 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
-- **Not yet:** 2, *the person's dial*: the `dial` watch among the
-  launchpad's kept reads, opened as Config first shows
-  [in flight: change 35907].
 
 
 - **Design departs:** 3, *Your work in flight*: the user's request of

@@ -2,8 +2,6 @@
 
 2026-12-05. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
-- **Not yet:** 2, *Opening history*: the TUI's opening from its end
-  and its lead; it reads its opening whole [in flight: change 35911].
 
 
 
