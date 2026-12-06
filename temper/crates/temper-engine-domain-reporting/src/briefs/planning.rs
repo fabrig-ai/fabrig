@@ -4,7 +4,7 @@ use super::{
     forge_kind_number,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, ops, parts};
+use jig_domain_contract::{Connector, Up, ops, parts, settings::Budgets};
 use jig_domain_core_vocabulary::brief::{GatherMissing, GatherPlaced};
 use skein_lib::{List, Map, Queue, Time, Token};
 use temper_engine_domain_boundary::{
@@ -29,6 +29,7 @@ pub struct Planning<'a> {
     pub connector: u16,
     pub limits: &'a Limits,
     pub name_limits: &'a Limits,
+    pub budgets: Budgets,
     pub forge: &'a forge::Domain,
     pub bindings: &'a mut Map<Token, BriefConnector>,
     pub titles: &'a mut Map<u64, Box<[Box<[u8]>]>>,
@@ -176,7 +177,15 @@ impl Planning<'_> {
             // The copy holder identifies both a chat and a Pair from the previous build.
             if self.forge.copy(context.task).is_some() {
                 let limit = forge_brief_budget(&ForgeBriefKind::Exits, &self.limits.brief);
-                let source = forge::BriefSource::Exits { project: context.project };
+                let directory = if let Some(forge::BriefSource::ChatFiles { documents, .. }) = &documents {
+                    *documents
+                } else if let Some(forge::BriefSource::Documents { directory, .. }) = &documents {
+                    Some(*directory)
+                } else {
+                    None
+                };
+                let source =
+                    forge::BriefSource::Exits { project: context.project, documents: directory, budgets: self.budgets };
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
             } else if let Some(source) = start {
                 let limit = forge_brief_budget(&forge_brief_kind(&source), &self.limits.brief);

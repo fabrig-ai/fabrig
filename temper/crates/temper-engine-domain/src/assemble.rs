@@ -158,6 +158,7 @@ pub(crate) fn finish_brief_plan(
         connector: domain.config.forge_connector,
         limits: &domain.limits,
         name_limits: &env.limits,
+        budgets: domain.deployment().budgets,
         forge: &domain.forge,
         bindings: &mut domain.brief_connectors,
         titles: &mut domain.brief_document_titles,
