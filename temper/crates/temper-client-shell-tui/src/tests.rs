@@ -3271,6 +3271,11 @@ fn no_project_keys(words: &str) {
 #[test]
 fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     use temper_client_tui::Notice;
+    const LOADING_TICK: Duration = Duration::from_secs(1);
+    let deadline_with_loading = |host: &Host, since: Time, notice_end| {
+        let tick = Some(since.saturating_add(LOADING_TICK));
+        skein_lib::earliest(root::next_deadline(&host.root), skein_lib::earliest(tick, notice_end))
+    };
     let mut host = started_launchpad();
     let started = host.env.now;
     let lifetime = Duration::from_secs(6);
@@ -3279,7 +3284,8 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"/qiut");
     empty(&give(&mut host, Event::Send));
     assert_eq!(host.state().notice(), Some(&first));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(end)));
+    assert_eq!(host.notice_end, Some(end));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, started, Some(end)));
     assert_eq!((host.words()).len(), 0);
     assert_eq!((host.root.pages().notes()).len(), 0);
     assert!(host.root.pages().listing().is_none());
@@ -3302,14 +3308,16 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     let second = Notice::Unknown { words: b"/other".as_slice().into() };
     let later = replaced.saturating_add(lifetime);
     assert_eq!(host.state().notice(), Some(&second));
-    assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(later)));
+    assert_eq!(host.notice_end, Some(later));
+    assert_eq!(host.deadline(), deadline_with_loading(&host, replaced, Some(later)));
     host.clocks(end, Wall::from_nanos(end.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&second), "the replaced end cannot lower it");
     host.clocks(later, Wall::from_nanos(later.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), None);
-    assert_eq!(host.deadline(), root::next_deadline(&host.root));
+    assert_eq!(host.notice_end, None);
+    assert_eq!(host.deadline(), deadline_with_loading(&host, later, None));
     assert!(!text(&mut host).contains("Unknown command"));
     // With no background retry pending, the notice itself is the next deadline.
     let (mut quiet, _, _) = signed_host(false);

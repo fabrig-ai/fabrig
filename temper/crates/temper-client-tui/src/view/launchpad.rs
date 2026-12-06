@@ -46,7 +46,7 @@ pub(crate) struct Launchpad {
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
-    waiting: bool,
+    tab_body: TabBody,
     pub entries: List<Entry>,
     pub open_chats: usize,
     pub no_open_chats: bool,
@@ -91,6 +91,13 @@ pub(crate) enum Start {
     Ordinary,
     Reading,
     Ended,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TabBody {
+    Ordinary,
+    TooLarge,
+    Fallback,
 }
 
 /// The first frames of each project's launchpad and Status tab in this run.
@@ -148,6 +155,11 @@ impl Entry {
 }
 
 impl Launchpad {
+    fn refuse_tab(&mut self, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
+        self.tab_body = TabBody::TooLarge;
+        refused_lines(&mut self.before, words, subject, refused);
+    }
+
     pub(crate) fn rows(&self) -> List<Row> {
         let mut rows = List::with_capacity(self.entries.len());
         for entry in &self.entries {
@@ -373,7 +385,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall, first: &
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
-        waiting: false,
+        tab_body: TabBody::Ordinary,
         entries: List::uncapped(),
         open_chats: 0,
         no_open_chats: false,
@@ -476,7 +488,9 @@ fn load(
             status::read(part, root, me, number, count, words, since);
         }
         Tab::Config => config::read(part, root, tui, number),
-        Tab::Chats | Tab::Needs | Tab::Team if !part.keys_shown && part.entries.is_empty() => {
+        Tab::Chats | Tab::Needs | Tab::Team
+            if !part.keys_shown && part.tab_body == TabBody::Ordinary && part.entries.is_empty() =>
+        {
             tab_wait(part, root, number, first.launchpad, words);
         }
         Tab::Chats | Tab::Needs | Tab::Team => {}
@@ -499,7 +513,7 @@ fn tab_wait(part: &mut Launchpad, root: &Domain, project: u32, since: Wall, word
             None => words.say(reading, &[]),
         },
     };
-    part.waiting = true;
+    part.tab_body = TabBody::Fallback;
     part.before.clear();
     push(&mut part.before, Role::Paragraph, &line, Some(look::HINT));
 }
@@ -639,11 +653,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     if let Some(tour) = &part.tour {
         tour.draw(b);
     }
-    if part.waiting {
-        lines(b, &part.before);
-    } else {
-        tab_body(b, part, words);
-    }
+    tab_body(b, part, words);
     if let Some(alert) = &part.alert {
         text(b, Role::Alert, alert, Some(look::REFUSED));
     }
@@ -663,6 +673,10 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
 }
 
 fn tab_body(b: &mut Builder, part: &Launchpad, words: &Words) {
+    if part.tab_body == TabBody::Fallback && part.entries.is_empty() {
+        lines(b, &part.before);
+        return;
+    }
     part.summary.draw(b);
     if part.window.top {
         if part.window.first > 0 {
@@ -671,7 +685,9 @@ fn tab_body(b: &mut Builder, part: &Launchpad, words: &Words) {
             text(b, Role::Paragraph, &words.say(Word::OpenHead, &[]), Some(look::HEAD));
         }
     }
-    lines(b, &part.before);
+    if part.tab_body != TabBody::Fallback {
+        lines(b, &part.before);
+    }
     entries(b, part, words);
     lines(b, &part.after);
     if part.window.lower {

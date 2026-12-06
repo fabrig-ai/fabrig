@@ -2552,6 +2552,7 @@ fn launchpad_inbox_refusal_replaces_its_rows_until_the_next_delivery() {
     }
     assert!(!frame.contains("comma or semicolon?"));
     assert!(!frame.contains("1 need you"));
+    assert!(!frame.contains("Couldn't read what needs you."), "{frame}");
     let mut document = inbox();
     document.needs = matching_needs(&rows, Some(PROJECT));
     document.cached_needs = document.needs.len();

@@ -1,5 +1,5 @@
 //! Needs you's list and count (temper/docs/design/client/tui/pages/launchpad.md, 5).
-use super::{Entry, Launchpad, add_tick, cut, item, push, refused_lines, span, tail_row};
+use super::{Entry, Launchpad, add_tick, cut, item, push, span, tail_row};
 use crate::{
     Row, Tab, look,
     words::{Word, Words},
@@ -61,7 +61,7 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
         None => None,
     };
     if let Some(refused) = refused {
-        refused_lines(&mut part.before, words, &words.view().say(Shared::NeedsYou, &[]), refused);
+        part.refuse_tab(words, &words.view().say(Shared::NeedsYou, &[]), refused);
     } else if part.entries.is_empty() && count != home::Needs::Unknown {
         let line = needs_sentence(words.view(), count, part.project.as_deref().unwrap_or_default());
         push(&mut part.before, Role::Paragraph, &line, None);
