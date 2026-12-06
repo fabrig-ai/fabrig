@@ -498,6 +498,13 @@ kind = "removed"
 why = "The design session's first-assignment fixture no longer runs because its stock template 6 and charter 12 are retired. Its store rehearsal goes with it; the Ask temper first-assignment fixture still rehearses its store."
 by = "Landing repair 32991"
 
+[[gate.default.check_reasons]]
+binary = "temper-engine-forge-world::suite"
+checks = { store-check = 2 }
+kind = "removed"
+why = "The piece-page cleanup removes the separate wall-ordered change history reader and index. Its two ChangeWall pagination scenarios each rehearsed one committed store; the retained history scenarios still rehearse theirs."
+by = "Landing repair 36786"
+
 # Removed tests (section 13, missing names only): these tests contribute no check totals in the gate profiles.
 # removed: temper-engine-domain-forge::lib a_projects_merge_job_is_kept_per_project — the project merge-command slot is gone.
 # removed: temper-engine-domain-forge::lib a_projects_close_job_is_kept_per_project — the project close-command slot is gone.
