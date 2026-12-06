@@ -206,6 +206,10 @@ handles, as every presentation does (`README.md`, section 6 and `watches.md`).
   in flight abandons that read, and so does `Unwatch` on the handle; an
   abandoned read's terminal is dropped when it comes. A full slab of
   reads answers the read at once, refused by the client's limit.
+- **Reads out, counted.** `Client::reads_out` is how many reads are in
+  flight, of every asker: asked, and with no terminal yet. An
+  application can then ask a read that no person waits on only while
+  none of the reads a person waits on is out.
 - **Credential boundaries end reads visibly.** On sign-out and on
   every successful sign-in, the domain removes each pending read and
   emits its one `Page`: `Jig(ReadResult::None(ReadNone::SignedOut))`,

@@ -477,6 +477,11 @@ which a frame's text doesn't show.
     so that no page lands under a short first one; the head and the box
     stand meanwhile. Nothing else is waited on or asked first: not the
     copy's reads, Needs you or the launchpad's documents.
+  - *A kept chat* opens from what the TUI kept of it, on leaving or read
+    ahead from the launchpad (`kept-chats.md`, 1 and 2). Its lines are
+    drawn in the first frame where they fill the body or hold the
+    chat's start, and what was committed since comes in at the end
+    (`kept-chats.md`, 3). Otherwise it opens from nothing, as above.
   - *The lead,* read behind it: earlier pages, one at a time, while
     fewer than three screens of rows lie above the body's top row, the
     host's `Focus::scroll` against three times its `Focus::rows`

@@ -139,6 +139,24 @@ This document holds the engine and client bounds, split from [`limits.md`](limit
   `tasks.authority_grants` (../setup/init.md, 4). A long authority shows
   in part, with jig's mark (`temper/docs/design/client/view.md`, 4). The test above holds
   the engine's bounds on an authority's lists to temper's client's.
+- **Kept chats' figures** (`../../client/tui/pages/kept-chats.md`): the
+  root's `Limits` holds them. The terminal's `limits::native()` sets
+  them, the user's of 2026-12-06. The browser's are zero, so it keeps
+  nothing and reads nothing ahead.
+
+  | Figure | The terminal's |
+  |---|---|
+  | The kept windows' weight | 10 MiB |
+  | Windows kept | 64 |
+  | One window kept on leaving | 256 KiB |
+  | Chats read ahead | 5 |
+  | Read ahead, a chat | 32 KiB, or 4 pages |
+  | A catch-up's pages before its tail replaces the window | 2 |
+
+  The read ahead holds no watch and makes one read at a time, asked
+  only while no other read is out. So the rooms above don't move: the
+  terminal's 48 watches and 50 handles, the 17 its launchpad keeps among
+  them, and its reads.
 
 ## 2. Open questions
 

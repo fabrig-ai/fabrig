@@ -146,6 +146,23 @@ not. The launchpad and a place not yet started (`README.md`, section
   not say "Waiting for an account". The working row says nothing for
   a wait on the chat's delegates, "waiting on 1 delegate"; the waiting
   row above the box shows that wait instead (`waiting.md`, 1).
+- *While a kept chat catches up* (`kept-chats.md`, 3, the user's
+  request of 2026-12-06), until the chat opened from its kept window has
+  caught up once. Its words are in `tui-hint`, with no mark and no time,
+  like "Loading earlier turns…" at the conversation's top (`chat.md`, 1,
+  *Reading back*). This case comes after the agent's work and the
+  chat's wait, so that "Working" still says first that lines are
+  coming:
+  - "Checking for newer turns…" from the first frame until the task's
+    document first comes, a round trip whether or not anything is newer;
+  - "Loading newer turns…" while the tail is read, until it meets the
+    kept end or replaces the window;
+  - "Couldn't load newer turns." after a lasting failure of that read,
+    until a later read of the end succeeds.
+
+  Once the chat has caught up the row says nothing, and its blank row
+  stands as in *Otherwise*, so that the conversation does not move when
+  the words go.
 - *Otherwise* the row says nothing, its blank row standing alone.
   Once the agent stops, the row no longer says how long it worked: a
   line of the conversation says it where the turn ended, and stays
@@ -153,7 +170,8 @@ not. The launchpad and a place not yet started (`README.md`, section
   "Worked", not its "Cooked" or "Churned" (the user, 2026-12-01).
 - *Its words* are the view's where the view has them, "✦",
   "Working", a time's, the waiting words, and the TUI's own phrase
-  otherwise, "Esc stops it" and "Esc folds the pane". This row says the agent works (the
+  otherwise, "Esc stops it", "Esc folds the pane" and a kept chat's
+  three. This row says the agent works (the
   decision of 2026-12-01), and the words being written say it while
   they grow: the conversation has no indicator of its own, not even
   before the first word or call of a turn; the browser keeps its three

@@ -2,9 +2,17 @@
 
 2026-12-06. Where the design lags or departs from [kept-chats.md](kept-chats.md).
 
-- **Design lags:**
-  - 3, 5: `../client/tui/pages/chat.md`, 1, *Reading back*: a chat opens from nothing each time; nothing is kept on leaving.
-  - 5: `../client/tui/pages/chat.md`, 1, *The working row*: no case for a kept chat catching up.
-  - 4: `../client/tui/pages/launchpad.md`, 2: the launchpad reads no chat's activity.
-  - 3, 5: jig's `client/domain/client/conversations.md`, 1 and 4: no window taken from a thread or resumed, and no bound on a catch-up's pages.
-  - 6: `../protocol/configuration/limits-client.md`, 1: no figure for kept chats or the read ahead.
+- **Design departs:** 4: the row's state that the read ahead compares is
+  the kind of its chat status, with the kinds of work counted as one,
+  not the row's words (`../client/tui/pages/kept-chats.md`, 2, *A row's
+  state*). Two reasons: the words are the view's, which the root that
+  reads ahead cannot read, and they change with each tool a working chat
+  uses, which would read the chat again at each call. A chat whose run
+  ended or whose wait began is still read. The goal's designer's choice,
+  2026-12-06.
+- **Design departs:** 4: a read ahead waits until the client has no read
+  out at all, not only until the launchpad's and the page's are in
+  (`../client/tui/pages/kept-chats.md`, 2, *How*). jig's client counts
+  its reads out, and the session's few reads answer within a round
+  trip, so the rule is simpler and still never delays a read the person
+  waits on. The goal's designer's choice, 2026-12-06.
