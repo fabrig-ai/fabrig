@@ -21,7 +21,8 @@ likely to have a better picture of my original intent, plus it forces
 adherence to delegation and decision making rules more clearly."
 
 **Settled with the user** (2026-12-06): jig's question hold retires; the
-person's own words don't travel beside the chat's answer to the asker.
+person's own words don't travel beside the chat's answer to the asker;
+a held chat's work's questions wait at it (5.2).
 
 It revises:
 
@@ -354,9 +355,11 @@ gains the same.
 - **The chat held,** for its funds, for its run's failures past their
   tries, or for any other cause: its work's questions wait at it, as at
   any held task. Its person hears of the hold, and a release lets the
-  chat answer; the bound offers on a question left unlinked past it.
-  The question hold released such a question at once (jig's
-  `domain/people/held-questions.md`, 4.4), and nothing does now (11).
+  chat answer in its own words; the bound offers on a question left
+  unlinked past it. The question hold released such a question at once
+  (jig's `domain/people/held-questions.md`, 4.4), and nothing does now:
+  a rule passing a held holder's questions on at once would also send a
+  held goal's builders' questions past it (the user, 2026-12-06).
 
 ## 6. What goes, and the upgrade
 
@@ -504,10 +507,4 @@ gains the same.
 
 ## 11. Open questions
 
-- **A held chat** (5.2): should its work's questions wait for its
-  release, or the bound? Or should they pass to its person at once, as
-  the question hold did? *Recommendation:* wait. Its person already
-  hears of the hold, and a release lets the chat answer in its own
-  words. Passing a question at once would need a rule of jig's for any
-  held holder, which would also send a held goal's builders' questions
-  past it.
+None at present.
