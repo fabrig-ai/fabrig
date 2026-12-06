@@ -15,7 +15,7 @@ use alloc::boxed::Box;
 use core::mem;
 
 use skein_lib::bytes::copy_of;
-use skein_lib::{Deadlines, Duration, Env, Id, Map, Queue, ReplyTo, Rng, Set, Slab, Time, Wall};
+use skein_lib::{Deadlines, Duration, Env, Id, List, Map, Queue, ReplyTo, Rng, Set, Slab, Time, Wall};
 
 use crate::boundary::{Event, Request};
 
@@ -256,6 +256,8 @@ pub struct Domain {
     /// Each calling user's rate window.
     pub(crate) windows: Map<faults::RateKey, Window>,
     pub(crate) timers: Deadlines<Alarm>,
+    /// Whether the timers still hold durations from an image, not host deadlines.
+    pub(crate) timers_unanchored: bool,
     pub(crate) observations: Observations,
     pub(crate) fell: Queue<Fell>,
     pub(crate) fell_lost: u64,
@@ -361,6 +363,7 @@ impl Domain {
             deliveries: Slab::with_capacity(limits.hooks),
             windows: Map::with_capacity(limits.users),
             timers: Deadlines::with_capacity(limits::timers(limits).unwrap_or(u32::MAX)),
+            timers_unanchored: false,
             observations: Observations::with_capacity(limits.observations),
             fell: Queue::with_capacity(limits.observations),
             fell_lost: 0,
@@ -525,14 +528,17 @@ impl Domain {
         self.deliveries.len()
     }
 
+    /// The earliest timer, relative to zero until the first reading after restore.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {
         self.timers.next()
     }
 
+    /// Whether a pass is needed: to anchor restored timers or fire a due timer.
     #[must_use]
     pub fn is_due(&self, now: Time) -> bool {
         match self.timers.next() {
+            Some(_) if self.timers_unanchored => true,
             Some(at) => at <= now,
             None => false,
         }
@@ -547,13 +553,30 @@ impl Domain {
     pub(crate) fn id(&self, repository: &[u8]) -> Id<Repository> {
         *self.names.get(repository).expect("a repository of the forge")
     }
+
+    fn read_clock(&mut self, env: &Env<Config>) {
+        if self.timers_unanchored {
+            self.timers_unanchored = false;
+            if env.now != Time::ZERO {
+                let mut saved = List::with_capacity(self.timers.len());
+                for timer in self.timers.iter() {
+                    saved.push(timer).expect("room for every saved timer");
+                }
+                for &(alarm, left) in &saved {
+                    let at = env.now.saturating_add(left.saturating_since(Time::ZERO));
+                    self.timers.arm(alarm, at).expect("the timer is already armed");
+                }
+            }
+        }
+        self.clock = clock(env).max(self.floor);
+        self.wall = env.wall;
+        self.now = env.now;
+    }
 }
 
 /// Handles one event; a call refused at admission is answered at once.
 pub fn step(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
-    domain.clock = clock(env).max(domain.floor);
-    domain.wall = env.wall;
-    domain.now = env.now;
+    domain.read_clock(env);
     match event {
         Event::Call { reply_to, user, repository, op } => {
             call(domain, env, reply_to, user, &repository, op, false, out);
@@ -564,9 +587,7 @@ pub fn step(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queu
 /// Executes a continuation whose protocol request already paid its rate.
 /// Fault draws, latency, permissions and observations match `step`.
 pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
-    domain.clock = clock(env).max(domain.floor);
-    domain.wall = env.wall;
-    domain.now = env.now;
+    domain.read_clock(env);
     match event {
         Event::Call { reply_to, user, repository, op } => {
             call(domain, env, reply_to, user, &repository, op, true, out);
@@ -576,9 +597,7 @@ pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: 
 
 /// Fires the earliest timer due at `env.now`, emitting its call answer or webhook.
 pub fn fire(domain: &mut Domain, env: &Env<Config>, out: &mut Queue<Request>) {
-    domain.clock = clock(env).max(domain.floor);
-    domain.wall = env.wall;
-    domain.now = env.now;
+    domain.read_clock(env);
     let Some(alarm) = domain.timers.expire(env.now) else {
         return;
     };

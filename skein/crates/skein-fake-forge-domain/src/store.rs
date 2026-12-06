@@ -58,6 +58,7 @@ pub(crate) struct Repository {
     pub(crate) failing: Box<[crate::api::Failing]>,
     pub(crate) opening: Box<[Box<[u8]>]>,
     pub(crate) opening_limit: u32,
+    pub(crate) name_limit: u32,
     pub(crate) protection: Option<Protection>,
     /// Whether a subscriber hears of its changes.
     pub(crate) hooked: bool,
@@ -111,6 +112,26 @@ pub(crate) struct Pull {
     pub(crate) requested: Set<u64>,
     /// Its reviews, in the order they were started.
     pub(crate) reviews: List<Kept>,
+}
+
+impl Pull {
+    /// A pull request with settled mergeability and no reviews or queue admission.
+    pub(crate) fn new(limits: &Limits, head: Box<[u8]>, base: Box<[u8]>, commit: u64) -> Pull {
+        Pull {
+            head,
+            base,
+            commit,
+            checked: Time::ZERO,
+            lagging: None,
+            merged: None,
+            queue_merged: false,
+            dequeued: None,
+            group: None,
+            queued_by: 0,
+            requested: Set::with_capacity(limits.users),
+            reviews: List::with_capacity(limits.reviews),
+        }
+    }
 }
 
 /// A review, and whether it is pending: its author has not submitted it, and
@@ -210,6 +231,7 @@ impl Repository {
             failing: failing.into_boxed(),
             opening: opening.into_boxed(),
             opening_limit: limits.content_bytes,
+            name_limit: limits.name_bytes,
             protection,
             hooked,
             reachable: true,
@@ -275,11 +297,16 @@ impl Repository {
     /// Stores `item` after admission has checked that its slot and number fit.
     pub(crate) fn number(&mut self, item: Item) -> u64 {
         let number = self.numbered.checked_add(1).expect("admission checked for an item number");
-        let created = item.created;
-        self.items.insert(number, item).expect("checked for room before");
-        self.recent.insert((created, number)).expect("the listing index has room for every item");
-        self.numbered = number;
+        self.number_at(number, item);
         number
+    }
+
+    /// Stores an admitted item at its given number, leaving earlier gaps unused.
+    pub(crate) fn number_at(&mut self, number: u64, item: Item) {
+        let updated = item.updated;
+        self.items.insert(number, item).expect("checked for room before");
+        self.recent.insert((updated, number)).expect("the listing index has room for every item");
+        self.numbered = number;
     }
 
     /// The open pull requests whose head or base branch is `branch`.

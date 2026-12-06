@@ -8,6 +8,7 @@ mod fell;
 mod held_reads;
 mod issues;
 mod lag;
+mod lay;
 mod locate;
 mod next;
 mod promises;
@@ -362,7 +363,7 @@ impl Harness {
     /// Fires every timer, hearing every webhook.
     fn settle(&mut self) {
         for _ in 0_u32..1024 {
-            let Some(at) = self.domain.next_deadline() else {
+            let Some(at) = self.next_fire() else {
                 self.domain.reclaim();
                 return;
             };
@@ -382,7 +383,7 @@ impl Harness {
     /// clock to `at`.
     fn until(&mut self, at: Time) {
         for _ in 0_u32..1024 {
-            match self.domain.next_deadline() {
+            match self.next_fire() {
                 Some(next) if next <= at => self.env.now = self.env.now.max(next),
                 Some(_) | None => {
                     self.env.now = at;
@@ -399,6 +400,11 @@ impl Harness {
             }
         }
         unreachable!("the forge settles");
+    }
+
+    /// Give an unanchored restore its first pass before advancing the host clock.
+    fn next_fire(&self) -> Option<Time> {
+        if self.domain.is_due(self.env.now) { Some(self.env.now) } else { self.domain.next_deadline() }
     }
 
     fn wait(&mut self, span: Duration) {

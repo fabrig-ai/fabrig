@@ -37,9 +37,19 @@ impl World {
         Self::configured(SEED, fake_config(), false)
     }
     fn configured(seed: u64, domain: domain::Config, hooked: bool) -> Self {
-        let forge = configured_forge(seed, domain, hooked);
-        let peer = Peer::new(address(), limits(), config(), protocol_limits(), Rc::clone(&forge), seed)
-            .expect("checked forge fixture");
+        Self::with_forge(seed, configured_forge(seed, domain, hooked))
+    }
+    pub fn with_forge(seed: u64, forge: Rc<RefCell<Forge>>) -> Self {
+        Self::with_forgejo(seed, forge, config(), protocol_limits())
+    }
+    pub fn with_forgejo(
+        seed: u64,
+        forge: Rc<RefCell<Forge>>,
+        config: Config,
+        protocol: skein_fake_forge_forgejo::Limits,
+    ) -> Self {
+        let peer =
+            Peer::new(address(), limits(), config, protocol, Rc::clone(&forge), seed).expect("checked forge fixture");
         let mut sim = Sim::new(seed, skein_sim::Config::calm());
         let peer_pid = sim.spawn_process();
         let client_pid = sim.spawn_process();
@@ -60,6 +70,14 @@ impl World {
         }
     }
     pub fn pass(&mut self) {
+        self.pass_now();
+        if !self.peer.work_pending(self.sim.now())
+            && let Some(next) = [self.sim.next_due(), self.peer.next_deadline()].into_iter().flatten().min()
+        {
+            self.sim.advance_to(next);
+        }
+    }
+    pub fn pass_now(&mut self) {
         self.passes += 1;
         assert!(self.passes <= MAX_PASSES, "forge world settles within its pass bound");
         self.sim.reap(self.peer_pid, self.peer.completions());
@@ -72,11 +90,6 @@ impl World {
         self.sim.submit(self.peer_pid, self.peer.submissions());
         if let Some(receiver) = &mut self.receiver {
             receiver.reset_if_connecting(&mut self.sim, self.connects);
-        }
-        if !self.peer.work_pending(self.sim.now())
-            && let Some(next) = [self.sim.next_due(), self.peer.next_deadline()].into_iter().flatten().min()
-        {
-            self.sim.advance_to(next);
         }
     }
     pub fn adopt_listener(&mut self) -> SocketAddr {
@@ -383,12 +396,18 @@ impl World {
         self.forge.borrow_mut().hooks = Some(endpoint(host.as_bytes(), SECRET));
         self.receiver = Some(receiver);
     }
+    /// Binds the webhook listener without driving the forge peer's first pass.
+    pub fn bind_setup_receiver(&mut self) -> SocketAddr {
+        let receiver = Receiver::bind(&mut self.sim, false);
+        let address = receiver.address;
+        self.receiver = Some(receiver);
+        address
+    }
     pub fn bind_setup_receivers(&mut self) -> [SocketAddr; 2] {
         self.bind();
-        let first = Receiver::bind(&mut self.sim, false);
+        let first = self.bind_setup_receiver();
         let second = Receiver::bind(&mut self.sim, false);
-        let addresses = [first.address, second.address];
-        self.receiver = Some(first);
+        let addresses = [first, second.address];
         self.second_receiver = Some(second);
         addresses
     }
