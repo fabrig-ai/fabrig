@@ -13,7 +13,9 @@ use temper_client_domain::{
     self as root, Address, Event, Given, Place,
     address::Filter,
     pages::{
-        Act, chat_name,
+        Act,
+        chat::{Earlier, document::Mode},
+        chat_name,
         how::{self, ReachDial},
         needs,
         terminal::{self, Command as TuiCommand, Font, Look},
@@ -28,6 +30,30 @@ pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
 pub const EXPIRY_SLACK: Duration = Duration::from_secs(60);
 const HISTORY_LEAD_SCREENS: u32 = 3;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct HistoryWindow {
+    document: jig_client::Handle,
+    version: u64,
+}
+
+/// The conversation or its opening hint (temper/docs/design/client/tui/pages/chat.md, 1).
+#[derive(Clone, Copy)]
+struct HistoryBody {
+    window: HistoryWindow,
+    // Absent while the page has only its opening hint.
+    earlier: Option<Earlier>,
+}
+
+impl HistoryBody {
+    fn transcript(self) -> Option<HistoryWindow> {
+        self.earlier.map(|_| self.window)
+    }
+
+    fn bottom(self, held: Option<HistoryWindow>) -> bool {
+        self.earlier.is_none() || self.earlier == Some(Earlier::More) || held == Some(self.window)
+    }
+}
 
 struct Attendance {
     chat: u64,
@@ -222,8 +248,8 @@ pub struct Host {
     built_for: u16,
     #[cfg(test)]
     laid_for: Vec<u16>,
-    conversation: Option<jig_client::Handle>,
-    history_ready: Option<jig_client::Handle>,
+    conversation: Option<HistoryWindow>,
+    bottom_history: Option<HistoryWindow>,
     waiting_caret: Option<(jig_client::Handle, u32)>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -309,7 +335,7 @@ impl Host {
             #[cfg(test)]
             laid_for: Vec::new(),
             conversation: None,
-            history_ready: None,
+            bottom_history: None,
             waiting_caret: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -450,7 +476,11 @@ impl Host {
                     self.apply_edit_key(edit, &mut duties);
                 } else {
                     let before = self.focus;
-                    match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
+                    let command = list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds);
+                    if matches!(key, Key::PageUp | Key::PageDown) && self.view.row_name_node().is_none() {
+                        self.relayout_history();
+                    }
+                    match command {
                         Command::Act { node, act } => {
                             if let Some(event) = tui::event(&self.view, node, act) {
                                 self.remember_edit(node, &event, &before);
@@ -472,11 +502,7 @@ impl Host {
                             }
                             None => {}
                         },
-                        Command::Moved => {
-                            if matches!(key, Key::PageUp | Key::PageDown) {
-                                self.view.release_catch_up_space();
-                            }
-                        }
+                        Command::Moved => {}
                     }
                 }
             }
@@ -966,8 +992,13 @@ impl Host {
         self.state.as_ref().expect("started TUI")
     }
 
-    fn resize(&mut self, size: Size) {
+    fn relayout_history(&mut self) {
+        self.bottom_history = None;
         self.view.release_catch_up_space();
+    }
+
+    fn resize(&mut self, size: Size) {
+        self.relayout_history();
         self.size = size;
         // The view prices its fixed-width rows using the same ceiling as the frame.
         self.tell(Told::Size { columns: size.columns.min(self.frame.most().columns) });
@@ -2381,38 +2412,21 @@ impl Host {
         duties.close = true;
     }
 
-    // Fill the opening before exposing the transcript. Once exposed, a short lead
-    // is background work, behind the reads requested by the chat's current lines.
+    // Fill a short body ahead of other reads. Once full, the lead yields to
+    // the reads requested by the lines on screen (chat.md, 1, The lead).
     fn read_history(&mut self, duties: &mut Duties) {
-        use root::pages::chat::{Earlier, document::Mode};
-        if self.closed || self.stopping || !self.view.conversation() || self.view.pane_mode() == Some(Mode::Draft) {
+        if self.closed || self.stopping || self.view.pane_mode() == Some(Mode::Draft) {
             return;
         }
-        let Some(chat) = self.root.pages().chat() else { return };
-        if chat.opening_history() {
+        let Some(history) = self.history_body() else { return };
+        if !self.root.pages().chat().is_some_and(|chat| chat.can_read_earlier(self.root.client(), true)) {
             return;
         }
-        let document = chat.document;
-        let opening = self.history_ready != Some(document);
-        let more = chat.earlier() == Earlier::More;
-        if !opening && !chat.can_read_earlier(self.root.client(), false) {
-            return;
-        }
-        self.hide_history(false);
-        if !more {
-            self.history_ready = Some(document);
-            return;
-        }
-        // Positive overflow with the earlier hint still at the top means the
-        // conversation fills the body. A catch-up hint cannot fill it on its own.
-        let (focus, measured) = self.layout(self.conversation_focus(Some(document), false));
-        let hint_fills = self.view.catch_up_hint_in_body() && measured <= u32::from(focus.rows) + 1;
-        let short = opening && (focus.rows == 0 || focus.scroll == 0 || hint_fills);
-        if short {
-            self.hide_history(true);
-        } else {
-            self.history_ready = Some(document);
-        }
+        let (focus, measured) = self.layout_page(Some(history), false);
+        // The earlier hint and the catch-up hint cannot fill the body by themselves.
+        let hints = 1 + u32::from(self.view.catch_up_row_in_body());
+        let padding = u32::from(self.state().history_padding());
+        let short = measured.saturating_sub(hints + padding) < u32::from(focus.rows);
         if focus.rows != 0
             && (short || focus.scroll < u32::from(focus.rows) * HISTORY_LEAD_SCREENS)
             && self.root.pages().chat().is_some_and(|chat| chat.can_read_earlier(self.root.client(), short))
@@ -2420,23 +2434,22 @@ impl Host {
             self.act(Act::Older);
             root::settle(&mut self.root, &self.env, &mut self.out);
             self.route(duties);
-            // A local refusal can settle the read without another host report.
-            if short && self.root.pages().chat().is_some_and(|chat| chat.earlier() != Earlier::More) {
-                self.history_ready = Some(document);
-                self.hide_history(false);
-            }
             self.build_view();
         }
     }
 
-    fn hide_history(&mut self, hidden: bool) {
-        if self.state().history_hidden() != hidden {
-            self.tell(Told::History { hidden });
-            self.build_view();
+    fn history_body(&self) -> Option<HistoryBody> {
+        if !self.view.conversation() {
+            return None;
         }
+        let chat = self.root.pages().chat()?;
+        Some(HistoryBody {
+            window: HistoryWindow { document: chat.document, version: chat.history_window() },
+            earlier: if chat.opening_history() || chat.opening_history_failed() { None } else { Some(chat.earlier()) },
+        })
     }
 
-    fn conversation_focus(&self, conversation: Option<jig_client::Handle>, draft: bool) -> Focus {
+    fn conversation_focus(&self, conversation: Option<HistoryWindow>, draft: bool) -> Focus {
         let mut focus = self.focus;
         let changed = conversation != self.conversation;
         if changed {
@@ -2457,19 +2470,28 @@ impl Host {
         #[cfg(test)]
         self.laid_for.clear();
         if self.state.is_some() {
-            let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            // The head and box can stand before the transcript has an end to follow.
-            let conversation =
-                self.root.pages().chat().and_then(|chat| {
-                    (!chat.opening_history() && !self.state().history_hidden()).then_some(chat.document)
-                });
-            let (focus, measured) = self.layout(self.conversation_focus(conversation, draft));
+            let draft = self.view.pane_mode() == Some(Mode::Draft);
+            let history = self.history_body();
+            let conversation = history.and_then(HistoryBody::transcript);
+            let (focus, measured) = self.layout_page(history, draft);
+            self.bottom_history = match history {
+                Some(body)
+                    if self.bottom_history == Some(body.window)
+                        || (!draft
+                            && body.earlier == Some(Earlier::More)
+                            && focus.rows != 0
+                            && measured <= u32::from(focus.rows)) =>
+                {
+                    Some(body.window)
+                }
+                _ => None,
+            };
+            let rows = u32::from(focus.rows);
             self.view.presented_body(
                 conversation.is_some()
-                    && focus.follow
+                    && !draft
                     && focus.rows != 0
-                    && measured >= u32::from(focus.rows)
-                    && focus.scroll.saturating_add(u32::from(focus.rows)) >= measured,
+                    && (measured == rows || (focus.follow && measured > rows && focus.scroll + rows >= measured)),
             );
             self.focus = focus;
             self.conversation = conversation;
@@ -2484,6 +2506,30 @@ impl Host {
             self.frame.clear(self.size, Cell::BLANK);
         }
         &self.frame
+    }
+
+    // Measure the body's own rows, then put just enough empty rows above them.
+    // Use the same starting focus on both passes; only the padded frame is shown.
+    fn layout_page(&mut self, history: Option<HistoryBody>, draft: bool) -> (Focus, u32) {
+        let start = self.conversation_focus(history.and_then(HistoryBody::transcript), draft);
+        let bottom = !draft && history.is_some_and(|body| body.bottom(self.bottom_history));
+        if !bottom {
+            self.history_padding(0);
+            return self.layout(start);
+        }
+        let (focus, measured) = self.layout(start);
+        let body = measured.saturating_sub(u32::from(self.state().history_padding()));
+        let padding = focus.rows.saturating_sub(u16::try_from(body).unwrap_or(u16::MAX));
+        if self.history_padding(padding) { self.layout(start) } else { (focus, measured) }
+    }
+
+    fn history_padding(&mut self, rows: u16) -> bool {
+        if self.state().history_padding() == rows {
+            return false;
+        }
+        self.tell(Told::HistoryPadding { rows });
+        self.build_view();
+        true
     }
 
     fn layout(&mut self, start: Focus) -> (Focus, u32) {

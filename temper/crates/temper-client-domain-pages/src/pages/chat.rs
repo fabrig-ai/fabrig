@@ -51,6 +51,13 @@ pub enum Earlier {
     Bounded,
     Failed,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum FirstHistory {
+    Reading,
+    Failed,
+    Ready,
+}
+
 /// How far a chat opened from a kept window has caught up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatchUp {
@@ -142,7 +149,8 @@ pub struct Chat {
     to_end: u64,
     initial_pages: u32,
     opening: Opening,
-    opening_history: bool,
+    first_history: FirstHistory,
+    history_window: u64,
     earlier_failed: bool,
     catch_up: Option<CatchUp>,
     discard_on_leave: bool,
@@ -191,7 +199,25 @@ impl Chat {
     /// Whether the terminal's first history page has yet to settle.
     #[must_use]
     pub const fn opening_history(&self) -> bool {
-        self.opening_history
+        match self.first_history {
+            FirstHistory::Reading => true,
+            FirstHistory::Ready | FirstHistory::Failed => false,
+        }
+    }
+
+    /// Whether the first history read ended for good without a page.
+    #[must_use]
+    pub const fn opening_history_failed(&self) -> bool {
+        match self.first_history {
+            FirstHistory::Failed => true,
+            FirstHistory::Reading | FirstHistory::Ready => false,
+        }
+    }
+
+    /// The identity of the terminal window within this opening of the chat.
+    #[must_use]
+    pub const fn history_window(&self) -> u64 {
+        self.history_window
     }
 
     /// `None` for a chat opened from nothing, and once it has caught up.
@@ -213,15 +239,15 @@ impl Chat {
         }
     }
 
-    /// The terminal can read one more older page. Filling the first screen
-    /// takes precedence; the background lead yields to other reads of this page.
+    /// The terminal can read one more older page. Filling the body takes
+    /// precedence; the background lead yields to other reads of this page.
     #[must_use]
-    pub fn can_read_earlier(&self, client: &Client, opening: bool) -> bool {
+    pub fn can_read_earlier(&self, client: &Client, filling_body: bool) -> bool {
         self.opening == Opening::Tail
-            && !self.opening_history
+            && self.first_history == FirstHistory::Ready
             && self.earlier() == Earlier::More
             && self.thread.reading.is_none()
-            && (opening || !self.page_reading(client))
+            && (filling_body || !self.page_reading(client))
     }
 
     fn page_reading(&self, client: &Client) -> bool {
@@ -356,7 +382,12 @@ impl Chat {
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
-            opening_history: !resumed && limits.opening == Opening::Tail,
+            first_history: if !resumed && limits.opening == Opening::Tail {
+                FirstHistory::Reading
+            } else {
+                FirstHistory::Ready
+            },
+            history_window: 0,
             earlier_failed: false,
             catch_up: resumed.then_some(CatchUp::Checking),
             discard_on_leave: false,
@@ -925,11 +956,13 @@ impl Chat {
             self.asking.ended(now);
         } else {
             self.asking.answered();
-            if self.opening == Opening::Weight || self.opening_history || self.reading_older() {
+            if self.opening == Opening::Weight || self.reading_older() {
                 self.initial_pages = 0;
                 self.earlier_failed = self.opening == Opening::Tail;
             }
-            self.opening_history = false;
+            if self.first_history == FirstHistory::Reading {
+                self.first_history = FirstHistory::Failed;
+            }
             self.thread.failed();
             if tail && self.catch_up == Some(CatchUp::Loading) {
                 self.catch_up = Some(CatchUp::Failed);
@@ -939,7 +972,14 @@ impl Chat {
     }
     fn accept_tail(&mut self, page: c::ActivityPage) -> Option<c::Read> {
         let older = self.reading_older();
-        let opening = core::mem::replace(&mut self.opening_history, false);
+        let opening = core::mem::replace(&mut self.first_history, FirstHistory::Ready) != FirstHistory::Ready;
+        let last = if self.reading_latest()
+            && let Some(row) = self.thread.lines.rows.get(0)
+        {
+            Some(row.source.position)
+        } else {
+            None
+        };
         let previous = self.thread.lines.edges.after.clone();
         if older && !self.older_fits(&page) {
             self.initial_pages = 0;
@@ -956,6 +996,14 @@ impl Chat {
             self.thread.reading = None;
             read = None;
         }
+        // A tail that no longer meets the old end owns a new window.
+        if let Some(last) = last
+            && !self.holds_position(last)
+        {
+            self.history_window = self.history_window.checked_add(1).expect("history window count fits");
+            self.initial_pages = self.thread.limits.lines.saturating_sub(1);
+            self.earlier_failed = false;
+        }
         if self.thread.lines.edges.reaches(End::After) {
             self.earlier_failed = false;
         } else if older && self.thread.lines.edges.after == previous {
@@ -967,6 +1015,15 @@ impl Chat {
             self.initial_pages = 0;
         }
         read
+    }
+
+    fn holds_position(&self, position: u64) -> bool {
+        for row in &self.thread.lines.rows {
+            if row.source.position == position {
+                return true;
+            }
+        }
+        false
     }
 
     fn reading_latest(&self) -> bool {
@@ -1134,7 +1191,7 @@ impl Chat {
     }
     fn request_end(&mut self, out: &mut Queue<Request>) {
         self.to_end = self.to_end.checked_add(1).expect("end request count fits");
-        if !self.thread.lines.edges.reaches(End::Before) {
+        if self.first_history == FirstHistory::Failed || !self.thread.lines.edges.reaches(End::Before) {
             let read = self.thread.latest();
             ask_activity(&mut self.asking, self.activity, read, out);
         } else if self.catch_up == Some(CatchUp::Failed) {

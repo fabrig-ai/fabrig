@@ -96,6 +96,7 @@ pub struct View {
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
     writing_seen: Option<chat::WritingSeen>,
+    opening_seen: Option<chat::OpeningSeen>,
     kept_work: working::KeptRow,
     diff_seen: Option<pane::changes::FirstSeen>,
     shown: u64,
@@ -133,6 +134,7 @@ impl View {
             tick: None,
             work_seen: None,
             writing_seen: None,
+            opening_seen: None,
             kept_work: working::KeptRow::new(),
             diff_seen: None,
             shown: 0,
@@ -160,13 +162,13 @@ impl View {
             chat_return_seen: false,
         }
     }
-    /// Whether this tree includes the catch-up hint in its scrolling body.
+    /// Whether this tree includes a catch-up hint or its reserved space in the body.
     #[must_use]
-    pub const fn catch_up_hint_in_body(&self) -> bool {
-        self.kept_work.hint_in_body()
+    pub const fn catch_up_row_in_body(&self) -> bool {
+        self.kept_work.row_in_body()
     }
 
-    /// Keep a catch-up row's place only if it was presented at the end of a full body.
+    /// Keep a catch-up row's place if it was presented at the body's bottom.
     pub const fn presented_body(&mut self, full_end: bool) {
         self.kept_work.presented(full_end);
     }
@@ -685,6 +687,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
         view.writing_seen = None;
+        view.opening_seen = None;
         view.diff_seen = None;
         view.back = None;
         view.reply = Box::default();
@@ -780,6 +783,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Launchpad(part) => {
                 view.work_seen = None;
                 view.writing_seen = None;
+                view.opening_seen = None;
                 // Words kept in the box cannot open a command list while the rows hold focus.
                 if let Some((_, true)) = part.picked
                     && !foot.row_close
@@ -789,6 +793,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             }
             Body::Chat(part) => {
                 part.time_writing(root.pages().chat(), &mut view.writing_seen);
+                part.time_opening(root.pages().chat(), &mut view.opening_seen);
                 foot.followed_changes(part, tui.follows_end());
                 let row = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 foot.working = view.kept_work.read(row, part, root, tui.body_rows());
@@ -819,6 +824,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => {
                 view.work_seen = None;
                 view.writing_seen = None;
+                view.opening_seen = None;
             }
         }
         if !tui.calls_shown() && body.has_run() {

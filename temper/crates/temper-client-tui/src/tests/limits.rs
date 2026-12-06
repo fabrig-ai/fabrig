@@ -438,6 +438,8 @@ fn chat_views() -> crate::view::chat::Chat {
         to_end: 1,
         intro: None,
         earlier: None,
+        opening: None,
+        padding: 0,
         entries: f::conversation::transcript(Box::new([Entry::Viewed(pieces)])),
         recent_changes: false,
         accepted: Box::default(),

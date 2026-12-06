@@ -351,18 +351,7 @@ fn act(root: &mut Domain, action: d::pages::Act) {
 fn draw(part: foot::Foot) -> crate::View {
     let (root, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
     let body = if part.rule.is_some() {
-        view::Body::Chat(view::chat::Chat {
-            head: None,
-            wall: f::NOW,
-            pane: None,
-            to_end: 0,
-            intro: None,
-            earlier: None,
-            entries: Box::default(),
-            recent_changes: false,
-            accepted: Box::default(),
-            notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),
-        })
+        view::Body::Chat(view::chat::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
     } else {
         view::Body::Launchpad(view::launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
     };
