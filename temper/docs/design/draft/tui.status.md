@@ -9,7 +9,7 @@
   chosen from a checkout; approval between hosts and managing sign-ins;
   all await the user's refinement, and `../client/README.md`, section 5
   defers them. The needs walked from the launchpad, from a need's row,
-  and `/open`, the hand-off to the web, are `../client/tui/pages/README.md`,
+  and `/web`, the hand-off to the web, are `../client/tui/pages/README.md`,
   as `surfaces.md`, 11.1 and 11.4 take them into v0.1.0. `tui.md`, section 3's launchpad, a chat read as the browser's chat
   terminal reads it, and the terminal's commands are
   `../client/tui/host.md`, 1 and `../client/tui/pages/README.md` and `../client/tui/theme.md` and `../client/tui/README.md`, 4, with what they leave out in its

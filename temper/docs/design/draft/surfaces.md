@@ -399,7 +399,7 @@ stays the web's.
 - **Added:** `/draft`, a design session, or in one, the draft shown or
   hidden as today; `/change`; `/talk NAME`; `/ask`; `/brief`, the brief
   whole; `/needs`, walking what needs the person; `/tell`, Tell temper;
-  `/open`, the object in focus on the web (`tui.md`, section 7).
+  `/web`, the object in focus on the web (`tui.md`, section 2).
 - **Keys,** as Claude Code's and Codex's: ← at the box's start goes back,
   and leaving a box never loses its words; Esc stops the agent's turn on
   a chat, or closes a list; ↑ ↓ and Ctrl-p Ctrl-n are previous and next,

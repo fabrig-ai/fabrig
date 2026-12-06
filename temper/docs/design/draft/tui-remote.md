@@ -128,7 +128,7 @@ It covers:
   (`../client/tui/pages/chat.md`, 1). A loopback engine keeps `HOST:PORT`
   where the TUI doesn't name it as a box.
 - **Every address the TUI opens is the origin's:** the approval's tab
-  (5.1), `/open`, and each "Open it on the web"
+  (5.1), `/web`, and each "Open it on the web"
   (`../client/tui/host.md`, 1, *The TUI's events*). A page opens on
   the deployment the TUI reads.
 - **No link file at a name:** the engine's link file names an engine of

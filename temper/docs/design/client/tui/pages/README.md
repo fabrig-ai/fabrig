@@ -357,8 +357,8 @@ chat and a talk, the working row over them.
     end: "● Live · Theme: dark. · Hello · Claude Opus 5.5 · high".
   - *Not a notice:* a note of more than a line stays in the
     conversation, `/help`'s and `/log`'s among them, and so do
-    `/open`'s "Open ADDRESS in your browser.", which holds an
-    address to copy, `/web`'s, which holds the printed link to copy, and
+    `/web`'s "Open ADDRESS in your browser.", which holds an
+    address to copy, `/sign-in`'s, which holds the printed link to copy, and
     the box's give up note, which stands for good (`../box.md`).
 
 ## 2. The commands
@@ -372,7 +372,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 ────────────────────────────────────────────────────────────────────────────────
 ❯ /model   Change the model, from the next turn
   /new     Start a new chat
-  /open    Open this on the web
+  /web     Open this on the web
   /theme   Auto, light or dark
   /help    Commands and keys
   /quit    Close temper
@@ -412,24 +412,25 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   project, `/talk` while the project has a live standing role (Team's roles'
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
   root's, `/project` while `me` names two projects or more
-  (`projects.md`, 1), `/open`, and `/rename` and `/close` after it with a chat's row
+  (`projects.md`, 1), `/web`, and `/rename` and `/close` after it with a chat's row
   picked (`keys.md`, 3, *`/rename` and `/close`*); on a
   chat and on a talk `/waiting`, while it has a delegate, live or
-  ended (`waiting.md`, 2), `/open` and a chat's `/rename` after it
-  (`chat.md`, 1, *Renaming*); in front of a box, `/web` after
-  `/open`'s, and first on the welcome, which offers no `/open`
-  (`../box.md`, *`/web`, temper in the browser*). Those but `/talk` and
+  ended (`waiting.md`, 2), `/web` and a chat's `/rename` after it
+  (`chat.md`, 1, *Renaming*). In front of a running box with a live
+  printed link, `/sign-in` before `/theme`, and first on its welcome
+  (`../box-web.md`, 1). Those but `/talk` and
   `/ask` stand after the root's commands offered there, `/help` and
   `/quit` aside, and before `/theme`: after `/speed` on the launchpad
   and after `/new` on a chat or a talk, in the place `/chats` held.
   So the launchpad's
   order is `/talk`, `/ask`, `/model`, `/effort`, `/speed`,
-  `/project`, `/open`, `/rename`, `/close`, `/web` in front, `/theme`, `/help`, `/quit`;
+  `/project`, `/web`, `/rename`, `/close`, `/sign-in`, `/theme`, `/help`, `/quit`;
   a chat's `/model`, `/effort`, `/speed`, `/pause`, `/close`,
-  `/start-over`, `/new`, `/waiting`, `/open`, `/rename`, `/web` in
-  front, `/theme`, `/help`, `/quit`; a talk's `/new`, `/waiting`,
-  `/open`, `/web` in front, `/theme`, `/help`, `/quit`; the welcome's
-  `/web`, `/theme`, `/help`, `/log`, `/quit`. No screen offers `/brief`,
+  `/start-over`, `/new`, `/waiting`, `/web`, `/rename`, `/sign-in`,
+  `/theme`, `/help`, `/quit`; a talk's `/new`, `/waiting`, `/web`,
+  `/sign-in`, `/theme`, `/help`, `/quit`; the running box welcome's
+  `/sign-in`, `/web`, `/theme`, `/help`, `/log`, `/quit`, each where
+  offered. No screen offers `/brief`,
   `/needs`, `/chats` or `/tell` (the user's request of 2026-12-05):
   Tab and `4` reach Status, Enter on a need's row of Needs you walks it
   (`launchpad.md`, 6), the Chats tab lists the chats, and a finding is
@@ -440,8 +441,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   root's held. Their words,
   the TUI's: "A role, about its area", "Ask
   temper", "Open another project", "What this chat
-  waits on", "Open this on the web", "Rename this chat", "Open temper in your browser", "Auto,
-  light or dark".
+  waits on", "Open this on the web", "Rename this chat", "Sign in to temper in your browser",
+  "Auto, light or dark".
   - *`/ask`,* pressed or sent alone, goes to an Ask temper chat not yet
     started (*Not yet started*); `/ask WORDS` asks Ask temper, as the
     box's words did before a chat in a copy took them (`copy.md`, 1). A
@@ -506,7 +507,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       own start passes through.
   - *`/project`* lists the person's other projects, and `/project
     WORDS` goes to one (`projects.md`, 1).
-  - *`/open`* opens the object in focus on the web, the opener given
+  - *`/web`* opens the object in focus on the web, the opener given
     the origin printed (`Origin::print`, `../README.md`, 1),
     `http://HOST:PORT` or `https://NAME`, and the page's path (`address::print`) as one
     argument, as the approval's tab is opened (`../../sign-in.md`, 1.1): on the launchpad
@@ -514,14 +515,14 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     (`/tasks/T`), a need's or a role's (`keys.md`, 3, *Its page on the
     web*), else the project's Home (`/projects/P`); on a chat
     its page, or, where a goal was started from its draft, that goal's
-    (`/tasks/T`, `../../pages/goal.md`, 3). Only the page's address: never a link, a code or a
-    secret. Where no browser opened (no opener, or it failed), the TUI
-    notes "Open ADDRESS in your browser." until the next send or screen.
-  - *`/web`,* in front of a box alone, opens temper in the browser: the
-    box's printed link while it is live, which signs the browser in as
-    the owner, and once a browser has signed in by it the web's Home, as
-    `/open` opens it; with no opener, the link in a note to copy
-    (`../box.md`, *`/web`, temper in the browser*).
+    (`/tasks/T`, `../../pages/goal.md`, 3); on a talk the role's card
+    on Team (`talk.md`, 1); on the running box's welcome the web's
+    root (`/`). Only the page's address: never a link, a code or a secret.
+    Where no browser opened (no opener, or it failed), the TUI notes
+    "Open ADDRESS in your browser." until the next send or screen.
+  - *`/sign-in`,* in front of a running box with a live printed link,
+    opens the link to sign the browser in as the owner. If no browser
+    opens, the TUI shows the link to copy (`../box-web.md`, 1).
   - *`/talk`* (`../../../draft/surfaces.md`, 11.3), pressed or sent alone,
     opens its list (*A command's list*); sent with words, `/talk WORDS`
     opens the talk with the first of the project's live standing roles,
@@ -536,7 +537,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   and is offered on a chat and a talk alone (*Pressed*), and `/brief`
   on the Status tab, gone with `/brief`. Every other command offered
   opens a list, a note, a place, a confirmation or another screen,
-  pauses the chat, or opens a page in the browser, `/open` and `/web`,
+  pauses the chat, or opens a page or sign-in link in the browser,
   else their note.
 - **Their words:** each command's name and the browser terminal's words
   (`shared::description`), but the closing command's, and the TUI's own

@@ -196,13 +196,13 @@ pub enum Word {
     NamedProjectHint,
     MoneyNeed,
     SignOffNeed,
-    OpenCommand,
+    WebCommand,
     RenameCommand,
     RenamePlaceholder,
     RowRenameKeys,
-    WebCommand,
-    WebOpen,
-    WebFresh,
+    SignInCommand,
+    LinkOpen,
+    LinkFresh,
     BoxStart,
     NewChat,
     NeedsTab,
@@ -601,13 +601,13 @@ pub(crate) const ALL: [Word; 401] = [
     Word::NamedProjectHint,
     Word::MoneyNeed,
     Word::SignOffNeed,
-    Word::OpenCommand,
+    Word::WebCommand,
     Word::RenameCommand,
     Word::RenamePlaceholder,
     Word::RowRenameKeys,
-    Word::WebCommand,
-    Word::WebOpen,
-    Word::WebFresh,
+    Word::SignInCommand,
+    Word::LinkOpen,
+    Word::LinkFresh,
     Word::BoxStart,
     Word::NewChat,
     Word::NeedsTab,
@@ -1099,13 +1099,13 @@ impl Word {
             Self::NamedProjectHint => 360,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
-            Self::OpenCommand => 101,
+            Self::WebCommand => 101,
             Self::RenameCommand => 352,
             Self::RenamePlaceholder => 353,
             Self::RowRenameKeys => 440,
-            Self::WebCommand => 210,
-            Self::WebOpen => 211,
-            Self::WebFresh => 212,
+            Self::SignInCommand => 210,
+            Self::LinkOpen => 211,
+            Self::LinkFresh => 212,
             Self::BoxStart => 103,
             Self::NewChat => 291,
             Self::NeedsTab => 267,
@@ -1514,7 +1514,7 @@ impl Word {
             Self::NamedProjectHint => (&[b" \xc2\xb7 /project ", b""], &[Slot::Title]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
-            Self::OpenCommand => (&[b"Open this on the web"], &[]),
+            Self::WebCommand => (&[b"Open this on the web"], &[]),
             Self::RenameCommand => (&[b"Rename this chat"], &[]),
             Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
             Self::RowRenameKeys => (&[b"New name \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[]),
@@ -1608,9 +1608,9 @@ impl Word {
             Self::Restarting => (&[b"", b" restarting"], &[Slot::Step]),
             Self::GaveUp => (&[b"", b" gave up"], &[Slot::Step]),
             Self::GaveUpNote => (&[b"The box gave up: ", b". /log shows why; Ctrl+C closes."], &[Slot::Step]),
-            Self::WebCommand => (&[b"Open temper in your browser"], &[]),
-            Self::WebOpen => (&[b"Open this link in a browser that reaches temper:"], &[]),
-            Self::WebFresh => (&[b"Opened after that, temper makes a fresh one: /web again opens the fresh one."], &[]),
+            Self::SignInCommand => (&[b"Sign in to temper in your browser"], &[]),
+            Self::LinkOpen => (&[b"Open this link in a browser that reaches temper:"], &[]),
+            Self::LinkFresh => (&[b"If used or expired, opening it refreshes it. Try /sign-in again."], &[]),
             Self::LogCommand => (&[b"The box's recent log"], &[]),
             Self::LogHead => (&[b"/log"], &[]),
             Self::LogEmpty => (&[b"Nothing yet."], &[]),
@@ -1986,10 +1986,10 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         crate::Own::Talk
         | crate::Own::Project
         | crate::Own::Waiting
-        | crate::Own::Open
+        | crate::Own::Web
         | crate::Own::Rename
         | crate::Own::Close
-        | crate::Own::Web
+        | crate::Own::SignIn
         | crate::Own::Theme => None,
     }
 }

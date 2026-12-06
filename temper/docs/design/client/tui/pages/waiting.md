@@ -145,7 +145,7 @@ Ended
   move over live and ended rows alike; Up at the first row and Down past
   the last close it, as the launchpad's list goes round through the
   box. Enter or `o` opens the row's task on the web, its page
-  (`/tasks/T`) as `/open` opens a page (`README.md`, 2, *`/open`*), the
+  (`/tasks/T`) as `/web` opens a page (`README.md`, 2, *`/web`*), the
   list standing. Esc, or Ctrl-g again, closes it. Closed, the focus is
   the box's, its words untouched and the caret where it was. Other keys
   do nothing while it stands.

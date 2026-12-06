@@ -226,12 +226,12 @@ fn link_lines(link: &[u8], words: &Words) -> [(Box<[u8]>, Option<skein_ui::Style
     let authority = authority.get(..end).expect("slash is in the link");
     let origin = crate::Origin::parse(&join(&[b"http://", authority])).expect("front link has a loopback origin");
     [
-        (words.say(Word::WebOpen, &[]), Some(look::NOTE)),
+        (words.say(Word::LinkOpen, &[]), Some(look::NOTE)),
         (Box::default(), None),
         (link.into(), None),
         (Box::default(), None),
         (words.say(Word::LinkOnce, &[]), Some(look::HINT)),
-        (words.say(Word::WebFresh, &[]), Some(look::HINT)),
+        (words.say(Word::LinkFresh, &[]), Some(look::HINT)),
         (words.say(Word::ApprovalTunnel, &[Hole::Name(super::super::port(&origin))]), Some(look::HINT)),
     ]
 }
