@@ -1162,7 +1162,7 @@ pub enum Accepted {
 /// notifications have no reply destination and may be ignored if stale. (domain/tasks/README.md, section 4 and domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(
-    any(target_pointer_width = "64", target_arch = "wasm32"),
+    target_pointer_width = "64",
     expect(clippy::large_enum_variant, reason = "proposed operations stay inline and are priced by size_of")
 )]
 pub enum Event {

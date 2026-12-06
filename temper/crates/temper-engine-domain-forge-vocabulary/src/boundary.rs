@@ -2878,7 +2878,6 @@ pub enum Key {
     Looked { party: u64, project: u32 },
     Dial { party: u64, project: u32 },
     Decided { project: u32, number: u32 },
-    ChatCard { chat: u64, card: u64 },
     Closer(u64),
     LandedDraft { repository: skein_forge::api::Repository, path: Box<[u8]> },
     Follow { project: u32, follow: u32 },
@@ -2906,6 +2905,8 @@ pub enum Key {
     WaitingFile { task: u64, number: u64 },
     WaitingPiece { task: u64, number: u64, index: u32 },
     HandedFile { task: u64, number: u64 },
+    // Store family 65 follows HandedFile in the startup walk.
+    ChatCard { chat: u64, card: u64 },
     HistoryProject { project: u32 },
     HistoryEvent { project: u32, number: u64 },
     HistoryChange { project: u32, change: u64, number: u64 },
