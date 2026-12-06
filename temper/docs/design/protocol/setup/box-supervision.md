@@ -40,10 +40,14 @@ This document holds the box's supervision, split from [`box.md`](box.md).
   `restarting` line and no failure's tail. Its own log says `Starting
   serve`, as at any start; serve's line for it, `temper: the playground
   is laid; starting again`, goes to its stderr, so to `serve.log` alone.
-  The serve started again draws its own first secret, as a restarted
-  serve does, and its link is printed as a fresh link (below), since the
-  link printed before may have died with the serve that took it. A
-  status 75 during the box's or the group's stop is an exit as any
+  The serve started again prints no sign-in link: it is spawned with
+  `--no-first-link` (`box.md`, 1), so its component draws no first
+  printed link, and the terminal shows none at the restart. A link
+  printed before and not yet spent died with the serve that held it:
+  opened, it is answered as unknown and draws a fresh link, printed as
+  any fresh link is (below). The owner's word, 2026-12-06: no new link
+  at the planned restart, the first start's and every sign-in's as
+  before. A status 75 during the box's or the group's stop is an exit as any
   other: the stop goes on and nothing is restarted. Chosen by the user,
   2026-12-06, over the ordinary restart, whose backoff and count a
   playground's start would pay each time.
@@ -194,7 +198,8 @@ This document holds the box's supervision, split from [`box.md`](box.md).
   `protocol/client/sign-in.md`) or a restarted serve's first, is printed
   alone, a blank line on stderr and then the link on stdout, neither with a
   time. A restarted serve draws its own first secret, and the box gives a
-  secret to serve's first start alone.
+  secret to serve's first start alone; serve started again after a
+  planned restart draws none and prints none (above).
 
   **On a terminal.** Where the box's stdout is a terminal and `TERM` isn't
   `dumb`, an unset `TERM` being no `dumb`, it wraps each link it prints, the

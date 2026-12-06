@@ -1,8 +1,9 @@
 # box: status
 
-2026-11-25. Where the tree's code lags or departs from [box.md](box.md).
+2026-12-06. Where the tree's code lags or departs from [box.md](box.md).
 
 - **Not yet:**
+  - 1, *The first link's secret*: serve has no `--no-first-link`, and the box spawns serve after a planned restart with no such argument `[in flight: change 36843]`.
   - 1: the `ui-repo-link-2` request's combined
     1440-pixel walk with the default runner, a restart, a moved temper port
     and a pseudo-terminal hangup is not established by the named proof
