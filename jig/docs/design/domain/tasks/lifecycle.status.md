@@ -4,4 +4,3 @@
 
 - **Not yet:**
   - 2: a standing task: no `NothingAwaited` notice, a finish parked, its `standing` ending (`standing.md`, section 2).
-  - 2: for a closer, a deferral's timer or its watch of another task's end still counts as awaited. [in flight: change 36998]
