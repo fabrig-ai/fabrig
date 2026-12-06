@@ -244,7 +244,9 @@ and only with something new to say to them
   step, at most `bindings` times `judge_projects`, as `Looked`:
   `{ party, project, brief, running, unpaid }`:
   - `brief`, none or what the status agent last wrote for that party:
-    its `points`, one to four lines, each at most 200 bytes; its
+    its `points`, one to four lines, each at most 200 bytes, and their
+    `tones`, one a point, `PointTone`: `none`, `landed`, `moving`,
+    `trouble` or `needs_you` (3, *Heard*); its
     `purposes`, none to four (*Progress by purpose*); `at`; `landed` and
     `main`, the counts it covers (`main` 0 in one written before it);
     and `findings`, the mark of the open findings it read;
@@ -403,6 +405,11 @@ and only with something new to say to them
     `text::fit` to 120 bytes; with none, the report's first paragraph,
     to its first `Progress:` line, is its one point, cut the same, so a
     report in prose still says something;
+  - *its tones:* a point whose text starts with a tone's word and a
+    colon, "landed", "moving", "trouble" or "needs you" in any case,
+    takes that tone, its text then what follows, trimmed, before the
+    fit, and with nothing following it is no point; any other point,
+    the prose's among them, `none`;
   - *its purposes:* the lines after `Progress:` that hold a name, a ":"
     and a number, the first four, a leading "- " allowed: the name,
     before the line's last ":", cut to 80 bytes; the pieces, each run of
@@ -444,6 +451,11 @@ and only with something new to say to them
   a tombstone for `lede` (`skein/docs/design/data/codec/README.md`, 3), so each
   row converts as it is read by a plan derived from the two layouts
   (`skein/docs/design/data/codec/layouts.md`, 2), no version moving.
+- **Upgrading to tones** (the look request `brief-graphite`): the stored
+  `StatusBrief` and the client wire's each end with `tones: list 4
+  PointTone = []`, so a brief stored before tones reads with none, every
+  point `none`, as does a point past the list's end, and Home draws it
+  the faint marker (`../../client/pages/home.md`, 1.1, *The brief*).
 ## 4. The dial
 
 A person's position on one project, one of three: `hands-on`, `as-set`

@@ -210,9 +210,13 @@
     `seen_main` or its `at` after the kept `previous`, so that a brief
     written before `main`, its `main` 0, is judged by its `at` alone. Its
     points, `temper-home-points`, a list under the headline, at most four,
-    16 px in `--gf-ink-2`, 6 px apart, each marked by a 7 px dot in
-    `--gf-faint`, as the Work tile's dots are, 1 px in from the column's
-    edge and 14 px before its words, each one line ending
+    16 px in `--gf-ink-2`, 6 px apart, each marked by a 7 px dot, as
+    the Work tile's dots are, 1 px in from the column's edge and 14 px
+    before its words, saying its tone (`../../domain/forge/attention.md`,
+    2): landed in `--gf-good`, moving in `--gf-ink`, needs you in
+    `--gf-signal`, trouble a 1.5 px `--gf-signal` ring, and none in
+    `--gf-faint`; in the terminal its tone's word and ": " start the
+    point, "trouble: Open findings: …". Each point is one line ending
     in "…" where it doesn't fit, some 90 characters at 1366; they replace
     the lede's paragraph. Then the byline, "Written by the status agent at
     18:02", its `at` by `../view.md`, 6's *clock*, `temper-home-byline`,
