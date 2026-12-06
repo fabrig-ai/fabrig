@@ -197,15 +197,19 @@ Nothing the core decides depends on a view arriving.
   - *the ended delegates',* for a query naming a requester task or a
     parent: that task's ended delegates;
   - *by project with work roots only:* ended work roots, by project;
+  - *by project, tracked:* the ended tracked tasks, by project, whatever
+    their label or flags;
   - *otherwise by project:* only the ended tasks flagged *listed*, by
     their project and label. The flag is the task's, set when it was
     made, so the core reads no template to index.
 
   A query's keys choose one index, in that order: a requester party; a
-  requester task or a parent; a project (`../../protocol/store/loads.md`, 3).
-  Its other keys, the root among them, filter that index's pages, which
-  may come back cut, and the next page goes on from the last row
-  examined. A query whose keys choose none has no ended part, and its
+  requester task or a parent; a project, with work roots only, tracked,
+  or neither (`../../protocol/store/loads.md`, 3).
+  Its other keys, the root among them, filter that index's rows as a
+  page walks them: a page holds the rows they keep, walks on past the
+  rest within its bound, may come back cut, and the next page goes on
+  from the last row examined. A query whose keys choose none has no ended part, and its
   answer says so. The decision that forgets a task forgotten once read
   erases its index rows (4); retention erases the rest with their
   tasks (`../../protocol/store/growth.md`, 1.1).
@@ -291,8 +295,8 @@ Nothing the core decides depends on a view arriving.
 - **The ended group's mark** (`../../client/domain/contract/parts.md`,
   6): the core keeps, in a bounded table, the commit position at which
   each ended index key last changed: a party and a label, a requester task,
-  a project and a label, or a project's work roots
-  (`../../protocol/store/loads.md`, 3), moved by the decision that ends
+  a project and a label, a project's work roots, or a project's tracked
+  tasks (`../../protocol/store/loads.md`, 3), moved by the decision that ends
   a task into it and by the one that erases its rows;
   and per project, or the deployment for a query naming none, the position
   at which an ended row's part last moved. An entry the table lets go

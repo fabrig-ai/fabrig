@@ -136,6 +136,7 @@ a page, and each turn's line its turn (below).
 | a task query's ended tasks, naming a requester party | the index of ended tasks by requester, from the party, and the label where the query names one |
 | a task query's ended tasks, naming a requester task or a parent | the index of ended delegates by requester |
 | a task query's ended tasks, naming a project and none of the above, with work roots only | the index of ended work by project, from the project alone |
+| a task query's ended tasks, naming a project and tracked, and none of the above | the index of ended tracked tasks by project, from the project alone |
 | a task query's other ended tasks, naming a project and none of the above | the index of ended tasks by project, from the project, and the label where the query names one: listed tasks only |
 | a project's notes, a scope's notes | the notes' lines of the project's scopes, or of the one scope, filtered by description, each with its entry: by scope, then by name within it, as the lines are keyed |
 | a project's spend | the funders' periods of the project |
@@ -146,19 +147,32 @@ a page, and each turn's line its turn (below).
   applicable prefix has no ended part. Keys beyond the index's prefix
   filter its rows, without changing their order: newest ended first
   within a label for the two label-keyed indexes, newest ended first
-  across labels for ended work, and by task for ended delegates.
+  across labels for ended work and for ended tracked tasks, and by task
+  for ended delegates.
 - **A task query's row joins** its task's record, by key: the ended
   record, or its summary once retention has shrunk it (`growth.md`, 1.1); and, for
   a task flagged conversation, its requester's ended read position, by
-  a point read (4).
-- **A page goes on from the last row it examined,** in its scope's
-  order, not from the last it returned. A page that skips rows (an index
-  row whose owner is gone, 4) or leaves them out (an inbox group, a
-  description's filter, a task query's filter beyond its index's
-  prefix) goes on past them; a page that reached its bound
-  and returned none is cut, not ended, whichever its scope and whichever
-  bound it reached (rows, bytes or joins), and carries the position it
-  reached, so the client reads on from the row it did not take. A page
+  a point read (4). The query's keys beyond the index's prefix are
+  checked here, as the page walks, on that record or summary: those it
+  answers (project, label, executor kind, requester, parent, tracked,
+  work) once the owner is joined, before the row's other joins, and the
+  root once its ancestry is; the engine checks them again as it makes
+  each line.
+- **A page holds the rows it keeps, and goes on from the last row it
+  examined,** in its scope's order, not from the last it returned. A row
+  a page skips (an index row whose owner is gone, 4) or leaves out (an
+  inbox group's, an inbox filter's, a description's filter, a task
+  query's key beyond its index's prefix) is not one of its rows: the
+  page walks on past it until it holds its rows, its scope ends, or it
+  reaches its bound. Its bound is its bytes, its joins, and the keys it
+  examines, at most as many as its join bound, counted apart from its
+  joins, so that a page whose rows all count examines no more keys than
+  its rows, as before, and one whose rows a filter leaves out walks on
+  past them within the same figure, with no figure of its own. A page
+  that reached its bound and returned none is cut, not ended, whichever
+  its scope and whichever bound it reached (bytes, joins or keys), and
+  carries the position it reached, so the client reads on from the row
+  it did not take. A page
   cut by its join bound before it examined any row is the exception: the
   row at that position needs more joins than any read allows, so a read
   there would be cut the same way, and the read answers *too linked*,
@@ -221,12 +235,19 @@ that ends a task (`../../domain/tasks/README.md`, section 3):
   names do not decide membership. A nested work or a work moved to a
   party is indexed in its project. The row is put when the root task
   ends, even if a detached member still runs. At equal end times, task
-  numbers ascend.
+  numbers ascend;
+- *ended tracked by project:* key `(project, ended at reversed, task)`,
+  a row when the ending record is tracked, keeping a priority. Its
+  label, flags, executor and requester do not decide membership: a
+  project's goals and milestones alike, listed or not. At equal end
+  times, task numbers ascend. It is the tracked tasks' own, since
+  tracked is no label: a label holds tracked and untracked tasks alike,
+  so neither label-keyed index pages over tracked tasks alone.
 
 Each serves a task query's ended part from its prefix: the party or
 project, then the label for the two label-keyed indexes; only the
-project for ended work. A filter beyond the prefix scans the index's
-pages, which may come back cut (3). A task moved to a party
+project for ended work and ended tracked tasks. A filter beyond the
+prefix walks the index's pages, which may come back cut (3). A task moved to a party
 (`../../domain/tasks/changes.md`) is indexed by the requester it has
 when it ends.
 
@@ -250,9 +271,9 @@ party (`../../domain/people/README.md`, section 5):
 records its index rows name, as a task forgotten once read is
 (`../../domain/people/README.md`, section 5; `growth.md`, 1.1), its decision erases the rows
 its record names whole: its result's update, its rows in the ended
-indexes, and its ended read position. For ended work it erases by
-project, original end time and task, whether the row exists or not
-(`retention.md`, 6.4). Its replies' updates stay, since a
+indexes, and its ended read position. For ended work and ended tracked
+tasks it erases by project, original end time and task, whether each
+row exists or not (`retention.md`, 6.4). Its replies' updates stay, since a
 conversation's replies are unbounded, a decision is bounded, and the
 task's record names only its newest; they go when retention erases the
 reply lines they name (`growth.md`, 1.1). Until then a page skips a row whose owner
