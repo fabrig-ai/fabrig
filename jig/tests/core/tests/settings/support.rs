@@ -822,19 +822,18 @@ pub(super) fn run_propose_reason(
         write!(&mut encoded, "{byte:02x}").expect("hex string");
     }
     let input = format!("{{\"against\":{against},\"set\":\"{encoded}\",\"reason\":\"{reason}\"}}");
-    world.tool_call(b"propose_settings", input.as_bytes(), true);
-    world
-        .answers
-        .last()
-        .unwrap_or_else(|| {
-            panic!(
-                "typed tool answer; input bytes {}; host answers {:?}; host calls {:?}; busy {:?}",
-                input.len(),
-                world.host_answers,
-                world.host_calls,
-                world.busy_calls
-            )
-        })
-        .2
-        .clone()
+    let before = world.answers.len();
+    let call = world.tool_call(b"propose_settings", input.as_bytes(), true);
+    assert_eq!(
+        world.answers.len(),
+        before + 1,
+        "one new typed tool answer; input bytes {}; host answers {:?}; host calls {:?}; busy {:?}",
+        input.len(),
+        world.host_answers,
+        world.host_calls,
+        world.busy_calls
+    );
+    let (_, key, part) = &world.answers[before];
+    assert_eq!(u64::from(key.completion), call.raw(), "typed answer is for the new call");
+    part.clone()
 }

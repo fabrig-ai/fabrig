@@ -3,6 +3,20 @@ use crate::{Decoded, Problem, Why};
 use jig_domain_core_vocabulary::{SettingsRead, reads::Read, settings::Setting};
 
 #[test]
+fn a_settings_reason_past_words_decodes_whole_within_input_bound() {
+    const INPUT: &[u8] = br#"{"against":1,"set":"00","reason":"\u00e9"}"#;
+    const REASON: &str = "é";
+    let limits = crate::Limits {
+        input_bytes: u32::try_from(INPUT.len()).expect("input at its byte bound"),
+        words: u32::try_from(REASON.len() - 1).expect("one byte past words"),
+        ..super::fixtures::LIMITS
+    };
+    let decoded = crate::decode(b"propose_settings", INPUT, &limits);
+    let Decoded::Settings { reason, .. } = decoded else { panic!("expected a settings call, got {decoded:?}") };
+    assert_eq!(reason.as_ref(), REASON.as_bytes());
+}
+
+#[test]
 fn settings_reads_decode_through_the_reading_tool_declaration() {
     for (input, expected) in [
         (br#"{"kind":"inventory"}"#.as_slice(), SettingsRead::Inventory),
