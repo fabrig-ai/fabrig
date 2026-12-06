@@ -87,8 +87,8 @@ jig's task numbers (the draft's 6.7).
   it judges against. So does what the engine asks a root to put together or render (section 4).
   A fact a handler needs is added to the value that reaches it, never fetched.
   The in-process related-task facts in a row's parts ask (`RelatedTask`)
-  carry the task's number, bounded title and optional supplied `name`,
-  kept separately from its title. They also say whether the task is
+  carry the task's number and bounded title, its one title
+  (`../tasks/README.md`, 3, *Its title*), and no name beside it. They also say whether the task is
   waiting and whether it is an application delegate. A gathering's
   own live delegates can thus be selected and counted by state before the
   separate bound on the delegate lines it draws. A live descendant's
@@ -103,12 +103,14 @@ jig's task numbers (the draft's 6.7).
   task does; changes to the goal or closer facts also refresh watched work
   that depends on them for a current hold.
 - **A work root's origin words** (`TaskFacts.work_origin_title`) are for
-  the accepting party alone. In a live work-roots parts answer, the
-  source conversation's supplied name takes precedence over the title
-  kept at its start, if jig can establish the name from a live or retained
-  record in the same project for that party. Otherwise the snapshot title
-  stands. Jig makes this join in the bounded parts read; a connector
-  does not read the source itself.
+  the accepting party alone. In a live work-roots parts answer, they
+  are the source conversation's title as it stands
+  (`../tasks/README.md`, 3, *Its title*), if jig can establish it from a
+  live or retained record of that conversation in the same project for
+  that party; otherwise the copy kept at the work's start, the
+  conversation's first line then, stands. A watch of those parts is made
+  again when the conversation's title changes. Jig makes this join in
+  the bounded parts read; a connector does not read the source itself.
 - **A task's context is its facts.** The contract's `RunContext`, a task as an activation
   finds it, is the one value any ask carries for a task: beside a run's facts, the task's
   lineage (its root, its depth, its nearest tracked goal with that goal's words and ending), its
@@ -116,7 +118,8 @@ jig's task numbers (the draft's 6.7).
   its questions, and its delegates' executors, contracts and phases. A
   connector's procedure context can name the task's work root and the
   other work roots on that root's live, same-project requester chain,
-  nearest first. These name tasks by number, bounded title and flags;
+  nearest first. These name tasks by number, bounded title (its one
+  title, `../tasks/README.md`, 3, *Its title*) and flags;
   work identity is independent of requester root. This is projection
   evidence, not a basis for delegation or authority.
 - **A connector's own work is told to it as it changes** (the draft's 6.3): its procedure

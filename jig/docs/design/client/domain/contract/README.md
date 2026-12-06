@@ -377,7 +377,8 @@ number: a project and a task are named by their public identifiers
 | *board* | a project | `PublicBoard`: the project's `PublicId` and name; its live public goals by priority within the board's bound, and the count of live public goals past it; then its ended public goals the index holds, most recent first; each a `PublicGoal`: its `PublicLine`, its tree's public lines below it in tree order within the bound per goal, and the count of public lines past it |
 | *card* | a project, a public task of it | `PublicCard`: the task's `PublicLine`, its lineage up to its public goal as `PublicId`s, nearest first, within the tree's depth; its public delegates' lines within the bound, and the count past it |
 
-- **`PublicLine`:** `task`; `title: text 256`, the spec's first line cut
+- **`PublicLine`:** `task`; `title: text 256`, the task's title
+  (`../../../domain/tasks/README.md`, 3, *Its title*) cut
   at 256 bytes on a character boundary, and `title_cut: bool`, true
   when cut; `parent: Option<PublicId>`, none for a
   public goal; `goal: bool` and `priority: Option<u32>`, a goal's;
@@ -408,7 +409,7 @@ number: a project and a task are named by their public identifiers
   |---|---|---|
   | a project's `PublicId` | the project's number | the component's permutation (13.8) |
   | `PublicProject.name`, `PublicBoard.name` | the project's record | as is, within 64 bytes |
-  | `title`, `title_cut` | the task's spec's first line | cut at 256 bytes on a character boundary, saying whether cut |
+  | `title`, `title_cut` | the task's title: its name where its requester gave one, else its spec's first line | cut at 256 bytes on a character boundary, saying whether cut |
   | a task's `PublicId`, `parent`, `lineage` | the task's and its ancestors' numbers, up to its public goal | the same; `parent` none at the public goal |
   | `goal`, `priority` | whether the task is tracked, and its priority | as is |
   | `executor` | the executor's kind | the kind alone, never who or which |

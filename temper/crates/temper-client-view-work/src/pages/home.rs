@@ -424,7 +424,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
                 None => Box::default(),
             };
             let age = times.say(w, TimeForm::Span, line.ended_at.unwrap_or(line.last_activity));
-            let title = crate::shared::chat_row_title(&line.chip);
+            let title = crate::shared::row_title(line.chip.title.bytes());
             let name = w.say(
                 Word::HomeChatName,
                 &[Hole::Name(title.clone()), Hole::Name(status.clone()), Hole::Name(age.clone())],

@@ -419,7 +419,6 @@ pub(in crate::codec) fn wire_chip_fields(
     parent: u32,
 ) -> Result<w::ChipFields, w::Problem> {
     Ok(w::ChipFields {
-        name: None,
         task: value.task,
         title: wire_document_text(&value.title),
         executor: wire_chip_executor(&value.executor),

@@ -170,28 +170,15 @@ pub(super) fn amend_at(
     spec: Option<tasks::Spec>,
     wall: Wall,
 ) {
+    let amendment = tasks::Amendment { tracked: tracking, spec, ..crate::tests::fixtures::unchanged(b"") };
+    amend_task_at(core, limits, task, amendment, wall);
+}
+
+pub(super) fn amend_task_at(core: &mut Core, limits: &Limits, task: u64, amendment: tasks::Amendment, wall: Wall) {
     let message = core.tasks.task(task).unwrap().last_message.checked_add(100).unwrap();
     let event = tasks::Event::Amend {
         reads_project: false,
-        operation: tasks::Amend {
-            funder: None,
-            task,
-            message,
-            stop_run: false,
-            amendment: Box::new(tasks::Amendment {
-                name: None,
-                tracked: tracking,
-                spec,
-                addressed: None,
-                instructions: None,
-                release: None,
-                wake: None,
-                dependencies: None,
-                authority: None,
-                llm: None,
-                reason: Box::new([]),
-            }),
-        },
+        operation: tasks::Amend { funder: None, task, message, stop_run: false, amendment: Box::new(amendment) },
         places: Box::new([]),
         reply_to: reply(),
         by: tasks::Party::Person(1),

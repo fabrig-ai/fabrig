@@ -34,8 +34,8 @@
     the nearest goal, else milestone, else chat or asking task; lead
     with "PROJECT ›" across projects. An unread row's title is its own
     task link's title, muted, or "TN" when no title is known. In these
-    lines and in the cards, including the terminal's inbox, use a
-    chat's supplied name in place of its title when known; keep the
+    lines and in the cards, including the terminal's inbox, a task's
+    title is jig's one title, a renamed chat's name; keep the
     card's own words (`shared-behaviour.md`, 1, *A task's title on a
     line*). Keep the row's known kind, origin and age without waiting
     for its card. The 64 px right track
@@ -163,7 +163,9 @@
     the thing's own page*): the body doesn't repeat the title of a held,
      funds or person task where it is already named, in the detail's
      heading or facts or in Home's from line. Keep the words past their
-     first line when that line is the title, none if the rest is blank;
+     first line when that line is the title named, none if the rest is
+     blank, and the words whole when it isn't, as a renamed task's, the
+     comparison the title's and never a name's;
      a cut read keeps its cut notice. Where neither names its own title,
      as for a person task in words whose requester is another task, the
      card keeps the title in its words. One function of

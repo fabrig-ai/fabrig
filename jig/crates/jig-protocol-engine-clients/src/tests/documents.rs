@@ -857,19 +857,17 @@ fn wait_hold_chips_keep_the_category_and_words() {
 }
 
 #[test]
-fn the_engine_puts_a_chips_optional_name_on_the_wire() {
-    let limits = fixtures::wire_limits();
-    for name in [Some(b"Away mode".as_slice()), None] {
-        let mut chip = fixtures::chip();
-        chip.name = match name {
-            Some(name) => Some(Box::from(name)),
-            None => None,
-        };
-        let wire = translate::chips::chip(&chip, &limits).unwrap();
-        let bytes = skein_codec::piece::split(&mut skein_lib::Reader::new(&wire.rows)).unwrap().unwrap();
-        let fact = w::Fact::decode(&limits, &mut skein_lib::Reader::new(&bytes)).unwrap();
-        let w::Fact::Chip(row) = fact else { panic!("chip root") };
-        assert_eq!(row.value.name.as_deref(), name);
-        assert_eq!(row.value.title, translate::owner::text(&chip.title));
-    }
+fn a_renamed_tasks_wire_chip_carries_its_new_title() {
+    const WORDS: &[u8] = b"Fix the login page\nmore";
+    const TITLE: &[u8] = b"Login fix";
+    let mut task = jig_protocol_store_kit::task_record();
+    task.spec.words = WORDS.into();
+    task.name = Some(TITLE.into());
+    let limits = &jig_protocol_store_kit::CORE_LIMITS;
+    let chip = jig_domain_core_vocabulary::documents::chip_from_row(limits, &task).unwrap();
+    let wire = translate::chips::chip(&chip, &w::CEILINGS).unwrap();
+    let bytes = skein_codec::piece::split(&mut skein_lib::Reader::new(&wire.rows)).unwrap().unwrap();
+    let fact = w::Fact::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&bytes)).unwrap();
+    let w::Fact::Chip(row) = fact else { panic!("chip root") };
+    assert_eq!(row.value.title, w::DocumentText { bytes: TITLE.into(), cut: false });
 }

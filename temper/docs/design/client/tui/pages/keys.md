@@ -275,12 +275,12 @@ one typed:
 - **Its start:** `r` on an open chat's row, or `/rename` pressed or
   sent whole while that row is the object in focus (3), renames the
   chat as a chat's `/rename` does (`chat.md`, 1, *Renaming*): the
-  root's rename opens on the chat's name to edit
-  (`shared::name_to_edit`). On the launchpad it stands on the row
-  itself: a text field (`tui-field`) takes the row's place in the
-  list, its value the name and its caret at its start (*Its caret*,
-  below), holding the
-  focus, its own mark `❯`, the focus's, where the row's mark stood, so
+  root's rename opens on the chat's name to edit, the short form of its
+  title (`../../pages/chat/README.md`, 1, *Renaming a chat*). On the
+  launchpad it stands on the row itself: a text field (`tui-field`)
+  takes the row's place in the list, its value that short title and
+  its caret at its start (*Its caret*, below), holding the focus,
+  its own mark `❯`, the focus's, where the row's mark stood, so
   that the row's title reads as the field; no state, no time and no
   picked band are drawn while it stands, a field drawing its own mark
   and none of an item's (skein's `ui/screen.md`, 3). The box is
@@ -310,12 +310,12 @@ one typed:
   it opens it, honouring the field's focus request with the caret at
   0, and skein's focus request is unchanged.
 - **Its end:** answered renamed, it ends, and the row draws the new
-  name once the chat's row brings it; refused, it stays, the field
+  title once the chat's row brings it; refused, it stays, the field
   keeping the words and the caret where the person left it, and the
-  notice says why (`chat.md`, 1,
-  *Renaming*). Ended any way, the row stays picked and the list holds
-  the focus. A row no longer drawn, the chat ended or closed
-  elsewhere, ends it as Esc does, and the focus is in the box.
+  notice says why (`chat.md`, 1, *Renaming*). Ended any way, the row
+  stays picked and the list holds the focus. A row no longer drawn,
+  the chat ended or closed elsewhere, ends it as Esc does, and the
+  focus is in the box.
 - **Its state** is the root's, as a chat's rename is: on the launchpad
   the rename the root holds is drawn on its chat's row, the TUI
   keeping nothing of its own for it.

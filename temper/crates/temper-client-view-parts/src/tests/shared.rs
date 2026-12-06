@@ -661,20 +661,6 @@ fn the_chat_switcher_cuts_titles_without_changing_its_destinations() {
 }
 
 #[test]
-fn the_chat_switcher_lists_a_named_chat_by_name() {
-    const NAMED: u64 = 4;
-    let mut row = f::chats::line();
-    row.chip.task = NAMED;
-    row.chip.name = Some(f::delegation::text(b"Away mode"));
-    let root = f::chats::listed(&[row], &[], false);
-    let choices = shared::chats(&root, &f::words());
-    let [choice] = choices.as_ref() else { panic!("one chat choice: {choices:?}") };
-    assert_eq!(choice.name.as_ref(), b"T4");
-    assert_eq!(choice.words.as_ref(), b"Away mode");
-    assert_eq!(choice.act, Act::Go { address: d::Address::Chat { task: NAMED } });
-}
-
-#[test]
 fn a_follow_prompt_keeps_its_words_wait_and_bound() {
     use f::needs::{FOLLOW_SHORT, FOLLOW_TITLE, approvals_with_follows, follow_need, kinds};
     let mut root = kinds(&[]);

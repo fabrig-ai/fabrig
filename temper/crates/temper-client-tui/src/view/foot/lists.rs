@@ -153,7 +153,7 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
         let document = chat.delegation(root.client(), delegate.chip.task);
         let title = match document {
             Some(document) => delegation::facts(document).title,
-            None => temper_client_view_parts::common::chat::display_title(&delegate.chip),
+            None => delegate.chip.title.bytes(),
         };
         let mut state = None;
         for started in &copy.started {

@@ -74,7 +74,7 @@ pub(super) fn run_proposal(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    let pending = super::Pending { destination, sign_in: 0, party: 0, range, tasks: None, parts: None };
+    let pending = super::Pending { destination, sign_in: 0, party: 0, range, tasks: None, parts: None, timeline: None };
     super::load_read(core, slot, pending)
 }
 
@@ -803,7 +803,11 @@ pub(super) fn project_proposal_for(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    super::load_read(core, slot, super::Pending { destination, sign_in, party, range, tasks: None, parts: None })
+    super::load_read(
+        core,
+        slot,
+        super::Pending { destination, sign_in, party, range, tasks: None, parts: None, timeline: None },
+    )
 }
 
 fn project_proposal_scope(core: &Core, project: u32, proposer: people::Proposer, number: u64) -> bool {
@@ -1014,7 +1018,11 @@ fn load(
     let Some(slot) = admission.slot(core) else {
         return super::admission::wait_for(core, destination, sign_in, party, read);
     };
-    super::load_read(core, slot, super::Pending { destination, sign_in, party, range, tasks: None, parts: None })
+    super::load_read(
+        core,
+        slot,
+        super::Pending { destination, sign_in, party, range, tasks: None, parts: None, timeline: None },
+    )
 }
 
 fn history_range(core: &Core, env: &Env<Limits>, party: u64, first: u32, last: u32, whole: bool) -> Option<Range> {
@@ -1210,6 +1218,7 @@ pub(crate) fn restore_load(
         range: history_range(core, env, party, first, last, false)?,
         tasks: None,
         parts: None,
+        timeline: None,
     };
     Some(super::load_read(core, slot, pending))
 }

@@ -100,8 +100,10 @@
   next run would take, a revision of settings or an account's state, stops a
   run. A task that is no conversation hears an LLM amendment as any
   amendment, its reason a message, and its next run takes the choice.
-- **A name** (`README.md`, section 3, *Its name*; the user's request of
-  2026-12-02, a chat renamed by its owner): its requester alone amends it,
+- **A name** (`README.md`, section 3, *Its title*; the user's request of
+  2026-12-02, a chat renamed by its owner): the task's title from then
+  on, wherever a read names it, events recorded before it included
+  (the user's request of 2026-12-06). Its requester alone amends it,
   where that requester is a party. Any other party's amendment naming one,
   its project's owner's or maintainer's among them, is refused naming the
   requester (`NotRequester`), as words to a conversation its result ended
@@ -117,7 +119,8 @@
     and needs none, the first commit deciding, as a priority's alone
     (section 4); it puts no word in the inbox, wakes nothing and reaches
     no run, as an LLM choice's alone (*Says nothing*, above), so a chat's
-    agent never hears it was renamed. Its history records it as any
+    agent never hears it was renamed, though what it reads of the task
+    then names it by its new title. Its history records it as any
     amendment's, with the name before and after. One that changes more is
     the message the rest makes.
 

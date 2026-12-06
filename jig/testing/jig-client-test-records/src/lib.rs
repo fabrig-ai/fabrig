@@ -247,7 +247,6 @@ pub fn chip_root_fact() -> w::Fact {
     w::Fact::Chip(w::ChipRow {
         parent: None,
         value: w::ChipFields {
-            name: None,
             task: 7,
             title: wire_text(b""),
             executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),

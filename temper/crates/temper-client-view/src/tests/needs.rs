@@ -1874,8 +1874,7 @@ const CHAT_MORE_WORDS: &[u8] = b"It waits on CI.";
 
 fn named_hold(reason: c::HoldCategory, spec: &str, cut: bool) -> d::Domain {
     let mut held = held(Some(reason));
-    held.task.chip.name = Some(f::delegation::text(CHAT_NAME));
-    held.task.chip.title = words(CHAT_FIRST_WORDS);
+    held.task.chip.title = f::delegation::document(CHAT_NAME);
     held.task.spec.specification.words = words(spec);
     held.task.spec.specification.words.cut = cut;
     at_first(kinds(&[held_row(held)]))
@@ -1917,8 +1916,7 @@ fn home_keeps_the_first_words_of_named_holds() {
 #[test]
 fn the_terminal_inbox_keeps_words_under_a_person_tasks_name() {
     let mut person = person();
-    person.task.name = Some(f::delegation::text(CHAT_NAME));
-    person.task.title = words(CHAT_FIRST_WORDS);
+    person.task.title = f::delegation::document(CHAT_NAME);
     person.spec.specification.words = words(CHAT_FIRST_WORDS);
     let root = at_first(kinds(&[person_row(person)]));
     let terminal = f::page_view(&root);
@@ -2221,7 +2219,7 @@ fn held_parts_release_leave_held_and_missing_hold() {
             styled(&view, look::FLOW_Q).name.as_deref(),
             Some(if reason.is_some() { b"It stopped making progress.".as_slice() } else { b"This task is stuck." })
         );
-        assert!(!has(&view, b"Both halves of the store task run."));
+        assert!(has(&view, b"Both halves of the store task run."));
         assert_eq!(has(&view, b"It stopped making progress."), reason.is_some());
         assert!(!has(&view, b"The Ready page waits"));
         assert!(skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"stuck").is_some());
@@ -2550,7 +2548,7 @@ fn person_spec_and_plain_acts() {
     let mut view = f::browser_page_view(&root);
     ordered(&view);
     assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(b"Review the plan".as_slice()));
-    assert!(!has(&view, b"Read the proposed plan and record your review."));
+    assert!(has(&view, b"Read the proposed plan and record your review."));
     assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::RECOMMENDED)));
     for (name, act) in [(b"Take".as_slice(), c::ActKind::Take), (b"Hand back", c::ActKind::HandBack)] {
         assert_eq!(

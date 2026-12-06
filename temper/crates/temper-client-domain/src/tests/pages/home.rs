@@ -3181,46 +3181,40 @@ fn progress_with_chat(chat: &c::TaskLine, panel: &w::ChangesPanel, goals: bool) 
     fixture
 }
 
-const PROGRESS_CHAT_NAME: &[u8] = b"Appearance";
-const PROGRESS_CHAT_TITLE: &[u8] = b"Could we make the type bigger?";
+const PROGRESS_CHAT_TITLE: &[u8] = b"Appearance";
 
-fn progress_chat(name: Option<&[u8]>) -> (c::TaskLine, w::ChangeFrom) {
+fn progress_chat() -> (c::TaskLine, w::ChangeFrom) {
     let mut chat = super::chats::chat_line();
-    if let Some(name) = name {
-        chat.chip.name = Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap());
-    }
     chat.chip.title = f::chat::document_text(PROGRESS_CHAT_TITLE);
     let from = w::ChangeFrom { task: chat.chip.task, title: PROGRESS_CHAT_TITLE.into() };
     (chat, from)
 }
 
 #[test]
-fn progress_chat_uses_its_name_without_a_closing_figure() {
-    for (name, expected) in [(Some(PROGRESS_CHAT_NAME), PROGRESS_CHAT_NAME), (None, PROGRESS_CHAT_TITLE)] {
-        let (chat, from) = progress_chat(name);
-        let mut panel = progress_changes(1);
-        panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
-        let fixture = progress_with_chat(&chat, &panel, false);
+fn progress_chat_has_a_title_without_a_closing_figure() {
+    let (chat, from) = progress_chat();
+    let mut panel = progress_changes(1);
+    panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+    let fixture = progress_with_chat(&chat, &panel, false);
 
-        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-        let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
-        assert_eq!(rows.len(), 1);
-        let row = rows.get(0).unwrap();
-        assert_eq!(row.item, pages::work::Item::Chat(chat.chip.task));
-        assert_eq!(row.closing, w::GoalClosing::None);
-        assert_eq!(row.name.as_ref(), expected);
-    }
+    let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+    let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
+    assert_eq!(rows.len(), 1);
+    let row = rows.get(0).unwrap();
+    assert_eq!(row.item, pages::work::Item::Chat(chat.chip.task));
+    assert_eq!(row.closing, w::GoalClosing::None);
+    assert_eq!(row.name.as_ref(), PROGRESS_CHAT_TITLE);
 }
 
 #[test]
-fn progress_purposes_use_chat_names_for_queued_and_landed_work() {
+fn progress_purposes_use_chat_titles_for_queued_and_landed_work() {
     // Three changes plus an open goal and a milestone pass the four-card cutoff for grouping.
     const QUEUED: usize = 3;
     for (landed, shares) in [
         (false, home::ProgressShares { done: 0, underway: 1, total: 1 }),
         (true, home::ProgressShares { done: 1, underway: 0, total: 1 }),
     ] {
-        let (chat, from) = progress_chat(Some(PROGRESS_CHAT_NAME));
+        let (chat, from) = progress_chat();
         let mut panel = progress_changes(QUEUED);
         if landed {
             panel.landed_default.get_mut(0).unwrap().chat = Some(from);
@@ -3238,7 +3232,7 @@ fn progress_purposes_use_chat_names_for_queued_and_landed_work() {
         let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
         let home::Progress::Purposes { rows, .. } = state else { panic!("expected purposes: {state:?}") };
         let purpose = rows.get(0).unwrap();
-        assert_eq!(purpose.pieces.as_slice(), &[Box::<[u8]>::from(PROGRESS_CHAT_NAME)]);
+        assert_eq!(purpose.pieces.as_slice(), &[Box::<[u8]>::from(PROGRESS_CHAT_TITLE)]);
         assert_eq!(purpose.shares, shares);
     }
 }

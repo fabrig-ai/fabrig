@@ -304,19 +304,41 @@ its executor (`record.md`):
 
   The label and the flags are what a task is made as: no amendment
   changes them (`changes.md`).
-- **Its name,** where its requester gave one: words its people show it
-  by in place of its title, the spec's first line, which stays as it
-  is. None when made; given, and given anew, by its requester's
-  amendment alone (`changes.md`, 1, *A name*). Its shape: UTF-8 text of
-  1 to 256 bytes, the title's bound wherever a title is kept, with no
-  control character and no white space at either end, as a project's
-  name has (../model.md, 6.1), but neither unique nor ever digits
-  checked. The store keeps it with the task's definition, live and
-  ended, and with its summary: a field added at no version, so a row
-  written before it is read with no name (`skein/docs/design/data/codec/layouts.md`,
-  1 and 2). A task's chip carries it beside its title
-  (`../../client/domain/contract/documents.md`, 1); its public line keeps the
-  title alone.
+- **Its title,** what the task is called, one value: the name its
+  requester gave it where there is one, else its spec's first line.
+  Renaming changes it, and an amendment of the words changes it while
+  the task has no name. Every read that names a task names it by its
+  title alone, for everyone who sees the task, its public readers too:
+  chips, lines, related tasks, lineage, documents, public lines, the
+  timeline's references (`history.md`, 3), ctl's output and an agent's
+  tools. No read carries the name beside the title, so no client can
+  show a renamed task's first words where it names it. The first line
+  stays only inside the words, where they are the words themselves: a
+  chat's first message, a brief, a card's words. A reference kept from
+  an event reads the title as it stands when the reference is read, not
+  as it stood at the event: the live task's, else its summary's, and the
+  copy the event kept only where jig holds neither (`history.md`, 3;
+  ../engine/peers.md, 5.2, *A work root's origin words*).
+  - *Its name:* none when made; given, and given anew, by its
+    requester's amendment alone (`changes.md`, 1, *A name*). Its shape:
+    UTF-8 text of 1 to 256 bytes, the title's bound wherever a title is
+    kept, with no control character and no white space at either end,
+    as a project's name has (../model.md, 6.1), but neither unique nor
+    ever digits checked.
+  - *Kept:* the store keeps the name with the task's definition, live
+    and ended, and with its summary: a field added at no version, so a
+    row written before it is read with no name
+    (`skein/docs/design/data/codec/layouts.md`, 1 and 2). The summary
+    keeps the first line, cut at 256 bytes, beside the name, as it did;
+    its title is the name where there is one, else that line. No stored
+    layout changes for the title: it is made where a read names the
+    task, from what the store already keeps.
+  - *Why one value* (the user's request of 2026-12-06): with the name a
+    field beside the title, every page, the terminal and ctl each had to
+    choose the name, and pages built later read the title again, a
+    renamed chat's first words showing on a milestone's page. One value,
+    made in jig, holds by construction. A name is words its requester
+    chose to call the task by, so a public page shows it as any title.
 - **Its times:** when it is made, when it last changed, when it ended,
   and its **last activity**: when it last heard words, its run last
   committed a turn, or one of its delegates last ended, and until then

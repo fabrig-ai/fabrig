@@ -34,7 +34,6 @@ pub(crate) fn chip_fields(
         executor: executor(&value.executor),
         phase: phase(&value.phase),
         details: Box::new(take_chip_phase(value.details, index, children)?),
-        name: crate::translate::task_name(value.name.as_deref())?,
     })
 }
 

@@ -84,7 +84,8 @@
     such role, in the order of their numbers, at most 16, the roles'
     watch's window, and under them, small and muted, "Only the first 16
     are shown." while the watch says there are more. A row holds the
-    role's name, its task's title (the first line of its spec's words),
+    role's name, its task's title (jig's one title: its name where
+    renamed, else the first line of its spec's words),
     in an agent's chip, a link to `Team { project, role: Some(N) }`,
     current while its card is the one shown;
     its Now's first line, while one is read; under it, a line for each

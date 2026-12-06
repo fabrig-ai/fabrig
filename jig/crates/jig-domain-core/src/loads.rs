@@ -262,7 +262,7 @@ pub(crate) fn loaded(
     result: store::Answer,
 ) -> Queue<Output> {
     if let Some(pending) = core.loads.read(load) {
-        if pending.reading_output() || pending.reading_origin() {
+        if pending.reading_output() || pending.reading_origin() || pending.reading_timeline_title() {
             return reads::loaded(core, env, work, load, result);
         }
         let result = match result {

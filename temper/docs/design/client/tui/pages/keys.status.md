@@ -4,6 +4,7 @@
 
 
 
+
 - **Design departs:** 1 and 3: `/` in the list and `n` on a chat's row
   keep the box's words, where the request has `/` open the commands'
   list and `n` give an empty box: with words in the box, `/` follows

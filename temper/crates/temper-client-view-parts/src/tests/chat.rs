@@ -40,45 +40,26 @@ fn a_chats_heading_is_its_first_sentence_or_line_cut_on_a_word() {
 }
 
 #[test]
-fn a_chat_heading_keeps_sentences_in_a_short_name() {
-    let mut chip = fixtures::chats::line().chip;
-    chip.name = Some(fixtures::delegation::text(b"Away mode. Part two"));
-    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), b"Away mode. Part two");
-}
-
-#[test]
-fn a_chat_heading_cuts_a_long_name_on_a_word() {
-    // Nineteen copies of "abcd " and the final "abcde" make 100 characters.
-    let name = b"abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcde";
-    let mut chip = fixtures::chats::line().chip;
-    chip.name = Some(fixtures::delegation::text(name));
-    let cut = "abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd…";
-    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), cut.as_bytes());
-}
-
-#[test]
-fn an_unnamed_chat_heading_uses_the_titles_first_sentence() {
-    let mut chip = fixtures::chats::line().chip;
-    chip.title = fixtures::delegation::document(b"Ship it. Then rest.");
-    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), b"Ship it.");
-}
-
-#[test]
-fn a_named_chat_row_cuts_its_name_to_eighty_characters() {
-    for (name, cut) in fixtures::row_titles() {
+fn a_shortened_chat_heading_hints_with_its_whole_title() {
+    for (title, shown) in chat_titles() {
         let mut chip = fixtures::chats::line().chip;
-        chip.name = Some(fixtures::delegation::text(name));
-        assert_eq!(crate::shared::chat_row_title(&chip).as_ref(), cut);
+        chip.title = fixtures::delegation::document(title.as_bytes());
+        let (short, whole, hint) = crate::shared::chat_heading_parts(&chip);
+        assert_eq!(short.as_ref(), shown.as_bytes());
+        assert_eq!(whole, title.as_bytes());
+        assert_eq!(hint, Some(title.as_bytes()));
     }
 }
 
-#[test]
-fn an_unnamed_chat_row_cuts_its_title_as_before() {
-    for (title, cut) in fixtures::row_titles() {
-        let mut chip = fixtures::chats::line().chip;
-        chip.title = fixtures::delegation::document(title);
-        assert_eq!(crate::shared::chat_row_title(&chip).as_ref(), cut);
-    }
+fn chat_titles() -> [(&'static str, &'static str); 2] {
+    [
+        ("Login fix. Then the docs", "Login fix."),
+        (
+            // 90 characters, with a space as the 72nd.
+            "Please make the login page easier to read and test it on a narrow phone before it launches",
+            "Please make the login page easier to read and test it on a narrow phone…",
+        ),
+    ]
 }
 
 #[test]
@@ -100,55 +81,58 @@ fn a_row_title_is_cut_on_a_word_within_eighty_characters() {
 }
 
 #[test]
-fn a_rename_uses_the_whole_name_or_short_heading() {
-    use jig_client::contract as c;
-    // Longer than the heading's 72 characters, with punctuation that also ends a sentence.
-    const LONG_NAME: &[u8] = b"Release planning. Notes about the next version, including updates from the team";
-    let mut chip = fixtures::task::document().chip;
-    chip.title = fixtures::delegation::document(b"Ship it! Then rest.");
-    for (name, expected) in [(Some(LONG_NAME), LONG_NAME), (None, b"Ship it!".as_slice())] {
-        chip.name = match name {
-            Some(name) => Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap()),
-            None => None,
-        };
-        assert_eq!(crate::shared::name_to_edit(&chip).as_ref(), expected);
+fn a_rename_opens_with_the_short_title() {
+    use temper_client_domain::pages::chat_name::Act;
+    for (title, shown) in chat_titles() {
+        let mut line = fixtures::chats::line();
+        line.chip.title = fixtures::delegation::document(title.as_bytes());
+        let act = crate::shared::open_chat_rename(line.project, &line.chip);
+        let Act::Open { words, .. } = act else { panic!("start a rename") };
+        assert_eq!(words.as_ref(), shown.as_bytes());
+    }
+}
+
+const TITLE: &str = "Fix the login page";
+const RENAMED: &str = "Login fix";
+
+fn spec(input: &str, cut: bool) -> jig_client::contract::DocumentText {
+    let mut words = fixtures::delegation::document(input.as_bytes());
+    words.cut = cut;
+    words
+}
+
+#[test]
+fn only_complete_words_matching_the_title_are_left_out() {
+    for (title, input, cut, expected) in [
+        (TITLE, TITLE, false, true),
+        (RENAMED, TITLE, false, false),
+        (TITLE, "Fix the login page\n \r\n\t", false, true),
+        (TITLE, "Fix the login page\nMore.", false, false),
+        (TITLE, "Fix the login page\n\u{a0}", false, false),
+        (TITLE, TITLE, true, false),
+        (TITLE, "Fix the login page\n \r\n\t", true, false),
+        ("", "", true, false),
+        ("", "", false, true),
+    ] {
+        assert_eq!(crate::shared::only_title(&spec(input, cut), title.as_bytes()), expected, "{input:?}, cut={cut}");
     }
 }
 
 #[test]
-fn only_complete_words_with_no_body_are_only_the_title() {
-    use jig_client::contract as c;
-
-    for (input, cut, expected) in [
-        ("Fix the cut", false, true),
-        ("Fix the cut\n \r\n\t", false, true),
-        ("Fix the cut\nMore.", false, false),
-        ("Fix the cut\n\u{a0}", false, false),
-        ("Fix the cut", true, false),
-        ("Fix the cut\n \r\n\t", true, false),
-        ("", true, false),
-        ("", false, true),
+fn words_past_the_title_skip_only_a_matching_first_line() {
+    const BODY: &str = "Fix the login page\nTest on a phone.";
+    for (title, input, cut, expected) in [
+        (TITLE, TITLE, false, ""),
+        (RENAMED, TITLE, false, TITLE),
+        (TITLE, TITLE, true, ""),
+        (TITLE, "Fix the login page\n \t\r\n", true, ""),
+        (TITLE, BODY, false, "Test on a phone."),
+        (TITLE, BODY, true, "Test on a phone."),
+        (RENAMED, BODY, false, BODY),
+        (TITLE, "Fix the login page\n\n More.\n", false, "\n More.\n"),
+        (TITLE, "Fix the login page\n\u{a0}", false, "\u{a0}"),
     ] {
-        let words = c::DocumentText { bytes: c::Text::new(input.as_bytes().into(), 128).unwrap(), cut };
-        assert_eq!(crate::common::chat::only_title(&words), expected, "{input:?}, cut={cut}");
-        assert_eq!(crate::shared::only_title(&words), expected, "{input:?}, cut={cut}");
-    }
-}
-
-#[test]
-fn words_after_the_title_keep_body_bytes_but_not_trailing_blanks_alone() {
-    use jig_client::contract as c;
-    for (input, expected) in [
-        ("Release the runner", ""),
-        ("Release the runner\n \t\r\n", ""),
-        ("Release the runner\nIt waits on CI.", "It waits on CI."),
-        ("Release the runner\n\n More.\n", "\n More.\n"),
-        ("Release the runner\n\u{a0}", "\u{a0}"),
-    ] {
-        for cut in [true, false] {
-            let words = c::DocumentText { bytes: c::Text::new(input.as_bytes().into(), 128).unwrap(), cut };
-            assert_eq!(crate::shared::after_title(&words), expected.as_bytes(), "{input:?}, cut={cut}");
-        }
+        assert_eq!(crate::shared::after_title(&spec(input, cut), title.as_bytes()), expected.as_bytes());
     }
 }
 

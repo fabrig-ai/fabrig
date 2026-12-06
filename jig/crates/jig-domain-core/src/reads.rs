@@ -12,6 +12,8 @@
 //! | absent | read room owed, queue full | absent | held busy |
 //! | waiting | advance with room | absent or loading | same admission as a new read |
 //! | loading | bounded visible page | retired | held answer |
+//! | loading timeline | page names a task not in memory | loading titles | held summary load |
+//! | loading titles | summary terminal | loading titles or retired | next summary load or held page |
 //! | loading | signed out or invisible | retired | held unknown |
 //! | loading | missing transport range | retired | held gone |
 //! | retired | late duplicate terminal | retired | nothing |
@@ -72,6 +74,7 @@ pub(crate) struct Pending {
     range: Range,
     tasks: Option<Box<TaskPage>>,
     parts: Option<parts::Making>,
+    timeline: Option<Box<timeline::Pending>>,
 }
 
 #[derive(Hash, Debug)]
@@ -150,6 +153,10 @@ impl Pending {
 
     pub(crate) fn reading_origin(&self) -> bool {
         if let Some(parts) = &self.parts { parts.reading_origin() } else { false }
+    }
+
+    pub(crate) const fn reading_timeline_title(&self) -> bool {
+        self.timeline.is_some()
     }
 
     pub(crate) fn awaiting_store(&self) -> bool {
@@ -1021,7 +1028,7 @@ fn start_jig(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    load_read(core, slot, Pending { destination, sign_in, party, range, tasks, parts: None })
+    load_read(core, slot, Pending { destination, sign_in, party, range, tasks, parts: None, timeline: None })
 }
 
 #[expect(clippy::too_many_lines, reason = "each read destination keeps its own completion checks")]
@@ -1037,6 +1044,9 @@ pub(crate) fn loaded(
     };
     if let Some(parts) = &pending.parts {
         return if parts.awaiting_store() { parts::history_loaded(core, env, name, result) } else { Queue::uncapped() };
+    }
+    if pending.reading_timeline_title() {
+        return timeline::loaded(core, env, name, result);
     }
     match &pending.destination {
         Destination::Watch(watcher) => return watch_loaded(core, env, name, *watcher, result),
@@ -1120,7 +1130,7 @@ pub(crate) fn loaded(
                 {
                     Answer::None(Why::Unknown)
                 } else {
-                    timeline::completed(core, &pending.range, *value)
+                    return timeline::start(core, env, name, *value);
                 }
             }
             engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => {
@@ -1257,6 +1267,7 @@ pub(crate) fn erase_load(core: &mut Core, range: Range, out: &mut Queue<Output>)
         range: range.clone(),
         tasks: None,
         parts: None,
+        timeline: None,
     };
     let load = core.loads.insert_read(pending).expect("reserved erasure read slots");
     out.push(crate::loads::read(load, range));

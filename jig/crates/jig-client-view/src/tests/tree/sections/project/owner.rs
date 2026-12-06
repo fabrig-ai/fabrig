@@ -80,7 +80,6 @@ fn ledger(source: Funder) -> PoolLedger {
 }
 fn chip(number: u64) -> Chip {
     Chip {
-        name: None,
         task: number,
         title: doc(b"source chip", true),
         executor: ChipExecutor::Role { project: u32::MAX, role: u32::MAX },

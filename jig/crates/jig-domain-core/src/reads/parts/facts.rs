@@ -45,7 +45,6 @@ fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
     RelatedTask {
         number: row.number,
         title: documents::chip_title(row, limits.documents.text_bytes.min(256)),
-        name: row.name.clone(),
         executor: row.executor(),
         tracked: row.tracked,
         waiting: row.phase == tasks::Phase::Waiting,
@@ -326,7 +325,6 @@ fn kept_delegate(limits: &Limits, project: u32, task: u64, row: &Row) -> Option<
     Some(RelatedTask {
         number: owner.number,
         title: documents::chip_from_summary(limits, owner).title,
-        name: owner.name.clone(),
         executor: owner.executor,
         tracked: owner.tracked,
         waiting: false,
@@ -417,5 +415,36 @@ pub(super) fn order_delegates(delegates: &mut List<RelatedTask>) {
     }
     for (_, child) in &ordered {
         delegates.push(child.clone()).expect("bounded tree");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{kept_delegate, related};
+    use crate::{
+        Record,
+        tests::{fixtures, limits, stored_row},
+    };
+    use alloc::boxed::Box;
+    use jig_domain_tasks as tasks;
+
+    #[test]
+    fn related_titles_survive_delegate_summary_compaction() {
+        const PARENT: u64 = 1;
+        const CHILD: u64 = 2;
+        const NAME: &[u8] = b"Login fix";
+        let limits = limits();
+        let mut row = fixtures::ended_report(CHILD, tasks::Party::Task(PARENT));
+        row.spec.words = Box::from(b"Fix the login page\nIt fails on Safari".as_slice());
+        row.name = Some(Box::from(NAME));
+        let mut joined = stored_row(
+            Record::Tasks(tasks::Stored::EndedDelegate(tasks::Edge { requester: PARENT, task: CHILD })),
+            None,
+        );
+        joined.summary = Some(Box::new(tasks::TaskSummary::of(&row)));
+        let kept = kept_delegate(&limits, row.project, PARENT, &joined).expect("joined delegate summary");
+        for fact in [related(&limits, &row), kept] {
+            assert_eq!(fact.title, crate::documents::Text { bytes: Box::from(NAME), cut: false });
+        }
     }
 }

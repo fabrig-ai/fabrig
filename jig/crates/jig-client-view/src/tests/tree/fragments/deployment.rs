@@ -554,7 +554,6 @@ fn genuine_owner_chip_fixture(number: u64) -> Chip {
         }),
     };
     Chip {
-        name: None,
         task: number,
         title: DocumentText::complete(Text::new(Box::from(*b"task"), 4).unwrap()),
         executor: ChipExecutor::Agent { charter: u32::MAX, scope: None },

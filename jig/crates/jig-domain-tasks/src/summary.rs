@@ -90,8 +90,8 @@ pub struct TaskSummary {
     pub flags: Flags,
     pub tracked: Option<u32>,
     pub executor: Executor,
-    pub title: Box<[u8]>,
-    pub title_cut: bool,
+    pub first_line: Box<[u8]>,
+    pub first_line_cut: bool,
     pub ending: SummaryEnding,
     pub reason: Box<[u8]>,
     pub reason_cut: bool,
@@ -116,6 +116,15 @@ pub struct TaskSummary {
     pub kept_recipes: Option<crate::WorkRecipes>,
 }
 impl TaskSummary {
+    /// The requester's name, or the kept first line and whether it was cut.
+    #[must_use]
+    pub fn title(&self) -> (&[u8], bool) {
+        match &self.name {
+            Some(name) => (name, false),
+            None => (&self.first_line, self.first_line_cut),
+        }
+    }
+
     /// Whether this task was generated to close its requester.
     #[must_use]
     pub const fn is_closer(&self) -> bool {
@@ -130,9 +139,7 @@ impl TaskSummary {
 
     #[must_use]
     pub fn of(record: &TaskRecord) -> Self {
-        let end = skein_lib::bytes::find(&record.spec.words, b"\n").unwrap_or(record.spec.words.len());
-        let line = record.spec.words.get(..end).expect("first line within words");
-        let (title, title_cut) = text(line);
+        let (first_line, first_line_cut) = text(crate::boundary::first_line(&record.spec.words));
         let (ending, reason, result) = match &record.phase {
             Phase::Ended(Ending::Done(result)) => (SummaryEnding::Done, &[][..], Some(result)),
             Phase::Ended(Ending::Failed { reason }) => (SummaryEnding::Failed, reason.as_ref(), None),
@@ -158,8 +165,8 @@ impl TaskSummary {
             flags: record.flags,
             tracked: record.tracked,
             executor: record.executor(),
-            title,
-            title_cut,
+            first_line,
+            first_line_cut,
             ending,
             reason,
             reason_cut,

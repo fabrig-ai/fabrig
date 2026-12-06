@@ -17,12 +17,11 @@ pub struct About {
     pub title: Option<Box<[u8]>>,
 }
 
-/// The page as left, with its display name kept out of the filing context.
+/// The page as left and its project.
 #[derive(Debug)]
 pub struct Context {
     about: About,
     project: Option<u32>,
-    name: Option<Box<[u8]>>,
 }
 impl Context {
     pub(super) fn for_project(&self, project: u32) -> Option<&Self> {
@@ -32,11 +31,6 @@ impl Context {
     #[must_use]
     pub const fn about(&self) -> &About {
         &self.about
-    }
-
-    #[must_use]
-    pub fn display_title(&self) -> Option<&[u8]> {
-        self.name.as_deref().or(self.about.title.as_deref())
     }
 }
 

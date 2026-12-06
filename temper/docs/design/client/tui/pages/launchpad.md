@@ -511,7 +511,8 @@ between two of one time, in the window (1).
   pairs with "Closed" and "No open chats"; the web's Chats filter's
   word, "Live", is not used, the quiet line's "● Live" saying it of the
   link.
-- *Each row:* its title (`shared::chat_row_title`); its state as
+- *Each row:* its title, jig's one title cut as every row cuts one
+  (`../../pages/shared-behaviour.md`, 1, *A task's title on a line*); its state as
   Home's Chats row words it (`shared::chat_state`), in the state's
   column, but for a chat whose wait is its delegates the chat's waiting
   row in brief, "waiting on a goal" or "waiting on 3", in place of

@@ -420,13 +420,13 @@ impl Origin {
             {
                 from.task = Some(Place::from(w, &held));
             } else if sending_task == question.task.task {
-                from.task = Some(if crate::common::chat::display_title(&question.task).is_empty() {
+                from.task = Some(if question.task.title.bytes().is_empty() {
                     named(root, w, sending_task, entry)
                 } else {
-                    Place::new(w, sending_task, crate::common::chat::display_title(&question.task))
+                    Place::new(w, sending_task, question.task.title.bytes())
                 });
             } else {
-                from.chat = Some(Place::new(w, question.task.task, crate::common::chat::display_title(&question.task)));
+                from.chat = Some(Place::new(w, question.task.task, question.task.title.bytes()));
                 from.task = Some(named(root, w, sending_task, entry));
             }
         } else if let Some(task) = asked.source {
@@ -523,9 +523,9 @@ fn named(root: &Domain, w: &Words, task: u64, entry: Option<&InboxEntry>) -> Pla
     if let Some(entry) = entry {
         if let Some(line) = &entry.reply
             && line.chip.task == task
-            && !crate::common::chat::display_title(&line.chip).is_empty()
+            && !line.chip.title.bytes().is_empty()
         {
-            return Place::new(w, task, crate::common::chat::display_title(&line.chip));
+            return Place::new(w, task, line.chip.title.bytes());
         }
         if entry.task_number() == task {
             return Place::new(w, task, &entry_words(w, entry));
@@ -536,7 +536,7 @@ fn named(root: &Domain, w: &Words, task: u64, entry: Option<&InboxEntry>) -> Pla
             && let Some(document) = &read.document
             && document.chip.task == task
         {
-            return Place::new(w, task, crate::common::chat::display_title(&document.chip));
+            return Place::new(w, task, document.chip.title.bytes());
         }
         for row in &inbox.rows {
             if row.task_number() == task {
@@ -559,7 +559,7 @@ fn through(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, n
             if let Some(ReadValue::Question(question)) = &card.page
                 && question.task.task == task =>
         {
-            title(w, task, crate::common::chat::display_title(&question.task))
+            title(w, task, question.task.title.bytes())
         }
         needs::Need::Card(_) | needs::Need::Approval(_) | needs::Need::Follow { .. } => {
             named(root, w, task, None).title

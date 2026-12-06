@@ -178,13 +178,13 @@
 
       Past six or no longer offered, a 1 px inset `--gf-line-2` and
       `--gf-ink-2` words. The tag is a button when there are direct tasks.
-    - **Name:** the root task's own title (a named chat's supplied name),
-      not a pull request's. One link to its Work in the browser (`piece.md`,
+    - **Name:** the root task's own title (jig's one title, a renamed
+      chat's name), not a pull request's. One link to its Work in the browser (`piece.md`,
       1), ellipsized on overflow, with the whole title on hover. The
       terminal keeps its Task link. Only for the party who accepted the
       chat's offer that started the piece, add ` · from your chat “NAME”`
-      to the hover. Use the chat's supplied name when known and its saved
-      opening title otherwise (`../forge/parts.md`, 3, *WorkPart*).
+      to the hover, NAME the chat's title as jig gives it, its saved
+      opening title where jig no longer holds the chat (`../forge/parts.md`, 3, *WorkPart*).
       After the name, 8 px apart, the owed mark where
       positive: "1 red", "2 reds", 12 px mono in `--gf-signal`; cut the
       name first, never the mark. Its title is Home's reds line's title

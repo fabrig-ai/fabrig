@@ -72,9 +72,6 @@ impl<'a> Names<'a> {
     }
     fn title(&self, task: u64) -> Option<Box<[u8]>> {
         let chip = self.chips.get(&task)?;
-        if let Some(name) = &chip.name {
-            return Some(crate::common::chat::cut_title(name.bytes(), 40, false));
-        }
         let title = chip.title.bytes();
         Some(match goals::id(title) {
             Some(id) => copy_of(id),
@@ -443,7 +440,7 @@ pub(crate) fn row(
             &words.say(Word::ToolSeparator, &[]),
         ])
     };
-    let title = crate::shared::chat_row_title(&line.chip);
+    let title = crate::shared::row_title(line.chip.title.bytes());
     let name = crate::accounts::words::join(&[&title, &words.say(Word::ToolSeparator, &[]), &count, &status]);
     crate::bindings::link(b, &name, bindings.insert(Act::Go { address: Address::Task { task: line.chip.task } }));
     b.style(look::GOALS_ROW);

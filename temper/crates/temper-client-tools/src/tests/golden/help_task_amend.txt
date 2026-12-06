@@ -18,7 +18,7 @@ task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME
   --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional. Its budget, as task show prints it; the rest of its authority kept
   --speed SPEED: text, at most 1048576 bytes, or - to read stdin; optional. The main model's speed; needs --model
   --sub-agent-speed MODEL:SPEED: text, at most 1048576 bytes, or - to read stdin; repeated, at most 64. A sub-agent's speed; repeatable, each model once
-  --title WORDS: a name shown in place of its title; optional. Its requester's alone
+  --title WORDS: a name, the task's title from then on; optional. Its requester's alone
 Amend a task: each control you name is replaced, the rest kept
 Prints: `done: task N, amend`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record amend.

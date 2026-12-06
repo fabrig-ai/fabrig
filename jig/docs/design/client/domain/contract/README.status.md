@@ -1,6 +1,7 @@
 # contract: status
 
-2026-11-27. Where jig's code lags or departs from [README.md](README.md).
+2026-12-06. Where jig's code lags or departs from [README.md](README.md).
+
 
 
 

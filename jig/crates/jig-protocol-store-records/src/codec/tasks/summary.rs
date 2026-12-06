@@ -31,7 +31,7 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
         Some(row) => row.words_cut,
         None => false,
     };
-    let cuts = u8::from(row.title_cut) | (u8::from(row.reason_cut) << 1_u8) | (u8::from(words_cut) << 2_u8);
+    let cuts = u8::from(row.first_line_cut) | (u8::from(row.reason_cut) << 1_u8) | (u8::from(words_cut) << 2_u8);
     let result = match &row.result {
         Some(row) => Some(result(row)),
         None => None,
@@ -46,7 +46,7 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
         flags: mapped::flags_to_record(&row.flags),
         tracked: row.tracked,
         executor: mapped::executor_to_record(&row.executor),
-        title: row.title.clone(),
+        title: row.first_line.clone(),
         name: row.name.clone(),
         ending: mapped::summary_ending_to_record(&row.ending),
         reason: row.reason.clone(),
@@ -126,9 +126,9 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         flags: mapped::flags_to_domain(flags),
         tracked,
         executor: mapped::executor_to_domain(executor),
-        title,
+        first_line: title,
         name,
-        title_cut: cuts & 1 != 0,
+        first_line_cut: cuts & 1 != 0,
         ending: mapped::summary_ending_to_domain(ending),
         reason,
         reason_cut: cuts & 2 != 0,

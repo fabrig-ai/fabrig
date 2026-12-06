@@ -243,12 +243,11 @@ pub(crate) fn answered(
         }
     }
     progress.open = kept.into_boxed();
-    let Exposure { need, title, also, scope } = found.expect("one first exposure");
-    let title = TimelineTask { task: task.number, title };
+    let Exposure { need, also, scope, .. } = found.expect("one first exposure");
     let choice = match choice {
         Some(label) => Some(Box::from(label)),
         None => None,
     };
     let kind = TimelineKind::NeedAnswered { need, actor, choice, scope };
-    titled_fact(task, at, title, kind, also, out);
+    super::record(task, at, kind, also, out);
 }

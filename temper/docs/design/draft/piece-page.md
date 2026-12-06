@@ -198,7 +198,7 @@ Each line is one event, its words the code's, its holes titles:
 
 | Event | Its words |
 |---|---|
-| the task made by the person | "Started by you." and, from a chat, "Started by you, from your chat “FIRST WORDS…”." |
+| the task made by the person | "Started by you." and, from a chat, "Started by you, from your chat “TITLE”." (the chat's title, its name where it was renamed) |
 | the task made by a task | "Planned by TITLE." (the requester's) |
 | its first delegates made, one batch | "Planned N parts." with their titles where two or three |
 | a part made later | "TITLE added." |

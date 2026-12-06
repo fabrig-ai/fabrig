@@ -128,7 +128,7 @@ fn title(w: &Words, context: &Context) -> Box<[u8]> {
         | Address::Work { task }
         | Address::Talk { task, .. }
         | Address::Chat { task }
-        | Address::Team { role: Some(task), .. } => match context.display_title() {
+        | Address::Team { role: Some(task), .. } => match context.about().title.as_deref() {
             Some(title) => crate::common::chat::row_title(title),
             None => w.say(Word::TeamTaskName, &[Hole::Number(*task)]),
         },

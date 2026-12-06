@@ -36,7 +36,6 @@ pub(crate) fn empty() -> Deployment {
 }
 fn chip(number: u64) -> Chip {
     Chip {
-        name: None,
         task: number,
         title: DocumentText::complete(text(b"task")),
         executor: ChipExecutor::Agent { charter: 1, scope: None },

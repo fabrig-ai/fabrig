@@ -88,98 +88,193 @@ fn a_work_origin_does_not_change_its_ordinary_task_or_line() {
     assert_eq!(public(Some(origin)), public(None));
 }
 
-#[test]
-fn a_work_origin_prefers_the_private_live_or_retained_chat_name() {
-    use jig_domain_contract::{Ask, parts};
-    const CHAT: u64 = 20;
-    const FALLBACK: &[u8] = b"Private chat words";
-    const NAME: &[u8] = b"Private chat name";
-    for (retained, origin_party, expected) in [(false, 1, Some(NAME)), (true, 1, Some(NAME)), (true, 2, None)] {
-        let (mut core, limits) =
-            tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], &[], limits().brief, |config, _| {
-                config.parts = Box::new([inbox_kind(config.connectors[0])]);
-            });
-        let origin = WorkOrigin { task: CHAT, party: origin_party, title: FALLBACK.into() };
-        work(&mut core, &limits, &original(), Some(origin));
-        let mut chat = new_row(&core, CHAT, PERIOD, None);
-        chat.flags.conversation = true;
-        fixtures::make_batch(&mut core, &limits, PARTY, Box::new([chat]));
-        send_task(
-            &mut core,
-            &limits,
-            tasks::Event::Amend {
-                reads_project: true,
-                operation: tasks::Amend {
-                    funder: None,
-                    task: CHAT,
-                    message: 1,
-                    stop_run: false,
-                    amendment: Box::new(tasks::Amendment { name: Some(NAME.into()), ..fixtures::unchanged(b"") }),
-                },
-                places: Box::new([]),
-                reply_to: ReplyTo::new(Token::new(1)),
-                by: PARTY,
-            },
-        );
-        let summary = if retained {
-            let summary = end(&mut core, &limits, CHAT).1;
-            core.inbox.forget_ended_chat(CHAT);
-            Some(summary)
-        } else {
-            None
-        };
-        let kind = core.config.part_kinds()[0];
-        let query = TaskQuery {
-            work_roots: true,
-            parts: List::from_boxed(Box::new([PartAsk { owner: kind.owner, kind: kind.kind, version: 1 }])),
-            ..all()
-        };
-        let out = watch_outputs(
-            &mut core,
-            &limits,
-            CoreEvent::Read {
-                reader: crate::reads::Reader::Application { reply: ReplyTo::new(Token::new(90)), party: 1 },
-                read: Read::Tasks { query, live: None, ended: None },
-            },
-        );
-        let [Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(_) })))] =
-            out.as_ref()
-        else {
-            panic!("initial work rows: {out:?}");
-        };
-        let mut out = watch_store_outputs(
-            &mut core,
-            &limits,
-            store::In::Loaded {
-                load: *load,
-                result: store::Answer::Rows(store::Rows::Read { rows: Box::new([]), next: None }),
-            },
-        );
-        if origin_party == 1
-            && let Some(summary) = summary
-        {
-            let [Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range })))] = out.as_ref() else {
-                panic!("one bounded name lookup: {out:?}");
-            };
-            assert_eq!(range, &store::Range::Record(Key::Tasks(tasks::Key::Summary(CHAT))));
-            out = watch_store_outputs(
-                &mut core,
-                &limits,
-                store::In::Loaded {
-                    load: *load,
-                    result: store::Answer::Rows(store::Rows::Records {
-                        records: Box::new([Record::Tasks(tasks::Stored::Summary(summary))]),
-                        more: false,
-                    }),
-                },
-            );
-        }
-        let [Output::Port(Request::Ask(_, Ask::Parts(parts::Ask::Lines(ask))))] = out.as_ref() else {
-            panic!("one connector ask: {out:?}");
-        };
-        let [facts] = ask.facts.as_slice() else { panic!("one work root") };
-        assert_eq!(facts.work_origin_title.as_deref(), expected);
+const CHAT: u64 = 20;
+const ORIGIN_FALLBACK: &[u8] = b"Private chat words at work start";
+const CHAT_TITLE: &[u8] = b"Fix the login page";
+const CHAT_NAME: &[u8] = b"Login fix";
+
+fn work_with_chat(origin_party: u64) -> (Core, Limits) {
+    // The watch selects the work root's label, not the source chat's.
+    const CHAT_LABEL: u32 = 1;
+    let (mut core, limits) =
+        tree_core_with_declarations(Box::new([]), Box::new([]), &[], &[], &[], limits().brief, |config, _| {
+            config.parts = Box::new([inbox_kind(config.connectors[0])]);
+        });
+    let origin = WorkOrigin { task: CHAT, party: origin_party, title: ORIGIN_FALLBACK.into() };
+    work(&mut core, &limits, &original(), Some(origin));
+    let mut chat = new_row(&core, CHAT, PERIOD, None);
+    chat.flags.conversation = true;
+    chat.label = CHAT_LABEL;
+    chat.spec.words = b"Fix the login page\nIt fails on Safari".as_slice().into();
+    fixtures::make_batch(&mut core, &limits, PARTY, Box::new([chat]));
+    (core, limits)
+}
+
+fn rename_chat() -> tasks::Event {
+    tasks::Event::Amend {
+        reads_project: true,
+        operation: tasks::Amend {
+            funder: None,
+            task: CHAT,
+            message: 1,
+            stop_run: false,
+            amendment: Box::new(tasks::Amendment { name: Some(CHAT_NAME.into()), ..fixtures::unchanged(b"") }),
+        },
+        places: Box::new([]),
+        reply_to: ReplyTo::new(Token::new(1)),
+        by: PARTY,
     }
+}
+
+fn origin_query(core: &Core) -> TaskQuery {
+    let kind = core.config.part_kinds()[0];
+    TaskQuery {
+        work_roots: true,
+        label: Some(core.tasks.task(ROOT).expect("work root").label),
+        parts: List::from_boxed(Box::new([PartAsk { owner: kind.owner, kind: kind.kind, version: 1 }])),
+        ..all()
+    }
+}
+
+fn origin_ask(out: &[Output]) -> (u16, &PartsAsk) {
+    let mut found = None;
+    for output in out {
+        if let Output::Port(Request::Ask(connector, contract::Ask::Parts(contract::parts::Ask::Lines(ask)))) = output {
+            assert!(found.replace((connector.0, ask)).is_none(), "one connector ask");
+        }
+    }
+    let Some(ask) = found else { panic!("expected a work roots parts ask: {out:?}") };
+    ask
+}
+
+fn origin_title(ask: &PartsAsk) -> Option<&[u8]> {
+    let [facts] = ask.facts.as_slice() else { panic!("one work root") };
+    facts.work_origin_title.as_deref()
+}
+
+fn answer_origin_part(core: &mut Core, limits: &Limits, connector: u16, token: Token) {
+    watch_connector_outputs(
+        core,
+        limits,
+        connector,
+        contract::Up::Parts(contract::parts::Up::Lines {
+            token,
+            parts: List::from_boxed(Box::new([MadePart::Nothing])),
+        }),
+    );
+    core.reclaim();
+}
+
+fn read_origin_title(core: &mut Core, limits: &Limits, summary: Option<Box<tasks::TaskSummary>>) -> Option<Box<[u8]>> {
+    let query = origin_query(core);
+    let out = watch_outputs(
+        core,
+        limits,
+        CoreEvent::Read {
+            reader: crate::reads::Reader::Application { reply: ReplyTo::new(Token::new(90)), party: 1 },
+            read: Read::Tasks { query, live: None, ended: None },
+        },
+    );
+    let [Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(_) })))] =
+        out.as_ref()
+    else {
+        panic!("initial work rows: {out:?}");
+    };
+    let mut out = watch_store_outputs(
+        core,
+        limits,
+        store::In::Loaded {
+            load: *load,
+            result: store::Answer::Rows(store::Rows::Read { rows: Box::new([]), next: None }),
+        },
+    );
+    if let [
+        Output::Port(Request::Held(Peer::Store(store::Out::Load {
+            load,
+            range: store::Range::Record(Key::Tasks(tasks::Key::Summary(CHAT))),
+        }))),
+    ] = out.as_ref()
+    {
+        let record = match summary {
+            Some(row) => Some(Record::Tasks(tasks::Stored::Summary(row))),
+            None => None,
+        };
+        out = watch_store_outputs(core, limits, point_answer(*load, record, false));
+    }
+    let (connector, ask) = origin_ask(&out);
+    let title = match origin_title(ask) {
+        Some(title) => Some(Box::from(title)),
+        None => None,
+    };
+    answer_origin_part(core, limits, connector, ask.token);
+    title
+}
+
+#[test]
+fn a_work_origin_reads_the_live_or_retained_title() {
+    for (rename, expected) in [(None, CHAT_TITLE), (Some(rename_chat()), CHAT_NAME)] {
+        let (mut core, limits) = work_with_chat(1);
+        if let Some(rename) = rename {
+            send_task(&mut core, &limits, rename);
+        }
+        let live = read_origin_title(&mut core, &limits, None);
+        let (_, summary) = end(&mut core, &limits, CHAT);
+        let cached = read_origin_title(&mut core, &limits, None);
+        core.inbox.forget_ended_chat(CHAT);
+        let compact = read_origin_title(&mut core, &limits, Some(summary));
+        for title in [live, cached, compact] {
+            assert_eq!(title.as_deref(), Some(expected));
+        }
+    }
+}
+
+#[test]
+fn another_partys_work_origin_title_is_not_joined() {
+    const OTHER_PARTY: u64 = 2;
+    let (mut core, limits) = work_with_chat(OTHER_PARTY);
+    send_task(&mut core, &limits, rename_chat());
+    let (_, summary) = end(&mut core, &limits, CHAT);
+    core.inbox.forget_ended_chat(CHAT);
+    assert_eq!(read_origin_title(&mut core, &limits, Some(summary)), None);
+}
+
+#[test]
+fn a_missing_chat_leaves_the_kept_work_origin_words() {
+    let (mut core, limits) = work_with_chat(1);
+    end(&mut core, &limits, CHAT);
+    core.inbox.forget_ended_chat(CHAT);
+    let title = read_origin_title(&mut core, &limits, None);
+    assert_eq!(title.as_deref(), Some(ORIGIN_FALLBACK));
+}
+
+#[test]
+fn renaming_a_source_chat_refreshes_watched_work_roots() {
+    use crate::engine::party;
+    let (mut core, mut limits) = work_with_chat(1);
+    let (auth, auth_limits) = watch_core();
+    core.people = auth.people;
+    limits.people = auth_limits.people;
+    finish_watch_outputs(&mut core, &limits);
+    let watcher = Token::new(super::WATCHER);
+    let query = origin_query(&core);
+    let output = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Party(party::In::Watch {
+            watcher,
+            sign_in: super::SIGN_IN,
+            subject: Watched::Query { query },
+            window: window(),
+        }),
+    );
+    let (connector, ask) = origin_ask(&output);
+    answer_origin_part(&mut core, &limits, connector, ask.token);
+    watch_outputs(&mut core, &limits, CoreEvent::Party(party::In::Delivered { watcher }));
+
+    watch_outputs(&mut core, &limits, CoreEvent::Tasks(rename_chat()));
+    let out = watch_decision(finish_decision(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }));
+    let (_, refreshed) = origin_ask(&out);
+    assert_eq!(origin_title(refreshed), Some(CHAT_NAME));
 }
 
 #[test]

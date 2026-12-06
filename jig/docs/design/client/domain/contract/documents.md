@@ -180,8 +180,9 @@
     and revision (`../../../domain/tasks/recipes.md`, 8); and, for a task
     with a conversation, its requester's
     read position over its turns and their unread count;
-  - *a chip:* a task's number, title, its name where its requester gave
-    one (`../../../domain/tasks/README.md`, section 3, *Its name*), whatever
+  - *a chip:* a task's number, its title, its name where its requester
+    gave one, else its spec's first line, and nothing else that names it
+    (`../../../domain/tasks/README.md`, section 3, *Its title*), whatever
     its phase, ended too, executor's kind, phase; a closing
     phase says what the task waits for: its delegates still closing,
     counted, and the connectors it waits on to settle, by number. Their

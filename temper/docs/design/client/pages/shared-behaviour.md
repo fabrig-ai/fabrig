@@ -7,16 +7,19 @@ This document holds across pages, split from [`README.md`](README.md).
 - **Links are by number:** a chip, an entry or a line naming a task
   opens its page, from any page (jig's `client/domain/pages.md`,
   section 2).
-- **A task's title on a line:** a task's title is its words' first line,
-  as jig takes it, and a writer may leave it long. A job's words are
+- **A task's title on a line:** a task's title is jig's, its one name
+  for a task: the name its requester gave it, else its words' first
+  line, and a writer may leave it long (jig's
+  `domain/tasks/README.md`, 3, *Its title*). A job's words are
   empty, so its title is its kind's, as Tasks names it (`tasks.md`, 2),
   on its page's heading and bar, a plan's rows and a held
   card's from line (`task-output.md`, 6). Wherever the client names a
-  chat, it uses the chat's supplied name if known, else its title
+  task, a chat or any other, it shows the title it reads, and no page,
+  terminal screen or ctl command reads a name to show in its place
   (`chat/README.md`, 1, *A chat's name*). This applies to headings,
   links, lineage, tree lines, work references and cards, not to the
   words of the brief or conversation. Every line, row and card that
-  names a task by title or supplied chat name cuts it past 80 characters,
+  names a task by its title cuts it past 80 characters,
   by one function of the views' shared parts, `shared::row_title`
   (`common::chat::row_title`, at `common::chat::ROW_TITLE`, 80): Work's
   goal row's cut (`work.md`, 1, *Its title*), at the last space that
@@ -74,12 +77,14 @@ This document holds across pages, split from [`README.md`](README.md).
   on or off.
 - **A task's words after its title:** a card or page that draws a
   task's title and then its words leaves the words out when they are
-  only the title: whole, not cut, with nothing past their first line
-  feed but spaces, tabs, carriage returns and line feeds. A chat's full
-  task page keeps its brief even if it is only a first line when the
-  heading shows the chat's supplied name instead. One function
-  of the shared parts says it, `shared::only_title(&DocumentText) ->
-  bool` (`common::chat::only_title`). It holds on the terminal's inbox
+  only the title it draws: whole, not cut, their first line that title,
+  with nothing past their first line feed but spaces, tabs, carriage
+  returns and line feeds. Words whose first line isn't the title, a
+  renamed task's, are drawn whole, so a renamed chat's full task page
+  keeps its brief even if it is only a first line. The page compares
+  the words with the title it reads, never a name. One function
+  of the shared parts says it, `shared::only_title`, given the words
+  and the title (`common::chat::only_title`). It holds on the terminal's inbox
   cards, the goal's page's needs bands, which draw
   those cards, and an agent's task's "Task brief" (`task.md`, 2).
   Needs you's held task, funds and person task cards, whose from line

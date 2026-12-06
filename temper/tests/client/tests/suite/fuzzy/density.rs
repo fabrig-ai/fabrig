@@ -1333,7 +1333,6 @@ fn wake() -> c::WakePolicy {
 }
 fn chip(task: u64, project: u32) -> c::Chip {
     c::Chip {
-        name: None,
         task,
         title: text(b"Make a change"),
         executor: c::ChipExecutor::Party { party: 1 },

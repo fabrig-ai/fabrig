@@ -241,6 +241,7 @@ fn load(
         range,
         tasks: None,
         parts: None,
+        timeline: None,
     };
     super::load_read(core, slot, pending)
 }

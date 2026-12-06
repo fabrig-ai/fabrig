@@ -246,7 +246,7 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
         {
             words.text(b, Word::ToolSeparator, &[]);
             words.text(b, Word::ChatRowGoal, &[]);
-            let title = crate::shared::chat_row_title(chip);
+            let title = crate::shared::row_title(chip.title.bytes());
             crate::bindings::link(b, &title, bindings.insert(Act::Go { address: Address::Task { task: goal } }));
             b.text(Run::Plain, &title);
             b.close();
@@ -281,7 +281,7 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
     b.close();
     b.open(Role::Paragraph);
     b.style(crate::look::CHATS_LINE);
-    let title = crate::shared::chat_row_title(&line.chip);
+    let title = crate::shared::row_title(line.chip.title.bytes());
     b.name(&title);
     b.text(Run::Plain, &title);
     b.close();

@@ -206,7 +206,7 @@ fn ended_piece(project: u32, row: &c::TaskLine) -> Option<EndedPiece> {
         task,
         way,
         place: 0,
-        title: copy_of(crate::pages::chat::display_title(&row.chip)),
+        title: copy_of(row.chip.title.bytes()),
         ended_at,
         outcome: outcome(&row.chip),
         linkable: !row.summary_only,

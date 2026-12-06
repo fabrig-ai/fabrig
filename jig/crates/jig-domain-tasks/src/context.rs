@@ -198,10 +198,7 @@ fn work_lineage(domain: &Domain, task: &TaskRecord, root: Option<u64>) -> Box<[W
                 && (row.number == number || !row.flags.conversation)
                 && domain.work_record(row.number).is_some()
             {
-                let words = &row.spec.words;
-                let end = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
-                let line = words.get(..end).expect("first line prefix");
-                let title = skein_lib::bytes::utf8_prefix(line, skein_lib::usize_of(WORK_ROOT_TITLE_BYTES));
+                let title = skein_lib::bytes::utf8_prefix(row.title(), skein_lib::usize_of(WORK_ROOT_TITLE_BYTES));
                 roots
                     .push(WorkRootContext { task: row.number, title: title.into(), flags: row.flags })
                     .expect("bounded requester chain");

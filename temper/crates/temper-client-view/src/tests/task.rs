@@ -1109,10 +1109,9 @@ fn a_named_chat_task_keeps_its_original_brief() {
     const BRIEF: &[u8] = b"Release the runner";
     let mut task = f::delegate();
     task.activity = 0;
-    task.chip.name = Some(fixtures::delegation::text(NAME));
-    task.chip.title = f::document_words(BRIEF);
+    task.chip.title = f::document_words(NAME);
     task.spec.specification.words = fixtures::goal::text(BRIEF);
-    task.lineage_chips.get_mut(1).unwrap().name = Some(fixtures::delegation::text(b"Parent chat"));
+    task.lineage_chips.get_mut(1).unwrap().title = f::document_words(b"Parent chat");
     let root = f::agent_root(task, None, false);
     for view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
         let tree = view.tree();

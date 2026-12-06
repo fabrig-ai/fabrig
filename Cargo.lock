@@ -2179,6 +2179,7 @@ dependencies = [
  "jig-domain-views",
  "jig-protocol-engine-clients-codec",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-protocol-transcript",
  "skein-codec",
  "skein-codegen",

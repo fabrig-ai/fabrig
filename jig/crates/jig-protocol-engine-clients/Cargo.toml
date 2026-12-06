@@ -37,3 +37,4 @@ jig-client-view = {path = "../jig-client-view"}
 jig-client-protocol-link = {path = "../jig-client-protocol-link"}
 jig-client-domain.workspace = true
 jig-client-test-records = {path = "../../testing/jig-client-test-records"}
+jig-protocol-store-kit.workspace = true

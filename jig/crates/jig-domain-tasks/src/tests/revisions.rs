@@ -2313,6 +2313,60 @@ fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_i
 }
 
 #[test]
+fn a_timeline_event_keeps_the_title_at_its_write() {
+    use crate::timeline::TimelineKind;
+    const TASK: u64 = 12;
+    const NAME: &[u8] = b"Login fix";
+    let mut h = Harness::new();
+    let mut row = task(TASK, &[]);
+    row.spec = spec(b"Fix the login page\nIt fails on Safari");
+    h.make(vec![row]);
+    h.amend(TASK, Amendment { name: Some(NAME.into()), ..amendment() });
+    let fact = h.stored.values().find_map(|row| {
+        let Stored::Timeline(fact) = row else { return None };
+        (fact.address == TASK && fact.event.kind == TimelineKind::Amended { actor: Party::Person(REQUESTER) })
+            .then_some(fact)
+    });
+    assert_eq!(fact.expect("the rename event").event.task.title.as_ref(), NAME);
+}
+
+#[test]
+fn a_need_answer_keeps_the_title_at_its_write() {
+    use crate::timeline::{NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, PersonForm, TimelineKind};
+    const TASK: u64 = 12;
+    const ANSWERER: u64 = 10;
+    const PROJECT: u32 = 1;
+    const NAME: &[u8] = b"Login fix";
+    let mut h = Harness::with_person_reports();
+    let address = PersonAddress::Person(ANSWERER);
+    let mut row = person_report(TASK, &[], address);
+    row.spec = spec(b"Fix the login page\nIt fails on Safari");
+    h.make(vec![row]);
+    let need = NeedIdentity { task: TASK, object: NeedObject::PersonTask };
+    let question = NeedQuestion::PersonTask {
+        words: NeedText { bytes: b"Can you check Safari?".as_slice().into(), cut: false },
+        form: PersonForm::Words,
+    };
+    let scope = NeedScope { project: PROJECT, audience: Box::new([address]) };
+    h.domain.expose_need(TASK, need, question, scope, h.env.wall, &mut Queue::uncapped());
+    h.amend(TASK, Amendment { name: Some(NAME.into()), ..amendment() });
+    h.send(Event::AnswerPerson {
+        reply_to: to(),
+        task: TASK,
+        person: ANSWERER,
+        result: TaskResult::Report { words: b"Checked".as_slice().into() },
+    });
+    let answer = h.stored.values().find_map(|row| {
+        let Stored::Timeline(fact) = row else { return None };
+        match fact.event.kind {
+            TimelineKind::NeedAnswered { .. } => Some(fact),
+            _ => None,
+        }
+    });
+    assert_eq!(answer.expect("the answer event").event.task.title.as_ref(), NAME);
+}
+
+#[test]
 fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
     use crate::timeline::TimelineKind;
     let mut h = Harness::new();

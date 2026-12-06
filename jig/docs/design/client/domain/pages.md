@@ -230,7 +230,7 @@ activity, the conversation, comes first.
   template's label, across projects or in one, by last activity; live
   ones first, watched; ended ones read below them a page at a time,
   through the engine's index of ended tasks by requester (contract/reads.md,
-  1.1). Each line is the chat's task line (contract/documents.md, 1): its name,
+  1.1). Each line is the chat's task line (contract/documents.md, 1): its title,
   its project, what it is doing in words, its turns not yet read, what
   it waits on, its live delegates counted, and its spend.
 - **Starting a chat:** a project and the first words. `shapes::chat`
@@ -287,7 +287,8 @@ activity, the conversation, comes first.
 
 ### 5.1 Its header
 
-- **What it is:** its number, its title (its spec's first line), its
+- **What it is:** its number, its title (its name where its requester
+  gave one, else its spec's first line), its
   project, whether it is tracked (a goal), and its priority if so.
 - **Who carries it out:** an agent and its charter ("an incident lead");
   a procedure and its connector ("infrastructure's remediate"); a party
@@ -569,8 +570,9 @@ inbox, withdrawn, with R's result saying why.
 - **Digests:** what happened while the party was away, beyond updates.
 - **A plan as a graph,** rather than "after" on each line.
 - **Comparing attempts** of one task side by side.
-- **Naming a chat:** a chat is named by its first words; whether its
-  person names it, or the chat proposes a name.
+- **Naming a chat:** whether the chat proposes a name; its person names
+  it today, and the name is its title (`../../domain/tasks/README.md`, 3,
+  *Its title*).
 - **A board across projects,** for a party with several.
 - **A person's own LLM accounts:** the `accounts` watch (contract/watches.md,
   1.1) gives every party theirs, with their sign-ins under way; which

@@ -89,15 +89,6 @@ pub struct Facts<'a> {
     pub said: Option<Said<'a>>,
     pub steps: Option<u8>,
 }
-/// The words naming a task in the client, separate from the spec's first line.
-#[must_use]
-pub fn display_title(chip: &c::Chip) -> &[u8] {
-    match &chip.name {
-        Some(name) => name.bytes(),
-        None => chip.title.bytes(),
-    }
-}
-
 #[must_use]
 pub fn facts(task: &c::Task) -> Facts<'_> {
     let kind = kind(&task.result_contract);
@@ -151,7 +142,7 @@ pub fn facts(task: &c::Task) -> Facts<'_> {
             | c::ChipExecutor::Role { .. } => false,
         },
         state,
-        title: display_title(&task.chip),
+        title: task.chip.title.bytes(),
         said,
         steps: if kind == Kind::Change {
             Some(if state == State::Landed || state == State::Cleared || state == State::Uncleared { 4 } else { 0 })

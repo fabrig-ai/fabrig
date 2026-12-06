@@ -97,6 +97,7 @@ pub(super) fn start(
             range: Range { party, scope: Scope::Task { task }, after: None, backwards: false, rows, bytes },
             tasks: None,
             parts: None,
+            timeline: None,
         },
     );
     let range = match project {

@@ -563,7 +563,7 @@ fn deletion_takes_shrunk_summaries_and_indexes_before_a_queued_pass() {
 }
 
 #[test]
-fn a_cancelled_chats_name_stays_on_its_ended_and_summary_chips() {
+fn a_renamed_chat_keeps_its_title_after_summary_compaction() {
     use crate::operations::{naming, task_op};
     use jig_core_world::reads;
     use jig_domain_contract::ops::Op;
@@ -579,8 +579,7 @@ fn a_cancelled_chats_name_stays_on_its_ended_and_summary_chips() {
     reads::ask(&mut world, 1, core::reads::Read::Task { task });
     let core::reads::Answer::Ended(ended) = reads::latest(&world) else { panic!("ended chat") };
     let core::reads::EndedValue::Task { document, .. } = &ended.value else { panic!("full ended chat") };
-    assert_eq!(document.chip.name.as_deref(), Some(name.as_slice()));
-    let title = document.chip.title.clone();
+    let ended_chip = document.chip.clone();
 
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(record))) =
         &world.store.rows[&key(tasks::Key::Ended(task))]
@@ -599,6 +598,7 @@ fn a_cancelled_chats_name_stays_on_its_ended_and_summary_chips() {
     let core::reads::Answer::Tasks(page) = reads::latest(&world) else { panic!("task lines") };
     let core::reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("ended lines") };
     let row = rows.iter().find(|line| line.chip.number == task).expect("summary line");
-    assert_eq!(row.chip.name.as_deref(), Some(name.as_slice()));
-    assert_eq!(row.chip.title, title);
+    for chip in [&ended_chip, &row.chip] {
+        assert_eq!(chip.title, core::documents::Text { bytes: name.as_slice().into(), cut: false });
+    }
 }

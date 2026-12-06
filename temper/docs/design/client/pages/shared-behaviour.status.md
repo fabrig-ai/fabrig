@@ -1,6 +1,7 @@
 # shared-behaviour: status
 
-2026-12-04. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
+2026-12-06. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
+
 
 
 

@@ -195,7 +195,6 @@ pub fn chip(value: &d::Chip, limits: &w::Limits) -> Result<w::Chip, w::Problem> 
                 executor: chip_executor(value)?,
                 phase: compact(&value.phase),
                 details: 1,
-                name: value.name.clone(),
             },
         }))
         .expect("chip root");

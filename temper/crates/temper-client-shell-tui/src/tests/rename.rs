@@ -5,7 +5,8 @@ use temper_client_domain::pages::chat_name;
 
 const PROJECT: u32 = 3;
 const CHAT: u64 = 4;
-const NAME: &[u8] = b"A name. All of it";
+const TITLE: &[u8] = b"A name. All of it";
+const SHORT_TITLE: &[u8] = b"A name.";
 const DRAFT: &[u8] = b"a thought in progress";
 const RENAME: Event = Event::Own { command: Own::Rename };
 const CANCEL: Event = Event::Act { act: Act::ChatName(chat_name::Act::Cancel) };
@@ -25,8 +26,8 @@ fn no_send(duties: &Duties) {
     assert_eq!(sent_ask(duties), []);
 }
 
-fn row_tasks(name: Option<&[u8]>, ended: bool) -> w::Tasks {
-    let chip = close::task_with_name(NEWEST, ROW_TITLE, ended, None, name).chip;
+fn row_tasks(title: &[u8], ended: bool) -> w::Tasks {
+    let chip = close::task_with_title(NEWEST, title, ended, None).chip;
     let mut line = records::task_line_record_with_chip(chip);
     line.project = PROJECT;
     line.last_activity = 2;
@@ -37,7 +38,7 @@ fn row_tasks(name: Option<&[u8]>, ended: bool) -> w::Tasks {
 }
 
 fn launchpad() -> (Host, u64) {
-    watched_home(&row_tasks(None, false))
+    watched_home(&row_tasks(ROW_TITLE, false))
 }
 
 fn open_row(host: &mut Host) {
@@ -77,7 +78,7 @@ fn chat() -> (Host, u64) {
     let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
     let duties = admit_watches(&mut host, duties);
     let watched = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
-    let mut task = close::task_with_name(CHAT, b"The spec's first line", false, None, Some(NAME));
+    let mut task = close::task_with_title(CHAT, TITLE, false, None);
     task.requester = w::Requester::Person(w::RequesterPerson { value: 7 });
     task.acts = close::offers(&[w::ActKind::Amend, w::ActKind::Stop, w::ActKind::Message]);
     let duties = delivery(&mut host, watched, &w::DeliveryValue::Task(Box::new(task)));
@@ -205,7 +206,7 @@ fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     assert!(host.root.pages().chat_name().is_none());
     assert!(text(&mut host).contains("❯ Rename the billing tables  "));
 
-    delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(Some(LEDGER), false)));
+    delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(LEDGER, false)));
     let frame = text(&mut host);
     assert!(frame.contains("❯ Ledger tables  "), "{frame}");
     assert_eq!(host.view.picked(), Some((ROW, true)));
@@ -220,7 +221,7 @@ fn escape_from_a_chat_rename_restores_the_message_without_stopping_the_turn() {
     host.frame();
     assert_eq!(host.event_of(&Key::Escape), Some(Event::Command { command: Command::Pause }));
     no_send(&give(&mut host, RENAME));
-    rename_box(&mut host, NAME, 0);
+    rename_box(&mut host, SHORT_TITLE, 0);
     no_send(&key(&mut host, Key::Control(b'k')));
     assert!(text(&mut host).contains("New name for T4 · Enter renames · Esc keeps it"));
     edit(&mut host, b"Discard this name");
@@ -231,7 +232,7 @@ fn escape_from_a_chat_rename_restores_the_message_without_stopping_the_turn() {
     let shown = text(&mut host);
     assert_eq!(host.focus.node, host.view.box_node());
     assert_eq!(usize::try_from(host.focus.caret).unwrap(), DRAFT.len());
-    assert!(shown.contains(" A name. All of it ──"), "{shown}");
+    assert!(shown.contains(" A name. ──"), "{shown}");
 }
 
 #[test]
@@ -239,7 +240,7 @@ fn a_refused_chat_rename_keeps_the_edit_and_notices_each_answer_once() {
     let (mut host, _) = chat();
     typed(&mut host, b"/rename");
     no_send(&give(&mut host, Event::Send)); // Whole, without pressing a menu item.
-    rename_box(&mut host, NAME, 0);
+    rename_box(&mut host, SHORT_TITLE, 0);
     edit(&mut host, b"/x");
     for _ in [0, 1] {
         let exchange = save(&mut host, CHAT, b"/x");
@@ -318,7 +319,7 @@ fn a_chat_ending_elsewhere_returns_focus_to_the_box() {
     let (mut host, watched) = drafted_row();
     host.tell(Told::ClosedChats { shown: true });
     replace_name(&mut host, LEDGER);
-    no_send(&delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(None, true))));
+    no_send(&delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(ROW_TITLE, true))));
     assert!(host.root.pages().chat_name().is_none());
     assert_eq!(host.view.picked(), None);
     assert_eq!(host.view.row_name_node(), None);

@@ -20,7 +20,7 @@
   an agent's page its lineage (`../task.md`); the browser's terminal look
   keeps "✦ PROJECT /", having no rail (`terminal.md`, 1, *The top line*).
 - **A chat's bar** holds its path, its level-1 heading named "TN · TITLE", the
-  chat's task number and its title (a chat's first message, whole), and at its
+  chat's task number and its title, whole (*A chat's name*, below), and at its
   right, in this order:
   1. *Its number:* "T4", the same pixels as the mock's `.byline`. The browser
      alone draws it, as the terminal's heading says it; on a phone it goes.
@@ -122,17 +122,21 @@
   1440 px, the rail open, the bar is one line (the look request
   `chat-path`). Below about 1100 px the row wraps, and a
   phone keeps the heading above the controls.
-- **A chat's name** (the look request `chat-names`): wherever the client
-  names a chat, it shows the name its person gave it in place of its
-  title, in the browser and the terminal alike. The name is jig's task
-  name on its chip (`jig/docs/design/domain/tasks/README.md`, 3, *Its
-  name*). Each line cuts it as it cuts a title (`../shared-behaviour.md`,
-  1, *A task's title on a line*). The chat bar's heading cuts the name
-  by length alone, never at a sentence's end; its accessible name is
-  "TN · NAME", and its hint gives the whole name where it is cut. A chat
-  never named keeps its title and its usual cuts. The request and brief
-  keep their original words; `temper ctl` and the chat's agent still use
-  the title, the spec's first line.
+- **A chat's name** (the look request `chat-names`; the user's request
+  of 2026-12-06): a chat has one title, and renaming it changes it. The
+  title is jig's: the name its person gave it where there is one, else
+  its first message's first line, the only words a chip, a line or any
+  read names a task by (`jig/docs/design/domain/tasks/README.md`, 3, *Its
+  title*). So wherever the client names a chat, in the browser, the
+  terminal and `temper ctl` alike, it shows the title it reads, and no
+  page chooses between a name and a first line: none reads a name. Each
+  line cuts the title as it cuts any (`../shared-behaviour.md`, 1, *A
+  task's title on a line*), and the chat bar's heading cuts it as *A
+  chat's heading is short* says, a renamed chat's as any: a name holding
+  a sentence's end is cut there, its hint giving it whole (decided for
+  the user, 2026-12-06, so that one rule cuts every title and every
+  unnamed chat keeps its heading). The chat's first message and its
+  brief keep their words whole, where they are the words themselves.
 - **Renaming a chat** (the request: "The web's chat heading offers
   Rename, as the rail does for a project"; `../../view-navigation.md`, 1,
   *Rename*): "Rename" on the chat's bar, before Pause or Resume, offered
@@ -142,7 +146,8 @@
   talk.
   - *Pressed,* the heading is the form, and "Rename" leaves the bar while
     it is open: the name's field, filling the heading's place, its value
-    the chat's name where it has one, else its heading's short form, the
+    the heading's short form of the chat's title, for every chat,
+    renamed or not, since no read says which, the
     focus on it, then "Save", primary and small. The field's Enter or
     "Save" sends jig's `Amend` of the chat with its name alone and no
     revision, the words without the spaces at their ends, the reason
@@ -153,7 +158,7 @@
     and closes the form. Its words are kept within the name's bound, 256
     bytes.
   - *Answered* amended, the form closes and the chat's chip brings the
-    name wherever it shows; refused, the form stays and says why under
+    new title wherever it shows; refused, the form stays and says why under
     its field, the refusal in the view's words (`chats::outcome_text`). A
     closed form leaves the focus on the composer.
   - *Its state,* the root's, one for both shells: the rename, at most
@@ -281,7 +286,7 @@
   first-sentence short form. Default: derive the heading in the view and
   keep the stored title whole, as the `chat-title` request asks for now.
 - **Taking a name away** (1, *Renaming a chat*): jig offers none, so a
-  named chat never shows its first words' short form again. Default:
+  named chat's title never goes back to its first words. Default:
   none; a later request may add one.
 
 ## 4. Open questions on a new chat

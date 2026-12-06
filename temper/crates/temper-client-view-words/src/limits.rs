@@ -269,7 +269,7 @@ impl Limits {
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
             // One chat request, one composer and the Start goal request, each at long_text.
             .checked_add(receiving.long_text.checked_mul(3)?)?
-            // A rename's value opens with the name or a heading of up to 72 Unicode scalars (288 bytes).
+            // A rename's value opens with the heading, up to 72 Unicode scalars (288 bytes).
             .checked_add(jig_client::contract::TASK_NAME_BYTES.max(288))?
             // One question read whole.
             .checked_add(receiving.long_text)?

@@ -196,6 +196,7 @@ pub(crate) struct EndedChat {
     pub(crate) project: u32,
     pub(crate) at: Option<skein_lib::Wall>,
     pub(crate) chip: crate::documents::Chip,
+    pub(crate) origin_title: Option<Box<[u8]>>,
     pub(crate) line: Option<crate::documents::TaskLine>,
     pub(crate) last_reply: u64,
 }
@@ -396,8 +397,21 @@ impl Core {
             None
         };
         let chip = crate::documents::chip_from_row(limits, row).expect("ended chip has no whole resource paths");
-        let chat =
-            EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply() };
+        // Origin words have their own bound, independent of the cached chip's.
+        let origin_title = if row.flags.conversation {
+            Some(Box::from(crate::reads::parts::origin::bounded(row.title())))
+        } else {
+            None
+        };
+        let chat = EndedChat {
+            party,
+            project: row.project,
+            at: row.ended_at,
+            chip,
+            origin_title,
+            line,
+            last_reply: row.last_reply(),
+        };
         self.inbox.cache_ended_chat(&limits.people, &self.people, row.number, chat);
     }
 }

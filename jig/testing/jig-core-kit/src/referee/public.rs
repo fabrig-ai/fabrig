@@ -290,10 +290,13 @@ impl Referee {
                 references.push(parent);
             }
             let Some(row) = rows.get(&line.task) else { return Err(Broken::Membership) };
-            let first = row.spec.words.split(|b| *b == b'\n').next().expect("first line");
-            if line.title.bytes.as_ref() != first.get(..line.title.bytes.len()).ok_or(Broken::Fields)?
+            let title = match &row.name {
+                Some(name) => name.as_ref(),
+                None => row.spec.words.split(|b| *b == b'\n').next().expect("first line"),
+            };
+            if line.title.bytes.as_ref() != title.get(..line.title.bytes.len()).ok_or(Broken::Fields)?
                 || line.title.bytes.len() > 256
-                || line.title.cut != (first.len() > line.title.bytes.len())
+                || line.title.cut != (title.len() > line.title.bytes.len())
             {
                 return Err(Broken::Fields);
             }

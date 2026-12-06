@@ -173,7 +173,6 @@ fn a_job_chip_round_trips_wire_to_domain_to_wire() {
     let mut details = crate::tests::chip_details(c::ChipPhase::Active(c::RunStage::Running { attempt: 1 }));
     details.details.executor = c::Executor::Job { kind: 7 };
     let chip = c::Chip {
-        name: None,
         task: 8,
         title: c::DocumentText::complete(c::Text::new(Box::from(b"job task".as_slice()), 32).expect("fixture title")),
         executor: c::ChipExecutor::Job { kind: 7 },
