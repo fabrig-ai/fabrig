@@ -312,6 +312,7 @@ fn value_details_text(value: &c::SettingValue, overlay: Option<&c::Overlay>, out
             }
         }
         c::SettingValue::Template(template) => {
+            cadence_text(template.cadence, out);
             if let Some(choice) = &template.llm
                 && let Some(later) = &choice.later
             {
@@ -341,6 +342,47 @@ fn value_details_text(value: &c::SettingValue, overlay: Option<&c::Overlay>, out
         | c::SettingValue::Limits(_) => {}
     }
 }
+fn cadence_text(cadence: Option<c::Cadence>, out: &mut Text) {
+    out.put(b"cadence: ");
+    let Some(cadence) = cadence else {
+        out.put(b"none\n");
+        return;
+    };
+    out.put(b"every ");
+    let nanos = cadence.period.as_nanos();
+    for (unit, words) in [
+        (86_400_000_000_000, b"d".as_slice()),
+        (3_600_000_000_000, b"h"),
+        (60_000_000_000, b"m"),
+        (1_000_000_000, b"s"),
+        (1_000_000, b"ms"),
+        (1, b"ns"),
+    ] {
+        if nanos.is_multiple_of(unit) {
+            out.number(nanos.checked_div(unit).expect("nonzero period unit"));
+            out.put(words);
+            break;
+        }
+    }
+    out.put(b" from ");
+    let utc = cadence.anchor.utc_second();
+    let fraction = cadence.anchor.as_nanos() % 1_000_000_000;
+    if fraction == 0 && cadence.anchor.as_secs().is_multiple_of(60) {
+        out.put(utc.get(..16).expect("UTC minute"));
+    } else {
+        out.put(utc.get(..19).expect("UTC second"));
+        if fraction != 0 {
+            out.put(b".");
+            let digits = skein_lib::Decimal::of(fraction);
+            for _ in digits.as_bytes().len()..9 {
+                out.put(b"0");
+            }
+            out.put(digits.as_bytes());
+        }
+    }
+    out.put(b"Z\n");
+}
+
 pub fn proposal_text(proposal: c::ProposalKey, out: &mut Text) {
     let (tag, owner) = match proposal.proposer {
         c::Proposer::Task(n) => (b"t".as_slice(), n),

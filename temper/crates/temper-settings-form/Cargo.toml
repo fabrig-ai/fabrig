@@ -13,6 +13,7 @@ skein-lib.workspace = true
 skein-json.workspace = true
 skein-codec.workspace = true
 jig-client-protocol-wire.workspace = true
+jig-domain-contract.workspace = true
 temper-client-protocol-wire.workspace = true
 
 [dev-dependencies]

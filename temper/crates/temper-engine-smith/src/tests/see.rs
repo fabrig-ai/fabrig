@@ -288,6 +288,44 @@ fn settings(answer: jig_domain_core::SettingsAnswer) -> SeeAnswer {
 }
 
 #[test]
+fn see_settings_template_7_shows_its_cadence() {
+    use jig_domain_core::{SettingsAnswer, Template, reads::SettingDocument, settings::Value, tasks};
+    use skein_lib::{Duration, Wall};
+    let answer = settings(SettingsAnswer::Setting(SettingDocument {
+        project: None,
+        overlay: None,
+        setting: Setting::Template(7),
+        revision: 1,
+        value: Some(Value::Template(Box::new(Template {
+            number: 7,
+            name: Some(b"standing-role".as_slice().into()),
+            shown: b"standing role".as_slice().into(),
+            resources: Box::default(),
+            executor: jig_domain_core::people::TemplateExecutor::Chosen,
+            contract: tasks::Contract::Report { words: 1024 },
+            budget: tasks::TemplateBudget::Given,
+            deadline: tasks::TemplateDeadline::None,
+            shallower: 1,
+            tracked: None,
+            flags: tasks::Flags { ended_by: tasks::EndedBy::Standing, listed: true, ..tasks::Flags::PLAIN },
+            label: 3,
+            grace: None,
+            llm: None,
+            cadence: Some(tasks::Cadence {
+                anchor: Wall::from_nanos(1_796_623_200_000_000_000),
+                period: Duration::from_secs(604_800),
+            }),
+        }))),
+        application: None,
+        proposed: None,
+    }));
+    let (text, error) = rendered("settings template 7", 0, answer, 20_000);
+    assert!(!error, "{text}");
+    assert!(text.contains(r#""cadence":{"anchor_ms":1796623200000,"period_ms":604800000}"#), "{text}");
+    assert!(text.contains("\ncadence: every 7d from 2026-12-07T06:00Z\n"), "{text}");
+}
+
+#[test]
 fn an_unknown_deployment_landing_rule_names_the_project_read_only_when_held() {
     for (project_landing_rule, expected) in [
         (

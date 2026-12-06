@@ -561,6 +561,10 @@ pub(crate) fn documents_me_template(value: &w::Template, limits: &Limits) -> Res
         label: value.label,
         grace: value.grace,
         llm: llm_choice(value.llm.as_ref(), limits)?,
+        cadence: match &value.cadence {
+            Some(cadence) => Some(c::Cadence { anchor: Wall::from_nanos(cadence.anchor), period: cadence.period }),
+            None => None,
+        },
     })
 }
 
@@ -1437,7 +1441,10 @@ pub(crate) fn settings_wire_template(value: &c::Template, limits: &w::Limits) ->
         resources.push(w::Symbol { connector: resource.connector, symbol: resource.symbol }).expect("same capacity");
     }
     Ok(w::Template {
-        cadence: None,
+        cadence: match value.cadence {
+            Some(cadence) => Some(w::Cadence { anchor: cadence.anchor.as_nanos(), period: cadence.period }),
+            None => None,
+        },
         name: value.name.clone(),
         resources,
         number: value.number,

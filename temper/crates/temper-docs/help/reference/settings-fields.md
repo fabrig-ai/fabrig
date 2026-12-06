@@ -221,6 +221,12 @@ Executor and defaults for new tasks.
 - label:u32;Groups ended tasks in lists; no other effect.
 - grace:ns|null;Chat closing time/null; unfinished runs cancel then. Beyond deployment limit: `grace` refusal.
 - llm:llm|null;Asked models; null: charter's default.
+- cadence:cadence|null;? only with `flags.ended_by` standing; absent or null: none.
+
+## cadence
+Fixed turns from a UTC anchor.
+- anchor_ms:u64;Anchor in Unix milliseconds.
+- period_ms:u64;Period in milliseconds, 3600000 to 31622400000 inclusive.
 
 ## symbol
 Resource resolved at creation.

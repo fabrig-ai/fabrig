@@ -3603,6 +3603,41 @@ fn settings_show_project_areas_prints_the_named_charter_without_resolving_it() {
 }
 
 #[test]
+fn settings_show_template_cadence_applies_again_unchanged() {
+    let (_, c::SettingValue::Template(mut template)) = values().remove(1) else { panic!("template") };
+    template.number = 7;
+    template.name = Some(b"standing-role".as_slice().into());
+    template.shown = c::DocumentText::complete(words("standing role"));
+    template.flags.ended_by = c::EndedBy::Standing;
+    template.executor = c::TemplateExecutor::Chosen;
+    template.budget = c::TemplateBudget::Given;
+    template.deadline = c::TemplateDeadline::None;
+    template.tracked = None;
+    template.label = 3;
+    template.grace = None;
+    template.llm = None;
+    template.cadence =
+        Some(c::Cadence { anchor: Wall::from_nanos(1_796_623_200_000_000_000), period: Duration::from_secs(604_800) });
+    let setting = c::Setting::Template(c::SettingNumber { number: 7 });
+    let value = c::SettingValue::Template(template);
+    let answer = read(&["settings", "show", "template", "7"], setting_read(setting, value.clone()));
+    assert_eq!(answer.status, 0);
+    let text = core::str::from_utf8(&answer.stdout).expect("settings text");
+    assert!(text.contains("\ncadence: every 7d from 2026-12-07T06:00Z\n"), "{text}");
+    golden("settings_value_template_cadence", &answer.stdout);
+
+    let answer = read(&["settings", "show", "template", "7", "--json"], setting_read(setting, value.clone()));
+    assert_eq!(answer.status, 0);
+    let file = file_from_setting(&answer.stdout);
+    let (root, call) = changed(&file, false);
+    let c::Ask::ChangeSettings(change) = fixtures::act_ask(&root, call) else { panic!("settings apply") };
+    assert_eq!(
+        change.items.as_slice(),
+        &[c::SettingItem { setting, edit: c::SettingEdit::Set(c::SettingSet { value }) }]
+    );
+}
+
+#[test]
 fn settings_show_template_resources_are_readable_when_present() {
     for resources in [list([]), list([c::Symbol { connector: 1, symbol: 1 }, c::Symbol { connector: 2, symbol: 3 }])] {
         let (setting, c::SettingValue::Template(mut template)) = values().remove(1) else { panic!("template") };

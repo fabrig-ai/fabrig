@@ -1,5 +1,6 @@
 //! Neutral whole settings values and the four settings read views.
 use alloc::boxed::Box;
+pub use jig_domain_contract::ops::Cadence;
 use skein_lib::{Duration, List, Wall};
 pub const AUTHORITY_MODELS: u32 = 64;
 /// Mirrors jig-domain-people's settings numbers without a client-domain dependency.
@@ -572,6 +573,7 @@ pub struct TaskFlags {
     pub retention: Retention,
     pub ended_by: EndedBy,
 }
+/// A whole task template (jig/docs/design/protocol/configuration-templates.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
     pub name: Option<Box<[u8]>>,
@@ -590,6 +592,7 @@ pub struct Template {
     pub grace: Option<Duration>,
     /// The LLM choice the template gives its task; `None` is its charter's default.
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TemplateBudget {

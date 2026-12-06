@@ -825,6 +825,100 @@ fn template(bytes: &[u8], limits: &Limits) -> c::Template {
     let c::SettingValue::Template(value) = &set.value else { panic!("template") };
     *value.clone()
 }
+const ROLE_SETTING: &[u8] = br#"{"kind":"template","number":7}"#;
+// Stock template 7 with its weekly cadence (temper/docs/design/domain/agent/standing.md, 2).
+const ROLE_PREFIX: &[u8] = br#"{"resources":[],"number":7,"name":"standing-role","shown":"standing role","executor":"chosen","contract":{"report":{"words":1024}},"shallower":1,"budget":"given","deadline":"none","tracked":null,"flags":{"conversation":false,"listed":true,"retention":"kept","ended_by":""#;
+const WEEKLY: &[u8] = br#"{"anchor_ms":1796623200000,"period_ms":604800000}"#;
+fn role_file(ending: &[u8], cadence: Option<&[u8]>) -> Box<[u8]> {
+    let prefix = joined(&[ROLE_PREFIX, ending, br#""},"label":3,"grace":null,"llm":null"#]);
+    let value = match cadence {
+        Some(value) => joined(&[&prefix, br#","cadence":"#, value, b"}"]),
+        None => joined(&[&prefix, b"}"]),
+    };
+    joined(&[br#"{"items":[{"setting":"#, ROLE_SETTING, br#","set":"#, &value, b"}]}"])
+}
+
+#[test]
+fn a_standing_template_cadence_round_trips_byte_for_byte_through_jigs_wire() {
+    let limits = Limits::standard();
+    let bytes = role_file(b"standing", Some(WEEKLY));
+    let value = template(&bytes, &limits);
+    assert_eq!(
+        value.cadence,
+        Some(c::Cadence {
+            anchor: skein_lib::Wall::from_nanos(1_796_623_200_000_000_000),
+            period: Duration::from_secs(604_800),
+        })
+    );
+    let wire = crate::wire::settings_wire_template(&value, &limits.settings).unwrap();
+    let record = wire.encode(&limits.settings).unwrap();
+    let wire =
+        jig_client_protocol_wire::Template::decode(&limits.settings, &mut skein_lib::Reader::new(&record)).unwrap();
+    let restored = crate::wire::documents_me_template(&wire, &limits).unwrap();
+    assert_eq!(restored, value);
+    let setting = c::Setting::Template(c::SettingNumber { number: 7 });
+    let value = c::SettingValue::Template(Box::new(restored));
+    let bounds = JsonLimits { depth: 32, length: 8192 };
+    let mut measure = Encoder::measure(&bounds);
+    encode_policy_file(setting, &value, &mut measure);
+    let mut out = Encoder::write(measure.measured().unwrap(), &bounds);
+    encode_policy_file(setting, &value, &mut out);
+    assert_eq!(out.finish(), bytes);
+}
+
+#[test]
+fn omitted_and_null_template_cadences_read_as_none() {
+    for cadence in [None, Some(b"null".as_slice())] {
+        assert_eq!(template(&role_file(b"standing", cadence), &Limits::standard()).cadence, None);
+    }
+}
+
+#[test]
+fn invalid_template_cadences_name_the_item_and_member() {
+    for (ending, cadence, why) in [
+        (b"result".as_slice(), WEEKLY, b"template.cadence: requires flags.ended_by standing".as_slice()),
+        (
+            b"standing",
+            br#"{"anchor_ms":0,"period_ms":3599999}"#,
+            b"template.cadence.period_ms: outside cadence period bounds",
+        ),
+        (
+            b"standing",
+            br#"{"anchor_ms":0,"period_ms":31622400001}"#,
+            b"template.cadence.period_ms: outside cadence period bounds",
+        ),
+        (
+            b"standing",
+            br#"{"anchor_ms":18446744073710,"period_ms":3600000}"#,
+            b"template.cadence.anchor_ms: integer bound",
+        ),
+    ] {
+        let error = file::decode(&role_file(ending, Some(cadence)), &Limits::standard()).unwrap_err();
+        assert_eq!(error, joined(&[b"settings file item 1: ", why]));
+    }
+}
+
+#[test]
+fn a_template_view_shows_cadence_in_words_or_none() {
+    let limits = Limits::standard();
+    for (cadence, words) in
+        [(Some(WEEKLY), b"cadence: every 7d from 2026-12-07T06:00Z\n".as_slice()), (None, b"cadence: none\n")]
+    {
+        let value = template(&role_file(b"standing", cadence), &limits);
+        let view = c::ReadValue::Setting(Box::new(c::SettingDocument {
+            project: None,
+            overlay: None,
+            setting: c::Setting::Template(c::SettingNumber { number: 7 }),
+            revision: 1,
+            value: Some(c::SettingValue::Template(Box::new(value))),
+            application: None,
+            proposed: None,
+        }));
+        let text = crate::settings_text(&view, None, &limits);
+        assert!(text.ends_with(words), "{text:?}");
+    }
+}
+
 const TEMPLATE_SETTING: &[u8] = br#"{"kind":"template","number":33}"#;
 const TEMPLATE_VALUE: &[u8] = br#"{"number":33,"executor":{"charter":1},"contract":{"report":{"words":1024}},"shallower":1,"budget":"given","deadline":"none","tracked":1,"flags":{"conversation":false,"listed":true,"retention":"kept","ended_by":"result"},"label":1,"grace":null,"llm":null,"#;
 
@@ -1194,7 +1288,7 @@ fn a_templates_closer_reads_and_writes() {
     let original = joined(&[
         br#"{"items":[{"setting":{"kind":"template","number":4},"set":{"resources":[],"#,
         TEMPLATE_PREFIX.strip_prefix(br#"{"items":[{"setting":{"kind":"template","number":4},"set":{"#).unwrap(),
-        b"null",
+        br#"null,"cadence":null"#,
         SUFFIX,
     ]);
     let at = skein_lib::bytes::find(&original, br#""ended_by":"result""#).unwrap();

@@ -1,5 +1,5 @@
 use super::{Bound, Choice, Field, Form, Limit, Shape, Value, Width, Word};
-pub static FORMS: [Form; 96] = [
+pub static FORMS: [Form; 97] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -21,6 +21,7 @@ pub static FORMS: [Form; 96] = [
     Form { shape: Shape::WakeRule, name: b"wake_rule", choice: Choice::One { words: &[Word { word: b"never", line: b"It waits for the task's next run." }, Word { word: b"immediate", line: b"It wakes the task at once." }] }, line: b"Wake by message kind: a word or one-member object." },
     Form { shape: Shape::WakeBatch, name: b"wake_batch", choice: Choice::Every, line: b"Message batch waking a task once." },
     Form { shape: Shape::Template, name: b"template", choice: Choice::Every, line: b"Executor and defaults for new tasks." },
+    Form { shape: Shape::Cadence, name: b"cadence", choice: Choice::Every, line: b"Fixed turns from a UTC anchor." },
     Form { shape: Shape::Symbol, name: b"symbol", choice: Choice::Every, line: b"Resource resolved at creation." },
     Form { shape: Shape::Text, name: b"text", choice: Choice::Every, line: b"text, whole." },
     Form {
@@ -130,7 +131,7 @@ pub static FORMS: [Form; 96] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 369] = [
+pub static FIELDS: [Field; 372] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -609,6 +610,9 @@ pub static FIELDS: [Field; 369] = [
     },
     Field { shape: Shape::Template, name: b"grace", value: Value::Nanoseconds, list: None, null: true, line: b"Chat closing time/null; unfinished runs cancel then. Beyond deployment limit: `grace` refusal." },
     Field { shape: Shape::Template, name: b"llm", value: Value::Shape(Shape::Llm), list: None, null: true, line: b"Asked models; null: charter's default." },
+    Field { shape: Shape::Template, name: b"cadence", value: Value::Shape(Shape::Cadence), list: None, null: true, line: b"Optional; only with `flags.ended_by` standing; absent or null: none." },
+    Field { shape: Shape::Cadence, name: b"anchor_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Anchor in Unix milliseconds." },
+    Field { shape: Shape::Cadence, name: b"period_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Period in milliseconds, 3600000 to 31622400000 inclusive." },
     Field { shape: Shape::Symbol, name: b"connector", value: Value::Integer(Width::U16), list: None, null: false, line: b"Symbol resolver; 1: forge." },
     Field { shape: Shape::Symbol, name: b"symbol", value: Value::Integer(Width::U16), list: None, null: false, line: b"The connector's resource symbol; the forge's 1 is its own goal branch." },
     Field {
