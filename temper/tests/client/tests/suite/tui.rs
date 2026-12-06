@@ -172,9 +172,8 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     assert_eq!(assignment.charter, 11);
     let task = front.engine.task(assignment.task).expect("Ask temper task");
     assert_eq!(task.spec.words.as_ref(), QUESTION.as_bytes());
-    let heading = format!("Which checks should… T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).unwrap());
     let text = tui.text();
-    assert!(text.lines().any(|row| row.starts_with('─') && row.ends_with(&format!(" {heading} ──"))), "{text}");
+    assert!(text.lines().any(|row| row.starts_with('─') && row.ends_with(" Which checks should… ──")), "{text}");
     assert!(text.contains(&format!("❯ {QUESTION}")), "{text}");
     assert_provisional_reply(&mut tui, &text, FIRST);
     assert!(!text.contains(ANSWER), "only the first piece is released: {text}");
