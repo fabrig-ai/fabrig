@@ -2607,7 +2607,11 @@ impl World {
     }
 
     pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
-        let (number, event) = self.protocol.ask_worker(attempt, ask);
+        self.ask_worker_bytes(attempt, temper_protocol_worker_wire::ask(ask))
+    }
+
+    pub fn ask_worker_bytes(&mut self, attempt: (Token, u64, u64), bytes: Box<[u8]>) -> Option<worker_wire::Answer> {
+        let (number, event) = self.protocol.ask_worker_bytes(attempt, bytes);
         self.send(event);
         for _ in 0..STEPS {
             if let Some(answer) = self.push_answers.remove(&number) {

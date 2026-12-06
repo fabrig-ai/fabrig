@@ -232,3 +232,30 @@ fn registration_keeps_body_claims_and_landing_logs_them_without_a_checked_ask() 
     let member = log.landings.iter().flat_map(|landed| &landed.changes).find(|member| member.task == change).unwrap();
     assert_eq!(member.fixes.as_ref(), [5]);
 }
+
+#[test]
+fn a_workers_checked_admission_refuses_a_qa_claim_missing_its_test() {
+    let (mut world, change, producer) = fixture(true, b"Repair checkout");
+    let item = &producer.workspace.repositories[0];
+    let branch = item.push.clone().expect("assigned push branch");
+    let expected = world.fake.branch(b"org/repo", &branch);
+    let head = world.worker_commit(expected.unwrap_or(1), b"repair", b"repaired");
+    let claims = temper_worker_checkout_world::merges::claims::proposed_claims(b"Earlier work", b"Fixes-finding: 4");
+    let bytes = temper_worker_service::translate::ask(temper_worker_domain::wire::Ask::Admit {
+        tag: item.tag,
+        branch: branch.clone(),
+        expected: expected.map(translate::commit),
+        commit: translate::commit(head),
+        claims: Some(claims),
+        documents_parent: None,
+        documents: None,
+        offer: None,
+        rewind: false,
+    });
+    refused(
+        world.ask_worker_bytes(attempt(&producer), bytes),
+        "finding 1/4 is proved by a test: name it in a line Finding-test: 4 TEST",
+    );
+    assert!(world.store.change(change).expect("the change").claims.is_empty());
+    assert_eq!(world.fake.branch(b"org/repo", &branch), expected);
+}

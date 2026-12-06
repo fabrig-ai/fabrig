@@ -106,6 +106,7 @@ its tests, is `cluster.md`.
 8. **git.md:** the checkout's io: the git component; its sweep of
    `trash` in `git-sweep.md`.
    - **git-operations.md:** the checkout's git operations.
+   - **git-commit-messages.md:** the bounded read of a delivery's own commit messages.
 9. **forge/README.md:** the forge's protocol layer on skein's forge kit: what
    temper hands the forge component, the setup host, its marks, its
    webhooks' address, and what it relies on of Forgejo and GitHub.

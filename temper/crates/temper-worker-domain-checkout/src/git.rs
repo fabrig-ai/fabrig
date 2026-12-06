@@ -62,6 +62,11 @@ pub struct Trees {
     pub base: Commit,
 }
 
+/// The maximum number of messages one commit range can return.
+pub const MESSAGE_RANGE_COMMITS: u32 = 256;
+/// The maximum total raw message bytes one commit range can return.
+pub const MESSAGE_RANGE_BYTES: usize = 1024 * 1024;
+
 /// An operation, asked of io. Each ends in the terminals its documentation
 /// names, in [`Done::Succeeded`] if it names none, or in [`Done::Failed`].
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -198,6 +203,12 @@ pub enum Op {
     /// Read a fetched commit's stored message. Local and read-only.
     Message {
         at: Place,
+        commit: Commit,
+    },
+    /// Read the raw messages of commits reachable from `commit` but not its merge base with `pin`.
+    CommitMessages {
+        at: Place,
+        pin: Commit,
         commit: Commit,
     },
     /// Whether head and upstream share a commit absent from base (protocol/git-operations.md, 1.9).
@@ -422,6 +433,10 @@ pub enum Done {
     Message {
         message: Option<Box<[u8]>>,
     },
+    /// Complete raw messages, or none if the count or total byte bound was exceeded.
+    CommitMessages {
+        messages: Option<Box<[Box<[u8]>]>>,
+    },
     /// The local upstream contribution query.
     Brings {
         brings: bool,
@@ -603,7 +618,7 @@ impl Op {
             Op::Merge { .. } => Kind::Merge,
             Op::Contents { .. } => Kind::Contents,
             Op::IsAncestor { .. } => Kind::IsAncestor,
-            Op::Message { .. } => Kind::Message,
+            Op::Message { .. } | Op::CommitMessages { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
             Op::Commit { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => Kind::Commit,
@@ -643,6 +658,7 @@ impl Op {
             | Op::Clone { .. }
             | Op::Look { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::IsAncestor { .. }
             | Op::DiffPaths { .. }

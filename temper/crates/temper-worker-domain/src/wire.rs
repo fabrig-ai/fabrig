@@ -85,17 +85,7 @@ pub enum Ask {
     },
 }
 
-#[derive(PartialEq, Eq, Debug)]
-pub struct AdmitClaims {
-    pub lines: Box<[ClaimLine]>,
-    pub reverts: Box<[[u8; 32]]>,
-}
-
-#[derive(PartialEq, Eq, Debug)]
-pub struct ClaimLine {
-    pub finding: u32,
-    pub test: Option<Box<[u8]>>,
-}
+pub use temper_worker_domain_checkout::{AdmitClaims, ClaimLine};
 
 #[derive(PartialEq, Eq, Debug)]
 pub struct DocumentsEnd {

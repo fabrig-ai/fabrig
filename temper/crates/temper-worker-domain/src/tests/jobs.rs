@@ -129,7 +129,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 }
                 Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
                 Op::Brings { .. } => Done::Brings { brings: false },
-                Op::Message { .. } => panic!("this fixture has no commit messages"),
+                Op::Message { .. } | Op::CommitMessages { .. } => panic!("this fixture has no commit messages"),
                 Op::Look { .. } | Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
                 Op::Reds { .. }
                 | Op::Reset { .. }

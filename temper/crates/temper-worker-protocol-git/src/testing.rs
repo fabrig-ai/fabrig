@@ -50,3 +50,16 @@ impl Task {
 pub fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     crate::invocation::joined(parts)
 }
+
+/// Run the same batch parser on a real invocation's stdout, split inside frame lines.
+#[must_use]
+pub fn history_batch(count: u32, stdout: &[u8], success: bool, stderr: &[u8]) -> crate::sequence::Next {
+    let mut stream = crate::history::Stream::new(count);
+    for chunk in stdout.chunks(37) {
+        stream.feed(chunk);
+        if stream.stopped() {
+            break;
+        }
+    }
+    stream.finish(success, stderr, 0)
+}

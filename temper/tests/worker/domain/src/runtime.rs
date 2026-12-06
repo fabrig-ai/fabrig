@@ -485,7 +485,8 @@ impl World {
             | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::IsAncestor { .. }
-            | Op::Message { .. } => {
+            | Op::Message { .. }
+            | Op::CommitMessages { .. } => {
                 panic!("this fixture has no producer retry")
             }
             Op::Merge { theirs, .. } => {

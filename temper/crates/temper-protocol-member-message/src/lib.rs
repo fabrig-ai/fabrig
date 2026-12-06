@@ -198,6 +198,16 @@ fn whole_lines(block: &[u8], room: usize) -> &[u8] {
 /// Lines past `TRAILER_BYTES`, with their LF, are dropped from the end.
 #[must_use]
 pub fn trailers(text: &[u8]) -> Box<[u8]> {
+    bounded_trailers(text, TRAILER_BYTES)
+}
+
+/// The same trailers without the member message's output cap. The caller bounds `text`.
+#[must_use]
+pub fn all_trailers(text: &[u8]) -> Box<[u8]> {
+    bounded_trailers(text, text.len())
+}
+
+fn bounded_trailers(text: &[u8], limit: usize) -> Box<[u8]> {
     let Some(paragraph) = trailer_paragraph(text) else {
         return Box::new([]);
     };
@@ -205,7 +215,7 @@ pub fn trailers(text: &[u8]) -> Box<[u8]> {
     if valid.len() != paragraph.len() {
         return Box::new([]);
     }
-    let mut out = List::with_capacity(u32::try_from(TRAILER_BYTES).expect("trailer bound"));
+    let mut out = List::with_capacity(u32::try_from(paragraph.len().min(limit)).expect("bounded message"));
     let mut full = false;
     for line in valid.split('\n') {
         let line = line.trim_end();

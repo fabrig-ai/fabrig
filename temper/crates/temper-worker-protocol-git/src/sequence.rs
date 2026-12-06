@@ -70,6 +70,9 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Brings { head, upstream, .. } => Command::MergeBases { head: *head, upstream: *upstream },
         git::Op::IsAncestor { ancestor, commit, .. } => Command::IsAncestor { expected: *ancestor, commit: *commit },
         git::Op::Message { commit, .. } => Command::ReadMessage { commit: *commit },
+        git::Op::CommitMessages { pin, commit, .. } => {
+            Command::History(crate::history::Step::Base { pin: *pin, commit: *commit })
+        }
         git::Op::DiffPaths { before, after, .. } => Command::DiffPaths { before: *before, after: *after },
         git::Op::Tracked { commit, .. } => Command::Tracked { commit: *commit, staged: None },
         git::Op::PushLeased { remote, commit, branch, expected, .. } => {
@@ -134,6 +137,7 @@ pub fn after(
     }
     match ran {
         Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
+        Command::History(step) => return crate::history::after(step, code, stdout, tail, cut),
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
         Command::Overlay(step) => return crate::overlay::after(op, step, code, stdout, tail, cut),
         Command::Contents(step) => return contents::after(step, code, stdout, tail, cut),
@@ -192,6 +196,7 @@ pub fn after(
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Contents { .. }
@@ -334,6 +339,7 @@ pub fn after(
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. }
             | git::Op::Contents { .. }
@@ -397,6 +403,7 @@ pub fn after(
             },
             git::Op::Brings { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Look { .. }
@@ -586,6 +593,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
@@ -620,6 +628,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::Contents { .. }
@@ -690,6 +699,7 @@ fn remote(command: &Command) -> bool {
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::IsAncestor { .. } => false,
     }
@@ -749,6 +759,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::ProjectHead { .. }
         | git::Op::WriteFiles { .. }
         | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
@@ -768,6 +779,7 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         | git::Done::Looked { .. }
         | git::Done::IsAncestor { .. }
         | git::Done::Message { .. }
+        | git::Done::CommitMessages { .. }
         | git::Done::Brings { .. }
         | git::Done::Replayed { .. }
         | git::Done::FinishHook { .. }
@@ -851,6 +863,7 @@ pub(crate) fn after_view(
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
+        | Command::History(_)
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
         | Command::Push { .. } => {}

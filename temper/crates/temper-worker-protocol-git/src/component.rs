@@ -312,6 +312,7 @@ impl Component {
             | git::Op::FinishHook { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
+            | git::Op::CommitMessages { .. }
             | git::Op::Brings { .. }
             | git::Op::IsAncestor { .. } => false,
         };
@@ -666,6 +667,7 @@ impl Component {
                     | git::Op::DiffPaths { .. }
                     | git::Op::Tracked { .. }
                     | git::Op::Message { .. }
+                    | git::Op::CommitMessages { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }

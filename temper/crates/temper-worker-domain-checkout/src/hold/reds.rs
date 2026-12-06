@@ -78,6 +78,7 @@ pub(super) fn done(
                     | git::Done::Looked { .. }
                     | git::Done::IsAncestor { .. }
                     | git::Done::Message { .. }
+                    | git::Done::CommitMessages { .. }
                     | git::Done::Brings { .. }
                     | git::Done::Replayed { .. }
                     | git::Done::FinishHook { .. }

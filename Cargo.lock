@@ -7693,7 +7693,9 @@ dependencies = [
  "temper-reference-settings",
  "temper-service-core",
  "temper-worker-checkout-world",
+ "temper-worker-domain",
  "temper-worker-domain-checkout",
+ "temper-worker-service",
  "temper-workload",
 ]
 

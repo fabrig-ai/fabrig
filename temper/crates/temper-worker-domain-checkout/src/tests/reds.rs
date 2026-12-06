@@ -46,6 +46,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Create { .. }
             | Op::IsAncestor { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::Contents { .. }

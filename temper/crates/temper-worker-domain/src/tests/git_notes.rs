@@ -35,6 +35,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::CheckOut { .. } => Done::Succeeded,
         Op::IsAncestor { .. }
         | Op::Message { .. }
+        | Op::CommitMessages { .. }
         | Op::Brings { .. }
         | Op::DiffPaths { .. }
         | Op::Contents { .. }

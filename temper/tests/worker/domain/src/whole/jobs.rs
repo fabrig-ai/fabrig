@@ -336,6 +336,7 @@ impl World {
                         assert!(self.held_push.replace((owner, op)).is_none());
                         return;
                     }
+                    git::Op::CommitMessages { .. } => panic!("a job never reads claims"),
                     git::Op::Message { at, commit } => {
                         assert_eq!(at.repository, self.repository);
                         self.message_reads.push(*commit);

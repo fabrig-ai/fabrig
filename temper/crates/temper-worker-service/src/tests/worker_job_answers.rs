@@ -79,7 +79,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         Op::DiffPaths { .. } => Done::paths(Box::new([])),
         Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
         Op::Brings { .. } => Done::Brings { brings: false },
-        Op::Message { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => {
+        Op::Message { .. } | Op::CommitMessages { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => {
             panic!("unscripted operation in merge fixture")
         }
         Op::IsAncestor { .. } => Done::IsAncestor { contains: true },

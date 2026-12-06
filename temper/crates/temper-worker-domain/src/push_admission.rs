@@ -79,17 +79,18 @@ pub(crate) fn start(
             Some(tip) => Some(tip.raw()),
             None => None,
         };
-        let (offer, rewind, documents, documents_parent) = match admission {
+        let (offer, rewind, documents, documents_parent, claims) = match admission {
             checkout::Admission::Publication { base } => {
                 let ask = wire::Ask::AdmitPublication { tag, branch, base: base.raw(), commit: commit.raw() };
                 request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
                 return;
             }
-            checkout::Admission::Ordinary => (None, false, None, None),
-            checkout::Admission::Rewind => (None, true, None, None),
+            checkout::Admission::Ordinary => (None, false, None, None, None),
+            checkout::Admission::Checked(claims) => (None, false, None, None, Some(claims)),
+            checkout::Admission::Rewind => (None, true, None, None, None),
             checkout::Admission::Documents { change, parent } => {
                 let parent = if let Some(parent) = parent { Some(parent.raw()) } else { None };
-                (None, false, Some(documents_change(change)), parent)
+                (None, false, Some(documents_change(change)), parent, None)
             }
             checkout::Admission::Offer { message, finish, way, hook, goals } => (
                 Some(wire::OfferFacts {
@@ -107,12 +108,13 @@ pub(crate) fn start(
                 false,
                 None,
                 None,
+                None,
             ),
         };
         let ask = wire::Ask::Admit {
             documents,
             documents_parent,
-            claims: None,
+            claims,
             tag,
             branch,
             expected,

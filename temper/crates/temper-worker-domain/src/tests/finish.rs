@@ -109,6 +109,7 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             | Op::Create { .. }
             | Op::IsAncestor { .. }
             | Op::Message { .. }
+            | Op::CommitMessages { .. }
             | Op::Brings { .. }
             | Op::DiffPaths { .. }
             | Op::ProjectHead { .. }
