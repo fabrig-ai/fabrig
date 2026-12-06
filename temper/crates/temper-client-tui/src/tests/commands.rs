@@ -340,6 +340,122 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
     assert!(!crate::offered(&talk, &words).contains(&Speed), "a talk offers none of a chat's own");
 }
 
+fn open_model_list(root: &mut Domain) -> crate::view::foot::Foot {
+    f::event(
+        root,
+        Event::Act {
+            action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Command::Model })),
+        },
+    );
+    crate::view::foot::read(root, &crate::Tui::new(f::ADDRESS), &f::words(), f::NOW)
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test reads the terminal's complete option list")]
+fn slash_model_lists_only_the_account_after_a_run() {
+    use temper_client_view_kit::choice::chat_picker_fixture;
+    for (ran, expected) in [
+        (false, &[b"Opus 5.5".as_slice(), b"Haiku 5.5", b"Opus 5.5", b"Haiku 5.5", b"GPT-6.1 Sol"][..]),
+        (true, &[b"Opus 5.5".as_slice(), b"Haiku 5.5"][..]),
+    ] {
+        let (mut root, _) = chat_picker_fixture(ran);
+        let list = open_model_list(&mut root).list.unwrap();
+        let names = list.items.iter().map(|item| item.name.as_ref()).collect::<Box<[_]>>();
+        assert_eq!(
+            (list.head.as_deref(), names.as_ref()),
+            (Some(b"Model. A change applies from the next turn.".as_slice()), expected)
+        );
+    }
+}
+
+fn parked_state(root: &Domain) -> Box<[u8]> {
+    let task = root.pages().chat().unwrap().task(root.client()).unwrap();
+    let me = root.pages().me(root.client()).unwrap();
+    temper_client_view_parts::common::chats::status_words(
+        &task.chip,
+        (&task.waits_on, None, task.run_wait.as_ref()),
+        (task.project, task.requester),
+        Some(&task.wake),
+        me,
+        f::words().view(),
+    )
+    .1
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test locates a bound option and counts its outgoing sends")]
+fn a_parked_chats_model_press_only_amends_its_choice() {
+    use jig_client::{Answered, Ask, Down, UnlinkedRequest, Up};
+    use temper_client_view_kit::choice::{PICKER_ACCOUNT, PICKER_CHAT, chat_picker_fixture, delivered};
+    let (mut root, watch) = chat_picker_fixture(true);
+    let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
+    let before = parked_state(&root);
+    let list = open_model_list(&mut root).list.unwrap();
+    let item = list.items.iter().find(|item| item.name.as_ref() == b"Haiku 5.5").unwrap();
+    let crate::Event::Act { act } = item.event.clone() else { panic!("a model option binds a page act") };
+    let mut out = f::event(&mut root, Event::Act { action: d::Action::Pages(act) });
+    let mut stored = f::client(&mut root, jig_client::Event::Stored);
+    while let Some(request) = stored.pop() {
+        out.push(request);
+    }
+    let mut sends = skein_lib::Queue::uncapped();
+    while let Some(request) = out.pop() {
+        if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt, request, .. } } } =
+            request
+        {
+            sends.push((attempt, request));
+        }
+    }
+    let sends = sends.into_boxed();
+    let [(attempt, Ask::Jig(ask))] = sends.as_ref() else { panic!("one jig ask: {sends:?}") };
+    let mut choice = task.llm.take().unwrap();
+    choice.main.model = text(b"claude-haiku-5-5");
+    choice.account = Some(PICKER_ACCOUNT);
+    assert_eq!(
+        ask.as_ref(),
+        &c::Ask::Amend {
+            project: task.project,
+            task: PICKER_CHAT,
+            revision: Some(task.spec_revision),
+            change: Box::new(c::Amendment {
+                llm: Some(choice.clone()),
+                name: None,
+                addressed: None,
+                spec: None,
+                wake: None,
+                dependencies: None,
+                authority: None,
+                instructions: None,
+                tracked: None,
+            }),
+            reason: text(b"Change next run"),
+        }
+    );
+    let pending = parked_state(&root);
+    f::event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Dismiss)) },
+    );
+    assert_eq!(super::foot::quiet_left(&root).as_ref(), "● Live · Shop · Claude Haiku 5.5 · high".as_bytes());
+    f::client(
+        &mut root,
+        jig_client::Event::Up {
+            up: Up::Answer {
+                attempt: *attempt,
+                envelope: skein_lib::RequestEnvelope::Final,
+                why: None,
+                answer: Some(Answered::Jig(c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Amended {
+                    task: PICKER_CHAT,
+                })))),
+            },
+        },
+    );
+    task.llm = Some(choice);
+    delivered(&mut root, watch, c::Delivery::Task(Box::new(task)));
+    let after = parked_state(&root);
+    assert_eq!([before.as_ref(), pending.as_ref(), after.as_ref()], [b"waiting on your words".as_slice(); 3]);
+}
+
 fn front_commands(words: &crate::words::Words) {
     let all_front = ["/ask", "/open", "/web", "/theme", "/help", "/log", "/quit"];
     let all_other = ["/ask", "/open", "/theme", "/help", "/quit"];

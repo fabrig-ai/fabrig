@@ -60,8 +60,10 @@ impl Context {
     }
 }
 #[derive(Debug)]
+#[expect(clippy::partial_pub_fields, reason = "the model scope is refreshed from chat facts, not edited by views")]
 pub struct Draft {
     pub context: Option<Context>,
+    model_scope: ModelScope,
     pub original: Option<c::LlmChoice>,
     pub requested: Option<c::LlmChoice>,
     /// An explicit model or effort selection, even when it matches the default.
@@ -73,14 +75,11 @@ pub struct Draft {
     /// Find a model, at most FIND bytes.
     pub find: Box<[u8]>,
 }
-#[expect(
-    clippy::derivable_impls,
-    reason = "the programming model permits explicit Default implementations, not its derive"
-)]
 impl Default for Draft {
     fn default() -> Self {
         Self {
             context: None,
+            model_scope: ModelScope::Any,
             original: None,
             requested: None,
             picked: false,
@@ -110,6 +109,53 @@ pub fn offer(me: &c::Me, project: u32) -> Option<&List<c::MeModel>> {
     }
     None
 }
+/// A chat that has run (temper/docs/design/client/pages/chat/composer.md, 1).
+#[derive(Clone, Copy, Debug)]
+enum ModelScope {
+    Any,
+    Provider { provider: Option<u32>, account: Option<u32> },
+    Unavailable,
+}
+impl ModelScope {
+    fn chat(me: &c::Me, task: &c::Task, has_run: bool) -> Self {
+        if !has_run && task.kept_account.is_none() {
+            return Self::Any;
+        }
+        let choice = task.llm.as_ref();
+        let account = task.kept_account.or(match choice {
+            Some(choice) => choice.account,
+            None => None,
+        });
+        if choice.is_none() && account.is_none() {
+            return Self::Any;
+        }
+        let Some(models) = offer(me, task.project) else { return Self::Unavailable };
+        let mut named = None;
+        let mut pays = None;
+        for model in models {
+            let on_account = match account {
+                Some(account) => model.accounts.as_slice().contains(&account),
+                None => false,
+            };
+            if let Some(choice) = choice
+                && model.name == choice.main.model
+            {
+                if on_account {
+                    return Self::Provider { provider: model.provider, account };
+                }
+                named = named.or(Some(model));
+            }
+            if on_account {
+                pays = pays.or(Some(model));
+            }
+        }
+        match named.or(pays) {
+            Some(model) => Self::Provider { provider: model.provider, account },
+            None => Self::Unavailable,
+        }
+    }
+}
+
 /// Whether a model takes this speed: none and `standard` always, another where it declares it.
 fn takes_speed(model: &c::MeModel, speed: Option<&c::Text>) -> bool {
     let Some(speed) = speed else { return true };
@@ -158,6 +204,41 @@ impl Draft {
             self.requested = original.cloned();
             self.picked = false;
             self.outcome = None;
+        }
+    }
+    /// Whether this offer row under this account heading is selectable. The index is in `offer`.
+    #[must_use]
+    pub fn allows_model(&self, me: &c::Me, index: u32, account: Option<u32>) -> bool {
+        let Some(project) = self.project() else { return false };
+        let Some(models) = offer(me, project) else { return false };
+        let Some(model) = models.get(index) else { return false };
+        let offered = match account {
+            Some(account) => model.accounts.as_slice().contains(&account),
+            None => model.accounts.is_empty(),
+        };
+        offered
+            && match self.model_scope {
+                ModelScope::Any => true,
+                ModelScope::Provider { provider, account: bound } => {
+                    model.provider == provider && (bound.is_none() || bound == account)
+                }
+                ModelScope::Unavailable => false,
+            }
+    }
+    /// A restricted model list does not offer links for other providers.
+    #[must_use]
+    pub const fn models_limited(&self) -> bool {
+        match self.model_scope {
+            ModelScope::Any => false,
+            ModelScope::Provider { .. } | ModelScope::Unavailable => true,
+        }
+    }
+    /// The account a model press must name explicitly when the chat runs on it.
+    #[must_use]
+    pub const fn model_account(&self) -> Option<u32> {
+        match self.model_scope {
+            ModelScope::Provider { account, .. } => account,
+            ModelScope::Any | ModelScope::Unavailable => None,
         }
     }
     #[must_use]
@@ -243,16 +324,20 @@ impl Draft {
         };
         effort && takes_speed(model, choice.main.speed.as_ref())
     }
-    pub(crate) fn edit(&mut self, me: &c::Me, act: Act) {
+    pub(crate) fn edit(&mut self, me: &c::Me, act: Act) -> bool {
         if self.pending.is_some() {
-            return;
+            return false;
         }
-        let Some(project) = self.project() else { return };
-        let Some(models) = offer(me, project) else { return };
+        let Some(project) = self.project() else { return false };
+        let Some(models) = offer(me, project) else { return false };
         match act {
             Act::Model { index, account } => {
-                let Some(model) = models.get(index) else { return };
+                let Some(model) = models.get(index) else { return false };
                 let first = model.accounts.get(0).copied();
+                let row_account = if self.model_account().is_none() { account.or(first) } else { account };
+                if !self.allows_model(me, index, row_account) {
+                    return false;
+                }
                 let default_account = account.is_none() || account == first;
                 let original_model = match &self.original {
                     Some(choice) => choice.main.model == model.name,
@@ -263,14 +348,14 @@ impl Draft {
                     self.requested = self.original.clone();
                     self.picked = true;
                     self.outcome = None;
-                    return;
+                    return true;
                 }
                 let speed = match self.chosen(me) {
                     Some(choice) => kept_speed(model, choice.main.speed.as_ref()),
                     None => None,
                 };
-                let Some(context) = &mut self.context else { return };
-                let Ok(index) = u8::try_from(index) else { return };
+                let Some(context) = &mut self.context else { return false };
+                let Ok(index) = u8::try_from(index) else { return false };
                 context.select(Some(index));
                 self.picked = true;
                 let main = c::ModelEffort { model: model.name.clone(), effort: model.effort.clone(), speed };
@@ -283,36 +368,36 @@ impl Draft {
                 }
             }
             Act::Speed { index } => {
-                let Some(selected) = self.selected(me) else { return };
-                let Some(model) = models.get(selected) else { return };
+                let Some(selected) = self.selected(me) else { return false };
+                let Some(model) = models.get(selected) else { return false };
                 if model.speeds.is_empty() {
-                    return;
+                    return false;
                 }
                 let speed = match index {
                     Some(index) => {
-                        let Some(speed) = model.speeds.get(index) else { return };
+                        let Some(speed) = model.speeds.get(index) else { return false };
                         speed.name.clone()
                     }
                     None => {
-                        let Ok(standard) = c::Text::new(Box::from(STANDARD), u32::MAX) else { return };
+                        let Ok(standard) = c::Text::new(Box::from(STANDARD), u32::MAX) else { return false };
                         standard
                     }
                 };
                 if self.requested.is_none() {
                     self.requested = self.chosen(me).cloned();
                 }
-                let Some(choice) = &mut self.requested else { return };
+                let Some(choice) = &mut self.requested else { return false };
                 choice.main.speed = Some(speed);
                 self.picked = true;
             }
             Act::Effort { index } => {
-                let Some(selected) = self.selected(me) else { return };
-                let Some(model) = models.get(selected) else { return };
-                let Some(effort) = model.efforts.get(index) else { return };
+                let Some(selected) = self.selected(me) else { return false };
+                let Some(model) = models.get(selected) else { return false };
+                let Some(effort) = model.efforts.get(index) else { return false };
                 if self.requested.is_none() {
                     self.requested = self.chosen(me).cloned();
                 }
-                let Some(choice) = &mut self.requested else { return };
+                let Some(choice) = &mut self.requested else { return false };
                 choice.main.effort = Some(effort.clone());
                 self.picked = true;
             }
@@ -324,6 +409,7 @@ impl Draft {
                 }
             }
         }
+        true
     }
     pub(crate) fn amend(&mut self, me: &c::Me, task: &c::Task, serial: &mut u64, out: &mut Queue<Request>) {
         let Some(Context::Task { project, task: number, revision, .. }) = self.context else { return };
@@ -380,6 +466,7 @@ impl Draft {
     }
 }
 pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
+    pages.choice.model_scope = ModelScope::Any;
     let Some(me) = accounts::current_me(client) else {
         pages.choice.reset(None, None);
         return;
@@ -392,6 +479,9 @@ pub(crate) fn refresh(pages: &mut Pages, client: &Client) {
         None
     };
     if let Some(task) = task {
+        if let Some(chat) = &pages.chat {
+            pages.choice.model_scope = ModelScope::chat(me, task, chat.has_run());
+        }
         pages.choice.reset(
             Some(Context::Task {
                 project: task.project,
@@ -435,8 +525,7 @@ pub(crate) fn act(pages: &mut Pages, client: &Client, act: Act, out: &mut Queue<
         Act::Model { .. } | Act::Effort { .. } | Act::Speed { .. } => true,
         Act::All | Act::Back | Act::Find { .. } => false,
     };
-    pages.choice.edit(me, act);
-    if sends {
+    if pages.choice.edit(me, act) && sends {
         let task = if let Some(chat) = &pages.chat {
             chat.task(client)
         } else if let Some(task) = &pages.task {

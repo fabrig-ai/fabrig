@@ -1014,7 +1014,7 @@ fn open_previewed_chat(root: &mut Domain) {
     );
 }
 
-fn quiet_left(root: &Domain) -> Box<[u8]> {
+pub(super) fn quiet_left(root: &Domain) -> Box<[u8]> {
     let view = draw(foot::read(root, &Tui::new(f::ADDRESS), &f::words(), f::NOW));
     let (left, _) = f::bottom_halves(view.tree());
     f::text(view.tree(), left)

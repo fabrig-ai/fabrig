@@ -454,9 +454,12 @@ fn task_page() -> (crate::pages::Pages, jig_client::Client, c::Task) {
     task_page_with_me(me())
 }
 fn task_page_with_me(me: c::Me) -> (crate::pages::Pages, jig_client::Client, c::Task) {
-    let mut f = fixtures::chat::opened();
     let mut task = fixtures::chat::task();
     task.llm = Some(choice(b"first"));
+    task_page_with_task(me, task)
+}
+fn task_page_with_task(me: c::Me, mut task: c::Task) -> (crate::pages::Pages, jig_client::Client, c::Task) {
+    let mut f = fixtures::chat::opened();
     task.acts = fixtures::acts::offered(c::ActKind::Amend, c::Admission::Allowed);
     fixtures::chat::deliver(&mut f.client, f.watch, task.clone());
     f.client.step_unlinked(
@@ -514,6 +517,127 @@ fn one_press_on_a_task_sends_one_amendment() {
     assert_eq!(*number, task.chip.task);
     assert_eq!(change.llm.as_ref().unwrap().main.model.bytes(), b"second");
 }
+const PRIMARY_ACCOUNT: u32 = 1;
+const OTHER_ACCOUNT: u32 = 3;
+const OTHER_PROVIDER_ACCOUNT: u32 = 2;
+const OTHER_PROVIDER_ROW: u32 = 1;
+const SAME_PROVIDER_ROW: u32 = 2;
+
+fn chat_model_page(
+    kept: Option<u32>,
+    llm: Option<c::LlmChoice>,
+    ran: bool,
+) -> (crate::pages::Pages, jig_client::Client) {
+    let mut me = me();
+    let models = &mut me.projects.get_mut(0).unwrap().models;
+    let mut first = models.get(0).unwrap().clone();
+    first.accounts = List::from_boxed(Box::new([PRIMARY_ACCOUNT, OTHER_ACCOUNT]));
+    let mut other = first.clone();
+    other.provider = Some(18);
+    other.name = fixtures::acts::text(b"other-provider");
+    other.accounts = List::from_boxed(Box::new([OTHER_PROVIDER_ACCOUNT]));
+    let mut second = first.clone();
+    second.name = fixtures::acts::text(b"second");
+    *models = List::from_boxed(Box::new([first, other, second]));
+    let mut task = fixtures::chat::task();
+    fixtures::chat::phase(&mut task, c::ChipPhase::Active(c::RunStage::Idle));
+    task.kept_account = kept;
+    task.llm = llm;
+    let (mut pages, client, task) = task_page_with_task(me, task);
+    if ran {
+        let handle = pages.chat().unwrap().activity;
+        let page = c::ActivityPage {
+            cut: false,
+            rows: List::from_boxed(Box::new([c::DecodedActivityLine {
+                source: Box::new(c::ActivityLine {
+                    task: task.chip.task,
+                    position: task.activity,
+                    at: skein_lib::Wall::EPOCH,
+                    line: c::Activity::RunBegan {
+                        attempt: fixtures::chat::ATTEMPT,
+                        why: c::RunWhy::Made,
+                        resumed: false,
+                        fresh: None,
+                    },
+                }),
+                decoded: None,
+            }])),
+            before: None,
+            after: None,
+        };
+        crate::pages::step(
+            &mut pages,
+            &fixtures::env(&fixtures::limits()),
+            &client,
+            crate::pages::Event::Told {
+                told: jig_client::Told::Page {
+                    handle,
+                    page: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(page)))),
+                },
+            },
+            &mut Queue::uncapped(),
+        );
+    }
+    (pages, client)
+}
+
+fn chat_choice(account: Option<u32>) -> c::LlmChoice {
+    c::LlmChoice { account, ..choice(b"first") }
+}
+
+#[test]
+fn presses_outside_a_started_chats_rows_do_nothing() {
+    for (kept, preferred, ran, index, account) in [
+        (Some(PRIMARY_ACCOUNT), Some(OTHER_ACCOUNT), false, OTHER_PROVIDER_ROW, Some(OTHER_PROVIDER_ACCOUNT)),
+        (Some(PRIMARY_ACCOUNT), Some(OTHER_ACCOUNT), false, SAME_PROVIDER_ROW, Some(OTHER_ACCOUNT)),
+        (Some(PRIMARY_ACCOUNT), Some(OTHER_ACCOUNT), false, SAME_PROVIDER_ROW, None),
+        (None, Some(PRIMARY_ACCOUNT), true, OTHER_PROVIDER_ROW, Some(OTHER_PROVIDER_ACCOUNT)),
+        (None, Some(PRIMARY_ACCOUNT), true, SAME_PROVIDER_ROW, Some(OTHER_ACCOUNT)),
+        (None, None, true, OTHER_PROVIDER_ROW, Some(OTHER_PROVIDER_ACCOUNT)),
+    ] {
+        let llm = chat_choice(preferred);
+        let (mut pages, client) = chat_model_page(kept, Some(llm.clone()), ran);
+        let mut out = Queue::uncapped();
+        crate::pages::choice::act(&mut pages, &client, Act::Model { index, account }, &mut out);
+        assert_eq!((out.is_empty(), pages.choice.requested), (true, Some(llm)), "{index} on {account:?}");
+    }
+}
+
+#[test]
+fn allowed_chat_rows_amend_by_their_original_index() {
+    for (kept, llm, ran, index, account, model) in [
+        (
+            Some(PRIMARY_ACCOUNT),
+            Some(chat_choice(Some(OTHER_ACCOUNT))),
+            false,
+            SAME_PROVIDER_ROW,
+            PRIMARY_ACCOUNT,
+            b"second".as_slice(),
+        ),
+        (Some(PRIMARY_ACCOUNT), None, false, SAME_PROVIDER_ROW, PRIMARY_ACCOUNT, b"second"),
+        (None, Some(chat_choice(Some(PRIMARY_ACCOUNT))), true, SAME_PROVIDER_ROW, PRIMARY_ACCOUNT, b"second"),
+        (None, Some(chat_choice(None)), true, SAME_PROVIDER_ROW, OTHER_ACCOUNT, b"second"),
+        (None, None, true, OTHER_PROVIDER_ROW, OTHER_PROVIDER_ACCOUNT, b"other-provider"),
+        (
+            None,
+            Some(chat_choice(Some(PRIMARY_ACCOUNT))),
+            false,
+            OTHER_PROVIDER_ROW,
+            OTHER_PROVIDER_ACCOUNT,
+            b"other-provider",
+        ),
+        (None, Some(chat_choice(Some(PRIMARY_ACCOUNT))), false, SAME_PROVIDER_ROW, OTHER_ACCOUNT, b"second"),
+    ] {
+        let (mut pages, client) = chat_model_page(kept, llm, ran);
+        let mut out = Queue::uncapped();
+        crate::pages::choice::act(&mut pages, &client, Act::Model { index, account: Some(account) }, &mut out);
+        let asks = fixtures::acts::sent(&mut out);
+        let [c::Ask::Amend { change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
+        let llm = change.llm.as_ref().unwrap();
+        assert_eq!((llm.main.model.bytes(), llm.account), (model, Some(account)));
+    }
+}
+
 #[test]
 fn a_model_then_an_effort_press_send_one_amendment_each() {
     let mut me = me();

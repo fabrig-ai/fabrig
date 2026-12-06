@@ -1052,6 +1052,60 @@ fn the_browsers_terminal_lists_speeds_for_slash_speed() {
         Some(d::Action::Pages(d::pages::Act::Choice(d::pages::choice::Act::Speed { index: Some(0) })))
     );
 }
+fn model_headings(view: &crate::View) -> Vec<String> {
+    let nodes = chooser_nodes(view);
+    nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.styles.as_slice().contains(&crate::look::MODEL_FROM))
+        .map(|(at, node)| {
+            let end = at.checked_add(usize::try_from(node.size).unwrap()).unwrap();
+            utf8(&fixtures::nodes_text(&nodes[at..end]))
+        })
+        .collect()
+}
+
+#[test]
+fn a_run_keeps_one_heading_across_both_model_menus() {
+    let (mut root, _) = fixtures::choice::chat_picker_fixture(true);
+    for (act, sonnet, all) in
+        [(d::pages::choice::Act::Back, false, Some("All models · 3")), (d::pages::choice::Act::All, true, None)]
+    {
+        edit(&mut root, act);
+        let view = fixtures::page_view(&root);
+        assert_eq!(model_headings(&view), ["ClaudePersonal"]);
+        for (name, shown) in [("Opus 5.5", true), ("Haiku 5.5", true), ("Sonnet 5.5", sonnet), ("GPT-6.1 Sol", false)] {
+            assert_eq!(fixtures::find(view.tree(), Role::Button, name.as_bytes()).is_some(), shown, "{name}");
+        }
+        assert!(fixtures::find(view.tree(), Role::Link, b"Connect a plan or key \xe2\x80\xba").is_none());
+        let tag = view.tree().nodes().iter().position(|node| node.name.as_deref() == Some(b"All models"));
+        assert_eq!(tag.map(|at| utf8(&fixtures::node_text(view.tree(), at))), all.map(String::from));
+    }
+}
+
+#[test]
+fn before_a_run_the_menu_keeps_every_heading() {
+    let (root, _) = fixtures::choice::chat_picker_fixture(false);
+    let view = fixtures::page_view(&root);
+    assert_eq!(
+        model_headings(&view),
+        ["ClaudePersonal", "ClaudeOther", "OpenAIyour ChatGPT plan", "geminiConnect a plan or key ›"]
+    );
+}
+
+#[test]
+fn the_browser_terminals_model_menu_stays_on_the_account() {
+    use d::pages::terminal;
+    let (mut root, _) = fixtures::choice::chat_picker_fixture(true);
+    for act in [terminal::Act::Enter, terminal::Act::Run { command: terminal::Command::Model }] {
+        fixtures::root_event(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(act)) });
+    }
+    let view = super::terminal::view(&root, crate::words::Shell::Browser);
+    let items: Vec<_> = view.tree().nodes().iter().filter(|n| n.role == Role::MenuItem).collect();
+    let names: Vec<_> = items.iter().map(|n| utf8(n.name.as_deref().unwrap())).collect();
+    assert_eq!(names, ["Opus 5.5", "Haiku 5.5"]);
+}
+
 #[test]
 fn all_models_shows_where_the_picker_shows_fewer() {
     for hidden in [false, true] {
