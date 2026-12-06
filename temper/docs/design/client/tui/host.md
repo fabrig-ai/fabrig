@@ -92,8 +92,10 @@ The TUI's host and seam are split from [the TUI](README.md).
   `listen` asked for listening at its port, or none where the run has
   no opener or couldn't listen; `Returned`, one request that listener
   read, its method `GET` or not, its target and its `Host` as sent, at
-  most `limits::RETURN_HEAD` (`pages/sign-in.md`, 4). Any report before
-  `Start` is the host's defect.
+  most `limits::RETURN_HEAD` (`pages/sign-in.md`, 4); `Read`, a file
+  the duty `read` named, as the run read it, and `Written`, a download
+  the duty `save` named, written or why not (*A chat's files*, below).
+  Any report before `Start` is the host's defect.
 - **The handshake** (`../../draft/tui-remote.md`, 4): at an `https://`
   origin, the run reads the native shell's `Shell::refused` after each
   iteration (jig's `protocol/client/shells.md`, section 1) and, when it
@@ -118,9 +120,44 @@ The TUI's host and seam are split from [the TUI](README.md).
   loopback listener to open, for each one-click ask, and to close, once
   its ask ends (`pages/sign-in.md`, 4); the answer to a `Returned`
   report's request, in that report's duties, which the run writes to
-  that request's connection; and closing, once.
+  that request's connection; a file to read and a download to write
+  (*A chat's files*, below); and closing, once.
   After closing, every report but `Heard` and `Kept` does nothing, so
   the native shell's last write still lands.
+- **A chat's files** (`../pages/chat/files.md`, 2.1 and 3;
+  `../../draft/chat-files.md`, 7, *The terminal*): the root's state for
+  them is the browser's, one state; the terminal's host gives the root's
+  `Files` and answers its `Save` through the run, since the text shell
+  carries out no effect. Nothing of them is drawn until the user's
+  design of the terminal's files; this is what works beneath it.
+  - *Given:* Enter on a chat's box whose words are `/send `, then a
+    path, is no message: the box clears, and the duty `read` names the
+    path as typed, a relative one from the directory `temper` was
+    started in. The run reads it as one regular file, at most the
+    composer's bound (`../pages/chat/files.md`, 5) and one byte more,
+    and reports `Read`: the path's last part as the file's name, and its
+    bytes whole; past the bound, its size; or unread, where it is no
+    regular file, can't be opened or read, or its path has no last part.
+    The host gives the root `Files` with that one file and none `more`;
+    the root takes it on a chat in its own copy whose composer stands,
+    and elsewhere nothing changes (`../pages/chat/files.md`, 2.1). A
+    `/send` while a read is out is no message and reads nothing. A
+    leading `~` is the path's own, never the home directory. `/send`
+    joins the command list, and a paste of a file's path stands as a
+    file, with the user's design of the terminal's files.
+  - *Sent:* Enter on a chat's box with no words and files attached
+    sends them as Send with words does (`../pages/chat/files.md`, 2.2);
+    with words, the files go first, then the words.
+  - *Saved:* the root's `Save { task, number, name, bytes }` is the
+    duty `save`. The run writes the bytes into its download directory as
+    a new file of that name, never replacing one, and reports `Written`,
+    the file's path or why not: a name that isn't one path part (empty,
+    `.`, `..`, or holding `/` or a NUL), a file of that name already
+    there, or the write's error. The host gives the root `Saved { task,
+    number, saved }`, `Written { path }` or `Failed { why }`. The run's
+    download directory is given at its start (`../../draft/chat-files.md`,
+    12, its open question 3): with none, the host answers each `Save` at once,
+    `Failed` with why "no download directory is set", and asks no duty.
 - **The note:** after each report, once the link is live with a party,
   an expiry it names (`link().expires`, jig's `client/domain/client/watches.md`,
   2) that differs from the note's `Until` is a duty to note `Until`
