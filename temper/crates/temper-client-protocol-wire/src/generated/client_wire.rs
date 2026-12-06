@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x6e, 0xf5, 0xa5, 0x83, 0xf9, 0x9a, 0x61, 0xd5, 0x97, 0xb3, 0xa4, 0x4d, 0xdb, 0xe1, 0x0e, 0x46, 0xc5, 0xbc, 0x5f,
-    0x9c, 0x6c, 0x81, 0x67, 0xe1, 0x55, 0xab, 0x1f, 0x7d, 0x33, 0x09, 0x32, 0xdf,
+    0x08, 0xbc, 0xb8, 0x7e, 0xff, 0x35, 0x57, 0xa7, 0x03, 0xf5, 0x62, 0x2a, 0xb4, 0xdd, 0x78, 0x2d, 0xf3, 0x76, 0x2e,
+    0xd6, 0x69, 0xd8, 0xd0, 0x42, 0xaf, 0x9e, 0x81, 0x6a, 0x68, 0x90, 0xee, 0x83,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -393,6 +393,7 @@ pub struct Limits {
     pub changes_queue_repository: u32,
     pub changes_queue_branch: u32,
     pub changes_queue_changes: u32,
+    pub changes_queue_batch: u32,
     pub changes_signed_name_some: u32,
     pub changes_landed_signed: u32,
     pub changes_landed_title: u32,
@@ -900,6 +901,7 @@ pub const CEILINGS: Limits = Limits {
     changes_queue_repository: 2_048,
     changes_queue_branch: 1_024,
     changes_queue_changes: 32,
+    changes_queue_batch: 32,
     changes_signed_name_some: 256,
     changes_landed_signed: 8,
     changes_landed_title: 256,
@@ -1407,6 +1409,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "changes_queue_repository",
     "changes_queue_branch",
     "changes_queue_changes",
+    "changes_queue_batch",
     "changes_signed_name_some",
     "changes_landed_signed",
     "changes_landed_title",
@@ -1918,6 +1921,7 @@ impl Limits {
             self.changes_queue_repository,
             self.changes_queue_branch,
             self.changes_queue_changes,
+            self.changes_queue_batch,
             self.changes_signed_name_some,
             self.changes_landed_signed,
             self.changes_landed_title,
@@ -2430,6 +2434,7 @@ impl Limits {
             changes_queue_repository: self.changes_queue_repository.min(most),
             changes_queue_branch: self.changes_queue_branch.min(most),
             changes_queue_changes: self.changes_queue_changes.min(most),
+            changes_queue_batch: self.changes_queue_batch.min(most),
             changes_signed_name_some: self.changes_signed_name_some.min(most),
             changes_landed_signed: self.changes_landed_signed.min(most),
             changes_landed_title: self.changes_landed_title.min(most),
@@ -2950,6 +2955,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGES_QUEUE_REPOSITORY,
     paths::CHANGES_QUEUE_BRANCH,
     paths::CHANGES_QUEUE_CHANGES,
+    paths::CHANGES_QUEUE_BATCH,
     paths::CHANGES_SIGNED_NAME,
     paths::CHANGES_LANDED_SIGNED,
     paths::CHANGES_LANDED_TITLE,
@@ -4770,6 +4776,7 @@ pub mod paths {
     pub const CHANGES_QUEUE_IN_FLIGHT: Path = Path::new("ChangesQueue.in_flight");
     pub const CHANGES_QUEUE_WAITING: Path = Path::new("ChangesQueue.waiting");
     pub const CHANGES_QUEUE_HOME: Path = Path::new("ChangesQueue.home");
+    pub const CHANGES_QUEUE_BATCH: Path = Path::new("ChangesQueue.batch");
     pub const CHANGES_QUEUE_TAIL: Path = Path::new("ChangesQueue (tail)");
     pub const CHANGES_SIGNED_PARTY: Path = Path::new("ChangesSigned.party");
     pub const CHANGES_SIGNED_HEAD: Path = Path::new("ChangesSigned.head");
@@ -37250,6 +37257,7 @@ pub struct ChangesQueue {
     pub in_flight: Option<TrainLanding>,
     pub waiting: u32,
     pub home: bool,
+    pub batch: List<ChangesQueued>,
 }
 
 // Record: ChangesQueue.
@@ -37265,11 +37273,13 @@ impl ChangesQueue {
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 9] },
+        skein_codec::bounds::Node::Named("ChangesQueued"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, changes_queue_batch), item: 10, size: size_of::<ChangesQueued>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 133;
+    pub const ENCODED_AT_ZERO: u64 = 137;
 }
 
 impl Record for ChangesQueue {
@@ -37302,6 +37312,7 @@ impl Record for ChangesQueue {
         field::write(field::Optional { item: field::Nested }, &self.in_flight, limits, out, paths::CHANGES_QUEUE_IN_FLIGHT)?;
         field::write(field::U32, &self.waiting, limits, out, paths::CHANGES_QUEUE_WAITING)?;
         field::write(field::Boolean, &self.home, limits, out, paths::CHANGES_QUEUE_HOME)?;
+        field::write(field::Sequence { limit: limits.changes_queue_batch.min(CEILINGS.changes_queue_batch), minimum: 24, item: field::Nested }, &self.batch, limits, out, paths::CHANGES_QUEUE_BATCH)?;
         Ok(())
     }
 
@@ -37315,6 +37326,7 @@ impl Record for ChangesQueue {
             in_flight: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_IN_FLIGHT)?,
             waiting: field::read(field::U32, limits, reader, paths::CHANGES_QUEUE_WAITING)?,
             home: field::read(field::Boolean, limits, reader, paths::CHANGES_QUEUE_HOME)?,
+            batch: field::read(field::Sequence { limit: limits.changes_queue_batch.min(CEILINGS.changes_queue_batch), minimum: 24, item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_BATCH)?,
         })
     }
 }
@@ -40289,7 +40301,7 @@ impl Record for ChangesPanel {
         field::put(out, &VERSION.to_be_bytes(), paths::CHANGES_PANEL_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::CHANGES_PANEL_PROJECT)?;
         field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
-        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
+        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 24, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
         field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
         field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
         field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
@@ -40307,7 +40319,7 @@ impl Record for ChangesPanel {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_PROJECT)?,
             landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
-            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
+            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 24, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
             more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
             landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 61, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
             landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
@@ -48579,6 +48591,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.changes_queue_repository,
     CEILINGS.changes_queue_branch,
     CEILINGS.changes_queue_changes,
+    CEILINGS.changes_queue_batch,
     CEILINGS.changes_signed_name_some,
     CEILINGS.changes_landed_signed,
     CEILINGS.changes_landed_title,

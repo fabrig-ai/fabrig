@@ -1363,6 +1363,74 @@ fn through_earlier_changes_layout(panel: &v1::ChangesPanel, earlier_source: &[u8
     crate::decode_changes_panel(current.as_slice(), &v1::CEILINGS).unwrap()
 }
 
+fn changes_batch(count: u32) -> v1::ChangesPanel {
+    const FIRST: u64 = 101;
+    let mut batch = List::with_capacity(count);
+    for index in 0..count {
+        batch
+            .push(v1::ChangesQueued {
+                task: FIRST + 1 + u64::from(index),
+                title: b"A batch member".as_slice().into(),
+                ready_since: 10,
+                checks_since: None,
+                goal: None,
+                chat: None,
+                milestone: None,
+            })
+            .unwrap();
+    }
+    let mut panel = empty_changes_panel();
+    panel.queues = List::from_boxed(Box::new([v1::ChangesQueue {
+        repository: b"owner/repo".as_slice().into(),
+        branch: b"main".as_slice().into(),
+        red: false,
+        changes: List::with_capacity(0),
+        way: v1::Way::Turn,
+        in_flight: Some(v1::TrainLanding {
+            task: 61,
+            member: FIRST,
+            round: 1,
+            step: v1::LandingStep::Proving,
+            title: b"Head of the batch".as_slice().into(),
+            ready_since: 8,
+            probe: None,
+            goal: None,
+            chat: None,
+            milestone: None,
+            members: u16::try_from(count.checked_add(1).unwrap()).unwrap(),
+            since: 20,
+        }),
+        waiting: 0,
+        home: true,
+        batch,
+    }]));
+    panel
+}
+
+#[test]
+fn an_earlier_changes_layout_defaults_the_batch_to_empty() {
+    let (prefix, field) = crate::CLIENT_SCHEMA.split_once(" batch: list 32 ChangesQueued").unwrap();
+    let (_, suffix) = field.split_once(" }").unwrap();
+    let old_source = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
+    let mut panel = changes_batch(1);
+    let converted = through_earlier_changes_layout(&panel, &old_source);
+    panel.queues.get_mut(0).unwrap().batch.clear();
+    assert_eq!(converted, panel);
+}
+
+#[test]
+fn the_wire_accepts_thirty_two_batch_rows_but_no_more() {
+    const ROWS: u32 = 32; // ChangesQueue's per-landing wire bound.
+    let panel = changes_batch(ROWS);
+    let bytes = crate::changes_panel(&panel);
+    assert_eq!(crate::decode_changes_panel(&bytes, &v1::CEILINGS), Some(panel));
+    let refusal = v1::paths::CHANGES_QUEUE_BATCH.problem(skein_codec::Reason::Bound);
+    let smaller = v1::Limits { changes_queue_batch: ROWS - 1, ..v1::CEILINGS };
+    assert_eq!(v1::ChangesPanel::decode(&smaller, &mut Reader::new(&bytes)), Err(refusal));
+    let larger = v1::Limits { changes_queue_batch: ROWS + 1, ..v1::CEILINGS };
+    assert_eq!(changes_batch(ROWS + 1).measure(&larger), Err(refusal));
+}
+
 #[test]
 fn earlier_changes_panel_defaults_attending() {
     let old_source = crate::CLIENT_SCHEMA.replacen("landed_default: list 256", "landed_default: list 32", 1);

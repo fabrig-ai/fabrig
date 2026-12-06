@@ -456,6 +456,7 @@ fn changes(work: Work) -> w::ChangesPanel {
         }
         queues
             .push(w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: changes.len(),
                 home: true,
                 way: w::Way::Queue,
