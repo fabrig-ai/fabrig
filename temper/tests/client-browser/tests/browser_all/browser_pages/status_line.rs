@@ -7,8 +7,8 @@ use skein_fake_person_browser::{
 };
 use skein_ui::Role;
 use temper_client_browser_world::Stories;
+use temper_client_shell_web::MAIN_CSS;
 
-const CSS: &str = include_str!("../../../../../crates/temper-client-shell-web/temper.css");
 const HTML: &str = r#"<!doctype html>
 <meta charset="utf-8">
 <title>Chat status line</title>
@@ -42,6 +42,7 @@ pub(super) fn a_narrow_status_line_ellipsizes_only_the_title(
     stories: &mut Stories,
 ) {
     // Use the shipped stylesheet in isolation from account, model and clock changes.
+    let css = std::fs::read(MAIN_CSS).expect("read the shipped temper.css");
     let origin = u32::try_from(setup.origins.len()).expect("origin number fits");
     setup.origins.push(Origin {
         host: b"localhost".as_slice().into(),
@@ -55,7 +56,7 @@ pub(super) fn a_narrow_status_line_ellipsizes_only_the_title(
             Page {
                 path: b"/temper.css".as_slice().into(),
                 kind: b"text/css".as_slice().into(),
-                body: CSS.as_bytes().into(),
+                body: css.into_boxed_slice(),
                 headers: vec![],
             },
         ],
