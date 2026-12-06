@@ -108,6 +108,8 @@ pub use words::directing_words;
 mod decision_holdings;
 pub use decision_holdings::DecisionRef;
 pub use jig_domain_contract::ops::{AskedAbove, Deferral, Heard, HoldingState, SavedEffort};
+mod cards;
+pub use cards::{CardLink, CardRefusal, MakingCard};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;

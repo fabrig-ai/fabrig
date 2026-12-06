@@ -592,6 +592,7 @@ pub(crate) fn settle(
     );
     crate::deferrals::leave(domain, &env.limits, heard.task, credit);
     holdings::conditions::answer_met(domain, heard.task, answer.question, env.wall, out);
+    crate::cards::cancel_for(domain, env, heard.task, Some(answer.question), out);
     let ticket = credit.ticket(heard.task);
     let Some(row) = record(domain, ticket.asked) else { return };
     let hears_answer_notice = hears_answer_notice(domain, ticket, row);
@@ -642,6 +643,7 @@ pub(crate) fn cancel(
     crate::deferrals::leave(domain, &env.limits, task, &credit);
     forget_credit(domain, env, task, question);
     holdings::conditions::answer_ended(domain, env, task, question, out);
+    crate::cards::cancel_for(domain, env, task, Some(question), out);
     match credit.asked {
         Party::Task(asked) => {
             forget_received(domain, env, asked, question);
@@ -755,7 +757,7 @@ fn append_notice(
 }
 
 /// Move's question decisions stay with the child that owns their credits.
-pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person: u64) {
+pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person: u64, out: &mut Queue<Request>) {
     // A received question follows the current person's inbox. Task answerers
     // keep their relay form until the application enables direct answers.
     let mut sources = List::uncapped();
@@ -777,6 +779,7 @@ pub(crate) fn moved(domain: &mut Domain, env: &Env<Limits>, number: u64, person:
         }
     }
     let credits = record(domain, number).expect("moving asker live").questions.clone();
+    crate::cards::cancel_for(domain, env, number, None, out);
     for credit in &credits {
         crate::deferrals::leave(domain, &env.limits, number, credit);
     }

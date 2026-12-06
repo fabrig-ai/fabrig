@@ -49,6 +49,12 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
         Ok(subscription) => subscription,
         Err(problem) => return crate::capacity::refused(domain, env, to, *problem, out),
     };
+    let question = act.question;
+    install(domain, env, act, subscription);
+    out.push(Request::Deferred { reply_to: to, message: question, subject: None });
+}
+
+pub(crate) fn install(domain: &mut Domain, env: &Env<Limits>, act: Act, subscription: Option<Subscription>) {
     let row = credit(domain, act.asker, act.question).expect("admitted live question");
     let old = condition_number(domain, act.asker, row);
     let condition = replace_condition(domain, env, act.task, old, subscription);
@@ -67,7 +73,6 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
     if let Some(target) = crate::questions::holdings::escalation::deferred_to(domain, act.task, act.until) {
         domain.link_question(act.task, act.asker, act.question, target);
     }
-    out.push(Request::Deferred { reply_to: to, message: act.question, subject: None });
 }
 
 fn condition_number(domain: &Domain, asker: u64, credit: &QuestionCredit) -> Option<u64> {

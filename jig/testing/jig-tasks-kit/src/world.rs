@@ -615,6 +615,7 @@ impl World {
             | Request::ProcedureNotice { .. }
             | Request::ResourceNotice { .. }
             | Request::ProcedureQuestions { .. }
+            | Request::Card(_)
             | Request::ProcedureRefused { .. }
             | Request::CompoundRefused { .. }
             | Request::Refused { .. }
@@ -718,6 +719,7 @@ impl World {
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
             | Event::MakeApplicationDelegate { .. }
+            | Event::MakeCard(_)
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -864,6 +866,7 @@ impl World {
             | Event::ResizePeriod { .. }
             | Event::Make { .. }
             | Event::MakeApplicationDelegate { .. }
+            | Event::MakeCard(_)
             | Event::MakeResultFollowups { .. }
             | Event::Prepare { .. }
             | Event::Claim { .. }
@@ -1078,6 +1081,7 @@ impl World {
 
     /// Commit state and requester results together before executor delivery
     /// (domain/tasks/lifecycle.md; domain/engine/executors.md).
+    #[expect(clippy::too_many_lines, reason = "the durable observation classifies every task request")]
     pub fn durable(&mut self) {
         self.commit += 1;
         let mut terminals = Vec::new();
@@ -1108,6 +1112,7 @@ impl World {
                 | Request::ProcedureNotice { .. }
                 | Request::ResourceNotice { .. }
                 | Request::ProcedureQuestions { .. }
+                | Request::Card(_)
                 | Request::ProcedureRefused { .. }
                 | Request::CompoundRefused { .. }
                 | Request::Refused { .. }
@@ -1263,6 +1268,7 @@ impl World {
                 | Request::ProcedureNotice { .. }
                 | Request::ResourceNotice { .. }
                 | Request::ProcedureQuestions { .. }
+                | Request::Card(_)
                 | Request::Release { .. }
                 | Request::HoldingNews { .. } => {}
                 Request::EndTopic { task, subscription, connector } => {

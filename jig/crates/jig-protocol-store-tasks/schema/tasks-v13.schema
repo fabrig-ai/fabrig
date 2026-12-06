@@ -462,7 +462,8 @@ record Session { first: u64 reasons: u32 last: u64 }
 record SummaryEndings { done: u32 failed: u32 }
 record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none }
 record Concluded { by: u64 at: u64 }
-record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
+record CardLink { asker: u64 question: u64 }
+record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] droppable card: option CardLink = none }
 record HotHistory {
     last_activity: u64
     ended_below: Endings
@@ -507,7 +508,7 @@ record HotDefinition {
     name: option text 256 = none
     effort_names: option list 130 SavedEffort = none
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none droppable card: option CardLink = none }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }

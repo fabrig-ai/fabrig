@@ -176,6 +176,7 @@ pub(super) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
         | CoreEvent::Hosting(
             Hosting::Act { .. }
             | Hosting::ApplicationAnswer { .. }
+            | Hosting::ApplicationCard { .. }
             | Hosting::Read { .. }
             | Hosting::Subscribe { .. }
             | Hosting::Assembled(_)

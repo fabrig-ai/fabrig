@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x6c, 0x92, 0xa0, 0x71, 0x5f, 0x43, 0x00, 0x32, 0xe8, 0x58, 0x4e, 0xd1, 0x5d, 0x87, 0x82, 0x6c, 0x74, 0xe5, 0xd9,
-    0xe0, 0x10, 0xb2, 0xe1, 0xef, 0x1e, 0xda, 0xca, 0x6a, 0xc8, 0xff, 0x78, 0x0b,
+    0x37, 0xe7, 0xfa, 0xb4, 0x4a, 0x82, 0x53, 0x0f, 0x6c, 0xf0, 0x24, 0xda, 0x14, 0xfa, 0x8d, 0x01, 0x6c, 0x03, 0x32,
+    0x63, 0x27, 0x9d, 0xcd, 0x2b, 0x51, 0x7b, 0x1a, 0x81, 0x30, 0x55, 0x2c, 0xb1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2237,12 +2237,16 @@ pub mod paths {
     pub const CONCLUDED_BY: Path = Path::new("Concluded.by");
     pub const CONCLUDED_AT: Path = Path::new("Concluded.at");
     pub const CONCLUDED_TAIL: Path = Path::new("Concluded (tail)");
+    pub const CARD_LINK_ASKER: Path = Path::new("CardLink.asker");
+    pub const CARD_LINK_QUESTION: Path = Path::new("CardLink.question");
+    pub const CARD_LINK_TAIL: Path = Path::new("CardLink (tail)");
     pub const TASK_RECORD_RECORD: Path = Path::new("TaskRecord.record");
     pub const TASK_RECORD_TALK: Path = Path::new("TaskRecord.talk");
     pub const TASK_RECORD_CONCLUDED: Path = Path::new("TaskRecord.concluded");
     pub const TASK_RECORD_WORK: Path = Path::new("TaskRecord.work");
     pub const TASK_RECORD_APPLICATION_DELEGATE: Path = Path::new("TaskRecord.application_delegate");
     pub const TASK_RECORD_CONNECTOR_HOLDINGS: Path = Path::new("TaskRecord.connector_holdings");
+    pub const TASK_RECORD_CARD: Path = Path::new("TaskRecord.card");
     pub const TASK_RECORD_TAIL: Path = Path::new("TaskRecord (tail)");
     pub const HOT_HISTORY_LAST_ACTIVITY: Path = Path::new("HotHistory.last_activity");
     pub const HOT_HISTORY_ENDED_BELOW: Path = Path::new("HotHistory.ended_below");
@@ -2307,6 +2311,7 @@ pub mod paths {
     pub const LIVE_HOT_CONNECTOR_HOLDINGS: Path = Path::new("LiveHot.connector_holdings");
     pub const LIVE_HOT_GENERATED_CLOSER: Path = Path::new("LiveHot.generated_closer");
     pub const LIVE_HOT_ORDINARY_ENDINGS: Path = Path::new("LiveHot.ordinary_endings");
+    pub const LIVE_HOT_CARD: Path = Path::new("LiveHot.card");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
     pub const LIVE_COLD_CONTRACT: Path = Path::new("LiveCold.contract");
@@ -22703,6 +22708,60 @@ impl Record for Concluded {
     }
 }
 
+// Type: CardLink.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CardLink {
+    pub asker: u64,
+    pub question: u64,
+}
+
+// Record: CardLink.
+impl CardLink {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for CardLink {
+    type Limits = Limits;
+    const TAIL: Path = paths::CARD_LINK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CardLink")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CardLink")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.asker, limits, out, paths::CARD_LINK_ASKER)?;
+        field::write(field::U64, &self.question, limits, out, paths::CARD_LINK_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            asker: field::read(field::U64, limits, reader, paths::CARD_LINK_ASKER)?,
+            question: field::read(field::U64, limits, reader, paths::CARD_LINK_QUESTION)?,
+        })
+    }
+}
+
 // Type: TaskRecord.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TaskRecord {
@@ -22712,6 +22771,7 @@ pub struct TaskRecord {
     pub work: Option<WorkStamp>,
     pub application_delegate: bool,
     pub connector_holdings: List<ConnectorHolding>,
+    pub card: Option<CardLink>,
 }
 
 // Record: TaskRecord.
@@ -22727,11 +22787,13 @@ impl TaskRecord {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("ConnectorHolding"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_record_connector_holdings), item: 8, size: size_of::<ConnectorHolding>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 7, 9] },
+        skein_codec::bounds::Node::Named("CardLink"),
+        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 7, 9, 11] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1756;
+    pub const ENCODED_AT_ZERO: u64 = 1773;
 }
 
 impl Record for TaskRecord {
@@ -22762,6 +22824,7 @@ impl Record for TaskRecord {
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::TASK_RECORD_APPLICATION_DELEGATE)?;
         field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 36, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
+        field::write(field::Optional { item: field::Nested }, &self.card, limits, out, paths::TASK_RECORD_CARD)?;
         Ok(())
     }
 
@@ -22773,6 +22836,7 @@ impl Record for TaskRecord {
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::TASK_RECORD_APPLICATION_DELEGATE)?,
             connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 36, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
+            card: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CARD)?,
         })
     }
 }
@@ -23081,6 +23145,7 @@ pub struct LiveHot {
     pub connector_holdings: List<ConnectorHolding>,
     pub generated_closer: bool,
     pub ordinary_endings: Option<SummaryEndings>,
+    pub card: Option<CardLink>,
 }
 
 // Record: LiveHot.
@@ -23116,11 +23181,13 @@ impl LiveHot {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("SummaryEndings"),
         skein_codec::bounds::Node::Option { item: 28 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 27, 29] },
+        skein_codec::bounds::Node::Named("CardLink"),
+        skein_codec::bounds::Node::Option { item: 30 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 27, 29, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1672;
+    pub const ENCODED_AT_ZERO: u64 = 1689;
 }
 
 impl Record for LiveHot {
@@ -23165,6 +23232,7 @@ impl Record for LiveHot {
         field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
         field::write(field::Boolean, &self.generated_closer, limits, out, paths::LIVE_HOT_GENERATED_CLOSER)?;
         field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::LIVE_HOT_ORDINARY_ENDINGS)?;
+        field::write(field::Optional { item: field::Nested }, &self.card, limits, out, paths::LIVE_HOT_CARD)?;
         Ok(())
     }
 
@@ -23190,6 +23258,7 @@ impl Record for LiveHot {
             connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
             generated_closer: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_GENERATED_CLOSER)?,
             ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_ORDINARY_ENDINGS)?,
+            card: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_CARD)?,
         })
     }
 }
@@ -24539,7 +24608,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1757;
+    pub const ENCODED_AT_ZERO: u64 = 1774;
 }
 
 impl Record for Value {
@@ -24699,7 +24768,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1763;
+    pub const ENCODED_AT_ZERO: u64 = 1780;
 }
 
 impl Record for Row {
@@ -28566,6 +28635,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CapacityCauseTasks", nodes: CapacityCauseTasks::SHAPE },
     skein_codec::bounds::Declaration { name: "CapacityCauseTree", nodes: CapacityCauseTree::SHAPE },
     skein_codec::bounds::Declaration { name: "CapacityCauseWriters", nodes: CapacityCauseWriters::SHAPE },
+    skein_codec::bounds::Declaration { name: "CardLink", nodes: CardLink::SHAPE },
     skein_codec::bounds::Declaration { name: "Change", nodes: Change::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeContract", nodes: ChangeContract::SHAPE },
     skein_codec::bounds::Declaration { name: "ChangeMessage", nodes: ChangeMessage::SHAPE },

@@ -399,6 +399,7 @@ record Session = d::Session { reasons via h::reasons, last via s::wall }
 record SummaryEndings = d::SummaryEndings
 record BeforeTalk by hand # flat TaskRecord without talk or conclusion
 record Concluded = d::Concluded { at via s::wall }
+record CardLink = d::CardLink
 record TaskRecord by hand # joins BeforeTalk, talk and conclusion
 record HotHistory by hand # hot subset of flat TaskRecord
 record HotDefinition by hand # hot subset of flat TaskRecord

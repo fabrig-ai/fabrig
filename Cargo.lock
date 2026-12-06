@@ -2455,6 +2455,7 @@ dependencies = [
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-test-store",
  "skein-codec",
  "skein-codec-memory",

@@ -248,6 +248,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
         }
         Event::Hosting(
             input @ (host::Hosting::ApplicationAnswer { .. }
+            | host::Hosting::ApplicationCard { .. }
             | host::Hosting::Read { .. }
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),

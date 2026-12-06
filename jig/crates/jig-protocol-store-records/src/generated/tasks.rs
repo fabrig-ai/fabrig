@@ -5481,6 +5481,24 @@ pub fn concluded_to_domain(record: crate::tasks_v13::Concluded) -> jig_domain_co
 }
 
 #[must_use]
+pub fn card_link_to_record(value: &jig_domain_core_vocabulary::tasks::CardLink) -> crate::tasks_v13::CardLink {
+    let jig_domain_core_vocabulary::tasks::CardLink { asker: field_000000, question: field_000001 } = value;
+    crate::tasks_v13::CardLink {
+        asker: *field_000000,
+        question: *field_000001
+    }
+}
+
+#[must_use]
+pub fn card_link_to_domain(record: crate::tasks_v13::CardLink) -> jig_domain_core_vocabulary::tasks::CardLink {
+    let crate::tasks_v13::CardLink { asker: field_000000, question: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::CardLink {
+        asker: field_000000,
+        question: field_000001
+    }
+}
+
+#[must_use]
 pub fn ended_by_party_to_record(value: &jig_domain_core_vocabulary::tasks::EndedByParty) -> crate::tasks_v13::EndedByParty {
     let jig_domain_core_vocabulary::tasks::EndedByParty { party: field_000000, label: field_000001, ended_at: field_000002, task: field_000003 } = value;
     crate::tasks_v13::EndedByParty {

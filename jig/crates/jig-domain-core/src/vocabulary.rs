@@ -296,6 +296,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::ResizePeriod { .. }
         | tasks::Event::Make { .. }
         | tasks::Event::MakeApplicationDelegate { .. }
+        | tasks::Event::MakeCard(_)
         | tasks::Event::Hold { .. }
         | tasks::Event::HoldTask { .. }
         | tasks::Event::HoldFrom { .. } => true,

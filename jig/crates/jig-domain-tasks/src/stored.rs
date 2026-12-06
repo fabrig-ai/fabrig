@@ -71,6 +71,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             fit::settings(domain, &task)?;
             domain.timer_subscriptions = fit::timers(domain, &task)?;
             let executor = task.executor();
+            let card = task.card;
             let observed_hold = match task.phase {
                 Phase::Held { why, .. } => Some(why),
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
@@ -89,6 +90,9 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             let id = domain.tasks.insert(restored).expect("restored task admitted");
             let indexed = domain.names.insert(number, id);
             assert!(indexed == Ok(None), "restored name admitted");
+            if let Some(card) = card {
+                crate::cards::index(domain, number, card);
+            }
             crate::stuck::index_executor(domain, number, executor);
             crate::questions::index(domain, number);
             let task = task_mut(domain, number).expect("indexed restored task");

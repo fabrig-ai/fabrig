@@ -17,6 +17,7 @@ use skein_lib::bytes::is_utf8;
 pub enum MakeOrigin {
     Ordinary(Option<u64>),
     ApplicationDelegate,
+    Card(crate::CardLink),
 }
 
 impl MakeOrigin {
@@ -24,7 +25,7 @@ impl MakeOrigin {
     pub const fn party(self) -> Option<u64> {
         match self {
             Self::Ordinary(party) => party,
-            Self::ApplicationDelegate => None,
+            Self::ApplicationDelegate | Self::Card(_) => None,
         }
     }
 
@@ -33,7 +34,7 @@ impl MakeOrigin {
         match self {
             Self::Ordinary(Some(_)) => RecipeOrigin::Party,
             Self::Ordinary(None) => RecipeOrigin::Delegate,
-            Self::ApplicationDelegate => RecipeOrigin::Procedure,
+            Self::ApplicationDelegate | Self::Card(_) => RecipeOrigin::Procedure,
         }
     }
 }
@@ -241,7 +242,7 @@ fn check_with_result_proposal(
             {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
-            if matches_job(parent.executor()) {
+            if matches_job(parent.executor()) || parent.card.is_some() {
                 return Err(problem(Some(number), Refusal::Executor));
             }
             if let Some(proposal) = result_proposal

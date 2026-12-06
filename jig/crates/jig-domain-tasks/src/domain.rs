@@ -86,6 +86,7 @@ pub struct Domain {
     pub(crate) names: Map<u64, Id<Task>>,
     pub(crate) question_changes: List<u64>,
     pub(crate) question_owners: Map<u64, u64>,
+    pub(crate) cards: Map<(u64, u64, u64), ()>, // (asker, question, card task)
     pub(crate) passed_questions: Map<(u64, u64), u64>, // (holder, question) -> asker
     pub(crate) stuck: crate::stuck::Index,
     pub(crate) question_ends: Map<u64, List<u64>>,
@@ -321,6 +322,7 @@ impl Domain {
             names: Map::with_capacity(limits.tasks),
             question_changes: List::uncapped(),
             question_owners: Map::uncapped(),
+            cards: Map::with_capacity(limits.tasks),
             passed_questions: Map::uncapped(),
             stuck: crate::stuck::Index::new(limits),
             question_ends: Map::uncapped(),
@@ -1115,6 +1117,10 @@ fn step_with_facts(
                 out,
             );
             domain.unpin_reports(owner);
+        }
+        Event::MakeCard(act) => {
+            let result = crate::cards::make(domain, env, act, out);
+            out.push(Request::Card(result));
         }
         Event::MakeApplicationDelegate { reply_to, task, batch, reads_project } => {
             let owner = reply_to.into_token();
@@ -2047,8 +2053,12 @@ pub(crate) fn make_admitted(
         Party::Task(number) => Some(number),
         Party::Person(_) | Party::Deployment { .. } => None,
     };
+    let card = match origin {
+        MakeOrigin::Card(link) => Some(link),
+        MakeOrigin::ApplicationDelegate | MakeOrigin::Ordinary(_) => None,
+    };
     let application_delegate = match origin {
-        MakeOrigin::ApplicationDelegate => true,
+        MakeOrigin::ApplicationDelegate | MakeOrigin::Card(_) => true,
         MakeOrigin::Ordinary(Some(_)) => false,
         MakeOrigin::Ordinary(None) => match parent {
             Some(number) => domain.is_gathering(number),
@@ -2224,6 +2234,7 @@ pub(crate) fn make_admitted(
             kept_recipes: None,
             recipe_counts: Box::new([]),
             application_delegate,
+            card,
             closer: None,
             purpose: crate::TaskPurpose::from_closer_marker(closer == Some(number)),
             asked_requester: false,
@@ -2295,6 +2306,9 @@ pub(crate) fn make_admitted(
         let id = domain.tasks.insert(task).expect("batch slab room admitted");
         let indexed = domain.names.insert(number, id);
         assert!(indexed == Ok(None), "batch names admitted");
+        if let Some(card) = card {
+            crate::cards::index(domain, number, card);
+        }
         let mut inherited = false;
         for child in &handed {
             if *child == number {

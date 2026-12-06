@@ -147,20 +147,7 @@ pub(crate) fn check(
     if !crate::moving::mutable(&task.phase) {
         return Err(Box::new(Problem { why: Refusal::State, ..problem }));
     }
-    if subscription.number == 0 || find(task, subscription.number).is_some() {
-        return Err(Box::new(problem));
-    }
-    let old = find(task, replaces.unwrap_or(0));
-    let count_limit = kept_capacity(limits).expect("validated subscriptions");
-    let capacity = crate::Capacity {
-        project: Some(task.project),
-        by: crate::Party::Task(number),
-        action: crate::CapacityAction::Subscription { number: subscription.number },
-        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
-    };
-    if task.subscriptions.len().saturating_sub(usize::from(old.is_some())) >= skein_lib::usize_of(count_limit) {
-        return Err(Box::new(Problem::capacity(Some(number), Refusal::Busy, capacity)));
-    }
+    let old = check_count(limits, task, subscription.number, replaces)?;
     let connector_topic = match admission {
         Admission::Own => false,
         Admission::Topic => true,
@@ -197,13 +184,73 @@ pub(crate) fn check(
     if timer && !replacing_timer && domain.timer_subscriptions == domain.timer_capacity {
         return Err(Box::new(Problem { why: Refusal::Busy, ..problem }));
     }
+    check_inbox(domain, limits, number, subscription.number, old, (0, 0))
+}
+
+/// Check a subscription's kept room, including any result credits made with it.
+pub(crate) fn check_room(
+    domain: &Domain,
+    limits: &Limits,
+    task: &crate::TaskRecord,
+    subscription: u64,
+    replaces: Option<u64>,
+    (additional_count, additional_bytes): (u32, usize),
+) -> Result<(), Box<Problem>> {
+    let old = check_count(limits, task, subscription, replaces)?;
+    check_inbox(domain, limits, task.number, subscription, old, (additional_count, additional_bytes))
+}
+
+fn check_count(
+    limits: &Limits,
+    task: &crate::TaskRecord,
+    subscription: u64,
+    replaces: Option<u64>,
+) -> Result<Option<Subscription>, Box<Problem>> {
+    let number = task.number;
+    if subscription == 0 || find(task, subscription).is_some() {
+        return Err(Box::new(Problem::new(Some(number), Refusal::Subscription)));
+    }
+    let old = find(task, replaces.unwrap_or(0));
+    let count_limit = kept_capacity(limits).expect("validated subscriptions");
+    let capacity = crate::Capacity {
+        project: Some(task.project),
+        by: crate::Party::Task(number),
+        action: crate::CapacityAction::Subscription { number: subscription },
+        cause: crate::CapacityCause::Subscriptions { limit: count_limit },
+    };
+    if task.subscriptions.len().saturating_sub(usize::from(old.is_some())) >= skein_lib::usize_of(count_limit) {
+        return Err(Box::new(Problem::capacity(Some(number), Refusal::Busy, capacity)));
+    }
+    Ok(old)
+}
+
+fn check_inbox(
+    domain: &Domain,
+    limits: &Limits,
+    number: u64,
+    subscription: u64,
+    old: Option<Subscription>,
+    (additional_count, additional_bytes): (u32, usize),
+) -> Result<(), Box<Problem>> {
     let reserve = skein_lib::usize_of(limits.result_bytes.max(limits.message_bytes));
     let replacing = if let Some(old) = old { Some(old.number) } else { None };
-    if !crate::inbox::room_replacing_subscription(domain, limits, number, reserve, replacing) {
+    if !crate::inbox::room_replacing_subscription(
+        domain,
+        limits,
+        number,
+        1_u32.saturating_add(additional_count),
+        reserve.saturating_add(additional_bytes),
+        replacing,
+    ) {
         return Err(Box::new(Problem::capacity(
             Some(number),
             Refusal::Busy,
-            crate::Capacity { cause: crate::capacity::inbox(number, limits), ..capacity },
+            crate::Capacity {
+                project: Some(record(domain, number).expect("subscriber live").project),
+                by: crate::Party::Task(number),
+                action: crate::CapacityAction::Subscription { number: subscription },
+                cause: crate::capacity::inbox(number, limits),
+            },
         )));
     }
     Ok(())

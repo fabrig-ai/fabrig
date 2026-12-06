@@ -366,7 +366,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, plan: Plan, reason: &
             task.record.references = references.into_boxed();
         }
     }
-    crate::questions::moved(domain, env, number, person);
+    crate::questions::moved(domain, env, number, person, out);
     if let Some(parent) = old_parent {
         out.push(Request::Erase { key: crate::Key::Delegate { requester: parent, task: number } });
         let parent_row = task_mut(domain, parent).expect("old requester live");

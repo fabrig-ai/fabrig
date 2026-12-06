@@ -221,10 +221,11 @@ pub(crate) fn room_replacing_subscription(
     domain: &Domain,
     limits: &Limits,
     task: u64,
+    count: u32,
     bytes: usize,
     replacing: Option<u64>,
 ) -> bool {
-    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, 1, bytes, replacing)
+    room_after_disarming(domain, &crate::compound::Staged::new(0), limits, task, count, bytes, replacing)
 }
 
 fn room_after_disarming(

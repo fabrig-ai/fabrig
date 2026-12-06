@@ -88,6 +88,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64, out: &mut 
         crate::Executor::Agent { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => false,
     };
     let outgoing = ending.questions.clone();
+    crate::cards::cancel_for(domain, env, ended, None, out);
     for credit in outgoing {
         crate::deferrals::leave(domain, &env.limits, ended, &credit);
         match credit.asked {
@@ -144,6 +145,7 @@ pub(crate) fn end(domain: &mut Domain, env: &Env<Limits>, ended: u64, out: &mut 
         row.record.questions = credits.into_boxed();
         for question in ended_questions.into_boxed() {
             crate::questions::holdings::conditions::answer_ended(domain, env, number, question, out);
+            crate::cards::cancel_for(domain, env, number, Some(question), out);
             crate::questions::owe(domain, number, question);
         }
         crate::questions::changed(domain, number);

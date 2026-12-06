@@ -575,6 +575,7 @@ fn task(site: &Site, number: u64, shape: Shape, member: Member, lay: &Laying) ->
         kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
+        card: None,
         closer: None,
         purpose: t::TaskPurpose::Ordinary,
         placed: None,

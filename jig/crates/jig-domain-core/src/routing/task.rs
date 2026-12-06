@@ -61,6 +61,38 @@ fn tag_outputs(
     out
 }
 
+/// Only the application card route owns this synchronous child result.
+pub(super) fn make_card(
+    core: &mut Core,
+    env: &Env<Limits>,
+    act: tasks::MakingCard,
+) -> (Queue<Output>, Result<u64, tasks::CardRefusal>) {
+    let subscription = if act.bound.is_some() { act.subscription } else { None };
+    let mut child = Queue::uncapped();
+    super::step::step_tasks(core, env, tasks::Event::MakeCard(act), &mut child);
+    let mut pending = Queue::uncapped();
+    let mut result = None;
+    for _ in 0..child.len() {
+        let next = child.pop().expect("task output count");
+        if let tasks::Request::Card(answer) = next {
+            result = Some(answer);
+        } else {
+            pending.push(next);
+        }
+    }
+    let result = result.expect("card admission answers synchronously");
+    if let Ok(task) = result {
+        assert!(crate::fresh(&mut core.counters, crate::Family::Task) == Some(task), "card number preflighted");
+        if let Some(subscription) = subscription {
+            assert!(
+                crate::fresh(&mut core.counters, crate::Family::Message) == Some(subscription),
+                "card watch number preflighted"
+            );
+        }
+    }
+    (tag_outputs(core, env, pending, &mut None), result)
+}
+
 /// Only this decision holds the transcript; the tasks child sees its accounting, not its body.
 pub(crate) fn admit_turn(
     core: &mut Core,
@@ -575,6 +607,7 @@ fn tag_tasks(
             jig_domain_contract::Connector(connector),
             jig_domain_contract::Ask::Procedures(ask),
         ))),
+        tasks::Request::Card(_) => unreachable!("the card route takes its own result"),
         tasks::Request::ProcedureQuestions { .. } => unreachable!("the procedure step route takes its credits"),
         tasks::Request::ProcedureRefused { task, step, problem } => {
             refused::procedure_refused(core, task, step, problem, out);

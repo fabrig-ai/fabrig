@@ -795,6 +795,8 @@ pub(crate) fn decide_call(
         | core::CallPart::Sent { .. }
         | core::CallPart::Introduced
         | core::CallPart::MessageRefused(_)
+        | core::CallPart::Carded { .. }
+        | core::CallPart::CardRefused { .. }
         | core::CallPart::Subscribed { .. }
         | core::CallPart::Unsubscribed
         | core::CallPart::SubscriptionRefused(_)

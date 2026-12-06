@@ -130,6 +130,7 @@ pub use jig_domain_core_vocabulary::{
     SeedProject, Settings, Thing, ToolFamilies, Unbounded, Wait, WaitDeferral, WaitKind, WaitObject, Waits, accounts,
     authority, brief, fleet, notes, people, tasks, views,
 };
+pub use jig_domain_core_vocabulary::{CardLink, CardRefusal};
 
 /// The engine's children, routing and durable live state (domain/engine/README.md,
 /// section 3). Configuration limits stay immutable (programming-model.md,

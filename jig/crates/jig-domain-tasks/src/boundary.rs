@@ -483,6 +483,8 @@ pub struct TaskRecord {
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
+    /// The question this application-made person task serves, if it is a card.
+    pub card: Option<crate::CardLink>,
     /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     pub closer: Option<u64>,
     /// Whether Jig generated this task as a closer, independent of the requester's live link.
@@ -1687,6 +1689,7 @@ pub enum Event {
     },
     /// Make the application's own delegate beneath a task, without a party or a run asking for it
     /// (jig/docs/design/domain/tasks/recipes.md, 4).
+    MakeCard(crate::MakingCard),
     MakeApplicationDelegate {
         reads_project: bool,
         task: u64,
@@ -1959,6 +1962,7 @@ pub enum Event {
 /// saves/erases with effects and delays outward replies until durability. (domain/tasks/lifecycle.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Request {
+    Card(Result<u64, crate::CardRefusal>),
     /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
     /// (jig/docs/design/domain/tasks/messages.md, 2).
     WordsRecorded {

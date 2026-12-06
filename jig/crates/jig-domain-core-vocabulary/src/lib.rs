@@ -35,7 +35,7 @@ pub mod vocabulary;
 pub mod waits;
 
 pub use jig_domain_contract::{ops::Actor, settings::ToolFamilies};
-pub use jig_domain_tasks::{Guide, RunSources};
+pub use jig_domain_tasks::{CardLink, CardRefusal, Guide, RunSources};
 
 pub use crate::{
     admission::{
