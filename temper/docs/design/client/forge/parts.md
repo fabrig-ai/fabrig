@@ -49,7 +49,7 @@ version `CLIENT_VERSION`.
 | `GOAL_PART` | 1 | 1,024 | `notes`, `records` | its newest report's headline and when it was written; the milestone that gathers it; whether it holds a goal branch; what needs attention |
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
-| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention |
+| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention; a change's landing into its goal's branch, its child's recipe and its step |
 | `NEED_PART` | 5 | 1,024 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat |
 | `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
@@ -91,7 +91,8 @@ record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
 enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none }
+enum ChangeStep { building, repairing, resolving, reviewing }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none step: option ChangeStep = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
@@ -204,7 +205,19 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   from the way-gate alias. Keep the bounded display fact with the change
   when the child ends or a new delegate replaces it. It adds no recipe
   edge. An unnamed job, floor-only gate or handed producer doesn't take
-  a guessed name. The older layout defaults to no names. `attention`, appended to
+  a guessed name. The older layout defaults to no names. `step`, only
+  for a change, what it is doing, from its row's state, a held change
+  by the state it was held at: `building` while it produces or waits
+  for its producer's push, `repairing` while it repairs, whatever the
+  repair's reason, `resolving` while a resolution of a merge conflict
+  runs, `reviewing` while its gates review or judge it or are being
+  cancelled; none in every other state, its checks, its queue, its
+  landing and its end among them, and for any other row. The row's
+  task is marked when its step moves, as when its attention does, so
+  a watch sees each step (`../pages/work.md`, 1, *A change's step*). It
+  is appended with its default, so a part of an engine before reads
+  none; it moves the client wire's layout, its version frozen
+  (`../../protocol/wires.md`, 9). `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its

@@ -253,9 +253,15 @@
     resolved, "in review" while a review runs, and "running" where its
     facts don't tell these apart. Its other states, waiting, paused,
     needing you, stuck, landing, and its ending are said as for any
-    row. Today's facts tell repairing alone (`ChangePart`'s attention,
-    `../forge/parts.md`, 3); the rest wait on the change's own step
-    (section 2, *A change's step on the wire*).
+    row. The step is the change's own fact, `ChangePart`'s `step`
+    (`../forge/parts.md`, 3), so Home's work-roots query names
+    `CHANGE_PART` beside `WORK_PART`, in the same batch, and a change
+    of an engine that sends no step says "repairing" where its
+    attention is repairing and "running" otherwise. A step words only
+    a live row: a change that waits says "waiting" whatever its step
+    (*How a bar counts*). Sending the step was the user's to decide,
+    as a change of the client wire's layout (`../web/look-requests.md`,
+    6), and they chose it on 2026-12-06.
   - **Opening a line:** its tag button has `aria-expanded` false while
     folded, true while open; a second act folds it. Open, a 1 px inset
     outline in the tag's foreground. Multiple may be open, each by its
@@ -534,13 +540,6 @@
 
 ## 2. Open questions
 
-- **A change's step on the wire** (1, *A change's step*): the client
-  isn't told whether a change's build, repair, resolution or review
-  runs; the engine knows its step (`../../domain/forge/change/README.md`).
-  Sending it is one field appended to `ChangePart`, a change of the
-  client wire's layout, so it is the user's (`../web/look-requests.md`,
-  6), asked on 2026-12-06. Default until answered: the words today's
-  facts tell, "repairing" and "running".
 - **A piece's detail:** the full wait, repair or other reason belongs on a
   piece's page rather than below its line. Such pages can say more later.
 - **A goal row's count of landings** (1, *Goals*; `goal.md`, 2): `TaskLine` counts a goal's
