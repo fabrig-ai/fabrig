@@ -318,7 +318,7 @@ chat and a talk, the working row over them.
   padding are wider than the window's columns, it leaves out "Tab"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
   hides them" together, or "Ctrl-t shows every call", on a chat the pane's key
-  words, with their " · " (`design-session.md`, section 1), then the closed line
+  words, Ctrl-o's then its scroll's, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
   its start, stands until the window is narrower than it. The rule above a

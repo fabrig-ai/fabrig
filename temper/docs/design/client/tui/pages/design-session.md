@@ -164,6 +164,9 @@ no "drafter", as the web reads it.
     Esc folds" (the user's words of 2026-12-06), at all "Ctrl-o or Esc
     folds", in `tui-hint`; then the count of what needs the person, as
     before;
-  - *narrow:* the keys' words go first, the pane's keys', Ctrl-o's and
-    Esc's together, with their " · ", then as `README.md`, section 1,
-    *A narrow terminal* says.
+  - *narrow:* the keys' words go first, each part with its " · ":
+    Ctrl-o's and Esc's together, then at half "Alt-PgUp PgDn scroll
+    it", which stands longest, the pane's keys having no other word on
+    the line and the whole being 64 columns, so that "pane: half ·
+    Alt-PgUp PgDn scroll it" still stands where Ctrl-o's words no longer
+    fit; then as `README.md`, section 1, *A narrow terminal* says.
