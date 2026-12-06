@@ -54,17 +54,16 @@ pub(crate) fn main(
                         goal.report.is_some(),
                         counts.total,
                     );
-                    let planning_draft = if state == State::Planning {
-                        goal::draft_of(task.spec.specification.words.bytes.bytes()).0
-                    } else {
-                        None
-                    };
+                    let planning = state == State::Running && goal.report.is_none() && counts.total == 0;
+                    let planning_draft =
+                        if planning { goal::draft_of(task.spec.specification.words.bytes.bytes()).0 } else { None };
                     let shown = Page {
                         task,
                         names: super::goals::Names::dependencies(task, me),
                         me,
                         report: goal.report.as_ref(),
                         draft: &goal.draft,
+                        planning,
                         planning_draft,
                         chat: goal.requester_chat(me),
                         counts,
@@ -275,6 +274,7 @@ struct Page<'a> {
     me: Option<&'a c::Me>,
     report: Option<&'a Report>,
     draft: &'a (Option<Box<[u8]>>, Option<u64>),
+    planning: bool,
     planning_draft: Option<Box<[u8]>>,
     chat: Option<u64>,
     counts: Counts,
@@ -379,7 +379,7 @@ impl Page<'_> {
         b.open(Role::Complementary);
         b.style(look::GOAL_SIDE);
         section(b, Word::GoalSideTasks, words);
-        tasks.draw(b, self.state, self.planning_draft.is_some(), words, bindings, times);
+        tasks.draw(b, self.planning, self.planning_draft.is_some(), words, bindings, times);
         b.close();
         section(b, Word::GoalLandingTitle, words);
         let landing = goal::landing(self.state, self.own_branch, self.task.chip.details.details.ended_at, self.counts);
@@ -457,62 +457,43 @@ impl Page<'_> {
             for paragraph in &report.paragraphs {
                 text(b, Role::Paragraph, paragraph);
             }
-        }
-        match self.state {
-            State::Planning => {
-                let line = match self.planning_draft.as_deref() {
-                    Some(path) => words.say(Word::GoalReadingDraft, &[Hole::Name(copy_of(goal::file_of(path)))]),
-                    None => words.say(Word::GoalReadingAsked, &[]),
-                };
-                text(b, Role::Paragraph, &line);
-                b.open(Role::Figure);
-                b.name(&words.say(Word::GoalPlanningTitle, &[]));
-                b.style(look::GOAL_TYPING);
-                for _ in 0..3_u8 {
+            for (word, value) in [(Word::GoalLeft, &report.left), (Word::GoalRisk, &report.risk)] {
+                if let Some(value) = value {
+                    b.open(Role::Paragraph);
+                    let run = if words.shell == Shell::Browser { Run::Strong } else { Run::Plain };
                     b.open(Role::Text);
-                    if words.shell == Shell::Terminal {
-                        b.run(Run::Plain, &words.say(Word::GoalsWayEnd, &[]));
-                    }
+                    b.run(run, &words.say(word, &[]));
+                    b.run(Run::Plain, value);
                     b.close();
+                    b.close();
+                }
+            }
+        } else if self.planning {
+            let line = match self.planning_draft.as_deref() {
+                Some(path) => words.say(Word::GoalReadingDraft, &[Hole::Name(copy_of(goal::file_of(path)))]),
+                None => words.say(Word::GoalReadingAsked, &[]),
+            };
+            text(b, Role::Paragraph, &line);
+            b.open(Role::Figure);
+            b.name(&words.say(Word::GoalPlanningTitle, &[]));
+            b.style(look::GOAL_TYPING);
+            for _ in 0..3_u8 {
+                b.open(Role::Text);
+                if words.shell == Shell::Terminal {
+                    b.run(Run::Plain, &words.say(Word::GoalsWayEnd, &[]));
                 }
                 b.close();
             }
-            State::Needs { .. }
-            | State::Paused
-            | State::Waits(_)
-            | State::WaitsForRoom
-            | State::Running
-            | State::Landed
-            | State::Closed
-            | State::Failed => {
-                if let Some(report) = self.report {
-                    for (word, value) in [(Word::GoalLeft, &report.left), (Word::GoalRisk, &report.risk)] {
-                        if let Some(value) = value {
-                            b.open(Role::Paragraph);
-                            let run = if words.shell == Shell::Browser { Run::Strong } else { Run::Plain };
-                            b.open(Role::Text);
-                            b.run(run, &words.say(word, &[]));
-                            b.run(Run::Plain, value);
-                            b.close();
-                            b.close();
-                        }
+            b.close();
+        } else {
+            match self.state {
+                State::Landed | State::Closed | State::Failed => match delegation::facts(self.task).said {
+                    Some(delegation::Said::Words(value) | delegation::Said::Merge(value)) => {
+                        skein_ui::markdown::read(value, 3, b);
                     }
-                } else {
-                    match self.state {
-                        State::Landed | State::Closed | State::Failed => match delegation::facts(self.task).said {
-                            Some(delegation::Said::Words(value) | delegation::Said::Merge(value)) => {
-                                skein_ui::markdown::read(value, 3, b);
-                            }
-                            None => {}
-                        },
-                        State::Needs { .. }
-                        | State::Paused
-                        | State::Waits(_)
-                        | State::WaitsForRoom
-                        | State::Planning
-                        | State::Running => {}
-                    }
-                }
+                    None => {}
+                },
+                State::Needs { .. } | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => {}
             }
         }
         byline(b, self.report, Word::GoalByAt, words, times);
@@ -627,7 +608,7 @@ impl<'a> Delegates<'a> {
     fn draw(
         &self,
         b: &mut Builder,
-        state: State,
+        planning: bool,
         has_draft: bool,
         words: &Words,
         bindings: &mut Bindings,
@@ -647,7 +628,7 @@ impl<'a> Delegates<'a> {
             too_large::part(b, words, &words.say(Word::GoalSideTasks, &[]), refused);
         }
         if total == 0 && self.refused.is_none() {
-            let word = if state != State::Planning {
+            let word = if !planning {
                 Word::GoalNoTasks
             } else if has_draft {
                 Word::GoalProposing

@@ -725,14 +725,9 @@ fn fallback_in_each_state() {
     let mut task = tracked();
     task.spec.specification.words = f::document_text(b"Draft: docs/draft/away.md");
     let planning = Fallback::Planning { draft: Some(Box::from(b"away.md".as_slice())) };
-    for state in
-        [State::Needs { funds: false }, State::Needs { funds: true }, State::Paused, State::Running, State::Planning]
-    {
+    for state in [State::Needs { funds: false }, State::Needs { funds: true }, State::Paused, State::Running] {
         assert_eq!(goal::fallback(state, &task, Counts { done: 0, total: 0 }), planning);
-        assert_eq!(
-            goal::fallback(state, &task, COUNTS),
-            if state == State::Planning { planning.clone() } else { Fallback::Tasks(COUNTS) }
-        );
+        assert_eq!(goal::fallback(state, &task, COUNTS), Fallback::Tasks(COUNTS));
     }
     assert_eq!(goal::fallback(State::Closed, &task, COUNTS), Fallback::Closed);
     task.result = Some(c::TaskResult::Ending(Box::new(done())));
@@ -749,7 +744,7 @@ fn fallback_in_each_state() {
     task.chip.details.details.ending = None;
     assert_eq!(goal::fallback(State::Landed, &task, COUNTS), Fallback::Landed { first_line: None });
     task.spec.specification.words = f::document_text(b"Build it.");
-    assert_eq!(goal::fallback(State::Planning, &task, COUNTS), Fallback::Planning { draft: None });
+    assert_eq!(goal::fallback(State::Running, &task, Counts { done: 0, total: 0 }), Fallback::Planning { draft: None });
 }
 #[test]
 fn landing_in_each_state() {
@@ -758,13 +753,7 @@ fn landing_in_each_state() {
         let (handle, _) = line_read(&h.take()).unwrap();
         assert_eq!(goal::landing(State::Running, h.goal().holds_branch(), None, COUNTS), Landing::Each);
         h.answer(handle, line_with_part(goal_part(own_branch)));
-        for state in [
-            State::Needs { funds: false },
-            State::Needs { funds: true },
-            State::Paused,
-            State::Planning,
-            State::Running,
-        ] {
+        for state in [State::Needs { funds: false }, State::Needs { funds: true }, State::Paused, State::Running] {
             assert_eq!(goal::landing(state, h.goal().holds_branch(), None, COUNTS), expected);
         }
     }

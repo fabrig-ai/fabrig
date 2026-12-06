@@ -1241,6 +1241,32 @@ fn work_flight_paints_each_share_and_keeps_state_and_night_tag_colours() {
 }
 
 #[test]
+fn an_empty_flight_track_sweeps_unless_motion_is_reduced() {
+    let track = ".temper-flight-bar.temper-flight-empty";
+    let band = ".temper-flight-sweep::after";
+    assert_eq!(property_values(track, "background"), ["var(--gf-line)"]);
+    for (property, value) in [
+        ("content", "\"\""),
+        ("position", "absolute"),
+        ("inset", "0 auto 0 -40%"),
+        ("width", "40%"),
+        ("background", "linear-gradient(90deg, transparent, var(--gf-goal-running), transparent)"),
+        ("animation", "temper-flight-sweep 3.2s ease-in-out infinite"),
+    ] {
+        assert_eq!(property_values(band, property), [value]);
+    }
+    let keyframes = media_blocks("@keyframes temper-flight-sweep");
+    let [stops] = keyframes.as_slice() else { panic!("one sweep keyframes rule") };
+    assert_eq!(property_values_in(stops, "0%", "left"), ["-40%"]);
+    assert_eq!(property_values_in(stops, "60%, 100%", "left"), ["100%"]);
+    let reduced = media_blocks("@media (prefers-reduced-motion: reduce)")
+        .into_iter()
+        .find(|body| body.contains(band))
+        .expect("the sweep's reduced motion rule");
+    assert_eq!(property_values_in(reduced, band, "display"), ["none"]);
+}
+
+#[test]
 fn work_history_aligns_both_grids_and_keeps_age_on_phones() {
     assert_eq!(
         property_values(".temper-work-history .temper-flight-rows", "grid-template-columns"),

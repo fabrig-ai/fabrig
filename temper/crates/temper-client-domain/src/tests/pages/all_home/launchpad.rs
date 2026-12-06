@@ -62,7 +62,10 @@ fn work_subjects(fixture: &Across, project: u32) -> [Watchable; 3] {
                 tracked: None,
                 work_roots: true,
                 order: c::QueryOrder::Number,
-                parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(wire::WORK_PART)])),
+                parts: List::from_boxed(Box::new([
+                    temper_client_domain_forge::parts::asks(wire::WORK_PART),
+                    temper_client_domain_forge::parts::asks(wire::CHANGE_PART),
+                ])),
             },
             window: fixture.limits.client.domain.rows,
         }),

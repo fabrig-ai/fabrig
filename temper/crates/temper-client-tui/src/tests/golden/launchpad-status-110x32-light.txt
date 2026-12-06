@@ -16,7 +16,7 @@
  Your work in flight
    milestone  A lived-in playground with two guided…              waiting on 3 delegates  0 of 3  today 07:39
    goal       Fuzz HTTP parsers                                   ✦ Working               2 of 4  today 07:42
-   change     Named project URLs                                  Closing                         today 07:41
+   change     Named project URLs                                  running                         today 07:41
    land       Group the keys                                      waiting on you                  today 07:40
 
  Ended
@@ -49,7 +49,7 @@
 .ccccccccccccccccccc..........................................................................................
 ...hhhhhhhhhhh....................................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ...iiiiiiiiiii....................................................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
-...kkkkkkkkkkk....................................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...kkkkkkkkkkk....................................................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
 ...eeeeeeeeeee....................................................ffffffffffffffffffffffffeeeeeeeeeeeeeeeeeee.
 ..............................................................................................................
 .ccccc........................................................................................................

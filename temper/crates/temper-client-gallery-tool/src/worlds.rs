@@ -2196,7 +2196,7 @@ fn goal_facts(w: World) -> &'static [GoalFacts] {
             GoalFacts {
                 number: 104,
                 title: "CSV export",
-                state: GoalState::Planning,
+                state: GoalState::Running,
                 done: 0,
                 total: 0,
                 headline: None,
@@ -2381,7 +2381,7 @@ fn goal_line(w: World, f: &GoalFacts) -> c::TaskLine {
             });
         }
         GoalState::Failed => details.ending = Some(c::ChipEnding::Failed(doc("Failed."))),
-        GoalState::Planning => {
+        GoalState::Running if f.headline.is_none() && f.total == 0 => {
             *phase = c::ChipPhase::Active(c::RunStage::Idle);
             line.chip.phase = c::Phase::Idle;
         }
@@ -2640,7 +2640,7 @@ fn page_goal(name: Option<&str>) -> Option<GoalPage> {
             facts: GoalFacts {
                 number: 122,
                 title: "forge-cards",
-                state: GoalState::Planning,
+                state: GoalState::Running,
                 done: 0,
                 total: 0,
                 headline: None,

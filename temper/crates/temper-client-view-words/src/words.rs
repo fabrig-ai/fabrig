@@ -940,6 +940,7 @@ pub enum Word {
     WorkGoalTag,
     WorkChangeTag,
     WorkChatTag,
+    WorkNoPartsYet,
     WorkRedOne,
     WorkRedMany,
     WorkFromChat,
@@ -975,7 +976,6 @@ pub enum Word {
     GoalWaitingPair,
     GoalWaitingMore,
     GoalWaitingSentence,
-    GoalPlanning,
     GoalLanded,
     GoalDoneAt,
     GoalLandedAlone,
@@ -2931,6 +2931,10 @@ pub enum Word {
     PieceRed,
     PieceRedClearedTitle,
     PieceRedCleared,
+    WorkBuilding,
+    WorkResolving,
+    WorkInReview,
+    PieceAfter,
 }
 // Room for temper, jig, account, card and forge phrases.
 // Six chat projection phrases, alongside the agent's original work-line words.
@@ -3022,7 +3026,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3630;
+const PHRASES: u32 = 3634;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3062,10 +3066,10 @@ const PHRASES: u32 = 3630;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6816;
+const SEGMENTS: u32 = 6820;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82679;
-const ALL: [Word; 2828] = [
+const ENGLISH_BYTES: u32 = 82715;
+const ALL: [Word; 2832] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3945,6 +3949,7 @@ const ALL: [Word; 2828] = [
     Word::WorkGoalTag,
     Word::WorkChangeTag,
     Word::WorkChatTag,
+    Word::WorkNoPartsYet,
     Word::WorkRedOne,
     Word::WorkRedMany,
     Word::WorkFromChat,
@@ -3978,7 +3983,6 @@ const ALL: [Word; 2828] = [
     Word::GoalWaitingPair,
     Word::GoalWaitingMore,
     Word::GoalWaitingSentence,
-    Word::GoalPlanning,
     Word::GoalLanded,
     Word::GoalDoneAt,
     Word::GoalLandedAlone,
@@ -5894,6 +5898,10 @@ const ALL: [Word; 2828] = [
     Word::PieceRed,
     Word::PieceRedClearedTitle,
     Word::PieceRedCleared,
+    Word::WorkBuilding,
+    Word::WorkResolving,
+    Word::WorkInReview,
+    Word::PieceAfter,
 ];
 impl Word {
     #[expect(clippy::too_many_lines, reason = "one exhaustive table keeps the frame phrase IDs stable")]
@@ -6696,6 +6704,7 @@ impl Word {
             Self::WorkGoalTag => 4669,
             Self::WorkChangeTag => 4670,
             Self::WorkChatTag => 4671,
+            Self::WorkNoPartsYet => 10419,
             Self::WorkRedOne => 10400,
             Self::WorkRedMany => 10401,
             Self::WorkFromChat => 10402,
@@ -6853,7 +6862,7 @@ impl Word {
             Self::GoalWaitingPair => 3292,
             Self::GoalWaitingMore => 3293,
             Self::GoalWaitingSentence => 3294,
-            Self::GoalPlanning => 3257,
+            // 3257 is reserved.
             Self::GoalLanded => 3258,
             Self::GoalDoneAt => 4115,
             Self::GoalLandedAlone => 3259,
@@ -8766,6 +8775,10 @@ impl Word {
             Self::PieceRed => 11589,
             Self::PieceRedClearedTitle => 11590,
             Self::PieceRedCleared => 11591,
+            Self::WorkBuilding => 11592,
+            Self::WorkResolving => 11593,
+            Self::WorkInReview => 11594,
+            Self::PieceAfter => 11595,
         }
     }
     fn id(self, connector: u16) -> PhraseId {
@@ -9957,6 +9970,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkGoalTag => (&[b"goal"], &[]),
         Word::WorkChangeTag => (&[b"change"], &[]),
         Word::WorkChatTag => (&[b"chat"], &[]),
+        Word::WorkNoPartsYet => (&[b"no parts yet"], &[]),
         Word::WorkRedOne => (&[b"1 red"], &[]),
         Word::WorkRedMany => (&[b"", b" reds"], &[Number]),
         Word::WorkFromChat => (&[b" \xc2\xb7 from your chat \xe2\x80\x9c", b"\xe2\x80\x9d"], &[Name]),
@@ -10104,7 +10118,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalWaitingPair => (&[b"waits on ", b" and ", b""], &[Name, Name]),
         Word::GoalWaitingMore => (&[b"waits on ", b"+ tasks"], &[Number]),
         Word::GoalWaitingSentence => (&[b"", b"."], &[Name]),
-        Word::GoalPlanning => (&[b"planning"], &[]),
         Word::GoalLanded => (&[b"landed ", b""], &[Name]),
         Word::GoalDoneAt => (&[b"done ", b""], &[Name]),
         Word::GoalLandedAlone => (&[b"landed"], &[]),
@@ -10260,6 +10273,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::PieceRed => (&[b"Tests failed after landing."], &[]),
         Word::PieceRedClearedTitle => (&[b"The red after ", b" landed cleared."], &[Reference]),
         Word::PieceRedCleared => (&[b"The red after landing cleared."], &[]),
+        Word::WorkBuilding => (&[b"building"], &[]),
+        Word::WorkResolving => (&[b"resolving"], &[]),
+        Word::WorkInReview => (&[b"in review"], &[]),
+        Word::PieceAfter => (&[b"after "], &[]),
         Word::PlaygroundSetUp => (&[b"set up temper"], &[]),
         Word::BannerSetUp => (&[b"Set up temper"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),

@@ -968,7 +968,7 @@ fn run_paint(run: Run, theme: &crate::Theme, under: Paint) -> Paint {
         Run::Strong => theme.strong,
         Run::Emphasis => theme.emphasis,
         Run::Code => theme.code,
-        Run::Plain | Run::Link { .. } => None,
+        Run::Plain | Run::Link { .. } | Run::ValueText => None,
     };
     look_paint(theme.style(style), under)
 }

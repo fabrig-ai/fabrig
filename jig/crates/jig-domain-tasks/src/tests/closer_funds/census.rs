@@ -1,7 +1,6 @@
-//! Generated closer identity and the independent tally of direct ordinary delegates.
+//! Generated closer identity and the durable endings of direct ordinary delegates.
 use super::*;
-use crate::{CLOSER_WORDS, Cancel, SummaryEnding, TaskPurpose};
-use jig_domain_contract::parts::OrdinaryDelegates;
+use crate::{CLOSER_WORDS, Cancel, SummaryEnding, SummaryEndings, TaskPurpose};
 
 const CANCELLED: u64 = 5;
 const REPLACEMENT: u64 = 6;
@@ -27,8 +26,8 @@ fn cancel(h: &mut Harness, task: u64) {
     settle(h, task);
 }
 
-fn counts(h: &Harness) -> OrdinaryDelegates {
-    h.domain.ordinary_delegates(h.domain.task(TASK).expect("live requester"))
+fn endings(h: &Harness) -> SummaryEndings {
+    h.domain.task(TASK).expect("live requester").ordinary_ended_delegates()
 }
 
 fn assert_ended_closer(h: &Harness, task: u64, status: SummaryEnding) {
@@ -112,13 +111,13 @@ fn a_failed_closer_and_its_replacement_never_count_as_ordinary_delegates() {
     h.send(Event::CloserBatch { task: TASK, number: CLOSER });
     let Stored::Live(row) = &h.stored[&Key::Live(CLOSER)] else { panic!("saved live closer") };
     assert!(row.is_closer());
-    assert_eq!(counts(&h), OrdinaryDelegates { total: 1, ..OrdinaryDelegates::ZERO });
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
 
     result(&mut h, CLOSER, TaskResult::Failure { reason: b"try again".as_slice().into() });
     settle(&mut h, CLOSER);
     assert_eq!(h.domain.task(TASK).unwrap().closer, None);
     assert_ended_closer(&h, CLOSER, SummaryEnding::Failed);
-    assert_eq!(counts(&h), OrdinaryDelegates { total: 1, ..OrdinaryDelegates::ZERO });
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
 
     start(&mut h, TASK, RUN_BUDGET);
     answer(&mut h, TASK, 0, End::Parked);
@@ -134,15 +133,15 @@ fn a_failed_closer_and_its_replacement_never_count_as_ordinary_delegates() {
     assert_eq!(replacement.executor(), sibling.executor());
     assert_eq!(replacement.spec.words, sibling.spec.words);
     assert_eq!(replacement.waiting_on.as_ref(), [LIVE], "the new work still keeps its closer");
-    assert_eq!(counts(&h), OrdinaryDelegates { running: 1, total: 2, ..OrdinaryDelegates::ZERO });
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
 
     result(&mut h, LIVE, TaskResult::Report { words: Box::new([]) });
     let Phase::Closing(_) = h.domain.task(LIVE).unwrap().phase else { panic!("ordinary child is closing") };
-    assert_eq!(counts(&h), OrdinaryDelegates { waiting: 1, total: 2, ..OrdinaryDelegates::ZERO });
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
     settle(&mut h, LIVE);
     let Stored::Summary(sibling) = &h.stored[&Key::Summary(LIVE)] else { panic!("ordinary summary") };
     assert!(!sibling.is_closer());
-    assert_eq!(counts(&h), OrdinaryDelegates { done: 1, total: 2, ..OrdinaryDelegates::ZERO });
+    assert_eq!(endings(&h), SummaryEndings { done: 1, failed: 1 });
 }
 
 #[test]
@@ -152,8 +151,8 @@ fn an_earlier_live_closer_is_restored_from_its_requester_link() {
     saved.purpose = TaskPurpose::Ordinary;
     h.restart();
     assert!(h.domain.task(CLOSER).unwrap().is_closer());
-    assert_eq!(counts(&h), OrdinaryDelegates::ZERO);
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 0 });
     cancel(&mut h, CLOSER);
     assert_ended_closer(&h, CLOSER, SummaryEnding::Cancelled { by: Party::Person(OWNER), at: h.env.wall });
-    assert_eq!(counts(&h), OrdinaryDelegates::ZERO);
+    assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 0 });
 }

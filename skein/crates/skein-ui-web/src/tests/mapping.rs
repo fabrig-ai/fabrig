@@ -455,6 +455,23 @@ fn each_state_and_property_maps_to_its_attribute() {
     }
 }
 
+#[test]
+fn a_progress_value_can_be_exposed_without_body_text() {
+    let mut builder = Builder::new(&fixtures::LIMITS);
+    builder.open(Role::Progress);
+    builder.name(b"Empty");
+    builder.run(Run::ValueText, b"No work yet");
+    builder.close();
+    let tree = builder.finish();
+    let mut made = Made::of(tree.get(0).expect("the progress bar"));
+    made.id = NodeId(1);
+    let element = mapping::element(&made, &fixtures::look(), b"/", Primary::Control, &Words::ENGLISH);
+    assert_eq!(
+        dom::print(&element),
+        r#"<div data-node="1" role="progressbar" aria-label="Empty" aria-valuetext="No work yet"></div>"#,
+    );
+}
+
 fn bound_button(builder: &mut Builder, state: Option<State>) {
     builder.open(Role::Button);
     builder.name(b"Details");
