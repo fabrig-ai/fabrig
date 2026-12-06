@@ -4,8 +4,8 @@ use skein_io::kernel::{Error, Exit};
 use skein_world::{Cut, Memory};
 use skein_world_tests::fixtures::startup::{
     AFTER_FIRST_APPEND, APPEND_DESCRIPTOR_LIMIT, BASE_HANDLES, KILLED_CHILDREN, Processes, READY,
-    ROOT_DESCRIPTOR_LIMIT, Story, file_bytes, killed_child, launched, no_appends, only_parent, prefixed, processes,
-    restart_appends, restart_child, restart_roots, restartable, trace_bytes,
+    ROOT_DESCRIPTOR_LIMIT, RestartFiles, Story, file_bytes, killed_child, launched, no_appends, only_parent, prefixed,
+    processes, restart_appends, restart_child, restart_roots, restartable, trace_bytes,
 };
 use skein_world_tests::roots::{
     append_child, appends, file_child, missing_appends, missing_roots, roots, waiting_child,
@@ -143,6 +143,44 @@ fn a_restarted_process_appends_again_to_its_startup_file() {
     world.cut(host, AFTER_FIRST_APPEND, Cut::Kill);
     let mut outcome = world.run();
     assert_eq!(trace_bytes(&mut outcome.machine.roots), b"oneonetwo");
+    outcome.machine.roots.finish();
+}
+
+#[test]
+fn a_planned_root_exit_restarts_on_the_same_disk_twice_without_a_kill() {
+    const PLANNED: Exit = Exit::Code(75);
+    fn root(inherited: &skein_sim_world::Inherited) -> skein_world_tests::hosted::Script {
+        let mut root = restart_child(inherited);
+        root.terminal = Some(PLANNED);
+        root
+    }
+
+    let mut world = skein_sim_world::World::new(53, skein_sim::Config::calm()).with_machine(RestartFiles::default());
+    let at = world.spawn_restartable_startup(restart_roots(), restart_appends(b"trace"), root);
+    world.restart_on_exit(at, PLANNED);
+    let mut pid = world.parts().1[at];
+    for _ in 0..2 {
+        for _ in 0..40 {
+            world.step();
+            if world.parts().1[at] != pid {
+                break;
+            }
+        }
+        let next = world.parts().1[at];
+        assert_ne!(next, pid, "the drained process was replaced at the same index");
+        pid = next;
+    }
+    world.process(at).terminal = Some(Exit::Code(0));
+    for _ in 0..40 {
+        if world.settled() {
+            break;
+        }
+        world.step();
+    }
+    assert_eq!(world.parts().1[at], pid, "an ordinary stop does not request another start");
+    let mut outcome = world.finish();
+    assert!(outcome.killed.is_empty());
+    assert_eq!(file_bytes(&mut outcome.machine.roots, b"trace", 19), b"onetwoonetwoonetwo");
     outcome.machine.roots.finish();
 }
 

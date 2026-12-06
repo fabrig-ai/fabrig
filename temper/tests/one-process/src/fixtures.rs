@@ -160,6 +160,7 @@ pub(crate) fn seeds() -> temper_service::settings::Seeds {
         seed: seed.seed,
         crypto: seed.crypto,
         installation: seed.installation,
+        first_link: temper_service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     }

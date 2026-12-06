@@ -80,6 +80,12 @@ pub struct Git<T: Transport> {
     submissions: Queue<Submit>,
 }
 impl<T: Transport> Git<T> {
+    /// A remote clone (as distinct from initializing a local repository).
+    #[must_use]
+    pub fn clone_remote(&self) -> Option<&[u8]> {
+        if let Command::Store { remote, .. } = &self.checked.as_ref()?.command { Some(remote) } else { None }
+    }
+
     #[must_use]
     #[expect(
         clippy::too_many_lines,

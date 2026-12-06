@@ -8,6 +8,7 @@ use skein_fake_person::{Face, Find, Found, TreeFace};
 use skein_lib::Duration;
 use skein_ui::{Act, Role, Tree};
 use skein_ui_screen_terminal::Key;
+use temper_client_domain::{Action, Event as ClientEvent, pages};
 use temper_client_shell_tui::journey;
 use temper_client_tui::Event;
 use temper_client_walk_lines::{
@@ -164,7 +165,21 @@ fn step(page: &mut Page, record: &Record) -> Result<(), String> {
             };
             let order_text = if *order == 0 { String::new() } else { format!(" {order}") };
             let bound = format!("{role_name} {:?}{order_text} not found within 60 s", String::from_utf8_lossy(name));
-            let node = page.wait(&find(*role, name, *order), Some(act), WITHIN).map_err(|why| failed(why, &bound))?;
+            let target = find(*role, name, *order);
+            let mut node = page.wait(&target, Some(act), WITHIN).map_err(|why| failed(why, &bound))?;
+            let event = match act {
+                Act::Press => page.host().event_of(node, Act::Press),
+                Act::Submit => page.host().event_of(node, Act::Submit),
+                _ => None,
+            };
+            if matches!(
+                event,
+                Some(ClientEvent::Act { action: Action::Pages(pages::Act::StartChat | pages::Act::Suggest { .. }) })
+            ) {
+                page.wait_for_playground_ways(WITHIN)
+                    .map_err(|why| failed(why, "playground ways not read within 60 s"))?;
+                node = page.wait(&target, Some(act), WITHIN).map_err(|why| failed(why, &bound))?;
+            }
             let act = match act {
                 Act::Press => Act::Press,
                 Act::Submit => Act::Submit,

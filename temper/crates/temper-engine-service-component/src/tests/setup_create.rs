@@ -702,7 +702,6 @@ fn fresh_with_programs(
         config.demo = Some(crate::settings::Demo {
             provider: 1,
             story: domain::playground_story::Story::widget(),
-            wait_for_arrival: false,
             cues: Box::new([]),
             key_file: b"/data/demo/llm.key".as_slice().into(),
         });

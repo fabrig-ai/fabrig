@@ -302,14 +302,16 @@ impl Harness for OneProcess {
 }
 /// Scope the harness's scenario documents and shared forge around its world.
 pub(crate) fn parameters(machine: &Machine, forge: temper_fake_git_hosted::Typed) -> Parameters {
-    Parameters {
-        deployment: fixtures::document().into(),
-        seed: fixtures::SEED,
-        links: Links::Keep,
+    Parameters::new(
+        fixtures::document().into(),
+        fixtures::SEED,
+        Links::Keep,
         forge,
-        route: None,
-        disk: machine.0.clone(),
-    }
+        None,
+        machine.0.clone(),
+        None,
+        false,
+    )
 }
 /// Captures, faults and assertions beside the composition's service.
 pub(crate) struct ServiceObserver {
@@ -1587,7 +1589,11 @@ pub(crate) fn try_run_phase(
                     }),
                     crate::ctl::roots,
                 );
-                world.spawn_restartable(programs::service_roots(), programs::service::<OneProcess>);
+                let service = world.spawn_restartable(programs::service_roots(), programs::service::<OneProcess>);
+                if scenario.is_playground() {
+                    // The service exits with the box's planned restart after laying the playground.
+                    world.restart_on_exit(service, Exit::Code(75));
+                }
                 match phase {
                     #[cfg(test)]
                     Phase::Committed => {}

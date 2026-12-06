@@ -1351,10 +1351,6 @@ pub fn start_failure_to_record(value: &temper_engine_domain_forge::StartFailure)
         temper_engine_domain_forge::StartFailure::Account => temper_client_protocol_wire::v1::StartFailure::Account,
         temper_engine_domain_forge::StartFailure::Adoption => temper_client_protocol_wire::v1::StartFailure::Adoption,
         temper_engine_domain_forge::StartFailure::NotConnected => temper_client_protocol_wire::v1::StartFailure::NotConnected,
-        temper_engine_domain_forge::StartFailure::Prelude { act: field_000000 } => temper_client_protocol_wire::v1::StartFailure::Prelude(temper_client_protocol_wire::v1::PreludeFailed {
-            act: field_000000.clone()
-        }),
-        temper_engine_domain_forge::StartFailure::History => temper_client_protocol_wire::v1::StartFailure::History,
     }
 }
 

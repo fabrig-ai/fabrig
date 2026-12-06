@@ -83,9 +83,10 @@ NAME`). What comes later is `README.md`, section 9; what is open,
 - **A first run is empty** (`init.md`, 6): the store holds no forge, and, where
   the document shows the welcome (../configuration/engine.md), the
   person tries the playground or sets temper up. The playground is made
-  when chosen (`StartPlayground`): a fake forge's record, its box group,
-  the scripted account and the `whiteboard` project, into which
-  `playground/whiteboard` is adopted before the prelude; its reset (`EndPlayground`) deletes
+  when chosen (`StartPlayground`): a fake forge's record, the scripted
+  account and the `whiteboard` project, then its arrival laid, with
+  `playground/whiteboard`'s adoption, and the engine started again on it
+  with the fake's box group (`playground-laying.md`); its reset (`EndPlayground`) deletes
   the project and removes the forge and the account, and the person is
   on the welcome's Forge step as if they had never tried it. It is
   offered while no real forge is kept, and never once one is (`playground.md`).

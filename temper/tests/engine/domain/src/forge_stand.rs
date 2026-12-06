@@ -421,6 +421,10 @@ impl ForgeStand {
     /// repository ids, CI ids, quotas or future event times in this stand.
     /// The engine's `calls`, `pending` and translation limits stay untouched.
     pub fn read(&mut self, repository: api::Repository, read: api::Read) -> api::Answer {
+        self.try_read(repository, read).expect("stand observation")
+    }
+
+    pub fn try_read(&mut self, repository: api::Repository, read: api::Read) -> Result<api::Answer, api::Error> {
         assert!(self.quiescent(), "read between stand calls");
         assert!(!self.domain.is_due(self.env.now), "finish fake work before observing");
         assert_eq!(repository.forge, self.forge);
@@ -444,8 +448,10 @@ impl ForgeStand {
             panic!("one synchronous observation reply");
         };
         assert_eq!(to.into_token(), observation);
-        let answer =
-            translate::answer(&op, result.expect("stand observation"), &self.limits).expect("stand projection");
+        let answer = match result {
+            Ok(answer) => translate::answer(&op, answer, &self.limits),
+            Err(error) => Err(translate::error(error, self.env.now)),
+        };
         self.domain.reclaim();
         assert!(self.quiescent());
         assert!(!self.domain.is_due(self.env.now));

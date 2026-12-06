@@ -4,7 +4,7 @@ use super::{
 };
 use crate::{routes::Route, sign_in::Answer};
 use jig_client_protocol_wire::Record as _;
-use skein_lib::{Map, Reader};
+use skein_lib::{List, Map, Reader};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Phase {
     Active,
@@ -237,6 +237,22 @@ impl Component {
             self.approval = super::approval::State::new();
             self.asked = super::asked_link::State::new(self.asked.capacity());
             self.stop();
+        }
+    }
+    pub(super) fn application_drained(&mut self) {
+        let mut abandoned = List::with_capacity(self.pending.exchanges.len());
+        for (exchange, waiting) in &self.pending.exchanges {
+            if let Waiting::Ask { family: Some(_), .. } | Waiting::Carry { family: Some(_), .. } = waiting {
+                abandoned.push(*exchange).expect("at most the pending exchanges");
+            }
+        }
+        // Leave the carried table alone: the store still owes in-flight carries,
+        // which will be erased as unused. Values already handed over stay the application's.
+        for exchange in abandoned.into_boxed() {
+            self.pending.exchanges.remove(&exchange);
+            if let Some(owner) = self.owner(exchange) {
+                self.connections.get_mut(&owner).expect("exchange owner").close();
+            }
         }
     }
     pub(super) fn settled(&self) -> bool {

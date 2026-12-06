@@ -39,7 +39,7 @@ pub(super) const LEDE: &str = "csv-export is two of three tasks in; one waits on
 const BRIEF_POINTS: [&[u8]; 2] = [SENTENCE.as_bytes(), LEDE.as_bytes()];
 pub(super) const BYLINE: &str = "Written by the status agent at 07:42";
 const LONG_POINT: &str = "Project URLs now use names, and you can choose how work runs in each project without changing the address or losing the conversation you already opened.";
-const LAST_POINT: &str = "The Whiteboard walkthrough is waiting for its prelude.";
+const LAST_POINT: &str = "The Whiteboard walkthrough is ready to begin.";
 const FOUR_POINTS: [&[u8]; 4] = [SENTENCE.as_bytes(), LEDE.as_bytes(), LONG_POINT.as_bytes(), LAST_POINT.as_bytes()];
 const THIRD_PROJECT: u32 = 3;
 
@@ -2113,7 +2113,7 @@ fn brief_wraps_every_point_beneath_its_own_words() {
         "  • csv-export is two of three tasks in; one waits on you.",
         "  • Project URLs now use names, and you can choose how work runs in each project without changing",
         "    the address or losing the conversation you already opened.",
-        "  • The Whiteboard walkthrough is waiting for its prelude.",
+        "  • The Whiteboard walkthrough is ready to begin.",
     ]
     .into_iter()
     .enumerate()

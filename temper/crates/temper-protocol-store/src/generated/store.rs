@@ -8159,6 +8159,7 @@ pub fn playground_state_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::PlaygroundState::Starting => crate::v25::PlaygroundState::Starting,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Running => crate::v25::PlaygroundState::Running,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Resetting(held) => crate::v25::PlaygroundState::Resetting(crate::v25::Resetting { step: reset_step_to_record(held) }),
+        temper_engine_domain_forge_vocabulary::PlaygroundState::Laid => crate::v25::PlaygroundState::Laid,
     }
 }
 
@@ -8171,6 +8172,7 @@ pub fn playground_state_to_domain(record: crate::v25::PlaygroundState) -> temper
             let crate::v25::Resetting { step: held } = held;
             reset_step_to_domain(held)
         }),
+        crate::v25::PlaygroundState::Laid => temper_engine_domain_forge_vocabulary::PlaygroundState::Laid,
     }
 }
 

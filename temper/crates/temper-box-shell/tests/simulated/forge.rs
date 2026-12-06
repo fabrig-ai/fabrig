@@ -26,7 +26,7 @@ fn forge_state(tree: &mut Tree, value: &Value, observations: &str) -> Arguments 
     args.observations = Some(observations.into());
     args
 }
-fn grant(run: &mut Running, repository: &str, auth: &str) {
+pub(super) fn grant(run: &mut Running, repository: &str, auth: &str) {
     run.request(
         "PUT",
         &format!("/api/v1/repos/{repository}/collaborators/temper-admin"),

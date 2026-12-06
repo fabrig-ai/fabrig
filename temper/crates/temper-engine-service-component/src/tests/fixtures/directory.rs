@@ -67,11 +67,14 @@ impl Directory {
         if let Some(sets) = sets {
             store.owner_sets(sets);
         }
-        store.adopt(self.fd, 0).expect("directory adopted");
+        self.adopt(store);
         service
     }
-    pub fn open(&mut self, store: &mut Store) -> Event {
+    pub fn adopt(&self, store: &mut Store) {
         store.adopt(self.fd, 0).expect("directory adopted");
+    }
+    pub fn open(&mut self, store: &mut Store) -> Event {
+        self.adopt(store);
         for _ in 0..PASSES {
             self.io(store);
             if let Some(event) = store.events().pop() {
@@ -88,10 +91,21 @@ impl Directory {
     }
     /// Drive the whole service, including its listener and worker IO.
     pub fn full_turn(&mut self, service: &mut Service) {
-        crate::iterate(service, Time::from_nanos(1), Wall::from_nanos(1));
+        self.full_turn_at(service, Time::from_nanos(1), Wall::from_nanos(1));
+    }
+    pub fn full_turn_at(&mut self, service: &mut Service, now: Time, wall: Wall) {
+        crate::iterate(service, now, wall);
         self.sim.submit(self.pid, service.submissions());
         serve(&mut self.machine, &mut self.sim);
         self.sim.reap(self.pid, service.completions());
+    }
+    pub fn spawn_peer(&mut self) -> Pid {
+        self.sim.spawn_process()
+    }
+    pub fn turn_peer(&mut self, pid: Pid, peer: &mut impl skein_shell::Host, now: Time, wall: Wall) {
+        self.sim.reap(pid, peer.completions());
+        peer.iterate(now, wall);
+        self.sim.submit(pid, peer.submissions());
     }
     /// Connect a separate peer that neither sends HTTP bytes nor half-closes.
     pub fn idle_client(&mut self) -> (Pid, skein_io::kernel::Fd) {
@@ -103,6 +117,28 @@ impl Directory {
         };
         assert_eq!(self.peer_operation(peer, Token::new(2), Op::Connect { fd, addr }), Done::Nothing);
         (peer, fd)
+    }
+    pub fn send_client(&mut self, peer: Pid, fd: skein_io::kernel::Fd, bytes: Box<[u8]>) {
+        use skein_io::kernel::{Done, Op};
+        let count = u32::try_from(bytes.len()).expect("small client request");
+        assert_eq!(self.peer_operation(peer, Token::new(4), Op::Send { fd, bytes, from: 0 }), Done::Count(count));
+    }
+    pub fn submit_client_read(&mut self, peer: Pid, fd: skein_io::kernel::Fd) {
+        use skein_io::kernel::{Op, Submit};
+        let mut submissions = Queue::with_capacity(1);
+        submissions.push(Submit { op: Token::new(5), kind: Op::Recv { fd, buf: Box::new([0; 4096]) } });
+        self.sim.submit(peer, &mut submissions);
+    }
+    pub fn take_client_read(&mut self, peer: Pid) -> Option<Box<[u8]>> {
+        use skein_io::kernel::{Done, Op};
+        let mut completions = Queue::with_capacity(1);
+        self.sim.reap(peer, &mut completions);
+        let completion = completions.pop()?;
+        assert_eq!(completion.op, Token::new(5));
+        let (Op::Recv { buf, .. }, Ok(Done::Count(count))) = (completion.kind, completion.result) else {
+            panic!("client read completes")
+        };
+        Some(buf[..usize::try_from(count).expect("short client reply")].into())
     }
     pub fn close_idle_client(&mut self, peer: Pid, fd: skein_io::kernel::Fd) {
         use skein_io::kernel::{Done, Op};

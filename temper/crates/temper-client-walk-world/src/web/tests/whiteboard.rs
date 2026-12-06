@@ -46,9 +46,12 @@ fn start_over_reaps_the_numbered_forge_and_serves_the_fresh_seed() {
     assert!(!file_exists(&page, 1, HANDOVER), "no prefilled handover");
 
     press(&mut page, Role::Button, "Try the playground");
-    let (first, _) = open_group(&mut page);
+    let (first, first_project) = open_group(&mut page);
     assert!(file_exists(&page, first, HANDOVER), "the first start supplied its handover");
-    let mutation = git.commit_tree(seed, None, [(b"old.txt".to_vec(), b"first group only".to_vec())].into(), b"old");
+    let laid_main = git.forge.borrow().domain.branch(REPOSITORY, MAIN).expect("laid main");
+    assert_ne!(laid_main, seed, "main opens on the laid history");
+    let mutation =
+        git.commit_tree(laid_main, None, [(b"old.txt".to_vec(), b"first group only".to_vec())].into(), b"old");
     assert!(git.forge.borrow().domain.object(mutation).is_some());
 
     press(&mut page, Role::Button, "Start over");
@@ -65,25 +68,23 @@ fn start_over_reaps_the_numbered_forge_and_serves_the_fresh_seed() {
     .expect("the box starts a second child");
     assert!(!file_exists(&page, first, HANDOVER), "the old handover cannot start the second group");
     assert!(!file_exists(&page, first, "setup"), "the old numbered directory was removed");
+    let (second, project) = open_group(&mut page);
+    assert!(second > first, "the second start has its own forge number");
+    assert_ne!(project, first_project, "the second laying has its own project");
+    assert!(file_exists(&page, second, HANDOVER), "the second start supplied its handover");
     let fresh = git.forge.borrow();
-    assert_eq!(fresh.domain.branch(REPOSITORY, MAIN), Some(seed));
-    assert_eq!(fresh.domain.branches(REPOSITORY).len(), 1, "the fresh fake starts with the screenplay's branches");
+    assert_eq!(fresh.domain.branch(REPOSITORY, MAIN), Some(laid_main), "fresh main has the laid landings");
     assert!(fresh.domain.object(mutation).is_none(), "the new fake does not inherit objects from the old fake");
     drop(fresh);
 
-    let (second, project) = open_group(&mut page);
-    assert!(second > first, "the second start has its own forge number");
-    assert!(file_exists(&page, second, HANDOVER), "the second start supplied its own handover");
-
-    // No landing or tour is needed. The ordinary Forgejo check read must
-    // name the same branch head that the hosted Git producer pushed.
+    // The Forgejo check and Git object must name the same laid cursor fix.
     page.until(page.now().saturating_add(WITHIN), |page| {
         let Process::Service(service) = &page.world().processes()[0] else { panic!("the service is first") };
         let engine = service.service.engine_domain().expect("same running service");
         let home = engine.project_home(project).expect("second project");
         let forge = engine.forge();
         let Some((head, branch)) = forge.changes().find_map(|(&task, row)| {
-            (row.repository == home.provider && row.title.as_ref() == b"Show who's viewing a board")
+            (row.repository == home.provider && row.title.as_ref() == b"Fix cursor jitter at high zoom")
                 .then(|| forge.change_ci(task).map(|ci| (ci.head, row.branch.as_ref())))
                 .flatten()
         }) else {
@@ -92,9 +93,8 @@ fn start_over_reaps_the_numbered_forge_and_serves_the_fresh_seed() {
         let git = git.forge.borrow();
         let tip = skein_fake_forge_domain::commit_count(&head).expect("fake commit id from Forgejo");
         assert_eq!(git.domain.branch(REPOSITORY, branch), Some(tip));
-        let file = git.domain.object(tip).expect("pushed Git object").tree.get(b"client/src/ui/viewers.ts".as_slice());
-        assert!(file.is_some_and(|bytes| skein_lib::bytes::find(bytes, b"peers.map").is_some()));
+        assert!(git.domain.object(tip).is_some(), "the laid checking head is available to Git");
         Ok(Some(()))
     })
-    .expect("HTTP and hosted Git agree on the fresh forge's first viewers change");
+    .expect("HTTP and hosted Git agree on the fresh forge's laid cursor fix");
 }

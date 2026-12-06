@@ -9,7 +9,11 @@ use skein_io::kernel::{Complete, Exit, Spawn, Submit};
 use skein_lib::{Queue, Time, Wall};
 use skein_shell::Host;
 use skein_sim_world::{HostedProgram, Inherited, StartupRoot, StartupRoots};
-use std::{cell::RefCell, rc::Rc, sync::OnceLock};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    sync::OnceLock,
+};
 use temper_engine_service_vocabulary::store::OWNER_SETS;
 mod issuer;
 mod shell;
@@ -167,6 +171,26 @@ pub struct Parameters {
     pub forge: temper_fake_git::Typed,
     pub route: Option<skein_fake_forge_http::git::Limits>,
     pub disk: Rc<RefCell<skein_fake_machine::Machine>>,
+    pub output: Option<skein_sim_world::Printer>,
+    pub(crate) lay_attempted: Rc<Cell<bool>>,
+    pub(crate) standing_forge: bool,
+}
+impl Parameters {
+    /// A world's factory inputs. A standing forge shares the domain the service lays on.
+    #[must_use]
+    #[expect(clippy::too_many_arguments, reason = "the composition supplies all factory inputs together")]
+    pub fn new(
+        deployment: Rc<documents::Configuration>,
+        seed: u64,
+        links: Links,
+        forge: temper_fake_git::Typed,
+        route: Option<skein_fake_forge_http::git::Limits>,
+        disk: Rc<RefCell<skein_fake_machine::Machine>>,
+        output: Option<skein_sim_world::Printer>,
+        standing_forge: bool,
+    ) -> Self {
+        Self { deployment, seed, links, forge, route, disk, output, lay_attempted: Rc::default(), standing_forge }
+    }
 }
 thread_local! { static PARAMETERS: RefCell<Option<Parameters>> = const { RefCell::new(None) }; }
 /// Install factory parameters for the worker's one world, with no end.
@@ -263,7 +287,17 @@ impl<H: Harness> Host for Process<H> {
         for complete in self.host_mut().completions().iter() {
             H::complete(role, complete);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let clone = crate::timing::enabled() && matches!(self, Self::GitRoute(git) if git.clone_remote().is_some());
+        #[cfg(not(target_arch = "wasm32"))]
+        if clone {
+            crate::timing::mark(crate::timing::Mark::CloneStarted, Some(now));
+        }
         self.host_mut().iterate(now, wall);
+        #[cfg(not(target_arch = "wasm32"))]
+        if clone && self.exit() == Some(Exit::Code(0)) {
+            crate::timing::mark(crate::timing::Mark::CloneEnded, Some(now));
+        }
     }
     fn completions(&mut self) -> &mut Queue<Complete> {
         self.host_mut().completions()
@@ -404,7 +438,11 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     }
     service.adopt_store(root, 1000).expect("deployment store");
     service.adopt_signals(inherited.signal).expect("service signal");
-    Process::Service(Box::new(ServiceHost::new(service, H::Service::started(root, inherited), parameters)))
+    let service =
+        Process::Service(Box::new(ServiceHost::new(service, H::Service::started(root, inherited), parameters)));
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::timing::mark(crate::timing::Mark::Admitted, None);
+    service
 }
 /// Host smith with its own configuration and a product diagnostic pipe.
 #[must_use]
@@ -412,11 +450,13 @@ pub fn agent<H: Harness>(spawn: &Spawn, inherited: &Inherited) -> Process<H> {
     H::spawned(Role::Agent, inherited, b"worker/agent");
     let hosted = parameters().deployment.agent;
     let profile = hosted.map_or_else(H::agent_profile, |agent| agent.profile);
-    let address = hosted.map(|agent| agent.address).or_else(H::agent_llm_address);
-    let mut service = address.map_or_else(
-        || documents::agent_configuration_for(&profile),
-        |address| documents::agent_configuration_at(&profile, address),
-    );
+    let mut service = match hosted {
+        Some(agent) => agent.configuration(),
+        None => H::agent_llm_address().map_or_else(
+            || documents::agent_configuration_for(&profile),
+            |address| documents::agent_configuration_at(&profile, address),
+        ),
+    };
     if list_arguments(&spawn.args) {
         return Process::List(Box::new(smith_agent_shell::list::Process::with_endpoints(
             service.llm_endpoints,

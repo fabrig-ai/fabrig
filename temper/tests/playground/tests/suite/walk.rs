@@ -7,7 +7,7 @@ use skein_ui_web::log;
 use temper_client_walk_world::web::{Page, Walked};
 use temper_playground::{
     documents, programs,
-    stories::{A, WHITEBOARD, WHITEBOARD_RECORDING},
+    stories::{A, WHITEBOARD},
     story,
 };
 use temper_playground_world::stories;
@@ -30,6 +30,9 @@ fn doubled_byte_bounds(mut deployment: documents::Configuration) -> documents::C
 #[test]
 fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
     let mut page = Page::start(A.start(SEED, Wall::EPOCH), b"a").expect("story A starts");
+    let mut arrival = Person::new(stories::a_arrival());
+    assert_eq!(page.walk(&mut arrival, BOUND), Walked::Done);
+    super::wait_for_home_ways(&mut page, BOUND);
     let mut script = stories::a();
     // Landing follows green CI at the change's head. The fake also runs CI on
     // main's new head, at the story's 4-second pace (playground.md, 5.2).
@@ -43,7 +46,7 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
         "story A: world {} ns, {} world steps, {} person steps, log {} bytes, {} inputs, pace 1x",
         page.world().now().as_nanos(),
         page.world().steps(),
-        person.at(),
+        arrival.at() + person.at(),
         bytes.len(),
         read.entries.len()
     );
@@ -58,22 +61,9 @@ fn story_a_walks_from_the_welcome_to_the_csv_change_landed() {
 
 #[test]
 #[ignore = "the kept arrival is recorded and replayed by hand, not per landing"]
-fn whiteboard_kept_log_replays_natively() {
-    let read = log::read(WHITEBOARD_RECORDING).expect("the kept session log");
-    assert!(matches!(read.end, log::End::At { .. }));
-    for (row, deployment) in
-        [("doubled", doubled_byte_bounds(WHITEBOARD.configuration())), ("kept", WHITEBOARD.configuration())]
-    {
-        let mut start = WHITEBOARD.start(read.seed, read.start);
-        start.deployment = deployment;
-        let world = temper_playground::world(start);
-        let parameters = story::parameters(&world);
-        let replayed = programs::with(parameters, || {
-            skein_playground::replay::replay(world, story::reach(), &read, &mut ())
-                .unwrap_or_else(|differs| panic!("{row}: replay differs at record {}", differs.line))
-        });
-        whiteboard::assert_arrival(&replayed);
-    }
+fn whiteboard_kept_log_replays_with_doubled_byte_bounds() {
+    let world = super::world::replay_whiteboard(doubled_byte_bounds(WHITEBOARD.configuration()));
+    whiteboard::assert_arrival(&world);
 }
 
 #[test]
@@ -116,12 +106,11 @@ fn assert_main<H: programs::Harness>(
 }
 
 #[path = "whiteboard.rs"]
-mod whiteboard;
+pub(super) mod whiteboard;
 
 fn arrive_and_record(page: &mut Page<()>) -> (whiteboard::Arrived, Box<[u8]>) {
-    whiteboard::arrive(page, true);
+    whiteboard::arrive(page);
     let arrival = whiteboard::assert_arrival(page.world());
-    whiteboard::read_home(page);
     (arrival, whiteboard::finish_arrival_recording(page))
 }
 

@@ -19,6 +19,8 @@ mod generated {
     pub(super) mod client_wire;
     pub(super) mod worker_wire;
 }
+pub mod laying;
+pub use laying::{Laid, Lay, Refusal as LayRefusal};
 pub mod limits;
 pub mod settings;
 pub mod startup;

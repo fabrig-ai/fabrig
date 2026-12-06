@@ -9,10 +9,12 @@ owned one, and adopts `playground/whiteboard` into the project `whiteboard`
 itself (its start, below). Once the person sets temper up, its reset
 removes them all (below). Its pages and its banner are the client's
 (`../../client/forge/family.md`, 7).
-Whiteboard's history is ordinary work: the engine starts and admits it,
-then its scripted agents, worker and forge make the records and land the
-work. Nothing is written into the store by hand. The engine hears the
-fake's deliveries and polls it as it does any Forgejo.
+Whiteboard's arrival is laid, never played: the service writes its
+rows, built from their owners' records, in one commit beside the fake
+forge's state built for them, and the engine opens on them by its
+restart (`playground-laying.md`). From then on its work is ordinary
+work: the engine hears the fake's deliveries and polls it as it does
+any Forgejo.
 
 ## 1. Records and availability
 
@@ -20,8 +22,10 @@ fake's deliveries and polls it as it does any Forgejo.
   section 2), none when there is no playground, naming what its start
   makes: its fake forge's number, and, once made, its project's and its
   account's; its state *starting*, from its start's decision until its
-  answer boundary below, *running*, or *resetting* at its reset's step,
-  `project`, `forge` or `account` (below). Its fake forge is a forge's
+  laying, *laid*, as the laying writes it until its fake forge connects
+  (`playground-laying.md`, 4), *running*, or *resetting* at its reset's
+  step, `project`, `forge` or `account` (below). The playground's read
+  shows *laid* as *starting*. Its fake forge is a forge's
   record (../forge/engine.md, 1), fake, its place the machine's `fake` (`init.md`
   ), its bot `temper`, its setup entry the playground's: its directory
   `playground-N`, its seed's owner `playground` and its one repository
@@ -47,16 +51,14 @@ fake's deliveries and polls it as it does any Forgejo.
   `../../client/pages/README.md` and `../../client/forge/family.md`, 7), of the deployment's scope,
   admitted as `SetUp` is. With no row, in one decision, the forge
   connector makes the fake forge's record, numbered next (../forge/engine.md,
-  2), and the row, *starting*, naming it; and under the box, unless
-  the fake forge is connected or connecting, asks the box for its group
-  (`box.md`, 1), which the box link holds while another group starts and sends
-  once that one answers. Without a pipe it asks nothing: the fakes are
-  the runner's (`box.md`, 4). Once the fake forge connects, its acts follow, in
-  order, each under the sign-in of the person who sent the start, with a
-  key derived from the start's, since the account's uses are its
-  holder's request, a first owner's for the deployment's account, which
-  no act in the deployment's name makes (jig's `domain/people/acts.md`, 1
-  and 3):
+  2), and the row, *starting*, naming it. It asks the box for nothing
+  yet: the fake forge starts from the image the laying writes
+  (`playground-laying.md`, 5.3). Its acts follow at once, with no forge
+  connected, in order, each under the sign-in of the person who sent
+  the start, with a key derived from the start's, since the account's
+  uses are its holder's request, a first owner's for the deployment's
+  account, which no act in the deployment's name makes (jig's
+  `domain/people/acts.md`, 1 and 3):
   1. the scripted account: `llm.key`'s bytes less a final newline, as
      the deployment's account of `llm.provider`, by `AddKey { provider,
      join: None, digest }`, unless the deployment holds one of that
@@ -70,56 +72,42 @@ fake's deliveries and polls it as it does any Forgejo.
      an ordinary project, which the client shows by the name its record
      holds (`../../client/pages/welcome.md`, 2);
   3. the scripted account's uses, naming the playground's project
-     alone (jig's `domain/accounts-uses.md`, 1.2);
-  4. `playground/whiteboard` adopted into the project by `Adopt`, from its
-     fake forge, owned, landing on `main`, the project's home, with CI.
+     alone (jig's `domain/accounts-uses.md`, 1.2).
 
-- **The prelude follows adoption.** The composition supplies the ordered
-  acts, from the screenplay (section 4). Each uses the starter's sign-in,
-  a distinct key derived from the same start, and the admission of its
-  ordinary person act. Open an Ask temper or copy chat, accept a chat's
-  standing offer, start work in a stock way, or start the standing Triager
-  with `change` in its grant and set it as the project's triager. A chat's
-  offer is accepted only when present. An await act sends nothing: the
-  prelude goes on only once each piece it names has landed on the
-  project's home, as the arrival observes a landing, so the translations'
-  landing, whose checks take minutes before and after it takes main's
-  turn, starts after the seven landings rather than ahead of them. Later acts and marks bind to
-  earlier receipts in this start, including the milestone's ordered goals;
-  they do not guess task numbers or look up a title across projects.
-  The person keeps the stock ways through the normal acknowledgement,
-  so Home computes its first-run steps without a playground exception.
-- **Running at arrival.** The marks are the seven main-branch landings,
-  the offline question visible to the person, the Triager's saved Now,
-  the cursor change's CI pending, the translation landing under way (its
-  change live and unheld, its head's CI pending or main's turn its), and
-  the Home brief saved for the person (the ordinary status run after the
-  landings and question). Check facts against the bound work and the
-  project's home, not against intermediate goal-branch merges. With the
-  marks present together, save *running* before answering the start. If
-  arrival takes more than about fifteen seconds, that composition answers
-  at adoption instead, as it does: its arrival takes 52.5 simulated
-  seconds at 1× (`../../../development/playground-work-timing.md`); the
-  same prelude runs under the same sign-in while the last work becomes
-  visible. The box answers at adoption too: `temper ctl` gives an act 30
-  seconds (`../../client/ctl/results.md`), less than its arrival, so a
-  box waiting for arrival would leave `ctl playground start` with no
-  outcome.
+- **Then laid.** Once the uses are answered, the root asks its service
+  to lay and stops; the service lays the arrival
+  (`../../draft/lived-in-playground.md`, 4), with `playground/whiteboard`'s
+  adoption into the project, from its fake forge, owned, landing on
+  `main`, the project's home, with CI, and the row *laid*, in one
+  commit, then ends, and is started again on the laid rows
+  (`playground-laying.md`, 5). The person's stock ways are laid kept,
+  as their acknowledgement leaves them, so Home computes its first-run
+  steps without a playground exception.
+- **Running once opened.** The engine opens on the laid rows
+  (`playground-laying.md`, 4). Under the box the forge connector asks
+  the box for the fake's group (`box.md`, 1), which the box link holds
+  while another group starts and sends once that one answers; without
+  a pipe it asks nothing: the fakes are the runner's (`box.md`, 4). Once
+  the fake forge connects, the row reads *running* and the start is
+  answered *running*. There are no marks to wait for: the start's
+  deadline covers the laying, the restart and the connection alone.
+- **Across the restart.** The restart drops the start's connection and
+  its answer, which is kept in memory alone (below), so the page and
+  `ctl playground start` read the playground's row once connected
+  again: *starting* until it reads *running*, and none if the start was
+  reset (`../../client/engine.md`, 6; `../../client/ctl/areas-forges.md`).
 - **Start failure and retry.** The row keeps the project and account as
-  they are made. Refusal before the answer is *start failed*: the group's
-  reason, the account, the project or adoption, or the prelude act by
-  name. The start's deadline reports the forge not connected while
-  awaiting connection, or *its history did not finish* if the prelude
-  or its marks are outstanding. After an early running answer no later
-  result can change that answer; a refused or expired history stops rather
-  than replaying partial history. After a partial history failure, reset
-  before making another start. Reset retires the continuation; no late
-  act, observation or completion advances a later start.
+  they are made. Refusal before the laying is *start failed*: the
+  account, the project or its uses, by name. A laying that fails
+  commits nothing, and the restart resets the *starting* row
+  (section 3). Once laid, the group's reason, or the deadline, *the
+  forge not connected*, answers the starts held as *start failed*, and
+  the row stays *laid*: a start sent again asks for the group again.
 - **Joined starts.** A start while the playground runs answers *running*
-  at once. One while another is under way takes its answer. The answer
-  is kept in memory alone, as `SetUp`'s is (`../../client/engine.md`):
-  the same key while it is held answers the same outcome, and after a
-  restart, unknown.
+  at once. One while another is under way takes its answer, one received
+  while the row reads *laid* among them. The answer is kept in memory
+  alone, as `SetUp`'s is (`../../client/engine.md`): the same key while
+  it is held answers the same outcome, and after a restart, unknown.
 - **The scripted model, the playground's alone:** the playground's
   project allows only the scripted model, and no other project allows
   it, so a person's own account added before the start never runs the
@@ -181,11 +169,14 @@ fake's deliveries and polls it as it does any Forgejo.
 - **A start a restart cut short,** the row *starting*, is reset at the
   next start, as `EndPlayground` resets it, with no client: its fake
   forge removed, and its project and account deleted and removed when
-  made. The person then finds the welcome, the store empty.
+  made. The person then finds the welcome, the store empty. A row
+  reading *laid* is not cut short: the engine opens on it
+  (`playground-laying.md`, 4).
 - **A box restarted while the playground runs:** its fake forge keeps
-  no state across its starts (below), so the engine's records of the
-  branches it lost would outlive it. The start resets the playground,
-  as Set up temper does, and the person meets the welcome.
+  no state across its starts but the image of its arrival (section 6),
+  so the engine's records of the work since would outlive it. The
+  start resets the playground, as Set up temper does, and the person
+  meets the welcome.
 
 ## 4. Scripts and scripted turns
 
@@ -217,8 +208,8 @@ The history and the tours use the stock charters and ways
 only the steps that its run could take on any project.
 
 - **Land:** a copy chat reads and edits and offers its diff. The person
-  or the prelude accepts. Temper pushes, checks and lands without a
-  separate implementer.
+  accepts, or the seed holds the acceptance. Temper pushes, checks and
+  lands without a separate implementer.
 - **Change:** the implementer reads, edits and finishes as a change.
   The reviewer approves or leaves a remark asking for a repair. In the
   pair story the first head snaps the centre; the approved repair snaps
@@ -270,6 +261,15 @@ only the steps that its run could take on any project.
   head-dependent pace. Standalone documents keep their own seeds and
   pace (section 9). The separate owned-forge sample remains Widget.
 
+  **From the laid image:** with `forge-image` in its directory, the
+  image serve's laying wrote (`playground-laying.md`, 5.3), the fake's
+  domain is built from it in place of the seed, under the same limits,
+  its pending checks' time left armed again from its first pass
+  (skein's `testing/fakes/forge.md`, 2.7); its Forgejo layer, the site
+  admin and its token among it, is seeded as for a new forge. One that
+  does not read refuses the start, naming the file. The fake only reads
+  it, and it goes with the directory.
+
   The bot is reconcile's, and its access to a repository the adoption's
   collaborator grant, which reaches the fake's domain (skein's
   `testing/fakes/forgejo.md`, section 1): the seed grants nothing, and the
@@ -292,8 +292,11 @@ only the steps that its run could take on any project.
   makes the bot a collaborator with write and the repository's hook; the
   forge connects from records once they all end done. A stop leaves the
   forge not connected, named by its step; the engine and every other
-  forge run on. The playground's start adopts the repository into its
-  project once the forge is connected (above). `temper-box forge fetch` and `run` refuse a fake, "it is fake,
+  forge run on. The playground's repository is adopted by its laying
+  (section 2), so start-time adoption skips it, and reconcile, finding
+  its fake's Forgejo layer fresh, makes the bot, grants it write and
+  makes the repository's hook, as for any adopted repository
+  (`reconcile.md`, 3). `temper-box forge fetch` and `run` refuse a fake, "it is fake,
   not owned".
 - **Its deliveries follow the setup's hooks** (skein's `testing/fakes/forgejo.md`,
   section 1): each event goes to each hook a repository's setup holds

@@ -30,3 +30,18 @@ fn joined_job_notes_delegate_to_each_halfs_words() {
         assert_eq!(note_line("temper", note), format!("{prefix}fetch base: Broken\\n\\xff\n"));
     }
 }
+
+#[test]
+fn a_laid_serve_ends_with_the_planned_restart_status_and_line() {
+    let dirs = temper_shell::directories::Directories {
+        config: b"/config".as_slice().into(),
+        data: b"/data".as_slice().into(),
+        cache: b"/cache".as_slice().into(),
+        origins: [skein_shell::Origin::Default; 3],
+    };
+    let end = temper_service::End::Engine(temper_engine_service::End::Laid);
+    assert_eq!(
+        super::ending_with_binary("temper-box", Some(&end), false, &dirs, b"/data", &[]),
+        ("temper: the playground is laid; starting again\n".to_owned(), 75)
+    );
+}

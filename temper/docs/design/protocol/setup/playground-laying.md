@@ -24,11 +24,15 @@ lives. The playground's start, its acts and its reset are
   give, builds every row from its owning domain's record type, and
   commits them with the moved deployment row in one commit.
 - **Opened by the restart** (section 4): load, link, rebuild what is
-  derived, then the connectors read the forge afresh. Nothing of the
-  playground is special after it.
-- **Where it lives** (section 5): the rows are the engine's code; the
-  commit and the opening are the composition's that holds the store,
-  made while no engine has it open.
+  derived, then the connectors read the forge afresh. The playground's
+  row, laid *laid*, turns *running* once the fake forge connects.
+  Nothing of the playground is special after it.
+- **Where it lives** (section 5): the start makes the scripted account,
+  the project and its uses by acts; the service then stops its root,
+  lays at its last commit and ends, and its host starts it again on the
+  laid rows. The rows are the engine's code; the forge's part is the
+  host's: the browser's world lays on its forge in memory, the box
+  hands its fake forge an image.
 
 ## 2. The seed
 
@@ -96,12 +100,10 @@ lives. The playground's start, its acts and its reset are
   event, when it landed, ended, asked or was pushed, is its activity.
 - **From the screenplay:** temper-fake's `stories/whiteboard.json` holds
   each piece's state at arrival beside its words in `work`, the chats,
-  the Triager and Home's brief, with times as offsets; its `prelude` and
-  `arrival` members are gone. The expansion makes the seed from them and
-  checks it as data (section 6). Until the hosts lay the arrival
-  (`../../draft/playground-seed.md`, 6, its fourth goal), the typed
-  story's prelude and arrival marks are derived from the same facts, so
-  the hosts still play it.
+  the Triager and Home's brief, with times as offsets. The expansion
+  makes the seed from them and checks it as data (section 6). Nothing
+  of the history is played: the typed story has no prelude and no
+  arrival marks.
 
 ## 3. Laying it
 
@@ -163,6 +165,16 @@ or not at all, so a refused commit leaves the store as it was.
   its landing finds none to review it; a parked run's proof names the
   deployment's model endpoint, or the run starts afresh and its laid
   conversation is not continued.
+- **The adoption** is laid as an `Adopt` of the playground's repository
+  into its project leaves it, home, landing on `main`, with CI: the
+  repository's row with what the adoption reads from the forge (its
+  number, its settings, its protection, its checks) taken from the
+  forge's part, and nothing the open derives (section 4). A laid
+  adoption and an acted one of the same fake repository are the same
+  row. The bot's grant and the repository's hook are the forge's, made
+  at its connection (`playground.md`, 7).
+- **The playground's row** is laid *laid*, naming its fake forge, its
+  project and its account (section 4).
 - **No run at arrival:** every agent task is parked or ended, and no
   attempt is claimed or running, so the restart adopts none.
 - **Store and forge agree:** each branch, head, pull request and check
@@ -193,8 +205,12 @@ or not at all, so a refused commit leaves the store as it was.
   activity line, and the edge to the change it started.
 - **Home's brief** is laid current: the person's brief for the project
   with its points, its time and the counts it was written at equal to
-  the project's facts the laying writes, and no look, so that the open
-  asks for none (`../../domain/forge/attention.md`). The stock ways are
+  the project's facts the laying writes, so that the open asks for none
+  (`../../domain/forge/attention.md`), and the person's look at the
+  project laid as unseen: seen nothing (no landing, main at zero), the
+  laying's landings and main next, the brief not deferred. Without it
+  the first sitting's look would take the current counts as seen and
+  Home would open on Dashboard without the brief. The stock ways are
   laid kept, as a person's dismissal of the ways fact leaves them.
 
 ### 3.4 The forge's part
@@ -244,6 +260,26 @@ today:
   read it as *starting*. A restart that finds the row *starting*, a
   start cut before its laying, or *running*, resets it as today
   (`playground.md`, 3).
+- **A laid row at open** is a start under way, as a *starting* one is
+  before its laying:
+  - its fake forge is connected as any start's: under the box, unless
+    the forge is connected or connecting, the forge connector asks the
+    box for its group (`box.md`, 1), whose fake starts from the image
+    laid for it (section 5.3); without a pipe the fakes are the
+    runner's;
+  - the start's deadline is armed at the open, covering the
+    connection alone;
+  - once the forge connects, in one decision the row reads *running*,
+    which arms the tours, and every start held is answered *running*;
+  - a start received while the row reads *laid* is held and takes that
+    answer (a key sent before the restart answers unknown, as any
+    held outcome's does, so its sender reads the row instead,
+    `playground.md`, 2); one past the deadline, or once the group
+    failed, is answered start failed, *the forge not connected* or the
+    box's why, and the row stays *laid*, so that a start sent again
+    asks for the group again;
+  - a reset of a *laid* row is a *starting* one's: its project, its fake
+    forge and its account removed (`playground.md`, 3).
 - **The ordinary rules go on** from the opening: an answered question
   wakes its goal, a pending check ends and its change lands, a chat
   answers new words with its script's next turn.
@@ -256,20 +292,99 @@ today:
   none of the story (`../../draft/lived-in-playground.md`, 10).
 - **The commit and the opening** are the composition's that holds the
   store, made while no engine has it open: `tests/engine`'s world on its
-  store in memory, the browser's world, the box's serve. The forge's
-  part is the composition's that holds the fake forge, which calls
-  temper-fake's laying of the forge (3.4) on it; temper-fake renders the
-  conversations, as temper's own, knowing its ways and charters.
+  store in memory, and on both hosts the service, once its root has
+  stopped (5.2). The forge's part is the composition's that holds the
+  fake forge, which calls temper-fake's laying of the forge (3.4) on it
+  (5.3); temper-fake renders the conversations, as temper's own,
+  knowing its ways and charters.
 - **Why not the running engine:** the deployment's counters are jig's
   core's alone, and the forge's answers come only after the numbers
   are taken, so a laying in a running engine would need a port into
   the core to take many numbers, a second decision once the forge
   answered, and rows of other domains written past their live state
   until a restart. That was turned down (2026-12-06).
-- **The scripted account** stays its own act, `AddKey`, before the
-  laying: its key is a secret, kept in the store's secrets and never a
-  commit row (`playground.md`, 2). The project, its uses, the adoption
-  and the arrival are laid.
+
+### 5.1 The start's course
+
+1. `StartPlayground`'s decision makes the fake forge's record and the
+   row, *starting*, naming it (`playground.md`, 2). It asks the box for
+   nothing yet: the fake starts from the image the laying writes.
+2. At once, with no forge connected, three acts under the starter's
+   sign-in, as `playground.md`, 2 has them: the scripted account by
+   `AddKey`, the project by `MakeProject`, its uses by setting the
+   account's.
+3. Once the uses are answered, the root asks its host to lay, its
+   request carrying the laying's site (5.2), and stops admitting.
+4. The service lays and ends (5.2), its host starts it again (5.4),
+   and the engine opens on the laid rows (section 4).
+
+**The account, the project and its uses stay acts:** the account's key
+is a secret, kept in the store's secrets and never a commit row; the
+project and its uses are jig core's records, made by their acts in
+milliseconds with the core's own checks (the name, the room, the
+maker an owner), which a laying would have to repeat. What the
+playground arrives with that no act makes in milliseconds, the
+adoption, which needs the forge connected, and the arrival, is laid.
+
+### 5.2 The service's laying
+
+- **Asked by its root,** the service stops it as at any stop: its
+  commits drained, its clients and workers told, its forge's
+  connection closed. Before it closes the store, it lays, in order:
+  reads the store's header; has its host take the numbers, build the
+  forge's part, render the conversations and build the rows (3.2),
+  from the seed, the site and the start's time; commits the rows and
+  the moved header as the store's next commit, through its ordinary
+  commit; waits until that commit is durable; then closes the store and
+  ends *laid*, its host's sign to start it again (5.4).
+- **No client holds it:** the start's answer is the next engine's, so
+  a laying stop tells jig's clients' component that the application
+  answers no more (jig's `protocol/service.md`, 5): the component closes
+  the connections of the keyed exchanges still waiting, after the
+  answers already given, and the service lays once their sockets have
+  closed, not at their timeout.
+- **The store admits it** as a stopped root's last commit, its number
+  the next (jig's `protocol/store/commits.md`, 1).
+- **The site** is the root's at its request: the deployment's facts the
+  rows carry (3.3: the settings, charters, templates, limits, the
+  resolved ways and the change way, the transcript endpoint), the
+  project's authority and funding, the person and their pool, the
+  forge's number and the account's. The forge's answers (its repository
+  and commits) complete it once the forge's part is built.
+- **A failure commits nothing:** a host's refusal or a refused commit
+  is named in the service's log, and the service ends *laid* all the
+  same; the restart then finds the row *starting* and resets it
+  (`playground.md`, 3), so the person meets the welcome.
+
+### 5.3 The forge's part on each host
+
+- **In memory,** in `tests/engine`'s world and the browser's: on the
+  world's own forge domain, which its fake forge then serves as laid.
+- **In the box,** where the fake forge is a process of its own: serve
+  seeds a fresh domain as the fake forge seeds it, from the
+  screenplay's forge document under the fake's limits, lays on it, and
+  writes the domain's image alone (skein's `testing/fakes/forge-laid.md`,
+  4) to
+  `playground-N/forge-image`, beside the forge's setup file
+  (`place.md`, 3), the directory made 0o700 as needed and the file
+  0o600. The fake forge starts from it (`playground.md`, 6). The image
+  is the domain's alone: the fake's Forgejo layer, its site
+  administrator, the bot and its token are seeded at the fake's start
+  as for a new forge, and reconcile then grants the bot and makes the
+  repository's hook (`playground.md`, 7). It is made fresh at each
+  start and removed with the forge's directory; none is kept in the
+  repository.
+
+### 5.4 Started again
+
+- **By the restart** (`../../draft/playground-seed.md`, 8, its first
+  question): serve ends with status 75, which the box takes as a planned
+  restart, starting it again at once (`box-supervision.md`, 1); the browser's world starts its service's
+  process again, on the same disk.
+- **Its clients reconnect:** a page or `ctl playground start` that sent
+  the start loses its answer with the connection, and reads the
+  playground's row once connected again (`playground.md`, 2).
+- **Measured** with the rest (`../../draft/playground-seed.md`, 5.4).
 
 ## 6. Checking it
 
@@ -283,8 +398,7 @@ today:
   entry's state is one its way reaches (a landed goal's change landed,
   its pieces `after` landed before it, a dependent waiting on what it
   names, an ended agent inside a change that reached it); its times in
-  order; each checking head's contexts as CI reaches them; the derived
-  prelude the one the hosts played; and each rendered conversation
+  order; each checking head's contexts as CI reaches them; and each rendered conversation
   decoded, its assistant messages the turns the fake LLM picks for its
   inputs, a parked one ending on its wait.
 - **Whiteboard laid** in `tests/engine`'s world, from temper-fake's
@@ -299,15 +413,34 @@ today:
   answers new words by the turn its script picks, the Triager woken by
   the person's words writes its Now again, and each tour walked from
   the laid arrival.
+- **The adoption and the row laid,** in `tests/engine`'s world: the laid
+  adoption's row equal to the one an `Adopt` of the same fake
+  repository writes; the laid row kept by the restart, read as
+  *starting*, turned *running* once the forge connects, the tours then
+  armed and walked from the laid arrival with their steps; a start sent
+  while it reads *laid* answered *running* then; and its reset removing
+  what a starting one's removes.
+- **The service's laying,** in the service's own tests: a start whose
+  host lays a small seed commits it as the store's next commit and ends
+  *laid*; started again, the service opens on it and the start reads
+  *running*; a host's refusal commits nothing and the restart resets the
+  row.
+- **Each host,** from its own start: the browser's world from Try the
+  playground to the arrival on Home (`../../playground.md`, 9); the box
+  from `ctl playground start` to `running`, serve ended and started
+  again, its fake forge from the image (`testing.md`).
 - **Timed:** each layer as it is built, the expansion, the numbering,
   the forge's part, the conversations, the rows, the commit and the
   opening, each measured on the host by an ignored diagnostic that
-  prints its figures and asserts none.
+  prints its figures and asserts none; and on each host the forge's
+  image written and read, the service started again, the forge
+  connected, the first page read and the first run's clone, reported
+  in `../../../development/playground-work-timing.md`.
 
-## 7. Open questions
+## 7. Later
 
-- **How a running engine opens on the laid rows**
-  (`../../draft/playground-seed.md`, 8, its first question): in the box, serve stops its
-  engine before the laying and the engine opens again after it; whether
-  by the box's restart or in the same process is measured where the
-  hosts start the playground by laying.
+- **Opened in the same process:** the service, its laying committed,
+  opens its root again on the same store without ending, by a
+  mechanism of jig's, should the measured restart (5.4) miss the
+  draft's aim (`../../draft/playground-seed.md`, 5.4 and 8, its first
+  question); asked of the user before it is built.

@@ -5,12 +5,12 @@ use crate::{
     settings::{Current, Setting},
 };
 use alloc::boxed::Box;
-use jig_domain_accounts::Holder;
+use jig_domain_accounts::{self as accounts, Holder};
 use jig_domain_people::DEPLOYMENT;
 use jig_domain_tasks as tasks;
-use skein_lib::{List, Set};
+use skein_lib::{List, Set, Time};
 
-pub(crate) fn facts(core: &Core, tree_tasks: u32, read: Read) -> Facts {
+pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Facts {
     match read {
         Read::PersonAccount { party, account, charter } => Facts::PersonAccount(choice(core, party, account, charter)),
         Read::ProjectlessTasks { charter } => {
@@ -44,6 +44,9 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, read: Read) -> Facts {
             }
             Facts::DeploymentAccount(held)
         }
+        Read::DirectAccountSource { account, project } => {
+            Facts::DirectAccountSource(direct_source(core, account, project, now))
+        }
         Read::CreatingAuthority { project, party } => {
             let mut authority = None;
             if let Some(role) = core.people.role(party, project)
@@ -53,6 +56,7 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, read: Read) -> Facts {
             }
             Facts::CreatingAuthority(authority)
         }
+        Read::ProjectFunding { project, person } => Facts::ProjectFunding(project_funding(core, project, person)),
         Read::TaskContext { task } => {
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
             Facts::TaskContext(context)
@@ -61,6 +65,49 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, read: Read) -> Facts {
             Facts::DeploymentCharterBases(charter_bases(core.settings.current(), &names))
         }
     }
+}
+
+fn direct_source(core: &Core, number: u32, project: u32, now: Time) -> Option<u32> {
+    let account = core.accounts.account(number)?;
+    if account.holder() != Holder::Deployment {
+        return None;
+    }
+    let coverage = core.account_coverage(tasks::Payer::Project(project), Some(project));
+    match core.accounts.select(
+        accounts::Use::Project(project),
+        account.provider(),
+        accounts::Ways { program: false, direct: true },
+        Some(number),
+        None,
+        coverage.as_slice(),
+        &[],
+        now,
+    ) {
+        accounts::Selection::Chosen { account, source } if account == number => {
+            match core.accounts.source(source)?.kind {
+                accounts::Kind::Key | accounts::Kind::SignIn => Some(source),
+                accounts::Kind::Program | accounts::Kind::None => None,
+            }
+        }
+        accounts::Selection::Chosen { .. } | accounts::Selection::Wait { .. } | accounts::Selection::NoAccount => None,
+    }
+}
+
+fn project_funding(core: &Core, project: u32, person: u64) -> Option<Box<crate::engine::application::ProjectFunding>> {
+    let policy = core.authority.policy(project)?;
+    let period = *core.tasks.funding(tasks::Funder::Period { project, period: core.period(project) })?;
+    let (source, numbers) = core.person_pool(project, person);
+    let role = core.people.role(person, project)?;
+    let role = core.authority.role(project, role.number())?;
+    let mut authority = crate::task_authority(&policy.ceiling);
+    // The period covers a pool's worth of tasks; one task takes at most its maker's spend.
+    authority.budget.spend = authority.budget.spend.min(role.authority.budget.spend);
+    Some(Box::new(crate::engine::application::ProjectFunding {
+        authority,
+        period,
+        pool: core.tasks.funding(source).copied(),
+        pool_budget: numbers.budget,
+    }))
 }
 
 fn charter_bases(current: &Current, names: &Set<Box<[u8]>>) -> Box<[CharterBase]> {

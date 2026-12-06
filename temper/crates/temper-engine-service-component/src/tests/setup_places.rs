@@ -255,6 +255,6 @@ fn playground_start_keeps_its_chosen_port_and_data_git_program() {
     assert_eq!(fake.git.as_ref(), b"/data/demo/bin/git");
     engine.place_file(forge, Ok(*setup));
     settle(engine);
-    assert_eq!(engine.box_link.write.take().unwrap().as_ref(), b"start 1\n");
+    assert!(engine.box_link.write.is_none(), "the group waits for the laid restart");
     assert!(engine.take_place_io().is_none());
 }

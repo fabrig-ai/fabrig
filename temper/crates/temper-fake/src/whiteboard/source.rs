@@ -10,7 +10,6 @@ use temper_engine_domain_forge_vocabulary::playground_story::{
 };
 
 mod arrival;
-mod played;
 
 pub(super) use self::arrival::check_ci;
 pub(super) type Text = Box<[u8]>;
@@ -366,8 +365,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let pieces = pieces.into_boxed();
     let expanded = arrival::pieces(&pieces, &mut origins, &review_approval)?;
     let arrival = Seed { chats: chats.into_boxed(), pieces: expanded, triager: Some(role), brief: Some(brief) };
-    let (prelude, marks) = played::derive(&pieces, &arrival)?;
-    let story = Story { project, owner, name, landing, prelude, arrival: marks, tours: tours.into_boxed() };
+    let story = Story { project, owner, name, landing, tours: tours.into_boxed() };
     Ok(Source {
         story,
         forge: ForgeSource { document, tree, issues, ci },

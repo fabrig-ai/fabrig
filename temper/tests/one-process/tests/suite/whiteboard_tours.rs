@@ -35,13 +35,31 @@ fn press(page: &mut Page, name: &[u8]) {
     page.act(node, Act::Press).expect("press the visible control");
 }
 
-fn brief(page: &mut Page) {
+fn status(page: &mut Page) {
+    use temper_client_tui::{Event, Tab};
+
     see_tui(page, LAUNCHPAD_BOX);
-    // From the project's Chats tab, go back through Config to Brief.
-    for _ in 0..2 {
+    // The restart keeps the terminal's tab. Walk the five-tab ring to Status.
+    for _ in 0..5 {
+        let next = page
+            .until(page.now().saturating_add(WITHIN), |page| {
+                let terminal = page.tui().expect("original terminal");
+                terminal.frame();
+                Ok(terminal.event_of(&Key::BackTab))
+            })
+            .expect("the launchpad can switch tabs");
         page.tui_key(Key::BackTab).expect("previous launchpad tab");
+        if matches!(next, Event::Tab { tab: Tab::Status }) {
+            page.until(page.now().saturating_add(WITHIN), |page| {
+                let text = frame(page);
+                let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
+                Ok(words.contains(TOURS).then_some(()))
+            })
+            .expect("the terminal reads both tour commands in Status");
+            return;
+        }
     }
-    see_tui(page, TOURS);
+    panic!("the terminal's tab ring reaches Status");
 }
 
 fn see_tui(page: &mut Page, words: &str) {
@@ -177,7 +195,7 @@ fn whiteboard_tours_cross_clients_and_start_over() {
     page.tui_approve(WITHIN).expect("approve the terminal in the browser");
     press(&mut page, b"Try the playground");
     let first = project(&mut page);
-    brief(&mut page);
+    status(&mut page);
     let terminal = terminal_connection(&page);
 
     for ch in "/tour pair".chars() {
@@ -188,6 +206,7 @@ fn whiteboard_tours_cross_clients_and_start_over() {
     see_tui(&mut page, &request);
     assert!(frame(&mut page).lines().any(|line| line.trim() == request), "the exact request is in the box");
     assert_eq!(chat_for(&page, first, PAIR), None, "no pair chat before the separate Enter");
+    page.wait_for_playground_ways(WITHIN).expect("the service has read the laid project's ways");
     page.tui_key(Key::Enter).expect("send the prefilled pair request");
     see_tui(&mut page, "Pair on a change, 2 of 4: Accept the offer");
     see_tui(&mut page, "Accept the offer in the browser.");
@@ -211,13 +230,15 @@ fn whiteboard_tours_cross_clients_and_start_over() {
     for tour in [START_PAIR, START_MILESTONE] {
         actionable(&mut page, &Find::exactly_named(Role::Button, tour));
     }
-    brief(&mut page);
+    status(&mut page);
     let fresh_frame = frame(&mut page);
     assert!(fresh_frame.contains(LAUNCHPAD_BOX), "the fresh launchpad has an empty box");
     for old in [PAIR_TITLE, MILESTONE_TITLE, PAIR, MILESTONE] {
         assert!(!fresh_frame.contains(old), "the fresh launchpad doesn't show {old:?}");
     }
-    assert_eq!(terminal_connection(&page), terminal, "Start over did not reconnect the terminal");
+    let reconnected = terminal_connection(&page);
+    assert_eq!(reconnected.0, terminal.0, "the same terminal process is still open");
+    assert!(reconnected.1 > terminal.1, "the terminal reopened its stream after the second laying");
 
     press(&mut page, b"Close playground guide");
     open_chats(&mut page);

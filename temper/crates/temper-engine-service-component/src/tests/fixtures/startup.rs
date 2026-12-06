@@ -56,7 +56,6 @@ pub fn demo() -> settings::Demo {
         provider: 3,
         key_file: b"demo/llm.key".as_slice().into(),
         story: temper_engine_domain_forge::playground_story::Story::widget(),
-        wait_for_arrival: false,
         cues: Box::new([
             b"Add CSV export to widget".as_slice().into(),
             b"Add a dark theme to widget".as_slice().into(),

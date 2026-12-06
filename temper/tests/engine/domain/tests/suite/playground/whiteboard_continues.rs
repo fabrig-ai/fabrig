@@ -99,7 +99,17 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
 
 #[test]
 fn whiteboard_cursor_fix_lands_after_its_laid_ci() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
+    land_cursor(lay_whiteboard());
+}
+
+#[test]
+fn whiteboard_started_cursor_fix_lands_after_its_laid_ci() {
+    land_cursor(super::whiteboard::lay_whiteboard_after_start());
+}
+
+fn land_cursor(
+    (mut driver, numbers, screenplay): (Driver, temper_engine_domain_settings::playground::laying::Numbers, Screenplay),
+) {
     let cursor = laid::task(&numbers, CURSOR);
     let checking = Checking::at_arrival(&driver, &screenplay, cursor, CURSOR, b"lint");
     assert_eq!(checking.patch.path.as_ref(), CURSOR_FILE);

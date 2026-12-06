@@ -9,8 +9,6 @@ pub struct Demo {
     pub key_file: Box<[u8]>,
     pub cues: Box<[Box<[u8]>]>,
     pub story: temper_engine_domain_forge::playground_story::Story,
-    /// Selects the start answer boundary, not whether the prelude runs.
-    pub wait_for_arrival: bool,
 }
 
 /// A runtime forge row made from its kept record (temper/docs/design/protocol/forge/engine.md, 1).
@@ -71,6 +69,7 @@ pub struct Author {
     pub email: Box<[u8]>,
 }
 
+pub use jig_protocol_engine_clients::FirstLink;
 pub use temper_service_core::settings::{Adapter, Files, PROGRAM_PATH_BYTES, Program};
 
 /// The seeds the shell draws at start, as jig's reference takes them.
@@ -79,6 +78,7 @@ pub struct Seeds {
     pub deployment: [u8; 16],
     pub seed: u64,
     pub crypto: Secret,
+    pub first_link: FirstLink,
     /// The first link's secret supplied by the box (temper/docs/design/protocol/setup/box.md, 1).
     pub link_secret: Option<Secret>,
     /// The local link's first secret supplied by the box (temper/docs/design/protocol/setup/box.md, 1).

@@ -39,6 +39,24 @@ pub fn read(
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<RecordedChange> {
+    #[expect(clippy::manual_map, reason = "step code borrows the recipe name without a closure")]
+    let work = match &context.recipes {
+        Some(recipes) => Some(recipes.name.as_ref()),
+        None => None,
+    };
+    read_for_models(policy, context.authority.models, work, text, producing_llm, reviewer)
+}
+
+/// Resolve the same recorded text before a task row exists.
+#[must_use]
+pub fn read_for_models(
+    policy: Policy<'_>,
+    models: tasks::Models,
+    work: Option<&[u8]>,
+    text: &[u8],
+    producing_llm: Option<tasks::LlmChoice>,
+    reviewer: u32,
+) -> Option<RecordedChange> {
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
         dir::Questions::None => forge_change::Route::None,
@@ -51,7 +69,7 @@ pub fn read(
     let producing_llm = match producing_llm {
         Some(choice) => Some(choice),
         None => match &producer {
-            Some(charter) => choice(policy, context.authority.models, charter, raw.producer_llm.as_ref()),
+            Some(charter) => choice(policy, models, charter, raw.producer_llm.as_ref()),
             None => None,
         },
     };
@@ -62,7 +80,7 @@ pub fn read(
     };
     for gate in raw.gates {
         let charter = gate_charter(policy, reviewer, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
-        let llm = choice(policy, context.authority.models, &charter, gate.llm.as_ref());
+        let llm = choice(policy, models, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
                 name: gate.name,
@@ -91,8 +109,8 @@ pub fn read(
             .ok()?;
     }
     #[expect(clippy::manual_map, reason = "step code selects the recorded work without a closure")]
-    let name = match context.recipes.as_deref() {
-        Some(work) => Some(work.name.clone()),
+    let name = match work {
+        Some(work) => Some(Box::from(work)),
         None => None,
     };
     let way = ChangeWay {

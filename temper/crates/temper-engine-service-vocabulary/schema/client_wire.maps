@@ -181,7 +181,6 @@ enum ForgeTable = f::ForgeTable
 record ForgeFull = f::ForgeFull
 enum SetUpRefusal = f::SetUpRefusal { full tuple }
 record GroupFailed
-record PreludeFailed
 enum StartFailure = f::StartFailure
 enum Mode = f::Mode
 enum SetUpStep = f::SetUpStep
