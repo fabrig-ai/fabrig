@@ -1,4 +1,8 @@
 use super::fixtures::{self, PROJECT, chat as f};
+use crate::pages::chat::files::{
+    AttachmentNotice, AttachmentState, COMPOSER_FILES, DownloadFailure, DownloadNotice, DownloadProgress, FILE_BYTES,
+    Given, Saved,
+};
 use crate::{
     Address,
     pages::{
@@ -1001,4 +1005,450 @@ fn close_moves_two_copy_delegates_but_cancels_the_ordinary_chats_delegates() {
         let grace = jig_client::shapes::template(&me, PROJECT, jig_client::shapes::CHAT).unwrap().grace;
         assert_eq!(*close, c::Operation::Cancel { project: PROJECT, task: f::TASK, reason, grace });
     }
+}
+
+const FIRST_FILE: &[u8] = b"first.bin";
+const SECOND_FILE: &[u8] = b"second.bin";
+const THIRD_FILE: &[u8] = b"third.bin";
+const FOLLOW_UP: &[u8] = b"Read the attached files";
+const SAMPLE_SIZE: usize = 70_000;
+const FULL_PIECE: usize = 65_536;
+
+fn whole(name: &[u8], bytes: &[u8]) -> Given {
+    Given::Whole { name: name.into(), bytes: bytes.into() }
+}
+
+fn ready_message(h: &mut Harness) {
+    let mut task = f::task();
+    task.acts = fixtures::acts::offered(c::ActKind::Message, c::Admission::Allowed);
+    h.page(h.chat().document, Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))));
+    h.out.clear();
+}
+
+fn ready_files(h: &mut Harness) {
+    ready_message(h);
+    assert!(h.chat().takes_files(&h.fixture.client));
+}
+
+fn attached(h: &Harness) -> Box<[(&[u8], u32, AttachmentState)]> {
+    let mut rows = List::with_capacity(COMPOSER_FILES);
+    for file in h.chat().attachments() {
+        rows.push((file.name(), file.size(), file.state())).unwrap();
+    }
+    rows.into_boxed()
+}
+
+fn names(h: &Harness) -> Box<[&[u8]]> {
+    let mut names = List::with_capacity(COMPOSER_FILES);
+    for file in h.chat().attachments() {
+        names.push(file.name()).unwrap();
+    }
+    names.into_boxed()
+}
+
+impl Harness {
+    fn files(&mut self, files: Box<[Given]>, more: u32) {
+        self.step(Event::Files { files: List::from_boxed(files), more });
+    }
+
+    fn compose(&mut self, act: Act) {
+        self.out.clear();
+        self.step(Event::Act { act });
+    }
+
+    fn file_request(&mut self, request: w::Request) -> (Key, skein_lib::RequestKey) {
+        let mut asks = List::uncapped();
+        while let Some(request) = self.out.pop() {
+            if let Request::Client(jig_client::Event::Send { key, name, request }) = request {
+                asks.push((key, name, request)).unwrap();
+            }
+        }
+        let [(key, Some(name), ask)] = asks.as_slice() else { panic!("one named file send: {asks:?}") };
+        ask_is(ask, c::Scope::Deployment, request);
+        (*key, *name)
+    }
+
+    fn file_answer(&mut self, key: Key, answer: w::Outcome) {
+        self.step(Event::Told {
+            told: Told::Answered {
+                key,
+                outcome: jig_client::Outcome::Answered(Answered::Family(family(wire::answer(&w::Answer {
+                    outcome: answer,
+                })))),
+            },
+        });
+    }
+
+    fn file_received(&mut self, key: Key, number: u64, received: u32, admitted: bool) {
+        self.file_answer(key, w::Outcome::FileSent(w::FileSent { task: f::TASK, number, received, admitted }));
+    }
+
+    fn file_read(&mut self, number: u64, from: u32) -> Handle {
+        let mut reads = List::uncapped();
+        while let Some(request) = self.out.pop() {
+            if let Request::Client(jig_client::Event::Read { handle, read: Readable::Family { scope, window, record } }) =
+                request
+                && let Some(w::Reading { read: w::Read::HandedFile(read) }) =
+                    wire::decode_reading(&record.bytes, &w::CEILINGS)
+            {
+                assert_eq!(
+                    (scope, window.rows, record.family, record.version),
+                    (c::Scope::Deployment, 1, wire::FORGE, wire::CLIENT_VERSION)
+                );
+                reads.push((handle, read)).unwrap();
+            }
+        }
+        let [(handle, read)] = reads.as_slice() else { panic!("one handed file read: {reads:?}") };
+        assert_eq!(*read, w::HandedFileRead { task: f::TASK, number, from });
+        *handle
+    }
+
+    fn handed_answer(&mut self, handle: Handle, result: w::HandedFileResult) {
+        let record = w::HandedFileAnswer { result }.encode(&w::CEILINGS).unwrap();
+        self.page(handle, Readout::Family { family: wire::FORGE, record: Some(record) });
+    }
+}
+
+fn start_file(name: &[u8], bytes: &[u8]) -> w::Request {
+    w::Request::SendFile(w::SendFile {
+        task: f::TASK,
+        name: name.into(),
+        size: u32::try_from(bytes.len()).unwrap(),
+        sha256: skein_lib::sha256::digest(bytes),
+    })
+}
+
+fn file_piece(number: u64, offset: u32, bytes: &[u8]) -> w::Request {
+    w::Request::FilePiece(w::FilePiece { task: f::TASK, number, offset, bytes: bytes.into() })
+}
+
+#[test]
+fn given_files_stay_ordered_and_bounded_on_the_copy_chat() {
+    let mut h = Harness::new(false, CHAT);
+    let (_, watch) = h.open_copy();
+    ready_message(&mut h);
+    assert!(!h.chat().takes_files(&h.fixture.client));
+    h.files(Box::new([whole(FIRST_FILE, b"ignored")]), 1);
+    assert_eq!(attached(&h).as_ref(), []);
+    assert_eq!(h.chat().attachment_notices(), []);
+
+    h.deliver(watch, Some(&record()));
+    ready_files(&mut h);
+    h.files(Box::new([whole(FIRST_FILE, b"x"), whole(SECOND_FILE, b"yy")]), 0);
+    h.files(
+        Box::new([
+            whole(FIRST_FILE, b"new"),
+            Given::Past { name: b"past".as_slice().into(), size: 2_000_000 },
+            Given::Unread { name: b"unread".as_slice().into() },
+            whole(b"oversized", &skein_lib::bytes::zeroed(usize::try_from(FILE_BYTES).unwrap() + 1)),
+            whole(THIRD_FILE, b""),
+            whole(b"fourth", b"4444"),
+            whole(b"fifth", b"5"),
+        ]),
+        2,
+    );
+    assert_eq!(
+        attached(&h).as_ref(),
+        [
+            (FIRST_FILE, 3, AttachmentState::Standing),
+            (SECOND_FILE, 2, AttachmentState::Standing),
+            (THIRD_FILE, 0, AttachmentState::Standing),
+            (b"fourth", 4, AttachmentState::Standing),
+        ]
+    );
+    assert_eq!(
+        h.chat().attachment_notices(),
+        [
+            AttachmentNotice::Past { name: b"past".as_slice().into(), size: 2_000_000 },
+            AttachmentNotice::Unread { name: b"unread".as_slice().into() },
+            AttachmentNotice::Past { name: b"oversized".as_slice().into(), size: u64::from(FILE_BYTES) + 1 },
+            AttachmentNotice::Full { name: b"fifth".as_slice().into() },
+            AttachmentNotice::More { count: 2 },
+        ]
+    );
+    h.files(Box::new([whole(SECOND_FILE, b"one")]), 0);
+    assert_eq!(h.chat().attachments()[1].size(), 3, "a replacement fits even at the count bound");
+    assert_eq!(h.chat().attachment_notices(), []);
+    h.compose(Act::Detach { name: SECOND_FILE.into() });
+    assert_eq!(names(&h).as_ref(), [FIRST_FILE, THIRD_FILE, b"fourth"]);
+
+    h.went(Address::AllHome);
+    let before = pages::shown(&h.root);
+    h.out.clear();
+    h.files(Box::new([whole(FIRST_FILE, b"ignored")]), 1);
+    assert_eq!(pages::shown(&h.root), before);
+    assert!(h.out.is_empty());
+    h.went(CHAT);
+    assert_eq!(attached(&h).as_ref(), []);
+}
+
+#[test]
+fn sending_files_advances_only_on_answer_and_defers_new_attachments() {
+    let (mut h, _, _) = Harness::with_copy(false);
+    ready_files(&mut h);
+    let sample = skein_lib::bytes::zeroed(SAMPLE_SIZE);
+    h.files(Box::new([whole(FIRST_FILE, &sample), whole(SECOND_FILE, b"")]), 0);
+    h.compose(Act::Send);
+    let (start, name1) = h.file_request(start_file(FIRST_FILE, &sample));
+    assert_eq!(h.chat().attachments()[0].state(), AttachmentState::Sending { received: 0 });
+    assert!(h.chat().sending_files());
+    h.compose(Act::Send);
+    assert!(h.out.is_empty());
+    h.compose(Act::Detach { name: FIRST_FILE.into() });
+    h.files(Box::new([whole(THIRD_FILE, b"next send")]), 0);
+    assert_eq!(names(&h).as_ref(), [FIRST_FILE, SECOND_FILE, THIRD_FILE]);
+
+    h.file_received(start, 1, 0, false);
+    let (first, name2) = h.file_request(file_piece(1, 0, &sample[..FULL_PIECE]));
+    h.file_received(start, 1, 0, false);
+    assert!(h.out.is_empty(), "the previous answer is not an answer to this piece");
+    let offset = u32::try_from(FULL_PIECE).unwrap();
+    h.file_received(first, 1, offset, false);
+    let (second, name3) = h.file_request(file_piece(1, offset, &sample[FULL_PIECE..]));
+    assert_eq!(h.chat().attachments()[0].state(), AttachmentState::Sending { received: offset });
+    h.file_received(second, 1, u32::try_from(SAMPLE_SIZE).unwrap(), true);
+    let (empty, name4) = h.file_request(start_file(SECOND_FILE, b""));
+    assert_eq!(h.chat().attachments()[0].state(), AttachmentState::Admitted { number: 1 });
+    let mut wire_names = skein_lib::Set::with_capacity(COMPOSER_FILES);
+    let mut keys = skein_lib::Set::with_capacity(COMPOSER_FILES);
+    for (name, key) in [(name1, start), (name2, first), (name3, second), (name4, empty)] {
+        assert!(wire_names.insert(name).unwrap(), "unique wire name");
+        assert!(keys.insert(key).unwrap(), "unique page key");
+    }
+    h.file_received(empty, 2, 0, true);
+    assert!(h.out.is_empty(), "neither words nor the fresh attachment follow this send");
+    assert!(!h.chat().sending_files());
+    assert_eq!(attached(&h).as_ref(), [(THIRD_FILE, 9, AttachmentState::Standing)]);
+}
+
+#[test]
+fn files_finish_before_the_normal_message_is_sent() {
+    for edit_during_send in [false, true] {
+        let (mut h, _, _) = Harness::with_copy(false);
+        ready_files(&mut h);
+        h.compose(Act::MessageWords { words: FOLLOW_UP.into() });
+        h.files(Box::new([whole(FIRST_FILE, b""), whole(SECOND_FILE, b"")]), 0);
+        h.compose(Act::Send);
+        let (first, _) = h.file_request(start_file(FIRST_FILE, b""));
+        assert_eq!(h.chat().words.as_ref(), FOLLOW_UP);
+        h.file_received(first, 1, 0, true);
+        let (second, _) = h.file_request(start_file(SECOND_FILE, b""));
+        if edit_during_send {
+            h.compose(Act::MessageWords { words: b"Another message".as_slice().into() });
+        }
+        h.file_received(second, 2, 0, true);
+        let Some(Request::Client(jig_client::Event::Send { name: None, request: Ask::Jig(ask), .. })) = h.out.pop()
+        else {
+            panic!("the normal message after the last file");
+        };
+        let c::Ask::Message { project, task, words } = *ask else { panic!("chat message: {ask:?}") };
+        assert_eq!((project, task, words.bytes()), (PROJECT, f::TASK, FOLLOW_UP));
+        assert_eq!(h.chat().words.as_ref(), if edit_during_send { b"Another message".as_slice() } else { b"" });
+        assert_eq!(attached(&h).as_ref(), []);
+        assert!(h.out.is_empty());
+    }
+}
+
+#[test]
+fn a_refused_or_lost_file_leaves_the_unsent_draft() {
+    for lost in [false, true] {
+        let (mut h, _, _) = Harness::with_copy(false);
+        ready_files(&mut h);
+        h.files(Box::new([whole(FIRST_FILE, b""), whole(SECOND_FILE, b"x"), whole(THIRD_FILE, b"z")]), 0);
+        h.compose(Act::MessageWords { words: FOLLOW_UP.into() });
+        h.compose(Act::Send);
+        let (first, _) = h.file_request(start_file(FIRST_FILE, b""));
+        h.file_received(first, 1, 0, true);
+        let (second, _) = h.file_request(start_file(SECOND_FILE, b"x"));
+        let why = if lost {
+            h.step(Event::Told { told: Told::Answered { key: second, outcome: jig_client::Outcome::Lost } });
+            b"the engine didn't answer".as_slice()
+        } else {
+            let why = b"  File refused by engine.\n".as_slice();
+            h.file_answer(second, w::Outcome::FileRefused(w::FileRefused { words: why.into() }));
+            why
+        };
+        assert_eq!(
+            attached(&h).as_ref(),
+            [(SECOND_FILE, 1, AttachmentState::Standing), (THIRD_FILE, 1, AttachmentState::Standing)]
+        );
+        assert_eq!(h.chat().words.as_ref(), FOLLOW_UP);
+        assert_eq!(
+            h.chat().attachment_notices(),
+            [AttachmentNotice::NotSent { name: SECOND_FILE.into(), why: why.into() }]
+        );
+        assert!(!h.chat().sending_files());
+        assert!(h.out.is_empty(), "nothing sent after the failed request");
+    }
+}
+
+#[test]
+fn closing_a_copy_keeps_only_file_names_that_never_reached_the_chat() {
+    for task_ends in [false, true] {
+        let (mut h, watch, mut copy) = Harness::with_copy(false);
+        ready_files(&mut h);
+        copy.sent_files = List::uncapped();
+        for (number, name, state) in [
+            (1, FIRST_FILE, w::SentFileState::Incoming(w::SentIncoming { received: 65_536 })),
+            (2, SECOND_FILE, w::SentFileState::Waiting),
+            (3, THIRD_FILE, w::SentFileState::Sent(w::SentReached { run: f::ATTEMPT })),
+        ] {
+            copy.sent_files
+                .push(w::SentFileLine { number, name: name.into(), size: 70_000, sha256: [0; 32], at: 0, state })
+                .unwrap();
+        }
+        h.deliver(watch, Some(&copy));
+        assert_eq!(h.chat().never_reached(), []);
+        if task_ends {
+            let mut task = f::task();
+            f::phase(&mut task, c::ChipPhase::Ended);
+            h.page(h.chat().document, Readout::Jig(c::ReadResult::Value(c::ReadValue::Task(Box::new(task)))));
+        } else {
+            h.deliver(watch, None);
+        }
+        assert_eq!(h.chat().never_reached(), [Box::from(FIRST_FILE), Box::from(SECOND_FILE)]);
+        h.deliver(watch, None);
+        assert_eq!(h.chat().never_reached().len(), 2);
+        h.went(Address::AllHome);
+        h.went(CHAT);
+        assert_eq!(h.chat().never_reached(), []);
+    }
+}
+
+fn handed(number: u64, name: &[u8], sample: &[u8]) -> w::HandedFileLine {
+    w::HandedFileLine {
+        number,
+        name: name.into(),
+        size: u32::try_from(sample.len()).unwrap(),
+        sha256: skein_lib::sha256::digest(sample),
+        run: f::ATTEMPT,
+        at: 0,
+    }
+}
+
+fn handed_piece(file: &w::HandedFileLine, from: u32, bytes: &[u8]) -> w::HandedFilePiece {
+    w::HandedFilePiece { name: file.name.clone(), size: file.size, sha256: file.sha256, from, bytes: bytes.into() }
+}
+
+fn file_to_download(sample: &[u8]) -> (Harness, w::HandedFileLine) {
+    let (mut h, watch, mut copy) = Harness::with_copy(false);
+    let file = handed(1, FIRST_FILE, sample);
+    copy.handed_files = List::from_boxed(Box::new([file.clone(), handed(2, SECOND_FILE, b"")]));
+    h.deliver(watch, Some(&copy));
+    (h, file)
+}
+
+#[test]
+fn download_reads_retries_checks_and_saves_exactly_one_file() {
+    let mut sample = skein_lib::bytes::zeroed(SAMPLE_SIZE);
+    sample[..FULL_PIECE].fill(b'A');
+    let (mut h, file) = file_to_download(&sample);
+    h.compose(Act::Download { number: 3 });
+    assert!(h.out.is_empty(), "the file must be listed on the copy");
+    h.compose(Act::Download { number: 1 });
+    let handle = h.file_read(1, 0);
+    h.compose(Act::Download { number: 2 });
+    assert!(h.out.is_empty());
+    h.page(handle, Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)));
+    assert!(h.out.is_empty(), "busy backs off before another read");
+    let retry = Time::ZERO.saturating_add(Duration::from_secs(1));
+    assert_eq!(pages::next_deadline(&h.root), Some(retry));
+    h.fire(retry);
+    let read = h.file_read(1, 0);
+    let piece = handed_piece(&file, 0, &sample[..FULL_PIECE]);
+    h.handed_answer(read, w::HandedFileResult::Piece(piece));
+    let offset = u32::try_from(FULL_PIECE).unwrap();
+    let last = h.file_read(1, offset);
+    assert_eq!(
+        h.chat().download_in_flight(),
+        Some(DownloadProgress::Reading { number: 1, received: offset, size: file.size })
+    );
+    let piece = handed_piece(&file, offset, &sample[FULL_PIECE..]);
+    h.handed_answer(last, w::HandedFileResult::Piece(piece));
+    assert_eq!(h.out.pop(), Some(Request::Save { task: f::TASK, number: 1, name: FIRST_FILE.into(), bytes: sample }));
+    assert_eq!(h.chat().download_in_flight(), Some(DownloadProgress::Saving { number: 1 }));
+    h.compose(Act::Download { number: 2 });
+    assert!(h.out.is_empty());
+    h.step(Event::Saved { task: f::TASK + 1, number: 1, saved: Saved::Handed });
+    h.step(Event::Saved { task: f::TASK, number: 2, saved: Saved::Handed });
+    assert_eq!(h.chat().download_in_flight(), Some(DownloadProgress::Saving { number: 1 }));
+    h.step(Event::Saved { task: f::TASK, number: 1, saved: Saved::Handed });
+    assert_eq!(h.chat().download_in_flight(), None);
+    assert_eq!(
+        h.chat().download_notice(),
+        Some(&DownloadNotice::Saved { name: FIRST_FILE.into(), saved: Saved::Handed })
+    );
+    h.compose(Act::Download { number: 2 });
+    let read = h.file_read(2, 0);
+    h.handed_answer(read, w::HandedFileResult::Piece(handed_piece(&handed(2, SECOND_FILE, b""), 0, b"")));
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Save { task: f::TASK, number: 2, name: SECOND_FILE.into(), bytes: Box::default() })
+    );
+}
+
+#[test]
+fn downloads_report_absence_loss_bad_metadata_bad_sha_and_save_failures() {
+    for (number, why) in [
+        (0_u8, DownloadFailure::Dropped),
+        (1, DownloadFailure::Unknown),
+        (2, DownloadFailure::Lost),
+        (3, DownloadFailure::Disagrees),
+        (4, DownloadFailure::Disagrees),
+        (5, DownloadFailure::Disagrees),
+        (6, DownloadFailure::Sha256),
+    ] {
+        let sample = skein_lib::bytes::zeroed(SAMPLE_SIZE);
+        let (mut h, file) = file_to_download(&sample);
+        h.compose(Act::Download { number: 1 });
+        let first = h.file_read(1, 0);
+        h.handed_answer(first, w::HandedFileResult::Piece(handed_piece(&file, 0, &sample[..FULL_PIECE])));
+        let offset = u32::try_from(FULL_PIECE).unwrap();
+        let read = h.file_read(1, offset);
+        let mut piece = handed_piece(&file, offset, &sample[FULL_PIECE..]);
+        match number {
+            0 => h.handed_answer(read, w::HandedFileResult::Dropped),
+            1 => h.handed_answer(read, w::HandedFileResult::Unknown),
+            2 => h.page(read, Readout::Jig(c::ReadResult::None(c::ReadNone::Unreachable))),
+            3..=6 => {
+                match number {
+                    3 => piece.name = SECOND_FILE.into(),
+                    4 => piece.size += 1,
+                    5 => piece.sha256[0] ^= 1,
+                    6 => piece.bytes[0] ^= 1,
+                    _ => unreachable!(),
+                }
+                h.handed_answer(read, w::HandedFileResult::Piece(piece));
+            }
+            _ => unreachable!(),
+        }
+        assert!(h.out.is_empty(), "failed file was not saved: {why:?}");
+        assert_eq!(h.chat().download_in_flight(), None);
+        assert_eq!(h.chat().download_notice(), Some(&DownloadNotice::NotRead { name: FIRST_FILE.into(), why }));
+    }
+
+    let (mut h, file) = file_to_download(b"ok");
+    h.compose(Act::Download { number: 1 });
+    let read = h.file_read(1, 0);
+    h.handed_answer(read, w::HandedFileResult::Piece(handed_piece(&file, 0, b"ok")));
+    assert_eq!(
+        h.out.pop(),
+        Some(Request::Save { task: f::TASK, number: 1, name: FIRST_FILE.into(), bytes: b"ok".as_slice().into() })
+    );
+    let why = b"disk full".as_slice();
+    h.step(Event::Saved { task: f::TASK, number: 1, saved: Saved::Failed { why: why.into() } });
+    assert_eq!(h.chat().download_in_flight(), None);
+    assert_eq!(
+        h.chat().download_notice(),
+        Some(&DownloadNotice::Saved { name: FIRST_FILE.into(), saved: Saved::Failed { why: why.into() } })
+    );
+
+    let size = usize::try_from(FILE_BYTES).unwrap() + 1;
+    let (mut h, _) = file_to_download(&skein_lib::bytes::zeroed(size));
+    h.compose(Act::Download { number: 1 });
+    assert!(h.out.is_empty());
+    assert_eq!(
+        h.chat().download_notice(),
+        Some(&DownloadNotice::NotRead { name: FIRST_FILE.into(), why: DownloadFailure::Past })
+    );
 }

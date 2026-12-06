@@ -1306,6 +1306,8 @@ fn dismissal_refusals_stay_in_the_repository_row() {
             } => Some(*attempt),
             d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

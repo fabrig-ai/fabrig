@@ -195,6 +195,8 @@ fn root_chat_with_reads(
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

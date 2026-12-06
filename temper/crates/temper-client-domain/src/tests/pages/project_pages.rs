@@ -254,6 +254,8 @@ fn switching_projects_keeps_home_settings_ask_or_chats() {
                 Request::Push(_)
                 | Request::Screen { .. }
                 | Request::KeepLook { .. }
+                | Request::Pick { .. }
+                | Request::Save { .. }
                 | Request::Client(_)
                 | Request::Replace { .. }
                 | Request::OpenTab { .. } => {}
@@ -455,6 +457,8 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
             Request::Push(_)
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::OpenTab { .. }
             | Request::Client(_)
             | Request::Show { .. }

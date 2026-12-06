@@ -512,6 +512,9 @@ impl Task {
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
+            | Act::Attach
+            | Act::Detach { .. }
+            | Act::Download { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
             | Act::WaysEdit { .. }
@@ -668,6 +671,9 @@ impl Task {
             | Act::StartChat
             | Act::StartCopyChat
             | Act::AcceptOffer { .. }
+            | Act::Attach
+            | Act::Detach { .. }
+            | Act::Download { .. }
             | Act::Attend { .. }
             | Act::WayStop { .. }
             | Act::WaysEdit { .. }

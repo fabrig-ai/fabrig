@@ -457,6 +457,8 @@ pub(super) fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
             Request::Push(_)
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::Show { .. }
             | Request::Replace { .. }
             | Request::OpenTab { .. } => unreachable!("project reads are client events"),

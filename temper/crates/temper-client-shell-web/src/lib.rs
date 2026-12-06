@@ -7,7 +7,7 @@ use jig_client_shell_web::{adapter, sign_in};
 use skein_ui::{Act, NodeId};
 #[cfg(target_arch = "wasm32")]
 use skein_ui_web::{
-    clipboard, fetch, hidden, history,
+    clipboard, fetch, files, hidden, history,
     inbox::Inbox,
     page::{Page, web::Dom},
     platform, screen,
@@ -74,6 +74,7 @@ pub enum Report {
     Fetch(fetch::Report),
     Carried(Vec<transport::Carried>, u32),
     Copied(clipboard::Report),
+    File(host::FileReport),
     Screen(screen::Report),
     Place(Box<[u8]>),
     Returned(Box<[u8]>),
@@ -93,6 +94,7 @@ pub struct Shell<P: ShellPlatform> {
     kept: Store,
     screen: screen::web::Screen<Report>,
     clipboard: clipboard::web::Clipboard<Report>,
+    files: Option<files::web::Files<Report>>,
     history: Rc<history::web::History>,
     timer: P::Timer,
     title: title::web::Title,
@@ -235,6 +237,12 @@ fn start_signed_in(settings: internal::Internal) {
     let timer = timer::web::Timer::new(Rc::clone(&inbox), || Report::Due);
     let mut shell = Shell::new(host, page, dom, platform, store, history, timer, &inbox);
     shell.recorder = recorder;
+    // The part's document listeners live for the page, not for a replaceable playground world.
+    shell.files = Some(files::web::Files::new(
+        Rc::clone(&inbox),
+        |report| Report::File(host::FileReport::Given(report)),
+        limits::CHAT_FILES,
+    ));
     push::state(Rc::clone(&inbox));
     inbox.start(Box::new(move |inbox| shell.turn(inbox)));
     inbox.raise(Report::Start);
@@ -288,6 +296,7 @@ impl<P: ShellPlatform> Shell<P> {
             kept: Store::kept(b"temper.", None),
             screen: screen::web::Screen::new(Rc::clone(inbox), Report::Screen),
             clipboard: clipboard::web::Clipboard::new(Rc::clone(inbox), Report::Copied),
+            files: None,
             history,
             timer,
             title: title::web::Title::default(),
@@ -348,6 +357,7 @@ impl<P: ShellPlatform> Shell<P> {
             | Report::Act(..)
             | Report::Carried(..)
             | Report::Copied(_)
+            | Report::File(_)
             | Report::Screen(_)
             | Report::Place(_)
             | Report::Returned(_)
@@ -453,6 +463,7 @@ impl<P: ShellPlatform> Shell<P> {
                     clipboard::Outcome::Failed => temper_client_domain::copy::Written::Failed,
                 },
             },
+            Report::File(report) => host::Report::File(report),
             Report::Carried(reports, writes) => host::Report::Carried { reports, writes },
         }
         .into()
@@ -487,6 +498,20 @@ impl<P: ShellPlatform> Shell<P> {
         if let Some((token, words)) = &duties.copy {
             self.clipboard.write(*token, words);
         }
+        // Pick must run within the press's browser event, just as a tab's opening does.
+        let duties = duties.carry_files(
+            |bound| {
+                // The root takes picks as files given to the page; it has no pick token.
+                const PICK: u32 = 0;
+                if let Some(part) = &self.files {
+                    part.pick(PICK, bound);
+                } else {
+                    inbox.raise(Report::File(host::FileReport::Given(files::Report::Refused { token: PICK })));
+                }
+            },
+            |name, bytes| download(&String::from_utf8_lossy(name), bytes),
+            |report| inbox.raise(Report::File(report)),
+        );
         if duties.departs() {
             self.save_recording(true);
         }
@@ -579,10 +604,10 @@ impl<P: ShellPlatform> Shell<P> {
     fn save_recording(&mut self, departing: bool) {
         if departing {
             if let Some(recorder) = self.recorder.take() {
-                save_recording(&journey::saved(&recorder.end(&self.page.borrow())));
+                download("journey.recording", &journey::saved(&recorder.end(&self.page.borrow())));
             }
         } else if let Some(recorder) = &self.recorder {
-            save_recording(&journey::saved(&recorder.save(&self.page.borrow())));
+            download("journey.recording", &journey::saved(&recorder.save(&self.page.borrow())));
         }
     }
 }
@@ -671,23 +696,23 @@ fn record_keys(document: &web_sys::Document, inbox: &Rc<Inbox<Report>>) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn save_recording(bytes: &[u8]) {
+fn download(name: &str, bytes: &[u8]) {
     use wasm_bindgen::{JsCast, closure::Closure};
     let parts = js_sys::Array::new();
     parts.push(&js_sys::Uint8Array::from(bytes));
     let options = web_sys::BlobPropertyBag::new();
     options.set_type("application/octet-stream");
-    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).expect("recording blob");
-    let url = web_sys::Url::create_object_url_with_blob(&blob).expect("recording URL");
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options).expect("download blob");
+    let url = web_sys::Url::create_object_url_with_blob(&blob).expect("download URL");
     let window = web_sys::window().expect("window");
     let document = window.document().expect("document");
-    let anchor = document.create_element("a").expect("recording anchor").unchecked_into::<web_sys::HtmlAnchorElement>();
+    let anchor = document.create_element("a").expect("download anchor").unchecked_into::<web_sys::HtmlAnchorElement>();
     anchor.set_href(&url);
-    anchor.set_download("journey.recording");
+    anchor.set_download(name);
     anchor.click();
     // Give the browser a later task to start the download before releasing its URL.
-    let revoke = Closure::once_into_js(move || web_sys::Url::revoke_object_url(&url).expect("revoke recording URL"));
+    let revoke = Closure::once_into_js(move || web_sys::Url::revoke_object_url(&url).expect("revoke download URL"));
     window
         .set_timeout_with_callback_and_timeout_and_arguments_0(revoke.unchecked_ref(), 1_000)
-        .expect("recording URL cleanup timer");
+        .expect("download URL cleanup timer");
 }

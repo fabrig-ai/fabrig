@@ -1,0 +1,178 @@
+# A chat's files on its page
+
+Provisional, 2026-12-06, from `../../../draft/chat-files.md`, 7 (its F3,
+section 10), on the engine's part (`../../../domain/copies/files.md`). A
+chat in its own copy (`README.md`, 1, *A chat in its own copy*) takes
+files its person gives the composer and sends them, then the words, and
+offers each file the chat handed for download. The client's state for
+both is one, the root's, shared by the browser and the terminal; what
+each draws is its own. This document is that state and the browser's
+part; the terminal's draws on the same state.
+
+## 1. In one page
+
+- **Given** (2.1): files reach the composer from the person, through
+  the root's `Files`, each read whole or refused within the composer's
+  bound, never cut; one of a name already attached replaces it.
+- **Sent** (2.2) at Send, the files first, one at a time, a start and
+  its pieces, each keyed, then the words once every file is admitted;
+  a refusal stops the send, keeping the words and the files not sent.
+- **Never reached** (2.3): the files the chat's copy still held waiting
+  as the page saw it close.
+- **Downloaded** (3): a handed file read in pieces, its SHA-256
+  checked, then handed to the host as the root's `Save`.
+- **The browser** (4): Attach asks the root's `Pick` in the press's
+  turn; skein's files part picks, takes drops and pastes; the shell
+  saves a download as the browser's own, never drawing it.
+
+## 2. The composer's files
+
+### 2.1 Given
+
+- **The root's `Files { files, more }`,** from the host: each file its
+  name and either its bytes, read whole, or why it has none, past the
+  composer's bound with its size, or unread; and how many more were
+  given past the bound's number, unread. The browser's shell gives each
+  pick, drop and paste of skein's files part (4.1); the terminal's host
+  gives what it reads, by its own design.
+- **Taken** by the chat's page alone, for a chat in its own copy whose
+  composer stands: its copy watch answered a copy
+  (`../../tui/pages/copy.md`, 2), the chat open, and the composer
+  drawn (`composer.md`). Elsewhere `Files` changes nothing.
+- **Attached** in the order given, after those already attached, each
+  with its name, its bytes and their SHA-256, worked out as it is
+  attached. A file of a name already attached replaces it in its place,
+  since the engine keeps one waiting file a name
+  (`../../../domain/copies/files.md`, 3.1, *Replaced*).
+- **Not attached,** each with the page's notice naming it: a file past
+  the bound, with its size; one unread; one past the composer's number
+  (5), counting those attached; and the `more` past the host's bound.
+  The notice stands under the composer until the next `Files`, Send or
+  another page.
+- **Removed** by the person, by its name, at rest; while a send is out
+  no file is removed. Files given during a send are attached after
+  those being sent, and wait for the next Send.
+- **Kept with the composer's words** (`composer.md`), and gone with
+  them.
+
+### 2.2 Sent
+
+- **Send with files** is allowed with no words, wherever Send with words
+  is (`composer.md`), and sends:
+  1. each attached file in order, one at a time: its start,
+     `SendFile { task, name, size, sha256 }`, then its pieces,
+     `FilePiece { task, number, offset, bytes }`, each 65,536 bytes but
+     the last, each sent once the one before is answered
+     (`../../../domain/copies/files.md`, 3.1). Each is keyed, named
+     from the chat, the send and the piece, so that a request sent again
+     after a lost link is the same request. A file of 0 bytes is whole
+     at its start;
+  2. then the words, once the last file is answered admitted, as Send
+     sends words today, with no change to how. With no words, nothing
+     follows: the file's holding wakes the chat
+     (`../../../domain/copies/files.md`, 3.3).
+- **Each file's state** while it goes: standing, sending with the bytes
+  the engine holds, or admitted with its number. Admitted files leave
+  the composer as the send ends; the copy watch then lists them
+  (`../../../domain/copies/files.md`, 3.2, *Marked*).
+- **Refused,** `FileRefused { words }`, or lost, as the client reports
+  a keyed request it gave up: the send stops there. The files admitted
+  before it leave; the refused file and those after it stay attached;
+  the words are not sent and stay. The page's notice names the file and
+  the engine's words as they are, or that the engine didn't answer.
+- **One send at a time:** Send, and each Remove, wait while one is out.
+
+### 2.3 Never reached
+
+- **A chat closing** erases its waiting files
+  (`../../../domain/copies/files.md`, 3.6). The page that held the
+  chat's copy answer as it learned of the close, by the chat's end or
+  its copy watch answering no copy, keeps the names of the sent files
+  that answer listed incoming or waiting, as never reached, until
+  another page. A page opened on a closed chat has none.
+
+## 3. Downloading
+
+- **A handed file** the copy answer lists
+  (`../../../domain/copies/files.md`, 4.2, 5.1), by its number, at the
+  person's act on its line.
+- **Read in pieces:** `Read::HandedFile { task, number, from }` from 0,
+  each answer's bytes added, `from` where the last ended, until the
+  file's size; a busy answer asks again as the page's other reads do.
+  One download at a time on a page.
+- **Checked:** the bytes' SHA-256 the answer's, and the name, size and
+  SHA-256 the same in every answer. Then the root's `Save { task,
+  number, name, bytes }`, and the host saves it (4.1 for the browser),
+  answering `Saved { task, number, saved }`: handed to the browser,
+  written at a path, or failed with why.
+- **Not downloaded,** with the page's notice naming the file and why:
+  `dropped`, no longer kept; `unknown`; bytes whose SHA-256 isn't the
+  file's, nothing saved; the read lost; the save failed. A file dropped
+  between two pieces answers `dropped` there.
+
+## 4. The browser
+
+### 4.1 Its shell
+
+- **skein's files part** (skein's `ui/web/effects.md`, 2, *Files*), its
+  first application, made at the start with the composer's bound (5):
+  its `Picked`, `Dropped` and `Pasted` each given to the root as
+  `Files`, each file `Whole`, `Past` or `Unread` as the part reported
+  it; a pick `Refused`, the person's cancel among them, is dropped, and
+  nothing changes.
+- **The root's `Pick { files, bytes }`,** asked in the turn of a
+  person's press (the composer's Attach), carried by the part's pick
+  in that turn, so that the act's event opens the browser's picker.
+- **The root's `Save`,** an effect of temper's own (skein's
+  `ui/web/README.md`, 12, *Parts for other effects*): the bytes in a
+  `Blob` of type `application/octet-stream`, whatever the file's name,
+  so that the browser never renders them; an object URL; a link of the
+  shell's own, outside the page's tree, with `download` the file's name,
+  clicked; the URL revoked once the click has run. Answered `Saved`,
+  handed, at once. The page never draws the bytes, since the agent
+  wrote them and the page's origin is temper's
+  (`../../web/serving.md`, 1, *The page's policy*).
+
+## 5. Bounds
+
+- **The composer's bound:** at most 4 files attached, each at most
+  1,048,576 bytes, the stock's `forge.chat_waiting_files` and
+  `forge.chat_file_bytes` (`../../../domain/copies/files.md`, 6), held
+  by the client as `temper ctl` holds them; the engine's refusal says
+  where a deployment's figures differ. A download is held whole, at
+  most the same file's bound; a larger size is not downloaded.
+- **In memory:** the composer's files, at most 4 MiB, and one download,
+  at most 1 MiB.
+
+## 6. Testing
+
+Focused, with fuzzy where it says; temper's browser stories of a chat's
+files wait for the page's drawing (7).
+
+- **The root's,** in `temper-client-domain-pages`'s tests of the copy:
+  files given, attached in order, replaced by name, each kind not
+  attached with its notice, taken on a chat in its own copy alone;
+  Send sending each file's start and pieces in order, then the words,
+  or no words; a refusal and a lost request each stopping the send as
+  2.2 says; the files never reached at a close; a download read in
+  pieces, checked and saved, and each way it is not downloaded.
+- **The client world:** a person's file given and sent with words, the
+  engine admitting it and the chat's turn waking for both; a file the
+  chat hands downloaded whole through `Save`.
+
+## 7. Later
+
+- **What the pages draw** of these files, the browser's and the
+  terminal's: the composer's files and their notices, Attach and each
+  file's removal, a send under way, the handed files' lines and their
+  Download, and the names never reached. This document is the mechanics
+  beneath them; their looks are the user's to design, after this
+  foundation (the user, 2026-12-06). Until then the browser's page draws
+  none of them, and temper's browser stories of a chat's files wait for
+  that drawing.
+- **The deployment's figures** for the composer's bound, read from the
+  engine, where a deployment raises them past the stock's.
+
+## 8. Open questions
+
+None.

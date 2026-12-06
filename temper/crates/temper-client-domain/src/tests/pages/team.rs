@@ -498,6 +498,8 @@ fn page(f: &mut Reads, event: Event) -> Effects {
             | Request::Push(_)
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::OpenTab { .. }
             | Request::Show { .. }
             | Request::Replace { .. } => {}

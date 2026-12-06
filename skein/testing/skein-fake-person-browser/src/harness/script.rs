@@ -1,7 +1,8 @@
 //! Browser-specific script steps over one semantic face.
 use super::{Play, ServerAction};
 use crate::BrowserFace;
-use skein_fake_person::{Next, Person};
+use skein_browser::boundary::Upload;
+use skein_fake_person::{Face, Find, Found, Next, Person, Why};
 use skein_lib::{Duration, Time};
 use std::collections::VecDeque;
 use std::fmt;
@@ -70,6 +71,20 @@ pub enum Step {
         find: skein_fake_person::Find,
         at: skein_browser::boundary::Point,
     },
+    /// Arm the next chooser on this page, or cancel it with an empty list.
+    Choose {
+        files: Box<[Upload]>,
+    },
+    /// Drop files onto the found node's centre.
+    Drop {
+        find: Find,
+        files: Box<[Upload]>,
+    },
+    /// Focus the found node and paste files into it.
+    Paste {
+        find: Find,
+        files: Box<[Upload]>,
+    },
     Compose {
         find: skein_fake_person::Find,
         words: Box<[u8]>,
@@ -116,6 +131,11 @@ enum Awaited {
     Trouble(Box<[u8]>),
     Status(u16),
 }
+enum Giving {
+    Finding { find: Find, files: Box<[Upload]>, paste: bool },
+    Sending,
+}
+
 // A lexical check for the forbidden nesting alone; Chromium parses the selector at the step.
 fn nests_has(mut selector: &[u8]) -> bool {
     let mut depth = 0; // Parentheses still open since the first :has(.
@@ -189,6 +209,7 @@ pub struct Script {
     request: Option<super::Asked>,
     status: Option<u16>,
     text: Option<(skein_fake_person::Find, Box<[u8]>, bool)>,
+    giving: Option<Giving>,
 }
 impl Script {
     /// Make a script, panicking if a keep selector nests `:has()`.
@@ -225,6 +246,7 @@ impl Script {
             keep_box: None,
             tabs: None,
             text: None,
+            giving: None,
             awaited: None,
             request: None,
             status: None,
@@ -321,6 +343,28 @@ impl Script {
                     face.fail(why);
                 }
                 self.at += 1;
+            }
+        }
+        Some(Next::Wait { until: None })
+    }
+    fn give_files(&mut self, face: &mut BrowserFace<'_>) -> Option<Next<Box<[u8]>>> {
+        match self.giving.take()? {
+            Giving::Finding { find, files, paste } => match face.find(&find) {
+                Found::Pending => self.giving = Some(Giving::Finding { find, files, paste }),
+                Found::Absent => return Some(Next::Failed { step: self.at, why: Why::Missing { find } }),
+                Found::Node(node) => {
+                    if let Err(why) = face.give_files(node, files, paste) {
+                        face.fail(why);
+                    }
+                    self.giving = Some(Giving::Sending);
+                }
+            },
+            Giving::Sending => {
+                if face.pending() {
+                    self.giving = Some(Giving::Sending);
+                } else {
+                    self.at += 1;
+                }
             }
         }
         Some(Next::Wait { until: None })
@@ -434,6 +478,9 @@ impl Play for Script {
         if let Some(next) = self.press_at(face) {
             return next;
         }
+        if let Some(next) = self.give_files(face) {
+            return next;
+        }
         if let Some((find, words, compose)) = self.text.take() {
             match skein_fake_person::Face::find(face, &find) {
                 skein_fake_person::Found::Pending => self.text = Some((find, words, compose)),
@@ -502,6 +549,12 @@ impl Play for Script {
                 self.pressed = Some((find, Bound::new(now, within), false));
                 return self.check_pressed(face, now).expect("pressed step is waiting");
             }
+            Step::Choose { files } => {
+                face.choose(files);
+                self.giving = Some(Giving::Sending);
+            }
+            Step::Drop { find, files } => self.giving = Some(Giving::Finding { find, files, paste: false }),
+            Step::Paste { find, files } => self.giving = Some(Giving::Finding { find, files, paste: true }),
             Step::Compose { find, words } => self.text = Some((find, words, true)),
             Step::Type { find, words } => self.text = Some((find, words, false)),
             Step::Trouble { words, within } => {

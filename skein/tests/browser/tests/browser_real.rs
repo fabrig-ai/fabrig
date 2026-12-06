@@ -79,6 +79,50 @@ fn chromium_obeys_content_security_policy() {
 }
 
 #[test]
+fn chromium_gives_a_fixed_page_chosen_dropped_and_pasted_files() {
+    const PAGE: &[u8] = br#"<!doctype html>
+        <button id="attach">Attach</button><input id="chooser" type="file" hidden>
+        <button id="drop">Drop here</button><input id="paste" aria-label="Paste here">
+        <h1>Ready</h1>
+        <script>
+        const attach = document.querySelector('#attach');
+        const chooser = document.querySelector('#chooser');
+        const drop = document.querySelector('#drop');
+        const paste = document.querySelector('#paste');
+        const heading = document.querySelector('h1');
+        function show(events, files) {
+            heading.textContent = events + ': ' + Array.from(files, file =>
+                file.name + ' ' + file.type + ' ' + file.size).join(', ');
+        }
+        attach.onclick = () => chooser.click();
+        const choosing = [];
+        chooser.oninput = () => choosing.push('input');
+        chooser.onchange = () => {
+            choosing.push('change');
+            show(choosing.join(','), chooser.files);
+        };
+        const dragging = [];
+        for (const type of ['dragenter', 'dragover', 'drop']) {
+            drop.addEventListener(type, event => {
+                event.preventDefault();
+                dragging.push(event.type);
+                if (event.type === 'drop') show(dragging.join(','), event.dataTransfer.files);
+            });
+        }
+        paste.onpaste = event => {
+            if (document.activeElement === paste && event.clipboardData.types.join(',') === 'Files') {
+                show(event.type, event.clipboardData.files);
+            }
+        };
+        </script>"#;
+    let profile = Profile::fresh();
+    let mut rig = Rig::new(&chromium(), &profile.0, Scenario::FileGiving);
+    rig.fixed_page(PAGE.to_vec());
+    rig.run();
+    assert!(rig.root_closed && rig.exited && rig.child_closed);
+}
+
+#[test]
 fn chromium_reports_a_script_exception() {
     let chromium = chromium();
     let profile = Profile::fresh();

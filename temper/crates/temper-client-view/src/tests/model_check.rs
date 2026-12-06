@@ -16,6 +16,7 @@ use temper_client_protocol_wire as wire;
 use temper_client_protocol_wire::v1::Record;
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the fixture lists the root requests it does not carry")]
 fn the_welcomes_host_check_precedes_the_trial() {
     let (mut root, trials, watch) = fed(d::WayKind::Program);
     rows(&mut root, trials, &[row(v::TrialStep::Answers, failed(v::TrialWhy::Refused))]);
@@ -88,6 +89,8 @@ fn the_welcomes_host_check_precedes_the_trial() {
             | d::Request::Dropped { .. }
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

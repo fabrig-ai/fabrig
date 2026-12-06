@@ -426,6 +426,8 @@ pub(super) fn prepare(
         | Event::Returned { .. }
         | Event::Told { .. }
         | Event::Push(_)
+        | Event::Files { .. }
+        | Event::Saved { .. }
         | Event::Link { .. }) => event,
     };
     match event {
@@ -464,6 +466,8 @@ pub(super) fn prepare(
         | Event::Returned { .. }
         | Event::Told { .. }
         | Event::Push(_)
+        | Event::Files { .. }
+        | Event::Saved { .. }
         | Event::Link { .. }) => Some(event),
     }
 }

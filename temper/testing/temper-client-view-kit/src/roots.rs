@@ -2090,6 +2090,8 @@ pub fn answer_empty_chats(root: &mut temper_client_domain::Domain) {
             },
             Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

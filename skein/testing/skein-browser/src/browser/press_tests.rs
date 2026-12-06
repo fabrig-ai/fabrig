@@ -12,7 +12,7 @@ fn refused(step: Step, error: &[u8]) -> Refusal {
         Operation {
             token: op,
             page: Token::new(3),
-            kind: OpKind::Press { node: 7, point: None, at: None, hit: None },
+            kind: OpKind::Pointer { node: 7, point: None, at: None, hit: None, drop: None },
             due: None,
             warned: false,
         },

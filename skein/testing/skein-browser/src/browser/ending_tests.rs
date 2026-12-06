@@ -99,6 +99,7 @@ impl Peer {
                 initial_url: b"about:blank".as_slice().into(),
                 requests: false,
                 files: false,
+                chooser: None,
                 css: render::Css::Disabled,
                 frame: None,
                 document: document::Root::Empty,
