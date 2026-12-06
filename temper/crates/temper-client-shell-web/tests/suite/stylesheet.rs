@@ -37,6 +37,16 @@ fn the_switchers_phone_links_hide_only_on_wide_pages() {
 }
 
 #[test]
+fn the_chat_message_star_is_only_in_the_wide_chat_margin() {
+    let mark =
+        "#app > .temper-session.temper-mode-chat:where(:not(.temper-terminal)) .temper-message.temper-by-agent::before";
+    let wide = media_blocks("@media (width > 760px)").into_iter().find(|css| css.contains(mark)).expect("wide chat");
+    let star = ["'✦' / ''"];
+    assert_eq!(property_values_in(wide, mark, "content"), star);
+    assert_eq!(property_values(mark, "content"), star, "the mark must not be repeated outside the wide chat");
+}
+
+#[test]
 fn decisions_and_answered_share_three_tracks_that_reduce_on_phones() {
     let row = "#app .temper-decision-row";
     assert_eq!(property_values(row, "display"), ["grid"]);
