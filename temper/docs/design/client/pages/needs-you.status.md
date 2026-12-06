@@ -17,4 +17,5 @@
   hold's facts raw under it: its specification's parameters, its
   reason's phrase, its account whole with the acts it names, and its
   revision [in flight: change 7579].
+- **Not yet:** 1.2, *A need's page*: the kicker still names Escape outside a dialog or form [in flight: change 36218].
 
