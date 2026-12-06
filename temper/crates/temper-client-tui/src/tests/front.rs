@@ -115,7 +115,7 @@ fn the_front_views_are_their_goldens() {
             tui.step(Told::Log);
         }
         let words = f::words();
-        let part = view::launchpad::read(&root, &tui, &words, f::NOW);
+        let part = view::launchpad::read(&root, &tui, &words, f::NOW, &mut view::launchpad::FirstShown::new());
         let mut foot = view::foot::read(&root, &tui, &words, f::NOW);
         foot.closed =
             Some(if *playground { b"Scripted model".as_slice() } else { "Claude Opus 5.5 · high".as_bytes() }.into());

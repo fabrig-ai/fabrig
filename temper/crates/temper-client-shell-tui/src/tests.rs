@@ -32,6 +32,8 @@ mod kept;
 mod keys;
 #[path = "tests/lending.rs"]
 mod lending;
+#[path = "tests/loading.rs"]
+mod loading;
 #[path = "tests/named.rs"]
 mod named;
 #[path = "tests/paste.rs"]
@@ -1654,8 +1656,12 @@ fn started_launchpad() -> Host {
 
 // The row fixtures go Live at the epoch and only deliver the reads they exercise.
 fn finish_launchpad_wait(host: &mut Host) {
-    let now = host.env.now.max(Time::ZERO.saturating_add(START_WAIT));
-    host.clocks(now, Wall::from_nanos(START_WAIT.as_nanos()));
+    launchpad_due(host, START_WAIT);
+}
+
+fn launchpad_due(host: &mut Host, since_start: Duration) {
+    let now = host.env.now.max(Time::ZERO.saturating_add(since_start));
+    host.clocks(now, Wall::from_nanos(since_start.as_nanos()));
     let duties = host.report(Report::Due);
     admit(host, duties);
 }
@@ -4456,6 +4462,10 @@ fn watched_home(tasks: &w::Tasks) -> (Host, u64) {
 }
 
 fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties) {
+    observe_home(Some(tasks), answer_projects, true)
+}
+
+fn observe_home(tasks: Option<&w::Tasks>, answer_projects: bool, answer_needs: bool) -> (Host, u64, Duties) {
     // A project may still offer goal templates; the Status tab must not open a goals-only watch.
     let me = launchpad_me_with_goal_template(&[3, 5], answer_projects);
     let (mut host, duties) = signed_host_pending(me, None, false, Wall::EPOCH, None);
@@ -4466,28 +4476,28 @@ fn observed_home(tasks: &w::Tasks, answer_projects: bool) -> (Host, u64, Duties)
     duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     let subject = home_subject(&duties);
     // Navigation replaces the rail's watch; rows go to the current page's watch.
-    for _ in 0..host.env.limits.client.domain.watches {
-        let watched = watch(&duties, &subject);
-        let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
-        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
-        let chats = host.root.pages().chats().expect("launchpad chats");
-        if chats.live(host.root.client()).is_some() {
-            break;
+    if let Some(tasks) = tasks {
+        for _ in 0..host.env.limits.client.domain.watches {
+            let watched = watch(&duties, &subject);
+            let arrived = delivery(&mut host, watched, &w::DeliveryValue::Tasks(tasks.clone()));
+            duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+            let chats = host.root.pages().chats().expect("launchpad chats");
+            if chats.live(host.root.client()).is_some() {
+                break;
+            }
+            let due = root::next_deadline(&host.root).expect("chat watch retry");
+            host.clocks(due, Wall::EPOCH);
+            let again = host.report(Report::Due);
+            duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
         }
-        let due = root::next_deadline(&host.root).expect("chat watch retry");
-        host.clocks(due, Wall::EPOCH);
-        let again = host.report(Report::Due);
-        duties.asked.extend(admit_with(&mut host, again, answer_projects).asked);
     }
     let live = watch(&duties, &subject);
-    let window = host.root.pages().inbox().expect("launchpad inbox").window;
-    let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
-    let mut inbox = records::owner_inbox_record();
-    inbox.needs = Box::default();
-    inbox.updates = Box::default();
-    inbox.cached_needs = 0;
-    let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(inbox));
-    duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    if answer_needs {
+        let window = host.root.pages().inbox().expect("launchpad inbox").window;
+        let inbox_watch = watch(&duties, &inbox_subject(window, Some(3), true));
+        let arrived = delivery(&mut host, inbox_watch, &w::DeliveryValue::Inbox(back::project_inbox(false)));
+        duties.asked.extend(admit_with(&mut host, arrived, answer_projects).asked);
+    }
     if !answer_projects {
         // These fixtures exercise Home's rows after the incomplete start reads.
         host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));

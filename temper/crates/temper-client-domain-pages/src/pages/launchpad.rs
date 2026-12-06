@@ -371,25 +371,96 @@ fn delegate_subject(project: u32, chat: u64) -> Watchable {
     })
 }
 
-/// Whether the open launchpad Home has whole answers for its start's reads.
+/// A tab's part of the launchpad's start reads (temper/docs/design/client/tui/pages/loading.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Part {
+    Chats,
+    Needs,
+    Team,
+}
+
+/// The tab's reads have a value, are still out, or ended for good without a value.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ReadState {
+    Out,
+    Answered,
+    Failed,
+}
+
+/// The foreground tab's read state, independent of the run's start wait.
 #[must_use]
-pub fn answered(root: &dyn Root, project: u32) -> bool {
+pub fn read_state(root: &dyn Root, project: u32, part: Part) -> ReadState {
     let pages = root.pages();
-    if !pages.on_launchpad() || pages.address() != &(Address::Home { project }) {
-        return false;
+    if !showing(pages, project) {
+        return ReadState::Out;
     }
-    let (Some(chats), Some(inbox)) = (pages.chats(), pages.inbox()) else {
-        return false;
-    };
+    let client = root.client();
+    match part {
+        Part::Chats => match pages.chats() {
+            Some(chats) => chats.first_window(client),
+            None => ReadState::Out,
+        },
+        Part::Needs => {
+            let Some(inbox) = pages.inbox() else { return ReadState::Out };
+            if inbox.filter.project != Some(project) {
+                return ReadState::Out;
+            }
+            let session = pages.needs();
+            let approvals = root.forge().approvals();
+            let ended = if let Some(read) = &session.project { read.ended } else { false };
+            if ended
+                || inbox.too_large(client).is_some()
+                || approvals.failed(client)
+                || session.launchpad_failed(inbox, approvals)
+            {
+                ReadState::Failed
+            } else if needs_answered(root, project) {
+                ReadState::Answered
+            } else {
+                ReadState::Out
+            }
+        }
+        Part::Team => team::launchpad_read(root, project),
+    }
+}
+
+/// One-shot reads whose reply says to keep the wait, rather than a failure line.
+pub(super) const fn interrupted(page: &jig_client::Readout) -> bool {
+    let jig_client::Readout::Jig(c::ReadResult::None(why)) = page else { return false };
+    match why {
+        c::ReadNone::Unreachable | c::ReadNone::Busy | c::ReadNone::SignedOut => true,
+        c::ReadNone::TooLarge { .. }
+        | c::ReadNone::TooLinked { .. }
+        | c::ReadNone::Malformed
+        | c::ReadNone::Unknown
+        | c::ReadNone::Refused
+        | c::ReadNone::Gone => false,
+    }
+}
+
+fn showing(pages: &Pages, project: u32) -> bool {
+    pages.on_launchpad() && pages.address() == &(Address::Home { project })
+}
+
+fn needs_answered(root: &dyn Root, project: u32) -> bool {
+    let pages = root.pages();
+    let Some(inbox) = pages.inbox() else { return false };
     let client = root.client();
     let approvals = root.forge().approvals();
     inbox.filter.project == Some(project)
         && inbox.needs_answered(client)
         && approvals.known()
-        && chats.first_window_answered(client)
+        && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
+}
+
+/// Whether the open launchpad Home has whole answers for its start's reads.
+#[must_use]
+pub fn answered(root: &dyn Root, project: u32) -> bool {
+    showing(root.pages(), project)
+        && read_state(root, project, Part::Chats) == ReadState::Answered
         && root.forge().settings_newest().is_some()
         && team::launchpad_answered(root, project)
-        && (inbox.too_large(client).is_some() || pages.needs().launchpad_answered(inbox, approvals))
+        && needs_answered(root, project)
 }
 
 /// The selected project's open needs, once its inbox watch has delivered.

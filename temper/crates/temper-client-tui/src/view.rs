@@ -99,6 +99,7 @@ pub struct View {
     opening_seen: Option<chat::OpeningSeen>,
     kept_work: working::KeptRow,
     diff_seen: Option<pane::changes::FirstSeen>,
+    launchpad_first_shown: launchpad::FirstShown,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -137,6 +138,7 @@ impl View {
             opening_seen: None,
             kept_work: working::KeptRow::new(),
             diff_seen: None,
+            launchpad_first_shown: launchpad::FirstShown::new(),
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -773,7 +775,9 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::Role { .. }
                 | Address::Rule { .. }
                 | Address::Repositories { .. }
-                | Address::Adopt { .. } => Body::Launchpad(launchpad::read(root, tui, &view.words, wall)),
+                | Address::Adopt { .. } => {
+                    Body::Launchpad(launchpad::read(root, tui, &view.words, wall, &mut view.launchpad_first_shown))
+                }
             }
         };
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
