@@ -14,6 +14,7 @@ pub mod llm;
 pub mod oauth;
 mod read;
 pub mod steps;
+pub mod transcript;
 pub mod turn;
 pub mod whiteboard;
 mod wire;

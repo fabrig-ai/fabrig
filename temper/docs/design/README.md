@@ -295,6 +295,7 @@ forge, temper adds:
   - `protocol/setup/box-front.md`: the box beneath its terminal front.
   - `protocol/setup/owned-repositories.md`: the first repository and later makes or copies.
   - `protocol/setup/owned-sign-in.md`: signing in through temper to an owned forge.
+  - `protocol/setup/playground-laying.md`: the playground's arrival laid from its seed and opened by the restart.
   - `protocol/setup/webhooks.md`: webhook delivery on a box.
   - `protocol/setup/crate-layout.md`: the setup crates and their dependencies.
 - **`client/`:** temper's client on `jig-client`. Its `README.md` is the

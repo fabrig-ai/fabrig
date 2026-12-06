@@ -1,8 +1,11 @@
 //! In-process playground start and reset act continuations.
 pub mod arrival;
+pub mod laying;
 pub mod person;
 mod prelude;
 pub mod tours;
+
+const BRANCH_PREFIX: &[u8] = b"temper/";
 
 pub use prelude::{Action, ArrivalAttempt, History, Stage};
 
@@ -256,7 +259,7 @@ pub fn adoption(project: u32, forge: u16, host: Box<[u8]>, story: &forge::playgr
         host,
         owner: story.owner.clone(),
         name: story.name.clone(),
-        prefix: b"temper/".as_slice().into(),
+        prefix: Box::from(BRANCH_PREFIX),
         role: forge::Role::Owned,
         landing: story.landing.clone(),
         ci: true,
