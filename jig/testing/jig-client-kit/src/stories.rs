@@ -298,6 +298,7 @@ pub fn chat_world(seed: u64) -> World<Test, Scripted> {
                     },
                     rows: jig_client_scripted_engine::Rows::Tasks(vec![TaskLine {
                         parts: skein_lib::List::with_capacity(0),
+                        summary_only: false,
                         work: 0,
                         recipe: None,
                         recipes: None,
