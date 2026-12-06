@@ -516,7 +516,7 @@ between two of one time, in the window (1).
   on you", `tui-chat-waiting`; at work, the chat's run under way,
   "Working" or the run's other words the view gives while it goes,
   `tui-chat-working`, after a frame of the working row's moving mark
-  and a space, the same frames at the same pace (`chat.md`, 1, *Its
+  and a space, the same frames at the same pace (`working-row.md`, 1, *Its
   mark moves*), the launchpad ticking for it while such a row is
   drawn; any other, `tui-chat-idle`.
 - *Its last line,* in the window's (1): "↓ N more" where rows lie

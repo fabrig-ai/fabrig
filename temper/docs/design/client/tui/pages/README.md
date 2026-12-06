@@ -113,7 +113,7 @@ chat and a talk, the working row over them.
   how long, or why the chat waits. It follows the conversation, under
   its last line, and stands just above the box once the conversation
   fills the body, or in the region `tui-working` where no conversation
-  is drawn (`chat.md`, 1, *The working row*).
+  is drawn (`working-row.md`, 1).
 - **The box,** the region `tui-box`, framed by two rules across the
   window and no sides (skein's `ui/screen.md`, 5.2): one text area
   (`tui-field`) that submits on Enter, named "Ask temper" on the launchpad

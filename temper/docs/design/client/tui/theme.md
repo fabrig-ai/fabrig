@@ -150,7 +150,7 @@
   | `tui-tabs` | top | lines | none | 1 | the launchpad's tab row and the rule under its open tab (`pages/launchpad.md`, 1, *The tab row*) |
   | `tui-sections` | body | lines | none | 1 | the launchpad's open tab and notes |
   | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | an Ask temper chat's document at half (`pages/design-session.md`, 1), or a chat in a copy's changes (`pages/copy.md`, 10) |
-  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/chat.md`, 1, *The working row*) |
+  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, where no conversation is drawn: an Ask temper chat's document at all (`pages/working-row.md`, 1) |
   | `tui-waits-on` | bottom | lines | none | 0 | a chat's waiting row, or its list of what it waits on, just above the box's rule (`pages/waiting.md`, 1 and 2) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
