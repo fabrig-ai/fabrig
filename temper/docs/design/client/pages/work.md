@@ -61,8 +61,12 @@
       cost requests that keeping them doesn't.
     - *The page's members in the batch* are its reads above, with the
       frame's and the session's. Work opens its first ended page there
-      too. On Goals and Changes, the lists the filters use also open in
-      the batch, with their ended reads.
+      too. On Goals, the lists the filters use also open in the batch,
+      with their ended reads. Changes opens none of them: its reads are
+      the changes document, the live work's roots and the ways
+      (`../forge/pages.md`, *Changes*), and on entering it the goals,
+      milestones and chats lists and the project's needs close, to open
+      again on Home or Goals.
     - *Its test,* focused, in `temper-client-view`'s suite: the linked
       client root (`temper_client_domain::Domain::new`) and the view, with
       an engine double that answers every exchange of a wave at once and
@@ -94,7 +98,10 @@
       rail's `inbox` among them, with no request; a list's row changed and
       a need added, each drawn after at most one exchange; and a need
       replaced past the rail's window, drawn from the project's needs
-      watch with none.
+      watch with none. On Changes, which holds no project needs, a
+      changed rail `inbox` sends nothing and moves nothing the page
+      draws, and an equal `me` reads the rail's people again only when
+      its `members` mark moves.
     - *Beyond the window:* in a focused joined client and engine world,
       start nine equal-priority live goals in a project with an eight-row
       window, open Home's Dashboard, then start a tenth goal on its own.
