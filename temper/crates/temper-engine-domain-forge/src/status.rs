@@ -7,6 +7,7 @@ use skein_lib::{Duration, Env, List, Queue, Set, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::status::*;
 
 mod report;
+pub use report::brief_from_report;
 mod words;
 
 pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_main: bool, out: &mut Queue<Request>) {
@@ -484,7 +485,7 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
         let running = row.running.as_ref().expect("named run");
         if !old(now, running.since)
             && let Some(report) = report
-            && let Some(brief) = report::brief(&report, now, running)
+            && let Some(brief) = brief_from_report(&report, now, running.landed, running.main, running.findings)
         {
             row.brief = Some(brief);
         }

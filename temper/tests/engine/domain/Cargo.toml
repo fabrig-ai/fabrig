@@ -85,6 +85,7 @@ smith-host-protocol-fixtures.workspace = true
 smith-host-domain.workspace = true
 skein-codec.workspace = true
 temper-client-domain-forge.workspace = true
+temper-client-domain-pages.workspace = true
 temper-docs.workspace = true
 temper-engine-domain-reporting.workspace = true
 temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-dir" }

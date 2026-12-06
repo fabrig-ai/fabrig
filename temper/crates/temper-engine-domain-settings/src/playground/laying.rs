@@ -357,7 +357,24 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
             .expect("the kept source has room for the seed allotments");
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
-    history::write(&mut laying, numbers.site());
+    let site = numbers.site();
+    let (landed, main) = history::write(&mut laying, site);
+    if let Some(brief) = &seed.brief {
+        // The seed lays no findings, so the open findings have no mark.
+        let brief = forge::brief_from_report(&brief.points, laying.before(brief.at), landed, main, None)
+            .expect("the seed's brief has points");
+        laying.forge(forge::Stored::PersonBrief(forge::PersonBrief {
+            party: site.person,
+            project: site.project,
+            brief: Some(brief),
+            running: None,
+            unpaid: None,
+        }));
+    }
+    laying.forge(forge::Stored::Dismissed {
+        party: site.person,
+        what: forge::PersonFact::Ways { project: site.project },
+    });
     laying.records.into_boxed()
 }
 

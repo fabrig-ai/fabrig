@@ -1082,7 +1082,7 @@ fn laying_timing() {
     super::laid_triager::add_to(&mut seed);
     time_seed("live seed with Triager", &seed, ordinary_world(&seed), forge_part);
     let seed = landed::timing_seed();
-    time_seed("landed seed", &seed, landed::world(&seed), landed::forge_part);
+    time_seed("landed seed with Home's brief", &seed, landed::world(&seed), landed::forge_part);
 }
 
 fn time_seed(name: &str, seed: &Seed, world: World, forge: ForgePart) {
@@ -1095,7 +1095,7 @@ fn time_seed(name: &str, seed: &Seed, world: World, forge: ForgePart) {
     let _numbered = measure(clock, begin, "numbering");
     let laid = lay_with(world, seed, numbers, forge, clock);
     let committed = clock.map(|clock| clock.now().now);
-    let opened = open(laid);
+    let (mut driver, _) = open(laid);
     let _opened_at = measure(clock, committed, "open");
-    drop(opened);
+    driver.keep_work_home(PROJECT);
 }

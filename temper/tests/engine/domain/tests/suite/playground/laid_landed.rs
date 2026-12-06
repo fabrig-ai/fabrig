@@ -4,7 +4,7 @@ use super::{Driver, ForgeStand, laid};
 use jig_domain_core::{self as core, documents, reads, tasks as t};
 use skein_fake_forge_domain::{self as fake, lay};
 use skein_forge::api;
-use skein_lib::{Duration, List, Time, Token, Wall};
+use skein_lib::{Duration, List, ReplyTo, Time, Token, Wall};
 use std::{cmp::Reverse, collections::BTreeMap};
 use temper_engine_domain::{self as engine, Key, Record};
 use temper_engine_domain_forge::{self as forge, playground_story::*};
@@ -142,6 +142,13 @@ fn milestone() -> Seed {
     seed(pieces)
 }
 
+fn brief() -> SeedBrief {
+    SeedBrief {
+        points: b"- Shapes snap to the board.\n- The translated labels are being checked.".as_slice().into(),
+        at: Duration::from_secs(2),
+    }
+}
+
 pub(super) fn timing_seed() -> Seed {
     let mut seed = milestone();
     let landed = translations(true);
@@ -156,6 +163,7 @@ pub(super) fn timing_seed() -> Seed {
     seed.pieces = [seed.pieces.into_vec(), cursor(), landed.pieces.into_vec(), pending.pieces.into_vec()]
         .concat()
         .into_boxed_slice();
+    seed.brief = Some(brief());
     seed
 }
 
@@ -750,15 +758,24 @@ fn a_laid_copy_landing_checks_and_lands_its_offer_commit() {
     advance_ci(&mut driver, before);
     assert_eq!(laid::main_tip(&mut driver, row.repository), home, "pending CI cannot move main");
     assert_eq!(driver.store.change_hot(land).unwrap().change.state, State::Checking { head });
-    super::history::connect_worker(&mut driver, 1);
-    advance_ci(&mut driver, due);
+    finish_checking_landing(&mut driver, land, due);
+    let (landed, merge) = landed_change(&mut driver, land, MAIN);
+    assert_eq!(landed.change.last_head, Some(head), "main landed the same head that the chat offered");
+    assert_eq!(laid::main_tip(&mut driver, row.repository), merge);
+    assert!(matches!(ending(&driver, land), t::TaskResult::Change { .. }));
+    assert_copy(&driver, &numbers, head, Some(merge));
+}
+
+fn finish_checking_landing(driver: &mut Driver, land: u64, due: Time) {
+    super::history::connect_worker(driver, 1);
+    advance_ci(driver, due);
     let mut reviewed = false;
     let poll_max = driver.env.limits.forge.client.poll_max;
     let latest = due.saturating_add(poll_max);
     loop {
         if !reviewed && driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Assigned { .. })) {
             // The kept deployment's review floor applies even to the handed way.
-            super::arrival::approve(&mut driver, land);
+            super::arrival::approve(driver, land);
             reviewed = true;
         }
         let state = &driver.store.change_hot(land).expect("continued land").change.state;
@@ -770,14 +787,110 @@ fn a_laid_copy_landing_checks_and_lands_its_offer_commit() {
             .next_deadline(&driver.env)
             .filter(|next| *next <= latest)
             .unwrap_or_else(|| panic!("land did not finish in one poll: {state:?}"));
-        advance_ci(&mut driver, next);
+        advance_ci(driver, next);
     }
     assert!(reviewed, "the deployment review floor is retained");
-    let (landed, merge) = landed_change(&mut driver, land, MAIN);
-    assert_eq!(landed.change.last_head, Some(head), "main landed the same head that the chat offered");
-    assert_eq!(laid::main_tip(&mut driver, row.repository), merge);
-    assert!(matches!(ending(&driver, land), t::TaskResult::Change { .. }));
-    assert_copy(&driver, &numbers, head, Some(merge));
+}
+
+#[test]
+fn a_laid_brief_covers_the_project_until_the_next_landing() {
+    let mut seed = translations(false);
+    seed.pieces = [goal(GOAL, GOAL_TITLE, Requester::Person, 30), seed.pieces.into_vec()].concat().into_boxed_slice();
+    seed.brief = Some(brief());
+    let (mut driver, numbers) = opened(&seed);
+    let look_key = Key::Forge(forge::Key::Looked { party: PERSON, project: PROJECT });
+    assert!(
+        !driver.store.rows.contains_key(&look_key),
+        "the laying and the restart leave the first look to the person"
+    );
+    let (_, deployment) = numbers.deployments();
+    assert_eq!(driver.store.header().tasks, deployment.tasks, "opening did not create a status task");
+    let sign_in = driver.session();
+    let home = super::arrival::home_status(&mut driver, sign_in, PROJECT);
+    let shown = home.brief.clone().expect("Home reads the laid brief");
+    assert_eq!(
+        shown.points.as_ref(),
+        [b"Shapes snap to the board.".as_slice().into(), b"The translated labels are being checked.".as_slice().into(),]
+    );
+    assert_eq!(shown.at.as_nanos(), START.as_nanos() - brief().at.as_nanos());
+    assert_eq!((home.landed, home.main), (2, 1), "the goal branch and main both moved");
+    assert_eq!((shown.landed, shown.main, shown.findings), (home.landed, home.main, None));
+    assert!(!home.writing && !home.unpaid);
+
+    look(&mut driver, 80, forge::LookAct::Look);
+    let Some(Record::Forge { row }) = driver.store.rows.get(&look_key) else { panic!("the first look was saved") };
+    assert!(
+        matches!(row.as_ref(), forge::Stored::Looked(row) if row.previous.is_none() && row.seen_main == shown.main)
+    );
+    assert_eq!(driver.store.header().tasks, deployment.tasks, "the first look did not create a status task");
+
+    // Refresh exercises the run decision without the first look's exemption or the hour's cooldown.
+    look(&mut driver, 81, forge::LookAct::Read);
+    look(&mut driver, 82, forge::LookAct::Refresh);
+    assert_eq!(driver.store.header().tasks, deployment.tasks, "a current brief does not need a run");
+    let row = driver.root.forge().person_brief(PERSON, PROJECT).expect("the person's restored brief");
+    assert_eq!(row.brief.as_ref(), Some(&shown));
+    assert!(row.running.is_none() && row.unpaid.is_none());
+
+    let due = driver.env.now.saturating_add(CHECK_LEFT);
+    // Connect the reviewer just before the check ends, inside the worker's lease.
+    advance_ci(&mut driver, Time::from_nanos(due.as_nanos() - 1));
+    finish_checking_landing(&mut driver, task(&numbers, LAND), due);
+    assert_eq!(driver.root.forge().project_landing_totals(PROJECT), (3, 2));
+    let row = driver.root.forge().person_brief(PERSON, PROJECT).expect("the person's brief after landing");
+    assert_eq!(row.brief.as_ref(), Some(&shown), "a landing moves the facts, not the written brief");
+}
+
+fn look(driver: &mut Driver, key: u8, act: forge::LookAct) {
+    let reply = Token::new(u64::from(key));
+    driver.send(engine::Event::Party(engine::PartyInput::Application {
+        scope: jig_domain_contract::requests::ApplicationScope::Project(PROJECT),
+        reply_to: ReplyTo::new(reply),
+        sign_in: driver.session(),
+        key: [key; 16],
+        digest: [key; 32],
+        carried: None,
+        request: engine::Application::Looked { project: PROJECT, act },
+    }));
+    driver.settle();
+    assert!(driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Application {
+        to, outcome: Some(engine::ApplicationAnswer::Looked(forge::LookedAnswer::Looked)), ..
+    } if *to == ReplyTo::new(reply))));
+}
+
+#[test]
+fn laid_stock_ways_complete_the_to_begin_step() {
+    use temper_client_domain_pages::pages::{home, project_ways};
+
+    let (mut driver, _) = opened(&seed(vec![]));
+    let watcher = Token::new(700);
+    driver.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: driver.session(),
+        subject: documents::Watched::Application {
+            scope: jig_domain_contract::requests::ApplicationScope::Own,
+            connector: driver.restart_configuration().core.connectors[0],
+            subject: Token::new(forge::DISMISSED_SUBJECT),
+        },
+        window: documents::Window { rows: 1, after: None },
+    }));
+    driver.settle();
+    let dismissals = driver
+        .delivered
+        .iter()
+        .find_map(|out| match out {
+            engine::Delivery::ForgeDocument { watcher: owner, document } if *owner == watcher => {
+                match document.as_ref() {
+                    forge::Document::Dismissals(rows) => Some(rows.as_ref()),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .expect("the person's dismissals document");
+    let kept = dismissals.contains(&forge::PersonFact::Ways { project: PROJECT });
+    assert_eq!(home::ways_step(PROJECT, &project_ways::State::Loading, Some(kept)), Some(true));
+    assert_eq!(dismissals, [forge::PersonFact::Ways { project: PROJECT }]);
 }
 
 fn advance_ci(driver: &mut Driver, at: Time) {

@@ -18,9 +18,10 @@ pub(super) fn landed(lay: &mut Laying, change: &forge::ChangeRow, commit: Commit
     assert!(previous.is_none(), "a seed change lands once");
 }
 
-pub(super) fn write(lay: &mut Laying, site: &Site) {
+/// Return the landing totals covered by the laid history.
+pub(super) fn write(lay: &mut Laying, site: &Site) -> (u64, u64) {
     if lay.landings.is_empty() {
-        return;
+        return (0, 0);
     }
     let mut log = forge::LandingLog { repository: site.repository, landings: Box::new([]), recent_main: None };
     let mut landings = List::uncapped();
@@ -43,5 +44,7 @@ pub(super) fn write(lay: &mut Laying, site: &Site) {
     }
     log.landings = landings.into_boxed();
     lay.forge(forge::Stored::LandingLog(log));
+    let totals = (facts.landed, facts.main);
     lay.forge(forge::Stored::ProjectFacts(facts));
+    totals
 }
