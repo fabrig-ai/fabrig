@@ -37,7 +37,7 @@ Section 3's browser-approved sign-in uses the clients' component's
 people before the take; the joint-client stories cover the approving
 party and an approval never taken making no sign-in.
 - **Not yet:** 3: a service removed. 
-  the unbuilt party acts remain `acts.status.md`, 1. 5: retention; a
-  delegate's question to a conversation kept with the conversation. 6:
-  a chat answering its delegates' questions and asking its person by a
-  person task.  orphan note entries remain `acts.status.md`, 2.
+  the unbuilt party acts remain `acts.status.md`, 1. 5: retention.
+  orphan note entries remain `acts.status.md`, 2.
+- **Not yet:** 5: a question asked of a listed conversation kept with it, out of its person's inbox [in flight: change 37137].
+- **Not yet:** 6: a listed chat asking its person by a card, and its close ending its cards and making its questions its person's (`cards.md`, 3 to 5).
