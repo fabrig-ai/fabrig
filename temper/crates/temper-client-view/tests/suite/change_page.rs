@@ -532,6 +532,7 @@ mod tests {
         details.procedure = None;
         c::TaskLine {
             parts: List::with_capacity(0),
+            summary_only: false,
             work: 0,
             recipe: None,
             recipes: None,

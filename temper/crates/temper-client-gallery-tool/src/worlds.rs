@@ -1772,6 +1772,7 @@ fn finish_document(mut t: c::Task) -> c::Task {
 fn task_line(t: c::Task) -> c::TaskLine {
     c::TaskLine {
         parts: List::with_capacity(0),
+        summary_only: false,
         work: t.work,
         recipe: t.recipe,
         recipes: t.recipes,
