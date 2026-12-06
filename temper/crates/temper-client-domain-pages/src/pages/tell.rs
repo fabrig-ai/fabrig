@@ -16,6 +16,30 @@ pub struct About {
     pub address: Address,
     pub title: Option<Box<[u8]>>,
 }
+
+/// The page as left, with its display name kept out of the filing context.
+#[derive(Debug)]
+pub struct Context {
+    about: About,
+    project: Option<u32>,
+    name: Option<Box<[u8]>>,
+}
+impl Context {
+    pub(super) fn for_project(&self, project: u32) -> Option<&Self> {
+        if self.project == Some(project) { Some(self) } else { None }
+    }
+
+    #[must_use]
+    pub const fn about(&self) -> &About {
+        &self.about
+    }
+
+    #[must_use]
+    pub fn display_title(&self) -> Option<&[u8]> {
+        self.name.as_deref().or(self.about.title.as_deref())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Goes {
     Area { name: Box<[u8]>, holder: team::Holder },
