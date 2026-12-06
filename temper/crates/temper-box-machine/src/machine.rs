@@ -10,7 +10,7 @@ use skein_lib::{List, Map, Queue, Time};
 use temper_forge_setup::{Kind, machine::BoxKind};
 
 /// The planned restart status (temper/docs/design/protocol/setup/box-supervision.md, 1).
-const PLANNED_RESTART: Exit = Exit::Code(75);
+pub(crate) const PLANNED_RESTART: Exit = Exit::Code(75);
 
 /// Inputs referring only to a step's index. Withdrawn ends an unsent spawn without an io owner.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

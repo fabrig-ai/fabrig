@@ -64,6 +64,7 @@ pub fn settings(rows: u32) -> jig_protocol_engine_clients::Settings {
         provider: None,
         addresses: Box::new([]),
         link: Some(identity(FIRST_OWNER)),
+        first_link: jig_protocol_engine_clients::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
         approval: false,

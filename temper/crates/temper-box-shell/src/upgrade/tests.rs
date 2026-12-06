@@ -137,6 +137,7 @@ impl Host for Fixture {
             installation: [2; 16],
             seed: 3,
             crypto: Secret::new(Box::new([4; 32])),
+            first_link: service::settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         })

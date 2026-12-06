@@ -109,7 +109,7 @@ fn inputs(bytes: &[u8], directories: &Directories) -> Result<(LimitInputs, Prepa
     let runtime = crate::serve::runtimes(named.test_github.as_ref())?;
     let engine = crate::serve::settings(bytes, directories, &given);
     let accounts = crate::serve::accounts(&engine)?;
-    let seeds = crate::serve::seeds(None, None)?;
+    let seeds = crate::serve::seeds(service::settings::FirstLink::Drawn, None, None)?;
     let inputs = LimitInputs::new(bytes, &jig_directories(directories), &files, None, &seeds, &given, false, None);
     Ok((
         inputs,

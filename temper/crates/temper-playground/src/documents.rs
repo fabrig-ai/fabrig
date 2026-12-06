@@ -612,6 +612,7 @@ impl Seeds {
             deployment: self.deployment,
             installation: self.installation,
             crypto: self.crypto.clone(),
+            first_link: temper_service::settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         }

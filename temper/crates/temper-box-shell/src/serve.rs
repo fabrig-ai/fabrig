@@ -1,7 +1,7 @@
 //! The standalone start, composed from the engine and worker shells (protocol/services.md, 7).
 #[cfg(test)]
 mod tests;
-use crate::{Service, path, program_login, setup};
+use crate::{FirstLink, Service, path, program_login, setup};
 use skein_io::kernel::{Exit, Fd};
 use skein_lib::{List, Secret};
 use std::os::unix::ffi::OsStrExt;
@@ -57,6 +57,7 @@ pub fn prepare_with_store(
         owned,
         false,
         false,
+        FirstLink::Drawn,
         None,
         None,
         &service::stock::Given::Stock,
@@ -85,6 +86,7 @@ pub fn prepare_with_limits(
     owned: &mut Vec<Fd>,
     under_box: bool,
     record: bool,
+    first_link: FirstLink,
     link_secret: Option<Secret>,
     local_secret: Option<Secret>,
     given: &service::stock::Given,
@@ -195,7 +197,7 @@ pub fn prepare_with_limits(
         None
     };
     let accounts = engine::accounts(&engine)?;
-    let seeds = engine::seeds(link_secret, local_secret)?;
+    let seeds = engine::seeds(first_link, link_secret, local_secret)?;
     let git = git_program(programs, || temper_shell::lookup::find(environment, b"git"));
     let landing = engine::landing_hold(path(&directories.data))?;
     let sources = agent
@@ -753,6 +755,7 @@ pub fn prepare_owned_in_with_inputs_and_limits(
         &mut owned,
         false,
         false,
+        FirstLink::Drawn,
         None,
         None,
         given,
@@ -851,6 +854,7 @@ pub fn run(
     directories: &Directories,
     boxed: bool,
     record: bool,
+    first_link: FirstLink,
     build_name: &'static str,
     playground: Playground,
 ) -> Result<Exit, String> {
@@ -872,6 +876,7 @@ pub fn run(
                 owned,
                 boxed,
                 record,
+                first_link,
                 input.link,
                 input.local,
                 &service::stock::Given::Stock,

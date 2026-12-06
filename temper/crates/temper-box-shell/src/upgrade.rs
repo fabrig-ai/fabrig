@@ -84,7 +84,7 @@ impl Host for Native {
         engine::accounts(config)
     }
     fn seeds(&self) -> Result<service::settings::Seeds, String> {
-        engine::seeds(None, None)
+        engine::seeds(service::settings::FirstLink::Drawn, None, None)
     }
 }
 

@@ -244,6 +244,12 @@ pub enum MintRefusal {
     Busy,
     Full(people::TableFull),
 }
+/// Whether startup provides or draws a printed link (protocol/client/sign-in.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FirstLink {
+    Drawn,
+    Absent,
+}
 #[derive(Debug)]
 pub struct Settings {
     /// Turn parts shown to their requester alone (domain/engine/briefs.md, 2.1).
@@ -251,6 +257,7 @@ pub struct Settings {
     pub provider: Option<skein_oauth_issuer::Issuer>,
     pub addresses: Box<[u16]>,
     pub link: Option<people::Identity>,
+    pub first_link: FirstLink,
     pub link_secret: Option<Secret>,
     /// The local link's first secret, drawn by startup (protocol/client/sign-in.md, *A secret given*).
     pub local_secret: Option<Secret>,
