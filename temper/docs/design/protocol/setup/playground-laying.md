@@ -15,8 +15,10 @@ lives. The playground's start, its acts and its reset are
 
 - **The seed** (section 2) is the arrival as facts, by name: each piece
   of work with where it stands, each chat, each agent's conversation,
-  each time as how long before the start. temper-fake's expansion makes
-  it; the engine reads it and carries none of the story.
+  the standing Triager, Home's brief, each time as how long before the
+  start. temper-fake's expansion makes it from the screenplay and
+  renders its conversations once the numbers are taken; the engine
+  reads it and carries none of the story.
 - **The laying** (section 3) takes the numbers from the counters that
   keep them, has the forge's part built at the names those numbers
   give, builds every row from its owning domain's record type, and
@@ -36,8 +38,8 @@ lives. The playground's start, its acts and its reset are
   `temper-engine-domain-forge-vocabulary`'s `playground_story`, the one
   vocabulary temper-fake and the engine both name.
 - **A piece of work:** its way, title and words; who asked for it (the
-  person, a chat, or a piece: a milestone for its goals); what it is
-  `after`; and where it stands at arrival:
+  person, a chat, a piece: a milestone for its goals, or the standing
+  Triager); what it is `after`; and where it stands at arrival:
   - *asking:* parked on its question, the question's words and
     choices, held where its way holds it: a goal a milestone made asks
     its requester, and the chat that made the milestone has passed it
@@ -46,25 +48,60 @@ lives. The playground's start, its acts and its reset are
   - *waiting* on the pieces it is `after`, none of them ended;
   - *running:* a milestone whose goals are in flight;
   - *checking:* a change delivered at a head on its branch, its pull
-    request open, its CI pending with the time it has left.
-
-  Landed and landing pieces, the Triager and Home's brief are added by
-  the seed of Whiteboard (`../../draft/playground-seed.md`, 6, item 3).
+    request open, its CI pending: each context of the repository's CI
+    in its order, passed ones first, then at most one running with the
+    time it has left, then the blocked ones. A job's lines are never
+    seeded: the fake forge derives them from its verdict when read
+    (skein's `testing/fakes/forge-laid.md`, 2.4). A `land` piece
+    *landing* at arrival is checking at its chat's commit, since main's
+    turn is derived at the landing's catch-up (3.3);
+  - *landed:* a change landed into its base, with its files; or a goal
+    landed into main by its closer, with its report. Only a goal
+    reports;
+  - *ended:* an agent inside a change, its producer with its change or
+    its reviewer with its approving verdict.
+- **Every task that carries a fact of the story is a piece,** inner ones
+  too: a goal's change, a change's producer and its reviewer, each named
+  by its parent's name and its part. The expansion makes them from each
+  way's chain (`../../draft/lived-in-playground.md`, 5.2). A landed
+  goal's closer and the changes it makes carry none, so the laying makes
+  them as the closer does (3.1, 3.3).
+- **The standing Triager:** its words, its Now, its conversation and its
+  times; it is parked, and the change it started names it as requester.
+- **Home's brief:** its points as the status agent wrote them, and when.
 - **A chat:** its kind (Ask temper or a copy chat), its opening words,
   its offer and whether it was accepted, and its conversation; open and
   parked at arrival.
 - **A conversation** is the turns an agent's script plays up to the
-  arrival, each turn's body in the form a worker commits it, made by the
-  expansion from the same scripts the fake LLM is given. The engine
+  arrival, each turn's body in the form a worker commits it, made by
+  temper-fake from the same scripts the fake LLM is given. Its turns
+  carry numbers only the laying takes (a requester, a question, a note,
+  an offer, a pull, a head), so it is rendered after the numbering and
+  the forge's part (3.2): the agent's script is played by the fake LLM's
+  own choosing against the inputs the engine and worker would give it,
+  each tool's result in their form at the laid numbers, so that each
+  assistant message is its script's own turn. The engine
   keeps a turn's body opaque, as it keeps every transcript (jig's
   `domain/engine/executors-transcripts.md`, 1), so the laying writes
   the bodies as given. A script goes on from a laid conversation as
-  from a played one only where it picks its turn by counting the
-  conversation's turns: a chat's script is cued by its system text,
+  from a played one: a counted script by its conversation's assistant
+  turns, a ruled one by the new input alone (skein's
+  `testing/fakes/llm.md`). A chat's script is cued by its system text,
   never by its opening words, which a person's new words displace as
-  the latest request (`playground.md`, 4).
+  the latest request (`playground.md`, 4). The standing Triager's is
+  only shown: the scripted model keeps no cache, so its next wake starts
+  a new session from its Now (`../../domain/agent/standing.md`).
 - **Times** are offsets before the start: the laying reads the clock
-  once and writes each time as that much before it.
+  once and writes each time as that much before it. An entry's last
+  event, when it landed, ended, asked or was pushed, is its activity.
+- **From the screenplay:** temper-fake's `stories/whiteboard.json` holds
+  each piece's state at arrival beside its words in `work`, the chats,
+  the Triager and Home's brief, with times as offsets; its `prelude` and
+  `arrival` members are gone. The expansion makes the seed from them and
+  checks it as data (section 6). Until the hosts lay the arrival
+  (`../../draft/playground-seed.md`, 6, its fourth goal), the typed
+  story's prelude and arrival marks are derived from the same facts, so
+  the hosts still play it.
 
 ## 3. Laying it
 
@@ -79,6 +116,12 @@ lives. The playground's start, its acts and its reset are
   them on, so the playground's numbers never meet the person's
   records'. A landing has no number: it is keyed by its task, and in
   the log by its commit.
+- **What takes a number:** a task for each chat, piece and the Triager;
+  a run for each agent that ran, whether or not its conversation is
+  rendered yet, so that the numbers come before the conversations; a
+  message for each question, each note laid (a landed goal's report,
+  the Triager's Now) and each ended task's result position; then the
+  tasks of each landed goal's closer and its changes, goal by goal.
 - **Names from numbers:** each branch is named by its task as the
   engine names it (`../../domain/README.md`, 4), so the forge's part is
   rendered once the numbers are taken.
@@ -87,15 +130,17 @@ lives. The playground's start, its acts and its reset are
 
 1. The numbers are taken from the store's deployment row.
 2. The forge's part is built at the names the numbers give, by the
-   composition that holds the fake forge; it answers each head's
+   composition that holds the fake forge (3.4); it answers each head's
    commit and each pull request's number, which the rows name.
-3. The rows are built from the seed, the numbers, the forge's answers,
+3. The conversations are rendered at the numbers and the forge's
+   answers (section 2).
+4. The rows are built from the seed, the numbers, the forge's answers,
    the deployment's facts (section 3.3) and the start's time.
-4. One commit, through the store's ordinary commit, saves the moved
+5. One commit, through the store's ordinary commit, saves the moved
    deployment row and every row.
-5. The engine opens on the store by its restart (section 4).
+6. The engine opens on the store by its restart (section 4).
 
-A failure before step 4 commits nothing; the store's commit is whole
+A failure before step 5 commits nothing; the store's commit is whole
 or not at all, so a refused commit leaves the store as it was.
 
 ### 3.3 The rows
@@ -127,6 +172,58 @@ or not at all, so a refused commit leaves the store as it was.
 - **Times within their bounds:** a change checking at arrival was
   checked recently enough that its stall bound lies beyond its check's
   time left, so the check ends before the change would stall.
+- **Landed and ended as the played history leaves them:** an ended task
+  is laid as jig's end leaves it (its ended record, summary and
+  retention; its result to a person requester, or its ended edge to a
+  task requester), never live; an agent's run ends, not parked. A landed
+  change keeps its change rows at their landed state, its `Landed` row,
+  its landing log entry and, landed into main, the project's facts it
+  moved; a landed goal keeps its report as its result and as its report
+  note, and its closer and the closer's changes, ended, the closer's
+  landing into main logged as any. What the end erases (live rows,
+  holds, heads, CI, the closer's row) is not laid.
+- **Dependencies and allotments:** a task waits only on the pieces it is
+  `after` that have not ended; a milestone reserves only its live goals'
+  allotments.
+- **The standing Triager** is laid as its creation and the project's
+  triager setting leave it (`../../domain/agent/standing.md`): its task
+  from the triager's template and charter with `change` in its grant,
+  the setting in jig's settings and the forge's, its parked run and
+  conversation, its Now as a note in its goal scope with the Now's
+  activity line, and the edge to the change it started.
+- **Home's brief** is laid current: the person's brief for the project
+  with its points, its time and the counts it was written at equal to
+  the project's facts the laying writes, and no look, so that the open
+  asks for none (`../../domain/forge/attention.md`). The stock ways are
+  laid kept, as a person's dismissal of the ways fact leaves them.
+
+### 3.4 The forge's part
+
+Built by temper-fake from the seed and the numbers, by skein's `lay`
+calls (skein's `testing/fakes/forge-laid.md`, 2), on a repository made
+from the screenplay's forge document, its home tree and issues as
+today:
+
+- **main's history:** the home tree, then each landing into main in the
+  order of the pieces' landing times: the piece's head, made on main's
+  tip of that time with its files, and the landing's commit on main,
+  whose first parent is main's tip and whose second is the head
+  (`../../domain/landing-prepare.md`). A goal lands its goal
+  branch: its change's head and its landing on the goal branch first,
+  then the goal branch's landing into main.
+- **Pull requests:** each landed change's, merged at its landing's
+  commit, its branch gone; a landed goal's landing, from its goal
+  branch into main, merged; each checking change's, open at its head on
+  its branch. Each answers its number in the forge's answers.
+- **Checks:** each landed head's contexts passed at its push; each
+  checking head's as its seed says.
+- **Branches in flight:** a checking change's branch at its head, an
+  asking goal's goal branch, and each copy chat's branches; a `land`
+  piece's head is its chat's commit.
+- **The adoption,** the bot's collaboration and the repository's hook,
+  is the composition's, as today.
+- **No comment is laid:** the Triager reads the issues and comments on
+  none.
 
 ## 4. Opened
 
@@ -159,7 +256,9 @@ or not at all, so a refused commit leaves the store as it was.
 - **The commit and the opening** are the composition's that holds the
   store, made while no engine has it open: `tests/engine`'s world on its
   store in memory, the browser's world, the box's serve. The forge's
-  part is the composition's that holds the fake forge.
+  part is the composition's that holds the fake forge, which calls
+  temper-fake's laying of the forge (3.4) on it; temper-fake renders the
+  conversations, as temper's own, knowing its ways and charters.
 - **Why not the running engine:** the deployment's counters are jig's
   core's alone, and the forge's answers come only after the numbers
   are taken, so a laying in a running engine would need a port into
@@ -178,8 +277,31 @@ or not at all, so a refused commit leaves the store as it was.
   restart, read back as laid, and each continuation of
   `../../draft/playground-seed.md`, 5.3, for its pieces, each a
   focused test.
-- **Timed:** the laying and the opening, each measured on the host by
-  an ignored diagnostic that prints its figures and asserts none.
+- **The seed as data,** in temper-fake's tests, as the screenplay is
+  checked (`../../playground.md`, 5.1): every name resolves; each
+  entry's state is one its way reaches (a landed goal's change landed,
+  its pieces `after` landed before it, a dependent waiting on what it
+  names, an ended agent inside a change that reached it); its times in
+  order; each checking head's contexts as CI reaches them; the derived
+  prelude the one the hosts played; and each rendered conversation
+  decoded, its assistant messages the turns the fake LLM picks for its
+  inputs, a parked one ending on its wait.
+- **Whiteboard laid** in `tests/engine`'s world, from temper-fake's
+  expansion, forge and conversations: the arrival of
+  `../../draft/lived-in-playground.md`, 4, read by count and title
+  through the engine's reads of the laid world; store and forge agreeing
+  both ways, every branch, head, pull request and check a row names the
+  forge's at that state, and every branch under the playground's prefix
+  the forge holds named by a row; and from it, each a focused test: the
+  answered question lets its goal land and its dependent run, the cursor
+  fix's pending CI ends and it lands, the translations land, a chat
+  answers new words by the turn its script picks, the Triager woken by
+  the person's words writes its Now again, and each tour walked from
+  the laid arrival.
+- **Timed:** each layer as it is built, the expansion, the numbering,
+  the forge's part, the conversations, the rows, the commit and the
+  opening, each measured on the host by an ignored diagnostic that
+  prints its figures and asserts none.
 
 ## 7. Open questions
 
