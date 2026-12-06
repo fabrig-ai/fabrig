@@ -368,13 +368,19 @@ fn forge_entry(
 ) -> Result<temper_forge_setup::setup::Entry, String> {
     super::forge::entry(directories, forge, Some(story))
 }
+struct ForgeStart {
+    document: forge::Document,
+    token: [u8; 40],
+    laid_image: Option<PathBuf>,
+}
+
 fn forge_document(
     inputs: &mut impl Inputs,
     source: &Source,
     seed: u64,
     created: &mut Created,
     playground: demo::Playground,
-) -> Result<(forge::Document, [u8; 40]), String> {
+) -> Result<ForgeStart, String> {
     match source {
         Source::Demo { .. } => unreachable!("forge has document and setup forms"),
         Source::Document(path) => {
@@ -385,7 +391,7 @@ fn forge_document(
             let path = super::path(document.admin_token());
             created.directory(inputs, path.parent().expect("absolute token file"))?;
             created.output_with(inputs, path, &token)?;
-            Ok((document, token))
+            Ok(ForgeStart { document, token, laid_image: None })
         }
         Source::Setup { directories, forge } => {
             let screenplay = match playground {
@@ -405,7 +411,8 @@ fn forge_document(
                 temper_forge_setup::setup::Mode::Owned(_) => return Err("it is owned, not fake".into()),
                 temper_forge_setup::setup::Mode::Managed { .. } => return Err("it is managed, not fake".into()),
             };
-            let path = super::path(&entry.directory).join("admin_token");
+            let directory = super::path(&entry.directory);
+            let path = directory.join("admin_token");
             let bytes =
                 inputs.private_file(&path, 40).map_err(|why| format!("{}: {}", path.display(), super::unread(why)))?;
             let token: [u8; 40] = bytes
@@ -419,7 +426,7 @@ fn forge_document(
                 None => forge::Document::fake_paced(fake, path.as_os_str().as_bytes(), demo::WIDGET_FORGE_PACE),
             }
             .map_err(|why| refusal_line(&why))?;
-            Ok((document, token))
+            Ok(ForgeStart { document, token, laid_image: Some(directory.join("forge-image")) })
         }
     }
 }
@@ -584,12 +591,7 @@ fn admit<D: Inputs>(
             (Peer::Llm(peer), None, observations, writer, buffer)
         }
         Kind::Forge => {
-            let (document, token) = forge_document(inputs, &arguments.source, arguments.seed, created, playground)?;
-            let (mut peer, shared) =
-                forge::peer(&document, &token, arguments.seed).map_err(|why| format!("peer: {why:?}"))?;
-            if let Some(path) = &arguments.state {
-                state::restore(inputs, path, &mut peer)?;
-            }
+            let (peer, shared) = forge_peer(arguments, inputs, created, playground)?;
             let mut buffer =
                 List::with_capacity(if arguments.observations.is_some() { limits::OBSERVATION_BYTES } else { 0 });
             let (observations, writer) = match &arguments.observations {
@@ -618,6 +620,34 @@ fn admit<D: Inputs>(
         }
     };
     Ok(Admitted { peer, control_address, shared, observations, writer, buffer })
+}
+
+fn forge_peer(
+    arguments: &Arguments,
+    inputs: &mut impl Inputs,
+    created: &mut Created,
+    playground: demo::Playground,
+) -> Result<forge::Hosted, String> {
+    let ForgeStart { document, token, laid_image } =
+        forge_document(inputs, &arguments.source, arguments.seed, created, playground)?;
+    // Explicit retained state keeps both the domain and the protocol layer.
+    // The setup's read-only image is a separate start mode.
+    if arguments.state.is_none()
+        && let Some(path) = laid_image
+    {
+        let refused = |why| format!("{}: {why}", path.display());
+        if let Some(bytes) = state::read(inputs, &path).map_err(refused)? {
+            return forge::peer_from_image(&document, &token, arguments.seed, &bytes).map_err(|why| match why {
+                forge::ImageRefusal::Domain(why) => refused(format!("{why:?}")),
+                forge::ImageRefusal::Peer(why) => format!("peer: {why:?}"),
+            });
+        }
+    }
+    let (mut peer, shared) = forge::peer(&document, &token, arguments.seed).map_err(|why| format!("peer: {why:?}"))?;
+    if let Some(path) = &arguments.state {
+        state::restore(inputs, path, &mut peer)?;
+    }
+    Ok((peer, shared))
 }
 
 impl<F> Admitted<F> {

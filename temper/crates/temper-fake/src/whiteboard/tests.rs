@@ -19,17 +19,22 @@ use temper_engine_domain_forge_vocabulary::playground_story::{
 
 const REPO: &[u8] = b"playground/whiteboard";
 const MAIN: &[u8] = b"main";
+const FORGE_SEED: u64 = 13;
 const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[],"pace":{"reply_ms":1200}}"#;
 
 pub(super) fn document(story: &Screenplay) -> llm::Document {
     llm::Document::decode_with_scripts(CONFIG, Some(story.scripts())).expect("browser document").with_strict(true)
 }
 
-pub(super) fn seeded(story: &Screenplay) -> Forge {
+fn forge_document(story: &Screenplay) -> forge::Document {
     let listen = "[::1]:8765".parse().expect("loopback");
     let doc = story.forge(listen, b"/whiteboard/admin-token").expect("forge document");
     assert_eq!(doc.listen(), listen);
-    doc.seed(13).0
+    doc
+}
+
+pub(super) fn seeded(story: &Screenplay) -> Forge {
+    forge_document(story).seed(FORGE_SEED).0
 }
 
 #[test]
@@ -890,6 +895,26 @@ fn whiteboard_review_reads_each_heads_content_and_only_repairs_centre_snapping()
     assert!(changes.iter().any(|(tool, args)| *tool == b"write"
         && args["content"].as_str().expect("replacement lines").contains("snap(pointer - offset)")));
     assert_eq!(one(&step(&doc, &repair, &["file written", "file written"], true), b"finish")["form"], "change");
+}
+
+#[test]
+fn the_laying_host_and_peer_share_whiteboards_seed() {
+    let screenplay = load().expect("Whiteboard screenplay");
+    let document = forge_document(&screenplay);
+    let (domain, config) = document.seed_domain(FORGE_SEED);
+    let token = crate::credential::credential(FORGE_SEED, crate::credential::ADMIN_TOKEN);
+    let (_peer, shared) = forge::peer(&document, &token, FORGE_SEED).expect("ordinary forge peer");
+    let peer = shared.borrow();
+    assert_eq!(config, peer.config);
+    assert_eq!(domain.metadata(REPO).expect("seed repository"), peer.domain.metadata(REPO).expect("peer repository"));
+    assert_eq!(domain.branch(REPO, MAIN), Some(1));
+    assert_eq!(domain.branch(REPO, MAIN), peer.domain.branch(REPO, MAIN));
+    // Whiteboard's issues precede any laid pull requests.
+    for number in [12, 13, 14] {
+        let query = f::Read::Item { number, after: 0, since: None };
+        let issue = domain.inspect(&config, REPO, &query).expect("seed issue");
+        assert_eq!(issue, peer.domain.inspect(&peer.config, REPO, &query).expect("peer issue"));
+    }
 }
 
 #[test]

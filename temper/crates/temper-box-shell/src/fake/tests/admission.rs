@@ -346,10 +346,10 @@ fn widget_fixture_and_standalone_admit_the_same_ci_pace() {
     let value = serde_json::json!({"listen":{"socket":"127.0.0.1:9"},"owner":"playground","admin_token":SETUP_TOKEN,
         "repositories":[{"name":"widget","landing":"main","ci":null}],"pace":{"ci_ms":{"min":1500,"max":2000}}});
     let mut standalone_facts = Facts::new([(DOCUMENT, json_node(&value))]);
-    let (from_standalone, _) =
+    let from_standalone =
         forge_document(&mut standalone_facts, &standalone, 23, &mut created, temper_fake::demo::Playground::Widget)
-            .unwrap();
-    assert_eq!(from_setup, from_standalone, "setup identity and the admitted pace match");
+            .expect("standalone forge document");
+    assert_eq!(from_setup, from_standalone.document, "setup identity and the admitted pace match");
 
     let immediate =
         forge::Document::fake_paced(&widget, SETUP_TOKEN.as_bytes(), temper_fake::demo::WIDGET_FORGE_PACE).unwrap();
@@ -459,6 +459,18 @@ fn refused_start() {
     refused_documents();
     refused_setup();
     refused_demo();
+}
+
+#[test]
+fn malformed_laid_image_refuses_start_at_its_path() {
+    const LAID_IMAGE: &str = "/fixture/playground-1/forge-image";
+    let mut facts = Facts::new([(SETUP_TOKEN, file(ADMIN)), (LAID_IMAGE, file(b"not an image"))]);
+    assert_eq!(
+        refusal(&mut facts, "forge", &["1"], false),
+        expected("forge", Some(LAID_IMAGE), "Malformed(\"image format\")")
+    );
+    assert_eq!(facts.opened, [PathBuf::from(LAID_IMAGE)]);
+    assert!(facts.effects.is_empty(), "the image is input only");
 }
 
 #[test]
