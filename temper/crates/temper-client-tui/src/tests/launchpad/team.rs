@@ -172,7 +172,7 @@ fn the_team_rows_follow_the_reads_and_keep_you_last() {
             f::find(view.tree(), Role::Paragraph, b"No role works in Hello yet.");
         }
         let count = u32::try_from(expected.len()).unwrap();
-        let part = launchpad::read(&root, &on(Tab::Team), &f::words(), NOW);
+        let part = launchpad::read(&root, &on(Tab::Team), &f::words(), NOW, &mut launchpad::FirstShown::new());
         assert_eq!(part.team_count, count, "{label}");
         if you && count != 0 {
             assert_eq!(view.rows().len(), count - 1, "You is not selectable");
@@ -184,7 +184,7 @@ fn a_team_row_is_cut_at_a_word() {
     let root = root(Fixture { roles: Some(&[b"Prover", b"Triager"]), areas: true, you: true });
     let mut tui = on(Tab::Team);
     tui.step(Told::Size { columns: 40 });
-    let mut part = launchpad::read(&root, &tui, &f::words(), NOW);
+    let mut part = launchpad::read(&root, &tui, &f::words(), NOW, &mut launchpad::FirstShown::new());
     let launchpad::Entry::Team(row) = part.entries.get_mut(0).unwrap() else { panic!("a role") };
     row.line = b"A long sentence that runs beyond the room".as_slice().into();
     let view = draw(part, 40, 2);

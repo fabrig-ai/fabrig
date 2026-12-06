@@ -352,20 +352,15 @@ fn act(root: &mut Domain, action: d::pages::Act) {
 fn draw(part: foot::Foot) -> crate::View {
     let (root, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
     let body = if part.rule.is_some() {
-        view::Body::Chat(view::chat::Chat {
-            head: None,
-            wall: f::NOW,
-            pane: None,
-            to_end: 0,
-            intro: None,
-            earlier: None,
-            entries: Box::default(),
-            recent_changes: false,
-            accepted: Box::default(),
-            notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),
-        })
+        view::Body::Chat(view::chat::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
     } else {
-        view::Body::Launchpad(view::launchpad::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW))
+        view::Body::Launchpad(view::launchpad::read(
+            &root,
+            &Tui::new(f::ADDRESS),
+            &f::words(),
+            f::NOW,
+            &mut view::launchpad::FirstShown::new(),
+        ))
     };
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body, foot: part }, &root, &mut Queue::uncapped());
@@ -3241,7 +3236,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Tab { tab: crate::Tab::Needs });
     tui.step(Told::Size { columns: size.columns });
-    let mut body = launchpad::read(&root, &tui, &words, f::NOW);
+    let mut body = launchpad::read(&root, &tui, &words, f::NOW, &mut launchpad::FirstShown::new());
     body.before.clear();
     for (task, mark, title) in [
         (9, NeedMark::Question, b"csv-export: comma or semicolon?".as_slice()),

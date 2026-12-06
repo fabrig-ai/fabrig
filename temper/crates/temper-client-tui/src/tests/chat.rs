@@ -126,6 +126,8 @@ fn data(entries: Box<[Entry]>) -> Chat {
         to_end: 1,
         intro: None,
         earlier: None,
+        opening: None,
+        padding: 0,
         entries: f::conversation::transcript(entries),
         recent_changes: false,
         accepted: Box::default(),
@@ -507,15 +509,13 @@ fn a_short_chat_draws_its_request_first_when_its_start_is_held() {
     let mut view = view();
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: SHORT.columns });
-    let waiting = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
-    assert!(skein_lib::bytes::find(&waiting, b"Reply").is_some(), "the box stands while reading");
     reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(OLDER));
-    tui.step(Told::History { hidden: true });
-    assert_eq!(run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text(), waiting);
+    let tail = run_frame(&mut view, &tui, &root, f::NOW).text();
+    assert!(skein_lib::bytes::find(&tail, b"The answer").is_some());
+    assert!(skein_lib::bytes::find(&tail, REQUEST).is_none());
 
     let out = chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Older) });
     reply_activity(&mut root, activity_read(out, OLDER), input.earlier, None);
-    tui.step(Told::History { hidden: false });
     let end = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
     assert!(skein_lib::bytes::find(&end, b"The answer").is_some());
     assert!(skein_lib::bytes::find(&end, b"Later words").is_some());

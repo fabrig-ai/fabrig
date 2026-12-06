@@ -7,7 +7,7 @@ mod status;
 mod team;
 pub(super) mod window;
 
-use super::{Binds, foot, text};
+use super::{Binds, foot, text, working};
 use crate::{
     Row, Tab, Tui, look,
     words::{Word, Words},
@@ -17,7 +17,7 @@ pub(crate) use activity::Tag;
 use alloc::boxed::Box;
 use jig_client::{Link, contract as c};
 use skein_lib::{
-    Decimal, List, Wall, Writer,
+    Decimal, List, Map, Wall, Writer,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Binding, Builder, Role, Run, State, Style, phrases::Hole};
@@ -46,6 +46,7 @@ pub(crate) struct Launchpad {
     pub alert: Option<Box<[u8]>>,
     pub start: Start,
     pub tab: Option<Tab>,
+    tab_body: TabBody,
     pub entries: List<Entry>,
     pub open_chats: usize,
     pub no_open_chats: bool,
@@ -92,6 +93,40 @@ pub(crate) enum Start {
     Ended,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TabBody {
+    Ordinary,
+    TooLarge,
+    Fallback,
+}
+
+/// The first frames of each project's launchpad and Status tab in this run.
+#[derive(Debug)]
+pub(crate) struct FirstShown {
+    projects: Map<u32, ProjectShown>,
+}
+
+#[derive(Debug)]
+struct ProjectShown {
+    launchpad: Wall,
+    status: Option<Wall>,
+}
+
+impl FirstShown {
+    pub(crate) fn new() -> Self {
+        Self { projects: Map::uncapped() }
+    }
+
+    fn project(&mut self, project: u32, wall: Wall) -> &mut ProjectShown {
+        if !self.projects.contains_key(&project) {
+            self.projects
+                .insert(project, ProjectShown { launchpad: wall, status: None })
+                .expect("one start per project");
+        }
+        self.projects.get_mut(&project).expect("first frame recorded")
+    }
+}
+
 #[derive(Debug)]
 pub(crate) enum Entry {
     Activity(Activity),
@@ -120,6 +155,11 @@ impl Entry {
 }
 
 impl Launchpad {
+    fn refuse_tab(&mut self, words: &Words, subject: &[u8], refused: jig_client::TooLarge) {
+        self.tab_body = TabBody::TooLarge;
+        refused_lines(&mut self.before, words, subject, refused);
+    }
+
     pub(crate) fn rows(&self) -> List<Row> {
         let mut rows = List::with_capacity(self.entries.len());
         for entry in &self.entries {
@@ -322,7 +362,7 @@ fn name(me: &c::Me, number: u32) -> Option<Box<[u8]>> {
     }
     None
 }
-pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launchpad {
+pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall, first: &mut FirstShown) -> Launchpad {
     let me = if root.client().link().state == Link::SignedOut { None } else { root.pages().me(root.client()) };
     let number = match me {
         Some(me) => project(root, me),
@@ -345,6 +385,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         alert: if tui.unkept() { Some(words.say(Word::NotKept, &[])) } else { None },
         start: Start::Ordinary,
         tab: None,
+        tab_body: TabBody::Ordinary,
         entries: List::uncapped(),
         open_chats: 0,
         no_open_chats: false,
@@ -367,7 +408,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
     } else if let Some(me) = me {
         if let Some(number) = number {
             if part.project.is_some() && root.pages().address() == &(Address::Home { project: number }) {
-                load(&mut part, root, tui, words, number, me);
+                load(&mut part, root, tui, words, number, me, first);
             }
         } else {
             push(&mut part.before, Role::Paragraph, &words.view().say(Shared::NoProjectYet, &[]), None);
@@ -410,7 +451,18 @@ fn row_name(part: &Launchpad, root: &Domain, tui: &Tui) -> Option<RowName> {
     None
 }
 
-fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u32, me: &c::Me) {
+fn load(
+    part: &mut Launchpad,
+    root: &Domain,
+    tui: &Tui,
+    words: &Words,
+    number: u32,
+    me: &c::Me,
+    first: &mut FirstShown,
+) {
+    let wall = part.wall;
+    let mut hidden = ProjectShown { launchpad: wall, status: None };
+    let first = if part.keys_shown { &mut hidden } else { first.project(number, wall) };
     if let Some(until) = tui.launchpad_deadline() {
         if part.wall >= until || launchpad::answered(root, number) {
             part.start = Start::Ended;
@@ -436,11 +488,48 @@ fn load(part: &mut Launchpad, root: &Domain, tui: &Tui, words: &Words, number: u
     activity::chats(part, root, tui, me, number, words);
     needs::read(part, root, me, number, count, words);
     team::read(part, root, me, number, words);
-    if part.tab == Some(Tab::Status) {
-        status::read(part, root, me, number, count, words);
-    } else if part.tab == Some(Tab::Config) {
-        config::read(part, root, tui, number);
+    match tui.tab() {
+        Tab::Status => {
+            let since = *first.status.get_or_insert(wall);
+            status::read(part, root, me, number, count, words, since);
+        }
+        Tab::Config => config::read(part, root, tui, number),
+        Tab::Chats | Tab::Needs | Tab::Team
+            if !part.keys_shown && part.tab_body == TabBody::Ordinary && part.entries.is_empty() =>
+        {
+            tab_wait(part, root, number, first.launchpad, words);
+        }
+        Tab::Chats | Tab::Needs | Tab::Team => {}
     }
+}
+
+fn tab_wait(part: &mut Launchpad, root: &Domain, project: u32, since: Wall, words: &Words) {
+    use launchpad::{Part, ReadState};
+    let (read, reading, timed, failed) = match part.tab {
+        Some(Tab::Chats) => (Part::Chats, Word::ReadingChats, Word::ReadingChatsTime, Word::ReadingChatsFailed),
+        Some(Tab::Needs) => (Part::Needs, Word::ReadingNeeds, Word::ReadingNeedsTime, Word::ReadingNeedsFailed),
+        Some(Tab::Team) => (Part::Team, Word::ReadingTeam, Word::ReadingTeamTime, Word::ReadingTeamFailed),
+        Some(Tab::Status | Tab::Config) | None => return,
+    };
+    let line = match launchpad::read_state(root, project, read) {
+        ReadState::Answered => return,
+        ReadState::Failed => words.say(failed, &[]),
+        ReadState::Out => match wait_time(part, since, words) {
+            Some(time) => words.say(timed, &[Hole::Name(time)]),
+            None => words.say(reading, &[]),
+        },
+    };
+    part.tab_body = TabBody::Fallback;
+    part.before.clear();
+    push(&mut part.before, Role::Paragraph, &line, Some(look::HINT));
+}
+
+fn wait_time(part: &mut Launchpad, since: Wall, words: &Words) -> Option<Box<[u8]>> {
+    if !part.keys_shown {
+        add_tick(&mut part.tick, working::next_second(since, part.wall));
+    }
+    let seconds = working::seconds(since, part.wall);
+    if seconds == 0 { None } else { Some(working::time(seconds, words)) }
 }
 
 fn tabs(b: &mut Builder, part: &Launchpad, open: Tab, words: &Words) {
@@ -570,23 +659,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     if let Some(tour) = &part.tour {
         tour.draw(b);
     }
-    part.summary.draw(b);
-    if part.window.top {
-        if part.window.first > 0 {
-            text(b, Role::Paragraph, &above(part.window.first, words), Some(look::HINT));
-        } else if part.tab == Some(Tab::Chats) {
-            text(b, Role::Paragraph, &words.say(Word::OpenHead, &[]), Some(look::HEAD));
-        }
-    }
-    lines(b, &part.before);
-    entries(b, part, words);
-    lines(b, &part.after);
-    if part.window.lower {
-        let lower = part.below(part.window.after, words);
-        if !lower.is_empty() {
-            text(b, Role::Paragraph, &lower, Some(look::HINT));
-        }
-    }
+    tab_body(b, part, words);
     if let Some(alert) = &part.alert {
         text(b, Role::Alert, alert, Some(look::REFUSED));
     }
@@ -603,6 +676,32 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.close();
     b.close();
     b.close();
+}
+
+fn tab_body(b: &mut Builder, part: &Launchpad, words: &Words) {
+    if part.tab_body == TabBody::Fallback && part.entries.is_empty() {
+        lines(b, &part.before);
+        return;
+    }
+    part.summary.draw(b);
+    if part.window.top {
+        if part.window.first > 0 {
+            text(b, Role::Paragraph, &above(part.window.first, words), Some(look::HINT));
+        } else if part.tab == Some(Tab::Chats) {
+            text(b, Role::Paragraph, &words.say(Word::OpenHead, &[]), Some(look::HEAD));
+        }
+    }
+    if part.tab_body != TabBody::Fallback {
+        lines(b, &part.before);
+    }
+    entries(b, part, words);
+    lines(b, &part.after);
+    if part.window.lower {
+        let lower = part.below(part.window.after, words);
+        if !lower.is_empty() {
+            text(b, Role::Paragraph, &lower, Some(look::HINT));
+        }
+    }
 }
 
 pub(crate) fn draw(b: &mut Builder, part: &Launchpad, words: &Words, _binds: &mut Binds) {

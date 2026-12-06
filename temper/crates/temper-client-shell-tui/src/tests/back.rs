@@ -63,7 +63,31 @@ pub(super) fn empty_tasks() -> w::Tasks {
 }
 
 pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
-    let (mut host, live, duties) = observed_home(&home_tasks(false), true);
+    let (host, reads, duties) = home_except(None);
+    (host, reads.chats, reads.needs, duties)
+}
+
+pub(super) struct HomeWatches {
+    chats: u64,
+    needs: u64,
+    roles: u64,
+}
+
+impl HomeWatches {
+    pub(super) fn watch(&self, part: root::pages::launchpad::Part) -> u64 {
+        use root::pages::launchpad::Part;
+        match part {
+            Part::Chats => self.chats,
+            Part::Needs => self.needs,
+            Part::Team => self.roles,
+        }
+    }
+}
+
+pub(super) fn home_except(held: Option<root::pages::launchpad::Part>) -> (Host, HomeWatches, Duties) {
+    use root::pages::launchpad::Part;
+    let tasks = (held != Some(Part::Chats)).then(|| home_tasks(false));
+    let (mut host, live, duties) = observe_home(tasks.as_ref(), true, held != Some(Part::Needs));
     let limits = host.env.limits.forge;
     let window = host.root.pages().inbox().unwrap().window;
     let openings = all_openings(&duties);
@@ -95,8 +119,10 @@ pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
         })
         .expect("standing roles")
         .watch;
-    let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(empty_tasks()));
-    admit(&mut host, arrived);
+    if held != Some(Part::Team) {
+        let arrived = delivery(&mut host, roles, &w::DeliveryValue::Tasks(empty_tasks()));
+        admit(&mut host, arrived);
+    }
     let settings = w::SettingsDocument {
         newest: 0,
         settings: List::uncapped(),
@@ -126,7 +152,7 @@ pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
         family_watch(&duties, &root::forge::findings::watch(PROJECT, &limits).unwrap()),
         wire::findings(&findings),
     );
-    (host, live, needs, duties)
+    (host, HomeWatches { chats: live, needs, roles }, duties)
 }
 
 fn older(host: &mut Host) -> Duties {
@@ -287,7 +313,7 @@ fn changed_rows() -> w::Tasks {
     w::Tasks { rows: pieces(&rows), ..empty_tasks() }
 }
 
-fn needs(host: &mut Host, watch: u64, present: bool) {
+pub(super) fn project_inbox(present: bool) -> w::Inbox {
     let mut inbox = records::owner_inbox_record();
     inbox.needs = Box::default();
     inbox.updates = Box::default();
@@ -313,7 +339,11 @@ fn needs(host: &mut Host, watch: u64, present: bool) {
         entry.write(&w::CEILINGS, &mut writer).unwrap();
         inbox.needs = pieces(&[writer.finish()]);
     }
-    let arrived = delivery(host, watch, &w::DeliveryValue::Inbox(inbox));
+    inbox
+}
+
+fn needs(host: &mut Host, watch: u64, present: bool) {
+    let arrived = delivery(host, watch, &w::DeliveryValue::Inbox(project_inbox(present)));
     admit(host, arrived);
 }
 

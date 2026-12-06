@@ -27,7 +27,9 @@ not. The launchpad and a place not yet started (`README.md`, section
   moves down as lines arrive, and once it fills the body, the body
   following its end (`chat.md`, 1, *Reading back*), the row stands just
   above the rule over the box, the blank row above it, where it stood
-  before. Where the row says nothing its blank row stands alone, so
+  before; so it stands too under lines that sit at the body's bottom
+  while earlier ones are read (`chat.md`, 1, *At the body's bottom*).
+  Where the row says nothing its blank row stands alone, so
   that the conversation's last line never meets the box.
   Illustrative, a short conversation:
 
@@ -53,6 +55,12 @@ not. The launchpad and a place not yet started (`README.md`, section
     at all (`design-session.md`, section 1, *The pane's states*), the
     same blank row and row stand above the rule over the box, in the
     region `tui-working` (`../theme.md`), as they stood before.
+  - *Before the conversation's first lines* (the user's finding of
+    2026-12-06), the row stands under "Loading the conversation…", the
+    conversation's one row then, at the body's bottom (`chat.md`, 1,
+    *Before its first lines*), and says what it says below, "Working"
+    among it; the catch-up words stay a kept chat's alone, which has
+    its lines from the first frame.
 - *While it waits on its own command* (the user's request of
   2026-12-05: "I didn't see that the agent was waiting"): while the
   run's state names a background command it started still running
@@ -162,12 +170,15 @@ not. The launchpad and a place not yet started (`README.md`, section
 
   Once the chat has caught up the row says nothing, and the
   conversation does not move when the words go. Where the conversation
-  is shorter than the body, its blank row stands alone at once, as in
-  *Otherwise*. Where it fills the body, the row's place stays, empty,
+  is shorter than the body and laid from its top, its blank row stands
+  alone at once, as in *Otherwise*. Where it fills the body, or sits at
+  the body's bottom (`chat.md`, 1, *At the body's bottom*; the user's
+  finding of 2026-12-06), the row's place stays, empty,
   under its blank row, until the conversation next gains a line or the
   body is laid out anew (a page up or down, a resize, the chat opened
   again): dropping the row there would bring one more line in at the
-  top and move every row down by one. From then on, *Otherwise*.
+  top, or one more blank row, and move every row down by one. From then
+  on, *Otherwise*.
 - *Otherwise* the row says nothing, its blank row standing alone.
   Once the agent stops, the row no longer says how long it worked: a
   line of the conversation says it where the turn ended, and stays

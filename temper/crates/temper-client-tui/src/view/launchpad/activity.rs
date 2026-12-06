@@ -1,5 +1,5 @@
 //! Chats' and work's rows (temper/docs/design/client/tui/pages/launchpad.md, 3–4).
-use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, refused_lines, span};
+use super::{Entry, Launchpad, add_tick, columns, cut, ink, item, padded, push, span};
 use crate::{
     Row, Tab, Tui, look,
     view::working,
@@ -88,7 +88,7 @@ pub(super) fn chats(part: &mut Launchpad, root: &Domain, tui: &Tui, me: &c::Me, 
         return;
     }
     if let Some(refused) = refused {
-        refused_lines(&mut part.before, words, &words.say(Word::ChatsTab, &[]), refused);
+        part.refuse_tab(words, &words.say(Word::ChatsTab, &[]), refused);
     }
     if part.closed_shown {
         for row in chats.closed_rows() {

@@ -88,26 +88,26 @@ struct KeptEnd {
     rows: u16,
 }
 
-/// The empty place belongs to the end of one full, presented conversation.
+/// The empty place belongs to a conversation presented at the body's bottom.
 #[derive(Debug)]
 pub(super) struct KeptRow {
     shown: Option<KeptEnd>,
     built: Option<KeptEnd>,
-    hint_in_body: bool,
+    row_in_body: bool,
 }
 
 impl KeptRow {
     pub const fn new() -> Self {
-        Self { shown: None, built: None, hint_in_body: false }
+        Self { shown: None, built: None, row_in_body: false }
     }
 
     pub const fn clear_build(&mut self) {
         self.built = None;
-        self.hint_in_body = false;
+        self.row_in_body = false;
     }
 
-    pub const fn hint_in_body(&self) -> bool {
-        self.hint_in_body
+    pub const fn row_in_body(&self) -> bool {
+        self.row_in_body
     }
 
     pub const fn presented(&mut self, full: bool) {
@@ -123,11 +123,11 @@ impl KeptRow {
         if mode == Mode::Draft {
             return row;
         }
-        self.hint_in_body = match row {
+        self.row_in_body = match row {
             Row::CatchUp(_) => true,
             Row::Empty | Row::Active { .. } | Row::Waiting(_) | Row::CatchUpSpace => false,
         };
-        if !self.hint_in_body && self.shown.is_none() {
+        if !self.row_in_body && self.shown.is_none() {
             return row;
         }
         let Some(chat) = root.pages().chat() else { return row };
@@ -141,6 +141,7 @@ impl KeptRow {
             }
             Row::Empty if self.shown == Some(end) => {
                 self.built = Some(end);
+                self.row_in_body = true;
                 Row::CatchUpSpace
             }
             Row::Empty | Row::Active { .. } | Row::Waiting(_) | Row::CatchUpSpace => row,

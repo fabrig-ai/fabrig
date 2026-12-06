@@ -344,7 +344,7 @@ fn the_trees_fit_their_limits() {
     for tab in [crate::Tab::Status, crate::Tab::Needs] {
         use crate::view::{self, launchpad};
         tui.step(Told::Tab { tab });
-        let mut part = launchpad::read(&root, &tui, &words, f::NOW);
+        let mut part = launchpad::read(&root, &tui, &words, f::NOW, &mut launchpad::FirstShown::new());
         part.project = Some(name.into());
         if tab == crate::Tab::Status {
             for task in 0..domain.client.domain.rows {
@@ -438,6 +438,8 @@ fn chat_views() -> crate::view::chat::Chat {
         to_end: 1,
         intro: None,
         earlier: None,
+        opening: None,
+        padding: 0,
         entries: f::conversation::transcript(Box::new([Entry::Viewed(pieces)])),
         recent_changes: false,
         accepted: Box::default(),
