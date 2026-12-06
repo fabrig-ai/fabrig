@@ -158,6 +158,7 @@ pub fn task(number: u64, dependencies: &[u64]) -> New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 0,
@@ -431,7 +432,7 @@ impl World {
         }
     }
 
-    fn route_timer(&mut self, task: u64, subscription: u64) {
+    fn route_numbered_hint(&mut self, task: u64, from: Party, kind: MessageKind) {
         self.message = self.message.checked_add(1).expect("message number room");
         tasks::step(
             &mut self.domain,
@@ -440,8 +441,8 @@ impl World {
                 task,
                 word: Word {
                     number: self.message,
-                    from: Party::Task(task),
-                    kind: MessageKind::Timer { subscription },
+                    from,
+                    kind,
                     words: Box::new([]),
                     at: self.env.wall,
                     hits: 1,
@@ -586,7 +587,14 @@ impl World {
                     &mut self.out,
                 );
             }
-            Request::Timer { task, subscription } => self.route_timer(*task, *subscription),
+            Request::Timer { task, subscription } => {
+                self.route_numbered_hint(*task, Party::Task(*task), MessageKind::Timer { subscription: *subscription })
+            }
+            Request::CadenceDue { task, turn } => self.route_numbered_hint(
+                *task,
+                Party::Deployment { project: self.record(*task).project },
+                MessageKind::Cadence { turn: *turn },
+            ),
             Request::Taken { .. }
             | Request::Waiting { .. }
             | Request::HoldReleased { .. }
@@ -1078,6 +1086,7 @@ impl World {
 
     /// Commit state and requester results together before executor delivery
     /// (domain/tasks/lifecycle.md; domain/engine/executors.md).
+    #[expect(clippy::too_many_lines, reason = "the fake commits or classifies every request in the same decision")]
     pub fn durable(&mut self) {
         self.commit += 1;
         let mut terminals = Vec::new();
@@ -1150,6 +1159,7 @@ impl World {
                 | Request::PersonStallRestored { .. }
                 | Request::Notify { .. }
                 | Request::Timer { .. }
+                | Request::CadenceDue { .. }
                 | Request::HoldingNews { .. }
                 | Request::EndTopic { .. }
                 | Request::WriterWaiting { .. } => {}
@@ -1253,6 +1263,7 @@ impl World {
                 | Request::PersonStallRestored { .. }
                 | Request::Notify { .. }
                 | Request::Timer { .. }
+                | Request::CadenceDue { .. }
                 | Request::ProposalRerouteNeeded { .. }
                 | Request::ProposalStalled { .. }
                 | Request::EscalationStalled { .. }

@@ -267,6 +267,7 @@ fn fill(
         llm = Some(choice.clone());
     }
     Ok(NewTask {
+        cadence: None,
         symbols: template.resources.clone(),
         deadline,
         executor,

@@ -227,6 +227,8 @@ pub enum MessageKind {
     Notice { subscription: u64, target: u64, state: NoticeState },
     /// Merged timer fire for one standing interest.
     Timer { subscription: u64 },
+    /// A standing task’s turn (domain/tasks/cadence.md, 3).
+    Cadence { turn: Wall },
     /// Merged connector hint routed by its topic.
     News { subscription: u64, class: NewsClass },
     /// A delegate's terminal result, sent with its end.
@@ -286,6 +288,7 @@ impl MessageKind {
             | Self::Answer { .. }
             | Self::Notice { .. }
             | Self::Timer { .. }
+            | Self::Cadence { .. }
             | Self::News { .. }
             | Self::Met { .. }
             | Self::QuestionEnded { .. }
@@ -918,6 +921,21 @@ pub enum CharterScope {
     Deployment,
 }
 
+/// The phase and fixed period of a standing task’s turns (domain/tasks/cadence.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Cadence {
+    pub anchor: Wall,
+    pub period: Duration,
+}
+
+impl Cadence {
+    /// The inclusive period range is one hour to 366 days at every entrance.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
 /// Root-authorized member of an atomic creation batch; tasks preflights the whole graph, payloads,
 /// capacity and finite reservations before mutation. (domain/tasks/README.md, sections 3–4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -943,6 +961,7 @@ pub struct New {
     /// authority; absent for a procedure's or a person's task, and where the root resolves the
     /// default (domain/tasks/README.md, sections 3 and 4).
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
     /// Owned specification within configured counts/bytes, with empty retained inputs.
     pub spec: Spec,
     /// Admitted bounded result contract.

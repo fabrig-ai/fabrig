@@ -1329,6 +1329,24 @@ pub fn charter_ref_to_domain(record: crate::people_v17::CharterRef) -> jig_domai
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_domain_core_vocabulary::tasks::Cadence) -> crate::people_v17::Cadence {
+    let jig_domain_core_vocabulary::tasks::Cadence { anchor: field_000000, period: field_000001 } = value;
+    crate::people_v17::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: crate::people_v17::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let crate::people_v17::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn application_scope_to_record(value: &jig_domain_core_vocabulary::people::ApplicationScope) -> crate::people_v17::ApplicationScope {
     match value {
         jig_domain_core_vocabulary::people::ApplicationScope::Project(held) => crate::people_v17::ApplicationScope::Project(crate::people_v17::ScopeProject { project: *held }),
@@ -2597,6 +2615,7 @@ pub fn malformed_to_record(value: &jig_domain_core_vocabulary::people::Malformed
         }),
         jig_domain_core_vocabulary::people::Malformed::SettingsUnchanged => crate::people_v17::Malformed::SettingsUnchanged,
         jig_domain_core_vocabulary::people::Malformed::Running => crate::people_v17::Malformed::Running,
+        jig_domain_core_vocabulary::people::Malformed::Cadence => crate::people_v17::Malformed::Cadence,
     }
 }
 
@@ -2628,6 +2647,7 @@ pub fn malformed_to_domain(record: crate::people_v17::Malformed) -> jig_domain_c
         },
         crate::people_v17::Malformed::SettingsUnchanged => jig_domain_core_vocabulary::people::Malformed::SettingsUnchanged,
         crate::people_v17::Malformed::Running => jig_domain_core_vocabulary::people::Malformed::Running,
+        crate::people_v17::Malformed::Cadence => jig_domain_core_vocabulary::people::Malformed::Cadence,
     }
 }
 

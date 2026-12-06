@@ -134,6 +134,7 @@ pub enum Refusal {
     Spec,
     /// `TaskResult`-contract shape or a priced terminal's result-byte admission is invalid.
     Contract,
+    Cadence,
     /// Carried authority collections or aggregate bytes exceed the configured shape bounds.
     AuthorityShape,
     /// Retained inputs exceed their bound or cannot be resolved for the requesting task.
@@ -345,6 +346,7 @@ impl Refusal {
             Self::Executor => b"executor",
             Self::Spec => b"spec",
             Self::Contract => b"contract",
+            Self::Cadence => b"cadence",
             Self::AuthorityShape => b"authority shape",
             Self::Inputs => b"inputs",
             Self::State => b"state",

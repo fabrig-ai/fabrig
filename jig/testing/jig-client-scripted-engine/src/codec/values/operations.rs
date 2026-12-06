@@ -37,6 +37,7 @@ pub(in crate::codec) fn wire_malformed(value: &c::Malformed) -> w::Malformed {
         c::Malformed::Cycle => w::Malformed::Cycle,
         c::Malformed::ProposedAsAllowed => w::Malformed::ProposedAsAllowed,
         c::Malformed::EndedBy => w::Malformed::EndedBy,
+        c::Malformed::Cadence => w::Malformed::Cadence,
         c::Malformed::Name(value) => w::Malformed::Name(w::MalformedName { rule: wire_name_rule(value) }),
     }
 }

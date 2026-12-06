@@ -3,6 +3,7 @@ static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Co
 
 mod activity;
 mod added;
+mod cadence;
 mod circles;
 mod close_project;
 mod closer;

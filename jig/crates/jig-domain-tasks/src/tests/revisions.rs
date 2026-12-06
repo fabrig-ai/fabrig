@@ -109,6 +109,7 @@ pub(super) fn task(number: u64, dependencies: &[u64]) -> New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: crate::CharterScope::Project,
         deadline: crate::Deadline::Named,
         label: 0,

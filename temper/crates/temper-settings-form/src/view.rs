@@ -69,7 +69,7 @@ pub struct Overlay {
     pub charters: List<Box<[u8]>>,
 }
 /// The store names in bit order (temper/docs/design/client/ctl/tools-acts.md, 1).
-pub const REASON_NAMES: [&[u8]; 14] = [
+pub const REASON_NAMES: [&[u8]; 15] = [
     b"first",
     b"question",
     b"question_answered",
@@ -84,6 +84,7 @@ pub const REASON_NAMES: [&[u8]; 14] = [
     b"news",
     b"timer",
     b"words",
+    b"cadence",
 ];
 /// The kinds every run is offered, which choose no part (temper/docs/design/client/ctl/tools-acts.md, 1).
 pub const ALWAYS_OFFERED_NAMES: [&[u8]; 7] = [

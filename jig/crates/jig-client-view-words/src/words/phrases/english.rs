@@ -231,6 +231,13 @@ pub fn language() -> Language {
             JigPhrase::EngineLimitProjects => {
                 Box::new([Segment::Text(copy_of(b"The deployment has no room for another project"))])
             }
+            JigPhrase::MalformedCadence => Box::new([
+                Segment::Text(copy_of(b"Invalid cadence at member ")),
+                Segment::Hole { index: 0, kind: HoleKind::Number },
+                Segment::Text(copy_of(
+                    b": only standing tasks can have a cadence, with a period of one hour to 366 days",
+                )),
+            ]),
             JigPhrase::MalformedEndedBy => Box::new([
                 Segment::Text(copy_of(b"Requester-ended task is not an agent conversation at ")),
                 Segment::Hole { index: 0, kind: HoleKind::Number },

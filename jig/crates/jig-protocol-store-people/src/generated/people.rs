@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0xfd, 0x42, 0x42, 0x58, 0xbb, 0x48, 0x68, 0xe3, 0x2b, 0xea, 0x78, 0x81, 0xbe, 0x1d, 0x2f, 0xf4, 0x9c, 0xe7, 0x24,
-    0xaa, 0xf0, 0x10, 0x7f, 0x63, 0x7d, 0xd3, 0x5f, 0x81, 0x12, 0xf6, 0x03, 0xcb,
+    0xaf, 0x63, 0xeb, 0x4d, 0xfa, 0x97, 0xb7, 0x33, 0x01, 0x54, 0x64, 0xdc, 0xe4, 0xf2, 0x8b, 0x16, 0x43, 0x9e, 0xa0,
+    0xee, 0xd5, 0x6a, 0x60, 0x09, 0xb1, 0x6e, 0x03, 0x9b, 0xd4, 0xd8, 0xea, 0x9d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -986,6 +986,9 @@ pub mod paths {
     pub const CHARTER_COMPOSED_RECIPE: Path = Path::new("CharterComposed.recipe");
     pub const CHARTER_COMPOSED_TAIL: Path = Path::new("CharterComposed (tail)");
     pub const CHARTER_REF_TAG: Path = Path::new("CharterRef (tag)");
+    pub const CADENCE_ANCHOR: Path = Path::new("Cadence.anchor");
+    pub const CADENCE_PERIOD: Path = Path::new("Cadence.period");
+    pub const CADENCE_TAIL: Path = Path::new("Cadence (tail)");
     pub const MEMBER_DEADLINE: Path = Path::new("Member.deadline");
     pub const MEMBER_EXECUTOR: Path = Path::new("Member.executor");
     pub const MEMBER_WORDS: Path = Path::new("Member.words");
@@ -1003,6 +1006,7 @@ pub mod paths {
     pub const MEMBER_FLAGS: Path = Path::new("Member.flags");
     pub const MEMBER_LLM: Path = Path::new("Member.llm");
     pub const MEMBER_CHARTER: Path = Path::new("Member.charter");
+    pub const MEMBER_CADENCE: Path = Path::new("Member.cadence");
     pub const MEMBER_TAIL: Path = Path::new("Member (tail)");
     pub const OPERATION_CANCEL_TASK: Path = Path::new("OperationCancel.task");
     pub const OPERATION_CANCEL_REASON: Path = Path::new("OperationCancel.reason");
@@ -8604,6 +8608,60 @@ impl Record for CharterRef {
     }
 }
 
+// Type: Cadence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: u64,
+    pub period: skein_lib::Duration,
+}
+
+// Record: Cadence.
+impl Cadence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for Cadence {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.anchor, limits, out, paths::CADENCE_ANCHOR)?;
+        field::write(field::Span, &self.period, limits, out, paths::CADENCE_PERIOD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            anchor: field::read(field::U64, limits, reader, paths::CADENCE_ANCHOR)?,
+            period: field::read(field::Span, limits, reader, paths::CADENCE_PERIOD)?,
+        })
+    }
+}
+
 // Type: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
@@ -8624,6 +8682,7 @@ pub struct Member {
     pub flags: Flags,
     pub llm: Option<LlmChoice>,
     pub charter: Option<CharterRef>,
+    pub cadence: Option<Cadence>,
 }
 
 // Record: Member.
@@ -8651,11 +8710,13 @@ impl Member {
         skein_codec::bounds::Node::Option { item: 18 },
         skein_codec::bounds::Node::Named("CharterRef"),
         skein_codec::bounds::Node::Option { item: 20 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 16, 17, 19, 21] },
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Option { item: 22 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13, 15, 16, 17, 19, 21, 23] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 222;
+    pub const ENCODED_AT_ZERO: u64 = 239;
 }
 
 impl Record for Member {
@@ -8697,6 +8758,7 @@ impl Record for Member {
         field::write(field::Nested, &self.flags, limits, out, paths::MEMBER_FLAGS)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::MEMBER_LLM)?;
         field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::MEMBER_CHARTER)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::MEMBER_CADENCE)?;
         Ok(())
     }
 
@@ -8719,6 +8781,7 @@ impl Record for Member {
             flags: field::read(field::Nested, limits, reader, paths::MEMBER_FLAGS)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_LLM)?,
             charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CHARTER)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CADENCE)?,
         })
     }
 }
@@ -9238,14 +9301,14 @@ impl Record for AskCreate {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.project, limits, out, paths::ASK_CREATE_PROJECT)?;
-        field::write(field::Sequence { limit: limits.ask_create_batch.min(CEILINGS.ask_create_batch), minimum: 87, item: field::Nested }, &self.batch, limits, out, paths::ASK_CREATE_BATCH)?;
+        field::write(field::Sequence { limit: limits.ask_create_batch.min(CEILINGS.ask_create_batch), minimum: 88, item: field::Nested }, &self.batch, limits, out, paths::ASK_CREATE_BATCH)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::ASK_CREATE_PROJECT)?,
-            batch: field::read(field::Sequence { limit: limits.ask_create_batch.min(CEILINGS.ask_create_batch), minimum: 87, item: field::Nested }, limits, reader, paths::ASK_CREATE_BATCH)?,
+            batch: field::read(field::Sequence { limit: limits.ask_create_batch.min(CEILINGS.ask_create_batch), minimum: 88, item: field::Nested }, limits, reader, paths::ASK_CREATE_BATCH)?,
         })
     }
 }
@@ -9296,7 +9359,7 @@ impl Record for AskDelegate {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.project, limits, out, paths::ASK_DELEGATE_PROJECT)?;
         field::write(field::U64, &self.task, limits, out, paths::ASK_DELEGATE_TASK)?;
-        field::write(field::Sequence { limit: limits.ask_delegate_batch.min(CEILINGS.ask_delegate_batch), minimum: 87, item: field::Nested }, &self.batch, limits, out, paths::ASK_DELEGATE_BATCH)?;
+        field::write(field::Sequence { limit: limits.ask_delegate_batch.min(CEILINGS.ask_delegate_batch), minimum: 88, item: field::Nested }, &self.batch, limits, out, paths::ASK_DELEGATE_BATCH)?;
         Ok(())
     }
 
@@ -9304,7 +9367,7 @@ impl Record for AskDelegate {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::ASK_DELEGATE_PROJECT)?,
             task: field::read(field::U64, limits, reader, paths::ASK_DELEGATE_TASK)?,
-            batch: field::read(field::Sequence { limit: limits.ask_delegate_batch.min(CEILINGS.ask_delegate_batch), minimum: 87, item: field::Nested }, limits, reader, paths::ASK_DELEGATE_BATCH)?,
+            batch: field::read(field::Sequence { limit: limits.ask_delegate_batch.min(CEILINGS.ask_delegate_batch), minimum: 88, item: field::Nested }, limits, reader, paths::ASK_DELEGATE_BATCH)?,
         })
     }
 }
@@ -9742,13 +9805,13 @@ impl Record for ActionBatch {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.action_batch_members.min(CEILINGS.action_batch_members), minimum: 87, item: field::Nested }, &self.members, limits, out, paths::ACTION_BATCH_MEMBERS)?;
+        field::write(field::Sequence { limit: limits.action_batch_members.min(CEILINGS.action_batch_members), minimum: 88, item: field::Nested }, &self.members, limits, out, paths::ACTION_BATCH_MEMBERS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            members: field::read(field::Sequence { limit: limits.action_batch_members.min(CEILINGS.action_batch_members), minimum: 87, item: field::Nested }, limits, reader, paths::ACTION_BATCH_MEMBERS)?,
+            members: field::read(field::Sequence { limit: limits.action_batch_members.min(CEILINGS.action_batch_members), minimum: 88, item: field::Nested }, limits, reader, paths::ACTION_BATCH_MEMBERS)?,
         })
     }
 }
@@ -17936,6 +17999,7 @@ pub enum Malformed {
     Settings(MalformedSettings),
     SettingsUnchanged,
     Running,
+    Cadence,
 }
 
 // Record: Malformed.
@@ -17950,7 +18014,8 @@ impl Malformed {
         skein_codec::bounds::Node::Named("MalformedSettings"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -17989,6 +18054,7 @@ impl Record for Malformed {
             Self::Settings(value) => { field::put(out, &[6], paths::MALFORMED_TAG)?; value.write(limits, out) },
             Self::SettingsUnchanged => field::put(out, &[7], paths::MALFORMED_TAG),
             Self::Running => field::put(out, &[8], paths::MALFORMED_TAG),
+            Self::Cadence => field::put(out, &[9], paths::MALFORMED_TAG),
         }
     }
 
@@ -18004,7 +18070,8 @@ impl Record for Malformed {
             6 => Ok(Self::Settings(MalformedSettings::read(limits, reader)?)),
             7 => Ok(Self::SettingsUnchanged),
             8 => Ok(Self::Running),
-            9..=u8::MAX => Err(Problem { path: paths::MALFORMED_TAG, reason: skein_codec::Reason::Tag }),
+            9 => Ok(Self::Cadence),
+            10..=u8::MAX => Err(Problem { path: paths::MALFORMED_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -23381,6 +23448,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Budget", nodes: Budget::SHAPE },
     skein_codec::bounds::Declaration { name: "BudgetAsAllowed", nodes: BudgetAsAllowed::SHAPE },
     skein_codec::bounds::Declaration { name: "Budgets", nodes: Budgets::SHAPE },
+    skein_codec::bounds::Declaration { name: "Cadence", nodes: Cadence::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingDimension", nodes: CeilingDimension::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingHolder", nodes: CeilingHolder::SHAPE },
     skein_codec::bounds::Declaration { name: "CeilingRole", nodes: CeilingRole::SHAPE },

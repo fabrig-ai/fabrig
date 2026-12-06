@@ -1,6 +1,7 @@
 //! Party batches and proposed actions (jig/docs/design/domain/people/acts.md, 1).
 
 use super::{Amendment, Authority, Grant, LlmChoice, Parameter, TaskExecutor, WakePolicy};
+use crate::ops::Cadence;
 use crate::procedures::Budget;
 use crate::recipes::{CharterRef, Name, Recipes, Symbol};
 use alloc::boxed::Box;
@@ -47,6 +48,7 @@ pub struct Member {
     pub flags: Flags,
     /// The agent task's LLM choice; `None` takes its charter's default (jig/docs/design/domain/tasks/README.md, 3).
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
 }
 /// The member's result contract, mirroring tasks' contracts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

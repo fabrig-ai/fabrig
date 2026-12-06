@@ -699,6 +699,7 @@ pub enum Malformed {
     AsAllowedTwice,
     Conversation,
     EndedBy,
+    Cadence,
 }
 
 /// Authority missing from a party's request.

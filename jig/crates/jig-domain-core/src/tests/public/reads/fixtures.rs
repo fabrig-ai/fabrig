@@ -108,6 +108,7 @@ pub(super) fn make_in_decision(
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: 0,

@@ -129,6 +129,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
             recipes: None,
             symbols: Box::new([]),
             charter: None,
+            cadence: None,
             charter_scope: jig_domain_tasks::CharterScope::Project,
             number,
             project: 1,

@@ -241,6 +241,7 @@ pub fn task_creation(number: u64) -> jig_domain_tasks::New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: jig_domain_tasks::Deadline::Named,
         label: 7,
@@ -546,6 +547,7 @@ pub fn people_amendment() -> people::Amendment {
 #[must_use]
 pub fn people_member() -> people::Member {
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

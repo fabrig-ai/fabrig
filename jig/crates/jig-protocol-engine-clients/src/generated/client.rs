@@ -1600,6 +1600,15 @@ pub fn symbol_to_domain(record: jig_client_protocol_wire::v44::Symbol) -> jig_do
 }
 
 #[must_use]
+pub fn cadence_to_domain(record: jig_client_protocol_wire::v44::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let jig_client_protocol_wire::v44::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn ask_account_holder_to_domain(record: jig_client_protocol_wire::v44::AskAccountHolder) -> jig_domain_core_vocabulary::people::AccountHolder {
     match record {
         jig_client_protocol_wire::v44::AskAccountHolder::Own => jig_domain_core_vocabulary::people::AccountHolder::Own,

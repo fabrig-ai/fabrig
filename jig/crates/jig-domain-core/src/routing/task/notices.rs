@@ -4,7 +4,7 @@
 use crate::{Core, Limits};
 use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue};
+use skein_lib::{Env, List, Queue, Wall};
 
 pub(crate) fn person_stall_due(core: &mut Core, env: &Env<Limits>, task: u64, pending: &mut Queue<tasks::Request>) {
     let Some(row) = core.tasks.task(task) else { return };
@@ -159,9 +159,34 @@ pub(crate) fn timer(
     pending: &mut Queue<tasks::Request>,
 ) {
     let event = core.notice_timer(task, subscription, env.wall);
+    deliver_hint(core, env, event, pending);
+}
+
+pub(crate) fn cadence(core: &mut Core, env: &Env<Limits>, task: u64, turn: Wall, pending: &mut Queue<tasks::Request>) {
+    let Some(row) = core.tasks.task(task) else { return };
+    let from = tasks::Party::Deployment { project: row.project };
+    let number = crate::fresh(&mut core.counters, crate::Family::Message).expect("cadence number admitted");
+    let event = tasks::Event::Notice {
+        task,
+        word: tasks::Word {
+            number,
+            from,
+            kind: tasks::MessageKind::Cadence { turn },
+            words: Box::new([]),
+            at: env.wall,
+            hits: 1,
+            eligible: false,
+            each: false,
+            passed: None,
+        },
+    };
+    deliver_hint(core, env, event, pending);
+}
+
+fn deliver_hint(core: &mut Core, env: &Env<Limits>, event: tasks::Event, pending: &mut Queue<tasks::Request>) {
     let mut follow = Queue::uncapped();
     crate::routing::step::step_tasks(core, env, event, &mut follow);
     for _ in 0..follow.len() {
-        pending.push(follow.pop().expect("timer output count"));
+        pending.push(follow.pop().expect("hint output count"));
     }
 }

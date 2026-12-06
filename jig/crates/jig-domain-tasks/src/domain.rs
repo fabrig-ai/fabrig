@@ -103,6 +103,7 @@ pub struct Domain {
     pub(crate) holding_alarms: Deadlines<u64>,
     pub(crate) holding_changes: skein_lib::Set<u64>,
     pub(crate) timers: Deadlines<u64>,
+    pub(crate) cadences: Deadlines<u64>,
     pub(crate) timer_capacity: u32,
     // A due timer keeps room until its notice removes or rearms it.
     pub(crate) timer_subscriptions: u32,
@@ -184,6 +185,7 @@ impl Domain {
             self.question_hold_alarms.next(),
             self.holding_alarms.next(),
             self.timers.next(),
+            self.cadences.next(),
             self.wakes.next(),
             self.proposal_alarms.next(),
             self.escalation_alarms.next(),
@@ -342,6 +344,7 @@ impl Domain {
             holding_alarms: Deadlines::with_capacity(limits.tasks),
             holding_changes: skein_lib::Set::with_capacity(limits.tasks),
             timers: Deadlines::with_capacity(timer_capacity),
+            cadences: Deadlines::with_capacity(limits.tasks),
             timer_capacity,
             timer_subscriptions: 0,
             wakes: Deadlines::with_capacity(limits.tasks),
@@ -1056,7 +1059,13 @@ fn step_with_facts(
             crate::subscriptions::unsubscribe(domain, env, reply_to, task, subscription, out);
         }
         Event::ReadingLost { project, parties } => crate::subscriptions::reading_lost(domain, project, &parties, out),
-        Event::Notice { task, word } => crate::subscriptions::notice(domain, env, task, word, out),
+        Event::Notice { task, word } => {
+            if let crate::MessageKind::Cadence { turn } = word.kind {
+                crate::cadence::notice(domain, env, task, turn, word, out);
+            } else {
+                crate::subscriptions::notice(domain, env, task, word, out);
+            }
+        }
         Event::Introduce { reply_to, by, left, right } => {
             crate::refs::introduce(domain, env, reply_to, by, left, right, out);
         }
@@ -1507,6 +1516,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::grace::fire(domain, env, out);
     crate::questions::holds::fire(domain, env);
     crate::subscriptions::timer_due(domain, env, out);
+    crate::cadence::fire(domain, env, out);
     crate::wake::fire(domain, env, out);
     crate::holds::expire(domain, env, out);
     if let Some(number) = domain.alarms.expire(env.now)
@@ -1821,6 +1831,9 @@ pub(crate) fn publish_claim(
         },
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => false,
     };
+    if closing {
+        domain.cadences.cancel(number);
+    }
     milestone(domain, env, number, sources, out);
     let question = crate::run::ends::question_at(domain, number);
     let task = task_mut(domain, number).expect("published task is live");
@@ -2215,6 +2228,10 @@ pub(crate) fn make_admitted(
                     None => None,
                 };
                 agent.llm = new.llm;
+                agent.cadence = match new.cadence {
+                    Some(cadence) => Some(crate::CadenceState { cadence, last_turn: env.wall }),
+                    None => None,
+                };
             }
             crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}
         }
@@ -2307,6 +2324,7 @@ pub(crate) fn make_admitted(
         let id = domain.tasks.insert(task).expect("batch slab room admitted");
         let indexed = domain.names.insert(number, id);
         assert!(indexed == Ok(None), "batch names admitted");
+        crate::cadence::arm(domain, env, number);
         let mut inherited = false;
         for child in &handed {
             if *child == number {

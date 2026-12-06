@@ -2059,6 +2059,24 @@ pub fn symbol_to_domain(record: jig_client_protocol_wire::v44::Symbol) -> jig_cl
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_client_domain::contract::Cadence) -> jig_client_protocol_wire::v44::Cadence {
+    let jig_client_domain::contract::Cadence { anchor: field_000000, period: field_000001 } = value;
+    jig_client_protocol_wire::v44::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: jig_client_protocol_wire::v44::Cadence) -> jig_client_domain::contract::Cadence {
+    let jig_client_protocol_wire::v44::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_client_domain::contract::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn ask_account_holder_to_record(value: &jig_client_domain::contract::AskAccountHolder) -> jig_client_protocol_wire::v44::AskAccountHolder {
     match value {
         jig_client_domain::contract::AskAccountHolder::Own => jig_client_protocol_wire::v44::AskAccountHolder::Own,
@@ -2872,6 +2890,12 @@ pub fn message_kind_to_domain(record: jig_client_protocol_wire::v44::MessageKind
         },
         jig_client_protocol_wire::v44::MessageKind::QuestionOwed => jig_client_domain::contract::MessageKind::QuestionOwed,
         jig_client_protocol_wire::v44::MessageKind::NothingAwaited => jig_client_domain::contract::MessageKind::NothingAwaited,
+        jig_client_protocol_wire::v44::MessageKind::Cadence(held) => {
+            let jig_client_protocol_wire::v44::MessageKindCadence { turn: field_000000 } = held;
+            jig_client_domain::contract::MessageKind::Cadence {
+                turn: skein_codec::convert::wall_to_domain(field_000000)
+            }
+        },
     })
 }
 
@@ -7778,6 +7802,7 @@ pub fn malformed_to_domain(record: jig_client_protocol_wire::v44::Malformed) -> 
         jig_client_protocol_wire::v44::Malformed::Settings(held) => jig_client_domain::contract::Malformed::Settings(malformed_settings_to_domain(held)),
         jig_client_protocol_wire::v44::Malformed::SettingsUnchanged => jig_client_domain::contract::Malformed::SettingsUnchanged,
         jig_client_protocol_wire::v44::Malformed::Running => jig_client_domain::contract::Malformed::Running,
+        jig_client_protocol_wire::v44::Malformed::Cadence => jig_client_domain::contract::Malformed::Cadence,
     }
 }
 

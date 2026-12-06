@@ -77,6 +77,7 @@ fn new_task(authority: tasks::Authority, words: &[u8]) -> tasks::New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: 0,

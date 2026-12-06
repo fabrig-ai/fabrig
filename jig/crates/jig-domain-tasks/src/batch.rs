@@ -380,6 +380,7 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
             || old.dependencies != new.dependencies
             || old.holdings != new.holdings
             || old.wake != new.wake
+            || old.cadence != new.cadence
             || old.recurring != new.recurring
             || old.tracked != new.tracked
         {
@@ -418,6 +419,21 @@ fn check_members(
     for (at, new) in batch.iter().enumerate() {
         assert!(new.deadline == crate::Deadline::Named, "root resolves every made deadline");
         let number = Some(new.number);
+        if let Some(cadence) = new.cadence {
+            if new.flags.ended_by != crate::EndedBy::Standing || !cadence.valid() {
+                return Err(problem(number, Refusal::Cadence));
+            }
+            // A fresh task owes at most the requester reminder besides the cadence’s slot.
+            if new.spec.asks && limits.inbox_messages < 2 {
+                return Err(crate::capacity::batch_problem(
+                    number,
+                    Refusal::Busy,
+                    creator,
+                    batch,
+                    crate::capacity::inbox(new.number, limits),
+                ));
+            }
+        }
         if !crate::flags::valid(new.flags, new.executor, creator, new.recipes.is_some())
             || (new.flags.ended_by == crate::EndedBy::Standing && new.tracked.is_some())
         {

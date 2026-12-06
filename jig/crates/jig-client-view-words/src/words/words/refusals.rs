@@ -189,6 +189,7 @@ impl Words {
             }
             Malformed::ProjectMismatch => self.text(b, JigPhrase::MalformedProject, &position),
             Malformed::TwoAsAllowed => self.text(b, JigPhrase::MalformedTwoAsAllowed, &position),
+            Malformed::Cadence => self.text(b, JigPhrase::MalformedCadence, &position),
             Malformed::EndedBy => self.text(b, JigPhrase::MalformedEndedBy, &position),
             Malformed::ConversationNotAgent => self.text(b, JigPhrase::MalformedConversation, &position),
             Malformed::Cycle => self.text(b, JigPhrase::MalformedCycle, &position),

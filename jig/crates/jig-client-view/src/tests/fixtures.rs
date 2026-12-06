@@ -326,6 +326,7 @@ pub(crate) fn chat_request(project: u32, words: Text) -> jig_client::contract::A
     let mut authority = crate::tests::tree::cards_objects::owner_authority().authority;
     authority.spend = 0;
     let tasks = crate::tests::kit::list([NewTask {
+        cadence: None,
         symbols: skein_lib::List::with_capacity(0),
         llm: None,
         deadline: NewDeadline::Named,
@@ -357,6 +358,7 @@ pub(crate) fn goal_request(
     authority.spend = form.budget;
     authority.deadline = form.deadline;
     let tasks = crate::tests::kit::list([NewTask {
+        cadence: None,
         symbols: skein_lib::List::with_capacity(0),
         llm: None,
         deadline: NewDeadline::Named,

@@ -2949,6 +2949,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         label: 0,
         deadline: tasks::Deadline::Named,

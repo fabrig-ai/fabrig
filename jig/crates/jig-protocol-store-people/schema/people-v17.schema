@@ -125,7 +125,8 @@ record Symbol { connector: u16 symbol: u16 }
 record CharterProject { value: bytes 32 }
 record CharterComposed { way: bytes 32 recipe: bytes 32 }
 enum CharterRef { project: CharterProject, composed: CharterComposed }
-record Member { deadline: Deadline executor: TaskExecutor words: bytes 131072 parameters: bytes 405504 pieces Parameter inputs: bytes 405504 pieces Number64 contract: Contract authority: Authority budget: Budget wake: option WakePolicy dependencies: bytes 405504 pieces Dependency named: bytes 405504 pieces Grant symbols: list 32 Symbol tracked: option u32 label: u32 flags: Flags llm: option LlmChoice charter: option CharterRef = none }
+record Cadence { anchor: u64 period: duration }
+record Member { deadline: Deadline executor: TaskExecutor words: bytes 131072 parameters: bytes 405504 pieces Parameter inputs: bytes 405504 pieces Number64 contract: Contract authority: Authority budget: Budget wake: option WakePolicy dependencies: bytes 405504 pieces Dependency named: bytes 405504 pieces Grant symbols: list 32 Symbol tracked: option u32 label: u32 flags: Flags llm: option LlmChoice charter: option CharterRef = none cadence: option Cadence = none }
 record OperationCancel { task: u64 reason: bytes 262144 grace: option u64 }
 record OperationMove { task: u64 reason: bytes 262144 }
 record OperationAmend { task: u64 revision: u64 amendment: Amendment release: option u64 }
@@ -281,7 +282,7 @@ record RefusalEnded { how: Ending }
 record RefusalTaken { by: u64 }
 enum NameRule { empty, long, control, space, digits, character, reserved }
 record MalformedName { rule: NameRule }
-enum Malformed { name: MalformedName, cycle, as_allowed_twice, conversation, proposed_as_allowed, ended_by, settings: MalformedSettings, settings_unchanged, running }
+enum Malformed { name: MalformedName, cycle, as_allowed_twice, conversation, proposed_as_allowed, ended_by, settings: MalformedSettings, settings_unchanged, running, cadence }
 record RefusalNotWellFormed { at: u32 why: Malformed }
 enum LlmWhy { unconfigured, effort, charter, authority, procedure, repeated, speed }
 record RefusalLlm { model: u8 why: LlmWhy }

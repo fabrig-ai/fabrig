@@ -68,6 +68,7 @@ pub enum JigPhrase {
     RefusedWorkerAt,
     RefusedEngineAt,
     MalformedEndedBy,
+    MalformedCadence,
 
     DependencyParked,
     KeptUntil,
@@ -1165,6 +1166,7 @@ impl JigPhrase {
             Self::RefusedWorkerAt => 7821,
             Self::RefusedEngineAt => 7822,
             Self::MalformedEndedBy => 7823,
+            Self::MalformedCadence => 7999,
             Self::Word(word) => return word.id(),
             Self::DependencyParked => 7815,
             Self::KeptUntil => 7800,
@@ -2279,6 +2281,7 @@ impl JigPhrase {
             | Self::SettingTemplate
             | Self::SettingPolicy
             | Self::MalformedEndedBy
+            | Self::MalformedCadence
             | Self::TurnUnreadVersion
             | Self::FrameResultsSeen
             | Self::PolicyEditRole
@@ -2508,7 +2511,7 @@ impl JigPhrase {
     }
 }
 /// Every jig phrase; loading checks this whole contract.
-pub const ALL: [JigPhrase; 676] = [
+pub const ALL: [JigPhrase; 677] = [
     JigPhrase::TooLinked,
     JigPhrase::SettingsChanged,
     JigPhrase::SettingProjectPolicy,
@@ -2569,6 +2572,7 @@ pub const ALL: [JigPhrase; 676] = [
     JigPhrase::RefusedWorkerAt,
     JigPhrase::RefusedEngineAt,
     JigPhrase::MalformedEndedBy,
+    JigPhrase::MalformedCadence,
     JigPhrase::DependencyParked,
     JigPhrase::KeptUntil,
     JigPhrase::DependencyRemoved,

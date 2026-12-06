@@ -47,6 +47,7 @@ impl FlatTask {
         let wire::BeforeTalk {
             activation_open,
             session,
+            cadence,
             closer,
             generated_closer,
             ordinary_endings,
@@ -109,6 +110,7 @@ impl FlatTask {
         let hot = wire::LiveHot {
             activation_open,
             session,
+            cadence,
             closer,
             generated_closer,
             ordinary_endings,

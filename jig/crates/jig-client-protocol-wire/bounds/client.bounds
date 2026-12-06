@@ -171,6 +171,7 @@ BoundsCreate: ceilings encoded=33817415 decoded=33818240; at_most(3) encoded=175
 Budget: ceilings encoded=70 decoded=0; at_most(3) encoded=70 decoded=0
 BudgetAsAllowed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Budgets: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Cadence: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Call: ceilings encoded=16974430 decoded=16974592; at_most(3) encoded=96 decoded=84
 CallIdentity: ceilings encoded=65556 decoded=65536; at_most(3) encoded=23 decoded=3
 Cancel: ceilings encoded=262169 decoded=262144; at_most(3) encoded=28 decoded=3
@@ -483,6 +484,7 @@ Message: ceilings encoded=262160 decoded=262144; at_most(3) encoded=19 decoded=3
 MessageKind: ceilings encoded=4194570 decoded=4195328; at_most(3) encoded=52 decoded=114
 MessageKindAmendment: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindAnswer: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
+MessageKindCadence: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindEffectNotMade: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 MessageKindEscalation: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 MessageKindMet: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
@@ -513,7 +515,7 @@ Needs: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 NewBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 NewContract: ceilings encoded=67117573 decoded=67134976; at_most(3) encoded=152 decoded=387
 NewDeadline: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-NewTask: ceilings encoded=120483769 decoded=120507136; at_most(3) encoded=676 decoded=1029
+NewTask: ceilings encoded=120483786 decoded=120507136; at_most(3) encoded=693 decoded=1029
 NewsClass: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 NotServed: ceilings encoded=183 decoded=192; at_most(3) encoded=40 decoded=36
 Note: ceilings encoded=19464653 decoded=19464960; at_most(3) encoded=134 decoded=93

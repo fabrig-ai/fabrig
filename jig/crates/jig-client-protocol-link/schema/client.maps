@@ -306,6 +306,7 @@ record TaskFlags = c::TaskFlags both ways
 record DeadlineSpan stands for value
 enum NewDeadline = c::NewDeadline both ways { span tuple }
 record Symbol = c::Symbol both ways
+record Cadence = c::Cadence both ways { anchor via s::wall }
 record NewTask by hand
 record Create by hand
 record Delegate by hand
@@ -412,6 +413,7 @@ record MessageKindEffectNotMade
 record MessageKindAmendment
 record MessageKindAnswer
 record MessageKindNotice
+record MessageKindCadence { turn via s::wall }
 record MessageKindTimer
 record MessageKindNews
 record MessageKindResult stands for value

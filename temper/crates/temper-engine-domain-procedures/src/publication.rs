@@ -133,6 +133,7 @@ pub fn member(
     Ok((
         home.provider,
         people::Member {
+            cadence: None,
             charter: None,
             recipe: None,
             recipes: None,

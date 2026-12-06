@@ -55,6 +55,7 @@ fn merge_key(kind: &MessageKind) -> Option<(u8, u64)> {
         MessageKind::Amendment { .. } => Some((0, 0)),
         MessageKind::Met { .. } | MessageKind::NothingAwaited => Some((2, 0)),
         MessageKind::QuestionOwed => Some((3, 0)),
+        MessageKind::Cadence { .. } => Some((4, 0)),
         MessageKind::FinishRequested { .. }
         | MessageKind::EffectNotMade { .. }
         | MessageKind::Words
@@ -161,7 +162,8 @@ pub(crate) fn prepare_staged(
                 MessageFamily::Hint(
                     Hint::News { class: NewsClass::Kept | NewsClass::Dropped, .. }
                     | Hint::Notice { .. }
-                    | Hint::Timer { .. },
+                    | Hint::Timer { .. }
+                    | Hint::Cadence,
                 )
                 | MessageFamily::Spoken(_)
                 | MessageFamily::Slot(_)

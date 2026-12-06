@@ -157,6 +157,7 @@ pub fn propose_goal(ask: jig_domain_people::PartyIntent) -> jig_domain_people::P
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,
@@ -425,6 +426,7 @@ pub fn forgettable_conversation() -> jig_domain_people::PartyIntent {
 #[must_use]
 pub fn conversation_member(forgettable: bool) -> people::Member {
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

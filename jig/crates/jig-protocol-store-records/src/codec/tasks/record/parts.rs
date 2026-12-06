@@ -153,6 +153,7 @@ fn check_agent(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::Pr
         }
     }
     at_default(!interests.ever_turned.ever_turned, paths::TASK_INTERESTS_EVER_TURNED)?;
+    at_default(source.cadence.is_none(), layout.path(paths::BEFORE_TALK_CADENCE, paths::LIVE_HOT_CADENCE))?;
     at_default(source.words_woken == 0, layout.path(paths::BEFORE_TALK_WORDS_WOKEN, paths::LIVE_HOT_WORDS_WOKEN))
 }
 
