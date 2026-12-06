@@ -2,6 +2,8 @@
 
 2026-12-06. Where jig's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 4: a party's batch's cadence for a standing task (`cadence.md`, 2) [in flight: change 37058].
+
 
 
 

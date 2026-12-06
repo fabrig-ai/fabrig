@@ -1,6 +1,8 @@
 # topics: status
 
-2026-12-01. Where the tree's code lags or departs from [topics.md](topics.md).
+2026-12-06. Where the tree's code lags or departs from [topics.md](topics.md).
+
+- **Not yet:** 1.1 and 1.4: a standing role's named topics, its `Hears:` lines, the core's subscriptions marked `named` [in flight: change 37060].
 
 - **Not yet:** 1.1: follows reading the landings on a branch
   [in flight: change 105].
