@@ -1,6 +1,7 @@
 //! Connector plans and completed briefs belong to the preparation, not a gathering slot
 //! (jig/docs/design/domain/engine/briefs.md, 1.4).
 
+use super::preparation::{self, WorkspaceAdmission};
 use crate::engine::Request;
 use crate::{
     Core, Limits, Output,
@@ -89,6 +90,13 @@ pub(super) fn plan(
         ops::Executor::Agent { .. } => false,
         ops::Executor::Procedure { .. } | ops::Executor::Person(_) => unreachable!("planning executor"),
     };
+    // A plan may wait on the connector; only send it a settled verdict on modification.
+    let write_verdict = match preparation::admission(core, env, run, Box::new([])) {
+        WorkspaceAdmission::Agent(_) if !core.charter_of(task).policy.modify => effects::Answer::Refuse,
+        WorkspaceAdmission::Agent(_) | WorkspaceAdmission::Job => effects::Answer::Allow,
+        WorkspaceAdmission::Wait => return preparation::wait_for_preparation(core, work, task),
+        WorkspaceAdmission::Hold(why) => return preparation::hold(core, work, task, why),
+    };
     let connectors = core.config.plan_recipients();
     let mut documents = List::with_capacity(env.limits.tasks.charter_documents.min(wanted.room()));
     let mut room = wanted.room();
@@ -128,7 +136,6 @@ pub(super) fn plan(
             shell: policy.shell,
         })
     };
-    let write_verdict = write_verdict(core, env, run, workspace_policy);
     let context = parts::Preparation {
         task,
         project: row.project,
@@ -180,7 +187,7 @@ pub(crate) fn reattached(core: &Core, env: &Env<Limits>, task: u64, attempt: u64
         ops::Executor::Job { .. } => None,
         ops::Executor::Procedure { .. } | ops::Executor::Person(_) => return None,
     };
-    let write_verdict = write_verdict(core, env, &run, workspace_policy);
+    let write_verdict = reattached_write_verdict(core, env, &run, workspace_policy);
     Some(parts::Preparation {
         task,
         project: run.project,
@@ -199,7 +206,7 @@ pub(crate) fn reattached(core: &Core, env: &Env<Limits>, task: u64, attempt: u64
     })
 }
 
-fn write_verdict(
+fn reattached_write_verdict(
     core: &Core,
     env: &Env<Limits>,
     run: &ops::RunContext,
@@ -444,8 +451,8 @@ fn completed(
 }
 
 fn fail(core: &mut Core, env: &Env<Limits>, task: u64, failure: parts::Failure, out: &mut Queue<Output>) {
-    super::preparation::clear_failed_preparation(core, task, out);
-    let event = super::preparation::preparation_failure(task, failure, out);
+    preparation::clear_failed_preparation(core, task, out);
+    let event = preparation::preparation_failure(task, failure, out);
     append_tasks(core, env, event, out);
 }
 

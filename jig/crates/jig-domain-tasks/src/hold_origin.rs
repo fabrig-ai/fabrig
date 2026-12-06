@@ -13,6 +13,11 @@ pub(crate) fn valid(limits: &Limits, why: Hold, source: Option<&HoldSource>) -> 
         }
         Some(HoldSource::Preparation { words }) => match why {
             Hold::Failures(_) => !words.is_empty() && words.len() <= skein_lib::length::usize_of(crate::REASON_BYTES),
+            Hold::Effects => {
+                !words.is_empty()
+                    && words.len() <= skein_lib::length::usize_of(crate::REASON_BYTES)
+                    && skein_lib::bytes::is_utf8(words)
+            }
             Hold::Exceeded(_)
             | Hold::Stalled
             | Hold::Dependency(_)
@@ -29,7 +34,6 @@ pub(crate) fn valid(limits: &Limits, why: Hold, source: Option<&HoldSource>) -> 
             | Hold::Circle
             | Hold::Waited
             | Hold::EffectFailed
-            | Hold::Effects
             | Hold::Uncertain { .. } => false,
         },
         None => why != Hold::Circle,
