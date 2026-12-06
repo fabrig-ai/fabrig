@@ -1455,6 +1455,86 @@ fn assert_step_disabled(view: &mut crate::View, name: &[u8]) {
     assert_eq!(crate::act(view, id, Act::Press), None);
 }
 
+const ACCEPT_CLAIM: u32 = 3;
+const ACCEPT_PULL: u64 = 48;
+const ACCEPT_QUESTION: &[u8] = b"Does #48 fix finding 2/2: The model picker keeps a later choice?";
+
+fn acceptance_finding(raised: bool) -> w::FindingRow {
+    let mut row = f::groups::bugs()[0].clone();
+    row.state = w::FindingState::Claimed;
+    row.claim = Some(w::FindingClaimRow {
+        number: ACCEPT_CLAIM,
+        change: 404,
+        pull: Some(ACCEPT_PULL),
+        integrated: Some(30),
+        test: None,
+    });
+    row.ask = Some(w::FindingAskRow {
+        claim: ACCEPT_CLAIM,
+        asked: Some(if raised { 99 } else { 73 }),
+        since: 30,
+        raised,
+        why: None,
+    });
+    row
+}
+
+#[test]
+fn an_acceptance_card_asks_about_the_pull_and_binds_answers_to_its_claim() {
+    use pages::findings::{Act as F, Id, Mode};
+    let row = acceptance_finding(false);
+    let id = Id { project: f::groups::PROJECT, number: row.number };
+    let mut root = f::groups::fixture(&[], &[], &[row], false);
+    let view = f::browser_page_view(&root);
+    assert!(f::find(view.tree(), Role::Link, ACCEPT_QUESTION).is_some());
+    let address = need_address(filter(&root), NeedKey::Finding(id));
+    went(&mut root, address);
+    let mut view = f::browser_page_view(&root);
+    let bound = |act| d::Action::Pages(pages::Act::Finding(act));
+    assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(ACCEPT_QUESTION));
+    assert_eq!(press(&mut view, b"Accept"), bound(F::Answer { id, claim: ACCEPT_CLAIM, accept: true }));
+    let action = press(&mut view, b"Reject");
+    assert_eq!(action, bound(F::Show { id, mode: Mode::Reject { claim: ACCEPT_CLAIM } }));
+    event(&mut root, Event::Act { action }, &mut Queue::uncapped());
+    let mut view = f::browser_page_view(&root);
+    let reject = f::find(view.tree(), Role::Button, b"Reject with reason").unwrap();
+    assert_eq!(crate::act(&mut view, reject, Act::Press), None);
+    let field = f::find(view.tree(), Role::TextField, b"Reason").unwrap();
+    let reason = b"The reset still fails";
+    let action = crate::act(&mut view, field, Act::Input { value: reason.as_slice().into() }).unwrap();
+    assert_eq!(action, bound(F::RejectReason { id, claim: ACCEPT_CLAIM, words: reason.as_slice().into() }));
+    event(&mut root, Event::Act { action }, &mut Queue::uncapped());
+    let mut view = f::browser_page_view(&root);
+    assert_eq!(press(&mut view, b"Reject with reason"), bound(F::Answer { id, claim: ACCEPT_CLAIM, accept: false }));
+    assert!(f::find(view.tree(), Role::Button, b"Backlog").is_none());
+}
+
+#[test]
+fn a_finding_acceptance_reason_names_the_pull_or_the_late_party_and_groups_in_the_plural() {
+    use pages::findings::{Need, why};
+    for (raised, singular, plural) in [
+        (
+            false,
+            "Reached you because its fix landed in #48 and only a person can say whether it fixes it.",
+            "These reached you because their fixes landed and only a person can say whether they fix them.",
+        ),
+        (
+            true,
+            "Reached you because party 99 hasn’t answered in six hours.",
+            "These reached you because the persons asked haven’t answered in six hours.",
+        ),
+    ] {
+        let root = f::groups::fixture(&[], &[], &[acceptance_finding(raised)], false);
+        let cards = root.pages().needs().findings().cards();
+        let card = cards[0];
+        let why = why(&root, Need::Finding(card)).unwrap();
+        for words in [f::browser_words(), f::words()] {
+            assert_eq!(crate::shared::why_finding(&root, &words, card, false).as_deref(), Some(singular.as_bytes()));
+            assert_eq!(crate::shared::why_words(&root, &words, &why, true).as_deref(), Some(plural.as_bytes()));
+        }
+    }
+}
+
 #[test]
 fn a_finding_neighbour_opens_as_a_finding() {
     let rows = f::groups::bugs();

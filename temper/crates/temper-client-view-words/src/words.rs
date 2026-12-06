@@ -207,6 +207,9 @@ pub enum Word {
     WhyFindingOwner,
     WhyFindingRaisedDelivered,
     WhyFindingRaisedBlocked,
+    WhyFindingAccept,
+    WhyFindingAcceptLanded,
+    WhyFindingAcceptRaised,
     WhyPluralReach,
     WhyPluralWording,
     WhyPluralRetry,
@@ -230,6 +233,8 @@ pub enum Word {
     WhyPluralFindingOwner,
     WhyPluralFindingRaisedDelivered,
     WhyPluralFindingRaisedBlocked,
+    WhyPluralFindingAccept,
+    WhyPluralFindingAcceptRaised,
     HomeCardsNumberMore,
     FindingInArea,
     WhyReach,
@@ -2313,6 +2318,9 @@ pub enum Word {
     FindingRoute,
     FindingBacklog,
     FindingDrop,
+    FindingReject,
+    FindingAcceptQuestion,
+    FindingAcceptLandedQuestion,
     FindingArea,
     FindingWhy,
     FindingReason,
@@ -2703,6 +2711,9 @@ pub enum Word {
     WhyFactOwner,
     WhyFactRaisedDelivered,
     WhyFactRaisedBlocked,
+    WhyFactFindingAccept,
+    WhyFactFindingAcceptLanded,
+    WhyFactFindingAcceptRaised,
     WhyFactAlways,
     WhyFactReach,
     NeedsOldest,
@@ -3025,7 +3036,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3633;
+const PHRASES: u32 = 3644;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3065,10 +3076,10 @@ const PHRASES: u32 = 3633;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6821;
+const SEGMENTS: u32 = 6854;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82802;
-const ALL: [Word; 2831] = [
+const ENGLISH_BYTES: u32 = 83426;
+const ALL: [Word; 2842] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3226,6 +3237,9 @@ const ALL: [Word; 2831] = [
     Word::WhyFindingOwner,
     Word::WhyFindingRaisedDelivered,
     Word::WhyFindingRaisedBlocked,
+    Word::WhyFindingAccept,
+    Word::WhyFindingAcceptLanded,
+    Word::WhyFindingAcceptRaised,
     Word::WhyPluralReach,
     Word::WhyPluralWording,
     Word::WhyPluralRetry,
@@ -3249,6 +3263,8 @@ const ALL: [Word; 2831] = [
     Word::WhyPluralFindingOwner,
     Word::WhyPluralFindingRaisedDelivered,
     Word::WhyPluralFindingRaisedBlocked,
+    Word::WhyPluralFindingAccept,
+    Word::WhyPluralFindingAcceptRaised,
     Word::HomeCardsNumberMore,
     Word::FindingInArea,
     Word::WhyReach,
@@ -5288,6 +5304,9 @@ const ALL: [Word; 2831] = [
     Word::FindingRoute,
     Word::FindingBacklog,
     Word::FindingDrop,
+    Word::FindingReject,
+    Word::FindingAcceptQuestion,
+    Word::FindingAcceptLandedQuestion,
     Word::FindingArea,
     Word::FindingWhy,
     Word::FindingReason,
@@ -5670,6 +5689,9 @@ const ALL: [Word; 2831] = [
     Word::WhyFactOwner,
     Word::WhyFactRaisedDelivered,
     Word::WhyFactRaisedBlocked,
+    Word::WhyFactFindingAccept,
+    Word::WhyFactFindingAcceptLanded,
+    Word::WhyFactFindingAcceptRaised,
     Word::WhyFactAlways,
     Word::WhyFactReach,
     Word::NeedsOldest,
@@ -6157,6 +6179,9 @@ impl Word {
             Self::WhyFindingOwner => 9252,
             Self::WhyFindingRaisedDelivered => 9282,
             Self::WhyFindingRaisedBlocked => 9283,
+            Self::WhyFindingAccept => 8045,
+            Self::WhyFindingAcceptLanded => 8046,
+            Self::WhyFindingAcceptRaised => 8047,
             Self::WhyPluralReach => 9253,
             Self::WhyPluralWording => 9254,
             Self::WhyPluralRetry => 9255,
@@ -6180,6 +6205,8 @@ impl Word {
             Self::WhyPluralFindingOwner => 9272,
             Self::WhyPluralFindingRaisedDelivered => 9284,
             Self::WhyPluralFindingRaisedBlocked => 9285,
+            Self::WhyPluralFindingAccept => 8048,
+            Self::WhyPluralFindingAcceptRaised => 8049,
             Self::HomeCardsNumberMore => 9273,
             Self::FindingInArea => 9274,
             Self::WhyReach => 4334,
@@ -8222,6 +8249,9 @@ impl Word {
             Self::FindingRoute => 8002,
             Self::FindingBacklog => 8003,
             Self::FindingDrop => 8004,
+            Self::FindingReject => 8042,
+            Self::FindingAcceptQuestion => 8043,
+            Self::FindingAcceptLandedQuestion => 8044,
             Self::FindingArea => 8005,
             Self::FindingWhy => 8006,
             Self::FindingReason => 8007,
@@ -8517,6 +8547,9 @@ impl Word {
             Self::WhyFactOwner => 11341,
             Self::WhyFactRaisedDelivered => 11342,
             Self::WhyFactRaisedBlocked => 11343,
+            Self::WhyFactFindingAccept => 8053,
+            Self::WhyFactFindingAcceptLanded => 8054,
+            Self::WhyFactFindingAcceptRaised => 8055,
             Self::WhyFactAlways => 11344,
             Self::WhyFactReach => 11345,
             Self::NeedsOldest => 4452,
@@ -10418,6 +10451,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedKindFollow => (&[b"follow"], &[]),
         Word::NeedKindFinding => (&[b"finding"], &[]),
         Word::NeedKindMessage => (&[b"message"], &[]),
+        Word::WhyFactFindingAccept => (&[b"its fix landed in #", b" and only a person can say whether it fixes it"], &[Number]),
+        Word::WhyFactFindingAcceptLanded => (&[b"its fix landed and only a person can say whether it fixes it"], &[]),
+        Word::WhyFactFindingAcceptRaised => (&[b"party ", b" hasn\xe2\x80\x99t answered in six hours"], &[Number]),
         Word::WhyFactDirect => (&[b"asked of you directly"], &[]),
         Word::WhyFactProposal => (&[b"a proposal always waits for whoever may accept it"], &[]),
         Word::WhyFactHeld => (&[b"It can't go on until you decide."], &[]),
@@ -11687,6 +11723,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WhyPluralFindings => (&[b"they start work on findings"], &[]),
         Word::WhyPluralSet => (&[b"they change ", b""], &[Name]),
         Word::WhyPluralAlways => (&[b"These reached you because their goals always ask you."], &[]),
+        Word::WhyFindingAccept => (&[b"Reached you because its fix landed in #", b" and only a person can say whether it fixes it."], &[Number]),
+        Word::WhyFindingAcceptLanded => (&[b"Reached you because its fix landed and only a person can say whether it fixes it."], &[]),
+        Word::WhyFindingAcceptRaised => (&[b"Reached you because party ", b" hasn\xe2\x80\x99t answered in six hours."], &[Number]),
+        Word::WhyPluralFindingAccept => (&[b"These reached you because their fixes landed and only a person can say whether they fix them."], &[]),
+        Word::WhyPluralFindingAcceptRaised => (&[b"These reached you because the persons asked haven\xe2\x80\x99t answered in six hours."], &[]),
         Word::WhyPluralDirect => (&[b"These reached you because they were asked of you directly."], &[]),
         Word::WhyPluralProposal => (&[b"These reached you because proposals always wait for whoever may accept them."], &[]),
         Word::WhyPluralHeld => (&[b"They can't go on until you decide."], &[]),
@@ -12375,6 +12416,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::FindingRoute => (&[b"Route to a goal"], &[]),
         Word::FindingBacklog => (&[b"Backlog"], &[]),
         Word::FindingDrop => (&[b"Drop with reason"], &[]),
+        Word::FindingReject => (&[b"Reject"], &[]),
+        Word::FindingAcceptQuestion => (&[b"Does #", b" fix finding ", b"/", b": ", b"?"], &[Number, Number, Number, Name]),
+        Word::FindingAcceptLandedQuestion => (&[b"Does the landed change fix finding ", b"/", b": ", b"?"], &[Number, Number, Name]),
         Word::FindingArea => (&[b"Area"], &[]),
         Word::FindingWhy => (&[b"Why hand it on"], &[]),
         Word::FindingReason => (&[b"Reason to drop"], &[]),
