@@ -200,9 +200,12 @@ fn open_rows(
     b.close();
     ask::text(b, Role::Paragraph, &w.say(Word::NeedsOldest, &[]), look::WORK_BYLINE);
     b.close();
+    b.open(Role::Slot);
+    b.style(look::WORK_ROWS);
     for need in &session.all(inbox, approvals) {
         lines::row(b, root, w, bindings, times, inbox.filter, *need);
     }
+    b.close();
     b.close();
 }
 

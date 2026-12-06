@@ -195,10 +195,21 @@ fn needs_uses_work_heads_and_three_tracks_that_reduce_on_phones() {
     assert_eq!(property_values(row, "grid-template-columns"), ["94px minmax(0, 1fr) 64px", "7px minmax(0, 1fr) 64px"]);
     assert_eq!(property_values(row, "padding-block"), ["7px", "12px"]);
     assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    assert_eq!(property_values(".temper-need-row:hover .temper-need-row-title", "text-decoration"), [] as [&str; 0]);
+    let list = ".temper-needs > section > .temper-work-rows";
+    assert_eq!(property_values(list, "margin-inline"), ["-8px"]);
+    assert_eq!(property_values(row, "padding-inline"), ["8px"]);
+    let hover = "#app .temper-need-row:hover";
+    assert_eq!(property_values(hover, "background"), ["var(--gf-home-row-hover)"]);
+    assert_eq!(property_values(row, "text-decoration"), ["none"]);
+    assert_eq!(property_values(hover, "text-decoration"), [] as [&str; 0]);
+    assert_eq!(property_values(":where(.temper-main) :focus-visible", "outline-width"), ["2.33px"]);
+    for selector in [row, hover, "#app .temper-need-row:focus-visible"] {
+        assert!(property_values(selector, "outline").is_empty(), "the shared focus ring applies");
+    }
     assert_eq!(property_values(".temper-need-kind::before", "height"), ["7px"]);
     assert_eq!(property_values(".temper-need-kind::before", "background"), ["var(--gf-signal)"]);
     assert_eq!(property_values(".temper-need-row-title", "max-width"), ["70%", "100%"]);
-    assert_eq!(property_values(".temper-need-row:hover .temper-need-row-title", "text-decoration"), ["underline"]);
     assert_eq!(property_values(".temper-need-age", "text-align"), ["right"]);
     assert_eq!(property_values(".temper-need-overdue", "color"), ["var(--gf-signal)"]);
     assert_eq!(property_values(".temper-need-unread, .temper-need-row-source", "color"), ["var(--gf-muted)"]);
@@ -206,6 +217,7 @@ fn needs_uses_work_heads_and_three_tracks_that_reduce_on_phones() {
         .into_iter()
         .find(|block| block.contains(".temper-need-row-source"))
         .unwrap();
+    assert_eq!(property_values_in(phone, row, "padding-block"), ["12px"]);
     assert_eq!(property_values_in(phone, ".temper-need-row-source", "display"), ["none"]);
     assert_eq!(property_values_in(phone, ".temper-need-row .temper-need-kind", "font-size"), ["0"]);
 }
