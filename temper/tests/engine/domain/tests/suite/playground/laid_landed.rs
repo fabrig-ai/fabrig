@@ -453,7 +453,7 @@ pub(super) fn forge_part(
     };
     let mut landed: Vec<_> =
         seed.pieces.iter().filter(|piece| matches!(piece.state, PieceState::Landed { .. })).collect();
-    landed.sort_by_key(|piece| Reverse(piece.times.activity));
+    landed.sort_by_key(|piece| (Reverse(piece.times.activity), piece.way.as_ref() == b"goal"));
     for piece in landed {
         history.land(peer, site, seed, numbers, piece, limits);
     }
@@ -477,9 +477,9 @@ pub(super) fn forge_part(
                     peer.laying().0,
                     REPO,
                     numbers.branch(&piece.name).expect("an asking goal branch"),
-                    initial,
+                    history.main.id,
                 )
-                .expect("lay the asking goal branch");
+                .expect("lay the asking goal branch at main's tip");
             }
             PieceState::Running | PieceState::Waiting | PieceState::Landed { .. } | PieceState::Ended { .. } => {}
         }
@@ -903,7 +903,7 @@ fn advance_ci(driver: &mut Driver, at: Time) {
 
 #[test]
 fn a_laid_milestone_reserves_and_waits_only_on_live_goals() {
-    let (driver, numbers) = opened(&milestone());
+    let (mut driver, numbers) = opened(&milestone());
     let milestone = task(&numbers, MILESTONE);
     let asking = task(&numbers, ASKING);
     let waiting = task(&numbers, WAITING);
@@ -911,6 +911,8 @@ fn a_laid_milestone_reserves_and_waits_only_on_live_goals() {
     assert_eq!(row.delegates.as_ref(), [asking, waiting]);
     assert_eq!(row.numbers.reserved, 2 * ALLOTMENT);
     assert_eq!(row.recipe_counts[0].made, 4, "ended goals count against the gathering's lifetime allotment");
+    assert_eq!(row.ended_delegates.done, 2, "landed goals count as joined work");
+    assert!(row.ended_below.done >= row.ended_delegates.done);
     let row = driver.task(waiting).expect("the dependent stays waiting");
     assert_eq!(row.phase, t::Phase::Waiting);
     assert_eq!(row.dependencies.as_ref(), [task(&numbers, GOAL), asking, task(&numbers, b"tiles")]);
@@ -924,4 +926,9 @@ fn a_laid_milestone_reserves_and_waits_only_on_live_goals() {
     assert_eq!((last.goal, last.at), (goal, Wall::from_nanos(START.as_nanos() - Duration::from_secs(30).as_nanos())));
     let change = driver.store.change(last.change).expect("the milestone names its goal's landed change");
     assert_eq!((change.goal, change.milestone, change.base.as_ref()), (Some(goal), Some(milestone), MAIN));
+    let main = laid::main_tip(&mut driver, change.repository);
+    let name = forge::branch_name(change.repository, numbers.branch(ASKING).expect("asking goal branch"));
+    let key = Key::Forge(forge::Key::BranchHead(name));
+    let Some(Record::Forge { row }) = driver.store.rows.get(&key) else { panic!("the asking goal's head row") };
+    assert!(matches!(row.as_ref(), forge::Stored::BranchHead(head) if head.commit == main));
 }

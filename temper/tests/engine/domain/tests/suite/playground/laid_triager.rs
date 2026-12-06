@@ -114,7 +114,7 @@ fn check_setting(driver: &mut Driver, triager: u64, previous: u32) {
     assert_eq!(driver.root.forge().project_triager(PROJECT), Some(&AreaOwner::Task(triager)));
 }
 
-fn read_now(driver: &mut Driver, triager: u64) -> core::documents::Note {
+pub(super) fn read_now(driver: &mut Driver, triager: u64) -> core::documents::Note {
     let answer = laid::read(
         driver,
         reads::Read::ScopedNotes {

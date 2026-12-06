@@ -122,7 +122,18 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
             each: false,
             passed: relay.passed,
         };
-        let line = activity(lay, row, at, t::Line::Heard(word.clone()));
+        // A spoken question is read at the chat's own activity position.
+        let line = activity(
+            lay,
+            row,
+            at,
+            t::Line::Words {
+                message: word.number,
+                by: word.from,
+                kind: t::MessageKind::Question,
+                words: word.words.clone(),
+            },
+        );
         lines
             .push(t::QuestionLine {
                 message: number,

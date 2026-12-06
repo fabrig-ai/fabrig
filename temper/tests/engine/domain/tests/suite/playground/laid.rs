@@ -35,7 +35,7 @@ const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep th
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
 const SLOW_NEXT: &[u8] = b"Load the visible shapes first, then fill in the rest.";
-const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
+pub(super) const TRANSCRIPT_ENDPOINT: &[u8] = b"openai";
 
 pub(super) fn small_seed() -> Seed {
     let milestone = b"Offline mode".as_slice();
@@ -154,11 +154,11 @@ pub(super) fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation
 }
 
 pub(super) struct World {
-    store: Store,
-    config: engine::Config,
-    limits: engine::Limits,
-    forge: ForgeStand,
-    site: Site,
+    pub(super) store: Store,
+    pub(super) config: engine::Config,
+    pub(super) limits: engine::Limits,
+    pub(super) forge: ForgeStand,
+    pub(super) site: Site,
 }
 
 fn ordinary_world(seed: &Seed) -> World {
@@ -166,10 +166,22 @@ fn ordinary_world(seed: &Seed) -> World {
 }
 
 pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
+    world_with_adoption(forge, seed, fixtures::adoption(1), None)
+}
+
+pub(super) fn world_with_adoption(
+    forge: ForgeStand,
+    seed: &Seed,
+    adoption: forge::Adoption,
+    restore_page_rows: Option<u32>,
+) -> World {
     let source = starting::unadopted();
     let mut config = source.restart_configuration();
-    let limits = source.env.limits;
+    let mut limits = source.env.limits;
     drop(source);
+    if let Some(rows) = restore_page_rows {
+        limits.loads.rows = rows;
+    }
     config.core.budgets = core::settings::Budgets::Off;
     if seed.triager.is_some() {
         let kind = forge::settings::Kind::ProjectTriager.number();
@@ -202,7 +214,7 @@ pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
     driver.settle();
     driver.sign_in();
     driver.settle();
-    super::super::applications::adopt(&mut driver, fixtures::adoption(1), 95);
+    super::super::applications::adopt(&mut driver, adoption, 95);
     let site = site(&driver, &config, &limits, seed.triager.is_some());
     let forge = driver.forge.take().expect("ordinary forge");
     let store = driver.take_store();
@@ -451,25 +463,39 @@ fn lay_with(
     clock: Option<&skein_shell::Clock>,
 ) -> Laid {
     let World { mut store, config, limits, mut forge, site } = world;
-    let (deployment, _) = numbers.deployments();
     let begin = clock.map(|clock| clock.now().now);
     let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
     let forged_at = measure(clock, begin, "forge");
     let numbers = numbers.at_site(site);
     let rows = laying::rows(seed, &numbers, &forged, START);
     let rows_at = measure(clock, forged_at, "rows");
-    let next = deployment.commits + 1;
-    store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
-    assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
-    assert_eq!(store.applied, deployment.commits + 1);
+    commit(&mut store, &numbers, rows);
     let _committed = measure(clock, rows_at, "commit");
     Laid { store, config, limits, forge, numbers }
 }
 
+pub(super) fn commit(store: &mut Store, numbers: &Numbers, rows: Box<[engine::Record]>) {
+    let (deployment, _) = numbers.deployments();
+    let next = deployment.commits + 1;
+    store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
+    assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
+    assert_eq!(store.applied, next);
+}
+
 fn open(laid: Laid) -> (Driver, Numbers) {
     let Laid { store, config, limits, forge, numbers } = laid;
-    let mut driver = Driver::cold(store, config, &limits);
-    driver.env.wall = START;
+    (restart(store, config, &limits, forge, START), numbers)
+}
+
+pub(super) fn restart(
+    store: Store,
+    config: engine::Config,
+    limits: &engine::Limits,
+    forge: ForgeStand,
+    wall: Wall,
+) -> Driver {
+    let mut driver = Driver::cold(store, config, limits);
+    driver.env.wall = wall;
     driver.period_sent = true;
     driver.forge = Some(forge);
     // Page the cold store first, then drain the newly connected forge's catch-up.
@@ -482,7 +508,7 @@ fn open(laid: Laid) -> (Driver, Numbers) {
     assert!(driver.root.ready(), "laid restart: {:?}", driver.root.start_stop());
     driver.connect_forges();
     driver.settle();
-    (driver, numbers)
+    driver
 }
 
 pub(super) fn lay_and_open(seed: &Seed) -> (Driver, Numbers) {
@@ -510,9 +536,11 @@ fn a_laid_seed_opens_as_laid() {
     let merge = task(&numbers, MERGE);
     let milestone = driver.task(task(&numbers, OFFLINE)).expect("the milestone is live");
     assert_eq!(milestone.delegates.as_ref(), [merge, task(&numbers, PRESENCE)]);
+    assert!(!driver.task(merge).expect("the asking goal").application_delegate);
     assert!(milestone.procedure().expect("milestone gathers goals").concluded.is_some());
     let presence = driver.task(task(&numbers, PRESENCE)).expect("the dependent is live");
     assert_eq!(presence.phase, t::Phase::Waiting);
+    assert!(!presence.application_delegate);
     assert_eq!(presence.dependencies.as_ref(), [merge]);
     driver.sign_in();
     driver.settle();
@@ -988,6 +1016,10 @@ fn check_question(driver: &mut Driver, numbers: &Numbers) {
     let reads::Answer::Page(page) = answer else { panic!("the person can read Needs you: {answer:?}") };
     let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
     assert_eq!(need.object, core::documents::InboxObject::Question { message });
+    let answer = read(driver, reads::Read::Question { task: plan, message });
+    let reads::Answer::Document(document) = answer else { panic!("the passed question is readable: {answer:?}") };
+    let core::documents::Document::Question(question) = document.as_ref() else { panic!("question: {document:?}") };
+    assert_eq!(question.words.bytes.as_ref(), QUESTION);
     let decision = driver
         .store
         .rows
@@ -1068,7 +1100,7 @@ pub(super) fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
         .expect("answered person read")
 }
 
-fn measure(clock: Option<&skein_shell::Clock>, begin: Option<Time>, layer: &str) -> Option<Time> {
+pub(super) fn measure(clock: Option<&skein_shell::Clock>, begin: Option<Time>, layer: &str) -> Option<Time> {
     let finish = clock?.now().now;
     eprintln!("timing {layer}: wall_ns={}", finish.as_nanos() - begin?.as_nanos());
     Some(finish)

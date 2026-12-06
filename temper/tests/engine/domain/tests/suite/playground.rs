@@ -5,6 +5,7 @@ mod laid;
 mod laid_landed;
 mod laid_triager;
 mod tours;
+mod whiteboard;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_people as people;

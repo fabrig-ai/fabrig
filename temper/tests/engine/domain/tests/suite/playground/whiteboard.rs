@@ -1,0 +1,608 @@
+//! Whiteboard opened by restart (temper/docs/design/protocol/setup/playground-laying.md, 3.2 and 6).
+use super::{Driver, ForgeStand, arrival, engine, fixtures, forge, laid, laid_triager};
+use jig_domain_core::{documents, reads, tasks};
+use laid::{PERSON, PROJECT, task};
+use skein_fake_forge_domain::{self as fake, api as raw};
+use skein_forge::api;
+use skein_lib::{Duration, List, ReplyTo, Token, Wall};
+use std::collections::BTreeMap;
+use temper_engine_domain_forge::playground_story::{ChatKind, PieceState, SeedCheck};
+use temper_engine_domain_forge_change as change;
+use temper_engine_domain_settings::playground::laying::{self, Numbers};
+use temper_engine_domain_world::stock;
+use temper_fake::{
+    forge as document, transcript,
+    whiteboard::{self, Screenplay},
+};
+
+// Keep all the screenplay's past timestamps within the same day as arrival.
+const START: Wall = Wall::from_nanos(Duration::from_secs(3600).as_nanos());
+// Page the full connector history like the engine world's larger restore fixtures.
+const RESTORE_PAGE_ROWS: u32 = 32;
+
+fn world(screenplay: &Screenplay) -> (laid::World, Box<[u8]>) {
+    let doc =
+        screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").expect("Whiteboard forge document");
+    let [repo] = doc.repositories() else { panic!("one Whiteboard repository") };
+    let repository: Box<[u8]> = [repo.owner.as_ref(), b"/", &repo.name].concat().into();
+    let setup = raw::Setup {
+        id: 2, // The ordinary world's forge provider for its home.
+        name: repository.clone(),
+        default: repo.landing.clone(),
+        tree: repo.tree.clone().expect("Whiteboard home tree"),
+        workflows: Box::new([]),
+        labels: Box::new([]),
+        checks: document::checks(repo.ci.as_ref()),
+        protection: None,
+        hooked: false,
+    };
+    // Use the document peer's room for the full repository and retained history.
+    let config = document::limits();
+    let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config);
+    let issues = repo.issues.as_ref().expect("Whiteboard issues");
+    let (domain, env) = stand.laying();
+    fake::seed_issues(domain, &env.limits, &repository, issues.first, document::OWNER, issues.entries.clone());
+    let adoption = super::forge::Adoption {
+        owner: repo.owner.clone(),
+        name: repo.name.clone(),
+        landing: repo.landing.clone(),
+        ..fixtures::adoption(1)
+    };
+    (laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS)), repository)
+}
+
+pub(super) fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {
+    opened(None)
+}
+
+fn opened(clock: Option<&skein_shell::Clock>) -> (Driver, Numbers, Screenplay) {
+    let begin = clock.map(|clock| clock.now().now);
+    let screenplay = whiteboard::load().expect("expand Whiteboard");
+    let _expanded = laid::measure(clock, begin, "expansion");
+    let (mut world, repository) = world(&screenplay);
+    let seed = screenplay.arrival();
+    let deployment = world.store.header();
+    let model = stock::box_model();
+    let model = transcript::Model {
+        endpoint: laid::TRANSCRIPT_ENDPOINT.into(),
+        name: model.name,
+        dialect: model.dialect,
+        account: Some(fixtures::FIRST_LLM_SOURCE),
+        affinity: [1; 16],
+    };
+    let begin = clock.map(|clock| clock.now().now);
+    let numbers = laying::number(seed, &deployment).at_site(world.site);
+    let numbered = laid::measure(clock, begin, "numbering");
+    let (domain, env) = world.forge.laying();
+    env.wall = START;
+    let forged = temper_fake::laid::forge(domain, env, &repository, seed, &numbers).expect("lay Whiteboard forge");
+    let forged_at = laid::measure(clock, numbered, "forge");
+    let seed = screenplay.conversations(seed, &numbers, &forged, &model).expect("render Whiteboard conversations");
+    let rendered = laid::measure(clock, forged_at, "conversations");
+    let rows = laying::rows(&seed, &numbers, &forged, START);
+    let built = laid::measure(clock, rendered, "rows");
+    laid::commit(&mut world.store, &numbers, rows);
+    let committed = laid::measure(clock, built, "commit");
+    let mut driver = laid::restart(world.store, world.config, &world.limits, world.forge, START);
+    let _opened = laid::measure(clock, committed, "open");
+    driver.keep_work_home(PROJECT);
+    driver.sign_in();
+    driver.settle();
+    (driver, numbers, screenplay)
+}
+
+#[test]
+fn whiteboard_opens_at_its_arrival() {
+    let (mut driver, numbers, _) = lay_whiteboard();
+    assert!(matches!(driver.root.forge().connection(1), forge::Connection::Connected { .. }));
+    assert!(driver.root.forge().catching_up(1).is_none());
+    assert!(!driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Assigned { .. })));
+    for row in driver.store.rows.values() {
+        if let engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = row {
+            assert!(row.open_attempt().is_none(), "task {} has no open attempt", row.number);
+        }
+    }
+    check_work(&mut driver, &numbers);
+    check_needs(&mut driver, &numbers);
+    check_chats(&mut driver);
+    check_triager(&mut driver, &numbers);
+    let sign_in = driver.session();
+    let home = arrival::home_status(&mut driver, sign_in, PROJECT);
+    assert_eq!(home.main, 7);
+    assert!(!home.writing);
+    let brief = home.brief.as_ref().expect("Home already has its brief");
+    assert_eq!(
+        brief.points.as_ref(),
+        [Box::from(b"7 landed today, Offline mode is three fifths done, and one question waits for you.".as_slice())]
+    );
+}
+
+fn check_work(driver: &mut Driver, numbers: &Numbers) {
+    let milestone = task(numbers, b"offline");
+    let page = task_page(driver, documents::TaskQuery { work_roots: true, ..project_tasks() });
+    let top = page.live.iter().filter(|row| !row.flags.conversation && row.work == row.chip.number);
+    titles(
+        top.map(|row| row.chip.title.bytes.as_ref()),
+        [b"Add Japanese translations", b"Fix cursor jitter at high zoom", b"Offline mode"],
+    );
+    let answer = forge_read(driver, engine::ForgeRead::Milestone { project: PROJECT, task: milestone });
+    let engine::ForgeReadAnswer::Milestone(Some(totals)) = answer else { panic!("Offline mode totals: {answer:?}") };
+    assert_eq!((totals.done, totals.live, totals.failed, totals.closed), (3, 2, 0, 0));
+    assert_eq!(totals.ended, None);
+
+    let forge::Document::Changes(changes) = watch(driver, forge::changes_subject(PROJECT)) else {
+        panic!("Changes document")
+    };
+    assert_eq!(changes.landed_default_more, 0);
+    titles(
+        changes.landed_default.iter().map(|row| {
+            assert!(row.at > Wall::EPOCH && row.at <= START, "landed today: {row:?}");
+            let work = row.work.as_ref().expect("a landing's work piece");
+            work.inside.as_ref().unwrap_or(&work.piece).title.as_ref()
+        }),
+        [
+            b"Bump dependencies",
+            b"Export a board as SVG",
+            b"Keep boards in the browser's storage",
+            b"Queue edits while offline",
+            b"Reconnect with backoff",
+            b"Show who's viewing a board",
+            b"Undo across reconnects",
+        ],
+    );
+}
+
+fn check_needs(driver: &mut Driver, numbers: &Numbers) {
+    let answer = laid::read(
+        driver,
+        reads::Read::Inbox {
+            group: reads::Group::Needs,
+            filter: reads::Filter { project: Some(PROJECT), goal: None },
+            from: None,
+        },
+    );
+    let reads::Answer::Page(page) = answer else { panic!("Needs you: {answer:?}") };
+    assert!(page.next.is_none() && !page.cut);
+    let [reads::PageRow::Inbox(need)] = page.rows.as_slice() else { panic!("one need: {page:?}") };
+    let message = numbers.question(b"conflict").expect("numbered question");
+    assert_eq!(need.object, documents::InboxObject::Question { message });
+    let holder = task(numbers, b"offline-chat");
+    let documents::TaskLink::Live(chat) = &need.task else { panic!("the question links to the live chat") };
+    assert_eq!(chat.number, holder);
+    let answer = laid::read(driver, reads::Read::Question { task: chat.number, message });
+    let reads::Answer::Document(document) = answer else { panic!("Needs you's question: {answer:?}") };
+    let documents::Document::Question(question) = document.as_ref() else { panic!("question card: {document:?}") };
+    assert_eq!(question.from, tasks::Party::Task(task(numbers, b"conflict")));
+    assert!(!question.words.cut);
+    assert_eq!(
+        question.words.bytes.as_ref(),
+        b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?"
+    );
+    let forge::Document::Decisions(decisions) = watch(driver, forge::decided_subject(PROJECT)) else {
+        panic!("Decisions document with the forwarded question")
+    };
+    let [asked] = decisions.asked.as_ref() else { panic!("one forwarded question: {decisions:?}") };
+    assert_eq!(asked.task, holder);
+    assert_eq!(
+        asked.suggestion.as_ref().expect("question choices").options.as_ref(),
+        [Box::from(b"Keep the last move".as_slice()), Box::from(b"Keep both and flag it".as_slice()),]
+    );
+}
+
+fn check_chats(driver: &mut Driver) {
+    const CHAT_LABEL: u32 = 1; // The copy and Ask temper templates share a label.
+    let page = task_page(
+        driver,
+        documents::TaskQuery {
+            requester: Some(tasks::Party::Person(PERSON)),
+            label: Some(CHAT_LABEL),
+            order: documents::QueryOrder::Activity,
+            ..project_tasks()
+        },
+    );
+    titles(
+        page.live.iter().map(|row| row.chip.title.bytes.as_ref()),
+        [
+            b"Add Japanese translations",
+            b"Bump dependencies",
+            b"Plan offline mode",
+            b"Why does a big board load slowly?",
+        ],
+    );
+}
+
+fn check_triager(driver: &mut Driver, numbers: &Numbers) {
+    let triager = task(numbers, b"triager");
+    assert_eq!(driver.root.forge().project_triager(PROJECT), Some(&forge::settings::AreaOwner::Task(triager)));
+    let note = laid_triager::read_now(driver, triager);
+    assert_eq!(
+        note.body.bytes.as_ref(),
+        b"#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you."
+    );
+    let answer = laid::read(driver, reads::Read::Task { task: task(numbers, b"cursor") });
+    let reads::Answer::Document(document) = answer else { panic!("the Triager's change: {answer:?}") };
+    let documents::Document::Task(cursor) = document.as_ref() else { panic!("the cursor task: {document:?}") };
+    assert_eq!(cursor.requester, tasks::Party::Task(triager));
+    assert_eq!(cursor.chip.title.bytes.as_ref(), b"Fix cursor jitter at high zoom");
+}
+
+fn titles<'a, const N: usize>(actual: impl Iterator<Item = &'a [u8]>, expected: [&[u8]; N]) {
+    let mut actual: Vec<_> = actual.map(String::from_utf8_lossy).collect();
+    actual.sort_unstable();
+    assert_eq!(actual, expected.map(String::from_utf8_lossy));
+}
+
+fn project_tasks() -> documents::TaskQuery {
+    documents::TaskQuery {
+        project: Some(PROJECT),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: None,
+        executor: None,
+        tracked: None,
+        work_roots: false,
+        order: documents::QueryOrder::Number,
+        parts: List::uncapped(),
+    }
+}
+
+fn task_page(driver: &mut Driver, query: documents::TaskQuery) -> Box<reads::TaskPage> {
+    let answer = laid::read(driver, reads::Read::Tasks { query, live: None, ended: None });
+    let reads::Answer::Tasks(page) = answer else { panic!("task page: {answer:?}") };
+    assert!(page.live_next.is_none());
+    page
+}
+
+fn watch(driver: &mut Driver, subject: u64) -> forge::Document {
+    let watcher = Token::new(subject);
+    driver.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher,
+        sign_in: driver.session(),
+        subject: documents::Watched::Application {
+            scope: jig_domain_people::ApplicationScope::Project(PROJECT),
+            connector: driver.restart_configuration().core.connectors[0],
+            subject: Token::new(subject),
+        },
+        window: documents::Window { rows: 16, after: None },
+    }));
+    driver.settle();
+    driver
+        .delivered
+        .iter()
+        .rev()
+        .find_map(|out| match out {
+            engine::Delivery::ForgeDocument { watcher: owner, document } if *owner == watcher => {
+                Some(document.as_ref().clone())
+            }
+            _ => None,
+        })
+        .expect("answered project watch")
+}
+
+fn forge_read(driver: &mut Driver, query: engine::ForgeRead) -> engine::ForgeReadAnswer {
+    let token = Token::new(702);
+    driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+        reply: ReplyTo::new(token),
+        sign_in: driver.session(),
+        scope: jig_domain_people::ApplicationScope::Project(PROJECT),
+        query,
+    }));
+    driver.settle();
+    driver
+        .delivered
+        .iter()
+        .rev()
+        .find_map(|out| match out {
+            engine::Delivery::ForgeRead { reply: owner, answer } if *owner == ReplyTo::new(token) => {
+                Some(answer.clone())
+            }
+            _ => None,
+        })
+        .expect("answered forge read")
+}
+
+#[test]
+fn whiteboard_store_and_forge_agree() {
+    let (mut driver, numbers, screenplay) = lay_whiteboard();
+    let home = driver.root.project_home(PROJECT).expect("Whiteboard home").clone();
+    let repository = [home.owner.as_ref(), b"/", &home.name].concat();
+    let (domain, env) = driver.forge.as_mut().expect("Whiteboard's forge").laying();
+    let peer = Peer { domain, config: &env.limits, repository: &repository, provider: home.provider };
+    check_issue_seed(&peer);
+    check_stored_refs(&driver.store, &home, &peer);
+    check_stored_changes(&driver.store, &peer);
+    check_seed_checks_and_copies(&driver.store, &numbers, &screenplay, &peer);
+}
+
+// Read the other end independently of laying's Forged answers and the engine's cache.
+struct Peer<'a> {
+    domain: &'a fake::Domain,
+    config: &'a fake::Config,
+    repository: &'a [u8],
+    provider: api::Repository,
+}
+
+impl Peer<'_> {
+    fn read(&self, read: &raw::Read) -> raw::Answer {
+        self.domain.inspect(self.config, self.repository, read).unwrap_or_else(|why| panic!("{read:?}: {why:?}"))
+    }
+
+    fn branch(&self, branch: &[u8]) -> Option<api::Commit> {
+        self.domain.branch(self.repository, branch).map(fake::commit_bytes)
+    }
+
+    fn pull(&self, number: u64) -> raw::Pull {
+        let raw::Answer::Pull(pull) = self.read(&raw::Read::Pull { number }) else { panic!("pull #{number}") };
+        assert_eq!(pull.number, number);
+        pull
+    }
+
+    fn status(&self, head: api::Commit) -> api::Ci {
+        let raw::Answer::Statuses(statuses) = self.read(&raw::Read::Statuses { commit: self.commit(head) }) else {
+            panic!("statuses at {head:?}")
+        };
+        combined(&statuses)
+    }
+
+    fn commit(&self, head: api::Commit) -> u64 {
+        let commit = fake::commit_count(&head).expect("a fake forge commit");
+        assert!(self.domain.has(self.repository).contains(&commit), "repository has commit {commit}");
+        commit
+    }
+
+    fn named_branch(&self, name: &forge::Name) -> Box<[u8]> {
+        assert_eq!((name.forge, name.repository), (self.provider.forge, self.provider.repository));
+        let forge::What::Branch(path) = &name.what else { panic!("branch name: {name:?}") };
+        path.join(b"/".as_slice()).into_boxed_slice()
+    }
+}
+
+fn combined(statuses: &[raw::Status]) -> api::Ci {
+    use raw::Check;
+    if statuses.iter().any(|status| status.state == Check::Failed) {
+        api::Ci::Failed
+    } else if statuses.iter().any(|status| status.state == Check::Pending) {
+        api::Ci::Pending
+    } else if statuses.iter().any(|status| status.state == Check::Passed) {
+        api::Ci::Passed
+    } else {
+        api::Ci::None
+    }
+}
+
+fn check_issue_seed(peer: &Peer<'_>) {
+    for (number, title) in [
+        (12, b"Cursor jitters when zoomed past 400%".as_slice()),
+        (13, b"Export to PDF?"),
+        (14, b"The board list doesn't sort by last edit"),
+    ] {
+        let answer = peer.read(&raw::Read::Item { number, after: 0, since: None });
+        let raw::Answer::Item { item, comments, more } = answer else { panic!("issue #{number}: {answer:?}") };
+        assert_eq!((item.number, item.kind, item.state), (number, raw::Kind::Issue, raw::State::Open));
+        assert_eq!(item.title.as_ref(), title);
+        assert!(comments.is_empty() && !more, "the laying posts no comments");
+    }
+}
+
+fn connector_rows(store: &super::Store) -> impl Iterator<Item = &forge::Stored> {
+    store.rows.values().filter_map(|row| match row {
+        engine::Record::Forge { row } => Some(row.as_ref()),
+        engine::Record::Core(_) => None,
+    })
+}
+
+fn check_stored_refs(store: &super::Store, home: &forge::Repository, peer: &Peer<'_>) {
+    let mut stored = BTreeMap::new();
+    for row in connector_rows(store) {
+        match row {
+            forge::Stored::BranchHead(head) => {
+                let branch = peer.named_branch(&head.name);
+                assert_eq!(
+                    peer.branch(&branch),
+                    Some(head.commit),
+                    "stored branch {}",
+                    String::from_utf8_lossy(&branch)
+                );
+                if branch.starts_with(&home.prefix) {
+                    assert!(stored.insert(branch, head.commit).is_none());
+                }
+            }
+            forge::Stored::Names { resources, .. } => {
+                for name in resources {
+                    match &name.what {
+                        forge::What::Branch(_) => assert!(peer.branch(&peer.named_branch(name)).is_some(), "{name:?}"),
+                        forge::What::Pull(number) => {
+                            let _pull = peer.pull(*number);
+                        }
+                        forge::What::Repository | forge::What::Issue(_) => {}
+                    }
+                }
+            }
+            forge::Stored::Hold(hold) => {
+                assert!(hold.drift.is_none(), "a laid hold found no drift: {:?}", hold.name);
+            }
+            forge::Stored::Writes(writes) => {
+                let branch = peer.named_branch(&writes.name);
+                assert_eq!(peer.branch(&branch), writes.head, "written branch {branch:?}");
+            }
+            forge::Stored::PullState(row) => {
+                assert_eq!((row.name.forge, row.name.repository), (home.provider.forge, home.provider.repository));
+                let forge::What::Pull(number) = row.name.what else { panic!("pull row: {row:?}") };
+                let pull = peer.pull(number);
+                assert_eq!(fake::commit_bytes(pull.commit), row.head);
+                assert_eq!(pull.state == raw::State::Open, row.state == api::State::Open);
+                assert_eq!(combined(&pull.statuses), row.ci);
+            }
+            forge::Stored::Ci(row) => {
+                assert_eq!(row.repository, home.provider);
+                assert_eq!(peer.status(row.head), row.status);
+            }
+            forge::Stored::Landed { commit, .. } => {
+                let _commit = peer.commit(*commit);
+            }
+            forge::Stored::LandingLog(log) => check_landing_log(log, home, peer),
+            _ => {}
+        }
+    }
+    // Use all branches, not a page or the set of numbers the screenplay should have built.
+    assert!(!stored.is_empty(), "the arrival has playground branches");
+    for (branch, &head) in peer.domain.branches(peer.repository) {
+        if branch.starts_with(&home.prefix) {
+            assert_eq!(
+                stored.remove(branch),
+                Some(fake::commit_bytes(head)),
+                "forge branch {} has a durable head row",
+                String::from_utf8_lossy(branch)
+            );
+        }
+    }
+    assert!(stored.is_empty(), "all stored playground branches are on the forge");
+}
+
+fn check_landing_log(log: &forge::LandingLog, home: &forge::Repository, peer: &Peer<'_>) {
+    assert_eq!(log.repository, home.provider);
+    let latest =
+        log.landings.iter().filter(|row| row.branch == home.landing).max_by_key(|row| row.at).expect("landed on main");
+    assert_eq!(peer.branch(&home.landing), Some(latest.commit));
+    for landing in &log.landings {
+        for row in &landing.changes {
+            let pull = peer.pull(row.pull.expect("a seed landing's pull"));
+            assert_eq!(pull.base, landing.branch);
+            assert_eq!(pull.merged, Some(peer.commit(landing.commit)));
+        }
+    }
+}
+
+fn check_stored_changes(store: &super::Store, peer: &Peer<'_>) {
+    for stored in connector_rows(store) {
+        let forge::Stored::ChangeHot(hot) = stored else { continue };
+        let row = store.change(hot.task).expect("hot and cold change rows join");
+        assert_eq!(row.repository, peer.provider);
+        let source = row.source.as_deref().zip(row.source_head);
+        if let Some((branch, head)) = source {
+            assert_eq!(peer.branch(branch), Some(head), "read the copy's source branch");
+        }
+        if let Some(ci) = row.ci {
+            assert_eq!(Some(ci.head), row.change.last_head);
+            let state = match peer.status(ci.head) {
+                api::Ci::Passed => change::Status::Passed,
+                api::Ci::Pending => change::Status::Pending,
+                api::Ci::Failed => change::Status::Failed,
+                api::Ci::None => panic!("no forge checks at the stored CI head"),
+            };
+            assert_eq!(state, ci.status);
+        }
+        match row.change.state {
+            change::State::Checking { head } => {
+                assert!(row.drift.is_none());
+                assert_eq!(peer.branch(&row.branch), Some(head));
+                check_change_pull(&row, peer, head, raw::State::Open, None, api::Ci::Pending);
+            }
+            change::State::Landed { merge, .. } => {
+                assert_eq!(row.ending, Some(forge::Ending::Landed));
+                assert_eq!(peer.branch(&row.branch), None, "landed branch is gone");
+                let head = row.change.last_head.expect("merged change has a head");
+                check_change_pull(&row, peer, head, raw::State::Closed, Some(merge), api::Ci::Passed);
+                let object = peer.domain.object(peer.commit(merge)).expect("merged object");
+                assert_eq!(object.merge_parent, Some(peer.commit(head)));
+                assert_eq!(
+                    store.rows.get(&engine::Key::Forge(forge::Key::Landed(merge))),
+                    Some(&engine::Record::Forge {
+                        row: Box::new(forge::Stored::Landed { commit: merge, task: row.task })
+                    })
+                );
+            }
+            change::State::NoChange { .. } => {
+                // A goal's synthetic settlement names existing commits but made no pull or branch.
+                assert_eq!(row.pull, None);
+                assert_eq!(peer.branch(&row.branch), None);
+                let at = row.close_at.expect("the closer settled a whole goal");
+                let _branch = peer.commit(at.branch);
+                let _landing = peer.commit(at.landing);
+            }
+            state => panic!("unexpected change state at arrival: {state:?}"),
+        }
+    }
+}
+
+fn check_change_pull(
+    row: &forge::ChangeRow,
+    peer: &Peer<'_>,
+    head: api::Commit,
+    state: raw::State,
+    merge: Option<api::Commit>,
+    ci: api::Ci,
+) {
+    let pull = peer.pull(row.pull.expect("the change's pull"));
+    assert_eq!((&pull.head, &pull.base), (&row.branch, &row.base));
+    assert_eq!(pull.state, state);
+    assert_eq!(pull.commit, peer.commit(head));
+    assert_eq!(row.change.last_head, Some(head));
+    assert_eq!(row.result.head, Some(head));
+    assert_eq!(pull.merged, merge.map(|commit| peer.commit(commit)));
+    assert_eq!(combined(&pull.statuses), ci);
+    if ci == api::Ci::Passed {
+        let contexts = peer.domain.check_contexts(peer.repository).expect("CI contexts");
+        assert_eq!(pull.statuses.len(), contexts.len());
+        for context in contexts {
+            assert!(
+                pull.statuses.iter().any(|status| &status.context == context && status.state == raw::Check::Passed)
+            );
+        }
+    }
+}
+
+fn check_seed_checks_and_copies(store: &super::Store, numbers: &Numbers, screenplay: &Screenplay, peer: &Peer<'_>) {
+    let contexts = peer.domain.check_contexts(peer.repository).expect("Whiteboard CI");
+    assert_eq!(contexts, [Box::from(b"lint".as_slice()), Box::from(b"unit".as_slice()), Box::from(b"e2e".as_slice())]);
+    let seed = screenplay.arrival();
+    for entry in &seed.pieces {
+        if let PieceState::Checking { checks, .. } = &entry.state {
+            let change = store.change(task(numbers, &entry.name)).expect("checking seed change");
+            let pull = peer.pull(change.pull.expect("checking pull"));
+            check_sequence(peer, &pull, contexts, checks);
+        }
+    }
+    for chat in &seed.chats {
+        if chat.kind == ChatKind::Copy {
+            let number = task(numbers, &chat.name);
+            let copy = connector_rows(store)
+                .find_map(|row| match row {
+                    forge::Stored::Copy(copy) if copy.task == number => Some(copy),
+                    _ => None,
+                })
+                .expect("copy chat's durable state");
+            let _base = peer.commit(copy.base);
+            for (marker, head) in [(b'p', copy.copy_head), (b'o', copy.offer_head)] {
+                let branch = numbers.workspace_branch(seed, &chat.name, marker);
+                assert_eq!(peer.branch(&branch), Some(head), "copy chat {number}, branch {branch:?}");
+            }
+        }
+    }
+}
+
+fn check_sequence(peer: &Peer<'_>, pull: &raw::Pull, contexts: &[Box<[u8]>], checks: &[SeedCheck]) {
+    let run = peer.domain.check_run(peer.repository, pull.commit, &contexts[0]).expect("the checking head's run");
+    let raw::Answer::Jobs(jobs) = peer.read(&raw::Read::Jobs { run: run.run }) else { panic!("the run's jobs") };
+    assert_eq!(jobs.len(), contexts.len());
+    assert_eq!(pull.statuses.len(), contexts.len());
+    for (index, ((job, context), check)) in jobs.iter().zip(contexts).zip(checks).enumerate() {
+        assert_eq!(&job.name, context);
+        assert_eq!(job.needs.as_ref(), &contexts[index.saturating_sub(1)..index]);
+        let status = pull.statuses.iter().find(|status| &status.context == context).expect("published context");
+        let (expected, state, wait) = match check {
+            SeedCheck::Passed { .. } => (raw::Check::Passed, raw::RunState::Completed, None),
+            SeedCheck::Running { .. } => (raw::Check::Pending, raw::RunState::Running, None),
+            SeedCheck::Blocked => (raw::Check::Pending, raw::RunState::Running, Some(raw::JobWait::Needs)),
+        };
+        assert_eq!((status.state, job.state, job.wait), (expected, state, wait), "pull #{}: {context:?}", pull.number);
+    }
+}
+
+#[test]
+#[ignore = "host timing diagnostic; not a timing assertion"]
+fn whiteboard_laying_timing() {
+    let _opened = opened(Some(&skein_shell::Clock::new()));
+}

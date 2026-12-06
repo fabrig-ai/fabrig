@@ -5,7 +5,9 @@ use super::{
 };
 use crate::playground::person;
 use alloc::boxed::Box;
+use core::cmp::Reverse;
 use jig::tasks as t;
+use skein_forge::api::Commit;
 use skein_lib::{List, Wall, bytes::concat};
 use temper_engine_domain_forge::{
     self as forge,
@@ -219,7 +221,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     turns(lay, &mut row, entry, &piece.conversation, site);
     match &piece.state {
         PieceState::Asking { question: words, choices } => {
-            connector::goal(lay, site, &mut row, forged.home);
+            connector::goal(lay, site, &mut row, main_after_landings(seed, numbers, forged));
             question::ask(lay, &mut row, seed, numbers, piece, words, choices);
         }
         PieceState::Waiting => {
@@ -255,6 +257,30 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     live(lay, row);
 }
 
+fn main_after_landings(seed: &Seed, numbers: &Numbers, forged: &Forged) -> Commit {
+    let mut latest = None;
+    for piece in &seed.pieces {
+        let PieceState::Landed { .. } = piece.state else { continue };
+        let goal = piece.way.as_ref() == b"goal";
+        if !goal && connector::destination(seed, numbers, piece) != numbers.site().landing.as_ref() {
+            continue;
+        }
+        // Match the forge's landing order: at a tie, goal closings follow
+        // changes, and later entries of the same kind come last.
+        let order = (Reverse(piece.times.activity), goal);
+        if let Some((previous, _)) = latest
+            && order < previous
+        {
+            continue;
+        }
+        latest = Some((order, &piece.name));
+    }
+    match latest {
+        Some((_, name)) => connector::facts(forged, name).merge.expect("a landed piece has a merge"),
+        None => forged.home,
+    }
+}
+
 fn piece_work(
     lay: &mut Laying,
     row: &mut t::TaskRecord,
@@ -267,7 +293,6 @@ fn piece_work(
         Requester::Piece(parent) => {
             row.work = work_root(seed, numbers, piece);
             row.funder = t::Funder::Task(numbers.get(parent).task);
-            row.application_delegate = named_piece(seed, parent).expect("piece parent").way.as_ref() == b"milestone";
             return;
         }
         Requester::Triager => row.funder = t::Funder::Task(numbers.triager(seed)),
@@ -377,9 +402,8 @@ fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]
         let ended = is_ended(piece);
         if parent(seed, piece) == Some(name) {
             if ended {
-                if !t::gathering::executor(row.executor()) {
-                    row.ended_delegates.done = row.ended_delegates.done.saturating_add(1);
-                }
+                // These seed children are joined work, not a gathering's own closer.
+                row.ended_delegates.done = row.ended_delegates.done.saturating_add(1);
             } else {
                 children.push(numbers.get(&piece.name).task).expect("one edge per direct child");
             }
