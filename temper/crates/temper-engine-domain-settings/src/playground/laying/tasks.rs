@@ -52,13 +52,14 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     let requester = match &piece.requester {
         Requester::Person => t::Party::Person(site.person),
         Requester::Chat(name) | Requester::Piece(name) => t::Party::Task(numbers.get(name).task),
+        Requester::Triager => t::Party::Task(numbers.triager(seed)),
     };
     let way = match &piece.requester {
         Requester::Piece(parent) => {
             let parent = named_piece(seed, parent).expect("a piece requester exists");
             resolved(site, &parent.way)
         }
-        Requester::Chat(_) | Requester::Person => resolved(site, &piece.way),
+        Requester::Chat(_) | Requester::Person | Requester::Triager => resolved(site, &piece.way),
     };
     let recipe = way.recipes.named(&piece.way).expect("the kept way names the piece's recipe");
     let shape = recipe_shape(recipe);
@@ -72,6 +73,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
             recipe,
         ),
         PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running => Box::new([]),
+        PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only live pieces are laid here"),
     };
     let words = if piece.words.is_empty() || piece.words == piece.title {
         piece.title.clone()
@@ -98,7 +100,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
             row.work = numbers.get(parent).task;
             row.funder = t::Funder::Task(row.work);
         }
-        Requester::Person | Requester::Chat(_) => work(lay, site, entry.task, way),
+        Requester::Person | Requester::Chat(_) | Requester::Triager => work(lay, site, entry.task, way),
     }
     match requester {
         t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: entry.task })),
@@ -141,6 +143,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
             }));
         }
         PieceState::Checking { .. } => connector::checking(lay, &mut row, numbers, piece, forged),
+        PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only live pieces are laid here"),
     }
     live(lay, row);
 }
@@ -178,7 +181,7 @@ fn reserved(seed: &Seed, name: &[u8]) -> u64 {
                     .checked_add(piece.spend.expect("the seeded goal's allotment is given"))
                     .expect("the milestone covers its given allotments");
             }
-            Requester::Person | Requester::Chat(_) | Requester::Piece(_) => {}
+            Requester::Person | Requester::Chat(_) | Requester::Piece(_) | Requester::Triager => {}
         }
     }
     reserved
@@ -208,7 +211,7 @@ fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]
 
 fn parent(requester: &Requester) -> Option<&[u8]> {
     match requester {
-        Requester::Person => None,
+        Requester::Person | Requester::Triager => None,
         Requester::Chat(name) | Requester::Piece(name) => Some(name),
     }
 }
@@ -361,7 +364,7 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
         last_message: 0,
         inbox: Box::new([]),
         made: 1,
-        attempt: entry.attempt.unwrap_or(0),
+        attempt: 0,
         phase: t::Phase::Active(t::Active::Idle),
         asked_requester: false,
     }
@@ -369,7 +372,12 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
 
 fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversation: &Conversation, site: &Site) {
     let inbox_messages = site.limits.inbox_messages;
-    let Some(attempt) = entry.attempt else { return };
+    // An empty conversation reserves an attempt number but has no run proof to restore.
+    if conversation.is_empty() {
+        return;
+    }
+    let attempt = entry.attempt.expect("a seed conversation belongs to a numbered run");
+    row.attempt = attempt;
     let mut turn = 0_u32;
     let task = row.number;
     let at = row.last_activity;

@@ -80,7 +80,7 @@ pub(super) fn small_seed() -> Seed {
         Requester::Person,
         PieceState::Checking {
             files: Box::new([SeedFile { path: CURSOR_PATH.into(), content: CURSOR_BYTES.into() }]),
-            ci_left: CHECK_LEFT,
+            checks: Box::new([SeedCheck::Running { left: CHECK_LEFT }]),
         },
     );
     Seed {
@@ -91,6 +91,8 @@ pub(super) fn small_seed() -> Seed {
             waiting,
             cursor,
         ]),
+        triager: None,
+        brief: None,
     }
 }
 
@@ -277,16 +279,20 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
     }
     let mut changes = Vec::new();
     for piece in &seed.pieces {
-        let (files, ci_left) = match &piece.state {
+        let (files, checks) = match &piece.state {
             PieceState::Asking { .. } => {
-                let branch = numbers.workspace_branch(seed, &piece.name, b'g');
-                create_branch(peer, repository, branch, home, limits);
+                let branch = numbers.branch(&piece.name).expect("numbered goal branch");
+                create_branch(peer, repository, branch.into(), home, limits);
                 continue;
             }
-            PieceState::Checking { files, ci_left } => (files, ci_left),
+            PieceState::Checking { files, checks } => (files, checks),
             PieceState::Running | PieceState::Waiting => continue,
+            PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only the small seed is laid here"),
         };
-        let pending_age = piece.times.activity.as_nanos() + ci_left.as_nanos();
+        let [SeedCheck::Running { left }] = checks.as_ref() else {
+            panic!("the small seed has a single running check")
+        };
+        let pending_age = piece.times.activity.as_nanos() + left.as_nanos();
         assert!(
             limits.forge.change_policy.stall.as_nanos() > pending_age,
             "the pending check ends before the stall bound"
@@ -325,7 +331,7 @@ fn forge_part(peer: &mut ForgeStand, site: &Site, seed: &Seed, numbers: &Numbers
             ),
             api::Answer::Done
         );
-        changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home });
+        changes.push(ForgedChange { name: piece.name.clone(), head, pull, base: home, merge: None });
     }
     Forged { home, changes: changes.into_boxed_slice() }
 }
@@ -362,9 +368,13 @@ struct Laid {
 }
 
 fn lay(world: World, seed: &Seed) -> Laid {
+    let numbers = laying::number(seed, &world.store.header());
+    lay_numbered(world, seed, numbers)
+}
+
+fn lay_numbered(world: World, seed: &Seed, numbers: Numbers) -> Laid {
     let World { mut store, config, limits, mut forge, site } = world;
-    let deployment = store.header();
-    let numbers = laying::number(seed, &deployment);
+    let (deployment, _) = numbers.deployments();
     let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
     let numbers = numbers.at_site(site);
     let rows = laying::rows(seed, &numbers, &forged, START);
@@ -960,12 +970,16 @@ fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
 fn laying_timing() {
     let seed = small_seed();
     let world = ordinary_world();
+    let deployment = world.store.header();
     let clock = skein_shell::Clock::new();
     let begin = clock.now().now;
-    let laid = lay(world, &seed);
+    let numbers = laying::number(&seed, &deployment);
+    let numbered = clock.now().now;
+    let laid = lay_numbered(world, &seed, numbers);
     let committed = clock.now().now;
     let opened = open(laid);
     let settled = clock.now().now;
+    eprintln!("timing numbering: wall_ns={}", numbered.as_nanos() - begin.as_nanos());
     eprintln!("timing laying: wall_ns={}", committed.as_nanos() - begin.as_nanos());
     eprintln!("timing open: wall_ns={}", settled.as_nanos() - committed.as_nanos());
     drop(opened);

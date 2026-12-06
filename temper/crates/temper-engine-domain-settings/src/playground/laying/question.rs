@@ -16,7 +16,7 @@ struct Relay {
 
 fn through(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Relay> {
     match &piece.requester {
-        Requester::Person => None,
+        Requester::Person | Requester::Triager => None,
         Requester::Chat(chat) => Some(Relay { chat: numbers.get(chat).task, passed: None }),
         Requester::Piece(parent) => {
             let milestone = named_piece(seed, parent).expect("the asking goal has a milestone");
@@ -25,7 +25,7 @@ fn through(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Relay> {
                     chat: numbers.get(chat).task,
                     passed: Some(t::Passed { task: numbers.get(parent).task, requester: false }),
                 }),
-                Requester::Person => None,
+                Requester::Person | Requester::Triager => None,
                 Requester::Piece(_) => unreachable!("a seeded milestone has a chat or person requester"),
             }
         }
@@ -42,7 +42,7 @@ pub(super) fn ask(
     choices: &[Box<[u8]>],
 ) {
     let entry = numbers.get(&piece.name);
-    let number = entry.question.expect("an asking piece has a numbered question");
+    let number = numbers.question(&piece.name).expect("an asking piece has a numbered question");
     let at = row.last_activity;
     let person = numbers.site().person;
     let answerer = t::Party::Person(person);
@@ -98,7 +98,11 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
     for piece in &seed.pieces {
         let question = match &piece.state {
             PieceState::Asking { question, .. } => question,
-            PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => continue,
+            PieceState::Waiting
+            | PieceState::Running
+            | PieceState::Checking { .. }
+            | PieceState::Landed { .. }
+            | PieceState::Ended { .. } => continue,
         };
         let Some(relay) = through(seed, numbers, piece) else { continue };
         if relay.chat != numbers.get(chat).task {

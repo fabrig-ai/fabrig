@@ -62,7 +62,7 @@ pub(super) fn copy(
                             })
                             .expect("one offer goal per child piece");
                     }
-                    Requester::Piece(_) | Requester::Chat(_) | Requester::Person => {}
+                    Requester::Piece(_) | Requester::Chat(_) | Requester::Person | Requester::Triager => {}
                 }
             }
         }
@@ -71,7 +71,7 @@ pub(super) fn copy(
             kept_at: row.last_activity,
             goals: goals.into_boxed(),
             documents: None,
-            number: state.next_offer,
+            number: numbers.offer(&chat.name).expect("the copy's offer has a number"),
             commit: base,
             base,
             finish: forge::FinishHook::None,
@@ -104,7 +104,7 @@ fn accepted(seed: &Seed, numbers: &Numbers, chat: &SeedChat) -> u64 {
     for piece in &seed.pieces {
         match &piece.requester {
             Requester::Chat(parent) if parent == &chat.name => return numbers.get(&piece.name).task,
-            Requester::Chat(_) | Requester::Person | Requester::Piece(_) => {}
+            Requester::Chat(_) | Requester::Person | Requester::Piece(_) | Requester::Triager => {}
         }
     }
     unreachable!("the accepted offer names a piece requested by this chat")

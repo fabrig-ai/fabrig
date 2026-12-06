@@ -14,7 +14,7 @@ use skein_forge::api::Commit;
 use skein_lib::{Duration, List, Map, Wall};
 use temper_engine_domain_forge::{
     self as forge,
-    playground_story::{Name, PieceState, Requester, Seed},
+    playground_story::{Name, PieceState, Requester, Seed, SeedPiece},
 };
 use temper_engine_domain_store::Record;
 
@@ -34,8 +34,27 @@ struct Numbered {
     task: u64,
     attempt: Option<u64>,
     question: Option<u64>,
+    note: Option<u64>,
+    offer: Option<u32>,
+    result_position: Option<u64>,
+    closer: Option<Box<CloserNumbers>>,
     decision: Option<u32>,
     branch: Option<Box<[u8]>>,
+}
+
+#[derive(Debug)]
+#[cfg_attr(not(test), expect(dead_code, reason = "the landed goal rows consume these reserved identities"))]
+struct CloserNumbers {
+    closer: EndedNumbers,
+    close: EndedNumbers,
+    land: EndedNumbers,
+}
+
+#[derive(Debug)]
+#[cfg_attr(not(test), expect(dead_code, reason = "the landed goal rows consume these reserved identities"))]
+struct EndedNumbers {
+    task: u64,
+    result_position: u64,
 }
 
 /// The ordinary project and active settings the composition lays the seed into.
@@ -75,6 +94,8 @@ pub struct ForgedChange {
     pub head: Commit,
     pub pull: u64,
     pub base: Commit,
+    /// The commit made by the landing, if this change is already merged.
+    pub merge: Option<Commit>,
 }
 
 impl Numbers {
@@ -99,6 +120,21 @@ impl Numbers {
         self.names.get(name)?.branch.as_deref()
     }
 
+    #[must_use]
+    pub fn question(&self, name: &[u8]) -> Option<u64> {
+        self.names.get(name)?.question
+    }
+
+    #[must_use]
+    pub fn note(&self, name: &[u8]) -> Option<u64> {
+        self.names.get(name)?.note
+    }
+
+    #[must_use]
+    pub fn offer(&self, chat: &[u8]) -> Option<u32> {
+        self.names.get(chat)?.offer
+    }
+
     /// Name an owned workspace branch before the site is adopted, for the forge's part.
     #[must_use]
     pub fn workspace_branch(&self, seed: &Seed, name: &[u8], marker: u8) -> Box<[u8]> {
@@ -113,6 +149,10 @@ impl Numbers {
         self.names.get(name).expect("a seed reference names a numbered task")
     }
 
+    fn triager(&self, seed: &Seed) -> u64 {
+        self.get(&seed.triager.as_ref().expect("a seed requester names the standing Triager").name).task
+    }
+
     fn insert(&mut self, name: &Name, entry: Numbered) {
         let previous = self.names.insert(name.clone(), entry).expect("seed numbering has room for every name");
         assert!(previous.is_none(), "seed names are unique");
@@ -124,44 +164,103 @@ pub fn number(seed: &Seed, deployment: &Deployment) -> Numbers {
     let mut counters = Counters::new(*deployment);
     let mut numbers = Numbers { previous: *deployment, deployment: *deployment, names: Map::uncapped(), site: None };
     for chat in &seed.chats {
-        let entry = take(&mut counters, !chat.conversation.is_empty());
+        let mut entry = take(&mut counters, true);
+        if chat.offer.is_some() {
+            entry.offer = Some(forge::CopyRecord::FIRST_OFFER);
+        }
         numbers.insert(&chat.name, entry);
     }
     let mut decision = 0_u32;
     for piece in &seed.pieces {
-        let mut entry = take(&mut counters, !piece.conversation.is_empty());
+        let goal = piece.way.as_ref() == b"goal";
+        let ran = match &piece.state {
+            PieceState::Asking { .. } | PieceState::Ended { .. } => true,
+            PieceState::Landed { .. } => goal,
+            PieceState::Checking { .. } | PieceState::Waiting | PieceState::Running => false,
+        };
+        let mut entry = take(&mut counters, ran);
         match &piece.state {
             PieceState::Asking { .. } => {
                 entry.question = Some(next(&mut counters, Family::Message));
                 decision = decision.checked_add(1).expect("seed decision counter fits");
                 entry.decision = Some(decision);
             }
+            PieceState::Landed { .. } => {
+                if goal {
+                    entry.note = Some(next(&mut counters, Family::Message));
+                }
+                entry.result_position = Some(next(&mut counters, Family::Message));
+            }
+            PieceState::Ended { .. } => entry.result_position = Some(next(&mut counters, Family::Message)),
             PieceState::Checking { .. } | PieceState::Waiting | PieceState::Running => {}
         }
         numbers.insert(&piece.name, entry);
     }
+    if let Some(triager) = &seed.triager {
+        let mut entry = take(&mut counters, true);
+        entry.note = Some(next(&mut counters, Family::Message));
+        numbers.insert(&triager.name, entry);
+    }
     for piece in &seed.pieces {
-        match &piece.state {
-            PieceState::Checking { .. } => {
-                let tree = tree(seed, &numbers, &piece.name);
-                let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
-                entry.branch = Some(branch(tree.root, b'c', entry.task));
-            }
-            PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running => {}
+        if let Requester::Triager = piece.requester {
+            numbers.triager(seed);
+        }
+        let branch = piece_branch(seed, &numbers, piece);
+        let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
+        entry.branch = branch;
+        if let PieceState::Landed { .. } = piece.state
+            && piece.way.as_ref() == b"goal"
+        {
+            entry.closer = Some(Box::new(CloserNumbers {
+                closer: take_ended(&mut counters),
+                close: take_ended(&mut counters),
+                land: take_ended(&mut counters),
+            }));
         }
     }
     numbers.deployment = counters.next_commit();
     numbers
 }
 
+fn piece_branch(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> Option<Box<[u8]>> {
+    let marker = match &piece.state {
+        PieceState::Waiting => None,
+        PieceState::Checking { .. } | PieceState::Landed { .. }
+            if piece.way.as_ref() == b"change" || piece.way.as_ref() == b"land" =>
+        {
+            Some(b'c')
+        }
+        PieceState::Asking { .. }
+        | PieceState::Running
+        | PieceState::Checking { .. }
+        | PieceState::Landed { .. }
+        | PieceState::Ended { .. } => (piece.way.as_ref() == b"goal").then_some(b'g'),
+    }?;
+    Some(numbers.workspace_branch(seed, &piece.name, marker))
+}
+
 fn next(counters: &mut Counters, family: Family) -> u64 {
     fresh(counters, family).expect("the offline deployment counters have room for the seed")
 }
 
-fn take(counters: &mut Counters, has_turn: bool) -> Numbered {
+fn take(counters: &mut Counters, ran: bool) -> Numbered {
     let task = next(counters, Family::Task);
-    let attempt = if has_turn { Some(next(counters, Family::Run)) } else { None };
-    Numbered { task, attempt, question: None, decision: None, branch: None }
+    let attempt = if ran { Some(next(counters, Family::Run)) } else { None };
+    Numbered {
+        task,
+        attempt,
+        question: None,
+        note: None,
+        offer: None,
+        result_position: None,
+        closer: None,
+        decision: None,
+        branch: None,
+    }
+}
+
+fn take_ended(counters: &mut Counters) -> EndedNumbers {
+    EndedNumbers { task: next(counters, Family::Task), result_position: next(counters, Family::Message) }
 }
 
 struct Tree {
@@ -177,7 +276,10 @@ fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
             return Tree { root: numbers.get(current).task, depth };
         };
         match &piece.requester {
-            Requester::Person => return Tree { root: numbers.get(current).task, depth },
+            Requester::Chat(_) if piece.way.as_ref() == b"land" => {
+                return Tree { root: numbers.get(current).task, depth };
+            }
+            Requester::Person | Requester::Triager => return Tree { root: numbers.get(current).task, depth },
             Requester::Chat(parent) | Requester::Piece(parent) => current = parent,
         }
         depth = depth.checked_add(1).expect("seed tree depth fits");
@@ -186,7 +288,7 @@ fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
 }
 
 #[expect(clippy::manual_find, reason = "the seed's order is scanned without a closure")]
-fn piece<'a>(seed: &'a Seed, name: &[u8]) -> Option<&'a forge::playground_story::SeedPiece> {
+fn piece<'a>(seed: &'a Seed, name: &[u8]) -> Option<&'a SeedPiece> {
     for piece in &seed.pieces {
         if piece.name.as_ref() == name {
             return Some(piece);
@@ -212,7 +314,12 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
         tasks::chat(&mut laying, seed, numbers, chat, forged.home);
     }
     for piece in &seed.pieces {
-        tasks::piece(&mut laying, seed, numbers, piece, forged);
+        match piece.state {
+            PieceState::Landed { .. } | PieceState::Ended { .. } => {}
+            PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => {
+                tasks::piece(&mut laying, seed, numbers, piece, forged);
+            }
+        }
     }
     if laying.reserved != 0 {
         let mut funding = numbers.site().funding;
