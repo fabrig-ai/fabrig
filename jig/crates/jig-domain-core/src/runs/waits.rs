@@ -202,8 +202,8 @@ impl Tree {
         }
     }
 
-    /// Walk each direct delegate's branch once, sharing the line's tree bound.
-    /// A branch's party entries contribute both to the line and to the delegate's own summary.
+    /// Walk each direct delegate's subtree once, sharing the line's tree bound.
+    /// Its party entries contribute both to the line and to the delegate's own summary.
     fn below(
         &mut self,
         core: &Core,

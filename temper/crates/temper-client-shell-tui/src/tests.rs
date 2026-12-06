@@ -1921,11 +1921,14 @@ fn milestone_row(project: u32) -> w::TaskLine {
         waiting_tasks: 0,
         source_chat: Some(b"Plan a walk through the playground".as_slice().into()),
     };
-    row.parts = List::from_boxed(Box::new([w::RowPart::Value(w::Owned {
-        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
-        version: wire::CLIENT_VERSION,
-        record: part.encode(&f::CEILINGS).unwrap(),
-    })]));
+    row.parts = List::from_boxed(Box::new([
+        w::RowPart::Value(w::Owned {
+            owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+            version: wire::CLIENT_VERSION,
+            record: part.encode(&f::CEILINGS).unwrap(),
+        }),
+        w::RowPart::Nothing, // The work-roots watch also asks for ChangePart.
+    ]));
     row
 }
 

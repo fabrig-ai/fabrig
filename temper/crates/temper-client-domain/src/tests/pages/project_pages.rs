@@ -480,7 +480,7 @@ fn work_reads(f: &mut Fixture, address: &Address) -> WorkReads {
 }
 
 fn piece_subjects(project: u32) -> [Watchable; 5] {
-    use temper_client_protocol_wire::{NEED_PART, WORK_PART};
+    use temper_client_protocol_wire::{CHANGE_PART, NEED_PART, WORK_PART};
     let limits = fixtures::limits();
     let window = limits.client.domain.rows;
     [
@@ -489,7 +489,10 @@ fn piece_subjects(project: u32) -> [Watchable; 5] {
                 project: Some(project),
                 work_roots: true,
                 order: c::QueryOrder::Number,
-                parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(WORK_PART)])),
+                parts: List::from_boxed(Box::new([
+                    temper_client_domain_forge::parts::asks(WORK_PART),
+                    temper_client_domain_forge::parts::asks(CHANGE_PART),
+                ])),
                 requester: None,
                 root: None,
                 parent: None,

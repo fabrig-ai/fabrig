@@ -380,7 +380,7 @@ fn tasks(title: Option<&[u8]>, root: bool) -> w::DeliveryValue {
         row.project = PLAYGROUND_PROJECT;
         row.label = jig_client::shapes::GOAL;
         row.tracked = Some(1);
-        row.parts = List::from_boxed(Box::new([if root {
+        row.parts = if root {
             row.work = GOAL;
             row.flags.conversation = false;
             row.recipes = Some(w::WorkRecipes {
@@ -389,7 +389,7 @@ fn tasks(title: Option<&[u8]>, root: bool) -> w::DeliveryValue {
                 source: b"fixture.way".as_slice().into(),
                 revision: 1,
             });
-            w::RowPart::Value(w::Owned {
+            let work = w::RowPart::Value(w::Owned {
                 owner: w::Owner::Family(w::Family { number: wire::FORGE }),
                 version: wire::CLIENT_VERSION,
                 record: f::Record::encode(
@@ -404,10 +404,11 @@ fn tasks(title: Option<&[u8]>, root: bool) -> w::DeliveryValue {
                     &f::CEILINGS,
                 )
                 .expect("Work part"),
-            })
+            });
+            List::from_boxed(Box::new([work, w::RowPart::Nothing]))
         } else {
-            w::RowPart::Unknown
-        }]));
+            List::from_boxed(Box::new([w::RowPart::Unknown]))
+        };
         wire_piece(&mut rows, &row.encode(&w::CEILINGS).expect("goal row"));
     }
     w::DeliveryValue::Tasks(w::Tasks { live_tail: None, ended_mark: 0, rows: rows.into_boxed_slice(), more: false })
