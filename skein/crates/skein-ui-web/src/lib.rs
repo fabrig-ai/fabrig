@@ -4,6 +4,7 @@
 pub mod bridge;
 pub mod clipboard;
 pub mod dom;
+pub mod files;
 pub mod inbox;
 pub mod log;
 mod look;

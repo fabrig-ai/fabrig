@@ -30,6 +30,8 @@ use std::{cell::RefCell, rc::Rc};
 
 #[cfg(all(target_arch = "wasm32", debug_assertions))]
 mod copy_fixture;
+#[cfg(all(debug_assertions, any(target_arch = "wasm32", test)))]
+mod files_fixture;
 #[cfg(all(target_arch = "wasm32", debug_assertions))]
 mod folds_fixture;
 #[cfg(target_arch = "wasm32")]
@@ -106,6 +108,11 @@ pub fn start() {
     #[cfg(debug_assertions)]
     if path.split('?').next() == Some("/test/copy") {
         copy_fixture::start(mount, facts.primary);
+        return;
+    }
+    #[cfg(debug_assertions)]
+    if path.split('?').next() == Some("/test/files") {
+        files_fixture::start(mount, facts.primary, &path);
         return;
     }
     #[cfg(debug_assertions)]
