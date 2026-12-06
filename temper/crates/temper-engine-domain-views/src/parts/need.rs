@@ -10,7 +10,13 @@ use temper_engine_domain_forge_change as change;
 
 const PATH_NODES: u32 = 4;
 
-pub(super) fn of(forge: &forge::Domain, line: &TaskLine, facts: &TaskFacts) -> Option<NeedPart> {
+#[expect(clippy::manual_map, reason = "step code matches the card record without callbacks")]
+pub(super) fn of(
+    forge: &forge::Domain,
+    line: &TaskLine,
+    facts: &TaskFacts,
+    card_path: Option<&List<NeedNode>>,
+) -> Option<NeedPart> {
     if line.ended_at.is_some() || facts.root.is_none() {
         return None;
     }
@@ -32,52 +38,89 @@ pub(super) fn of(forge: &forge::Domain, line: &TaskLine, facts: &TaskFacts) -> O
         }
         child = named;
     }
-    let path = match path(forge, facts) {
+    let record =
+        if let tasks::Party::Task(chat) = line.requester { forge.chat_card(chat, line.chip.number) } else { None };
+    let card = match record {
+        Some(row) => Some(forge::parts::need_card(row)),
+        None => None,
+    };
+    let path = if record.is_some() { card_path.cloned() } else { path(forge, facts) };
+    let path = match path {
         Some(path) => path,
         None => List::with_capacity(0),
     };
-    Some(NeedPart { requester, milestone, goal, path, card: None })
+    Some(NeedPart { requester, milestone, goal, path, card })
 }
 
 fn path(forge: &forge::Domain, facts: &TaskFacts) -> Option<List<NeedNode>> {
     let question = facts.question.as_ref()?;
-    let mut path = List::with_capacity(PATH_NODES);
-    if let Some(row) = forge.change(question.sender.number)
-        && let Some(open) = row.questions.open.first()
-        && let Some(asker) = relayed_asker(open, &row.repair_tasks, &row.resolution_tasks)
-    {
-        path.push(asker).ok()?;
-    }
-    if push_node(forge, &mut path, &question.sender)? {
+    let mut path = starting_at(forge, question.sender.number);
+    let sender = &question.sender;
+    let kind = node_kind(forge, sender.number, sender.executor, sender.tracked.is_some());
+    let chat = kind == NeedNodeKind::Chat;
+    path.push(NeedNode { task: sender.number, kind }).ok()?;
+    if chat {
         return Some(path);
     }
-    for parent in &question.requester_chain {
-        if push_node(forge, &mut path, parent)? {
+    for row in &question.requester_chain {
+        let kind = node_kind(forge, row.number, row.executor, row.tracked.is_some());
+        let chat = kind == NeedNodeKind::Chat;
+        path.push(NeedNode { task: row.number, kind }).ok()?;
+        if chat {
             return Some(path);
         }
     }
     None
 }
 
-fn push_node(forge: &forge::Domain, path: &mut List<NeedNode>, row: &RelatedTask) -> Option<bool> {
-    let task = row.number;
-    let kind = if forge.change(task).is_some() {
+/// The source of a card is the question's asker, not the card's requester.
+#[must_use]
+pub fn card_path(forge: &forge::Domain, chat: u64, source: &tasks::RunContext) -> Option<List<NeedNode>> {
+    let mut path = starting_at(forge, source.task);
+    let kind = node_kind(forge, source.task, source.executor, source.tracked.is_some());
+    path.push(NeedNode { task: source.task, kind }).ok()?;
+    if source.task == chat {
+        return Some(path);
+    }
+    for row in &source.lineage {
+        let nearest_goal = if let Some(goal) = &source.goal { goal.task == row.task } else { false };
+        let is_goal =
+            nearest_goal || if let Some(task) = forge.task_context(row.task) { task.tracked.is_some() } else { false };
+        let kind = node_kind(forge, row.task, row.executor, is_goal);
+        path.push(NeedNode { task: row.task, kind }).ok()?;
+        if row.task == chat {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn starting_at(forge: &forge::Domain, asker: u64) -> List<NeedNode> {
+    let mut path = List::with_capacity(PATH_NODES);
+    if let Some(row) = forge.change(asker)
+        && let Some(open) = row.questions.open.first()
+        && let Some(asker) = relayed_asker(open, &row.repair_tasks, &row.resolution_tasks)
+    {
+        path.push(asker).expect("one relayed asker");
+    }
+    path
+}
+
+fn node_kind(forge: &forge::Domain, task: u64, executor: tasks::Executor, tracked: bool) -> NeedNodeKind {
+    if forge.change(task).is_some() {
         NeedNodeKind::Change
-    } else if tasks::gathering::executor(row.executor) {
+    } else if tasks::gathering::executor(executor) {
         NeedNodeKind::Milestone
     } else if forge.copy(task).is_some()
         && let Some(held) = forge.holding_context(task)
         && let tasks::Party::Person(_) = held.requester
     {
         NeedNodeKind::Chat
-    } else if row.tracked.is_some() {
+    } else if tracked {
         NeedNodeKind::Goal
     } else {
         NeedNodeKind::Task
-    };
-    let chat = kind == NeedNodeKind::Chat;
-    path.push(NeedNode { task, kind }).ok()?;
-    Some(chat)
+    }
 }
 
 fn relayed_asker(open: &change::Open, repairs: &[u64], resolutions: &[u64]) -> Option<NeedNode> {

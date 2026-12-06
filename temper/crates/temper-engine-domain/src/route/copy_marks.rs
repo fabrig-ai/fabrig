@@ -33,7 +33,16 @@ pub(super) fn holder_work_moved(domain: &mut Domain, holder: u64, via: u64) {
     }
 }
 
-pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
+pub(super) fn core_write(
+    domain: &mut Domain,
+    env: &super::Env<super::Limits>,
+    decision: &mut super::Decision,
+    write: &store::Write,
+) {
+    if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))) = write
+    {
+        cards_changed(domain, env, decision, row);
+    }
     if let store::Write::Erase(super::core::Key::Tasks(tasks::Key::Stub(task))) = write {
         retained_changed(domain, *task);
     } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::Stub(row))) = write {
@@ -53,6 +62,45 @@ pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
     {
         retained_changed(domain, row.task);
     }
+}
+
+fn cards_changed(
+    domain: &mut Domain,
+    env: &super::Env<super::Limits>,
+    decision: &mut super::Decision,
+    row: &tasks::TaskRecord,
+) {
+    if forge::copy_closed(&row.phase, row.grace.is_some()) && domain.forge.copy(row.number).is_some() {
+        for card in domain.forge.chat_cards(row.number).into_boxed() {
+            erase_card(domain, env, decision, card);
+        }
+    }
+    if let tasks::Phase::Ended(_) = row.phase
+        && let tasks::Party::Task(chat) = row.requester
+        && domain.forge.chat_card(chat, row.number).is_some()
+    {
+        // The card no longer waits, but its question may still need the chat's answer.
+        work_changed(domain, chat);
+    }
+    let open = if let tasks::Phase::Ended(_) = row.phase { &[][..] } else { &row.questions };
+    for card in domain.forge.settled_cards(row.number, open).into_boxed() {
+        erase_card(domain, env, decision, card);
+    }
+}
+
+fn erase_card(
+    domain: &mut Domain,
+    env: &super::Env<super::Limits>,
+    decision: &mut super::Decision,
+    row: forge::ChatCard,
+) {
+    domain.forge.forget_chat_card(row);
+    super::save(
+        decision,
+        &env.limits,
+        super::Write::Erase(super::Key::Forge(forge::Key::ChatCard { chat: row.chat, card: row.card })),
+    );
+    work_changed(domain, row.chat);
 }
 
 /// A new question publishes the live holder even when no work task moves.

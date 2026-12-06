@@ -325,6 +325,7 @@ pub struct Domain {
     pub(crate) devices: Option<Box<crate::devices::State>>,
     pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
+    pub(crate) cards: crate::cards::Cards,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
@@ -1229,6 +1230,7 @@ impl Domain {
             },
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
+            cards: crate::cards::Cards::new(),
             findings: None,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
@@ -2608,8 +2610,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Overturn { request, token, party, project, number } => {
             crate::away::overturn(d, request, token, party, project, number, out);
         }
-        Event::Decided { to, key, party, project, task, always, work_classes, answered, call } => {
-            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answered, call, out);
+        Event::Decided { to, key, party, project, task, always, work_classes, answering, call } => {
+            crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answering, call, out);
         }
         Event::Looked { request, token, party, project, act } => {
             crate::status::looked(d, env, request, token, party, project, act, out);
@@ -12184,7 +12186,6 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryLast(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
-        | Stored::ChatCard(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.
         | Stored::LandedDraft(_) => {}
         Stored::WaitingFile(row) => sent_files::restore_file(d, row),
@@ -12366,6 +12367,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
             d.escalations.insert(row.task, row).expect("restored escalations");
         }
         Stored::Finding(row) => d.keep_finding_row(&env.limits, row),
+        Stored::ChatCard(row) => d.keep_chat_card(row),
         Stored::Decided(row) => {
             d.decisions.insert((row.project, row.number), row).expect("restored decision room checked");
         }

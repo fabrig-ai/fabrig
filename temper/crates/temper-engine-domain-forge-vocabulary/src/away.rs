@@ -118,7 +118,7 @@ pub fn decided_answer_bytes(took: Option<&[u8]>, feedback: Option<&DecidedFeedba
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum QuestionDecision {
     Answer { asker: u64, question: u64, words: Box<[u8]> },
-    Ask { question: u64 },
+    Ask { asker: u64, question: u64, words: Box<[u8]> },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

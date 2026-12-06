@@ -299,25 +299,36 @@ fn chats_watch_drops_an_answered_question_and_reports_answers_from_the_chat() {
     use crate::forge_routes::decided;
     use temper_protocol_reaches::Class;
     for answered_by_chat in [false, true] {
+        let class = if answered_by_chat { "decide" } else { "must-ask" };
         let delegate::AskingHandover { mut world, chat, change, question, .. } =
-            delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(delegate::question_needs(&world, question), [chat.task]);
+            delegate::asking_handover(class, Class::Decide, delegate::Always::Neither, false, 8);
+        assert_eq!(delegate::question_needs(&world, question), [] as [u64; 0]);
         watch(&mut world, None);
         let chats = watched(&mut world, |_| true);
         let row = only_chat(&chats);
         let [work] = row.started.as_slice() else { panic!("one handover: {row:?}") };
         assert_eq!(row.started, copy_answer(&mut world, chat.task).started);
         assert_eq!(work.task, change);
-        let [waiting] = work.questions.as_slice() else { panic!("one waiting question: {work:?}") };
-        assert_eq!(waiting.number, question);
+        assert!(work.questions.is_empty());
         assert_eq!(work.answered, 0);
+        let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
         if answered_by_chat {
-            let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
             assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
         } else {
-            delegate::person_answers(&mut world, chat.task, question);
+            let card = delegate::judgement::card_from(&answer, question);
+            let pending = watched(&mut world, |chats| !only_chat(chats).started.as_slice()[0].questions.is_empty());
+            let [waiting] = only_chat(&pending).started.as_slice()[0].questions.as_slice() else { panic!("one card") };
+            assert_eq!((waiting.number, waiting.card), (question, Some(card)));
+            delegate::judgement::answer_card(
+                &mut world,
+                card,
+                people::PersonResult::Report { words: b"Keep it".as_slice().into() },
+            );
         }
-        let moved = watched(&mut world, |chats| only_chat(chats).started.as_slice()[0].questions.is_empty());
+        let moved = watched(&mut world, |chats| {
+            let work = &only_chat(chats).started.as_slice()[0];
+            work.questions.is_empty() && work.answered == u32::from(answered_by_chat)
+        });
         let row = only_chat(&moved);
         assert_eq!(row.started.as_slice()[0].answered, u32::from(answered_by_chat));
         assert_eq!(row.started, copy_answer(&mut world, chat.task).started);

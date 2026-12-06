@@ -3072,7 +3072,7 @@ pub enum Event {
         task: u64,
         always: bool,
         work_classes: Option<temper_protocol_reaches::Classes>,
-        answered: Option<crate::DecisionAnswer>,
+        answering: Option<(crate::DecisionAnswer, Box<[u8]>)>,
         call: crate::DecidedCall,
     },
     MakingStarted {

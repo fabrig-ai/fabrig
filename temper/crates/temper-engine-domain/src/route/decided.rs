@@ -20,7 +20,7 @@ pub(crate) fn call(
     context: &tasks::RunContext,
     answering: Option<&jig_domain_contract::requests::Answering>,
 ) {
-    let mut answered = None;
+    let mut question = None;
     let mut classes_from = context;
     let mut force = always(&context.spec.words);
     let party = if call.answers.is_some() {
@@ -29,7 +29,8 @@ pub(crate) fn call(
             Ok((party, asker, answer)) => {
                 force |= always(&asker.spec.words);
                 classes_from = asker;
-                answered = Some(answer);
+                let words = answering.words.as_deref().expect("admitted question carries its words");
+                question = Some((answer, words.into()));
                 Some(party)
             }
             Err(feedback) => {
@@ -66,7 +67,7 @@ pub(crate) fn call(
         task: key.task,
         always: force,
         work_classes,
-        answered,
+        answering: question,
         call,
     }));
 }
@@ -117,9 +118,75 @@ pub(super) fn judged(
             super::route_engine_requests(domain, env, decision, routed);
             return;
         }
-        Some(QuestionDecision::Ask { .. }) | None => {}
+        Some(QuestionDecision::Ask { asker, question, words }) => {
+            card(domain, env, decision, to, key, reach.expect("a judged ask has reach"), asker, question, words);
+            return;
+        }
+        None => {}
     }
     decide_call(domain, env, decision, to, key, CallAnswer::Decided { took, reach, feedback: None });
+}
+
+#[expect(clippy::too_many_arguments, reason = "the named request and its card cross together")]
+fn card(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    to: ReplyTo,
+    key: CallKey,
+    reach: temper_protocol_reaches::Reach,
+    asker: u64,
+    question: u64,
+    words: Box<[u8]>,
+) {
+    use super::core::CallPart;
+    use forge::DecidedFeedback as Feedback;
+    let right = to.into_token();
+    let project = super::call_project(domain, key, right).expect("the admitted call's project");
+    let input = super::core::engine::host::Hosting::ApplicationCard {
+        to: ReplyTo::new(right),
+        key,
+        project,
+        asker,
+        question,
+        words,
+    };
+    let routed = super::forge_route::step_engine(domain, env, super::core::Event::Hosting(input));
+    let part = written_part(&routed, key);
+    let feedback = if let Some(CallPart::Carded { asker, question, task }) = part {
+        let row = forge::ChatCard { chat: key.task, card: *task, asker: *asker, question: *question, reach };
+        domain.forge.keep_chat_card(row);
+        super::save(
+            decision,
+            &env.limits,
+            super::Write::Save(super::Record::Forge { row: Box::new(forge::Stored::ChatCard(row)) }),
+        );
+        super::copy_marks::work_changed(domain, row.chat);
+        Some(Feedback::Carded { question: *question, task: *task })
+    } else if let Some(CallPart::CardRefused { question, why }) = part {
+        Some(Feedback::Uncarded { question: *question, why: card_why(*why) })
+    } else {
+        None
+    };
+    if let Some(feedback) = feedback {
+        let answer = CallAnswer::Decided { took: None, reach: Some(reach), feedback: Some(feedback) };
+        assert!(super::keep_connector_answer(domain, key, answer) == Ok(None), "reserved named decision payload");
+    }
+    super::route_engine_requests(domain, env, decision, routed);
+}
+
+fn card_why(why: super::core::CardRefusal) -> forge::CardWhy {
+    use super::core::CardRefusal;
+    use forge::CardWhy;
+    match why {
+        CardRefusal::NoPerson => CardWhy::NoPerson,
+        CardRefusal::Closing => CardWhy::Closing,
+        CardRefusal::Held => CardWhy::Held,
+        CardRefusal::NotOpen => CardWhy::NotOpen,
+        CardRefusal::NotHeld => CardWhy::NotHeld,
+        CardRefusal::Linked { .. } => CardWhy::Linked,
+        CardRefusal::Room => CardWhy::Room,
+    }
 }
 
 fn written_part(outputs: &skein_lib::Queue<super::core::Request>, key: CallKey) -> Option<&super::core::CallPart> {

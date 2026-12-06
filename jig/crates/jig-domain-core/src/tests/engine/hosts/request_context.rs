@@ -123,7 +123,22 @@ fn assigned_chat(ticket: &Ticket) -> (Engine, Env<Limits>, Token) {
         }
         Ticket::Missing => {}
     }
+    let has_credit = !asker.questions.is_empty();
+    let position = asker.activity;
     fixtures::restore(&mut engine.core, &env.limits, Box::new([root, chat, other, asker]));
+    if has_credit {
+        assert!(engine.core.remember_question(&tasks::ActivityLine {
+            task: ASKER,
+            position,
+            at: env.wall,
+            line: tasks::Line::Words {
+                message: QUESTION,
+                by: tasks::Party::Task(ASKER),
+                kind: tasks::MessageKind::Question,
+                words: b"Where should I look?\n\nHere or there?".as_slice().into(),
+            },
+        }));
+    }
     (engine, env, attempt)
 }
 
@@ -142,10 +157,11 @@ fn named_question(engine: &mut Engine, env: &Env<Limits>, attempt: Token) -> Box
 }
 
 fn assert_asking_task(answering: Option<&requests::Answering>) {
-    let Some(requests::Answering { question, asker: Some(asker) }) = answering else {
+    let Some(requests::Answering { question, asker: Some(asker), words }) = answering else {
         panic!("an open question and its asking task: {answering:?}");
     };
     assert_eq!((*question, asker.task), (QUESTION, ASKER));
+    assert_eq!(words.as_deref(), Some(b"Where should I look?\n\nHere or there?".as_slice()));
 }
 
 #[test]
@@ -190,7 +206,11 @@ fn a_call_naming_an_unavailable_question_still_goes_to_its_connector() {
         let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { answering, .. }))] = out.as_ref() else {
             panic!("one connector take-up for {ticket:?}: {out:?}");
         };
-        assert_eq!(*answering, Some(requests::Answering { question: QUESTION, asker: None }), "{ticket:?}");
+        assert_eq!(
+            *answering,
+            Some(requests::Answering { question: QUESTION, asker: None, words: None }),
+            "{ticket:?}"
+        );
     }
 }
 

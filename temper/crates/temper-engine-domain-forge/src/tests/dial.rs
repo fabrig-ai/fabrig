@@ -94,7 +94,7 @@ fn decide_event(call: DecidedCall, work_classes: Option<Classes>) -> Event {
         task: KEY.task,
         always: false,
         work_classes,
-        answered: None,
+        answering: None,
         call,
     }
 }

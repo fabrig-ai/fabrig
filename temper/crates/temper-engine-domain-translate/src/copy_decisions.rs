@@ -20,7 +20,7 @@ pub fn chat_question<'a>(
     if !of_work(copy, asker) {
         return Err(Feedback::NotWork(question));
     }
-    if forge.judged_question(chat.project, chat.task, question) {
+    if forge.judged_question(chat.task, question) {
         return Err(Feedback::AlreadyJudged(question));
     }
     let head = forge.question_head(asker.task);

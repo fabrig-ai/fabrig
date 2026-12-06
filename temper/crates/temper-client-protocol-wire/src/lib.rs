@@ -122,7 +122,7 @@ pub const MILESTONE_PART_BYTES: u32 = 32768;
 /// A change part's byte limit (temper/docs/design/client/forge/parts.md, 2).
 pub const CHANGE_PART_BYTES: u32 = 1024;
 /// A need part's byte limit (temper/docs/design/client/forge/parts.md, 2).
-pub const NEED_PART_BYTES: u32 = 1024;
+pub const NEED_PART_BYTES: u32 = 2048;
 /// Maximum bytes in a live way root row part.
 pub const WORK_PART_BYTES: u32 = 2048;
 /// The application's stable owners on jig's client wire (client/forge/records.md).

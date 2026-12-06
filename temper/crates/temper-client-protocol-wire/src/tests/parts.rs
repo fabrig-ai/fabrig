@@ -315,7 +315,7 @@ fn trial_row_keeps_run_wait_at_its_bound() {
 }
 
 #[test]
-fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
+fn need_part_keeps_four_nodes_three_titles_and_a_card_at_their_bounds() {
     use v1::NeedNodeKind::{Build, Change, Chat, Goal};
     const CHAT: u64 = 40;
     const MILESTONE: u64 = 41;
@@ -329,8 +329,24 @@ fn need_part_keeps_four_nodes_and_three_titles_at_their_bounds() {
         v1::NeedNode { task: GOAL, kind: Goal },
         v1::NeedNode { task: CHAT, kind: Chat },
     ]));
-    let mut part =
-        v1::NeedPart { requester: from(CHANGE), milestone: from(MILESTONE), goal: from(GOAL), path, card: None };
+    let max = u64::MAX;
+    let reach = v1::Reach {
+        kind: v1::ReachKind::Dependency,
+        class: v1::ReachClass::MustAsk,
+        reason: v1::ReachReason::Set(v1::ReachSet { number: u8::MAX, name: bytes(32) }),
+        under: u8::MAX,
+        sets: u8::MAX,
+        matched: u8::MAX,
+        dial: v1::ReachDial::HandsOff,
+        words: bytes(120),
+    };
+    let mut part = v1::NeedPart {
+        requester: from(CHANGE),
+        milestone: from(MILESTONE),
+        goal: from(GOAL),
+        path,
+        card: Some(v1::NeedCard { asker: max, question: max, reach }),
+    };
     let limits = &v1::CEILINGS;
     let encoded = part.encode(limits).expect("four nodes and three titles at the schema bound");
     assert!(encoded.len() <= usize::try_from(crate::NEED_PART_BYTES).expect("need kind bound"));

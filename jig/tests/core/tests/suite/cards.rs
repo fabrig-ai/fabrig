@@ -181,7 +181,7 @@ fn stage_answer(story: &mut Story) -> (core::CallKey, ReplyTo) {
         source,
         jig::Ask::Requests(jig::requests::Ask::Call {
             to,
-            answering: Some(jig::requests::Answering { question, asker: Some(asker) }),
+            answering: Some(jig::requests::Answering { question, asker: Some(asker), .. }),
             ..
         }),
     )) = out.pop()

@@ -245,14 +245,12 @@ pub fn join_ask(view: &mut forge::CopyView, ask: forge::CopyAsk) {
 
 /// The task whose lineage places this need within a copy's work.
 #[must_use]
-pub fn need_task(need: &NeedFacts) -> Option<u64> {
+pub fn need_task(forge: &forge::Domain, chat: u64, need: &NeedFacts) -> Option<u64> {
     match need.entry.kind {
         people::EntryKind::Question { .. } => need.asker,
         people::EntryKind::Proposal { .. } | people::EntryKind::Escalation { .. } => Some(need.entry.task),
-        people::EntryKind::Words { .. }
-        | people::EntryKind::PersonTask
-        | people::EntryKind::Reply { .. }
-        | people::EntryKind::ChatReply { .. } => None,
+        people::EntryKind::PersonTask => Some(forge.chat_card(chat, need.entry.task)?.asker),
+        people::EntryKind::Words { .. } | people::EntryKind::Reply { .. } | people::EntryKind::ChatReply { .. } => None,
     }
 }
 

@@ -463,7 +463,7 @@ pub(crate) fn route_engine_requests(
             }
             continue;
         };
-        copy_marks::core_write(domain, &write);
+        copy_marks::core_write(domain, env, decision, &write);
         match write {
             store::Write::Wires => {
                 save(decision, &env.limits, Write::Wires);

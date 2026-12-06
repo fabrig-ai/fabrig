@@ -90,6 +90,7 @@ pub use status::{
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod away;
+mod cards;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod devices;
 pub use devices::{

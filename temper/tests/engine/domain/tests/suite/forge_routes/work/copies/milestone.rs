@@ -353,17 +353,20 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)
     );
     assert!(live_task(&world, task).inbox.is_empty());
-    assert_eq!(super::delegate::question_needs(&world, message), [call.task]);
+    assert_eq!(super::delegate::question_needs(&world, message), [] as [u64; 0]);
     let words = b"Use the layout in the draft";
-    act(
-        &mut world,
+    let first = first_turn(&mut world, call.task);
+    let chat = super::delegate::next_chat(&mut world, call.task, first.attempt);
+    let answer = world.scripted_call(
+        &chat,
         188,
-        Op::Message {
-            task: call.task,
+        engine::Tool::Message {
+            target: goal.task,
             words: words.as_slice().into(),
-            kind: MessageKind::Answer { question: message },
+            form: engine::MessageForm::Answer { question: message },
         },
     );
+    assert!(matches!(answer, engine::CallAnswer::Sent { .. }), "{answer:?}");
     world.drain_cut();
     assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == words && word.kind == (tasks::MessageKind::Answer { question: message })));
     assert_eq!(super::delegate::question_needs(&world, message), Vec::<u64>::new());

@@ -793,6 +793,7 @@ impl Domain {
         let declarations = [forge_declaration(forge_connector, limits.forge.tasks)];
         // temper/docs/design/domain/agent/agents.md, 2: the person answers in their inbox.
         config.core.person_answers = true;
+        config.core.answering_charters = Box::new([chat]);
         config.core.budgets = jig_domain_core::settings::Budgets::Off;
         config.core.charter_admission = Some(crate::room::engine_terms(&config.host_part));
         let model_catalogue = if config.core.defaults.models.is_empty() {

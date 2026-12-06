@@ -272,17 +272,12 @@ fn below_milestone(milestone: u64, goal: u64, goal_title: &[u8], requester: w::C
 }
 
 #[test]
-fn a_chats_need_carries_the_path_from_the_changes_producer() {
-    use crate::forge_routes::work::copies::delegate::{Always, AskingHandover, asking_handover};
-    use temper_protocol_reaches::Class;
+fn an_unlisted_chats_need_carries_the_changes_producer_path() {
+    use crate::forge_routes::work::copies::delegate::handover_with_question;
     use w::NeedNodeKind::{Build, Change, Chat};
 
-    const WAIT_FOR_JUDGEMENT: Duration = Duration::from_secs(10 * 60);
     const DELIVERY_TICKS: u32 = 200;
-    let AskingHandover { mut world, chat, producer, change, question, .. } =
-        asking_handover("decide", Class::Decide, Always::Neither, false, 8);
-    world.jump(WAIT_FOR_JUDGEMENT);
-    world.renew_sign_in();
+    let (mut world, chat, change, producer, question) = handover_with_question();
     world.watch_refusals = Some(Vec::new());
     world.send(engine::Event::Party(engine::PartyInput::Watch {
         watcher: INBOX_WATCH,
@@ -305,13 +300,13 @@ fn a_chats_need_carries_the_path_from_the_changes_producer() {
     let object = d::InboxObject::Question { message: question };
     let row = inbox.needs.iter().find(|row| row.object == object).expect("the relayed question is a need");
     let d::TaskLink::Live(chip) = &row.task else { panic!("expected a live question link: {:?}", row.task) };
-    assert_eq!(chip.number, chat.task, "the need links to the chat that was asked");
+    assert_eq!(chip.number, chat, "the need links to the unlisted chat that was asked");
     assert_eq!(
         decode(&row.parts).path.as_slice(),
         &[
             w::NeedNode { task: producer.task, kind: Build },
             w::NeedNode { task: change, kind: Change },
-            w::NeedNode { task: chat.task, kind: Chat },
+            w::NeedNode { task: chat, kind: Chat },
         ],
     );
     world.close();
