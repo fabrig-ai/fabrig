@@ -123,6 +123,21 @@ impl Backend {
         if kind == Some(b"result")
             && let Some((failure, status)) = result_failure(&document, env.wall)
         {
+            if failure == llm::Failure::Invalid
+                && status.is_none()
+                && self.startup.resuming()
+                && missing_resume(&document, &self.startup.session())
+            {
+                drop(document);
+                self.fail(
+                    env,
+                    llm::Failure::SessionGone,
+                    b"smith: the program session is missing at startup",
+                    up,
+                    below,
+                );
+                return;
+            }
             drop(document);
             let report = llm::Report { status, ..llm::Report::none() };
             self.fail_report(
@@ -717,6 +732,19 @@ fn decode(
 
 fn token_kind(document: &skein_json::Document, index: Option<u32>) -> Option<Kind> {
     Some(document.token(index?)?.kind)
+}
+
+fn missing_resume(document: &skein_json::Document, session: &[u8; 36]) -> bool {
+    if json::text_in(document, json::field(document, 0, b"subtype")) != Some(b"error_during_execution") {
+        return false;
+    }
+    let Some(errors) = json::field(document, 0, b"errors") else { return false };
+    if token_kind(document, Some(errors)) != Some(Kind::ArrayStart) {
+        return false;
+    }
+    let first = errors.checked_add(1).expect("array start has an end");
+    let Some(text) = json::text(document, first) else { return false };
+    text.strip_prefix(b"No conversation found with session ID: ") == Some(session.as_slice())
 }
 
 fn result_failure(document: &skein_json::Document, wall: skein_lib::Wall) -> Option<(llm::Failure, Option<u16>)> {
