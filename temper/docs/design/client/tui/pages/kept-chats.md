@@ -122,6 +122,14 @@ of 2026-12-06.
   oldest line and draws as `chat.md`, 1, *It opens at its end* has it.
   The user's choice of 2026-12-06, "yes, maybe with a loading
   indicator", over waiting a round trip for the task's document.
+- **What waits for the document:** the window keeps the conversation's
+  lines alone. What the task's document says comes with its first
+  delivery, as for a chat opened from nothing: the request at the
+  chat's start (`../../view.md`, 4), which then stands above the kept
+  lines, and whether the agent works, so "Working" takes the working
+  row from "Checking for newer turns…" once the document says so. A row
+  state kept beside the window is never drawn in their place: it was
+  read when the window was, and may have changed since.
 - **Caught up at its end:** the document's first delivery says how far
   the chat has committed. Where that is past the window's end, the
   thread reads the tail from the end. The new lines come in at the
