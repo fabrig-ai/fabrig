@@ -5,7 +5,7 @@ use core::net::{IpAddr, Ipv4Addr, SocketAddr};
 use jig_protocol_config::Path;
 use skein_json::{Document, writer};
 use skein_lib::Decimal;
-use temper_engine_domain_forge_vocabulary::playground_story::Story;
+use temper_engine_domain_forge_vocabulary::playground_story::{Seed, Story};
 
 mod model;
 mod source;
@@ -18,7 +18,8 @@ const WHITEBOARD: &[u8] = include_bytes!("../stories/whiteboard.json");
 #[derive(Debug)]
 pub struct Screenplay {
     story: Story,
-    seed: source::Seed,
+    forge: source::ForgeSource,
+    arrival: Seed,
     scripts: Box<[u8]>,
 }
 
@@ -31,10 +32,16 @@ fn expand(bytes: &[u8]) -> Result<Screenplay, Refusal> {
     let source = source::read(bytes)?;
     let scripts = model::expand(&source)?;
     llm::embedded_scripts(&scripts, &Path::root().member(b"whiteboard"))?;
-    let screenplay = Screenplay { story: source.story, seed: source.seed, scripts };
     // Listener and token path belong to the host. Admit the repository now, too.
-    screenplay.forge(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)), b"/whiteboard/admin-token")?;
-    Ok(screenplay)
+    let doc = forge_document(
+        &source.story,
+        &source.forge,
+        SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+        b"/whiteboard/admin-token",
+    )?;
+    let repo = doc.repositories().first().expect("Whiteboard has one repository");
+    source::check_ci(&source.pieces, repo.ci.as_ref())?;
+    Ok(Screenplay { story: source.story, forge: source.forge, arrival: source.arrival, scripts })
 }
 
 impl Screenplay {
@@ -48,16 +55,29 @@ impl Screenplay {
         &self.scripts
     }
 
-    pub fn forge(&self, listen: SocketAddr, admin_token_path: &[u8]) -> Result<forge::Document, Refusal> {
-        let address = socket(listen)?;
-        let (owner, name, landing) = self.story.repository();
-        let seed = &self.seed;
-        let mut measure = writer::Encoder::measure(&LIMITS);
-        write_forge(&mut measure, &address, admin_token_path, [owner, name, landing], seed);
-        let mut out = writer::Encoder::write(measured(measure)?, &LIMITS);
-        write_forge(&mut out, &address, admin_token_path, [owner, name, landing], seed);
-        forge::Document::decode(&out.finish())
+    #[must_use]
+    pub fn arrival(&self) -> &Seed {
+        &self.arrival
     }
+
+    pub fn forge(&self, listen: SocketAddr, admin_token_path: &[u8]) -> Result<forge::Document, Refusal> {
+        forge_document(&self.story, &self.forge, listen, admin_token_path)
+    }
+}
+
+fn forge_document(
+    story: &Story,
+    seed: &source::ForgeSource,
+    listen: SocketAddr,
+    admin_token_path: &[u8],
+) -> Result<forge::Document, Refusal> {
+    let address = socket(listen)?;
+    let (owner, name, landing) = story.repository();
+    let mut measure = writer::Encoder::measure(&LIMITS);
+    write_forge(&mut measure, &address, admin_token_path, [owner, name, landing], seed);
+    let mut out = writer::Encoder::write(measured(measure)?, &LIMITS);
+    write_forge(&mut out, &address, admin_token_path, [owner, name, landing], seed);
+    forge::Document::decode(&out.finish())
 }
 
 fn write_forge(
@@ -65,7 +85,7 @@ fn write_forge(
     address: &[u8],
     admin_token_path: &[u8],
     [owner, name, landing]: [&[u8]; 3],
-    seed: &source::Seed,
+    seed: &source::ForgeSource,
 ) {
     out.object_start();
     out.key(b"listen");

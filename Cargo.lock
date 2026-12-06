@@ -8232,6 +8232,7 @@ dependencies = [
  "temper-engine-domain-forge-vocabulary",
  "temper-engine-service-startup",
  "temper-engine-service-stock",
+ "temper-engine-service-vocabulary",
  "temper-forge-setup",
  "temper-init",
  "temper-limits-fixtures",

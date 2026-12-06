@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 smith-transcript.workspace = true
 temper-engine-service-stock.workspace = true
+temper-engine-service-vocabulary.workspace = true
 skein-fake-forge-http.workspace = true
 skein-fake-forge-github.workspace = true
 temper-forge-setup.workspace = true

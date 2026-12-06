@@ -61,11 +61,14 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     }
     // Specific review subjects precede the common receipt prefix at the same
     // byte. The brief's named head is still read before returning any verdict.
-    keep(&mut cued, ordinary_review())?;
+    keep(&mut cued, ordinary_review(&source.review_approval))?;
     keep(&mut cued, triager(source))?;
     // A completed milestone is listed before the open findings in the ordinary brief.
     keep(&mut cued, status(b"\n- Comments on boards: complete at ", &source.status_comments_complete))?;
-    keep(&mut cued, status(b"\nOpen findings: ", &source.status))?;
+    keep(
+        &mut cued,
+        status(b"\nOpen findings: ", &source.arrival.brief.as_ref().expect("Whiteboard has a brief").points),
+    )?;
     let mut measure = Encoder::measure(&super::LIMITS);
     write_scripts(source, cued.as_slice(), asked.as_slice(), &mut measure);
     let mut out = Encoder::write(super::measured(measure)?, &super::LIMITS);
@@ -345,7 +348,8 @@ fn triager(source: &Source) -> Script {
     const ROLE_PROJECT: Take = Take::conversation(b"project", b", in project ", b"]");
     let role = &source.triager;
     let change = source.piece(&role.start);
-    let mut script = Script::new(&task_cue(&role.words), false);
+    let standing = source.arrival.triager.as_ref().expect("Whiteboard has a Triager");
+    let mut script = Script::new(&task_cue(&standing.words), false);
     let revise = Turn::call(
         b"note",
         obj(Box::new([
@@ -363,8 +367,8 @@ fn triager(source: &Source) -> Script {
         obj(Box::new([
             (b"scope", scope()),
             (b"description", s(b"now")),
-            (b"headline", s(headline(&role.now))),
-            (b"body", s(now_detail(&role.now))),
+            (b"headline", s(headline(&standing.now))),
+            (b"body", s(now_detail(&standing.now))),
         ])),
     )
     .taking(&[ROLE_TASK, ROLE_PROJECT]);
@@ -448,9 +452,9 @@ fn ci_repair(title: &[u8], fix: &Fix, toured: bool) -> Script {
     repair
 }
 
-fn ordinary_review() -> Script {
+fn ordinary_review(approval: &[u8]) -> Script {
     let mut script = Script::new(REVIEW_TITLE, false);
-    script.add(b"\n->\n", verdict(b"1", b"The change is ready at this head."));
+    script.add(b"\n->\n", verdict(b"1", approval));
     script.add(
         b"",
         Turn::call(
@@ -563,7 +567,7 @@ impl Script {
         out.string(&self.cue);
         out.key(b"pace");
         if self.toured {
-            super::value(&source.seed.document, source.tour_pace, out);
+            super::value(&source.forge.document, source.tour_pace, out);
         } else {
             out.object_start();
             out.key(b"reply_ms");

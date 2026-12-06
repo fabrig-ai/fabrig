@@ -13,7 +13,9 @@ use skein_fake_forge_domain::{self as fake, api as f};
 use skein_fake_llm_domain::{self as model, api as m};
 use skein_fake_peers::forge::Forge;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
-use temper_engine_domain_forge_vocabulary::playground_story::{Act, TourPoint as P, TourWhen as W};
+use temper_engine_domain_forge_vocabulary::playground_story::{
+    Act, ChatKind, PieceState, Requester, Seed, SeedCheck, SeedPiece, SeedResult, TourPoint as P, TourWhen as W,
+};
 
 const REPO: &[u8] = b"playground/whiteboard";
 const MAIN: &[u8] = b"main";
@@ -31,60 +33,11 @@ fn seeded(story: &Screenplay) -> Forge {
 }
 
 #[test]
-fn whiteboard_receipts_and_tour_transitions_are_bound_in_order() {
+fn whiteboard_tour_transitions_are_bound_in_order() {
     let play = load().expect("embedded and forge admission");
     let story = play.story();
     assert_eq!(story.project.as_ref(), b"whiteboard");
     assert_eq!(story.repository(), (b"playground".as_slice(), b"whiteboard".as_slice(), MAIN));
-    let roster: Vec<_> = story
-        .prelude
-        .iter()
-        .map(|act| match act {
-            Act::Chat { name, ask_temper, .. } => (&**name, if *ask_temper { b"ask".as_slice() } else { b"chat" }),
-            Act::Work { name, way, .. } | Act::Accept { name, way, .. } => (&**name, &**way),
-            Act::Triager { name, .. } => (&**name, b"triager".as_slice()),
-            Act::Await { .. } => (b"await".as_slice(), b"".as_slice()),
-        })
-        .collect();
-    assert_eq!(
-        roster,
-        [
-            (b"slow-board-chat".as_slice(), b"ask".as_slice()),
-            (b"svg", b"goal"),
-            (b"viewers", b"change"),
-            (b"undo", b"goal"),
-            (b"dependencies-chat", b"chat"),
-            (b"dependencies", b"land"),
-            (b"offline-chat", b"chat"),
-            (b"offline", b"milestone"),
-            (b"triager", b"triager"),
-            (b"japanese-chat", b"chat"),
-            (b"await", b""),
-            (b"japanese", b"land"),
-        ]
-    );
-    let Act::Work { after, .. } = story.prelude.get(3).expect("undo") else { panic!("work act") };
-    assert_eq!(names(after), [b"svg"]);
-    let Act::Accept { chat, goals, .. } = story.prelude.get(7).expect("offline milestone accepted") else {
-        panic!("accept act")
-    };
-    assert_eq!(chat.as_ref(), b"offline-chat");
-    assert_eq!(names(goals), [b"queue".as_slice(), b"storage", b"backoff", b"conflict", b"offline-peers"]);
-    let Act::Await { landed } = story.prelude.get(10).expect("await before Japanese landing") else {
-        panic!("await act")
-    };
-    let marks = &story.arrival;
-    assert_eq!(&**landed, &*marks.landed);
-    assert_eq!(
-        names(&marks.landed),
-        [b"svg".as_slice(), b"viewers", b"undo", b"dependencies", b"queue", b"storage", b"backoff"]
-    );
-    assert_eq!(marks.question.as_deref(), Some(b"conflict".as_slice()));
-    assert_eq!(marks.triager.as_deref(), Some(b"triager".as_slice()));
-    let cursor = marks.checking.as_ref().expect("cursor checking at arrival");
-    assert_eq!((&*cursor.role, &*cursor.title), (b"triager".as_slice(), b"Fix cursor jitter at high zoom".as_slice()));
-    assert_eq!(marks.landing.as_deref(), Some(b"japanese".as_slice()));
-    assert!(marks.brief, "a Home brief is an arrival mark");
     let [pair, milestone] = story.tours.as_ref() else { panic!("exactly two tours") };
     for (tour, name, request, transitions) in [
         (
@@ -123,36 +76,348 @@ fn names(values: &[Box<[u8]>]) -> Vec<&[u8]> {
     values.iter().map(Box::as_ref).collect()
 }
 
+// The part of the old screenplay the hosts played, written as before the facts
+// replaced it. The acts' resolved words, dependencies and goals are also pinned.
+const PLAYED: &str = r#"{
+  "prelude": [
+    {"chat":"slow-board-chat","request":"Why does a big board load slowly?","ask_temper":true},
+    {"work":"svg","way":"goal","words":"Export a board as SVG\nExport board coordinates, independent of the viewport.","after":[]},
+    {"work":"viewers","way":"change","words":"Show who's viewing a board\nList connected peers beside the share button.","after":[]},
+    {"work":"undo","way":"goal","words":"Undo across reconnects\nKeep operation inverses across a socket reconnect.","after":["svg"]},
+    {"chat":"dependencies-chat","request":"Bump dependencies","ask_temper":false},
+    {"accept":"dependencies","chat":"dependencies-chat","way":"land","goals":[]},
+    {"chat":"offline-chat","request":"Plan offline mode","ask_temper":false},
+    {"accept":"offline","chat":"offline-chat","way":"milestone","goals":["queue","storage","backoff","conflict","offline-peers"]},
+    {"triager":"triager","words":"Triage Whiteboard's open issues"},
+    {"chat":"japanese-chat","request":"Add Japanese translations","ask_temper":false},
+    {"await":["svg","viewers","undo","dependencies","queue","storage","backoff"]},
+    {"accept":"japanese","chat":"japanese-chat","way":"land","goals":[]}
+  ],
+  "arrival": {"landed":["svg","viewers","undo","dependencies","queue","storage","backoff"],
+    "question":"conflict","triager":"triager","checking":{"role":"triager","title":"Fix cursor jitter at high zoom"},
+    "landing":"japanese","brief":true}
+}"#;
+
+fn utf8(bytes: &[u8]) -> &str {
+    core::str::from_utf8(bytes).expect("authored text")
+}
+
+fn texts(values: &[Box<[u8]>]) -> Vec<&str> {
+    values.iter().map(|value| utf8(value)).collect()
+}
+
 #[test]
-fn whiteboard_rejects_receipts_and_dependencies_that_do_not_bind() {
-    for (pointer, replacement, problem) in [
-        ("/arrival/landed/0", json!("slow-board-chat"), b"arrival.landed:".as_slice()),
-        ("/prelude/5/chat", json!("japanese-chat"), b"prelude[5].chat:"),
-        ("/work/15/after/0", json!("resolve"), b"work.goals:"),
+fn whiteboard_facts_derive_the_same_played_story() {
+    let play = load().expect("Whiteboard");
+    let story = play.story();
+    let prelude: Vec<_> = story
+        .prelude
+        .iter()
+        .map(|act| match act {
+            Act::Chat { name, words, ask_temper } => {
+                json!({"chat":utf8(name),"request":utf8(words),"ask_temper":ask_temper})
+            }
+            Act::Work { name, way, words, after } => {
+                json!({"work":utf8(name),"way":utf8(way),"words":utf8(words),"after":texts(after)})
+            }
+            Act::Accept { name, chat, way, goals } => {
+                json!({"accept":utf8(name),"chat":utf8(chat),"way":utf8(way),"goals":texts(goals)})
+            }
+            Act::Triager { name, words } => json!({"triager":utf8(name),"words":utf8(words)}),
+            Act::Await { landed } => json!({"await":texts(landed)}),
+        })
+        .collect();
+    let marks = &story.arrival;
+    let checking =
+        marks.checking.as_ref().map(|change| json!({"role":utf8(&change.role), "title":utf8(&change.title)}));
+    let actual = json!({"prelude":prelude, "arrival":{
+        "landed":texts(&marks.landed), "question":marks.question.as_deref().map(utf8),
+        "triager":marks.triager.as_deref().map(utf8), "checking":checking,
+        "landing":marks.landing.as_deref().map(utf8), "brief":marks.brief,
+    }});
+    assert_eq!(actual, serde_json::from_str::<Value>(PLAYED).expect("old screenplay literal"));
+}
+
+fn piece<'a>(seed: &'a Seed, name: &str) -> &'a SeedPiece {
+    seed.pieces.iter().find(|piece| utf8(&piece.name) == name).expect(name)
+}
+
+#[test]
+fn whiteboard_arrives_with_work_chats_and_a_brief() {
+    use PieceState::{Asking, Checking, Ended, Landed, Running, Waiting};
+    let play = load().expect("Whiteboard");
+    let seed = play.arrival();
+    let mut in_flight = Vec::new();
+    let mut landed = Vec::new();
+    let mut questions = Vec::new();
+    for row in &seed.pieces {
+        match &row.state {
+            Checking { .. } | Running => in_flight.push(utf8(&row.title)),
+            Asking { .. } => questions.push(utf8(&row.title)),
+            Landed { .. } if !row.name.contains(&b'/') => landed.push(utf8(&row.title)),
+            Waiting | Landed { .. } | Ended { .. } => (),
+        }
+        assert!(row.conversation.is_empty());
+    }
+    assert_eq!(in_flight, ["Offline mode", "Add Japanese translations", "Fix cursor jitter at high zoom"]);
+    assert_eq!(questions, ["Merge edits made offline on reconnect"]);
+    assert_eq!(
+        landed,
+        [
+            "Export a board as SVG",
+            "Show who's viewing a board",
+            "Undo across reconnects",
+            "Bump dependencies",
+            "Queue edits while offline",
+            "Keep boards in the browser's storage",
+            "Reconnect with backoff",
+        ]
+    );
+    assert_eq!(seed.chats.len(), 4);
+    for (chat, (request, work)) in seed.chats.iter().zip([
+        ("Why does a big board load slowly?", None),
+        ("Bump dependencies", Some("dependencies")),
+        ("Plan offline mode", Some("offline")),
+        ("Add Japanese translations", Some("japanese")),
+    ]) {
+        assert_eq!(utf8(&chat.words), request);
+        assert!(chat.conversation.is_empty());
+        if let Some(name) = work {
+            let row = piece(seed, name);
+            let offer = chat.offer.as_ref().expect("copy chat offers its work");
+            assert_eq!(chat.kind, ChatKind::Copy);
+            assert!(offer.accepted);
+            assert_eq!(offer.title, row.title);
+            assert_eq!(offer.way, row.way);
+            assert_eq!(row.requester, Requester::Chat(chat.name.clone()));
+        } else {
+            assert_eq!(chat.kind, ChatKind::AskTemper);
+            assert!(chat.offer.is_none());
+        }
+    }
+    let role = seed.triager.as_ref().expect("standing Triager");
+    assert_eq!(utf8(&role.name), "triager");
+    assert_eq!(
+        utf8(&role.now),
+        "#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you."
+    );
+    assert!(role.conversation.is_empty());
+    assert_eq!(piece(seed, "cursor").requester, Requester::Triager);
+    assert_eq!(utf8(&piece(seed, "japanese").way), "land");
+    assert_eq!(piece(seed, "offline-peers").state, Waiting);
+    assert_eq!(texts(&piece(seed, "offline-peers").after), ["conflict"]);
+    let conflict = piece(seed, "conflict");
+    assert_eq!(conflict.requester, Requester::Piece(Box::from(b"offline".as_slice())));
+    let Asking { question, choices } = &conflict.state else { panic!("conflict is asking") };
+    assert_eq!(
+        utf8(question),
+        "Two people moved the same shape while offline: keep the last move, or keep both and flag it?"
+    );
+    assert_eq!(texts(choices), ["Keep the last move", "Keep both and flag it"]);
+    let brief = seed.brief.as_ref().expect("Home brief");
+    assert_eq!(
+        utf8(&brief.points),
+        "- 7 landed today, Offline mode is three fifths done, and one question waits for you."
+    );
+}
+
+#[test]
+fn whiteboard_expands_the_agents_and_changes_its_ways_reached() {
+    use PieceState::{Ended, Landed};
+    let play = load().expect("Whiteboard");
+    let seed = play.arrival();
+    assert_eq!(seed.pieces.len(), 25);
+    for (goal, path) in [
+        ("svg", "client/src/ui/export.ts"),
+        ("undo", "client/src/sync/undo.ts"),
+        ("queue", "client/src/sync/queue.ts"),
+        ("storage", "client/src/sync/offline.ts"),
+        ("backoff", "client/src/sync/retry.ts"),
     ] {
-        let mut screenplay: Value = serde_json::from_slice(WHITEBOARD).expect("screenplay JSON");
-        *screenplay.pointer_mut(pointer).expect("a member to mutate") = replacement;
-        let Err(refusal) = expand(&serde_json::to_vec(&screenplay).expect("mutated screenplay")) else {
-            panic!("refusal expected at {pointer}");
-        };
-        assert!(refusal.line().starts_with(problem), "{pointer}: {refusal:?}");
+        let parent = piece(seed, goal);
+        let Landed { files, report: Some(report) } = &parent.state else { panic!("landed goal reports") };
+        assert!(files.is_empty());
+        assert!(!report.is_empty());
+        let change = piece(seed, &format!("{goal}/change"));
+        assert_eq!(utf8(&change.way), "change");
+        let Landed { files, report: None } = &change.state else { panic!("goal's change has landed") };
+        let [file] = files.as_ref() else { panic!("one file per goal's change") };
+        assert_eq!(utf8(&file.path), path);
+        child(seed, parent, change);
+        let build = piece(seed, &format!("{goal}/change/build"));
+        assert_eq!(build.state, Ended { result: SeedResult::Change });
+        child(seed, change, build);
+    }
+    for name in ["viewers", "cursor"] {
+        let build = piece(seed, &format!("{name}/build"));
+        assert_eq!(utf8(&build.way), "build");
+        assert_eq!(build.state, Ended { result: SeedResult::Change });
+        child(seed, piece(seed, name), build);
+    }
+    let review = piece(seed, "viewers/review");
+    assert_eq!(utf8(&review.way), "review");
+    assert_eq!(
+        review.state,
+        Ended { result: SeedResult::Approved { words: Box::from(b"The change is ready at this head.".as_slice()) } }
+    );
+    child(seed, piece(seed, "viewers"), review);
+}
+
+fn child(seed: &Seed, parent: &SeedPiece, child: &SeedPiece) {
+    assert_eq!(child.requester, Requester::Piece(parent.name.clone()));
+    let names: Vec<_> = seed.pieces.iter().map(|row| row.name.as_ref()).collect();
+    assert!(
+        names.iter().position(|name| *name == parent.name.as_ref())
+            < names.iter().position(|name| *name == child.name.as_ref())
+    );
+    assert!(parent.times.created >= child.times.created);
+    assert!(child.times.created >= child.times.activity);
+    assert!(child.times.activity >= parent.times.activity);
+}
+
+fn screenplay() -> Value {
+    serde_json::from_slice(WHITEBOARD).expect("screenplay JSON")
+}
+
+fn refuse(screenplay: &Value, member: &str) {
+    let Err(refusal) = expand(&serde_json::to_vec(screenplay).expect("mutated screenplay")) else {
+        panic!("refusal expected at {member}");
+    };
+    assert!(refusal.line().starts_with(member.as_bytes()), "{member}: {refusal:?}");
+}
+
+fn mutations(cases: &[(&str, Value, &str)]) {
+    for (pointer, replacement, problem) in cases {
+        let mut screenplay = screenplay();
+        *screenplay.pointer_mut(pointer).expect("a member to mutate") = replacement.clone();
+        refuse(&screenplay, problem);
     }
 }
 
 #[test]
-fn whiteboard_await_requires_nonempty_earlier_landable_receipts() {
-    for (replacement, problem) in [
-        (json!(["japanese"]), b"prelude[10].await: name does not bind to a receipt of that kind\n".as_slice()),
-        (json!(["japanese-chat"]), b"prelude[10].await: name does not bind to a receipt of that kind\n"),
-        (json!([]), b"prelude[10].await: must be non-empty\n"),
-    ] {
-        let mut screenplay: Value = serde_json::from_slice(WHITEBOARD).expect("screenplay JSON");
-        *screenplay.pointer_mut("/prelude/10/await").expect("await list") = replacement;
-        let Err(refusal) = expand(&serde_json::to_vec(&screenplay).expect("mutated screenplay")) else {
-            panic!("invalid await accepted");
-        };
-        assert_eq!(refusal.line().as_ref(), problem);
+fn whiteboard_rejects_unbound_names_and_dependencies() {
+    mutations(&[
+        ("/chats/1/offer", json!("missing"), "chats[1].offer:"),
+        ("/work/0/name", json!("svg/change"), "work[0].name:"),
+        ("/chats/1/name", json!("svg"), "chats[1].name:"),
+        ("/work/2/after/0", json!("missing"), "work[2].after:"),
+        ("/work/15/after/0", json!("resolve"), "work[15].after:"),
+    ]);
+}
+
+#[test]
+fn whiteboard_rejects_states_a_piece_cannot_have_reached() {
+    mutations(&[
+        ("/work/1/at/state", json!("running"), "work[1].at.state:"),
+        (
+            "/work/3/at",
+            json!({"state":"landed", "created":900, "activity":570, "reviewed":true}),
+            "work[3].at.reviewed:",
+        ),
+        ("/work/9/after", json!([]), "work[9].after:"),
+        ("/work/9/after/0", json!("backoff"), "work[9].after:"),
+        ("/work/0/at/activity", json!(580), "work[2].after:"),
+    ]);
+    let mut screenplay = screenplay();
+    let unresolved = screenplay["work"][8]["question"].clone();
+    let goal = screenplay["work"][0].as_object_mut().expect("goal record");
+    goal.remove("change").expect("goal's direct route");
+    goal.insert("question".to_owned(), unresolved);
+    refuse(&screenplay, "work[0].at.state:");
+}
+
+#[test]
+fn whiteboard_rejects_times_outside_the_life_of_work() {
+    mutations(&[
+        ("/work/0/at/activity", json!(981), "work[0].at.activity:"),
+        ("/work/5/at/created", json!(861), "work[5].at:"),
+        ("/work/8/at/activity", json!(19), "work[8].at:"),
+        ("/work/1/at/activity", json!(958), "work[1].at.activity:"),
+    ]);
+}
+
+#[test]
+fn whiteboard_rejects_ci_states_the_repository_cannot_reach() {
+    let stall = temper_engine_service_vocabulary::limits::stock().forge.change_policy.stall;
+    let beyond = stall
+        .as_nanos()
+        .checked_div(1_000_000_000)
+        .expect("nanoseconds per second")
+        .checked_add(1)
+        .expect("one second past the stall");
+    mutations(&[
+        ("/work/10/at/checks", json!([{"context":"lint","left":53}]), "work[10].at.checks:"),
+        ("/work/10/at/checks/0/context", json!("unit"), "work[10].at.checks[0].context:"),
+        ("/work/10/at/checks/0/ago", json!(61), "work[10].at.checks[0]:"),
+        ("/work/10/at/checks/0", json!({"context":"lint"}), "work[10].at.checks[0]:"),
+        ("/work/10/at/checks/2", json!({"context":"e2e","left":1}), "work[10].at.checks[2]:"),
+        ("/work/10/at/checks/2", json!({"context":"e2e","ago":0}), "work[10].at.checks[2]:"),
+        ("/work/10/at/checks/1/left", json!(beyond), "work[10].at.checks[1].left:"),
+    ]);
+}
+
+#[test]
+fn whiteboard_checks_the_expanded_forge_document_bound() {
+    let mut screenplay = screenplay();
+    let tree = screenplay["tree"].as_array_mut().expect("tree");
+    let limit = usize::try_from(forge::limits().limits.files).expect("file limit fits");
+    for i in tree.len()..limit {
+        tree.push(json!({"path":format!("extra-{i}"),"content":"More files."}));
     }
+    expand(&serde_json::to_vec(&screenplay).expect("full tree")).expect("the forge admits its limit");
+    screenplay["tree"].as_array_mut().expect("tree").push(json!({"path":"excess","content":"One file too many."}));
+    refuse(&screenplay, "repositories[0].tree:");
+}
+
+#[test]
+fn whiteboard_leaves_minutes_of_ci_on_the_two_in_flight_heads() {
+    use SeedCheck::{Blocked, Passed, Running};
+    let play = load().expect("Whiteboard");
+    let doc = play.forge("127.0.0.1:0".parse().expect("loopback"), b"/whiteboard/admin-token").expect("forge");
+    let Some(forge::Ci::Sequence { head_pace, .. }) = &doc.repositories().first().expect("Whiteboard repository").ci
+    else {
+        panic!("CI sequence")
+    };
+    for (name, expected, window) in [
+        ("cursor", vec![Running { left: Duration::from_secs(50) }, Blocked, Blocked], 150..=180),
+        (
+            "japanese",
+            vec![Passed { ago: Duration::from_secs(5) }, Running { left: Duration::from_secs(53) }, Blocked],
+            60..=120,
+        ),
+    ] {
+        let PieceState::Checking { files, checks } = &piece(play.arrival(), name).state else { panic!("pending CI") };
+        assert_eq!(checks.as_ref(), expected);
+        let pace = head_pace
+            .iter()
+            .find(|pace| files.iter().any(|file| file.path == pace.path))
+            .expect("the head has a pace rule");
+        let mut min = Duration::ZERO;
+        let mut max = Duration::ZERO;
+        for check in checks {
+            let (lo, hi) = match check {
+                Passed { .. } => (Duration::ZERO, Duration::ZERO),
+                Running { left } => (*left, *left),
+                Blocked => (pace.min, pace.max),
+            };
+            min = min.saturating_add(lo);
+            max = max.saturating_add(hi);
+        }
+        let start = Duration::from_secs(*window.start());
+        let end = Duration::from_secs(*window.end());
+        assert!(start <= min && max <= end, "{name}: {min:?}..={max:?} is outside {window:?} seconds");
+    }
+}
+
+#[test]
+#[ignore = "host timing diagnostic, run by name"]
+#[expect(clippy::print_stderr, reason = "named timing diagnostic reports its wall reading")]
+fn expansion_timing() {
+    let start = std::time::Instant::now();
+    let play = load().expect("Whiteboard");
+    let elapsed = start.elapsed().as_nanos();
+    core::hint::black_box(play);
+    eprintln!("timing expansion: wall_ns={elapsed}");
 }
 
 fn chat_brief(request: &str) -> String {
@@ -472,10 +737,10 @@ fn whiteboard_stock_openings_select_their_own_way() {
     assert!(text(&reply(&doc, &ask, vec![], false)).contains("compacted snapshot"));
     let status = "Since the last brief: 0 hours; 7 pieces of work landed into main.\nLandings, newest first:\n";
     for (facts, expected) in [
-        ("Open findings: none\n", source.status.as_ref()),
+        ("Open findings: none\n", source.arrival.brief.as_ref().expect("brief").points.as_ref()),
         (
             "Milestones:\n- Comments on boards: ended at 1970-01-01T00:02Z; 3 of 4 goals done, 1 failed\nOpen findings: none\n",
-            source.status.as_ref(),
+            source.arrival.brief.as_ref().expect("brief").points.as_ref(),
         ),
         (
             "Milestones:\n- Comments on boards: complete at 1970-01-01T00:02Z; 4 of 4 goals done\nOpen findings: none\n",
