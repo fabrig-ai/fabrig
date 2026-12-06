@@ -70,6 +70,7 @@ pub const KEYSPACES: &[(&[u8], &str)] = &[
     (&[1, 1, 24], "tasks.live-cold"),
     (&[1, 1, 30], "tasks.summaries"),
     (&[1, 1, 31], "tasks.retention"),
+    (&[1, 1, 33], "tasks.ended-work-by-project"),
     (&[1, 2, 0], "people.people"),
     (&[1, 2, 1], "people.read-results"),
     (&[1, 2, 2], "people.read-conversations"),

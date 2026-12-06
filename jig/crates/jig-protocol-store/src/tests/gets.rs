@@ -39,6 +39,18 @@ fn a_get_answers_the_record_by_its_key() {
 }
 
 #[test]
+fn ended_work_reads_on_demand_without_an_owner_row() {
+    let index = tasks::EndedWorkByProject { project: 19, ended_at: skein_lib::Wall::from_nanos(90), task: ENDED };
+    let record = Record::Tasks(tasks::Stored::EndedWorkByProject(index));
+    let mut store = fixtures::opened();
+    fixtures::committed(&mut store, Box::new([fixtures::header(1), fixtures::save(record.clone())]));
+    let Some(Row::Jig(found)) = got(get(&mut store, Get::Jig(Key::Tasks(index.key())))) else {
+        panic!("typed ended-work index row")
+    };
+    assert_eq!(found, record);
+}
+
+#[test]
 fn a_get_of_a_missing_key_answers_none() {
     let mut store = notes_store();
     assert!(got(get(&mut store, Get::Jig(fixtures::notes_entry(19).key()))).is_none());

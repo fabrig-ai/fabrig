@@ -142,6 +142,12 @@ pub enum Key {
         since: Wall,
         number: u64,
     },
+    /// Ended work roots by project, newest ended first.
+    EndedWorkByProject {
+        project: u32,
+        ended_at: Newest,
+        task: u64,
+    },
 }
 
 impl Key {
@@ -171,6 +177,7 @@ impl Key {
             | Self::Result { .. }
             | Self::EndedByParty { .. }
             | Self::EndedByProject { .. }
+            | Self::EndedWorkByProject { .. }
             | Self::EndedDelegate { .. }
             | Self::Delegate { .. } => false,
         }
@@ -228,6 +235,25 @@ impl EndedByProject {
         Key::EndedByProject {
             project: self.project,
             label: self.label,
+            ended_at: Newest::of(self.ended_at.as_nanos()),
+            task: self.task,
+        }
+    }
+}
+
+/// An ended work root indexed by its project (protocol/store/loads.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct EndedWorkByProject {
+    pub project: u32,
+    pub ended_at: Wall,
+    pub task: u64,
+}
+impl EndedWorkByProject {
+    /// Its key, newest ended first within the project, then task number ascending.
+    #[must_use]
+    pub const fn key(self) -> Key {
+        Key::EndedWorkByProject {
+            project: self.project,
             ended_at: Newest::of(self.ended_at.as_nanos()),
             task: self.task,
         }

@@ -522,6 +522,7 @@ fn person_row_project(row: &Row, project: u32) -> bool {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -859,6 +860,7 @@ fn object(
                 | tasks::Stored::Result(_)
                 | tasks::Stored::EndedByParty(_)
                 | tasks::Stored::EndedByProject(_)
+                | tasks::Stored::EndedWorkByProject(_)
                 | tasks::Stored::EndedDelegate(_)
                 | tasks::Stored::Delegate(_)
                 | tasks::Stored::Update(_)
@@ -1114,6 +1116,7 @@ fn page_row(core: &Core, limits: &Limits, range: &Range, row: Row) -> Result<Opt
                     | tasks::Stored::Result(_)
                     | tasks::Stored::EndedByParty(_)
                     | tasks::Stored::EndedByProject(_)
+                    | tasks::Stored::EndedWorkByProject(_)
                     | tasks::Stored::EndedDelegate(_)
                     | tasks::Stored::Delegate(_)
                     | tasks::Stored::Update(_)
@@ -1266,6 +1269,7 @@ fn inbox_selection_row(limits: &Limits, row: &Row) -> Result<Option<documents::I
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -1322,6 +1326,7 @@ fn inbox_row(
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -1629,6 +1634,7 @@ fn hold_record(record: &Record) -> Option<&tasks::HoldRow> {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -1664,6 +1670,7 @@ fn activity_record(record: &Record) -> Option<&tasks::ActivityLine> {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -1752,6 +1759,7 @@ fn ledger(record: &Record) -> Option<&tasks::FundingRecord> {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -1932,6 +1940,7 @@ fn key_kind(key: &Key) -> KeyKind {
             | tasks::Key::Result { .. }
             | tasks::Key::EndedByParty { .. }
             | tasks::Key::EndedByProject { .. }
+            | tasks::Key::EndedWorkByProject { .. }
             | tasks::Key::EndedDelegate { .. }
             | tasks::Key::Delegate { .. }
             | tasks::Key::Update { .. } => KeyKind::Unsupported,
