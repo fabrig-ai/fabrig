@@ -174,6 +174,14 @@
     `OwnerActivity::Words`, by a task), a delegate's question among
     them, under the task's name, "TN", on the agent's side, a paragraph
     for each line;
+  - *a change of its model,* a decision line naming the LLM choice it set
+    (jig's `client/domain/contract/documents.md`, 1, *an activity line*):
+    one muted line of its own, under no speaker and never as the person's
+    words, "Model changed to GPT-6.2 Sol · high, from the next turn", the
+    choice in the closed line's words (`composer.md`, 1, *Its closed
+    line*), in its place among the lines, where "Decision made" stood
+    (the user's request of 2026-12-06); an agent's task's page draws it
+    the same;
   - *not drawn:* a run's beginning and end, the task's milestones, a
     turn's opaque blocks (a model's reasoning, with nothing in their
     place), and every message a turn's person, tool or system speaks, which are

@@ -74,8 +74,10 @@ The interactive chat, the local host of ../domain/host.md, section 8:
     and `/effort LEVEL` another effort, one the main model declares
     when it declares any (`settings.md`, 2.1), from the next activation, since
     a conversation's model and effort are fixed for its life. A window
-    opened with another model is compacted first, with that model
-    (../domain/session-context.md, 1.2); another effort takes no compaction. A model
+    opened with another model is kept, the new model taking it as it is,
+    and compacted first, with the model that wrote it, only where the new
+    model's window would not hold it (../domain/session-context.md, 1.2);
+    another effort takes no compaction. A model
     on another endpoint is refused, and the chat kept: an endpoint is
     resolved, derived and signed in to at startup (`settings.md`, 1.2), so another
     endpoint is another invocation, and the refusal names it: `smith

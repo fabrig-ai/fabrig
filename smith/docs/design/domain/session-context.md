@@ -123,15 +123,24 @@ window, history only grows (`session.md`, section 3).
 ### 1.2 Compaction
 
 - **Its trigger:** a failed window check (1.1), a provider's *context
-  too long* or the guard's (`session.md`, section 4; 1.1), or a session opened from a window whose last
-  turn's model is not its charter's main model, as when a person chose
-  another (`../shell/commands.md`, 1). That compaction runs with the
-  window's own model, when the agent's configuration declares it, and
-  the new window opens with the charter's, which its window turn records
-  (../protocol/transcript.md, section 2), so a later resume does not
-  compact again; one the configuration no
-  longer declares makes the transcript one the run cannot resume
-  (`session.md`, section 3).
+  too long* or the guard's (`session.md`, section 4; 1.1).
+- **A model changed in its window** (`../shell/commands.md`, 1; the
+  user's request of 2026-12-06): a session opened from a window whose
+  last turn's model is not its charter's main model, as when a person
+  chose another, keeps that window. The main model takes it as it is,
+  as a model switched mid-conversation in Claude Code or Codex does: no
+  summary is asked first, the session's window, output and prices are
+  the main model's, its checks (1.1) count against that window, and its
+  turns record the main model. Until one of them does, the window's last
+  turn still the other model's, a compaction the window calls for, a
+  failed check or a *context too long* (above), runs with the window's
+  own model, when the agent's configuration declares it, since that
+  model held the window; the new window opens with the charter's, which
+  its window turn records (../protocol/transcript.md, section 2), so a
+  later resume does not compact again. So only a window the main
+  model's would not hold compacts first, on the model that wrote it.
+  Such a compaction with a model the configuration no longer declares
+  makes the transcript one the run cannot resume (`session.md`, section 3).
 - **A window carried over** (../protocol/transcript.md, section 4): a
   session opened from a window that ran on another endpoint or dialect
   than its charter's main LLM, on another account or backend, or on a

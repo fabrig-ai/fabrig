@@ -57,15 +57,22 @@
   amendment's commit, even when the preference itself was already the same;
   the next successful claim keeps the new account. Clearing the optional
   preference alone keeps the pin. The live claim retains its recorded binding.
-- **On a task its requester ends, the next run is the next turn.** Its run
-  listens after a reply (`lifecycle-endings.md`, 2; smith's `domain/run-messages.md`, section 1), and what
+  Its decision line names the choice it set, so that a client draws the
+  change as a line of its own (`../../client/domain/contract/documents.md`, 1,
+  *an activity line*).
+- **On a conversation, the next run is the next turn.** A task whose
+  flags hold `conversation`, whether its requester ends it or its result
+  does (`lifecycle-endings.md`, 2): a conversation its result ends parks
+  at a text reply as one its requester ends does (../hosts/charters.md,
+  4), as a chat in its own copy does (the user's finding of 2026-12-06).
+  Its run listens after a reply (smith's `domain/run-messages.md`, section 1), and what
   reaches it is answered on that run's models, so a person who kept talking
   would keep the old choice. An amendment that changes such a task's LLM
   choice, any of its models, efforts or account preference:
   - **Says nothing.** One that changes nothing else puts no word in the
     inbox: it wakes no idle task, reaches no live run and is no message of
-    the next run. Its history records it as any amendment's, and no provider
-    is asked anything.
+    the next run. Its history records it as any amendment's, its decision
+    line naming the choice, and no provider is asked anything.
   - **Leaves what runs.** A turn under way finishes on its models, and a run
     left listening parks at its waiting time as ever.
   - **Marks a live run behind its choice.** Nothing more is relayed to that
@@ -76,8 +83,13 @@
     when such a message comes stops with its run: what it committed stays,
     and the words it had not read are the next run's.
   - **Resumes as any change does.** The words are answered on the new
-    choice. A changed model in a resumable window compacts first with the
-    window's own model, when configured
+    choice, in the same conversation, with no fresh start and no new brief.
+    A changed model in a resumable window keeps the window where the new
+    model takes it as it is, as a model switched mid-conversation in Claude
+    Code or Codex does (the user's request of 2026-12-06): no summary is
+    asked first, and the answer is the new model's. Only a window the new
+    model's would not hold compacts first, with the window's own model where
+    the agent's configuration still declares it
     (smith's `domain/session-context.md`, 1.2): the summary names the old model,
     and the answer the new one. A window carried across an endpoint,
     dialect, account or backend boundary, or without its saved program
@@ -86,8 +98,8 @@
 
   Only such an amendment marks a run behind: nothing else that moves what a
   next run would take, a revision of settings or an account's state, stops a
-  run. A task its result ends hears an LLM amendment as any amendment, and
-  its next run takes the choice.
+  run. A task that is no conversation hears an LLM amendment as any
+  amendment, its reason a message, and its next run takes the choice.
 - **A name** (`README.md`, section 3, *Its name*; the user's request of
   2026-12-02, a chat renamed by its owner): its requester alone amends it,
   where that requester is a party. Any other party's amendment naming one,
