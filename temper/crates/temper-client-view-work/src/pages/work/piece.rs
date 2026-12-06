@@ -512,15 +512,22 @@ fn empty(b: &mut Builder) {
     b.close();
 }
 
-fn separator(b: &mut Builder) {
+pub(in crate::pages) fn separator(b: &mut Builder) {
     b.open(Role::Text);
     b.run(Run::Plain, "·".as_bytes());
     b.close();
 }
 
 fn fact(b: &mut Builder, run: Run, said: &[u8]) {
+    styled_fact(b, run, said, None);
+}
+
+pub(in crate::pages) fn styled_fact(b: &mut Builder, run: Run, said: &[u8], style: Option<skein_ui::Style>) {
     b.open(Role::Text);
     b.style(look::PIECE_FACT);
+    if let Some(style) = style {
+        b.style(style);
+    }
     b.run(run, said);
     b.close();
 }

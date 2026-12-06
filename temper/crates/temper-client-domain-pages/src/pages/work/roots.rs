@@ -144,6 +144,10 @@ impl Roots {
         if self.list.ended() { &[] } else { self.list.lines(client, self.handle) }
     }
 
+    pub(in crate::pages) const fn project(&self) -> u32 {
+        self.project
+    }
+
     pub(in crate::pages) fn usable(&self, client: &Client) -> bool {
         !self.list.ended() && self.list.rows(client, self.handle).is_some()
     }

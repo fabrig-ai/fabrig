@@ -773,10 +773,10 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "work-changes",
-        heading: "Three changes are on the way to main.",
+        heading: "3 on the way.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
-            Part::Named { role: Role::Navigation, name: "Work's filters" },
+            Part::Named { role: Role::Navigation, name: "Other lists" },
+            Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Named { role: Role::Link, name: "Witness rejoin test" },
             Part::Named { role: Role::Text, name: "checking" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
@@ -2449,33 +2449,37 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "changes",
-        heading: "Three changes are on the way to main.",
+        heading: "3 on the way.",
         parts: &[
-            Part::Text { text: "3 queued" },
-            Part::Text { text: "last landed 6 min ago" },
-            Part::Text { text: "first-run-projects" },
-            Part::Text { text: "queued 2nd" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Landed recently" },
+            Part::Text { text: "main last moved 6 min ago" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "On the way · 3" },
+            Part::Text { text: " in first-run-projects" },
+            Part::Text { text: "queued" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Landed, last 24 h · 3" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Landed inside goals" },
         ],
     },
     Holds {
         name: "changes-empty",
-        heading: "Nothing is on the way to main.",
-        parts: &[Part::Text { text: "nothing has landed yet" }, Part::Text { text: "Empty." }],
+        heading: "Nothing on the way.",
+        parts: &[
+            Part::Text { text: "nothing has landed yet" },
+            Part::Absent { role: Role::Region, name: "On the way" },
+        ],
     },
     Holds {
         name: "changes-one",
-        heading: "One change is on the way to main.",
-        parts: &[Part::Text { text: "1 queued" }, Part::Text { text: "checking" }],
+        heading: "1 on the way.",
+        parts: &[Part::Text { text: "in landing order" }, Part::Text { text: "checking" }],
     },
     Holds {
         name: "changes-landed-only",
-        heading: "Nothing is on the way to main.",
+        heading: "Nothing on the way.",
         parts: &[
             Part::Text { text: "main last moved 1 h ago" },
-            Part::Text { text: "nothing queued" },
+            Part::Text { text: "into main, newest first" },
             Part::Text { text: "Hello in Rust" },
-            Part::Text { text: "07:02" },
+            Part::Text { text: " 07:02" },
         ],
     },
     Holds {
@@ -5221,14 +5225,7 @@ fn states(project_home: bool) {
                 sample.name
             );
         }
-        let level = if matches!(
-            root.pages().address(),
-            temper_client_domain::Address::Goals { .. } | temper_client_domain::Address::Changes { .. }
-        ) {
-            2
-        } else {
-            1
-        };
+        let level = if matches!(root.pages().address(), temper_client_domain::Address::Goals { .. }) { 2 } else { 1 };
         let h1 = in_main(Role::Heading { level }, row.heading);
         if row.heading.is_empty() {
             assert_eq!(main.find(&h1), Found::Absent, "{} has no main heading", sample.name);

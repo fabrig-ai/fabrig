@@ -95,12 +95,7 @@ impl Rows<'_> {
             b.open(Role::Slot);
             b.style(look::FLIGHT_LINE);
             if let Some(way) = &piece.way {
-                b.open(Role::Text);
-                b.style(look::FLIGHT_TAG);
-                b.style(palette(piece.place));
-                b.hint(way);
-                b.run(Run::Plain, way);
-                b.close();
+                way_tag(b, way, piece.place);
             }
             b.open(Role::Slot);
             b.style(look::FLIGHT_NAME);
@@ -264,7 +259,16 @@ struct Detail<'a> {
     state: &'a [u8],
 }
 
-pub(super) const fn palette(place: u32) -> Style {
+pub(in crate::pages) fn way_tag(b: &mut Builder, way: &[u8], place: u32) {
+    b.open(Role::Text);
+    b.style(look::FLIGHT_TAG);
+    b.style(palette(place));
+    b.hint(way);
+    b.run(Run::Plain, way);
+    b.close();
+}
+
+pub(in crate::pages) const fn palette(place: u32) -> Style {
     match place {
         1 => look::FLIGHT_WAY_1,
         2 => look::FLIGHT_WAY_2,
@@ -276,7 +280,7 @@ pub(super) const fn palette(place: u32) -> Style {
     }
 }
 
-pub(super) const fn piece_address(shell: Shell, task: u64) -> Address {
+pub(in crate::pages) const fn piece_address(shell: Shell, task: u64) -> Address {
     match shell {
         Shell::Browser => Address::Work { task },
         Shell::Terminal => Address::Task { task },
@@ -349,7 +353,7 @@ pub(super) fn count_words(words: &Words, done: u32, total: u32) -> Box<[u8]> {
     words.say(Word::GoalCount, &[Hole::Number(u64::from(done)), Hole::Number(u64::from(total))])
 }
 
-pub(super) fn count_cell(b: &mut Builder, count: &[u8]) {
+pub(in crate::pages) fn count_cell(b: &mut Builder, count: &[u8]) {
     b.open(Role::Text);
     b.style(look::FLIGHT_COUNT);
     if !count.is_empty() {

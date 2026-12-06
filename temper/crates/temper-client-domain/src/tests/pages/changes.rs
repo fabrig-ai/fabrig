@@ -186,6 +186,66 @@ fn changes_watch_is_project_scoped_and_leaves_with_the_page() {
     assert!(root.pages().changes().is_none());
 }
 #[test]
+fn changes_opens_only_its_foreground_watches_and_closes_them_on_exit() {
+    const STANDING_ROLE_LABEL: u32 = 3;
+    let limits = f::limits();
+    let mut root = crate::unlinked(&limits, f::SEED);
+    let me = f::start(&mut root, List::with_capacity(0));
+    go(&mut root, Address::Accounts);
+    let frame = f::chats::me();
+    let chat_label =
+        frame.projects.get(0).expect("the project").templates.get(0).expect("the rail chat template").label;
+    deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
+    let out = go(&mut root, Address::Changes { project: f::PROJECT });
+    let changes = opened(&out, &forge::changes::watch(f::PROJECT, &limits.forge).expect("bounded changes subject"))
+        .expect("the changes watch");
+    let ways =
+        opened(&out, &crate::pages::project_ways::watch(f::PROJECT, &limits.forge).expect("bounded ways subject"))
+            .expect("the project ways watch");
+    let mut roots = None;
+    for request in &out {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+            match down {
+                Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, window: 1 }), .. }
+                | Down::Read { what: Readable::Jig(c::Read::Tasks { query, .. }), .. }
+                    if query.label == Some(chat_label) && !query.work_roots => {}
+
+                // The shared project frame can still open its standing-role watch.
+                Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+                    if query.label == Some(STANDING_ROLE_LABEL) => {}
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
+                    assert!(roots.replace(*watch).is_none());
+                    assert_eq!(query.project, Some(f::PROJECT));
+                    assert!(query.work_roots, "unexpected task watch: {down:?}");
+                    assert!(query.phase.is_none() && query.label.is_none());
+                    assert_eq!(query.parts.len(), 2, "the same parts as Work's roots watch");
+                }
+                Down::Read { what: Readable::Jig(c::Read::Project { .. }), .. } => {}
+                Down::Read { .. }
+                | Down::Open { subject: Watchable::Jig(c::Subject::Inbox { project: Some(_), .. }), .. } => {
+                    panic!("Changes has no foreground read or project needs watch: {down:?}");
+                }
+                Down::Open { .. }
+                | Down::Save { .. }
+                | Down::Erase { .. }
+                | Down::Send { .. }
+                | Down::Continue { .. }
+                | Down::Close { .. } => {}
+            }
+        }
+    }
+    let roots = roots.expect("the live work roots watch");
+    for watch in [changes, roots, ways] {
+        up(&mut root, Up::Watched { watch, event: c::WatchEvent::Opened });
+    }
+    assert!(root.pages().goals().is_none() && root.pages().milestones().is_none() && root.pages().chats().is_none());
+    let closed = closed(&go(&mut root, Address::Accounts));
+    for watch in [changes, roots, ways] {
+        assert!(closed.contains(&watch), "the off-page watch closed");
+    }
+}
+
+#[test]
 fn shown_rows_need_no_task_reads() {
     let (mut root, watch) = fixture();
     for panel in [panel(&[FIRST], &[SECOND]), panel(&[SECOND], &[SECOND]), panel(&[41], &[])] {

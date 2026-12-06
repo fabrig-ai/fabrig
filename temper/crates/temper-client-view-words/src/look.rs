@@ -261,12 +261,6 @@ pub const GOALS_STATE_CLOSED: Style = Style { owner: owner(), token: 294 };
 /// Changes page parts (temper/docs/design/client/pages/README.md).
 pub const CHANGES: Style = Style { owner: owner(), token: 180 };
 /// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_MORE: Style = Style { owner: owner(), token: 181 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_MONO: Style = Style { owner: owner(), token: 182 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
-pub const CHANGES_RUNNING: Style = Style { owner: owner(), token: 183 };
-/// Changes page parts (temper/docs/design/client/pages/README.md).
 pub const CHANGES_RED: Style = Style { owner: owner(), token: 184 };
 
 /// The Chats page and its parts (client/pages/README.md).
@@ -996,9 +990,9 @@ pub const NAMES: Names<'static> = Names {
         b"temper-rail-foot",
         b"temper-tabbar",
         b"temper-changes",
-        b"temper-changes-more",
-        b"temper-changes-mono",
-        b"temper-changes-running",
+        b"temper-retired-changes-more",
+        b"temper-retired-changes-mono",
+        b"temper-retired-changes-running",
         b"temper-changes-red",
         b"temper-reserved-185",
         b"temper-reserved-186",

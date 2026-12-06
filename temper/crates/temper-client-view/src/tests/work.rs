@@ -19,7 +19,7 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 
 use temper_fixtures::client_documents::{offered_ways, way_root};
 
-fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
+pub(super) fn rooted(task: u64, title: &[u8], way: &[u8]) -> c::TaskLine {
     let mut row = line(task, title);
     way_root(&mut row, way);
     row
