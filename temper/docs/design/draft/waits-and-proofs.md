@@ -174,7 +174,9 @@ standing role is 6's.
   (`../protocol/configuration/stock-settings.md`, 1). jig keeps the
   operations for procedures and the application's root, a standing
   procedure subscribed to a topic among them
-  (`jig/docs/design/domain/model.md`, 7.3).
+  (`jig/docs/design/domain/model.md`, 7.3), and declares them to no
+  agent of any application, since 3 is jig's rule (the user,
+  2026-12-06).
 - **What a live task already holds stays.** A restored task keeps its
   subscriptions and deferrals as the store holds them
   (`jig/docs/design/domain/tasks/messages.md`, 4); each ends as before,
@@ -187,8 +189,9 @@ standing role is 6's.
   check, a holding's reminder and raise, a deadline, a budget's period,
   a proposal's stall.
 - **A standing role's cadence is data.** Its weekly report's wake is a
-  cadence on the role, set by its template or its start, changed by a
-  person, or proposed by the role for a person to accept. The core wakes
+  cadence template 7 carries, the stock's Mondays at 06:00 UTC, weekly;
+  `role start` may name another, and an Ask temper proposal changes it
+  for a person to accept (the user, 2026-12-06). The core wakes
   the role at each turn of it, with its own reason, in place of the
   timer the role's charter tells it to set today
   (`../domain/agent/standing.md`, 8). The rest of the roles' timers,
@@ -210,17 +213,28 @@ standing role is 6's.
   | Kind | Its proof | Evidence kept |
   |---|---|---|
   | `red` | each of its tests passes in an enumerated judged run of its tier, as now (`../domain/red-findings.md`, 6) | the run |
-  | `flake` | its tests pass enough runs in a row, after the claiming landing, to tell a fix from luck (Open questions) | the runs |
+  | `flake` | its tests pass, in a loop of its own tests after the claiming landing, as many runs in a row as make passing by luck less likely than 5% at its observed rate (below) | the runs |
   | `qa`, `review`, `feedback`, with a test | the test the claim names passes in the first judged run of its tier whose range holds the claiming landing | the run and the test |
   | any kind, no test can show it | a person's acceptance: the finding's filer where a person filed it, else its project's owners, asked in Needs you whether the claiming landing fixes it | the person and when |
 
+- **A flake's count** follows from its rate, the times its finding
+  counts it seen over the enumerated runs of its tier since it was
+  filed: the fewest clean runs that a flake of that rate passes by luck
+  less than 5% of the time (the user, 2026-12-06), 29 for one failing
+  one run in ten, 8 for one in three. A fixed count would prove little:
+  a one-in-ten flake passes three runs in a row by luck 73% of the
+  time. The loop runs the flake's own tests alone, on the first cleared
+  main holding the claiming landing, its cost counted in its tier's
+  budget (`tools/tiers/budgets.md`); a count whose loop that budget
+  can't hold is proved by a person's acceptance instead.
 - **A claim** is a change's `Fixes-finding: n` trailer, in any member
   repository (`../domain/findings.md`, 7), or `Fixes #n` in the home;
   for a finding proved by a test, beside it, `Finding-test: n TEST`,
   TEST the test's full id. The delivery check refuses a claim of a
   test-proved finding that names no test, or a test the change's head
   doesn't list. Its reviewer judges whether the test reproduces the
-  finding: that is judgement, and the reviewer's.
+  finding: that is judgement, and the reviewer's; no run checks that
+  the test failed before the fix (the user, 2026-12-06).
 - **Its states,** moved by events alone: `new`; `routed` by triage;
   `claimed` once a landing that claims it lands, the landing kept;
   closed once proved, its issue closed with a comment naming the
@@ -264,7 +278,20 @@ standing role is 6's.
 
 ## 9. Charters
 
-Each stock charter's words change with the act they describe.
+Each stock charter's words change with the act they describe, in two
+steps (the user, 2026-12-06):
+
+- **With the code:** a goal that removes or renames something a
+  charter names (a tool, a member, a part's `on:` reason) changes those
+  words in the same change, as little as keeps them true, so no charter
+  ever tells an agent to call what it no longer has.
+- **After the work lands:** the rest of this section, the words' flow
+  and the new guidance (claiming a finding, handing one back, marking a
+  change `wake`), is written by chat 36813, which wrote this draft, as
+  one landing the user approves. 11's check that no charter names
+  `subscribe` or a timer lands with it.
+
+What changes:
 
 - **The goal's** (`temper/crates/temper-engine-service-stock/charters/goal.md`): no "Then `subscribe` to
   it" for a person task (5); a line for findings: fix each routed
@@ -304,8 +331,8 @@ Each stock charter's words change with the act they describe.
 - **A delegate's `wake` mark** is an added member of jig's task record,
   `false` by default, kept and restored with it; `start`, `change`,
   `delegate` and `amend` gain the member in the same contract version.
-- **A standing role's cadence** is an added member of where Open
-  questions puts it.
+- **A standing role's cadence** is an added member of template 7's
+  shape and of `role start`, with the stock's as its default.
 
 ## 11. How it's tested
 
@@ -335,24 +362,4 @@ Each stock charter's words change with the act they describe.
 
 ## 12. Open questions
 
-1. **A flake's proof: how many clean runs?** A figure, so the user's.
-   A fixed count proves little: a flake failing one run in ten passes
-   three in a row by luck 73% of the time. Recommendation: a count tied
-   to the flake's observed rate, enough that passing by luck is under a
-   chance the user sets (at 5%, 29 clean runs for one in ten, 8 for one
-   in three), run as a loop of the flake's own tests, not whole tier
-   runs. Alternatives: a fixed count of tier runs in a row; or a
-   person's acceptance for every flake.
-2. **Must a test-proved claim show the test failed before the fix?**
-   Recommendation: the reviewer judges it, as 7 says; a mechanical run
-   of the test at the claim's base costs a second build per claim. The
-   alternative is that run, in the delivery check.
-3. **Where does a standing role's cadence live?** Recommendation:
-   template 7 carries it as data, the stock's Mondays at 06:00 UTC,
-   weekly, which `role start` may name and an Ask temper proposal may
-   change. Alternative: a recurring task under the role
-   (`jig/docs/design/domain/tasks/README.md`, 5), which needs no new
-   member but makes one more task per role.
-4. **Does jig keep the subscribe family for another application's
-   agents?** Recommendation: no, since 3 is jig's rule, and jig's own
-   procedures and the root keep the operations.
+None: the user settled the last four on 2026-12-06.
