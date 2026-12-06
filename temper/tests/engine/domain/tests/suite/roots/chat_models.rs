@@ -28,6 +28,15 @@ conversation = true
 ";
 
 fn chat_world(ways: Option<&[u8]>, usable: bool, template_choice: Option<tasks::ModelEffort>) -> World {
+    chat_world_with_binding(ways, usable, template_choice, false)
+}
+
+fn chat_world_with_binding(
+    ways: Option<&[u8]>,
+    usable: bool,
+    template_choice: Option<tasks::ModelEffort>,
+    bind_to_reviewer: bool,
+) -> World {
     // Both models share the scripted dialect, but each has its own provider and payer account.
     let scripted = stock::box_model();
     let mut models = [(1, SOL, LOW), (2, OPUS, HIGH)].map(|(number, name, effort)| engine::Model {
@@ -63,6 +72,19 @@ fn chat_world(ways: Option<&[u8]>, usable: bool, template_choice: Option<tasks::
     );
     let world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
         config.core.defaults.charters = defaults.charters;
+        if bind_to_reviewer {
+            // Give the deployment a Sol-first charter without changing stock chat's order.
+            let reviewer = config
+                .core
+                .defaults
+                .charters
+                .iter_mut()
+                .find(|row| row.name.as_deref() == Some(b"reviewer"))
+                .expect("stock reviewer charter");
+            std::mem::swap(&mut reviewer.policy.model, &mut reviewer.policy.alternatives[0]);
+            // A copy chat needs write access to its branch.
+            reviewer.policy.modify = true;
+        }
         if let Some(main) = template_choice {
             let chat = config
                 .core
@@ -92,7 +114,12 @@ fn chat_world(ways: Option<&[u8]>, usable: bool, template_choice: Option<tasks::
     let mut files = Vec::new();
     if let Some(ways) = ways {
         files.push((b".temper/ways.toml".as_slice(), ways));
-        files.push((b".temper/charters/chat.md".as_slice(), b"Read the code before giving advice.\n".as_slice()));
+        let chat: &[u8] = if bind_to_reviewer {
+            b"+++\nsettings = 'reviewer'\n+++\nRead the code before giving advice.\n"
+        } else {
+            b"Read the code before giving advice.\n"
+        };
+        files.push((b".temper/charters/chat.md".as_slice(), chat));
         files.extend_from_slice(&REPORT_GOAL[1..]);
     }
     let mut world = work::method_world(world, &files);
@@ -152,6 +179,20 @@ fn a_copy_chat_starts_on_its_persons_preview() {
         assert_run_model(&mut world, task, OPUS, HIGH, None);
         world.oracle_settle();
     }
+}
+
+#[test]
+fn a_copy_chat_starts_on_its_projects_bound_template_preview() {
+    let mut world = chat_world_with_binding(Some(PROJECT_WAYS), true, None, true);
+    let project = me(&mut world);
+    let offered: Vec<_> = project.offer.iter().map(|offered| offered.model).collect();
+    assert_eq!(offered, [SOL_LOW.model, OPUS_HIGH.model]);
+    assert_eq!(preview(&project), Some(SOL_LOW));
+
+    let task = start(&mut world, None);
+    assert_eq!(selection(&world, task), Some(SOL_LOW));
+    assert_run_model(&mut world, task, SOL, LOW, None);
+    world.oracle_settle();
 }
 
 #[test]

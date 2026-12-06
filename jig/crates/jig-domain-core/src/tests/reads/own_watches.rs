@@ -189,6 +189,46 @@ fn idle_frame_watch() -> (Core, Limits, u64, Token) {
 }
 
 #[test]
+fn taking_project_charters_marks_members_frames() {
+    const PROJECT: u32 = 1;
+    const MEMBER_WATCH: u64 = 30;
+    const OUTSIDER_WATCH: u64 = 31;
+    let (mut core, limits, member_sign_in, _) = started_signed_core();
+    let (outsider_sign_in, _) = sign_in(&mut core, &limits, 2);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::People(people::Event::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: 1, role: people::Role::Owner }]),
+        }),
+    ));
+    for (sign_in, watcher) in [(member_sign_in, MEMBER_WATCH), (outsider_sign_in, OUTSIDER_WATCH)] {
+        drop(open(&mut core, &env.limits, sign_in, watcher, Watched::Frame));
+        drop(watch_outputs(
+            &mut core,
+            &env.limits,
+            CoreEvent::Party(crate::engine::party::In::Delivered { watcher: Token::new(watcher) }),
+        ));
+    }
+    drop(finish_watch_outputs(&mut core, &env.limits));
+    let member = core.flights.named_watch(Token::new(MEMBER_WATCH)).unwrap().subject;
+    let outsider = core.flights.named_watch(Token::new(OUTSIDER_WATCH)).unwrap().subject;
+    assert!(!core.watches.subject_marks().contains(&member));
+    assert!(!core.watches.subject_marks().contains(&outsider));
+
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Application(application::In::Charters { set: project_charters::set(1), followers: Box::new([]) }),
+    ));
+    assert_eq!(core.project_charters(PROJECT), 1);
+    assert!(core.watches.subject_marks().contains(&member));
+    assert!(!core.watches.subject_marks().contains(&outsider));
+}
+
+#[test]
 fn finishing_ends_a_watch_whose_subject_is_missing() {
     let (mut core, limits, _, watcher) = idle_frame_watch();
     let subject = core.flights.named_watch(watcher).expect("admitted watch").subject;
