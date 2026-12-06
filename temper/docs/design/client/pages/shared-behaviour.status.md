@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [shared-behaviour.md](shared-behaviour.md).
 
-- **Not yet:** 1, *A task's title on a line* and *A task's words after its title*: pages choose a chat's name over its title place by place, and whether words are only the title is judged by the name's presence, not against the title drawn [in flight: change 36856].
 
 
 

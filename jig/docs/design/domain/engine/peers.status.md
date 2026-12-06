@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [peers.md](peers.md).
 
-- **Not yet:** 5.2: a related task's and a work root's context's title is the first line, and a work root's origin words are the chat's name, else the kept copy, rather than the chat's title [in flight: change 36854].
-- **Not yet:** 5.2: `RelatedTask` carries the name beside its title [in flight: change 36859].
 
 
 

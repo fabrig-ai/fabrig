@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [areas-goals.md](areas-goals.md).
 
-- **Not yet:** 1, *`--title WORDS` names it*: ctl's output names a renamed task by its first line [in flight: change 36854].
 
 - **Not yet:** area 2: `goal start`'s and `milestone new`'s `--budget` in ctl's amount, and `--as-allowed`'s help lines saying what it takes [in flight: change 7671].
 - **Not yet:** area 2: a budget or tasks raised by `task amend` is not

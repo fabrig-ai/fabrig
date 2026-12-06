@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1, *a chip*: its title is the spec's first line, the name a field beside it [in flight: change 36854].
-- **Not yet:** 1, *a chip*: the client's wire and domain carry the name beside the title [in flight: change 36859].
 
 
 
