@@ -367,6 +367,41 @@ that parks leaving an escalation undecided, as a goal parks on its
 repair, runs again on the next thing it hears, the repair's result among
 them (decided 2026-11-24).
 
+**A forced result always wakes its requester** (`../model.md`, 12). A
+delegate's result is *forced* where the delegate ends marked `wake` by
+its requester (below), or is a person task, whose result is an answer:
+a coordinator under `last_or_failure` hears its person's answer while
+its changes still run. The tasks child decides it in the decision that
+ends the delegate and keeps it with the result, as the delegate leaves
+its requester's live list, so a restore keeps it. A forced result
+wakes its requester at once, whatever its policy says of results,
+`never` and `last_or_failure` included, a last success of a task its
+closer ends among them; a live run is relayed it as one its policy lets
+wake it (6), through the ordinary offer fence, and its kind is among
+the reasons of the run it wakes. Until a fence takes it, it is
+awaited: its task is due for it, and no closer is made and no
+*nothing left to await* is judged while it waits (`lifecycle.md`, 2;
+`lifecycle-endings.md`, 3), across a restore too. Delegates that their
+requester's own finish cancels end silent, as before, marked or not,
+and force nothing. A procedure is woken by every result already, and a
+party by none; the rule is an agent task's.
+
+**The `wake` mark** is a delegate's, its requester's choice of whose
+result wakes it, made as freely as it schedules that work (the user,
+2026-12-06), and names nothing but that delegate, so it adds nothing to
+wait for beyond it:
+
+- *Set or cleared* when the delegate is made, by its batch entry
+  (`README.md`, section 4), and on a live delegate by its requester's
+  amendment of the mark, at any time (`changes.md`, 1).
+- *Read at the delegate's end:* marked, its result is forced (above).
+- *Rejudged by an amendment:* marking a delegate already ended, whose
+  result waits in its requester's inbox and no fence has taken, forces
+  that result in that decision, judged then as if it arrived; clearing
+  the mark of a live delegate leaves its result to the policy.
+- *Followed by the stuck walk* as a delegate the policy selects is
+  (`stuck.md`, 2).
+
 A message a run refused, left unread or wasn't offered (2 and 6) is
 judged again when the run ends, as if it arrived then: it wakes the task
 if its kind does, and otherwise waits for the next activation.
@@ -418,6 +453,14 @@ A subscription is a task's standing interest in what changes:
 Subscriptions end with the task. A goal's subscriptions to the topics its
 connectors offer for goals are the core's to keep, not its executor's
 (../model.md, 6.2).
+
+- **Made by mechanics, never by an agent** (`../model.md`, 12). A
+  procedure's step, the application's root for a topic it owes a task,
+  the core for a goal's topics and a deferral's condition (`deferrals.md`,
+  3) make them; no charter declares an agent the subscribe family
+  (`../engine/executors-tools.md`, 1). A run an earlier build declared it
+  to, adopted across a restart, still calls it until it ends, and a
+  subscription a run made before stays until it ends or the task does.
 
 - **One room, every kind alike.** A task holds at most `subscriptions`
   and one more (`README.md`, section 6): to tasks, topics and timers,
@@ -620,7 +663,8 @@ those parts are for.
 - **The kinds that woke it:** each kind of a message waiting in its inbox,
   or of an entry waiting for its decision (`proposals.md`), that its wake policy
   lets wake it when it is activated (3). A kind that rides along without
-  waking it is no reason: a non-last result under `last_or_failure`, or
+  waking it is no reason: a non-last result under `last_or_failure`, not
+  forced (3), or
   news a pace holds, gives none, unless an escalation waits for the task,
   when every message wakes it (3).
 - **An open question is a reason.** While a question the task holds
@@ -678,7 +722,8 @@ those parts are for.
   failure or a cancel, and the result that leaves the task no live
   delegate, for a task its closer ends too, since a live run is no idle
   task and makes no closer (`lifecycle-endings.md`, 3); and under any
-  policy, every result while an escalation waits for the task (3). Such a
+  policy, every forced result, and every result while an escalation
+  waits for the task (3). Such a
   result chooses no part of the live run, which keeps the instructions it
   started with; one the run leaves unread is judged again when the run
   ends (3), where, for a task its closer ends, a last success wakes
