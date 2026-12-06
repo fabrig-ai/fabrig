@@ -371,7 +371,7 @@ fn switching_projects_starts_without_the_old_pick() {
     host.frame();
     host.report(Report::Key(Key::Up));
     host.report(Report::Key(Key::Char('c')));
-    give(&mut host, Event::Tab { tab: Tab::Brief });
+    give(&mut host, Event::Tab { tab: Tab::Status });
     assert!(host.state().closed_chats_shown());
     typed(&mut host, b"/project Project");
     let switched = give(&mut host, Event::Send);

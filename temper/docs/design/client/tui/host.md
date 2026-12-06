@@ -247,8 +247,8 @@ The TUI's host and seam are split from [the TUI](README.md).
   launchpad's reads, kept for its run, whatever page stands
   (`pages/launchpad.md`, 2, *Read once, then kept by watches*); and
   `Event::Projects { open }` as the list of projects comes and goes
-  (`pages/projects.md`, 1); and `Event::Brief { shown }` as the
-  launchpad's Brief tab comes and goes on the screen, `true` in the
+  (`pages/projects.md`, 1); and `Event::StatusTab { shown }` as the
+  launchpad's Status tab comes and goes on the screen, `true` in the
   report after which it first stands, `false` in the one after which
   it no longer does, another tab, another page or the launchpad left
   among them (`pages/launchpad.md`, 3, *Read on demand*). No other
@@ -269,7 +269,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `Dismiss` | Esc on a command's list: `Act::Terminal(terminal::Act::Dismiss)`, clearing the launchpad's row picked too |
   | `Picked { row }` | on the launchpad, a key from the box into its list and the list's moves, `Some(ROW)` the row they reach, the list holding the focus; Esc there, Up at its first row, Down past its last row, `/` or `n` there, or a row no longer drawn, `None`, the focus back in the box, but words typed beginning with "/" keep the row as the object in focus (`pages/keys.md`, 1 and 2) |
   | `WalkFrom { object }` | Enter or Right on a need's row of the launchpad's list: the walk, that need first (`pages/launchpad.md`, 6) |
-  | `Tab { tab }` | on the launchpad, Tab or Shift-Tab, from its list or from its box while no list stands under it, `1` to `4` from its list, `/new` there, or Left from a chat wanting its row: the tab opened (`temper_client_tui::Tab`: `Chats`, `Needs`, `Team`, `Brief`), and from the list the focus on its first row, or in the box where it has none (`pages/keys.md`, 2) |
+  | `Tab { tab }` | on the launchpad, Tab or Shift-Tab, from its list or from its box while no list stands under it, `1` to `4` from its list, `/new` there, or Left from a chat wanting its row: the tab opened (`temper_client_tui::Tab`: `Chats`, `Needs`, `Team`, `Status`), and from the list the focus on its first row, or in the box where it has none (`pages/keys.md`, 2) |
   | `ClosedChats { shown }` | `c` on Chats while the list holds the focus: the closed chats shown or hidden, the pick kept but on a closed chat hidden (`pages/launchpad.md`, 4, *The closed chats*) |
   | `Own { command }` | one of the TUI's own commands pressed or sent alone (`pages/README.md`, *The TUI's own commands*), or on a chat's row of the launchpad's list `Rename` by `r` and `Close` by `d`, Delete or Backspace (`pages/keys.md`, 3), `Own::Ask` going to its place not yet started, the launchpad's words kept for it (`pages/README.md`, 1, *Its words kept*), the row picked cleared and a walk ended (`pages/README.md`, 2, *Not yet started*), `Open` the object in focus opened, `Web`, in front, the box's printed link opened while live, else the web's Home (`box.md`, *`/web`, temper in the browser*), `Talk` its list opened, a choice there `Act::Go` to the role's `Talk`, `Project` "/project " left in the box, so the list of projects stands, `Theme` the theme's list opened (`pages/README.md`, *`/theme`*) |
   | `Back` | Left at a place not yet started's box's start with no list standing: the place ends, starting nothing, and a root its refused start left at `NewChat` goes to `Home { project }` (`pages/README.md`, 2, *Not yet started*); Left at a chat's box's start, an ended chat's among it: to the launchpad as `New` does, wanting the chat's row (`pages/launchpad.md`, 7, *Back from a chat*) |

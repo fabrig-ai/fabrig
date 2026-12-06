@@ -2,8 +2,8 @@
   ▄█▀▀   temper
  ▄█▄█▄█  127.0.0.1:8367
 
- Chats 12   Needs you 4+   Team 4   Brief   Config                                               Tab switches
-                                    ─────
+ Chats 12   Needs you 4+   Team 4   Status   Config                                              Tab switches
+                                    ──────
  Three pieces of work landed since you last looked. One thing needs you.
 
   • 3 changes landed overnight.
@@ -35,8 +35,8 @@
 ..abbb...cccccc...............................................................................................
 .aadddd..eeeeeeeeeeeeee.......................................................................................
 ..............................................................................................................
-.eeeeeeee...eeeeeeeeefff...eeeeee...ggggg...eeeeee...............................................eeeeeeeeeeee.
-....................................ggggg.....................................................................
+.eeeeeeee...eeeeeeeeefff...eeeeee...gggggg...eeeeee..............................................eeeeeeeeeeee.
+....................................gggggg....................................................................
 .ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc......................................
 ..............................................................................................................
 ..e...........................................................................................................
@@ -50,7 +50,7 @@
 ...hhhhhhhhhhh....................................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ...iiiiiiiiiii....................................................jjjjjjjjjjjjjjjjjjjjjjjjeeeeeeeeeeeeeeeeeee.
 ...kkkkkkkkkkk....................................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-...eeeeeeeeeee....................................................lllllllllllllllllllllllleeeeeeeeeeeeeeeeeee.
+...eeeeeeeeeee....................................................ffffffffffffffffffffffffeeeeeeeeeeeeeeeeeee.
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
@@ -59,22 +59,21 @@
 ..............................................................................................................
 ..............................................................................................................
 ..............................................................................................................
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-llmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm............................................................
-mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
-.jjjjjjmmmeeeeemmmeeeeeeeeeeeeeeeeeeeeee....................................................lllllllllllmmmeee.
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+ffllllllllllllllllllllllllllllllllllllllllllllllll............................................................
+llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll
+.jjjjjjllleeeeellleeeeeeeeeeeeeeeeeeeeee....................................................fffffffffffllleee.
 --
 a: fore #1B76FD
 b: fore #00C4FE
 c: bold
 d: fore #8E2CF8
-e: fore #9A9388
-f: fore #F28B82
-g: fore #B1B9F9 bold
-h: fore #A9C8FF
-i: fore #CBBDFD
-j: fore #8FC28F
-k: fore #CBD5E1
-l: fore #B1B9F9
-m: fore #6A655C
+e: fore #7A736A
+f: fore #B8664E
+g: fore #B8664E bold
+h: fore #1E40AF
+i: fore #5B34C9
+j: fore #3F7D4E
+k: fore #334155
+l: fore #B5AEA3
 cursor 29 2

@@ -426,7 +426,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/open`, `/web` in front, `/theme`, `/help`, `/quit`; the welcome's
   `/web`, `/theme`, `/help`, `/log`, `/quit`. No screen offers `/brief`,
   `/needs`, `/chats` or `/tell` (the user's request of 2026-12-05):
-  Tab and `4` reach Brief, Enter on a need's row of Needs you walks it
+  Tab and `4` reach Status, Enter on a need's row of Needs you walks it
   (`launchpad.md`, 6), the Chats tab lists the chats, and a finding is
   filed from the browser (`../../pages/needs-you.md`, 1, *Tell temper*)
   or by an agent. Sent whole, each is words no command of the TUI's
@@ -529,7 +529,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   where pressing it changes what it shows (the user's request of
   2026-12-05). Checked then: `/new` on the launchpad changed nothing
   and is offered on a chat and a talk alone (*Pressed*), and `/brief`
-  on the Brief tab, gone with `/brief`. Every other command offered
+  on the Status tab, gone with `/brief`. Every other command offered
   opens a list, a note, a place, a confirmation or another screen,
   pauses the chat, or opens a page in the browser, `/open` and `/web`,
   else their note.
@@ -758,8 +758,8 @@ out of front, the first row blank in both:
   "Connecting to PLACE" (PLACE as the second line names it), out of
   date in front and a sign-in not kept (`launchpad.md`, 1, *Before a
   project*), or with a project the tab row; the headline, the brief
-  and its byline and the playground's banner are Brief's
-  (`launchpad.md`, 3); on the welcome, out of date, its first
+  and its byline and the playground's banner are the Status
+  tab's (`launchpad.md`, 3); on the welcome, out of date, its first
   section (`../box.md`, *The welcome*). The project's name and
   "playground" are the quiet line's alone (section 1, *The quiet line*;
   `../box.md`).

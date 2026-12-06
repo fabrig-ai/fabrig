@@ -45,8 +45,8 @@ pub enum Event {
     Projects {
         open: bool,
     },
-    /// Whether the launchpad's Brief tab stands (client/tui/pages/launchpad.md, 3).
-    Brief {
+    /// Whether the launchpad's Status tab stands (client/tui/pages/launchpad.md, 3).
+    StatusTab {
         shown: bool,
     },
     /// Offer the terminal once, keeping its watch for the client's lifetime.

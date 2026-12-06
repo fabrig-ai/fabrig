@@ -165,7 +165,7 @@ fn a_roots_refusal_stands_under_your_work_in_flight() {
         },
     );
 
-    let view = build(&root, &on(crate::Tab::Brief));
+    let view = build(&root, &on(crate::Tab::Status));
     let tree = view.tree();
     let heading = f::find(tree, Role::Paragraph, WORK_HEADING);
     assert_eq!(heading.styles.as_slice(), [crate::look::HEAD]);

@@ -40,11 +40,11 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             crate::pages::launchpad::projects(&mut root.pages, env, &root.client, open, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
-        Event::Brief { shown } => {
+        Event::StatusTab { shown } => {
             let mut requests = Queue::uncapped();
-            crate::pages::launchpad::brief(&mut root.pages, env, &root.client, shown, &mut requests);
+            crate::pages::launchpad::status_tab(&mut root.pages, env, &root.client, shown, &mut requests);
             route_pages(root, env, &mut requests, out);
-            if shown && root.pages.launchpad_brief().is_some() {
+            if shown && root.pages.launchpad_status_tab().is_some() {
                 crate::pages::home::look(&mut Routed { root, out }, env);
             }
         }

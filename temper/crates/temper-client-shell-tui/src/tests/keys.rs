@@ -105,10 +105,10 @@ fn numbered_tabs_take_the_first_row_only_when_switching() {
         (Key::Tab, Tab::Config, Some(thinking)),
         (Key::Tab, Tab::Chats, Some(FIRST)),
         (Key::BackTab, Tab::Config, Some(thinking)),
-        (Key::BackTab, Tab::Brief, Some(goal)),
+        (Key::BackTab, Tab::Status, Some(goal)),
         (Key::Char('1'), Tab::Chats, Some(FIRST)),
         (Key::Char('5'), Tab::Config, Some(thinking)),
-        (Key::Char('4'), Tab::Brief, Some(goal)),
+        (Key::Char('4'), Tab::Status, Some(goal)),
         (Key::Char('2'), Tab::Needs, None),
     ] {
         press(&mut host, key);

@@ -114,7 +114,7 @@ Ended
   in focus as it opens: its tag in the column's form (3, *Its tag*), in
   a column as wide as the widest tag the list draws, live and ended,
   painted by its way's place in the project's offer, `tui-way-1` to
-  `tui-way-6` (`../theme.md`, 1, *The ways' colours*), as Brief paints a
+  `tui-way-6` (`../theme.md`, 1, *The ways' colours*), as the Status tab paints a
   piece's (`launchpad.md`, 3, *Your work in flight*), and `tui-hint`
   past six, no longer offered, with no way, or before the offer is read
   (3, *The project's ways*); its title, cut at a word with "…" so that
@@ -181,7 +181,7 @@ Ended
   line's, after "Started " (`chat.md`, 1), the same but "a question";
   and the column's, bare, "goal", "question", "report", "task", which
   "The goal ended" says too. A way's name is its bytes, a non-UTF-8 one
-  with its invalid bytes replaced, as Brief draws one.
+  with its invalid bytes replaced, as the Status tab draws one.
 - **Its state:** "waiting on you" where it is a question the person
   signed in is to answer (its executor that party, its phase a person's,
   `ChipPhase::Person`), which the foot's count of what needs the person

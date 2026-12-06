@@ -691,7 +691,7 @@ fn starting_groups_yield_to_box_states_in_order() {
     }
 }
 
-// Walk (by key, taken, shown object, shown other), brief, opener, revision.
+// Walk (by key, taken, shown object, shown other), Status tab, opener, revision.
 type WalkFacts<'a> = (Option<(jig_client::contract::ObjectKey, bool, bool)>, bool, Option<&'a [u8]>, u64);
 
 fn walk_rows() {
@@ -721,14 +721,14 @@ fn walk_rows() {
             &[walk.clone(), Told::Typed { value: Box::default() }],
             (Some((other, false, false)), false, None, 1),
         ),
-        ("brief", &[Told::Tab { tab: crate::Tab::Brief }], (None, true, None, 1)),
+        ("status", &[Told::Tab { tab: crate::Tab::Status }], (None, true, None, 1)),
         (
-            "same brief",
-            &[Told::Tab { tab: crate::Tab::Brief }, Told::Tab { tab: crate::Tab::Brief }],
+            "same status",
+            &[Told::Tab { tab: crate::Tab::Status }, Told::Tab { tab: crate::Tab::Status }],
             (None, true, None, 1),
         ),
-        ("went keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Went], (None, true, None, 2)),
-        ("send keeps brief", &[Told::Tab { tab: crate::Tab::Brief }, Told::Cleared], (None, true, None, 2)),
+        ("went keeps status", &[Told::Tab { tab: crate::Tab::Status }, Told::Went], (None, true, None, 2)),
+        ("send keeps status", &[Told::Tab { tab: crate::Tab::Status }, Told::Cleared], (None, true, None, 2)),
         ("opener", core::slice::from_ref(&note), (None, false, Some(b"http://example.test/tasks/9"), 1)),
         ("same opener", &[note.clone(), note.clone()], (None, false, Some(b"http://example.test/tasks/9"), 1)),
         ("no opener address", &[Told::NotOpened { address: None }], (None, false, None, 0)),
@@ -737,17 +737,17 @@ fn walk_rows() {
         ("send clears opener", &[note.clone(), Told::Cleared], (None, false, None, 2)),
         (
             "end keeps notes",
-            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::EndWalk],
+            &[Told::Tab { tab: crate::Tab::Status }, note.clone(), walk.clone(), Told::EndWalk],
             (None, true, Some(b"http://example.test/tasks/9"), 4),
         ),
         (
             "went clears the note and walk",
-            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::Went],
+            &[Told::Tab { tab: crate::Tab::Status }, note.clone(), walk.clone(), Told::Went],
             (None, true, None, 4),
         ),
         (
             "send clears the note and walk",
-            &[Told::Tab { tab: crate::Tab::Brief }, note.clone(), walk.clone(), Told::Cleared],
+            &[Told::Tab { tab: crate::Tab::Status }, note.clone(), walk.clone(), Told::Cleared],
             (None, true, None, 4),
         ),
     ];
@@ -761,7 +761,7 @@ fn walk_rows() {
         if let Some(held) = tui.walk() {
             walk = Some((held.first(), held.shown(&object), held.shown(&other)));
         }
-        if (walk, tui.tab() == crate::Tab::Brief, tui.not_opened(), tui.revision()) != *want {
+        if (walk, tui.tab() == crate::Tab::Status, tui.not_opened(), tui.revision()) != *want {
             failures.push(*name).unwrap();
         }
     }

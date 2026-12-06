@@ -276,7 +276,7 @@
   - 11.1 and 11.4: no `/brief` and no `/needs`, and the quiet line says
     "N need you · Tab" on the launchpad, "N need you" alone on a chat
     or a talk, where 11.1 has "N need you · /needs": the launchpad's
-    tabs do what they did, Tab or `4` reaching Brief and Enter on a
+    tabs do what they did, Tab or `4` reaching Status and Enter on a
     need's row of Needs you walking it
     (`../client/tui/pages/README.md`, 1, *The quiet line*, and 2,
     *Offered*; `../client/tui/pages/launchpad.md`, 6). The user's

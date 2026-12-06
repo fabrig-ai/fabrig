@@ -169,8 +169,8 @@ pub struct Host {
     project_events: Vec<bool>,
     projects_open: bool,
     #[cfg(test)]
-    brief_events: Vec<bool>,
-    brief_project: Option<u32>,
+    status_tab_events: Vec<bool>,
+    status_tab_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -252,8 +252,8 @@ impl Host {
             project_events: Vec::new(),
             projects_open: false,
             #[cfg(test)]
-            brief_events: Vec::new(),
-            brief_project: None,
+            status_tab_events: Vec::new(),
+            status_tab_project: None,
             root,
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -590,23 +590,23 @@ impl Host {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
     }
 
-    // The frame, not the selected tab, decides whether Brief is visible.
+    // The frame, not the selected tab, decides whether the Status tab is visible.
     fn draw_report(&mut self, duties: &mut Duties) {
         self.draw();
-        let brief = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Brief) {
+        let status_tab = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Status) {
             self.shown_launchpad()
         } else {
             None
         };
-        if brief == self.brief_project {
+        if status_tab == self.status_tab_project {
             return;
         }
-        if self.brief_project.is_some() {
-            self.step(Event::Brief { shown: false });
+        if self.status_tab_project.is_some() {
+            self.step(Event::StatusTab { shown: false });
         }
-        self.brief_project = brief;
-        if brief.is_some() {
-            self.step(Event::Brief { shown: true });
+        self.status_tab_project = status_tab;
+        if status_tab.is_some() {
+            self.step(Event::StatusTab { shown: true });
         }
         root::settle(&mut self.root, &self.env, &mut self.out);
         self.route(duties);
@@ -922,8 +922,8 @@ impl Host {
             self.project_events.push(*open);
         }
         #[cfg(test)]
-        if let Event::Brief { shown } = &event {
-            self.brief_events.push(*shown);
+        if let Event::StatusTab { shown } = &event {
+            self.status_tab_events.push(*shown);
         }
         root::step(&mut self.root, &self.env, event, &mut self.out);
     }
@@ -2378,7 +2378,7 @@ impl Host {
             Key::Char('1') => tui::Arrow::SelectTab(tui::Tab::Chats),
             Key::Char('2') => tui::Arrow::SelectTab(tui::Tab::Needs),
             Key::Char('3') => tui::Arrow::SelectTab(tui::Tab::Team),
-            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Brief),
+            Key::Char('4') => tui::Arrow::SelectTab(tui::Tab::Status),
             Key::Char('5') => tui::Arrow::SelectTab(tui::Tab::Config),
             Key::Char(' ') if self.view.tab() == Some(tui::Tab::Config) => tui::Arrow::Open,
             Key::Char('c') => tui::Arrow::ClosedChats,
