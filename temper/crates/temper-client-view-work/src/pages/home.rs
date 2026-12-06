@@ -2,6 +2,7 @@
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
 pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
 use crate::common::home::{landed_sentence, top_line};
+mod landing;
 mod progress;
 #[cfg(test)]
 pub(crate) use progress::milestone_headline;
@@ -75,7 +76,7 @@ pub fn main(
                 None => None,
             };
             let counts = dashboard::facts(root, project, tile);
-            tiles::draw(b, w, bindings, project, &facts.status, counts, times, crate::shared::budgets(root));
+            tiles::draw(b, w, bindings, project, &facts, counts, times, crate::shared::budgets(root));
             b.close();
         }
         b.close();
@@ -101,7 +102,7 @@ pub fn main(
         begin_intro(b, root, w, bindings, accounts, name, times);
         to_begin(b, w, bindings, project, name, &facts);
     }
-    foot(b, w, bindings, project, &facts, times);
+    landing::foot(b, w, bindings, project, &facts, times);
     if parts.ask {
         super::home_cards::ask_line(b, root, w, bindings);
     }
@@ -444,42 +445,6 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
     if live.is_some() && known && !root.has_goals(project) {
         text(b, Role::Paragraph, &w.say(Word::HomeChatsSentence, &[]), Some(look::HOME_FACTS));
     }
-    b.close();
-}
-
-fn foot(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32, facts: &Facts, times: &mut Times) {
-    if facts.to_begin() {
-        return;
-    }
-    let status = match &facts.status {
-        Status::Shown(status) => status,
-        Status::TooLarge(refused) => {
-            crate::common::too_large::part(b, w, &w.say(Word::RailHome, &[]), *refused);
-            return;
-        }
-        Status::Unknown => return,
-    };
-    let branch = status.branch.as_ref();
-    let branch = if branch.is_empty() { None } else { Some(branch) };
-    let red = [branch.unwrap_or(b"")];
-    let landing = super::changes::LandingFacts {
-        queued: u64::from(status.queued),
-        last: match &status.last_main {
-            Some(at) => Some(skein_lib::Wall::from_nanos(*at)),
-            None => None,
-        },
-        branch,
-        red: if status.red { &red } else { &[] },
-    };
-    b.open(Role::Paragraph);
-    b.style(look::HOME_FACTS);
-    if w.shell == Shell::Terminal {
-        b.state(State::InlineActs);
-    }
-    b.text(Run::Plain, &w.say(Word::HomeLanding, &[]));
-    super::changes::landing_parts(b, &super::changes::home_landing_line(&landing, w, times), w);
-    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-    go(b, bindings, &w.say(Word::Changes, &[]), Address::Changes { project }, None);
     b.close();
 }
 

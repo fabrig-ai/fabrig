@@ -1339,6 +1339,8 @@ pub enum Word {
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
+    HomeOnTheWay,
+    HomeNothingOnTheWay,
     HomeChatsSentence,
     LookedMinute,
     LookedMinutes,
@@ -3026,7 +3028,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3634;
+const PHRASES: u32 = 3636;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3066,10 +3068,10 @@ const PHRASES: u32 = 3634;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6820;
+const SEGMENTS: u32 = 6824;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82715;
-const ALL: [Word; 2832] = [
+const ENGLISH_BYTES: u32 = 82744;
+const ALL: [Word; 2834] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -4342,6 +4344,8 @@ const ALL: [Word; 2832] = [
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
+    Word::HomeOnTheWay,
+    Word::HomeNothingOnTheWay,
     Word::HomeChatsSentence,
     Word::LookedMinute,
     Word::LookedMinutes,
@@ -7226,6 +7230,8 @@ impl Word {
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
+            Self::HomeOnTheWay => 10283,
+            Self::HomeNothingOnTheWay => 10284,
             Self::HomeChatsSentence => 3626,
             Self::LookedMinute => 3627,
             Self::LookedMinutes => 3670,
@@ -10864,6 +10870,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeBeingGrouped => (&[b"Being grouped"], &[]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
+        Word::HomeOnTheWay => (&[b"", b" on the way"], &[Number]),
+        Word::HomeNothingOnTheWay => (&[b"nothing on the way"], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change."], &[]),
         Word::LookedMinute => (&[b"a minute"], &[]),
         Word::LookedMinutes => (&[b"", b" minutes"], &[Number]),

@@ -465,9 +465,10 @@
     project's `changes`, and for every project at start once the forge's
     rows are restored; a count that moves marks `status`. So it always
     equals what `changes`, made then, counts, and `changes` is marked
-    wherever a queue's members can move. `red`, whether the
-    home repository's landing branch is red; and `branch`, its name, at
-    most 1024 bytes, empty with no home;
+    wherever a queue's members can move. Home's tile and foot instead add
+    `waiting` and in-flight `members` in the `changes` document's `home`
+    queue (9). `red`, whether the home repository's landing branch is red;
+    and `branch`, its name, at most 1024 bytes, empty with no home;
   - `main`, u64, the pieces of work landed into main, a goal once and a
     change of no goal once (`../../domain/forge/attention.md`, 2);
     `last_main`, the time of the latest, option; `seen_main`, u64, the

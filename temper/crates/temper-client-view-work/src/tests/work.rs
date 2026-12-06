@@ -1901,13 +1901,13 @@ fn dashboard_foot_reads_branch_age_without_recent_landings() {
     let (status_only, _) = page.tree(&words);
     assert!(has(&status_only, "trunk last moved 2 min ago"));
     assert!(has(&status_only, "trunk red"));
-    assert!(has(&status_only, "nothing queued"), "the foot reads the status, not Changes");
+    assert!(!has(&status_only, "on the way"), "the foot cannot count before Changes arrives");
     assert!(!has(&status_only, "nothing has landed yet"));
 
     page.populate(false);
     let (ready, _) = page.tree(&words);
     assert!(has(&ready, "trunk last moved 2 min ago"));
-    assert!(has(&ready, "nothing queued"));
+    assert!(has(&ready, "nothing on the way"));
     assert!(has(&ready, "trunk red"));
     assert!(styled(&ready, look::WORK_DAY_ROW).is_empty());
 }

@@ -642,6 +642,7 @@ pub struct Facts {
     pub skip: Skip,
     pub skip_refused: bool,
     pub status: Status,
+    pub landing_queue: Result<Option<dashboard::LandingQueue>, jig_client::TooLarge>,
     pub decided: Option<super::decided::Shown>,
 }
 /// The status document the page can draw, if any.
@@ -877,6 +878,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         skip,
         skip_refused,
         status: Status::Unknown,
+        landing_queue: Ok(None),
         decided: None,
     };
     if !facts.to_begin()
@@ -886,6 +888,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             Some(refused) => Status::TooLarge(refused),
             None => home.shown_status(),
         };
+        facts.landing_queue = dashboard::read_landing_queue(root, project);
         facts.mode = home.mode();
         if home.document.is_some() {
             facts.refreshing_from = home.refreshing_from;
