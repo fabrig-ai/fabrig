@@ -88,11 +88,23 @@
   (`see/person/changes.rs`). The forge's panel holds no task title or
   gate and role names to give them.
 
-- **Not yet:** 1, *Its tests*: the engine world has no ended goal and
-  no queued change, so `goals ended` and `changes` read empty there and
-  their rows are held by smith's hand-made documents alone; the other
-  project's work is checked absent from every answer by its words alone,
-  not its tasks' numbers or the project's name.
+- **Not yet:** 1, *Its tests*: the engine world has no queued change,
+  so `changes` reads empty there and its rows are held by smith's
+  hand-made documents alone; the other project's work is checked absent
+  from every answer by its words alone, not its tasks' numbers or the
+  project's name.
+
+- **Not yet:** 1, *Its tests*: the engine world has no ended goal, so
+  `goals ended` reads empty there and its rows are held by smith's
+  hand-made documents alone [in flight: change 36877].
+
+- **Not yet:** 1, `goals` and `goals ended`: a goal's report headline is
+  looked for in the first page of the project's goal notes alone
+  (`temper-engine-domain-see`'s `person.rs` reads `Read::Notes` from
+  its start), which holds the
+  oldest goals' notes, so in a project with many goals a recent goal's
+  reads `report: not read` (`see-pages.md`, 6). Found by reading,
+  2026-12-06.
 
 - **Departs:** 1, *Unknown*: an unknown address answers with
   `ask.txt`'s line of addresses and, in its settings bracket,
