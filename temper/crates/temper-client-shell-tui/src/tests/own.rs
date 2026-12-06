@@ -396,8 +396,11 @@ pub(super) fn picker_host() -> Host {
 }
 
 pub(super) fn picker_host_with_speeds(speeds: List<w::SettingSpeed>) -> Host {
-    let (mut host, watch, _) = signed_host(true);
-    let model = w::MeModel {
+    picker_host_with_catalogue(&List::from_boxed(Box::new([picker_model(speeds)])), &List::with_capacity(0))
+}
+
+pub(super) fn picker_model(speeds: List<w::SettingSpeed>) -> w::MeModel {
+    w::MeModel {
         new_until: None,
         number: 1,
         source: w::ModelSource::Stock,
@@ -415,13 +418,18 @@ pub(super) fn picker_host_with_speeds(speeds: List<w::SettingSpeed>) -> Host {
         picker: true,
         speeds,
         speed: None,
-    };
+    }
+}
+
+pub(super) fn picker_host_with_catalogue(models: &List<w::MeModel>, defaults: &List<w::MeDefault>) -> Host {
+    let (mut host, watch, _) = signed_host(true);
     let mut me = launchpad_me(true);
     let mut projects = Vec::new();
     let mut reader = Reader::new(&me.projects);
     while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
         let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
-        project.models = List::from_boxed(Box::new([model.clone()]));
+        project.models = models.clone();
+        project.defaults = defaults.clone();
         projects.push(project_bytes(&project));
     }
     me.projects = pieces(&projects);

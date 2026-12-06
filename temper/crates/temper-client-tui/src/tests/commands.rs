@@ -101,15 +101,7 @@ fn root_with(
     if let Some(project) = me.projects.get_mut(0) {
         project.templates = List::from_boxed(Box::new([template(1), template(5)]));
         if picker {
-            project.defaults = List::from_boxed(Box::new([c::MeDefault {
-                template: d::pages::chats::ASKING_TEMPLATE,
-                choice: c::LlmChoice {
-                    account: Some(1),
-                    main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-                    subagents: List::with_capacity(0),
-                    later: None,
-                },
-            }]));
+            project.defaults = super::foot::model_defaults();
             let mut model = model();
             if !efforts {
                 model.efforts.clear();

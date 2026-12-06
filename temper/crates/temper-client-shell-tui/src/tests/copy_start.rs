@@ -60,15 +60,40 @@ fn send(host: &mut Host) -> Duties {
     stored(host, duties)
 }
 
+fn previewed_host() -> Host {
+    let catalogue = [
+        (jig_client::shapes::CHAT, b"gpt-6.2-sol".as_slice(), b"GPT-6.2 Sol".as_slice()),
+        (temper_client_domain::pages::chats::ASKING_TEMPLATE, b"claude-opus-5-5", b"Claude Opus 5.5"),
+    ];
+    let models = catalogue.map(|(number, name, shown)| w::MeModel {
+        number,
+        name: name.into(),
+        shown: Some(shown.into()),
+        ..own::picker_model(List::with_capacity(0))
+    });
+    let defaults = catalogue.map(|(template, name, _)| w::MeDefault {
+        template,
+        choice: w::LlmChoice {
+            account: None,
+            main: w::ModelEffort { model: name.into(), effort: Some(b"high".as_slice().into()), speed: None },
+            subagents: List::with_capacity(0),
+            later: None,
+        },
+    });
+    own::picker_host_with_catalogue(&List::from_boxed(Box::new(models)), &List::from_boxed(Box::new(defaults)))
+}
+
 #[test]
 fn plain_launchpad_words_start_one_chat_in_a_copy() {
-    let (mut host, _, _) = signed_host(true);
+    let mut host = previewed_host();
+    let before = text(&mut host);
     let duties = send(&mut host);
     let (_, work) = one_start(&duties);
     assert_eq!(
         (work.project, work.words.as_ref(), work.budget, work.llm),
         (PROJECT, WORDS, Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })), None)
     );
+    assert!(before.contains("● Live · Project · GPT-6.2 Sol · high"), "{before}");
     empty(&host.report(Report::Key(Key::Enter)));
 }
 
