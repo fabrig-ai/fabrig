@@ -276,7 +276,7 @@ HeldRecord: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 HeldTimeout: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
 HistoryAfter: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryAfterVerdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-HistoryAnswer: ceilings encoded=90570 decoded=106496; at_most(3) encoded=843 decoded=1200
+HistoryAnswer: ceilings encoded=123562 decoded=140032; at_most(3) encoded=873 decoded=1281
 HistoryAnswered: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 HistoryAsk: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryAsked: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
@@ -288,9 +288,10 @@ HistoryDelegateOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decod
 HistoryDelivered: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryDeparted: ceilings encoded=77 decoded=0; at_most(3) encoded=77 decoded=0
 HistoryDeparture: ceilings encoded=76 decoded=0; at_most(3) encoded=76 decoded=0
+HistoryDestination: ceilings encoded=1030 decoded=1024; at_most(3) encoded=9 decoded=3
 HistoryEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryEnding: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-HistoryEvent: ceilings encoded=2829 decoded=3072; at_most(3) encoded=267 decoded=144
+HistoryEvent: ceilings encoded=3860 decoded=4096; at_most(3) encoded=277 decoded=147
 HistoryFormed: ceilings encoded=2694 decoded=3072; at_most(3) encoded=132 decoded=144
 HistoryGate: ceilings encoded=34 decoded=0; at_most(3) encoded=34 decoded=0
 HistoryGateEnded: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
@@ -318,7 +319,7 @@ HistoryMember: ceilings encoded=42 decoded=0; at_most(3) encoded=42 decoded=0
 HistoryNumber: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 HistoryOf: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 HistoryOn: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-HistoryPage: ceilings encoded=90567 decoded=106496; at_most(3) encoded=840 decoded=1200
+HistoryPage: ceilings encoded=123559 decoded=140032; at_most(3) encoded=870 decoded=1281
 HistoryPause: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryPaused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryProbeEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -327,7 +328,7 @@ HistoryProved: ceilings encoded=708 decoded=1536; at_most(3) encoded=37 decoded=
 HistoryRead: ceilings encoded=49 decoded=0; at_most(3) encoded=49 decoded=0
 HistoryRecorded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryRecordedState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-HistoryReply: ceilings encoded=90568 decoded=106496; at_most(3) encoded=841 decoded=1200
+HistoryReply: ceilings encoded=123560 decoded=140032; at_most(3) encoded=871 decoded=1281
 HistoryRepository: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 HistoryRoundCause: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 HistoryRoundEnded: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

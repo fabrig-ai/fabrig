@@ -191,6 +191,10 @@ fn prepare_conflicts_distinguish_the_branch_from_an_earlier_member() {
         let got = events(&world, 52);
         let conflict = got.iter().position(|e| matches!(e.what, h::What::Conflict { .. })).unwrap();
         assert_eq!(got[conflict].what, h::What::Conflict { with: expected, files: 0, left: None });
+        assert_eq!(
+            got[conflict].destination,
+            Some(h::Destination { branch: b"main".as_slice().into(), landing_branch: None })
+        );
         assert!(matches!(got[conflict + 1].what, h::What::Departed { line: h::Line::Landing, .. }));
     }
 }
@@ -217,6 +221,7 @@ fn a_reported_settlement_is_written_when_the_prefix_is_taken_and_not_again() {
             events(&world, 52).into_iter().filter(|e| matches!(e.what, h::What::Settled { .. })).collect();
         let [event] = settled.as_slice() else { panic!("expected one settlement: {settled:?}") };
         assert_eq!(event.what, h::What::Settled { with: expected, files: 3 });
+        assert_eq!(event.destination, Some(h::Destination { branch: b"main".as_slice().into(), landing_branch: None }));
         assert_eq!(event.landing, Some(h::InLanding { task: LANDING, round, unit: member.unit }));
         assert_eq!((event.operation, event.attempt), (LANDING, u32::from(round)));
         assert_eq!((event.head, event.base), (member.head, member.base));

@@ -14,6 +14,7 @@ fn step(row: &LandingRow, what: history::What, head: Option<api::Commit>) -> his
         operation: history::Operation::Of(row.landing.task),
         attempt: u32::from(row.landing.preparation),
         source_at: None,
+        destination: None,
     }
 }
 

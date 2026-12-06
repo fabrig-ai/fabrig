@@ -2090,6 +2090,10 @@ pub fn history_of_to_domain(record: temper_client_protocol_wire::v1::HistoryOf) 
             let temper_client_protocol_wire::v1::HistoryTask { task: held } = held;
             held
         }),
+        temper_client_protocol_wire::v1::HistoryOf::ChangeWall(held) => temper_engine_domain_forge::history::Of::ChangeWall({
+            let temper_client_protocol_wire::v1::HistoryTask { task: held } = held;
+            held
+        }),
     }
 }
 
@@ -2533,8 +2537,23 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
     })
 }
 
+#[must_use]
+pub fn history_destination_to_record(value: &temper_engine_domain_forge::history::Destination) -> temper_client_protocol_wire::v1::HistoryDestination {
+    let temper_engine_domain_forge::history::Destination { branch: field_000000, landing_branch: field_000001 } = value;
+    temper_client_protocol_wire::v1::HistoryDestination {
+        branch: field_000000.clone(),
+        landing_branch: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn history_event_to_record(value: &temper_engine_domain_forge::history::Event) -> Result<temper_client_protocol_wire::v1::HistoryEvent, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::history::Event { project: field_000000, number: field_000001, at: field_000002, source_at: field_000003, change: field_000004, repository: field_000005, landing: field_000006, head: field_000007, base: field_000008, operation: field_000009, attempt: field_000010, what: field_000011 } = value;
+    let temper_engine_domain_forge::history::Event { project: field_000000, number: field_000001, at: field_000002, source_at: field_000003, change: field_000004, repository: field_000005, landing: field_000006, head: field_000007, base: field_000008, operation: field_000009, attempt: field_000010, what: field_000011, destination: field_000012 } = value;
     Ok(temper_client_protocol_wire::v1::HistoryEvent {
         project: *field_000000,
         number: *field_000001,
@@ -2571,7 +2590,14 @@ pub fn history_event_to_record(value: &temper_engine_domain_forge::history::Even
         },
         operation: *field_000009,
         attempt: *field_000010,
-        what: history_what_to_record(field_000011)?
+        what: history_what_to_record(field_000011)?,
+        destination: match field_000012 {
+            Some(item) => {
+                let converted = history_destination_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

@@ -1443,6 +1443,7 @@ fn landing_events_keep_their_time_through_the_steps_row_save() {
                 operation: Operation::Own,
                 attempt: 0,
                 source_at: None,
+                destination: None,
             },
             &mut out,
         )

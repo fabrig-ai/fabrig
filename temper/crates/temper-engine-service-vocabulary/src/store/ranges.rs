@@ -156,6 +156,9 @@ fn history_intervals(range: &temper_engine_domain_forge::HistoryRange) -> Option
         HistoryRange::Change { project, change } => {
             (Key::HistoryChange { project: *project, change: *change, number: 0 }, 8)
         }
+        HistoryRange::ChangeWall { project, change } => {
+            (Key::HistoryWall { project: *project, change: *change, wall_order: 0, number: 0 }, 16)
+        }
         HistoryRange::Landing { project, landing } => {
             (Key::HistoryLanding { project: *project, landing: *landing, number: 0 }, 8)
         }

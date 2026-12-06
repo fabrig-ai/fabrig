@@ -8,6 +8,7 @@ use skein_lib::Wall;
 pub enum HistoryRange {
     Events { project: u32 },
     Change { project: u32, change: u64 },
+    ChangeWall { project: u32, change: u64 },
     Landing { project: u32, landing: u64 },
     Last { project: u32 },
     Numbers { project: u32, numbers: Box<[u64]> },
@@ -27,6 +28,10 @@ impl HistoryRange {
             }
             Self::Change { project, change } => {
                 let Key::HistoryChange { project: found, change: task, .. } = key else { return false };
+                project == found && change == task
+            }
+            Self::ChangeWall { project, change } => {
+                let Key::HistoryWall { project: found, change: task, .. } = key else { return false };
                 project == found && change == task
             }
             Self::Landing { project, landing } => {
@@ -49,6 +54,21 @@ pub enum Of {
     Project,
     Change(u64),
     Landing(u64),
+    ChangeWall(u64),
+}
+impl Of {
+    #[must_use]
+    pub fn mode(self) -> Mode {
+        match self {
+            Self::Project | Self::Change(_) | Self::Landing(_) => Mode::Forward,
+            Self::ChangeWall(_) => Mode::Wall,
+        }
+    }
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Mode {
+    Forward,
+    Wall,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Query {
@@ -60,13 +80,18 @@ pub struct Query {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Cursor {
+    pub mode: Mode,
     pub upper: u64,
     pub after: u64,
 }
 impl Cursor {
     pub fn encode(self) -> Box<[u8]> {
         let mut writer = skein_lib::Writer::new(17);
-        writer.put(&[1]).expect("cursor version fits");
+        let tag = match self.mode {
+            Mode::Forward => 1,
+            Mode::Wall => 2,
+        };
+        writer.put(&[tag]).expect("cursor mode fits");
         writer.put(&self.upper.to_be_bytes()).expect("cursor upper fits");
         writer.put(&self.after.to_be_bytes()).expect("cursor after fits");
         writer.finish()
@@ -76,9 +101,11 @@ impl Cursor {
             return None;
         }
         let mut bytes = bytes.iter();
-        if bytes.next() != Some(&1) {
-            return None;
-        }
+        let mode = match bytes.next()? {
+            1 => Mode::Forward,
+            2 => Mode::Wall,
+            _ => return None,
+        };
         let mut upper = [0; 8];
         let mut after = [0; 8];
         for byte in &mut upper {
@@ -87,7 +114,7 @@ impl Cursor {
         for byte in &mut after {
             *byte = *bytes.next()?;
         }
-        Some(Self { upper: u64::from_be_bytes(upper), after: u64::from_be_bytes(after) })
+        Some(Self { mode, upper: u64::from_be_bytes(upper), after: u64::from_be_bytes(after) })
     }
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

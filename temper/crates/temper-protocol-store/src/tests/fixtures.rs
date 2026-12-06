@@ -198,7 +198,7 @@ fn client_key(random: &mut Rng) -> skein_forge_client::Key {
 #[expect(clippy::too_many_lines, reason = "one draw covers the durable key families")]
 pub fn key(random: &mut Rng) -> top::Key {
     let number = random.next_u64();
-    match random.below(45) {
+    match random.below(46) {
         0 => top::Key::Call(top::NamedCall {
             task: number,
             attempt: random.next_u64(),
@@ -274,6 +274,12 @@ pub fn key(random: &mut Rng) -> top::Key {
             project: u32::try_from(number & u64::from(u32::MAX)).unwrap(),
             number,
             change: random.next_u64(),
+        },
+        45 => top::Key::HistoryWall {
+            project: u32::try_from(number & u64::from(u32::MAX)).unwrap(),
+            change: random.next_u64(),
+            wall_order: !random.next_u64(),
+            number,
         },
         36 => top::Key::Follow {
             project: u32::try_from(random.below(4_294_967_296)).expect("u32"),

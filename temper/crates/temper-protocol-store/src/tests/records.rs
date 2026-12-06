@@ -2451,6 +2451,7 @@ fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
         operation: 61,
         attempt: 1,
         what: h::What::Departed { line: h::Line::Landing, cause: h::Departure::Landing(why) },
+        destination: None,
     });
     for row in [forge::Stored::Landing(row), event] {
         let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).expect("stored key");

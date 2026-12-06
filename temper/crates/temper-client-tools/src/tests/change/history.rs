@@ -45,6 +45,7 @@ fn event(number: u64) -> w::HistoryEvent {
         operation: number,
         attempt: 0,
         what: w::HistoryWhat::Ready,
+        destination: None,
     }
 }
 fn cursor(number: u64) -> [u8; 17] {

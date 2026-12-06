@@ -88,7 +88,16 @@ fn write(d: &mut Domain, env: &Env<Limits>, row: &mut ChangeRow, step: h::Step, 
 }
 
 fn step(d: &Domain, row: &ChangeRow, what: h::What, operation: h::Operation) -> h::Step {
-    h::Step { what, landing: landing(d, row), head: None, base: None, operation, attempt: 0, source_at: None }
+    h::Step {
+        what,
+        landing: landing(d, row),
+        head: None,
+        base: None,
+        operation,
+        attempt: 0,
+        source_at: None,
+        destination: None,
+    }
 }
 
 fn ended(state: &c::State) -> Option<h::Ending> {
@@ -467,6 +476,7 @@ fn intervals(
     let open = in_line && !approval && !kept && known;
     if open && ready.is_none() {
         let mut event = step(d, row, h::What::Ready, h::Operation::Own);
+        event.destination = crate::change_history::destination(&row.base);
         event.head = row.change.last_head;
         let number = write(d, env, row, event, out);
         row.history.as_mut().expect("written ready").ready = Some(number);

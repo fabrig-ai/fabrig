@@ -111,6 +111,7 @@ fn erase_page(
 ) {
     let project = history.project;
     let mut ended = next.is_none();
+    let mut erased = false;
     for row in rows {
         let Stored::HistoryChange(index) = row else { return };
         if index.number > last.number {
@@ -119,10 +120,18 @@ fn erase_page(
         }
         out.push(Request::Erase { key: Key::HistoryChange { project, change: last.change, number: index.number } });
         out.push(Request::Erase { key: Key::HistoryEvent { project, number: index.number } });
+        if let Some(at) = index.at {
+            let key = super::WallIndex { project, change: last.change, number: index.number, at }.key();
+            out.push(Request::Erase { key });
+        }
         if let Some(landing) = index.landing {
             out.push(Request::Erase { key: Key::HistoryLanding { project, landing, number: index.number } });
         }
+        erased = true;
         history.kept = history.kept.checked_sub(1).expect("one kept event per index");
+    }
+    if erased {
+        read::swept(d, project, last.change);
     }
     history.sweeping = if ended { None } else { Some(last.change) };
     if ended {

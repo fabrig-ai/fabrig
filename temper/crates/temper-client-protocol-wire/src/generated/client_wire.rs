@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8f, 0xa9, 0x4a, 0x89, 0x38, 0x36, 0xa8, 0x81, 0x7b, 0x36, 0x32, 0x10, 0xca, 0x75, 0xfe, 0xa7, 0x0c, 0x0c, 0xdb,
-    0x2c, 0xb9, 0x74, 0xa5, 0x6b, 0xb2, 0x31, 0x3b, 0x8f, 0x79, 0xf7, 0x9f, 0x83,
+    0x2c, 0x29, 0xe4, 0x9c, 0x3f, 0x34, 0xbc, 0x62, 0x24, 0x68, 0x81, 0x44, 0x79, 0x19, 0x65, 0xeb, 0x92, 0x9b, 0xd1,
+    0x3f, 0x1f, 0x72, 0xe6, 0xfd, 0x58, 0xfc, 0x17, 0x8f, 0x55, 0x6a, 0x0a, 0x5e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -251,6 +251,7 @@ pub struct Limits {
     pub history_formed_members: u32,
     pub history_proved_proofs: u32,
     pub history_hold_reason: u32,
+    pub history_destination_branch: u32,
     pub history_page_events: u32,
     pub limits_read_after_some: u32,
     pub limit_setting_reason: u32,
@@ -757,6 +758,7 @@ pub const CEILINGS: Limits = Limits {
     history_formed_members: 64,
     history_proved_proofs: 64,
     history_hold_reason: 256,
+    history_destination_branch: 1_024,
     history_page_events: 32,
     limits_read_after_some: 64,
     limit_setting_reason: 120,
@@ -1263,6 +1265,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "history_formed_members",
     "history_proved_proofs",
     "history_hold_reason",
+    "history_destination_branch",
     "history_page_events",
     "limits_read_after_some",
     "limit_setting_reason",
@@ -1773,6 +1776,7 @@ impl Limits {
             self.history_formed_members,
             self.history_proved_proofs,
             self.history_hold_reason,
+            self.history_destination_branch,
             self.history_page_events,
             self.limits_read_after_some,
             self.limit_setting_reason,
@@ -2284,6 +2288,7 @@ impl Limits {
             history_formed_members: self.history_formed_members.min(most),
             history_proved_proofs: self.history_proved_proofs.min(most),
             history_hold_reason: self.history_hold_reason.min(most),
+            history_destination_branch: self.history_destination_branch.min(most),
             history_page_events: self.history_page_events.min(most),
             limits_read_after_some: self.limits_read_after_some.min(most),
             limit_setting_reason: self.limit_setting_reason.min(most),
@@ -2803,6 +2808,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HISTORY_FORMED_MEMBERS,
     paths::HISTORY_PROVED_PROOFS,
     paths::HISTORY_HOLD_REASON,
+    paths::HISTORY_DESTINATION_BRANCH,
     paths::HISTORY_PAGE_EVENTS,
     paths::LIMITS_READ_AFTER,
     paths::LIMIT_SETTING_REASON,
@@ -4153,6 +4159,9 @@ pub mod paths {
     pub const HISTORY_UNREADY_STEP_WHY: Path = Path::new("HistoryUnreadyStep.why");
     pub const HISTORY_UNREADY_STEP_TAIL: Path = Path::new("HistoryUnreadyStep (tail)");
     pub const HISTORY_WHAT_TAG: Path = Path::new("HistoryWhat (tag)");
+    pub const HISTORY_DESTINATION_BRANCH: Path = Path::new("HistoryDestination.branch");
+    pub const HISTORY_DESTINATION_LANDING_BRANCH: Path = Path::new("HistoryDestination.landing_branch");
+    pub const HISTORY_DESTINATION_TAIL: Path = Path::new("HistoryDestination (tail)");
     pub const HISTORY_EVENT_PROJECT: Path = Path::new("HistoryEvent.project");
     pub const HISTORY_EVENT_NUMBER: Path = Path::new("HistoryEvent.number");
     pub const HISTORY_EVENT_AT: Path = Path::new("HistoryEvent.at");
@@ -4165,6 +4174,7 @@ pub mod paths {
     pub const HISTORY_EVENT_OPERATION: Path = Path::new("HistoryEvent.operation");
     pub const HISTORY_EVENT_ATTEMPT: Path = Path::new("HistoryEvent.attempt");
     pub const HISTORY_EVENT_WHAT: Path = Path::new("HistoryEvent.what");
+    pub const HISTORY_EVENT_DESTINATION: Path = Path::new("HistoryEvent.destination");
     pub const HISTORY_EVENT_TAIL: Path = Path::new("HistoryEvent (tail)");
     pub const HISTORY_PAGE_EVENTS: Path = Path::new("HistoryPage.events");
     pub const HISTORY_PAGE_AFTER: Path = Path::new("HistoryPage.after");
@@ -23930,6 +23940,7 @@ pub enum HistoryOf {
     Project,
     Change(HistoryTask),
     Landing(HistoryTask),
+    ChangeWall(HistoryTask),
 }
 
 // Record: HistoryOf.
@@ -23938,7 +23949,8 @@ impl HistoryOf {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("HistoryTask"),
         skein_codec::bounds::Node::Named("HistoryTask"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("HistoryTask"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -23971,6 +23983,7 @@ impl Record for HistoryOf {
             Self::Project => field::put(out, &[0], paths::HISTORY_OF_TAG),
             Self::Change(value) => { field::put(out, &[1], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
             Self::Landing(value) => { field::put(out, &[2], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
+            Self::ChangeWall(value) => { field::put(out, &[3], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -23980,7 +23993,8 @@ impl Record for HistoryOf {
             0 => Ok(Self::Project),
             1 => Ok(Self::Change(HistoryTask::read(limits, reader)?)),
             2 => Ok(Self::Landing(HistoryTask::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::HISTORY_OF_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::ChangeWall(HistoryTask::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::HISTORY_OF_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -27188,6 +27202,61 @@ impl Record for HistoryWhat {
     }
 }
 
+// Type: HistoryDestination.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HistoryDestination {
+    pub branch: Box<[u8]>,
+    pub landing_branch: Option<bool>,
+}
+
+// Record: HistoryDestination.
+impl HistoryDestination {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, history_destination_branch) },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 6;
+}
+
+impl Record for HistoryDestination {
+    type Limits = Limits;
+    const TAIL: Path = paths::HISTORY_DESTINATION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryDestination")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryDestination")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.history_destination_branch.min(CEILINGS.history_destination_branch) }, &self.branch, limits, out, paths::HISTORY_DESTINATION_BRANCH)?;
+        field::write(field::Optional { item: field::Boolean }, &self.landing_branch, limits, out, paths::HISTORY_DESTINATION_LANDING_BRANCH)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.history_destination_branch.min(CEILINGS.history_destination_branch) }, limits, reader, paths::HISTORY_DESTINATION_BRANCH)?,
+            landing_branch: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::HISTORY_DESTINATION_LANDING_BRANCH)?,
+        })
+    }
+}
+
 // Type: HistoryEvent.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HistoryEvent {
@@ -27203,6 +27272,7 @@ pub struct HistoryEvent {
     pub operation: u64,
     pub attempt: u32,
     pub what: HistoryWhat,
+    pub destination: Option<HistoryDestination>,
 }
 
 // Record: HistoryEvent.
@@ -27224,11 +27294,13 @@ impl HistoryEvent {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("HistoryWhat"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8, 10, 12, 13, 14, 15] },
+        skein_codec::bounds::Node::Named("HistoryDestination"),
+        skein_codec::bounds::Node::Option { item: 16 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 8, 10, 12, 13, 14, 15, 17] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 212;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for HistoryEvent {
@@ -27265,6 +27337,7 @@ impl Record for HistoryEvent {
         field::write(field::U64, &self.operation, limits, out, paths::HISTORY_EVENT_OPERATION)?;
         field::write(field::U32, &self.attempt, limits, out, paths::HISTORY_EVENT_ATTEMPT)?;
         field::write(field::Nested, &self.what, limits, out, paths::HISTORY_EVENT_WHAT)?;
+        field::write(field::Optional { item: field::Nested }, &self.destination, limits, out, paths::HISTORY_EVENT_DESTINATION)?;
         Ok(())
     }
 
@@ -27282,6 +27355,7 @@ impl Record for HistoryEvent {
             operation: field::read(field::U64, limits, reader, paths::HISTORY_EVENT_OPERATION)?,
             attempt: field::read(field::U32, limits, reader, paths::HISTORY_EVENT_ATTEMPT)?,
             what: field::read(field::Nested, limits, reader, paths::HISTORY_EVENT_WHAT)?,
+            destination: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HISTORY_EVENT_DESTINATION)?,
         })
     }
 }
@@ -27334,7 +27408,7 @@ impl Record for HistoryPage {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Sequence { limit: limits.history_page_events.min(CEILINGS.history_page_events), minimum: 51, item: field::Nested }, &self.events, limits, out, paths::HISTORY_PAGE_EVENTS)?;
+        field::write(field::Sequence { limit: limits.history_page_events.min(CEILINGS.history_page_events), minimum: 52, item: field::Nested }, &self.events, limits, out, paths::HISTORY_PAGE_EVENTS)?;
         field::write(field::Optional { item: field::Fixed::<17> }, &self.after, limits, out, paths::HISTORY_PAGE_AFTER)?;
         field::write(field::U64, &self.upper, limits, out, paths::HISTORY_PAGE_UPPER)?;
         field::write(field::Optional { item: field::U64 }, &self.whole_since, limits, out, paths::HISTORY_PAGE_WHOLE_SINCE)?;
@@ -27343,7 +27417,7 @@ impl Record for HistoryPage {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            events: field::read(field::Sequence { limit: limits.history_page_events.min(CEILINGS.history_page_events), minimum: 51, item: field::Nested }, limits, reader, paths::HISTORY_PAGE_EVENTS)?,
+            events: field::read(field::Sequence { limit: limits.history_page_events.min(CEILINGS.history_page_events), minimum: 52, item: field::Nested }, limits, reader, paths::HISTORY_PAGE_EVENTS)?,
             after: field::read(field::Optional { item: field::Fixed::<17> }, limits, reader, paths::HISTORY_PAGE_AFTER)?,
             upper: field::read(field::U64, limits, reader, paths::HISTORY_PAGE_UPPER)?,
             whole_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HISTORY_PAGE_WHOLE_SINCE)?,
@@ -47588,6 +47662,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HistoryDelivered", nodes: HistoryDelivered::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryDeparted", nodes: HistoryDeparted::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryDeparture", nodes: HistoryDeparture::SHAPE },
+    skein_codec::bounds::Declaration { name: "HistoryDestination", nodes: HistoryDestination::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryEnded", nodes: HistoryEnded::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryEnding", nodes: HistoryEnding::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryEvent", nodes: HistoryEvent::SHAPE },
@@ -48215,6 +48290,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.history_formed_members,
     CEILINGS.history_proved_proofs,
     CEILINGS.history_hold_reason,
+    CEILINGS.history_destination_branch,
     CEILINGS.history_page_events,
     CEILINGS.limits_read_after_some,
     CEILINGS.limit_setting_reason,

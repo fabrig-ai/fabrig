@@ -57,8 +57,8 @@ fn before_landed_drafts_job() -> OwnerSets {
 
 // The floor predates the registered change parts, person briefs, branch writes, repository revisions,
 // copies, documents, pending documents rows, escalations, person links and four chat-file types.
-// Keep every other current declaration and range (13 other exclusions + 4 chat-file types).
-const NEW_TYPES: usize = 17;
+// Also omit the demand-loaded history wall index, added after the floor.
+const NEW_TYPES: usize = 18;
 const fn after_floor(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::CHANGE_COLD
@@ -77,7 +77,8 @@ const fn after_floor(from: &[u8]) -> bool {
             || from[0] == crate::keys::WAITING_FILE
             || from[0] == crate::keys::WAITING_PIECE
             || from[0] == crate::keys::HANDED_FILE
-            || from[0] == crate::keys::HANDED_PIECE)
+            || from[0] == crate::keys::HANDED_PIECE
+            || from[0] == crate::keys::HISTORY_WALL)
 }
 const fn floor_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;
@@ -196,6 +197,7 @@ fn the_four_id_jobs_open_floor_rows_before_deleted_repositories_are_read() {
             "deleted-repository-forge-rows",
             super::jobs::LANDED_DRAFTS,
             super::away_dial::JOB,
+            "history-wall",
         ]
     );
     // The floor predates landing search by test, so its layout is derived, not written.
@@ -417,7 +419,7 @@ fn landed_drafts_job_erases_only_its_family_and_runs_once() {
     while let Some(event) = events.pop_front() {
         match event {
             Event::Job { owner, of: store::Owner::Application, job, page } => {
-                assert!(job.as_ref() == LANDED_DRAFTS || job.as_ref() == super::away_dial::JOB);
+                assert!([LANDED_DRAFTS, super::away_dial::JOB, "history-wall"].contains(&job.as_ref()));
                 let answer = crate::jobs::page(&job, &page, &crate::jobs::Present::default(), &bounds);
                 events.extend(disk.request(&mut current, Request::Job { owner, answer }));
             }
@@ -425,6 +427,11 @@ fn landed_drafts_job_erases_only_its_family_and_runs_once() {
                 if job.as_ref() == super::away_dial::JOB {
                     assert_eq!(rows, 0);
                     assert_eq!(&*counts, [store::JobCount { name: "hands-off".into(), count: 0 }]);
+                    continue;
+                }
+                if job.as_ref() == "history-wall" {
+                    assert_eq!(rows, 0);
+                    assert!(counts.is_empty());
                     continue;
                 }
                 assert_eq!(&*job, LANDED_DRAFTS);

@@ -353,7 +353,7 @@ record HistoryLeftChange { change: u64 }
 record HistoryBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
 enum HistoryLeave { conflict, head_moved: HistoryCommit, cancelled, held, refused: HistoryGateRefused, failed: HistoryGateFailed, earlier_conflict, unit: HistoryLeftChange, dependency: HistoryLeftChange, blamed: HistoryBlamed }
 record HistoryTask { task: u64 }
-enum HistoryOf { project, change: HistoryTask, landing: HistoryTask }
+enum HistoryOf { project, change: HistoryTask, landing: HistoryTask, change_wall: HistoryTask }
 record HistoryRead { project: u32 of: HistoryOf since: option u64 until: option u64 after: option fixed 17 }
 record HistoryInLanding { task: u64 round: u16 unit: u16 }
 enum HistoryUnready { held, head_moved, refused, dependency, approval, conflict, closed }
@@ -407,7 +407,8 @@ enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
 enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
-record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
+record HistoryDestination { branch: bytes 1024 landing_branch: option bool }
+record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat destination: option HistoryDestination = none }
 record HistoryPage { events: list 32 HistoryEvent after: option fixed 17 upper: u64 whole_since: option u64 }
 record HistoryGone { from: u64 first: option u64 }
 enum HistoryReply { page: HistoryPage, gone: HistoryGone, busy }

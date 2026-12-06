@@ -238,6 +238,7 @@ impl Reconciliation {
             | Stored::HistoryChange(_)
             | Stored::HistoryLanding(_)
             | Stored::HistoryLast(_)
+            | Stored::HistoryWall(_)
             | Stored::WaitingFile(_)
             | Stored::WaitingPiece { .. }
             | Stored::HandedFile(_)

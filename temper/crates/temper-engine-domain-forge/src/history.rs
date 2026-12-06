@@ -6,7 +6,6 @@ pub use temper_engine_domain_forge_vocabulary::history::*;
 
 impl Domain {
     /// Save an event and its indexes in the caller's decision. No event is retained.
-    #[expect(clippy::too_many_lines, reason = "one atomic event and its history indexes and landing timestamp")]
     pub fn write_event(&mut self, wall: Wall, change: u64, step: Step, out: &mut Queue<Request>) -> Option<u64> {
         let mut row = self.changes.get(&change)?.clone();
         if row.frozen() && !after_end(&row, &step) {
@@ -46,40 +45,31 @@ impl Domain {
             marks.push(Mark { hour, first: number }).expect("room for hour mark");
             history.marks = marks.into_boxed();
         }
-        let Step { what, landing, head, base, operation, attempt, source_at } = step;
+        let Step { what, landing, head, base, operation, attempt, source_at, destination } = step;
         let (operation, attempt) = match operation {
             Operation::Own => (number, 0),
             Operation::Of(operation) => (operation, attempt),
         };
-        save(
-            out,
-            Stored::HistoryEvent(Event {
-                project,
-                number,
-                at: wall,
-                source_at,
-                change,
-                repository: row.repository,
-                landing,
-                head,
-                base,
-                operation,
-                attempt,
-                what,
-            }),
-        );
-        save(
-            out,
-            Stored::HistoryChange(ChangeIndex {
-                project,
-                change,
-                number,
-                landing: match landing {
-                    Some(landing) => Some(landing.task),
-                    None => None,
-                },
-            }),
-        );
+        let event = Event {
+            project,
+            number,
+            at: wall,
+            source_at,
+            change,
+            repository: row.repository,
+            landing,
+            head,
+            base,
+            operation,
+            attempt,
+            what,
+            destination,
+        };
+        let change_index = event.change_index();
+        let wall_index = WallIndex::from_event(&event);
+        save(out, Stored::HistoryEvent(event));
+        save(out, Stored::HistoryChange(change_index));
+        save(out, Stored::HistoryWall(wall_index));
         if let Some(landing) = landing {
             if let Some(row) = self.landing.rows.get_mut(&landing.task) {
                 row.last_event = Some(wall);
