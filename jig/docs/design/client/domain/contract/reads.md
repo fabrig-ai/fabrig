@@ -195,7 +195,9 @@ party reads is therefore never lost by a crash.
   within a window, by cursor. Its rows are task lines (`documents.md`, 1). It is read
   a page at a time, and watched as `tasks{query}` (`watches.md`, 1.1). A list of a
   party's conversations, of a project's goals by priority, of a task's
-  ended delegates, are each a task query.
+  ended delegates, are each a task query. Its lines identify generated
+  closers and distinguish the ordinary direct-delegate tally from the
+  all-delegate count (`../../../domain/tasks/lifecycle-endings.md`, 3).
 - **Live first, then ended,** in two groups, each with its own cursor.
 - **Parts and the ended mark:** a query may name an application's parts,
   which each row carries, and its answers carry its ended group's mark
