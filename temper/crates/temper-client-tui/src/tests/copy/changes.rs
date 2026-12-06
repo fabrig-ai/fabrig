@@ -76,7 +76,7 @@ fn opened(input: c::Input, copy: w::CopyAnswer, spans: [Option<w::CopyChangesSho
     fixture.turn = turn.map(Box::new);
     let limits = c::chat_limits();
     let input = c::Input { copy: Some(fixture), ..input };
-    let (root, watches) = c::root_watching(&input, limits);
+    let (root, watches) = c::root_watching(&input, &limits);
     CopyChat { root, watch: watches.copy.unwrap(), tui: Tui::new(f::ADDRESS), limits, changes: input.copy }
 }
 
@@ -479,7 +479,7 @@ fn a_new_head_has_the_newer_base_answer() {
                 },
             },
         },
-        chat.limits,
+        &chat.limits,
     );
     chat.changes.as_mut().unwrap().base = Some(Box::new(newer));
     answer_changes(&mut chat, requests);

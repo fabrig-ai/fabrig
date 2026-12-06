@@ -68,6 +68,7 @@ mod tests {
                 row_uses: 8,
                 window_bytes: None,
                 opening: domain::limits::Opening::Weight,
+                kept: domain::limits::KeptChats::NONE,
             }
         }
     }

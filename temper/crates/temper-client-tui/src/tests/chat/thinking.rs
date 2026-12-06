@@ -126,7 +126,7 @@ fn unnamed_or_multiple_commands_use_the_oldest_start() {
 #[test]
 fn the_command_takes_precedence_until_the_run_state_clears_it() {
     let input = Input { background: named_command(), ..mock_conversation() };
-    let (mut chat, watches) = f::conversation::root_watching(&input, f::conversation::chat_limits());
+    let (mut chat, watches) = f::conversation::root_watching(&input, &f::conversation::chat_limits());
     let tui = tui(MOCK.columns, true, false);
     let mut view = view();
     let at = wall_ms(WAITING_MS);

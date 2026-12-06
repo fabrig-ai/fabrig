@@ -26,15 +26,15 @@ pub(super) struct Page {
 
 impl Page {
     pub(super) fn new(me: Me, address: crate::Address) -> Self {
-        Self::with_limits(me, address, fixtures::limits())
+        Self::with_limits(me, address, &fixtures::limits())
     }
 
-    fn with_limits(me: Me, address: crate::Address, limits: crate::Limits) -> Self {
-        let mut root = crate::unlinked(&limits, fixtures::SEED);
+    fn with_limits(me: Me, address: crate::Address, limits: &crate::Limits) -> Self {
+        let mut root = crate::unlinked(limits, fixtures::SEED);
         let watch = fixtures::start(&mut root, List::with_capacity(0));
         crate::step(
             &mut root,
-            &fixtures::env(&limits),
+            &fixtures::env(limits),
             crate::Event::Client {
                 event: Event::Up {
                     up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(Delivery::Me(Box::new(me))) },
@@ -42,7 +42,7 @@ impl Page {
             },
             &mut Queue::uncapped(),
         );
-        let mut page = Self { root, limits, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
+        let mut page = Self { root, limits: *limits, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
         crate::pages::project_changed(&mut page.pages, page.root.client());
         page.event(crate::pages::Event::Went { address });
         while page.out.pop().is_some() {}
@@ -1524,7 +1524,7 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
 fn long_composer() -> Page {
     let mut me = fixtures::chats::me();
     me.words_bytes = super::composer::BOUND;
-    Page::with_limits(me, crate::Address::NewChat, super::composer::limits())
+    Page::with_limits(me, crate::Address::NewChat, &super::composer::limits())
 }
 
 #[test]

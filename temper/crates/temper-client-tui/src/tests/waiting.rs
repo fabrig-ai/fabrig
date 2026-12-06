@@ -615,7 +615,7 @@ mod list {
         input.waiting = true;
         let mut limits = chat_limits();
         limits.client.domain.rows = ENDED_WINDOW;
-        let (mut root, watches) = conversation::root_watching(&input, limits);
+        let (mut root, watches) = conversation::root_watching(&input, &limits);
         if let Some(rows) = ended {
             ended_rows(&mut root, watches.ended.unwrap(), rows);
         }

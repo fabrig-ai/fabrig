@@ -124,6 +124,7 @@ pub fn limits() -> Limits {
             row_uses: 8,
             window_bytes: None,
             opening: temper_client_domain::limits::Opening::Weight,
+            kept: temper_client_domain::limits::KeptChats::NONE,
         }
     }
 }

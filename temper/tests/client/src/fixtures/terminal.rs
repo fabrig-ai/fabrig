@@ -103,18 +103,18 @@ impl Screen {
 }
 
 fn root(seed: u64) -> (Root, View) {
-    root_with(seed, limits())
+    root_with(seed, &limits())
 }
 
 fn reading_root(seed: u64) -> (Root, View) {
-    root_with(seed, reading_limits())
+    root_with(seed, &reading_limits())
 }
 
-fn root_with(seed: u64, limits: Limits) -> (Root, View) {
-    let words = phrasebooks(&limits);
-    let bounds = view_bounds(&limits, &words);
+fn root_with(seed: u64, limits: &Limits) -> (Root, View) {
+    let words = phrasebooks(limits);
+    let bounds = view_bounds(limits, &words);
     (
-        Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
-        View::Person(Box::new(temper_client_view::View::new(&bounds, &limits, words, super::FORGE))),
+        Root::Person(Box::new(temper_client_domain::unlinked(limits, seed))),
+        View::Person(Box::new(temper_client_view::View::new(&bounds, limits, words, super::FORGE))),
     )
 }

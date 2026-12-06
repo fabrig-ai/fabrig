@@ -51,13 +51,13 @@ impl Story {
         // (temper/docs/design/client/pages/home.md, 1, Its budget).
         limits.client.domain.handles = 19;
         limits.client.domain.watches = 19;
-        Self::with_front(Joint::with_away_people(fixtures::SEED, limits), limits)
+        Self::with_front(Joint::with_away_people(fixtures::SEED, limits), &limits)
     }
-    fn with_front(front: Joint, limits: temper_client_domain::Limits) -> Self {
+    fn with_front(front: Joint, limits: &temper_client_domain::Limits) -> Self {
         let mut story = Self {
             front,
             probes: Vec::new(),
-            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             inputs: Vec::new(),
             keep_settings: false,
             browser: false,
@@ -283,7 +283,7 @@ impl Story {
         let mut limits = fixtures::domain_limits();
         limits.client.domain.handles = 18;
         limits.client.domain.watches = 18;
-        Self::with_front(Joint::with_away_push_sequence(fixtures::SEED, limits, on, devices), limits)
+        Self::with_front(Joint::with_away_push_sequence(fixtures::SEED, limits, on, devices), &limits)
     }
     fn begin_goal(&mut self) -> temper_engine_domain::Assignment {
         let chat = fixtures::open_copy_chat(&mut self.front, PROJECT, 83, b"Start a local away goal.", 20);
@@ -588,7 +588,7 @@ fn decisions_across_projects_overturn_only_the_named_projects_goal() {
     let mut limits = fixtures::domain_limits();
     limits.client.domain.handles = 18;
     limits.client.domain.watches = 18;
-    let mut story = Story::with_front(fixtures::across_work_people(limits), limits);
+    let mut story = Story::with_front(fixtures::across_work_people(limits), &limits);
     story.browser = true;
     story.front.answer_runs = false;
     let mut goals = Vec::new();

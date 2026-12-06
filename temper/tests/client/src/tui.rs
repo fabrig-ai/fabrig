@@ -92,7 +92,7 @@ pub struct Tui {
 impl Tui {
     /// A setup role's joint keeps its engine and gains the TUI's printed-link client.
     pub fn role_launchpad(world: &mut World<Temper, Joint>, who: ClientId) -> Self {
-        world.front().offer_printed_link(limits::tui().native.client);
+        world.front().offer_printed_link(&limits::tui().native.client);
         world.client(crate::fixtures::PARTY, crate::fixtures::inbox());
         Self::hello_launchpad(world, who)
     }
