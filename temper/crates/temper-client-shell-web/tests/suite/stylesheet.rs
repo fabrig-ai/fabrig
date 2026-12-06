@@ -475,7 +475,7 @@ fn each_phone_target_stands_44_pixels() {
         "#app .temper-need-detail .temper-ask-choices > details > summary",
         "#app > .temper-need-detail .temper-need-tell > button::after",
         "#app > .temper-need-detail .temper-ask-quiet::after",
-        "#app > .temper-need-detail .temper-ask-saw > summary::after",
+        "#app > :is(.temper-need-detail, .temper-tasks-question) .temper-ask-saw > summary::after",
         "#app > .temper-need-detail .temper-ask-context > a::after",
         "#app > .temper-needs .temper-needs-home::after",
         "#app .temper-decision-act > button::after",
