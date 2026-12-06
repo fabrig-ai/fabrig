@@ -756,12 +756,8 @@ record InboxObjectTurn { message: u64 }
 record InboxObjectResult { position: u64 }
 enum InboxObject { question: InboxObjectQuestion, proposal: InboxObjectProposal, escalation: InboxObjectEscalation, person_task, turn: InboxObjectTurn, result: InboxObjectResult, words: InboxObjectWords }
 record TimelineTask { task: u64 title: bytes 256 }
-record TimelineMade { actor: option Actor requester: option Actor source: option TimelineTask }
 # Carry every member of the admitted batch kept by the Tasks store.
 record TimelineDelegated { first: bool members: list 1024 TimelineTask }
-record TimelineCancelled { by: Actor }
-enum TimelineEnding { done, failed, cancelled: TimelineCancelled }
-record TimelineEnded { ending: TimelineEnding }
 record TimelineWords { sender: u64 snippet: option bytes 256 }
 record TimelineActor { actor: Actor }
 record TimelineHeld { actor: option Actor why: HoldCategory }
@@ -774,7 +770,7 @@ record TimelineQuestionEscalation { why: HoldCategory }
 enum TimelineQuestion { question: TimelineQuestionWords, person_task: TimelineQuestionPersonTask, proposal: TimelineQuestionProposal, escalation: TimelineQuestionEscalation }
 record TimelineNeedAsked { need: TimelineNeedKey question: TimelineQuestion }
 record TimelineNeedAnswered { need: TimelineNeedKey actor: Actor choice: option text 256 }
-enum TimelineKind { made: TimelineMade, delegated: TimelineDelegated, first_start, ended: TimelineEnded, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
+enum TimelineKind { delegated: TimelineDelegated, first_start, words: TimelineWords, amended: TimelineActor, held: TimelineHeld, released: TimelineActor, need_asked: TimelineNeedAsked, need_answered: TimelineNeedAnswered }
 record TimelineEvent { number: u64 at: u64 task: TimelineTask kind: TimelineKind }
 record TimelinePage { events: list 32 TimelineEvent next: option Cursor }
 record InboxCursorNumber { number: u64 }

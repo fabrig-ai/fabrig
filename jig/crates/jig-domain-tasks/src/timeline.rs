@@ -1,5 +1,5 @@
 //! Public task facts at their deciding step (jig/docs/design/domain/tasks/history.md, 1, 3).
-use crate::{Domain, Ending, Hold, New, Party, Request, Stored, TaskRecord, domain};
+use crate::{Domain, Hold, New, Party, Request, Stored, TaskRecord, domain};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 
@@ -16,27 +16,10 @@ pub struct TimelineTask {
     pub title: Box<[u8]>,
 }
 
-/// The conversation and the person from whose standing the admission acted.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct TimelineSource {
-    pub task: TimelineTask,
-    pub person: u64,
-    pub project: u32,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum TimelineEnding {
-    Done,
-    Failed,
-    Cancelled { by: Party },
-}
-
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TimelineKind {
-    Made { actor: Option<Party>, requester: Option<Party>, source: Option<TimelineSource> },
     Delegated { first: bool, members: Box<[TimelineTask]> },
     FirstStart,
-    Ended { ending: TimelineEnding },
     Words { sender: u64, snippet: Option<Box<[u8]>> },
     Amended { actor: Party },
     Held { actor: Option<Party>, why: Hold },
@@ -147,15 +130,6 @@ pub(crate) fn started(task: &mut TaskRecord, at: Wall, out: &mut Queue<Request>)
     record(task, at, TimelineKind::FirstStart, direct(task), out);
 }
 
-pub(crate) fn ended(task: &mut TaskRecord, at: Wall, ending: &Ending, out: &mut Queue<Request>) {
-    let ending = match ending {
-        Ending::Done(_) => TimelineEnding::Done,
-        Ending::Failed { .. } => TimelineEnding::Failed,
-        Ending::Cancelled { by, .. } => TimelineEnding::Cancelled { by: *by },
-    };
-    record(task, at, TimelineKind::Ended { ending }, direct(task), out);
-}
-
 pub(crate) fn delegated(
     domain: &mut Domain,
     at: Wall,
@@ -197,10 +171,6 @@ pub(crate) fn hold_actor(domain: &Domain, why: Hold) -> Option<Party> {
 pub fn owned(row: &TimelineRow) -> Option<u64> {
     use skein_lib::length::len_u64;
     let payload = match &row.event.kind {
-        TimelineKind::Made { source, .. } => match source {
-            Some(source) => len_u64(source.task.title.len()),
-            None => 0,
-        },
         TimelineKind::Delegated { members, .. } => {
             let mut used = len_u64(size_of_val(&**members));
             for member in members {
@@ -217,20 +187,9 @@ pub fn owned(row: &TimelineRow) -> Option<u64> {
             len_u64(choice.as_deref().unwrap_or_default().len()).checked_add(scope.owned())?
         }
         TimelineKind::FirstStart
-        | TimelineKind::Ended { .. }
         | TimelineKind::Amended { .. }
         | TimelineKind::Held { .. }
         | TimelineKind::Released { .. } => 0,
     };
     len_u64(row.event.task.title.len()).checked_add(payload)?.checked_add(len_u64(size_of::<TimelineRow>()))
-}
-
-pub(crate) fn source(domain: &Domain, creator: Party, actor: Party) -> Option<TimelineSource> {
-    let Party::Task(number) = creator else { return None };
-    let row = domain::record(domain, number)?;
-    let Party::Person(person) = row.requester else { return None };
-    if !row.flags.conversation || ![Party::Task(number), Party::Person(person)].contains(&actor) {
-        return None;
-    }
-    Some(TimelineSource { task: TimelineTask::from_record(row), person, project: row.project })
 }

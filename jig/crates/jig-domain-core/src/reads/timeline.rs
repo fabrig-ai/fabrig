@@ -49,22 +49,10 @@ fn visible(core: &Core, party: u64, project: u32) -> bool {
 fn filter_kind(core: &Core, party: u64, kind: &mut TimelineKind) -> bool {
     match kind {
         TimelineKind::Words { sender, snippet } if *sender != party => *snippet = None,
-        TimelineKind::Made { source, .. } => {
-            if let Some(from) = source {
-                let mut readable = party == from.person && visible(core, party, from.project);
-                if let Some(row) = core.tasks.task(from.task.task) {
-                    readable &= row.requester == Party::Person(party) && row.flags.conversation;
-                }
-                if !readable {
-                    *source = None;
-                }
-            }
-        }
         TimelineKind::NeedAsked { scope, .. } => return scoped(core, party, scope, None),
         TimelineKind::NeedAnswered { scope, actor, .. } => return scoped(core, party, scope, Some(*actor)),
         TimelineKind::Delegated { .. }
         | TimelineKind::FirstStart
-        | TimelineKind::Ended { .. }
         | TimelineKind::Words { .. }
         | TimelineKind::Amended { .. }
         | TimelineKind::Held { .. }

@@ -5,7 +5,7 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{Key, Record, engine::store::Answer, engine::store::Rows, reads, tasks};
 use reads::{TimelinePage, TimelinePosition, TimelineRows, Why};
 use skein_lib::{List, length::len_u64};
-use tasks::timeline::{TimelineEvent, TimelineKind, TimelineSource};
+use tasks::timeline::TimelineEvent;
 
 pub(super) fn read(store: &mut Store, range: &reads::Range, task: u64, spent: &mut Spent) -> Result<Answer, Failure> {
     let (project, retained) = if let Some(owner) = joins::owner(store, task, spent)? {
@@ -69,12 +69,7 @@ fn page(
             return Ok(cut(events, next));
         };
         owned = left;
-        let mut event = row.event;
-        if let TimelineKind::Made { source, .. } = &mut event.kind
-            && !making_source(store, range.party, source, spent)?
-        {
-            return Ok(cut(events, next));
-        }
+        let event = row.event;
         next = Some(TimelinePosition {
             task,
             at: tasks::Newest::of(event.at.as_nanos()),
@@ -88,29 +83,4 @@ fn page(
 
 fn cut(events: List<TimelineEvent>, next: Option<TimelinePosition>) -> Result<TimelinePage, Why> {
     if next.is_some() { Ok(TimelinePage { events, next }) } else { Err(Why::Busy) }
-}
-
-fn making_source(
-    store: &mut Store,
-    party: u64,
-    source: &mut Option<TimelineSource>,
-    spent: &mut Spent,
-) -> Result<bool, Failure> {
-    if let Some(from) = source {
-        let mut visible = false;
-        if from.person == party {
-            if spent.joins == 0 {
-                return Ok(false);
-            }
-            if let Some(owner) = joins::owner(store, from.task.task, spent)? {
-                visible = owner.flags.conversation
-                    && owner.project == from.project
-                    && owner.requester == tasks::Party::Person(from.person);
-            }
-        }
-        if !visible {
-            *source = None;
-        }
-    }
-    Ok(true)
 }

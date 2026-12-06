@@ -203,10 +203,6 @@ fn words(by: u64) -> j::TimelineKind {
     j::TimelineKind::Words(j::TimelineWords { sender: by, snippet })
 }
 
-fn done() -> j::TimelineKind {
-    j::TimelineKind::Ended(j::TimelineEnded { ending: j::TimelineEnding::Done })
-}
-
 fn open_history(
     world: &mut World,
     task: c::Task,
@@ -250,22 +246,7 @@ fn the_documents_supply_making_and_cancellation_without_jigs_lifecycle_events() 
     let watch = red_watch(&open, ROOT);
     reds(&mut world, watch, &[red(1, at(100), Some(3))]);
     let first_start = own(100, 400, j::TimelineKind::FirstStart);
-    let conflicting_made = own(
-        110,
-        3,
-        j::TimelineKind::Made(j::TimelineMade {
-            actor: Some(actor(OTHER)),
-            requester: Some(actor(OTHER)),
-            source: None,
-        }),
-    );
-    let conflicting_end = jig_event(
-        named(PART_A, PART_TITLE),
-        130,
-        9,
-        j::TimelineKind::Ended(j::TimelineEnded { ending: j::TimelineEnding::Failed }),
-    );
-    jpage(&mut world, timeline_read(&out, None), &[conflicting_end, conflicting_made, first_start], None);
+    jpage(&mut world, timeline_read(&out, None), &[first_start], None);
     let result =
         history(&mut world, history_read(&out, ROOT, None), &[forge_event(ROOT, 100, 1, w::HistoryWhat::Ready)], None);
     assert!(result.is_empty(), "the read chat is not opened again");
@@ -370,15 +351,6 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
                 j::TimelineKind::Delegated(j::TimelineDelegated {
                     first: true,
                     members: list(&[named(PART_A, PART_TITLE), named(PART_C, b"Former part")]),
-                }),
-            ),
-            own(
-                85,
-                1,
-                j::TimelineKind::Made(j::TimelineMade {
-                    actor: Some(actor(OTHER)),
-                    requester: Some(actor(OTHER)),
-                    source: None,
                 }),
             ),
         ],
@@ -504,7 +476,7 @@ fn terminal_forge_evidence_refines_jig_endings_without_copying_gate_proofs() {
         forge_event(PART_A, 460, 45, w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }));
     let child_ready = forge_event(PART_A, 465, 44, w::HistoryWhat::Ready);
     history(&mut world, aside_forge, &[child_ready, no_change], None);
-    jpage(&mut world, jig, &[jig_event(named(PART_A, PART_TITLE), 509, 3, done()), own(510, 7, done())], None);
+    jpage(&mut world, jig, &[], None);
     let piece = world.piece();
     let lines = piece.timeline().lines();
     assert_walls(lines, &[480, 470, 460, 450, 400]);

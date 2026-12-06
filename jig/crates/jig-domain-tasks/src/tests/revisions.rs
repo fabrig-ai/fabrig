@@ -2367,33 +2367,22 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
         batch: Box::new([grandchild]),
     });
     assert!(h.domain.task(5).is_some());
-    for (number, parent) in [(5, 2), (2, 1)] {
-        h.send(Event::Cancel {
-            reply_to: to(),
-            by: Party::Person(9),
-            operation: Cancel { task: number, reason: Box::from(&b"Ended"[..]), grace: None, message: None },
-        });
-        h.send(Event::EffectsSettled { task: number });
-        h.send(Event::Settled { task: number });
-        let endings: Vec<_> = h
-            .stored
-            .values()
-            .filter_map(|row| {
-                let Stored::Timeline(row) = row else { return None };
-                if row.event.task.task == number
-                    && row.event.kind
-                        == (TimelineKind::Ended {
-                            ending: crate::timeline::TimelineEnding::Cancelled { by: Party::Person(9) },
-                        })
-                {
-                    Some(row.as_ref())
-                } else {
-                    None
+    for number in [5, 2] {
+        for event in [
+            Event::Cancel {
+                reply_to: to(),
+                by: Party::Person(9),
+                operation: Cancel { task: number, reason: Box::from(&b"Ended"[..]), grace: None, message: None },
+            },
+            Event::EffectsSettled { task: number },
+            Event::Settled { task: number },
+        ] {
+            for request in h.send(event) {
+                if let Request::Save { record: Stored::Timeline(row) } = request {
+                    panic!("cancellation wrote a timeline event: {row:?}");
                 }
-            })
-            .collect();
-        let [on_parent, on_child] = endings.as_slice() else { panic!("two copies of the ending: {endings:?}") };
-        assert_eq!((on_parent.address, on_child.address), (parent, number));
-        assert_eq!(on_parent.event, on_child.event);
+            }
+        }
+        assert!(h.stored.contains_key(&Key::Ended(number)));
     }
 }

@@ -6,9 +6,7 @@ use jig_domain_core_vocabulary::{
     reads::{TimelinePage, TimelinePosition},
     tasks::{
         Newest, Party, ProposalKind,
-        timeline::{
-            NeedIdentity, NeedObject, NeedQuestion, NeedText, PersonForm, TimelineEnding, TimelineKind, TimelineTask,
-        },
+        timeline::{NeedIdentity, NeedObject, NeedQuestion, NeedText, PersonForm, TimelineKind, TimelineTask},
     },
 };
 use skein_lib::{List, Reader, Writer, length::len_u64};
@@ -85,14 +83,6 @@ fn optional_actor(value: Option<Party>) -> Option<w::Actor> {
 
 fn kind(asker: u64, value: &TimelineKind) -> w::TimelineKind {
     match value {
-        TimelineKind::Made { actor: by, requester, source } => w::TimelineKind::Made(w::TimelineMade {
-            actor: optional_actor(*by),
-            requester: optional_actor(*requester),
-            source: match source {
-                Some(from) => Some(task(&from.task)),
-                None => None,
-            },
-        }),
         TimelineKind::Delegated { first, members } => {
             let mut rows = List::with_capacity(u32::try_from(members.len()).expect("admitted batch count"));
             for member in members {
@@ -101,15 +91,6 @@ fn kind(asker: u64, value: &TimelineKind) -> w::TimelineKind {
             w::TimelineKind::Delegated(w::TimelineDelegated { first: *first, members: rows })
         }
         TimelineKind::FirstStart => w::TimelineKind::FirstStart,
-        TimelineKind::Ended { ending } => w::TimelineKind::Ended(w::TimelineEnded {
-            ending: match ending {
-                TimelineEnding::Done => w::TimelineEnding::Done,
-                TimelineEnding::Failed => w::TimelineEnding::Failed,
-                TimelineEnding::Cancelled { by } => {
-                    w::TimelineEnding::Cancelled(w::TimelineCancelled { by: actor(*by) })
-                }
-            },
-        }),
         TimelineKind::Words { sender, snippet } => {
             w::TimelineKind::Words(w::TimelineWords { sender: *sender, snippet: snippet.clone() })
         }

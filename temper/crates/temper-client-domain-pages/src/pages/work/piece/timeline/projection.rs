@@ -97,7 +97,6 @@ fn jig_line(event: &c::TimelineEvent, context: &Context) -> Projected {
     let task = event.task.task;
     let own = task == context.task;
     let kind = match &event.kind {
-        c::TimelineKind::Made { .. } | c::TimelineKind::Ended { .. } => return Projected::Skip,
         c::TimelineKind::Delegated { first, members } => {
             let count = u32::try_from(members.len()).expect("bounded delegation batch");
             if count == 0 {

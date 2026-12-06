@@ -5108,51 +5108,6 @@ pub fn timeline_task_to_domain(record: crate::tasks_v13::TimelineTask) -> jig_do
 }
 
 #[must_use]
-pub fn timeline_source_to_record(value: &jig_domain_core_vocabulary::tasks::timeline::TimelineSource) -> crate::tasks_v13::TimelineSource {
-    let jig_domain_core_vocabulary::tasks::timeline::TimelineSource { task: field_000000, person: field_000001, project: field_000002 } = value;
-    crate::tasks_v13::TimelineSource {
-        task: timeline_task_to_record(field_000000),
-        person: *field_000001,
-        project: *field_000002
-    }
-}
-
-#[must_use]
-pub fn timeline_source_to_domain(record: crate::tasks_v13::TimelineSource) -> jig_domain_core_vocabulary::tasks::timeline::TimelineSource {
-    let crate::tasks_v13::TimelineSource { task: field_000000, person: field_000001, project: field_000002 } = record;
-    jig_domain_core_vocabulary::tasks::timeline::TimelineSource {
-        task: timeline_task_to_domain(field_000000),
-        person: field_000001,
-        project: field_000002
-    }
-}
-
-#[must_use]
-pub fn timeline_ending_to_record(value: &jig_domain_core_vocabulary::tasks::timeline::TimelineEnding) -> crate::tasks_v13::TimelineEnding {
-    match value {
-        jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Done => crate::tasks_v13::TimelineEnding::Done,
-        jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Failed => crate::tasks_v13::TimelineEnding::Failed,
-        jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Cancelled { by: field_000000 } => crate::tasks_v13::TimelineEnding::Cancelled(crate::tasks_v13::TimelineCancelled {
-            by: party_to_record(field_000000)
-        }),
-    }
-}
-
-#[must_use]
-pub fn timeline_ending_to_domain(record: crate::tasks_v13::TimelineEnding) -> jig_domain_core_vocabulary::tasks::timeline::TimelineEnding {
-    match record {
-        crate::tasks_v13::TimelineEnding::Done => jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Done,
-        crate::tasks_v13::TimelineEnding::Failed => jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Failed,
-        crate::tasks_v13::TimelineEnding::Cancelled(held) => {
-            let crate::tasks_v13::TimelineCancelled { by: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::timeline::TimelineEnding::Cancelled {
-                by: party_to_domain(field_000000)
-            }
-        },
-    }
-}
-
-#[must_use]
 pub fn need_text_to_record(value: &jig_domain_core_vocabulary::tasks::timeline::NeedText) -> crate::tasks_v13::NeedText {
     let jig_domain_core_vocabulary::tasks::timeline::NeedText { bytes: field_000000, cut: field_000001 } = value;
     crate::tasks_v13::NeedText {
@@ -5242,29 +5197,6 @@ pub fn need_question_to_domain(record: crate::tasks_v13::NeedQuestion) -> jig_do
 
 pub fn timeline_kind_to_record(value: &jig_domain_core_vocabulary::tasks::timeline::TimelineKind) -> Result<crate::tasks_v13::TimelineKind, crate::tasks_v13::Problem> {
     Ok(match value {
-        jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Made { actor: field_000000, requester: field_000001, source: field_000002 } => crate::tasks_v13::TimelineKind::Made(crate::tasks_v13::TimelineMade {
-            actor: match field_000000 {
-                Some(item) => {
-                    let converted = party_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            },
-            requester: match field_000001 {
-                Some(item) => {
-                    let converted = party_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            },
-            source: match field_000002 {
-                Some(item) => {
-                    let converted = timeline_source_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            }
-        }),
         jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Delegated { first: field_000000, members: field_000001 } => crate::tasks_v13::TimelineKind::Delegated(crate::tasks_v13::TimelineDelegated {
             first: *field_000000,
             members: {
@@ -5279,9 +5211,6 @@ pub fn timeline_kind_to_record(value: &jig_domain_core_vocabulary::tasks::timeli
             }
         }),
         jig_domain_core_vocabulary::tasks::timeline::TimelineKind::FirstStart => crate::tasks_v13::TimelineKind::FirstStart,
-        jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Ended { ending: field_000000 } => crate::tasks_v13::TimelineKind::Ended(crate::tasks_v13::TimelineEnded {
-            ending: timeline_ending_to_record(field_000000)
-        }),
         jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Words { sender: field_000000, snippet: field_000001 } => crate::tasks_v13::TimelineKind::Words(crate::tasks_v13::TimelineWords {
             sender: *field_000000,
             snippet: match field_000001 {
@@ -5328,36 +5257,9 @@ pub fn timeline_kind_to_record(value: &jig_domain_core_vocabulary::tasks::timeli
     })
 }
 
-#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn timeline_kind_to_domain(record: crate::tasks_v13::TimelineKind) -> jig_domain_core_vocabulary::tasks::timeline::TimelineKind {
     match record {
-        crate::tasks_v13::TimelineKind::Made(held) => {
-            let crate::tasks_v13::TimelineMade { actor: field_000000, requester: field_000001, source: field_000002 } = held;
-            jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Made {
-                actor: match field_000000 {
-                    Some(item) => {
-                        let converted = party_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                requester: match field_000001 {
-                    Some(item) => {
-                        let converted = party_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                source: match field_000002 {
-                    Some(item) => {
-                        let converted = timeline_source_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                }
-            }
-        },
         crate::tasks_v13::TimelineKind::Delegated(held) => {
             let crate::tasks_v13::TimelineDelegated { first: field_000000, members: field_000001 } = held;
             jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Delegated {
@@ -5375,12 +5277,6 @@ pub fn timeline_kind_to_domain(record: crate::tasks_v13::TimelineKind) -> jig_do
             }
         },
         crate::tasks_v13::TimelineKind::FirstStart => jig_domain_core_vocabulary::tasks::timeline::TimelineKind::FirstStart,
-        crate::tasks_v13::TimelineKind::Ended(held) => {
-            let crate::tasks_v13::TimelineEnded { ending: field_000000 } = held;
-            jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Ended {
-                ending: timeline_ending_to_domain(field_000000)
-            }
-        },
         crate::tasks_v13::TimelineKind::Words(held) => {
             let crate::tasks_v13::TimelineWords { sender: field_000000, snippet: field_000001 } = held;
             jig_domain_core_vocabulary::tasks::timeline::TimelineKind::Words {

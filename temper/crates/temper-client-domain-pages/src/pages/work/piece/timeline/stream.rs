@@ -125,7 +125,6 @@ impl Jig {
                 continue;
             }
             let visible = match &event.kind {
-                c::TimelineKind::Made { .. } | c::TimelineKind::Ended { .. } => false,
                 c::TimelineKind::Delegated { .. }
                 | c::TimelineKind::Words { .. }
                 | c::TimelineKind::Amended { .. }

@@ -4308,20 +4308,6 @@ pub fn timeline_task_to_domain(record: jig_client_protocol_wire::v44::TimelineTa
 }
 
 #[must_use]
-pub fn timeline_ending_to_domain(record: jig_client_protocol_wire::v44::TimelineEnding) -> jig_client_domain::contract::TimelineEnding {
-    match record {
-        jig_client_protocol_wire::v44::TimelineEnding::Done => jig_client_domain::contract::TimelineEnding::Done,
-        jig_client_protocol_wire::v44::TimelineEnding::Failed => jig_client_domain::contract::TimelineEnding::Failed,
-        jig_client_protocol_wire::v44::TimelineEnding::Cancelled(held) => {
-            let jig_client_protocol_wire::v44::TimelineCancelled { by: field_000000 } = held;
-            jig_client_domain::contract::TimelineEnding::Cancelled {
-                by: actor_to_domain(field_000000)
-            }
-        },
-    }
-}
-
-#[must_use]
 pub fn timeline_person_form_to_domain(record: jig_client_protocol_wire::v44::TimelinePersonForm) -> jig_client_domain::contract::TimelinePersonForm {
     match record {
         jig_client_protocol_wire::v44::TimelinePersonForm::Words => jig_client_domain::contract::TimelinePersonForm::Words,
@@ -4361,35 +4347,8 @@ pub fn timeline_question_to_domain(record: jig_client_protocol_wire::v44::Timeli
     })
 }
 
-#[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn timeline_kind_to_domain(record: jig_client_protocol_wire::v44::TimelineKind, context: &crate::Limits) -> Result<jig_client_domain::contract::TimelineKind, jig_client_protocol_wire::v44::Problem> {
     Ok(match record {
-        jig_client_protocol_wire::v44::TimelineKind::Made(held) => {
-            let jig_client_protocol_wire::v44::TimelineMade { actor: field_000000, requester: field_000001, source: field_000002 } = held;
-            jig_client_domain::contract::TimelineKind::Made {
-                actor: match field_000000 {
-                    Some(item) => {
-                        let converted = actor_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                requester: match field_000001 {
-                    Some(item) => {
-                        let converted = actor_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                source: match field_000002 {
-                    Some(item) => {
-                        let converted = timeline_task_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                }
-            }
-        },
         jig_client_protocol_wire::v44::TimelineKind::Delegated(held) => {
             let jig_client_protocol_wire::v44::TimelineDelegated { first: field_000000, members: field_000001 } = held;
             jig_client_domain::contract::TimelineKind::Delegated {
@@ -4407,12 +4366,6 @@ pub fn timeline_kind_to_domain(record: jig_client_protocol_wire::v44::TimelineKi
             }
         },
         jig_client_protocol_wire::v44::TimelineKind::FirstStart => jig_client_domain::contract::TimelineKind::FirstStart,
-        jig_client_protocol_wire::v44::TimelineKind::Ended(held) => {
-            let jig_client_protocol_wire::v44::TimelineEnded { ending: field_000000 } = held;
-            jig_client_domain::contract::TimelineKind::Ended {
-                ending: timeline_ending_to_domain(field_000000)
-            }
-        },
         jig_client_protocol_wire::v44::TimelineKind::Words(held) => {
             let jig_client_protocol_wire::v44::TimelineWords { sender: field_000000, snippet: field_000001 } = held;
             jig_client_domain::contract::TimelineKind::Words {

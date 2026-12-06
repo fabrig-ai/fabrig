@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x86, 0x7d, 0x1c, 0xa0, 0xb5, 0xb9, 0x02, 0x60, 0xae, 0x5b, 0xfb, 0x78, 0x95, 0x6f, 0x11, 0xa1, 0x90, 0x48, 0x10,
-    0xec, 0x88, 0x6a, 0xce, 0x4a, 0xf9, 0xc9, 0xe4, 0xea, 0x86, 0x27, 0x9a, 0x9f,
+    0x2e, 0xba, 0xa8, 0x90, 0x95, 0x5a, 0x38, 0xaa, 0xfa, 0x17, 0x06, 0x3b, 0xee, 0x28, 0x9d, 0xd4, 0x06, 0x4e, 0xee,
+    0x30, 0x00, 0xed, 0x3d, 0xcd, 0xe6, 0x38, 0x0f, 0x28, 0xf3, 0x56, 0x82, 0xcf,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4783,18 +4783,9 @@ pub mod paths {
     pub const TIMELINE_TASK_TASK: Path = Path::new("TimelineTask.task");
     pub const TIMELINE_TASK_TITLE: Path = Path::new("TimelineTask.title");
     pub const TIMELINE_TASK_TAIL: Path = Path::new("TimelineTask (tail)");
-    pub const TIMELINE_MADE_ACTOR: Path = Path::new("TimelineMade.actor");
-    pub const TIMELINE_MADE_REQUESTER: Path = Path::new("TimelineMade.requester");
-    pub const TIMELINE_MADE_SOURCE: Path = Path::new("TimelineMade.source");
-    pub const TIMELINE_MADE_TAIL: Path = Path::new("TimelineMade (tail)");
     pub const TIMELINE_DELEGATED_FIRST: Path = Path::new("TimelineDelegated.first");
     pub const TIMELINE_DELEGATED_MEMBERS: Path = Path::new("TimelineDelegated.members");
     pub const TIMELINE_DELEGATED_TAIL: Path = Path::new("TimelineDelegated (tail)");
-    pub const TIMELINE_CANCELLED_BY: Path = Path::new("TimelineCancelled.by");
-    pub const TIMELINE_CANCELLED_TAIL: Path = Path::new("TimelineCancelled (tail)");
-    pub const TIMELINE_ENDING_TAG: Path = Path::new("TimelineEnding (tag)");
-    pub const TIMELINE_ENDED_ENDING: Path = Path::new("TimelineEnded.ending");
-    pub const TIMELINE_ENDED_TAIL: Path = Path::new("TimelineEnded (tail)");
     pub const TIMELINE_WORDS_SENDER: Path = Path::new("TimelineWords.sender");
     pub const TIMELINE_WORDS_SNIPPET: Path = Path::new("TimelineWords.snippet");
     pub const TIMELINE_WORDS_TAIL: Path = Path::new("TimelineWords (tail)");
@@ -49165,67 +49156,6 @@ impl Record for TimelineTask {
     }
 }
 
-// Type: TimelineMade.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TimelineMade {
-    pub actor: Option<Actor>,
-    pub requester: Option<Actor>,
-    pub source: Option<TimelineTask>,
-}
-
-// Record: TimelineMade.
-impl TimelineMade {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("Actor"),
-        skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("Actor"),
-        skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Named("TimelineTask"),
-        skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 33;
-}
-
-impl Record for TimelineMade {
-    type Limits = Limits;
-    const TAIL: Path = paths::TIMELINE_MADE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineMade")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineMade")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Optional { item: field::Nested }, &self.actor, limits, out, paths::TIMELINE_MADE_ACTOR)?;
-        field::write(field::Optional { item: field::Nested }, &self.requester, limits, out, paths::TIMELINE_MADE_REQUESTER)?;
-        field::write(field::Optional { item: field::Nested }, &self.source, limits, out, paths::TIMELINE_MADE_SOURCE)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            actor: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIMELINE_MADE_ACTOR)?,
-            requester: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIMELINE_MADE_REQUESTER)?,
-            source: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TIMELINE_MADE_SOURCE)?,
-        })
-    }
-}
-
 // Type: TimelineDelegated.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TimelineDelegated {
@@ -49277,167 +49207,6 @@ impl Record for TimelineDelegated {
         Ok(Self {
             first: field::read(field::Boolean, limits, reader, paths::TIMELINE_DELEGATED_FIRST)?,
             members: field::read(field::Sequence { limit: limits.timeline_delegated_members.min(CEILINGS.timeline_delegated_members), minimum: 12, item: field::Nested }, limits, reader, paths::TIMELINE_DELEGATED_MEMBERS)?,
-        })
-    }
-}
-
-// Type: TimelineCancelled.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TimelineCancelled {
-    pub by: Actor,
-}
-
-// Record: TimelineCancelled.
-impl TimelineCancelled {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("Actor"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
-}
-
-impl Record for TimelineCancelled {
-    type Limits = Limits;
-    const TAIL: Path = paths::TIMELINE_CANCELLED_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineCancelled")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineCancelled")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.by, limits, out, paths::TIMELINE_CANCELLED_BY)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            by: field::read(field::Nested, limits, reader, paths::TIMELINE_CANCELLED_BY)?,
-        })
-    }
-}
-
-// Type: TimelineEnding.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum TimelineEnding {
-    Done,
-    Failed,
-    Cancelled(TimelineCancelled),
-}
-
-// Record: TimelineEnding.
-impl TimelineEnding {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("TimelineCancelled"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for TimelineEnding {
-    type Limits = Limits;
-    const TAIL: Path = paths::TIMELINE_ENDING_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineEnding")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineEnding")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Done => field::put(out, &[0], paths::TIMELINE_ENDING_TAG),
-            Self::Failed => field::put(out, &[1], paths::TIMELINE_ENDING_TAG),
-            Self::Cancelled(value) => { field::put(out, &[2], paths::TIMELINE_ENDING_TAG)?; value.write(limits, out) },
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::TIMELINE_ENDING_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Done),
-            1 => Ok(Self::Failed),
-            2 => Ok(Self::Cancelled(TimelineCancelled::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::TIMELINE_ENDING_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: TimelineEnded.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct TimelineEnded {
-    pub ending: TimelineEnding,
-}
-
-// Record: TimelineEnded.
-impl TimelineEnded {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("TimelineEnding"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
-}
-
-impl Record for TimelineEnded {
-    type Limits = Limits;
-    const TAIL: Path = paths::TIMELINE_ENDED_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineEnded")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "TimelineEnded")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.ending, limits, out, paths::TIMELINE_ENDED_ENDING)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            ending: field::read(field::Nested, limits, reader, paths::TIMELINE_ENDED_ENDING)?,
         })
     }
 }
@@ -50106,10 +49875,8 @@ impl Record for TimelineNeedAnswered {
 // Type: TimelineKind.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TimelineKind {
-    Made(TimelineMade),
     Delegated(TimelineDelegated),
     FirstStart,
-    Ended(TimelineEnded),
     Words(TimelineWords),
     Amended(TimelineActor),
     Held(TimelineHeld),
@@ -50121,17 +49888,15 @@ pub enum TimelineKind {
 // Record: TimelineKind.
 impl TimelineKind {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("TimelineMade"),
         skein_codec::bounds::Node::Named("TimelineDelegated"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("TimelineEnded"),
         skein_codec::bounds::Node::Named("TimelineWords"),
         skein_codec::bounds::Node::Named("TimelineActor"),
         skein_codec::bounds::Node::Named("TimelineHeld"),
         skein_codec::bounds::Node::Named("TimelineActor"),
         skein_codec::bounds::Node::Named("TimelineNeedAsked"),
         skein_codec::bounds::Node::Named("TimelineNeedAnswered"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -50161,33 +49926,29 @@ impl Record for TimelineKind {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         match self {
-            Self::Made(value) => { field::put(out, &[0], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::Delegated(value) => { field::put(out, &[1], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::FirstStart => field::put(out, &[2], paths::TIMELINE_KIND_TAG),
-            Self::Ended(value) => { field::put(out, &[3], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::Words(value) => { field::put(out, &[4], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::Amended(value) => { field::put(out, &[5], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::Held(value) => { field::put(out, &[6], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::Released(value) => { field::put(out, &[7], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::NeedAsked(value) => { field::put(out, &[8], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
-            Self::NeedAnswered(value) => { field::put(out, &[9], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::Delegated(value) => { field::put(out, &[0], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::FirstStart => field::put(out, &[1], paths::TIMELINE_KIND_TAG),
+            Self::Words(value) => { field::put(out, &[2], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::Amended(value) => { field::put(out, &[3], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::Held(value) => { field::put(out, &[4], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::Released(value) => { field::put(out, &[5], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::NeedAsked(value) => { field::put(out, &[6], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
+            Self::NeedAnswered(value) => { field::put(out, &[7], paths::TIMELINE_KIND_TAG)?; value.write(limits, out) },
         }
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         let tag = reader.u8().ok_or(Problem { path: paths::TIMELINE_KIND_TAG, reason: skein_codec::Reason::Short })?;
         match tag {
-            0 => Ok(Self::Made(TimelineMade::read(limits, reader)?)),
-            1 => Ok(Self::Delegated(TimelineDelegated::read(limits, reader)?)),
-            2 => Ok(Self::FirstStart),
-            3 => Ok(Self::Ended(TimelineEnded::read(limits, reader)?)),
-            4 => Ok(Self::Words(TimelineWords::read(limits, reader)?)),
-            5 => Ok(Self::Amended(TimelineActor::read(limits, reader)?)),
-            6 => Ok(Self::Held(TimelineHeld::read(limits, reader)?)),
-            7 => Ok(Self::Released(TimelineActor::read(limits, reader)?)),
-            8 => Ok(Self::NeedAsked(TimelineNeedAsked::read(limits, reader)?)),
-            9 => Ok(Self::NeedAnswered(TimelineNeedAnswered::read(limits, reader)?)),
-            10..=u8::MAX => Err(Problem { path: paths::TIMELINE_KIND_TAG, reason: skein_codec::Reason::Tag }),
+            0 => Ok(Self::Delegated(TimelineDelegated::read(limits, reader)?)),
+            1 => Ok(Self::FirstStart),
+            2 => Ok(Self::Words(TimelineWords::read(limits, reader)?)),
+            3 => Ok(Self::Amended(TimelineActor::read(limits, reader)?)),
+            4 => Ok(Self::Held(TimelineHeld::read(limits, reader)?)),
+            5 => Ok(Self::Released(TimelineActor::read(limits, reader)?)),
+            6 => Ok(Self::NeedAsked(TimelineNeedAsked::read(limits, reader)?)),
+            7 => Ok(Self::NeedAnswered(TimelineNeedAnswered::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::TIMELINE_KIND_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -80468,14 +80229,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "TerminalLogin", nodes: TerminalLogin::SHAPE },
     skein_codec::bounds::Declaration { name: "Thing", nodes: Thing::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineActor", nodes: TimelineActor::SHAPE },
-    skein_codec::bounds::Declaration { name: "TimelineCancelled", nodes: TimelineCancelled::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineDelegated", nodes: TimelineDelegated::SHAPE },
-    skein_codec::bounds::Declaration { name: "TimelineEnded", nodes: TimelineEnded::SHAPE },
-    skein_codec::bounds::Declaration { name: "TimelineEnding", nodes: TimelineEnding::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineEvent", nodes: TimelineEvent::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineHeld", nodes: TimelineHeld::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineKind", nodes: TimelineKind::SHAPE },
-    skein_codec::bounds::Declaration { name: "TimelineMade", nodes: TimelineMade::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineNeedAnswered", nodes: TimelineNeedAnswered::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineNeedAsked", nodes: TimelineNeedAsked::SHAPE },
     skein_codec::bounds::Declaration { name: "TimelineNeedKey", nodes: TimelineNeedKey::SHAPE },
