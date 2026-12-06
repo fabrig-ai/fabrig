@@ -290,6 +290,7 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
             engine_store::Rows::Timeline(_)
             | engine_store::Rows::Records { .. }
             | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::ReadStart
             | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }

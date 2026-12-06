@@ -105,8 +105,10 @@ fn ended_indexes_join_a_summary_with_one_owner_join() {
         // Summary ownership is part of the same row's byte charge.
         let mut tight = range;
         tight.bytes = row.owned_bytes().unwrap() - 1;
-        let (rows, _) = page(load(&mut store, tight));
-        assert_eq!(rows.as_ref(), []);
+        let result = load(&mut store, tight);
+        let engine_store::Answer::Rows(engine_store::Rows::ReadStart) = result else {
+            panic!("cut before the first summary: {result:?}");
+        };
     }
 }
 

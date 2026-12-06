@@ -2,11 +2,11 @@
 use super::{Failure, Spent, empty, joins, paged};
 use crate::{Cursor, Store, intervals, pages};
 use alloc::boxed::Box;
+use core::documents::task_query::{EndedKeys, matches_root};
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, documents, reads};
-use skein_kv::Range;
-use skein_lib::{List, length::len_u64};
+use skein_lib::List;
 
 fn owner_number(key: &core::Key) -> Result<u64, Failure> {
     match key {
@@ -209,7 +209,6 @@ fn proposal_update(
     spent: &mut Spent,
 ) -> Result<Option<reads::Row>, Failure> {
     let Some((reads::Group::Updates, filter)) = selection(&range.scope) else {
-        spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
         return Ok(None);
     };
     let value =
@@ -225,12 +224,12 @@ fn proposal_update(
     if (filter.project.is_some() && filter.project != Some(proposal.project))
         || (filter.goal.is_some() && filter.goal != Some(proposal.first()))
     {
-        spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
         return Ok(None);
     }
     let proposer = documents::Proposer::Party(proposal.proposer);
     let decision = core::Key::Core(core::CoreKey::ProposalDecision { proposer, proposal: number });
-    let mut row = joins::row(store, value, None, Some(decision), spent)?;
+    let mut row = joins::lineage(store, None, spent)?.row(value, None);
+    row.related = joins::get(store, &decision, spent)?;
     row.inbox = Some(documents::Cursor::Inbox {
         task: update.task,
         object: documents::InboxObject::Proposal { proposer, number },
@@ -239,7 +238,7 @@ fn proposal_update(
     Ok(Some(row))
 }
 
-fn joined(
+pub(super) fn joined(
     store: &mut Store,
     range: &reads::Range,
     value: core::Record,
@@ -256,22 +255,39 @@ fn joined(
             tasks::UpdateObject::Result | tasks::UpdateObject::Reply { .. } => {}
         }
         if !group_keeps(group, update.object) {
-            spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
             return Ok(None);
         }
     }
     let Some(owner) = joins::owner(store, number, spent)? else {
-        if selection.is_none() {
-            return joins::ended_row(store, value, number, spent);
+        if selection.is_some() {
+            return Ok(None);
         }
-        spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-        return Ok(None);
+        let Some(summary) = joins::summary(store, number)? else { return Ok(None) };
+        if let reads::Scope::Tasks { query } = &range.scope
+            && (!EndedKeys::summary(&summary).keeps(query) || !matches_root(query, summary.root))
+        {
+            return Ok(None);
+        }
+        return Ok(Some(joins::summary_row(value, summary)));
     };
     if let Some((_group, filter)) = selection {
-        return joined_inbox(store, range, value, &owner, filter, spent);
+        return joined_inbox(store, range, value, owner, filter, spent);
+    }
+    if let reads::Scope::Tasks { query } = &range.scope {
+        let Some(keys) = EndedKeys::record(&owner) else { return Ok(None) };
+        if !keys.keeps(query) {
+            return Ok(None);
+        }
+    }
+    let mut ancestry = joins::lineage(store, Some(&owner), spent)?;
+    if let reads::Scope::Tasks { query } = &range.scope
+        && !matches_root(query, ancestry.ancestors().last().copied().unwrap_or(number))
+    {
+        return Ok(None);
     }
     let ended_read = ended_position(store, range, &owner, spent)?;
-    let mut row = joins::row(store, value, Some(&owner), None, spent)?;
+    ancestry.links(store, &owner, spent)?;
+    let mut row = ancestry.row(value, Some(owner));
     row.ended_read = ended_read;
     Ok(Some(row))
 }
@@ -280,15 +296,21 @@ fn joined_inbox(
     store: &mut Store,
     range: &reads::Range,
     value: core::Record,
-    owner: &tasks::TaskRecord,
+    owner: Box<tasks::TaskRecord>,
     filter: reads::Filter,
     spent: &mut Spent,
 ) -> Result<Option<reads::Row>, Failure> {
     if filter.project.is_some() && filter.project != Some(owner.project) {
-        spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
         return Ok(None);
     }
     let number = owner.number;
+    let ancestry = joins::lineage(store, Some(&owner), spent)?;
+    if let Some(goal) = filter.goal
+        && number != goal
+        && !ancestry.ancestors().contains(&goal)
+    {
+        return Ok(None);
+    }
     let update = update(&value).ok_or(Failure::Corrupt)?;
     let mut related = None;
     let (object, at) = match update.object {
@@ -301,16 +323,14 @@ fn joined_inbox(
             (documents::InboxObject::Reply { message: message.value() }, Some(update.at))
         }
     };
-    let ended_read = ended_position(store, range, owner, spent)?;
-    let mut row = joins::inbox_row(store, value, owner, related, spent)?;
+    let ended_read = ended_position(store, range, &owner, spent)?;
+    let mut row = ancestry.row(value, Some(owner));
+    row.related = match related {
+        Some(key) => joins::get(store, &key, spent)?,
+        None => None,
+    };
     row.ended_read = ended_read;
     row.inbox = Some(documents::Cursor::Inbox { task: number, object, at });
-    if let Some(goal) = filter.goal
-        && number != goal
-        && !row.ancestors.contains(&goal)
-    {
-        return Ok(None);
-    }
     Ok(Some(row))
 }
 
@@ -346,49 +366,13 @@ fn ended_position(
     }
 }
 
-fn family(
-    store: &mut Store,
-    range: &reads::Range,
-    selected: &[Range],
-    spent: &mut Spent,
-) -> Result<engine_store::Answer, Failure> {
-    let after = paged::cursor(range, selected)?;
-    let walked = pages::reader::walk(store, selected, after.as_ref(), spent.rows).or(Err(Failure::Corrupt))?;
-    let mut found = List::with_capacity(u32::try_from(walked.rows.len()).or(Err(Failure::Corrupt))?);
-    let mut last = None;
-    for item in walked.rows {
-        let value = paged::decode(store, item.row)?;
-        let position = reads::Position::Owner(value.key());
-        match joined(store, range, value, spent) {
-            Ok(row) => {
-                if let Some(row) = row {
-                    found.push(row).expect("bounded by examined index rows");
-                }
-                last = Some(position);
-            }
-            Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
-            Err(Failure::Joins | Failure::Cut) => {
-                return Ok(engine_store::Answer::Rows(engine_store::Rows::Read {
-                    rows: found.into_boxed(),
-                    next: last,
-                }));
-            }
-            Err(Failure::Corrupt) => return Err(Failure::Corrupt),
-        }
-    }
-    Ok(engine_store::Answer::Rows(engine_store::Rows::Read {
-        rows: found.into_boxed(),
-        next: if walked.next.is_some() { last } else { None },
-    }))
-}
-
 pub(super) fn ended_delegates(
     store: &mut Store,
     range: &reads::Range,
     spent: &mut Spent,
 ) -> Result<engine_store::Answer, Failure> {
     let selected = intervals::scope(range.party, &range.scope).ok_or(Failure::Corrupt)?;
-    family(store, range, &selected, spent)
+    paged::filtered(store, range, &selected, spent, paged::Source::Index)
 }
 
 pub(super) fn ended_tasks(
@@ -397,7 +381,7 @@ pub(super) fn ended_tasks(
     spent: &mut Spent,
 ) -> Result<engine_store::Answer, Failure> {
     let selected = intervals::scope(range.party, &range.scope).ok_or(Failure::Corrupt)?;
-    family(store, range, &selected, spent)
+    paged::filtered(store, range, &selected, spent, paged::Source::Index)
 }
 
 pub(super) fn inbox(
@@ -406,7 +390,7 @@ pub(super) fn inbox(
     spent: &mut Spent,
 ) -> Result<engine_store::Answer, Failure> {
     let Some(selected) = intervals::scope(range.party, &range.scope) else { return Ok(empty()) };
-    family(store, range, &selected, spent)
+    paged::filtered(store, range, &selected, spent, paged::Source::Index)
 }
 
 fn contains(members: &List<tasks::Edge>, task: u64) -> bool {
@@ -491,61 +475,38 @@ pub(super) fn subtree_history(
     let capacity = spent.rows.min(store.limits.store.page.bytes);
     let mut found = List::with_capacity(capacity);
     let mut last = None;
-    let mut encoded = 0_u64;
+    let mut left = skein_kv::Page { rows: store.limits.joins, bytes: store.limits.store.page.bytes };
     for (index, member) in members.iter().enumerate().skip(first) {
         let task = member.task;
         let owner = match joins::owner(store, task, spent) {
             Ok(owner) => owner,
             Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
-            Err(Failure::Joins | Failure::Cut) => {
-                return Ok(engine_store::Answer::Rows(engine_store::Rows::Read {
-                    rows: found.into_boxed(),
-                    next: last,
-                }));
-            }
+            Err(Failure::Joins | Failure::Cut) => return Ok(paged::cut(found, last, range)),
             Err(Failure::Corrupt) => return Err(Failure::Corrupt),
         };
         let selected =
             intervals::scope(range.party, &reads::Scope::History { task, subtree: false }).ok_or(Failure::Corrupt)?;
         let after: Option<Cursor> = if index == first { paged::cursor(range, &selected)? } else { None };
-        let walked = pages::reader::walk(store, &selected, after.as_ref(), spent.rows).or(Err(Failure::Corrupt))?;
+        // With no owner, only the examined-key and encoded-byte room apply.
+        let rows = if owner.is_some() { left.rows.min(spent.rows) } else { left.rows };
+        let batch = skein_kv::Page { rows, bytes: left.bytes };
+        let walked = pages::reader::walk_read(store, &selected, after.as_ref(), batch).or(Err(Failure::Corrupt))?;
         for item in walked.rows {
-            let size =
-                len_u64(item.row.key.len()).checked_add(len_u64(item.row.value.len())).ok_or(Failure::Corrupt)?;
-            encoded = encoded.checked_add(size).ok_or(Failure::Corrupt)?;
-            if encoded > u64::from(store.limits.store.page.bytes) {
-                return Ok(engine_store::Answer::Rows(engine_store::Rows::Read {
-                    rows: found.into_boxed(),
-                    next: last,
-                }));
-            }
+            paged::examined(store, &item.row, &mut left)?;
             let value = paged::decode(store, item.row)?;
             let position = reads::Position::Owner(value.key());
-            let row = match &owner {
-                Some(owner) => joins::row(store, value, Some(owner), None, spent),
-                None => {
-                    spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-                    last = Some(position);
-                    continue;
+            if let Some(owner) = &owner {
+                match joins::row(store, value, Some(owner), None, spent) {
+                    Ok(row) => found.push(row).expect("bounded kept history rows"),
+                    Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
+                    Err(Failure::Joins | Failure::Cut) => return Ok(paged::cut(found, last, range)),
+                    Err(Failure::Corrupt) => return Err(Failure::Corrupt),
                 }
-            };
-            match row {
-                Ok(row) => {
-                    found.push(row).expect("bounded by remaining history rows");
-                    last = Some(position);
-                }
-                Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
-                Err(Failure::Joins | Failure::Cut) => {
-                    return Ok(engine_store::Answer::Rows(engine_store::Rows::Read {
-                        rows: found.into_boxed(),
-                        next: last,
-                    }));
-                }
-                Err(Failure::Corrupt) => return Err(Failure::Corrupt),
             }
+            last = Some(position);
         }
         if walked.next.is_some() {
-            return Ok(engine_store::Answer::Rows(engine_store::Rows::Read { rows: found.into_boxed(), next: last }));
+            return Ok(paged::cut(found, last, range));
         }
     }
     Ok(engine_store::Answer::Rows(engine_store::Rows::Read { rows: found.into_boxed(), next: None }))

@@ -64,9 +64,6 @@ pub fn may_touch(query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
     }
     true
 }
-pub(crate) fn matches_work(query: &TaskQuery, number: u64, work: u64) -> bool {
-    !query.work_roots || (work != 0 && work == number)
-}
 
 fn matches(core: &Core, query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
     if !may_touch(query, row)

@@ -78,41 +78,6 @@ pub(super) fn scope_allowed(core: &Core, party: u64, scope: &Scope) -> bool {
     }
 }
 
-fn subtree(core: &Core, task: u64, root: u64, depth: u32) -> bool {
-    let mut number = task;
-    for _ in 0..=depth {
-        if number == root {
-            return true;
-        }
-        let Some(row) = core.tasks.task(number) else {
-            return false;
-        };
-        match row.requester {
-            tasks::Party::Task(parent) => number = parent,
-            tasks::Party::Person(_) | tasks::Party::Deployment { .. } => return false,
-        }
-    }
-    false
-}
-
-fn inbox_filter(core: &Core, limits: &Limits, filter: Filter, entry: &documents::InboxEntry) -> bool {
-    if let Some(project) = filter.project
-        && !entry.shows_in(project)
-    {
-        return false;
-    }
-    match filter.goal {
-        Some(root) => {
-            let task = match entry.task {
-                documents::TaskLink::Live(ref chip) | documents::TaskLink::Retained { ref chip, .. } => chip.number,
-                documents::TaskLink::Stored { number, .. } => number,
-            };
-            subtree(core, task, root, limits.tasks.depth)
-        }
-        None => true,
-    }
-}
-
 pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
     match document {
         Document::Inbox(value) => match read {
@@ -207,7 +172,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
 }
 
 #[expect(clippy::too_many_lines, reason = "the exhaustive live-to-store seam keeps each document family visible")]
-pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, document: Document) -> Answer {
+pub(super) fn live_page(limits: &Limits, party: u64, read: &Read, document: Document) -> Answer {
     let mut rows = List::with_capacity(limits.documents.rows);
     match document {
         Document::Inbox(value) => {
@@ -250,7 +215,6 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 | Read::Deployment
                 | Read::Application { .. } => unreachable!("inbox subject comes from inbox read"),
             };
-            let needs_done = !value.updates.is_empty();
             let source = match group {
                 Group::Needs
                 | Group::Proposals
@@ -260,24 +224,14 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 | Group::Words => value.needs,
                 Group::Updates | Group::Results | Group::Replies => value.updates,
             };
-            let mut selection = List::with_capacity(limits.documents.rows);
             let mut last = None;
             for entry in source.into_boxed() {
                 last = Some((entry.cursor, entry.activity));
-                if group.includes(entry.object) && inbox_filter(core, limits, *filter, &entry) {
-                    if let Some(contexts) = &value.selection {
-                        for context in contexts {
-                            if context.cursor == entry.cursor {
-                                selection.push(context.clone()).expect("one context per live inbox row");
-                            }
-                        }
-                    }
-                    rows.push(PageRow::Inbox(entry)).expect("live page fits");
-                }
+                rows.push(PageRow::Inbox(entry)).expect("live page fits");
             }
             let scope = Scope::Inbox { group: *group, filter: *filter };
             let next = match value.next {
-                Some(after) if group.updates() || !needs_done => Some(Cursor::Live {
+                Some(after) => Some(Cursor::Live {
                     scope,
                     store_after: match last {
                         Some((cursor, activity)) => super::indexed::inbox_position(party, *group, cursor, activity),
@@ -297,8 +251,8 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                         None => after,
                     },
                 }),
-                Some(_) | None if !group.updates() => None,
-                Some(_) | None => {
+                None if !group.updates() => None,
+                None => {
                     let after = match last {
                         Some((cursor, activity)) => super::indexed::inbox_position(party, *group, cursor, activity),
                         None => match super::cursor(read) {
@@ -319,16 +273,8 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                     }
                 }
             };
-            Answer::Page(Box::new(Page {
-                rows,
-                before: None,
-                next,
-                cut: false,
-                inbox_selection: match value.selection {
-                    Some(_) => Some(selection),
-                    None => None,
-                },
-            }))
+            let cut = rows.is_empty() && next.is_some();
+            Answer::Page(Box::new(Page { rows, before: None, next, cut, inbox_selection: value.selection }))
         }
         Document::Lines(value) => {
             for row in value.lines.into_boxed() {
@@ -606,6 +552,20 @@ pub(super) fn person_owner(
         return Err(Why::Unknown);
     }
     Ok(())
+}
+
+/// No key was examined; retry from the same exclusive boundary.
+pub(super) fn cut_start(range: &Range) -> Answer {
+    if !is_page(&range.scope) || range.after.is_some() {
+        return Answer::None(Why::Unknown);
+    }
+    Answer::Page(Box::new(Page {
+        rows: List::with_capacity(0),
+        before: None,
+        next: Some(Cursor::Store { scope: range.scope.clone(), after: None }),
+        cut: true,
+        inbox_selection: inbox_contexts(&range.scope, 0),
+    }))
 }
 
 fn owner_rows(

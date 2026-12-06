@@ -207,6 +207,7 @@ pub(super) fn owner_loaded(
             engine_store::Rows::Timeline(_)
             | engine_store::Rows::Records { .. }
             | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::ReadStart
             | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }

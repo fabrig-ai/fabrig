@@ -1,5 +1,5 @@
 //! Bounded family pages and dense activity in either direction (protocol/store/loads.md, 3 and 4).
-use super::{Failure, Spent, empty, joins};
+use super::{Failure, Spent, empty, indexed, joins};
 use crate::{Cursor, Row, Store, intervals, keys, pages, restore};
 use jig_domain_core_vocabulary::engine::store::{Answer, Rows};
 use jig_domain_core_vocabulary::notes;
@@ -204,87 +204,106 @@ pub(super) fn spend(store: &mut Store, range: &reads::Range, spent: &mut Spent) 
     family(store, range, None, spent)
 }
 
-pub(super) fn notes(store: &mut Store, range: &reads::Range, spent: &mut Spent) -> Result<Answer, Failure> {
-    let intervals = intervals::scope(range.party, &range.scope).ok_or(Failure::Corrupt)?;
-    let after = cursor(range, &intervals)?;
-    let walked = pages::reader::walk(store, &intervals, after.as_ref(), spent.rows).or(Err(Failure::Corrupt))?;
-    let mut found = List::with_capacity(u32::try_from(walked.rows.len()).or(Err(Failure::Corrupt))?);
-    let mut last = None;
-    for item in walked.rows {
-        let line = match decode(store, item.row)? {
-            core::Record::Notes(notes::Record::Line(line)) => line,
-            core::Record::Notes(notes::Record::Entry(_))
-            | core::Record::Core(_)
-            | core::Record::Tasks(_)
-            | core::Record::People(_)
-            | core::Record::Accounts(_) => return Err(Failure::Corrupt),
-        };
-        let position =
-            reads::Position::Owner(core::Key::Notes(notes::Key::Line { scope: line.scope.clone(), name: line.name }));
-        let selected = match &range.scope {
-            reads::Scope::ScopedNotes { description: Some(query), .. } => {
-                skein_lib::bytes::find(&line.description, query).is_some()
-            }
-            reads::Scope::ScopedNotes { description: None, .. } | reads::Scope::Notes { .. } => true,
-            reads::Scope::TaskText { .. }
-            | reads::Scope::Task { .. }
-            | reads::Scope::Proposal { .. }
-            | reads::Scope::Escalation { .. }
-            | reads::Scope::Question { .. }
-            | reads::Scope::PersonTask { .. }
-            | reads::Scope::Result { .. }
-            | reads::Scope::Reply { .. }
-            | reads::Scope::Turn { .. }
-            | reads::Scope::EndedDelegates { .. }
-            | reads::Scope::Timeline { .. }
-            | reads::Scope::History { .. }
-            | reads::Scope::Activity { .. }
-            | reads::Scope::Inbox { .. }
-            | reads::Scope::Tasks { .. }
-            | reads::Scope::SettingsHistory { .. }
-            | reads::Scope::EndedTasks
-            | reads::Scope::TaskSummaries
-            | reads::Scope::Retention { .. }
-            | reads::Scope::ErasureKeys { .. }
-            | reads::Scope::ProposalRemains { .. }
-            | reads::Scope::TaskOwnRows { .. }
-            | reads::Scope::TaskRows { .. }
-            | reads::Scope::Spend { .. } => return Err(Failure::Corrupt),
-        };
-        if !selected {
-            spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-            last = Some(position);
-            continue;
-        }
-        let key = core::Key::Notes(notes::Key::Entry { name: line.name });
-        let value = match joins::get(store, &key, spent) {
-            Ok(Some(value)) => value,
-            Ok(None) => {
-                spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-                last = Some(position);
-                continue;
-            }
-            Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
-            Err(Failure::Joins | Failure::Cut) => {
-                return Ok(Answer::Rows(Rows::Read { rows: found.into_boxed(), next: last }));
-            }
-            Err(Failure::Corrupt) => return Err(Failure::Corrupt),
-        };
-        match joins::row(store, value, None, None, spent) {
-            Ok(row) => {
-                last = Some(position);
-                found.push(row).expect("bounded by walked lines");
-            }
-            Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
-            Err(Failure::Joins | Failure::Cut) => {
-                return Ok(Answer::Rows(Rows::Read { rows: found.into_boxed(), next: last }));
-            }
-            Err(Failure::Corrupt) => return Err(Failure::Corrupt),
-        }
-    }
-    Ok(Answer::Rows(Rows::Read { rows: found.into_boxed(), next: if walked.next.is_some() { last } else { None } }))
+pub(super) enum Source {
+    Index,
+    NoteLines,
 }
 
-pub(super) fn scoped_notes(store: &mut Store, range: &reads::Range, spent: &mut Spent) -> Result<Answer, Failure> {
-    notes(store, range, spent)
+/// Filter within the page, walking batches no larger than the remaining row room.
+/// Bytes of joined rows, point joins, and examined index keys have separate bounds.
+pub(super) fn filtered(
+    store: &mut Store,
+    range: &reads::Range,
+    intervals: &[Range],
+    spent: &mut Spent,
+    source: Source,
+) -> Result<Answer, Failure> {
+    let mut after = cursor(range, intervals)?;
+    let capacity = spent.rows.min(store.limits.store.page.bytes);
+    let mut found = List::with_capacity(capacity);
+    let mut last = None;
+    let mut left = skein_kv::Page { rows: store.limits.joins, bytes: store.limits.store.page.bytes };
+    let more = loop {
+        // If a batch leaves holes, fetch only as many more keys as we can keep.
+        let room = skein_kv::Page { rows: spent.rows.min(left.rows), bytes: left.bytes };
+        let walked = pages::reader::walk_read(store, intervals, after.as_ref(), room).or(Err(Failure::Corrupt))?;
+        let stalled = walked.rows.is_empty();
+        for item in walked.rows {
+            examined(store, &item.row, &mut left)?;
+            let value = decode(store, item.row)?;
+            let position = reads::Position::Owner(value.key());
+            let row = match source {
+                Source::Index => indexed::joined(store, range, value, spent),
+                Source::NoteLines => note_row(store, range, value, spent),
+            };
+            match keep(row, spent) {
+                Ok(Some(row)) => found.push(row).expect("bounded kept rows"),
+                Ok(None) => {}
+                Err(Failure::Joins) if last.is_none() => return Err(Failure::Joins),
+                Err(Failure::Joins | Failure::Cut) => return Ok(cut(found, last, range)),
+                Err(Failure::Corrupt) => return Err(Failure::Corrupt),
+            }
+            last = Some(position);
+        }
+        if walked.next.is_none() {
+            break false;
+        }
+        // Every kept row here needs at least one join. With none allowed,
+        // a nonempty interval cannot be made readable by asking again.
+        if store.limits.joins == 0 && spent.rows != 0 {
+            return Err(Failure::Joins);
+        }
+        if spent.rows == 0 || left.rows == 0 || stalled {
+            break true;
+        }
+        after = walked.next;
+    };
+    Ok(if more { cut(found, last, range) } else { Answer::Rows(Rows::Read { rows: found.into_boxed(), next: None }) })
+}
+
+pub(super) fn examined(store: &Store, row: &skein_kv::Row, left: &mut skein_kv::Page) -> Result<(), Failure> {
+    let size = pages::reader::row_bytes(store, row).or(Err(Failure::Corrupt))?;
+    left.bytes = left.bytes.checked_sub(u32::try_from(size).or(Err(Failure::Corrupt))?).ok_or(Failure::Corrupt)?;
+    left.rows = left.rows.checked_sub(1).expect("bounded examined keys");
+    Ok(())
+}
+
+fn keep(row: Result<Option<reads::Row>, Failure>, spent: &mut Spent) -> Result<Option<reads::Row>, Failure> {
+    let Some(row) = row? else { return Ok(None) };
+    spent.keep(&row)?;
+    Ok(Some(row))
+}
+
+pub(super) fn cut(found: List<reads::Row>, last: Option<reads::Position>, range: &reads::Range) -> Answer {
+    let next = match last {
+        Some(position) => Some(position),
+        None => range.after.clone(),
+    };
+    match next {
+        Some(position) => Answer::Rows(Rows::Read { rows: found.into_boxed(), next: Some(position) }),
+        None => Answer::Rows(Rows::ReadStart),
+    }
+}
+
+fn note_row(
+    store: &mut Store,
+    range: &reads::Range,
+    value: core::Record,
+    spent: &mut Spent,
+) -> Result<Option<reads::Row>, Failure> {
+    let core::Record::Notes(notes::Record::Line(line)) = value else { return Err(Failure::Corrupt) };
+    if let reads::Scope::ScopedNotes { description: Some(query), .. } = &range.scope
+        && skein_lib::bytes::find(&line.description, query).is_none()
+    {
+        return Ok(None);
+    }
+    let key = core::Key::Notes(notes::Key::Entry { name: line.name });
+    let Some(value) = joins::get(store, &key, spent)? else { return Ok(None) };
+    let row = joins::lineage(store, None, spent)?.row(value, None);
+    Ok(Some(row))
+}
+
+pub(super) fn notes(store: &mut Store, range: &reads::Range, spent: &mut Spent) -> Result<Answer, Failure> {
+    let intervals = intervals::scope(range.party, &range.scope).ok_or(Failure::Corrupt)?;
+    filtered(store, range, &intervals, spent, Source::NoteLines)
 }

@@ -10,13 +10,22 @@ mod timeline;
 use crate::{Below, Event, Phase, Store, loads};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
-use jig_domain_core_vocabulary::reads::{Range, Scope};
+use jig_domain_core_vocabulary::reads::{Range, Row, Scope};
 use skein_lib::{Queue, Token};
 
 pub(crate) struct Spent {
     pub rows: u32,
     pub bytes: u64,
     pub joins: u32,
+}
+
+impl Spent {
+    fn keep(&mut self, row: &Row) -> Result<(), Failure> {
+        let bytes = row.owned_bytes().ok_or(Failure::Corrupt)?;
+        self.bytes = self.bytes.checked_sub(bytes).ok_or(Failure::Cut)?;
+        self.rows = self.rows.checked_sub(1).ok_or(Failure::Cut)?;
+        Ok(())
+    }
 }
 
 #[derive(Debug)]
@@ -77,8 +86,7 @@ pub(crate) fn read(store: &mut Store, owner: Token, range: Range, above: &mut Qu
         }
         Scope::History { task, subtree: false } => paged::history(store, &range, task, &mut spent),
         Scope::Spend { .. } => paged::spend(store, &range, &mut spent),
-        Scope::Notes { .. } => paged::notes(store, &range, &mut spent),
-        Scope::ScopedNotes { .. } => paged::scoped_notes(store, &range, &mut spent),
+        Scope::Notes { .. } | Scope::ScopedNotes { .. } => paged::notes(store, &range, &mut spent),
         Scope::EndedDelegates { .. } => indexed::ended_delegates(store, &range, &mut spent),
         Scope::History { subtree: true, .. } => indexed::subtree_history(store, &range, &mut spent),
         Scope::Inbox { .. } => indexed::inbox(store, &range, &mut spent),

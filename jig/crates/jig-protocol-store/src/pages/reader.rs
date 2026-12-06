@@ -54,7 +54,18 @@ pub(crate) fn walk_map(
     after: Option<&Cursor>,
     rows: u32,
 ) -> Result<pages::Walked, Failure> {
-    walk_values(store, map, intervals, after, rows, true)
+    let room = skein_kv::Page { rows, bytes: pages::map_limits(store, map).page.bytes };
+    walk_values(store, map, intervals, after, room, true)
+}
+
+/// A batch within a party page's remaining encoded-byte and key room.
+pub(crate) fn walk_read(
+    store: &mut Store,
+    intervals: &[Range],
+    after: Option<&Cursor>,
+    room: skein_kv::Page,
+) -> Result<pages::Walked, Failure> {
+    walk_values(store, KeptMap::Store, intervals, after, room, true)
 }
 
 /// Written jobs walk layout ids and bytes as stored, not serving values.
@@ -75,7 +86,8 @@ pub(crate) fn walk_stored_map(
     after: Option<&Cursor>,
     rows: u32,
 ) -> Result<pages::Walked, Failure> {
-    walk_values(store, map, intervals, after, rows, false)
+    let room = skein_kv::Page { rows, bytes: pages::map_limits(store, map).page.bytes };
+    walk_values(store, map, intervals, after, room, false)
 }
 
 fn walk_values(
@@ -83,12 +95,12 @@ fn walk_values(
     map: KeptMap,
     intervals: &[Range],
     after: Option<&Cursor>,
-    rows: u32,
+    room: skein_kv::Page,
     mapped: bool,
 ) -> Result<pages::Walked, Failure> {
     let limits = pages::map_limits(store, map);
     cursor(intervals, after, limits.key)?;
-    let capacity = rows.min(limits.page.bytes);
+    let capacity = room.rows.min(room.bytes);
     let mut found: List<pages::WalkRow> = List::with_capacity(capacity);
     let mut encoded = 0_u64;
     let first = match after {
@@ -116,7 +128,7 @@ fn walk_values(
                 let Some(total) = encoded.checked_add(size) else {
                     return Err(Failure::at(Cause::Arithmetic(Arithmetic::PageBytes), restore::site(store, &row.key)));
                 };
-                if found.len() == capacity || total > u64::from(limits.page.bytes) {
+                if found.len() == capacity || total > u64::from(room.bytes) {
                     let next = match found.last() {
                         Some(last) => last.cursor.clone(),
                         None => pages::resume(None, after),

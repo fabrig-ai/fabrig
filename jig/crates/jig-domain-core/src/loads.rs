@@ -266,7 +266,7 @@ pub(crate) fn loaded(
             return reads::loaded(core, env, work, load, result);
         }
         let result = match result {
-            store::Answer::Rows(store::Rows::Read { .. } | store::Rows::Timeline(_))
+            store::Answer::Rows(store::Rows::Read { .. } | store::Rows::ReadStart | store::Rows::Timeline(_))
             | store::Answer::Failed(
                 store::Failure::Busy
                 | store::Failure::Gone
@@ -295,6 +295,7 @@ pub(crate) fn loaded(
                 store::Answer::Rows(
                     store::Rows::Timeline(_)
                     | store::Rows::Read { .. }
+                    | store::Rows::ReadStart
                     | store::Rows::Records { .. }
                     | store::Rows::Start { .. },
                 )

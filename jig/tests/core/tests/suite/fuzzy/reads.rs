@@ -144,3 +144,60 @@ fn mixed_readers_wait_in_order_under_shuffled_store_completions() {
     })
     .unwrap_or_else(|case| panic!("{case}"));
 }
+
+#[test]
+fn seeded_ended_queries_fill_pages_in_index_order() {
+    use crate::ended_indexes::{page_numbers, party_ended_page};
+    use crate::person_reads::{end_project_task, projects_with_rows};
+
+    cases(this_test!("seeded_ended_queries_fill_pages_in_index_order"), 820..=827, |seed| {
+        const TASKS: u8 = 6;
+        let mut rng = Rng::new(seed);
+        let rows = u32::try_from(rng.below(3) + 1).expect("tiny window");
+        let project = match rng.below(3) {
+            0 => None,
+            number => Some(u32::try_from(number).expect("one of two projects")),
+        };
+        let tracked = match rng.below(3) {
+            0 => None,
+            value => Some(value == 1),
+        };
+        let (mut world, signed) = projects_with_rows(seed, Some(rows));
+        let mut expected = Vec::new();
+        // Same label, one task in each project per pair, and strictly increasing end times.
+        for pair in 0..TASKS / 2 {
+            let first_project = u32::try_from(rng.below(2) + 1).expect("one of two projects");
+            for (offset, candidate) in [first_project, 3 - first_project].into_iter().enumerate() {
+                let selected = rng.below(2) == 1;
+                let key = 110 + 2 * pair + u8::try_from(offset).expect("two projects");
+                let task = end_project_task(&mut world, signed, candidate, key, selected);
+                if project.is_none_or(|project| candidate == project)
+                    && tracked.is_none_or(|tracked| selected == tracked)
+                {
+                    expected.push(task);
+                }
+            }
+        }
+        expected.reverse();
+
+        let query = core::documents::TaskQuery { project, tracked, ..jig_test_profile::fixtures::own_tasks() };
+        let mut actual = Vec::new();
+        let mut from = None;
+        for _ in 0..TASKS {
+            let page = party_ended_page(&mut world, signed, &query, from.take());
+            assert!(page.rows.len() <= rows);
+            actual.extend(page_numbers(&page));
+            from = page.next;
+            if from.is_none() {
+                break;
+            }
+            // Six small, unlinked owners cannot hit this world's byte, join or key bound.
+            assert_eq!(page.rows.len(), rows, "a continuing page with budget left must fill");
+            assert!(!page.cut);
+        }
+        assert_eq!(from, None);
+        assert_eq!(actual, expected);
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}

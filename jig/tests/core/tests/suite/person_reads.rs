@@ -103,6 +103,10 @@ struct ProjectTasks {
 }
 
 fn create(world: &mut World, signed: u64, project: u32, key: u8, person: bool) -> u64 {
+    create_tracked(world, signed, project, key, person, Some(1))
+}
+
+fn create_tracked(world: &mut World, signed: u64, project: u32, key: u8, person: bool, tracked: Option<u32>) -> u64 {
     let mut goal = fixtures::chat(world, 1, b"Work to explain to the person".as_slice().into());
     let intent = &mut goal;
     intent.scope = people::ApplicationScope::Project(project);
@@ -114,7 +118,7 @@ fn create(world: &mut World, signed: u64, project: u32, key: u8, person: bool) -
     let member = batch.first_mut().expect("one goal");
     member.flags.conversation = false;
     member.flags.listed = true;
-    member.tracked = Some(1);
+    member.tracked = tracked;
     member.budget = people::Budget::Named;
     // Half funds the twenty-unit run while keeping the same read authority.
     member.authority.spend = 40;
@@ -156,6 +160,10 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
 }
 
 fn project_world() -> (World, u64) {
+    projects_with_rows(Setup::default().seed, None)
+}
+
+pub(super) fn projects_with_rows(seed: u64, rows: Option<u32>) -> (World, u64) {
     let (mut config, mut limits) = run_configuration();
     jig_test_profile::admit_person_reports(&mut limits, 0);
     // A role executor supplies work waiting on the same person in each project.
@@ -174,8 +182,12 @@ fn project_world() -> (World, u64) {
     limits.engine.authority.projects = 2;
     limits.engine.people.projects = 3; // The two projects and deployment roles.
     limits.engine.load_slots = 1; // The owner check and its page share one admission.
+    if let Some(rows) = rows {
+        limits.engine.documents.rows = rows;
+    }
     jig_core_world::peers::journal(&mut limits);
-    let mut world = World::new(Setup { configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     let signed = support::sign_in(&mut world);
     world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::people_input(
@@ -210,6 +222,37 @@ fn project_world() -> (World, u64) {
         },
     )));
     (world, signed)
+}
+
+pub(super) fn end_project_task(world: &mut World, signed: u64, project: u32, key: u8, tracked: bool) -> u64 {
+    world.advance(Duration::from_secs(1));
+    let task = create_tracked(world, signed, project, key, false, tracked.then_some(1));
+    fixtures::finish_chat(world, 0, b"Work completed");
+    task
+}
+
+#[test]
+fn a_projects_inbox_needs_fill_a_page_past_another_projects_older_need() {
+    let (mut world, signed) = projects_with_rows(870, Some(1));
+    create(&mut world, signed, OTHER_PROJECT, 110, true);
+    world.advance(Duration::from_secs(1));
+    let task = create(&mut world, signed, PROJECT, 111, true);
+    let reads::Answer::Page(page) = support::read(
+        &mut world,
+        signed,
+        reads::Read::Inbox {
+            group: reads::Group::Needs,
+            filter: reads::Filter { project: Some(PROJECT), goal: None },
+            from: None,
+        },
+    ) else {
+        panic!("filtered inbox page")
+    };
+    let [reads::PageRow::Inbox(row)] = page.rows.as_slice() else { panic!("one kept need") };
+    assert_eq!(row.project, Some(PROJECT));
+    assert!(matches!(row.cursor, documents::Cursor::Inbox { task: selected, .. } if selected == task));
+    assert_eq!(page.next, None);
+    assert!(!page.cut);
 }
 
 fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {

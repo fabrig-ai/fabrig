@@ -887,6 +887,7 @@ pub(crate) fn transcript_loaded(
             store::Rows::Timeline(_)
             | store::Rows::Records { .. }
             | store::Rows::Read { .. }
+            | store::Rows::ReadStart
             | store::Rows::Start { .. },
         )
         | store::Answer::Output(_)

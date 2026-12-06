@@ -132,6 +132,7 @@ pub fn make(
                 party,
                 window,
                 Some(inbox_deployment::Watch { project: *project, decision }),
+                None,
             )?))
         }
         Subject::Terminal { party: owner, terminal } => {
@@ -167,14 +168,20 @@ pub fn make(
     }
 }
 
-/// The inbox read keeps its unadorned, unscoped live prefix. Its read filter
-/// is applied by the reader, independently of watch admission.
-pub(crate) fn inbox_read(core: &Core, limits: &Limits, party: u64, window: &Window) -> Result<Document, Missing> {
+/// Select the read's group and filter before taking its live window.
+pub(crate) fn inbox_read(
+    core: &Core,
+    limits: &Limits,
+    party: u64,
+    window: &Window,
+    group: crate::reads::Group,
+    filter: crate::reads::Filter,
+) -> Result<Document, Missing> {
     if document_bound(&limits.documents).is_none() {
         return Err(Missing::TooLarge);
     }
     let window = Window { rows: window.rows.min(limits.documents.rows), ..*window };
-    Ok(Document::Inbox(inbox_deployment::inbox(core, limits, party, &window, None)?))
+    Ok(Document::Inbox(inbox_deployment::inbox(core, limits, party, &window, None, Some((group, filter)))?))
 }
 
 /// Join volatile live observations to a loaded owner row. The reader checks

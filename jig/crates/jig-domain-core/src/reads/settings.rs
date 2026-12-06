@@ -143,6 +143,7 @@ pub(super) fn proposal_loaded(
             engine_store::Rows::Timeline(_)
             | engine_store::Rows::Records { .. }
             | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::ReadStart
             | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
@@ -381,6 +382,7 @@ pub(super) fn run_loaded(
             engine_store::Rows::Timeline(_)
             | engine_store::Rows::Records { .. }
             | engine_store::Rows::Turns { .. }
+            | engine_store::Rows::ReadStart
             | engine_store::Rows::Start { .. },
         )
         | engine_store::Answer::Cut { .. }
@@ -846,6 +848,7 @@ pub(super) fn project_proposal_loaded(
                 engine_store::Rows::Timeline(_)
                 | engine_store::Rows::Records { .. }
                 | engine_store::Rows::Turns { .. }
+                | engine_store::Rows::ReadStart
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }
@@ -893,6 +896,7 @@ pub(super) fn metadata_loaded(
                 engine_store::Rows::Timeline(_)
                 | engine_store::Rows::Records { .. }
                 | engine_store::Rows::Turns { .. }
+                | engine_store::Rows::ReadStart
                 | engine_store::Rows::Start { .. },
             )
             | engine_store::Answer::Cut { .. }

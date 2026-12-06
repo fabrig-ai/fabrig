@@ -66,21 +66,15 @@ pub(super) fn owner(
 }
 
 /// Ended indexes alone fall back to a summary, within the owner's one join
-/// (protocol/store/retention.md, 7; protocol/store/loads.md, 3).
-pub(super) fn ended_row(
-    store: &mut Store,
-    value: core::Record,
-    number: u64,
-    spent: &mut Spent,
-) -> Result<Option<reads::Row>, Failure> {
-    let Some(value_summary) = point::record(store, &core::Key::Tasks(tasks::Key::Summary(number)))? else {
-        spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-        return Ok(None);
-    };
-    let core::Record::Tasks(tasks::Stored::Summary(summary)) = value_summary else {
-        return Err(Failure::Corrupt);
-    };
-    let row = reads::Row {
+/// (jig/docs/design/protocol/store/retention.md, 7).
+pub(super) fn summary(store: &mut Store, number: u64) -> Result<Option<Box<tasks::TaskSummary>>, Failure> {
+    let Some(value) = point::record(store, &core::Key::Tasks(tasks::Key::Summary(number)))? else { return Ok(None) };
+    let core::Record::Tasks(tasks::Stored::Summary(summary)) = value else { return Err(Failure::Corrupt) };
+    Ok(Some(summary))
+}
+
+pub(super) fn summary_row(value: core::Record, summary: Box<tasks::TaskSummary>) -> reads::Row {
+    reads::Row {
         value,
         owner: None,
         summary: Some(summary),
@@ -90,10 +84,7 @@ pub(super) fn ended_row(
         ended_read: None,
         linked: Box::new([]),
         inbox: None,
-    };
-    spent.bytes = spent.bytes.checked_sub(row.owned_bytes().ok_or(Failure::Corrupt)?).ok_or(Failure::Cut)?;
-    spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
-    Ok(Some(row))
+    }
 }
 
 pub(super) fn activity_row(
@@ -112,19 +103,85 @@ pub(super) fn activity_row(
         linked: Box::new([]),
         inbox: None,
     };
-    spent.bytes = spent.bytes.checked_sub(row.owned_bytes().ok_or(Failure::Corrupt)?).ok_or(Failure::Cut)?;
-    spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
+    spent.keep(&row)?;
     Ok(row)
 }
 
-enum Projection {
-    Task,
-    Inbox,
+/// Requester ancestry, and the owners already read while joining it.
+pub(super) struct Lineage {
+    ancestors: List<u64>,
+    linked: List<Box<tasks::TaskRecord>>,
+    seen: Set<u64>,
 }
 
-struct TaskJoins {
-    ancestors: Box<[u64]>,
-    linked: Box<[Box<tasks::TaskRecord>]>,
+impl Lineage {
+    pub(super) fn ancestors(&self) -> &[u64] {
+        self.ancestors.as_slice()
+    }
+
+    pub(super) fn links(
+        &mut self,
+        store: &mut Store,
+        task: &tasks::TaskRecord,
+        spent: &mut Spent,
+    ) -> Result<(), Failure> {
+        for numbers in
+            [&*task.dependencies, &*task.spec.inputs, &*task.references, &*task.delegates, task.result_followups()]
+        {
+            for &number in numbers {
+                if self.seen.insert(number).or(Err(Failure::Joins))?
+                    && let Some(record) = owner(store, number, spent)?
+                {
+                    self.linked.push(record).or(Err(Failure::Joins))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn row(self, value: core::Record, owner: Option<Box<tasks::TaskRecord>>) -> reads::Row {
+        reads::Row {
+            value,
+            owner,
+            summary: None,
+            ancestors: self.ancestors.into_boxed(),
+            related: None,
+            unjoined: None,
+            ended_read: None,
+            linked: self.linked.into_boxed(),
+            inbox: None,
+        }
+    }
+}
+
+pub(super) fn lineage(
+    store: &mut Store,
+    task: Option<&tasks::TaskRecord>,
+    spent: &mut Spent,
+) -> Result<Lineage, Failure> {
+    let joins = if task.is_some() { spent.joins } else { 0 };
+    let mut ancestry = Lineage {
+        linked: List::with_capacity(joins),
+        ancestors: List::with_capacity(store.limits.core.tasks.depth.min(joins)),
+        seen: Set::with_capacity(joins),
+    };
+    if let Some(task) = task {
+        let mut requester = task.requester;
+        for _ in 0..store.limits.core.tasks.depth {
+            let number = match requester {
+                tasks::Party::Task(number) => number,
+                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
+            };
+            if !ancestry.seen.insert(number).or(Err(Failure::Joins))? {
+                break;
+            }
+            let Some(parent) = owner(store, number, spent)? else { break };
+            requester = parent.requester;
+            ancestry.ancestors.push(number).or(Err(Failure::Joins))?;
+            ancestry.linked.push(parent).or(Err(Failure::Joins))?;
+        }
+    }
+    Ok(ancestry)
 }
 
 pub(super) fn row(
@@ -134,102 +191,26 @@ pub(super) fn row(
     related: Option<core::Key>,
     spent: &mut Spent,
 ) -> Result<reads::Row, Failure> {
-    projected(store, value, task, related, Projection::Task, spent)
-}
-
-/// Join inbox selection ancestry and its related record without task-document links.
-pub(super) fn inbox_row(
-    store: &mut Store,
-    value: core::Record,
-    task: &tasks::TaskRecord,
-    related: Option<core::Key>,
-    spent: &mut Spent,
-) -> Result<reads::Row, Failure> {
-    projected(store, value, Some(task), related, Projection::Inbox, spent)
-}
-
-fn projected(
-    store: &mut Store,
-    value: core::Record,
-    task: Option<&tasks::TaskRecord>,
-    related: Option<core::Key>,
-    projection: Projection,
-    spent: &mut Spent,
-) -> Result<reads::Row, Failure> {
     if spent.rows == 0 {
         return Err(Failure::Cut);
     }
-    let joined = task_joins(store, task, projection, spent)?;
-    let related = match related {
+    let mut ancestry = lineage(store, task, spent)?;
+    if let Some(task) = task {
+        ancestry.links(store, task, spent)?;
+    }
+    let mut row = ancestry.row(
+        value,
+        match task {
+            Some(task) => Some(Box::new(task.clone())),
+            None => None,
+        },
+    );
+    row.related = match related {
         Some(key) => get(store, &key, spent)?,
         None => None,
     };
-    let mut owner = None;
-    if let Some(task) = task {
-        owner = Some(Box::new(task.clone()));
-    }
-    let row = reads::Row {
-        value,
-        owner,
-        summary: None,
-        ancestors: joined.ancestors,
-        related,
-        unjoined: None,
-        ended_read: None,
-        linked: joined.linked,
-        inbox: None,
-    };
-    spent.bytes = spent.bytes.checked_sub(row.owned_bytes().ok_or(Failure::Corrupt)?).ok_or(Failure::Cut)?;
-    spent.rows = spent.rows.checked_sub(1).ok_or(Failure::Cut)?;
+    spent.keep(&row)?;
     Ok(row)
-}
-
-fn task_joins(
-    store: &mut Store,
-    task: Option<&tasks::TaskRecord>,
-    projection: Projection,
-    spent: &mut Spent,
-) -> Result<TaskJoins, Failure> {
-    let mut linked = List::with_capacity(spent.joins);
-    let mut ancestors = List::with_capacity(store.limits.core.tasks.depth.min(spent.joins));
-    let mut seen = Set::with_capacity(spent.joins);
-    if let Some(task) = task {
-        let mut requester = task.requester;
-        for _ in 0..store.limits.core.tasks.depth {
-            let number = match requester {
-                tasks::Party::Task(number) => number,
-                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
-            };
-            if !seen.insert(number).or(Err(Failure::Joins))? {
-                break;
-            }
-            let Some(parent) = owner(store, number, spent)? else { break };
-            requester = parent.requester;
-            ancestors.push(number).or(Err(Failure::Joins))?;
-            linked.push(parent).or(Err(Failure::Joins))?;
-        }
-        match projection {
-            Projection::Task => {
-                for numbers in [
-                    &*task.dependencies,
-                    &*task.spec.inputs,
-                    &*task.references,
-                    &*task.delegates,
-                    task.result_followups(),
-                ] {
-                    for &number in numbers {
-                        if seen.insert(number).or(Err(Failure::Joins))?
-                            && let Some(record) = owner(store, number, spent)?
-                        {
-                            linked.push(record).or(Err(Failure::Joins))?;
-                        }
-                    }
-                }
-            }
-            Projection::Inbox => {}
-        }
-    }
-    Ok(TaskJoins { ancestors: ancestors.into_boxed(), linked: linked.into_boxed() })
 }
 
 #[cfg(test)]

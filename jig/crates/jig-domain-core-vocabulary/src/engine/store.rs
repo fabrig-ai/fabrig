@@ -128,6 +128,8 @@ pub enum Rows {
         rows: Box<[reads::Row]>,
         next: Option<reads::Position>,
     },
+    /// A page cut before its first key, with no preceding key for a cursor.
+    ReadStart,
     /// The start's page in store order, with its next place if any.
     Start {
         items: Box<[Item]>,
