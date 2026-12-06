@@ -58,7 +58,7 @@ the foot and the commands (`../box.md`).
   chat it calls the view's shared surface, `temper_client_view::shared`,
   for what the browser's terminal says of the same thing, and never the
   view's builders: Home's headline, a chat's state as Home's rows word
-  it, a need's line, a run's line, the running line's words, the
+  it, what a chat waits on (`waiting.md`, 3), a need's line, a run's line, the running line's words, the
   picker's closed line, a chat's short heading, the commands' words and
   when each is offered, the lists' heads and choices, a confirmation's
   question and acts, the chat's question, a card's line, the notes'
