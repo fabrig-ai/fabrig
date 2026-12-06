@@ -220,6 +220,7 @@ fn hello() -> Box<[u8]> {
 
 fn me() -> w::Me {
     let template = w::Template {
+        cadence: None,
         name: None,
         number: jig_client::shapes::CHAT,
         shown: records::wire_text(b"Chat"),

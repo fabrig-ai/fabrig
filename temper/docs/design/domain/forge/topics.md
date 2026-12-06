@@ -18,7 +18,8 @@ This document holds topics and landings as news, split from [`README.md`](README
 
 The change child domain reads its facts directly and needs no
 subscription; topics are for tasks whose executors are agents, and for
-goals. Every topic's news is a hint, the newest superseding what it
+goals. A standing role hears the landings, CI, pull requests and
+participation its words name, which the core keeps (1.4). Every topic's news is a hint, the newest superseding what it
 says (jig's `domain/connectors-facts.md`, 1.1): what one that merged
 away or never came would have told is read afresh by the read its row
 names, and work that must not be lost is a holding beside its news
@@ -87,6 +88,57 @@ and wakes every affected subscriber, and its paths are a landing's files
 for workflow discovery too (`adoption.md`, 11). A pull
 request's pages count only while fresh reads before and after them name
 the same head; a head that moved voids the listing.
+
+### 1.4 A standing role's named topics
+
+From `../../draft/waits-and-proofs.md`, section 5. The topics a standing
+role hears are named when it is made, and the core keeps them, as it
+keeps a goal's landing branches (1.2).
+
+- **Named in its words.** A standing role's spec words may hold `Hears:`
+  lines, read wherever they stand as its grant's lines are
+  (`../../protocol/way-file.md`, 7.2), each naming one topic:
+  `Hears: landings REPOSITORY BRANCH [PATH]...`, `Hears: ci REPOSITORY
+  HEAD`, `Hears: pull REPOSITORY NUMBER` or `Hears: participation
+  REPOSITORY NUMBER`, each word after one space; REPOSITORY is
+  `owner/name`, an adoption of the role's project as `subscribe_forge`
+  selects one (`../../protocol/llm.md`, 4), and each PATH a path prefix
+  as `subscribe_forge`'s `paths` takes. At most 4 lines; a fifth, or a
+  line of another form, is no topic. A porter's source is one:
+  `Hears: landings acme/vsr main src/ include/`.
+- **Written by `role start`,** one line for each `--hears` flag, in the
+  order given, after the grant's lines, or after the words and a blank
+  line where there is no grant, each ending in a line feed, read back to
+  the same topics. A line the form refuses, more than 4, or a `--hears`
+  flag beside a `Hears:` line already in the words refuses the start
+  before anything is sent, as the grant's faults do
+  (`../agent/standing.md`, 6). An amendment of the role's spec changes
+  them, as it changes its grant.
+- **The core subscribes the role** to each topic its lines name, as the
+  role's own `subscribe_forge` call would, with its checks and in its
+  task's room (`../../protocol/llm.md`, 4; `../agent/tools.md`, 5), in
+  the decision that hands each of the role's runs to its host, its
+  first at its making among them: it reads the role's words as they
+  stand, subscribes the role to each topic they name that it does not
+  hear as named, and unsubscribes it from each named topic they no
+  longer name. A line it cannot admit (an unreadable repository, a
+  malformed branch, no room left) it leaves out, the others standing,
+  and tries again at the next run.
+- **Marked as named.** The forge's stored subscriber says whether the
+  core made it for a role's named topic (`named`, false by default), so
+  the core unsubscribes only what it named, whatever the role subscribed
+  itself; a topic the role subscribed itself, then names, becomes
+  named. A named subscription ends with the role, as every subscription
+  does.
+- **Its news** is the topic's, classed as an agent's subscription to it is
+  (1.3), and paced by the role's wake policy, as before.
+- **Template 7 names none.** A template serves every project, and a
+  topic names one project's repository, so `role start` names them (the
+  draft's status, *Design departs*).
+- **What else it hears is unchanged:** its findings by its holdings and
+  the findings topic (1.1); and the topics and timers it subscribes
+  itself, until `../../draft/waits-and-proofs.md`, section 6 withdraws
+  them.
 
 ## 2. Open questions
 

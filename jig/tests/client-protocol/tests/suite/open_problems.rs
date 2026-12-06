@@ -51,6 +51,7 @@ fn an_owners_widening_is_never_proposed_to_itself() {
         instructions: None,
         tracked: None,
         llm: None,
+        cadence: None,
     };
     let proposed = send(
         &mut story,

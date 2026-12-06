@@ -7,7 +7,7 @@ Standing roles: start, list, read their status or report, and talk.
 ## role start
 
 ```
-role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAME]... [--may-set VALUE]... [--may-tighten VALUE]... --key KEY
+role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAME]... [--may-set VALUE]... [--may-tighten VALUE]... [--hears TOPIC]... [--cadence TIME/PERIOD] --key KEY
   --project PROJECT: a project's name or number; required. The project
   --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; required. The budget each period, as task show prints budgets
   TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. What the role owns and how
@@ -15,6 +15,8 @@ role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAM
   --way NAME: text, at most 1048576 bytes; repeated, at most 16. A way the role may start; one name per flag
   --may-set VALUE: text, at most 1048576 bytes; repeated, at most 8. A value the role may set; requires --way
   --may-tighten VALUE: text, at most 1048576 bytes; repeated, at most 8. A value the role may only tighten; requires --way
+  --hears TOPIC: text, at most 1048576 bytes; repeated, at most 4. One forge topic the role hears; at most four
+  --cadence TIME/PERIOD: text, at most 1048576 bytes; optional. First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence
 Start a standing role from template 7
 Prints: `done: task N, role`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record role_create.
@@ -27,6 +29,11 @@ Give the grant with flags or with Ways:, May set: and May tighten:
 lines in TEXT, not both. May set names ci, up_to_date, approvals,
 llm, producer, questions, priority or deadline. May tighten names
 only ci, up_to_date or approvals. A value can be named only once.
+
+Give topics with --hears or Hears: lines in TEXT, not both.
+Quote each TOPIC as one argument: landings REPOSITORY BRANCH [PATH]...,
+ci REPOSITORY HEAD, pull REPOSITORY NUMBER, or participation REPOSITORY
+NUMBER. REPOSITORY is an adopted owner/name.
 ```
 
 ## role list

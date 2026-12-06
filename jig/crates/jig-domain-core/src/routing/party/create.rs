@@ -348,6 +348,7 @@ fn new_task(
         project: *project,
         executor,
         llm: crate::runs::llm::choice(member.llm.as_ref()),
+        cadence: member.cadence,
         spec,
         contract: contract(&member.contract),
         authority: given,
@@ -475,7 +476,11 @@ pub(crate) fn well_formed(batch: &[people::Member]) -> Result<(), people::Refusa
             people::Budget::Named => false,
             people::Budget::AsAllowed { .. } => true,
         };
-        let why = if !people::shaped(member) {
+        let why = if let Some(cadence) = member.cadence
+            && (member.flags.ended_by != people::EndedBy::Standing || !cadence.valid())
+        {
+            Some(people::Malformed::Cadence)
+        } else if !people::shaped(member) {
             Some(people::Malformed::EndedBy)
         } else if member.flags.conversation && !agent {
             Some(people::Malformed::Conversation)

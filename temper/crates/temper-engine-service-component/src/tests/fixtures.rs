@@ -1397,6 +1397,7 @@ pub use forge::{ForgeFace, hook};
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

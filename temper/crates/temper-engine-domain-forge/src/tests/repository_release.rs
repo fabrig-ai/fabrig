@@ -72,6 +72,7 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
     rows.push((
         Key::Subscription { task, topic: topic.clone() },
         Stored::Subscription(Subscriber {
+            named: false,
             task,
             number: 1,
             topic,
@@ -536,6 +537,7 @@ fn a_released_repository_retires_its_ci_read_and_ignores_the_answer() {
         &mut d,
         Event::Subscribe {
             subscription: Subscriber {
+                named: false,
                 task: 7,
                 number: 1,
                 topic: Topic::Ci { repository: R, head: [3; 32] },

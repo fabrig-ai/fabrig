@@ -95,6 +95,7 @@ pub use reds::{RunRed, reds_for_run};
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;
+pub(super) mod role_topics;
 use reads::read_answer;
 pub(crate) use reads::read_call;
 mod holds;
@@ -444,19 +445,18 @@ pub(crate) fn subscribe_named_call(
         );
         return;
     };
-    match &mut topic {
-        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {
-            subscribe_call(domain, env, decision, to, key, topic, own_change, paths);
-            return;
-        }
+    set_topic_repository(&mut topic, adopted.provider);
+    subscribe_call(domain, env, decision, to, key, topic, own_change, paths);
+}
+
+fn set_topic_repository(topic: &mut forge::Topic, provider: skein_forge::api::Repository) {
+    match topic {
+        forge::Topic::Findings { .. } | forge::Topic::Copy { .. } | forge::Topic::Documents { .. } => {}
         forge::Topic::Landings { repository, .. }
         | forge::Topic::Ci { repository, .. }
         | forge::Topic::Pull { repository, .. }
-        | forge::Topic::Participation { repository, .. } => {
-            *repository = adopted.provider;
-        }
+        | forge::Topic::Participation { repository, .. } => *repository = provider,
     }
-    subscribe_call(domain, env, decision, to, key, topic, own_change, paths);
 }
 
 fn subscription_project(domain: &Domain, right: Token) -> u32 {
@@ -536,7 +536,8 @@ pub(crate) fn subscribe_call(
         | topics::Ask::Ended { .. }
         | topics::Ask::Holding { .. } => unreachable!("the engine answers the number request"),
     };
-    let subscriber = forge::Subscriber { task: key.task, number, topic, own_change, goal_tasks: None, paths };
+    let subscriber =
+        forge::Subscriber { named: false, task: key.task, number, topic, own_change, goal_tasks: None, paths };
     if let Some((cause, limit)) =
         subscription_problem(domain, &env.limits, subscription_project(domain, token), &subscriber)
     {
@@ -864,6 +865,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
             }
             Work::FixtureTask(_)
             | Work::GoalSubscribe(_)
+            | Work::RoleTopics { .. }
             | Work::DocumentsAnswered(_)
             | Work::LandingAdmission { .. }
             | Work::ForgeLimitHold { .. }
@@ -894,6 +896,7 @@ fn subscribe_goal(domain: &mut Domain, env: &Env<Limits>, goal: u64, ended_by: t
         return;
     };
     let subscriber = forge::Subscriber {
+        named: false,
         task: goal,
         number: previous.number,
         topic,
@@ -922,8 +925,15 @@ fn queue_new_topic(
                 Some(members) => (Some(members.tasks), members.paths),
                 None => (None, Box::default()),
             };
-            let subscriber =
-                forge::Subscriber { task, number: subscription, topic, own_change: None, goal_tasks, paths };
+            let subscriber = forge::Subscriber {
+                named: false,
+                task,
+                number: subscription,
+                topic,
+                own_change: None,
+                goal_tasks,
+                paths,
+            };
             let subscription = numbered_topic(domain, subscription, hub_topic);
             queue_topic(domain, env, subscriber, Some(subscription));
         }

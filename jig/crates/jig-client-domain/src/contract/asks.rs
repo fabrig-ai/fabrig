@@ -38,6 +38,7 @@ pub struct Amendment {
     pub llm: Option<super::LlmChoice>,
     /// Replace the requester-given name; `None` keeps it.
     pub name: Option<Text>,
+    pub cadence: Option<super::Cadence>,
 }
 
 /// A person task answer matching its contract.

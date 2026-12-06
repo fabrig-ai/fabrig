@@ -399,6 +399,7 @@ fn member() -> tasks::New {
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: jig_domain_tasks::CharterScope::Project,
         deadline: tasks::Deadline::Named,
         label: row.label,
@@ -422,6 +423,7 @@ fn member() -> tasks::New {
 
 fn amendment() -> Box<tasks::Amendment> {
     Box::new(tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: Some(tasks::AddressChange { revision: 0, address: tasks::PersonAddress::Person(99) }),

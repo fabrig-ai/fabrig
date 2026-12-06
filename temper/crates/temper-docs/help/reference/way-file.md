@@ -376,7 +376,7 @@ If omitted: No parts.
 
 ## A charter `parts` entry
 
-Activation reasons: `first`, `question`, `question_answered`, `question_ended`, `question_owed`, `escalation`, `proposal`, `person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`, `words`.
+Activation reasons: `first`, `question`, `question_answered`, `question_ended`, `question_owed`, `escalation`, `proposal`, `person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`, `words`, `cadence`.
 
 ### `on`
 

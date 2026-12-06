@@ -3,6 +3,7 @@
 #[must_use]
 pub(super) fn unchanged(reason: &[u8]) -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         llm: None,
         tracked: None,
@@ -20,6 +21,7 @@ use super::*;
 const NO_TOOLS: u64 = 0;
 pub(super) fn member(words: &[u8]) -> Member {
     Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

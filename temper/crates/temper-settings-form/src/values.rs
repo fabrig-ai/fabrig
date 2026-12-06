@@ -425,6 +425,18 @@ pub fn encode_template(value: &c::Template, out: &mut Encoder) {
         }
         None => out.null(),
     }
+    out.key(b"cadence");
+    match value.cadence {
+        Some(cadence) => {
+            out.object_start();
+            out.key(b"anchor_ms");
+            out.unsigned(skein_lib::Duration::from_nanos(cadence.anchor.as_nanos()).as_millis());
+            out.key(b"period_ms");
+            out.unsigned(cadence.period.as_millis());
+            out.object_end();
+        }
+        None => out.null(),
+    }
     out.object_end();
 }
 pub fn encode_setting_policy(value: &c::SettingPolicy, out: &mut Encoder) {

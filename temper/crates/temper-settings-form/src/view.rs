@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
 pub const AUTHORITY_MODELS: u32 = 64;
-/// Mirrors jig-domain-people's settings numbers without a client-domain dependency.
+/// Mirrors jig-domain-people's settings numbers.
 pub const NUMBERS: u32 = 64;
 /// The stock's last number; higher numbers through `NUMBERS` are a deployment's own.
 pub const STOCK_NUMBERS: u32 = 32;
@@ -69,7 +69,7 @@ pub struct Overlay {
     pub charters: List<Box<[u8]>>,
 }
 /// The store names in bit order (temper/docs/design/client/ctl/tools-acts.md, 1).
-pub const REASON_NAMES: [&[u8]; 14] = [
+pub const REASON_NAMES: [&[u8]; 15] = [
     b"first",
     b"question",
     b"question_answered",
@@ -84,6 +84,7 @@ pub const REASON_NAMES: [&[u8]; 14] = [
     b"news",
     b"timer",
     b"words",
+    b"cadence",
 ];
 /// The kinds every run is offered, which choose no part (temper/docs/design/client/ctl/tools-acts.md, 1).
 pub const ALWAYS_OFFERED_NAMES: [&[u8]; 7] = [
@@ -443,6 +444,7 @@ pub enum SettingFault {
     Rules,
     Budget,
     Grace,
+    Cadence,
     Owner,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -570,6 +572,22 @@ pub struct TaskFlags {
     pub retention: Retention,
     pub ended_by: EndedBy,
 }
+/// The phase and fixed period of a standing task's turns (jig/docs/design/domain/tasks/cadence.md, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: Wall,
+    pub period: Duration,
+}
+
+impl Cadence {
+    /// Whether the period is within the inclusive range of one hour to 366 days.
+    #[must_use]
+    pub fn valid(self) -> bool {
+        self.period >= Duration::from_secs(3_600) && self.period <= Duration::from_secs(31_622_400)
+    }
+}
+
+/// A whole task template (jig/docs/design/protocol/configuration-templates.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
     pub name: Option<Box<[u8]>>,
@@ -588,6 +606,7 @@ pub struct Template {
     pub grace: Option<Duration>,
     /// The LLM choice the template gives its task; `None` is its charter's default.
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TemplateBudget {

@@ -176,6 +176,7 @@ pub fn take<'a>(
             | tasks::MessageKind::QuestionOwed
             | tasks::MessageKind::NothingAwaited
             | tasks::MessageKind::QuestionEnded { .. }
+            | tasks::MessageKind::Cadence { .. }
             | tasks::MessageKind::Timer { .. }
             | tasks::MessageKind::PersonStalled { .. }
             | tasks::MessageKind::EffectNotMade { .. }

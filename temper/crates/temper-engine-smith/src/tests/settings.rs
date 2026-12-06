@@ -189,6 +189,23 @@ fn settings_proposal_items_use_the_file_decoder() {
         }
     );
 }
+#[test]
+fn a_whole_template_7_proposal_carries_its_cadence() {
+    use skein_lib::{Duration, Wall};
+    let body = decided(b"propose_settings", br#"{"against":1,"reason":"Wake daily at 09:00 UTC","items":[{"setting":{"kind":"template","number":7},"set":{"number":7,"name":"standing-role","shown":"standing role","executor":"chosen","contract":{"report":{"words":1024}},"shallower":1,"budget":"given","deadline":"none","tracked":null,"flags":{"conversation":false,"listed":true,"retention":"kept","ended_by":"standing"},"label":3,"grace":null,"llm":null,"cadence":{"anchor_ms":1796634000000,"period_ms":86400000}}}]}"#).expect("proposal");
+    let engine::Tool::ProposeSettings { items, .. } = body.tool else { panic!("settings proposal") };
+    let [item] = items.as_ref() else { panic!("one item") };
+    assert_eq!(item.setting, s::Setting::Template(7));
+    let s::Edit::Set(s::Value::Template(template)) = &item.edit else { panic!("set whole template") };
+    assert_eq!(
+        template.cadence,
+        Some(jig_domain_tasks::Cadence {
+            anchor: Wall::from_nanos(1_796_634_000_000_000_000),
+            period: Duration::from_secs(86_400),
+        })
+    );
+}
+
 fn inventory(count: u32) -> SettingsAnswer {
     let mut settings = List::with_capacity(count);
     for number in 1..=count {

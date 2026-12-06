@@ -129,6 +129,7 @@ pub fn is_answer(kind: &tasks::MessageKind) -> bool {
         | tasks::MessageKind::QuestionOwed
         | tasks::MessageKind::NothingAwaited
         | tasks::MessageKind::QuestionEnded { .. }
+        | tasks::MessageKind::Cadence { .. }
         | tasks::MessageKind::Timer { .. }
         | tasks::MessageKind::PersonStalled { .. }
         | tasks::MessageKind::EffectNotMade { .. }

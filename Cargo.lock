@@ -9221,6 +9221,7 @@ dependencies = [
 name = "temper-settings-form"
 version = "0.0.0"
 dependencies = [
+ "jig-client-domain",
  "jig-client-protocol-wire",
  "skein-codec",
  "skein-codegen",

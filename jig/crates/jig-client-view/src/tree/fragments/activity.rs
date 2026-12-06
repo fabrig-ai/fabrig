@@ -166,6 +166,10 @@ fn kind(b: &mut Builder, value: &MessageKind, words: &Words, limits: &jig_client
             number(b, words, P::Target, *target);
             notice(b, *state, words);
         }
+        MessageKind::Cadence { turn } => {
+            caption(b, words, P::Cadence);
+            say(b, words, P::CadenceTurn, &[Hole::Wall(words.adjusted_wall(*turn))]);
+        }
         MessageKind::Timer { subscription } => {
             caption(b, words, P::Timer);
             number(b, words, P::Subscription, *subscription);
@@ -185,8 +189,12 @@ fn kind(b: &mut Builder, value: &MessageKind, words: &Words, limits: &jig_client
 pub fn word(b: &mut Builder, value: &Word, words: &Words, limits: &jig_client::DomainLimits) {
     region(b, words, P::Word);
     number(b, words, P::Message, value.number);
-    caption(b, words, P::From);
-    identity(b, value.from, words);
+    if let MessageKind::Cadence { .. } = value.kind {
+        // A scheduled turn has no sender.
+    } else {
+        caption(b, words, P::From);
+        identity(b, value.from, words);
+    }
     kind(b, &value.kind, words, limits);
     caption(b, words, P::WholeWords);
     crate::words::literal_segment::render(b, value.words.bytes());

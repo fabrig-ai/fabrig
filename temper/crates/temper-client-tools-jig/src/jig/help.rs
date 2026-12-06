@@ -10,7 +10,7 @@ pub fn usage(tool: &Tool, out: &mut Writer) -> Result<(), Overflow> {
 }
 fn form_usage(tool: &Tool, form: &[Argument], out: &mut Writer) -> Result<(), Overflow> {
     if tool.name == b"task amend" {
-        return out.put(b"task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] [--title WORDS] REASON [--key KEY]\n");
+        return out.put(b"task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] [--title WORDS] [--cadence TIME/PERIOD] REASON [--key KEY]\n");
     }
     if tool.name == b"task accept" {
         return out.put(b"task accept TASK OFFER --key KEY (--budget AMOUNT | --as-allowed)\n");
@@ -119,7 +119,7 @@ fn argument_record(tool: &Tool, argument: &Argument, limits: &Limits, out: &mut 
         if tool.name == super::rows::AMEND.name && argument.name == b"title" {
             out.put(b"a name, the task's title from then on")?;
         } else {
-            argument_type(argument.kind, out)?;
+            argument_type(tool, argument, out)?;
             argument_bound(argument, limits, out)?;
             if argument.kind == Kind::Text {
                 out.put(b", or - to read stdin")?;
@@ -139,8 +139,11 @@ fn argument_record(tool: &Tool, argument: &Argument, limits: &Limits, out: &mut 
     out.put(argument.line)?;
     out.put(b"\n")
 }
-pub fn argument_type(kind: Kind, out: &mut Writer) -> Result<(), Overflow> {
-    out.put(match kind {
+pub fn argument_type(tool: &Tool, argument: &Argument, out: &mut Writer) -> Result<(), Overflow> {
+    if tool.name == super::rows::AMEND.name && argument.name == b"cadence" {
+        return out.put(b"a UTC minute and a whole period with m, h or d from 1h to 366d, as 2026-12-07T06:00Z/7d");
+    }
+    out.put(match argument.kind {
         Kind::Number | Kind::NumberRange { .. } => b"a number",
         Kind::NameOrNumber { .. } => b"a name or number",
         Kind::Amount => b"an amount with at most two decimals, as 130 or 1.25",

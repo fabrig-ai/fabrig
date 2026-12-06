@@ -162,6 +162,10 @@ fn template(
         Some(at) => choice(document, at, &path.member(b"llm"), models, problems),
         None => Err(What::Missing),
     };
+    let cadence = match object.member(document, b"cadence") {
+        Some(at) => crate::forms::read_cadence(document, at, &path.member(b"cadence"), problems),
+        None => None,
+    };
     let resources: Option<Box<[Symbol]>> = match object.member(document, b"resources") {
         Some(at) => resources(document, at, &path.member(b"resources"), limits.core.tasks.holdings, problems),
         None => Some(Box::new([])),
@@ -190,13 +194,22 @@ fn template(
         label: label?,
         grace: grace.ok()?,
         llm: llm.ok()?,
+        cadence,
     };
+    check_template(&template, path, limits, problems);
+    Some(template)
+}
+
+fn check_template(template: &Template, path: &Path, limits: &Limits, problems: &mut Problems) {
     if !tasks::shaped(
         template.flags,
         jig_domain_core_vocabulary::settings::templates::shape_executor(template.flags, template.executor),
     ) || (template.flags.ended_by == tasks::EndedBy::Standing && template.tracked.is_some())
     {
         problems.push(path.member(b"ended_by"), What::Form);
+    }
+    if !jig_domain_core_vocabulary::settings::templates::valid_cadence(template) {
+        problems.push(path.member(b"cadence"), What::Cadence { template: template.number });
     }
     if template.number == 0 {
         problems.push(path.member(b"number"), What::Bound);
@@ -206,8 +219,8 @@ fn template(
     {
         problems.push(path.member(b"grace_ms"), What::Grace { template: template.number });
     }
-    Some(template)
 }
+
 fn shown(
     document: &Document,
     path: &Path,

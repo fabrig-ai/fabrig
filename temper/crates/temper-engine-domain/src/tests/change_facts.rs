@@ -302,6 +302,7 @@ fn missing_or_failed_ended_ancestors_leave_no_partial_names() {
 fn with_chat_template(executor: people::TemplateExecutor) -> crate::Config {
     let mut config = fixture::config(7);
     config.core.defaults.templates = Box::new([core::Template {
+        cadence: None,
         name: None,
         number: 1,
         shown: b"Chat".as_slice().into(),

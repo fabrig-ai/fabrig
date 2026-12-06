@@ -336,6 +336,7 @@ mod tests {
 
         let by = Actor::Party { sign_in: 8, key: [2; 16], reply: ReplyTo::new(Token::new(3)) };
         let amendment = p::Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,
@@ -540,6 +541,7 @@ mod tests {
             author: notes::Author::Task { task: 1, attempt: 1 },
         };
         let amendment = t::Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,
@@ -630,6 +632,7 @@ mod procedure_tests {
     fn the_procedure_row_offers_only_the_five_step_forms() {
         let by = Actor::Procedure { task: 1, step: 2 };
         let change = Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,
@@ -643,6 +646,7 @@ mod procedure_tests {
             reason: Box::new([]),
         };
         let people_change = party::Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,

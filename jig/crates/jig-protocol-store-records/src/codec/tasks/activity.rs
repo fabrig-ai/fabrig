@@ -3,6 +3,7 @@ use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
 use jig_domain_core_vocabulary::tasks as domain;
+use skein_lib::Wall;
 
 /// Translate `ResultKind` to its durable value.
 pub fn result_kind(source: &domain::ResultKind, limits: &wire::Limits) -> Result<wire::ResultKind, wire::Problem> {
@@ -89,6 +90,7 @@ pub fn message_kind_to_record(
         D::Notice { subscription, target, state } => {
             W::Notice(wire::NoticeMessage { subscription, target, state: mapped::notice_state_to_record(&state) })
         }
+        D::Cadence { turn } => W::Cadence(wire::CadenceMessage { turn: turn.as_nanos() }),
         D::Timer { subscription } => W::Timer(wire::TimerMessage { subscription }),
         D::News { subscription, class } => {
             W::News(wire::NewsMessage { subscription, class: mapped::news_class_to_record(&class) })
@@ -137,6 +139,7 @@ pub fn message_kind_to_domain(
         W::Notice(wire::NoticeMessage { subscription, target, state }) => {
             D::Notice { subscription, target, state: mapped::notice_state_to_domain(state) }
         }
+        W::Cadence(wire::CadenceMessage { turn }) => D::Cadence { turn: Wall::from_nanos(turn) },
         W::Timer(wire::TimerMessage { subscription }) => D::Timer { subscription },
         W::News(wire::NewsMessage { subscription, class }) => {
             D::News { subscription, class: mapped::news_class_to_domain(class) }

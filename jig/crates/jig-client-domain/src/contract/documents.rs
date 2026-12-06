@@ -861,6 +861,7 @@ fn kind_weight(kind: &super::MessageKind) -> u64 {
         | super::MessageKind::Question
         | super::MessageKind::Answer { .. }
         | super::MessageKind::Notice { .. }
+        | super::MessageKind::Cadence { .. }
         | super::MessageKind::Timer { .. }
         | super::MessageKind::News { .. }
         | super::MessageKind::Met { .. } => 0,

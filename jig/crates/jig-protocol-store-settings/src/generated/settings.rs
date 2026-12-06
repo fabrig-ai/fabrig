@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 3;
 pub const LAYOUT: [u8; 32] = [
-    0x2f, 0xe0, 0x08, 0x4e, 0xaa, 0xbc, 0x7f, 0x27, 0x91, 0x5f, 0xe3, 0xdc, 0x3d, 0xb1, 0x0c, 0xb9, 0xb4, 0xbe, 0x81,
-    0xd4, 0x99, 0xaf, 0xb5, 0x7f, 0xab, 0x85, 0x89, 0x5c, 0xc8, 0xc4, 0x44, 0x08,
+    0x81, 0xd8, 0x5e, 0x6d, 0x4f, 0x7c, 0x7a, 0xe3, 0x25, 0x35, 0x31, 0x18, 0x6c, 0xd9, 0xa2, 0xd3, 0x34, 0x86, 0x6b,
+    0xe1, 0x21, 0x77, 0x54, 0x25, 0xe9, 0xea, 0xdc, 0xf9, 0xc2, 0x7f, 0xff, 0x17,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1080,6 +1080,9 @@ pub mod paths {
     pub const SYMBOL_CONNECTOR: Path = Path::new("Symbol.connector");
     pub const SYMBOL_SYMBOL: Path = Path::new("Symbol.symbol");
     pub const SYMBOL_TAIL: Path = Path::new("Symbol (tail)");
+    pub const CADENCE_ANCHOR: Path = Path::new("Cadence.anchor");
+    pub const CADENCE_PERIOD: Path = Path::new("Cadence.period");
+    pub const CADENCE_TAIL: Path = Path::new("Cadence (tail)");
     pub const TEMPLATE_NUMBER: Path = Path::new("Template.number");
     pub const TEMPLATE_NAME: Path = Path::new("Template.name");
     pub const TEMPLATE_EXECUTOR: Path = Path::new("Template.executor");
@@ -1094,6 +1097,7 @@ pub mod paths {
     pub const TEMPLATE_LLM: Path = Path::new("Template.llm");
     pub const TEMPLATE_RESOURCES: Path = Path::new("Template.resources");
     pub const TEMPLATE_SETTING_NAME: Path = Path::new("Template.setting_name");
+    pub const TEMPLATE_CADENCE: Path = Path::new("Template.cadence");
     pub const TEMPLATE_TAIL: Path = Path::new("Template (tail)");
     pub const OVERRIDE_NAME: Path = Path::new("Override.name");
     pub const OVERRIDE_VALUE: Path = Path::new("Override.value");
@@ -6997,6 +7001,60 @@ impl Record for Symbol {
     }
 }
 
+// Type: Cadence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: u64,
+    pub period: skein_lib::Duration,
+}
+
+// Record: Cadence.
+impl Cadence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for Cadence {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.anchor, limits, out, paths::CADENCE_ANCHOR)?;
+        field::write(field::Span, &self.period, limits, out, paths::CADENCE_PERIOD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            anchor: field::read(field::U64, limits, reader, paths::CADENCE_ANCHOR)?,
+            period: field::read(field::Span, limits, reader, paths::CADENCE_PERIOD)?,
+        })
+    }
+}
+
 // Type: Template.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
@@ -7014,6 +7072,7 @@ pub struct Template {
     pub llm: Option<LlmChoice>,
     pub resources: List<Symbol>,
     pub setting_name: Option<Box<[u8]>>,
+    pub cadence: Option<Cadence>,
 }
 
 // Record: Template.
@@ -7038,11 +7097,13 @@ impl Template {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, template_resources), item: 15, size: size_of::<Symbol>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, template_setting_name_some) },
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16, 18] },
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 121;
+    pub const ENCODED_AT_ZERO: u64 = 138;
 }
 
 impl Record for Template {
@@ -7081,6 +7142,7 @@ impl Record for Template {
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::TEMPLATE_LLM)?;
         field::write(field::Sequence { limit: limits.template_resources.min(CEILINGS.template_resources), minimum: 4, item: field::Nested }, &self.resources, limits, out, paths::TEMPLATE_RESOURCES)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.template_setting_name_some.min(CEILINGS.template_setting_name_some) } }, &self.setting_name, limits, out, paths::TEMPLATE_SETTING_NAME)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::TEMPLATE_CADENCE)?;
         Ok(())
     }
 
@@ -7100,6 +7162,7 @@ impl Record for Template {
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TEMPLATE_LLM)?,
             resources: field::read(field::Sequence { limit: limits.template_resources.min(CEILINGS.template_resources), minimum: 4, item: field::Nested }, limits, reader, paths::TEMPLATE_RESOURCES)?,
             setting_name: field::read(field::Optional { item: field::Bytes { limit: limits.template_setting_name_some.min(CEILINGS.template_setting_name_some) } }, limits, reader, paths::TEMPLATE_SETTING_NAME)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TEMPLATE_CADENCE)?,
         })
     }
 }
@@ -8993,6 +9056,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AsAllowed", nodes: AsAllowed::SHAPE },
     skein_codec::bounds::Declaration { name: "Authority", nodes: Authority::SHAPE },
     skein_codec::bounds::Declaration { name: "Budget", nodes: Budget::SHAPE },
+    skein_codec::bounds::Declaration { name: "Cadence", nodes: Cadence::SHAPE },
     skein_codec::bounds::Declaration { name: "CatalogueModel", nodes: CatalogueModel::SHAPE },
     skein_codec::bounds::Declaration { name: "Change", nodes: Change::SHAPE },
     skein_codec::bounds::Declaration { name: "Changed", nodes: Changed::SHAPE },

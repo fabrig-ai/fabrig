@@ -1683,6 +1683,24 @@ pub fn work_recipes_to_domain(record: crate::tasks_v13::WorkRecipes) -> jig_doma
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_domain_core_vocabulary::tasks::Cadence) -> crate::tasks_v13::Cadence {
+    let jig_domain_core_vocabulary::tasks::Cadence { anchor: field_000000, period: field_000001 } = value;
+    crate::tasks_v13::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: crate::tasks_v13::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let crate::tasks_v13::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn result_field_to_record(value: &jig_domain_core_vocabulary::tasks::ResultField) -> crate::tasks_v13::ResultField {
     let jig_domain_core_vocabulary::tasks::ResultField { name: field_000000, value: field_000001 } = value;
     crate::tasks_v13::ResultField {
@@ -5459,6 +5477,24 @@ pub fn session_to_domain(record: crate::tasks_v13::Session) -> Result<jig_domain
 }
 
 #[must_use]
+pub fn cadence_state_to_record(value: &jig_domain_core_vocabulary::tasks::CadenceState) -> crate::tasks_v13::CadenceState {
+    let jig_domain_core_vocabulary::tasks::CadenceState { cadence: field_000000, last_turn: field_000001 } = value;
+    crate::tasks_v13::CadenceState {
+        cadence: cadence_to_record(field_000000),
+        last_turn: skein_codec::convert::wall_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn cadence_state_to_domain(record: crate::tasks_v13::CadenceState) -> jig_domain_core_vocabulary::tasks::CadenceState {
+    let crate::tasks_v13::CadenceState { cadence: field_000000, last_turn: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::CadenceState {
+        cadence: cadence_to_domain(field_000000),
+        last_turn: skein_codec::convert::wall_to_domain(field_000001)
+    }
+}
+
+#[must_use]
 pub fn summary_endings_to_record(value: &jig_domain_core_vocabulary::tasks::SummaryEndings) -> crate::tasks_v13::SummaryEndings {
     let jig_domain_core_vocabulary::tasks::SummaryEndings { done: field_000000, failed: field_000001 } = value;
     crate::tasks_v13::SummaryEndings {
@@ -6279,6 +6315,7 @@ pub fn refusal_to_record(value: &jig_domain_core_vocabulary::tasks::Refusal) -> 
         jig_domain_core_vocabulary::tasks::Refusal::Unread { question: field_000000 } => crate::tasks_v13::Refusal::Unread(crate::tasks_v13::RefusalUnread {
             question: *field_000000
         }),
+        jig_domain_core_vocabulary::tasks::Refusal::Cadence => crate::tasks_v13::Refusal::Cadence,
     }
 }
 
@@ -6410,6 +6447,7 @@ pub fn refusal_to_domain(record: crate::tasks_v13::Refusal) -> jig_domain_core_v
                 question: field_000000
             }
         },
+        crate::tasks_v13::Refusal::Cadence => jig_domain_core_vocabulary::tasks::Refusal::Cadence,
     }
 }
 

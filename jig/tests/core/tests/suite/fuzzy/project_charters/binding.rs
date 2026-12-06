@@ -71,6 +71,7 @@ fn new(template: &tasks::TaskRecord, number: u64, executor: tasks::Executor) -> 
         recipes: None,
         symbols: Box::new([]),
         charter: None,
+        cadence: None,
         charter_scope: tasks::CharterScope::Project,
         llm: None,
         spec: template.spec.clone(),

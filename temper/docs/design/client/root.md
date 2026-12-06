@@ -298,10 +298,14 @@ amendment`), and sends it, as `Amend` or `Propose`, as 1.6 says.
   | `dependencies(List<u64>)` | `dependencies`: the whole list |
   | `llm(LlmChoice)` | `llm`: the whole choice |
   | `address(AddressChange)` | `addressed`: the person task's new address and the person revision it names |
+  | `cadence(Cadence)` | `cadence`: a standing task's cadence, set anew from the decision |
 
   An edit equal to the base is no change, but for an address, which is
   always one: re-addressed to where it waits now, a person task is let
-  go by a party who took it (jig's `domain/tasks/changes.md`).
+  go by a party who took it (jig's `domain/tasks/changes.md`); and for a
+  cadence, which is always one too, since the document shows none and
+  jig counts the cadence from the decision (jig's
+  `domain/tasks/cadence.md`, 2).
   `amend::address(&c::Task, c::PersonAddress) -> Option<c::AddressChange>`
   makes the change a read allows: the address at the document's
   `person_revision`, and none for a document without one, which is no

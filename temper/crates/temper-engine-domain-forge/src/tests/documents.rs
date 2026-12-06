@@ -329,6 +329,7 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             let at = env().wall;
             let topic = Topic::Copy { holder: WORK };
             let subscription = Subscriber {
+                named: false,
                 task: WORK,
                 number: 1,
                 topic: topic.clone(),
@@ -370,6 +371,7 @@ fn a_pending_correction_survives_restart_and_is_consumed_by_readback() {
         let mut w = world();
         let first = first_save(&mut w);
         let subscription = Subscriber {
+            named: false,
             task: READER,
             number: 1,
             topic: Topic::Documents { goal: WORK },

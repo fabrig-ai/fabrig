@@ -290,6 +290,7 @@ fn a_step_names_its_gate_count_and_the_pending_step_table() {
 
 fn subscription() -> Subscriber {
     Subscriber {
+        named: false,
         task: TASK,
         number: 1,
         topic: Topic::Landings { repository: REPO, branch: Box::from(b"main".as_slice()) },

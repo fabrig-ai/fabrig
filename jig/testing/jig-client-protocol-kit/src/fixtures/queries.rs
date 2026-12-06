@@ -80,6 +80,7 @@ pub fn tracked_rows(story: &crate::client::Story, handle: Handle) -> Vec<(u64, O
 #[must_use]
 pub fn tracked_amendment(priority: u32) -> c::Amendment {
     c::Amendment {
+        cadence: None,
         name: None,
         llm: None,
         addressed: None,

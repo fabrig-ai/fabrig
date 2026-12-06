@@ -11,9 +11,14 @@ explanation. A live task keeps its reasons and, with its claim, the kinds
 its attempt is offered (`../../domain/tasks/README.md`, section 3, and `../../domain/tasks/messages.md`, section 6), each one
 `u32` of bits: bit 0 `first`, then `question`, `question_answered`,
 `question_ended`, `question_owed`, `escalation`, `proposal`,
-`person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`
-and `words` at bits 1 to 13, in that order, and no other bit set; the
-offered kinds of a run under a charter with no parts are all fourteen. An
+`person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`,
+`words` and `cadence` at bits 1 to 14, in that order, and no other bit set; the
+offered kinds of a run under a charter with no parts are all fifteen. A
+standing task's agent part keeps its cadence, an anchor and a period, and
+its last turn, each an added member whose default is none, and the
+durable `MessageKind` holds `Cadence { turn }`, an added variant; the
+settings family's template keeps its cadence, an added member whose
+default is none (`../../domain/tasks/cadence.md`, section 4). An
 LLM choice, the tasks', the people's and a template's in the settings
 family alike, keeps its optional `later`, a main model with its effort and
 its sub-agents' models with theirs, and no account (`../../domain/tasks/README.md`,
@@ -601,8 +606,8 @@ admitted within that edge is never refused as too large.
   A deployment's commit then fits skein-kv's `u32` whenever its map's
   budget does.
 - **The largest value is the largest tasks row,** for any limits that
-  make no larger settings revision, application value or workers'
-  opening (3; its bound is its family's ceilings, eight texts of
+  make no larger retained party answer, settings revision, application
+  value or workers' opening (3; its bound is its family's ceilings, eight texts of
   64 KiB, so small limits' tasks rows can be smaller): a task's
   definition, with its recurring template, its pending proposal, each a
   batch by the batch's bytes (1), its inbox of the inbox's messages
@@ -614,3 +619,8 @@ admitted within that edge is never refused as too large.
   largest key, and its page holds besides the largest TurnRecord frame
   its transcript bound admits (`transcripts.md`, 1); `check_commits` names what the
   value needs when a profile's is short.
+- **Standard's largest value is a retained party answer.** Its 81
+  operation slots each allow the largest act, including the amendment's
+  cadence (one option byte and two eight-byte members). The value bound
+  is 122,117,688 bytes; with the 2,079-byte key its page needs 122,119,767
+  bytes and its chunk, including 20 framing bytes, needs 122,119,787.

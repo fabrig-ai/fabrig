@@ -754,6 +754,7 @@ fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
         &mut d,
         Event::Subscribe {
             subscription: Subscriber {
+                named: false,
                 task: HOLDER,
                 number: 9,
                 topic: topic.clone(),

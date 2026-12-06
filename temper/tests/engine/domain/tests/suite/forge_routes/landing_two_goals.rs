@@ -98,6 +98,7 @@ fn wait_on(world: &mut World, task: u64, latch: u64) {
                 revision: live_task(world, task).revisions.spec,
                 change: jig_domain_contract::ops::Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

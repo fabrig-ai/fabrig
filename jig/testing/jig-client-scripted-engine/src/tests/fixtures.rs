@@ -27,6 +27,7 @@ pub(super) fn proposed_amendment(bounded: bool, changed: bool) -> (Script, Ask, 
             task: row.chip.task,
             revision: row.spec_revision,
             change: Box::new(Amendment {
+                cadence: None,
                 name: None,
                 llm: None,
                 addressed: None,
@@ -69,6 +70,7 @@ pub(super) fn query(project: u32) -> TaskQuery {
 /// One root using the shared task's specification and authority.
 pub(super) fn new_task(words: Text) -> NewTask {
     NewTask {
+        cadence: None,
         symbols: skein_lib::List::with_capacity(0),
         llm: None,
         deadline: jig_client_domain::contract::NewDeadline::Named,

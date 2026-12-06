@@ -48,6 +48,7 @@ fn goals_per_project_count_only_live_tracked_tasks_after_a_restart() {
     second.tracked = Some(2);
     world.make(Party::Person(REQUESTER), vec![first, second, task(THIRD_GOAL, &[])]);
     let change = Amendment {
+        cadence: None,
         name: None,
         tracked: Some(Tracking::Tracked { priority: 3 }),
         addressed: None,

@@ -128,6 +128,7 @@ pub(crate) fn amend_preflight_in(
 ) -> Result<(), people::Refusal> {
     let row = admission.task(task).ok_or(people::Refusal::Unknown)?;
     let empty = tasks::Amendment {
+        cadence: None,
         tracked: None,
         addressed: None,
         instructions: None,
@@ -447,6 +448,11 @@ pub(crate) fn amendment_admit_places_in(
         amendment_dependencies(core, party, context.dependencies, dependencies, depth, admission, places)?;
     }
     let row = &context;
+    if let Some(cadence) = amendment.cadence
+        && !cadence.fits(row.flags.ended_by)
+    {
+        return Err(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Cadence });
+    }
     if core.amendment_person(amendment).is_err() {
         return Err(people::Refusal::Unknown);
     }

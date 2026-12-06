@@ -5,6 +5,7 @@ use jig_client::{Client, Told};
 use skein_lib::{Env, List, Queue, Time};
 use temper_client_domain_forge::owner::Owner;
 use temper_client_protocol_wire::waits;
+use temper_client_tools_attention::amend;
 pub(crate) const DIAGNOSTIC_PREFIX: &[u8] = b"temper ctl";
 pub const RUNNER: Owner = Owner::Runner;
 #[derive(Debug)]
@@ -465,7 +466,7 @@ fn drain(
                 }
                 runner::Out::DraftAmendment { called, task } => {
                     let prepared = match runner::acts::me(&root.runner, &root.client) {
-                        Some(me) => crate::amend::prepare(&called.call, &task, me, &env.limits.tools),
+                        Some(me) => amend::prepare(&called.call, &task, me, &env.limits.tools),
                         None => Err(runner::acts::Failed::Fixed(b"signed out")),
                     };
                     runner::acts::prepared(&mut root.runner, &root.client, &tools_env(env), *called, prepared, child);
@@ -854,15 +855,16 @@ impl jig::render::Parts for Parts {
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook {
         temper_client_domain_forge::words::phrasebook(text)
     }
-    fn role_grant_words(
+    fn role_words(
         &self,
         text: jig_client::contract::Text,
         ways: &[jig::call::Value],
         may_set: &[jig::call::Value],
         may_tighten: &[jig::call::Value],
+        hears: &[jig::call::Value],
         words_limit: u32,
     ) -> Result<jig_client::contract::Text, runner::acts::Failed> {
-        crate::role_grant::words(text, ways, may_set, may_tighten, words_limit)
+        crate::role_grant::words(text, ways, may_set, may_tighten, hears, words_limit)
     }
     fn release_again_refusal(&self, task: &jig_client::contract::Task) -> Option<&'static [u8]> {
         if task.chip.executor

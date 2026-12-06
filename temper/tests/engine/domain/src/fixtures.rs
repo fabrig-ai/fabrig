@@ -104,6 +104,7 @@ pub fn tool_call(driver: &mut Driver, source: &engine::Assignment, call: u64, to
 #[must_use]
 pub fn task_amendment(words: Option<&[u8]>, authority: Option<tasks::Authority>, reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,
@@ -191,6 +192,7 @@ pub fn templates_ending(chat: jig_domain_tasks::EndedBy) -> Box<[jig_domain_core
     use jig_domain_tasks::{Contract, Flags, Retention};
     Box::new([
         jig_domain_core::Template {
+            cadence: None,
             name: Some(b"chat".as_slice().into()),
             resources: Box::new([]),
             number: 1,
@@ -207,6 +209,7 @@ pub fn templates_ending(chat: jig_domain_tasks::EndedBy) -> Box<[jig_domain_core
             llm: None,
         },
         jig_domain_core::Template {
+            cadence: None,
             name: None,
             resources: Box::new([]),
             number: 2,

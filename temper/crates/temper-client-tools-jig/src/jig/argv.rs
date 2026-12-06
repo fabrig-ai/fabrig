@@ -4,7 +4,7 @@ use super::{
     Limits,
     call::{Call, Parsed, Source, Value, Values},
     key::Name,
-    rows::{AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags},
+    rows::{AMEND_CADENCE, AMEND_CHOICE, AMEND_TITLE, CHAT_CHOICE, ChoiceFlags, ROLE_START_CADENCE},
     subject,
     table::{Argument, Keyed, Kind, Occurs, Place, Tool, bound},
 };
@@ -394,6 +394,9 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
     }
     if tool.name == b"task amend" {
         check_amend(call, limits)?;
+    }
+    if tool.name == super::rows::ROLE_START.name {
+        check_cadence(call, ROLE_START_CADENCE)?;
     }
     if tool.name == b"push add" {
         if call.values.contains(&Some(Values::One(Value::Stdin))) {
@@ -820,6 +823,7 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     let mut needs_revision = (address && title)
         || present(call, 13)
         || present(call, 16)
+        || present(call, usize::from(AMEND_CADENCE))
         || present(call, AMEND_CHOICE.speed)
         || match super::call::repeated(call, AMEND_CHOICE.subagent_speed) {
             Some(values) => !values.is_empty(),
@@ -852,8 +856,30 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     if let Some(priority) = crate::jig::call::number(call, 2) {
         u32::try_from(priority).or(Err(Usage::Kind { tool: 0, form: 0, argument: 2 }))?;
     }
+    check_cadence(call, AMEND_CADENCE)
+}
+
+fn check_cadence(call: &Call, argument: u8) -> Result<(), Usage> {
+    if let Some(Value::Text(text)) = super::call::value(call, usize::from(argument))
+        && cadence(text).is_none()
+    {
+        return Err(Usage::Kind { tool: 0, form: 0, argument });
+    }
     Ok(())
 }
+
+/// A standing task's anchor and fixed period (jig's domain/tasks/cadence.md, 2).
+#[must_use]
+pub fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
+    let slash = skein_lib::bytes::find(text, b"/")?;
+    let time = text.get(..slash)?;
+    let span = text.get(slash.checked_add(1)?..)?;
+    let anchor = deadline(time)?;
+    let period = value::duration(span, true)?;
+    let cadence = jig_client::contract::Cadence { anchor, period };
+    cadence.valid().then_some(cadence)
+}
+
 /// UTC Gregorian date to the minute, representable by Wall's nanoseconds.
 #[must_use]
 #[expect(

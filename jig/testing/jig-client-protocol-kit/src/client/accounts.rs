@@ -148,6 +148,7 @@ impl Story {
                     recipes: None,
                     symbols: Box::new([]),
                     charter: None,
+                    cadence: None,
                     charter_scope: tasks::CharterScope::Project,
                     deadline: tasks::Deadline::Named,
                     number,

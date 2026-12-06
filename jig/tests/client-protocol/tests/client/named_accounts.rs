@@ -103,6 +103,7 @@ fn amend(story: &mut Story, number: u64, account: u32) {
                 instructions: None,
                 tracked: None,
                 llm: Some(choice(account)),
+                cadence: None,
             }),
             reason: text(b"use the chosen account"),
         })),
