@@ -1016,53 +1016,66 @@ fn home_lists_use_the_shown_content_height() {
         assert!(property_values(list, property).is_empty(), "the shown rows size the list: {property}");
     }
     let empty = ".temper-home-empty-row";
-    assert_eq!(property_values(empty, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(empty, "min-block-size"), ["39px", "43px"]);
     assert!(property_values(empty, "border-bottom").is_empty(), "empty Progress rows are unruled");
 }
 
 #[test]
-fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
-    let pale = ".temper-home-pale-row";
-    for row in [".temper-home-progress-row > summary", pale] {
-        assert_eq!(property_values(row, "min-block-size"), ["38px", "51px"]);
-        assert_eq!(property_values(row, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+fn home_progress_uses_in_flight_columns_and_disclosure_rows() {
+    let phone = media_blocks("@media (width < 760px)");
+    let line = ".temper-home-purpose-line";
+    for selector in [".temper-home-progress-rows", line] {
+        assert_eq!(property_values(selector, "display"), ["grid"]);
+        assert_eq!(property_values(selector, "column-gap"), ["12px"]);
         assert_eq!(
-            property_values(row, "grid-template-columns"),
-            ["minmax(0, 1fr) 180px minmax(120px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
+            property_values(selector, "grid-template-columns"),
+            ["12px minmax(0, 1fr) 100px 52px 80px", "12px minmax(0, 1fr) 44px 80px",]
         );
+        assert!(phone.iter().any(
+            |body| property_values_in(body, selector, "grid-template-columns") == ["12px minmax(0, 1fr) 44px 80px"]
+        ));
     }
-    for row in [".temper-home-progress-row", pale] {
-        assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let pale = ".temper-home-pale-row";
+    for selector in [line, pale] {
+        assert_eq!(property_values(selector, "padding-block"), ["9px", "11px"]);
+        assert_eq!(property_values(selector, "font"), ["14px/20px var(--gf-sans)"]);
+        assert_eq!(property_values(selector, "border-bottom"), ["1px solid var(--gf-line)"]);
     }
-    assert_eq!(property_values(pale, "box-sizing").last(), Some(&"content-box")); // The rule adds one pixel.
     let note = ".temper-home-progress-note";
-    assert_eq!(property_values(note, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(note, "min-block-size"), ["39px", "43px"]);
     assert_eq!(property_values(note, "font-size"), ["14px"]);
     assert_eq!(property_values(note, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(note, "border-bottom"), [] as [&str; 0]);
-    let name = ".temper-home-progress-name";
-    let pieces = ".temper-home-progress-pieces";
-    for selector in [name, pieces] {
-        for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
-            assert_eq!(property_values(selector, property), [value]);
-        }
+    let caret = ".temper-home-purpose-caret";
+    assert_eq!(property_values(caret, "font-size"), ["11px"]);
+    assert_eq!(property_values(caret, "color"), ["var(--gf-faint)"]);
+    assert_eq!(property_values(".temper-home-purpose > summary:hover", "background"), ["var(--gf-home-row-hover)"]);
+    assert_eq!(
+        property_values(".temper-home-purpose[open] .temper-home-purpose-caret::before", "content"),
+        ["'▾' / ''"]
+    );
+    assert_eq!(property_values(".temper-home-purpose:not([open]) > .temper-home-purpose-pieces", "display"), ["none"]);
+    let name = ".temper-home-purpose-name";
+    for (property, value) in
+        [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis"), ("color", "var(--gf-ink)")]
+    {
+        assert_eq!(property_values(name, property), [value]);
     }
-    assert_eq!(property_values(name, "font-size"), ["15px"]);
-    assert_eq!(property_values(name, "color"), ["var(--gf-ink)"]);
-    assert_eq!(property_values(pieces, "font-size"), ["13.5px"]);
-    assert_eq!(property_values(pieces, "color"), ["var(--gf-muted)"]);
-    let bar = ".temper-home-progress-bar";
-    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
-    assert_eq!(property_values(bar, "height"), ["6px"]);
-    assert_eq!(property_values(bar, "grid-area"), ["bar"]);
-    assert_eq!(property_values(bar, "background"), ["var(--gf-line)"]);
-    assert_eq!(property_values(&format!("{bar}::after"), "background"), ["var(--gf-ink)"]);
-    assert_eq!(property_values(".temper-home-progress-underway", "background"), ["var(--gf-goal-running)"]);
-    let figure = ".temper-home-progress-figure";
-    assert_eq!(property_values(figure, "white-space"), ["nowrap"]);
-    assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
-    assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
-    assert_eq!(property_values(figure, "text-align"), ["right"]);
+    let pieces = ".temper-home-purpose > .temper-home-purpose-pieces";
+    assert_eq!(
+        property_values(pieces, "grid-template-columns"),
+        ["max-content minmax(0, 1fr) 100px 52px 80px", "max-content minmax(0, 1fr) 44px 80px",]
+    );
+    assert_eq!(property_values(pieces, "margin-inline-start"), ["24px"]);
+    assert_eq!(property_values(pieces, "border-bottom"), ["1px solid var(--gf-line)"]);
+    let piece = ".temper-home-purpose-pieces > .temper-flight-line";
+    assert_eq!(property_values(piece, "padding-block"), ["7px", "8px"]);
+    assert_eq!(property_values(piece, "font-size"), ["13.5px"]);
+    assert_eq!(property_values(piece, "border-bottom"), ["0"]);
+    assert_eq!(property_values(".temper-home-purpose-pieces .temper-flight-name", "color"), ["var(--gf-ink-2)"]);
+    for suffix in ["bar", "underway", "figure", "pieces", "name"] {
+        assert!(!CSS.contains(&format!(".temper-home-progress-{suffix}")));
+    }
 }
 
 const HOME_PALE: &str = ".temper-home-pale";
@@ -1128,26 +1141,27 @@ fn home_writing_time_is_faint_with_tabular_figures() {
 }
 
 #[test]
-fn home_grouping_places_pale_bars_in_the_three_columns() {
+fn home_grouping_pale_rows_match_a_purpose_grid() {
+    let pale = ".temper-home-pale-row";
     let name = ".temper-home-pale-row > :nth-child(1)";
     let bar = ".temper-home-pale-row > :nth-child(2)";
-    let figure = ".temper-home-pale-row > :nth-child(3)";
-    let phone = media_blocks("@media (max-width: 760px)");
-    for (selector, column, area) in [(name, "1", "name"), (bar, "2", "bar"), (figure, "3", "figure")] {
+    let count = ".temper-home-pale-row > :nth-child(3)";
+    assert_eq!(property_values(pale, "grid-template-columns"), ["subgrid"]);
+    for (selector, column) in [(name, "2"), (bar, "3"), (count, "4")] {
         assert_eq!(property_values(selector, "grid-column"), [column]);
-        assert_eq!(property_values(selector, "grid-area"), [area]);
-        assert!(phone.iter().any(|body| property_values_in(body, selector, "grid-area") == [area]));
     }
-    assert_eq!(property_values(name, "margin-inline-start"), ["16px"]);
+    assert_eq!(property_values(".temper-home-pale-row::after", "height"), ["20px"]);
     assert_eq!(property_values(name, "width"), ["38%"]);
     for (row, width) in [(2, "52%"), (3, "30%")] {
         let selector = format!(".temper-home-pale-row:nth-child({row} of .temper-home-pale-row) > :nth-child(1)");
         assert_eq!(property_values(&selector, "width"), [width]);
     }
-    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
-    assert_eq!(property_values(bar, "height"), ["6px"]);
-    assert_eq!(property_values(figure, "width"), ["64px"]);
-    assert_eq!(property_values(figure, "justify-self"), ["end"]);
+    assert_eq!(property_values(bar, "width"), ["100%"]);
+    assert_eq!(property_values(bar, "height"), ["5px"]);
+    assert_eq!(property_values(count, "width"), ["36px"]);
+    assert_eq!(property_values(count, "justify-self"), ["end"]);
+    let phone = media_blocks("@media (width < 760px)");
+    assert!(phone.iter().any(|body| property_values_in(body, count, "display") == ["none"]));
 }
 
 #[test]

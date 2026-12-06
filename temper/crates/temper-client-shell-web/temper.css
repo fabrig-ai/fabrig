@@ -1607,7 +1607,6 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-progress > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 .temper-home-progress > .temper-home-head > h2 { margin: 0; font: 600 13px/1.6 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
 .temper-home-progress > .temper-home-head > span { font-size: 12px; color: var(--gf-faint); }
-.temper-home-empty-row { min-block-size: 39px; }
 
 @media (max-width: 760px) {
   .temper-home-top-states { min-block-size: 45px; }
@@ -1620,42 +1619,49 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-tile-hours { block-size: 36px; }
   .temper-home-tile-wide-only { display: none; }
   .temper-home-tile-narrow-only { display: block; }
-  .temper-home-empty-row { min-block-size: 52px; }
 }
 
-/* Progress: a folded summary and its rule take one empty row's room. The wide figure column fits 16 characters of 12px Plex Mono. */
-.temper-home-progress-note { box-sizing: border-box; margin: 0; min-block-size: 39px; align-content: center; font-size: 14px; color: var(--gf-muted); }
-.temper-home-progress-row,
-.temper-home-pale-row { border-bottom: 1px solid var(--gf-line); }
-.temper-home-progress-row > summary,
-.temper-home-pale-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px minmax(120px, max-content); align-items: center; gap: 12px; min-block-size: 38px; }
-.temper-home-progress-row > summary { list-style: none; cursor: pointer; }
-.temper-home-pale-row { box-sizing: content-box; }
-.temper-home-pale-row > :nth-child(1) { grid-column: 1; margin-inline-start: 16px; width: 38%; }
+/* Progress uses In flight's columns. A purpose replaces the tag with a caret. */
+.temper-home-progress-rows,
+.temper-home-purpose-line { display: grid; grid-template-columns: 12px minmax(0, 1fr) 100px 52px 80px; column-gap: 12px; }
+.temper-home-progress > * { grid-column: 1 / -1; }
+.temper-home-progress-note { box-sizing: border-box; margin: 0; align-content: center; font-size: 14px; color: var(--gf-muted); }
+.temper-home-progress-note,
+.temper-home-empty-row { min-block-size: 39px; }
+.temper-home-purpose > summary { display: block; list-style: none; cursor: pointer; }
+.temper-home-purpose > summary::-webkit-details-marker { display: none; }
+.temper-home-purpose-line,
+.temper-home-pale-row { align-items: center; min-width: 0; padding-block: 9px; border-bottom: 1px solid var(--gf-line); font: 14px/20px var(--gf-sans); }
+.temper-home-purpose > summary:hover { background: var(--gf-home-row-hover); }
+.temper-home-purpose-caret { grid-column: 1; font-size: 11px; color: var(--gf-faint); }
+.temper-home-purpose-caret::before { content: '▸' / ''; }
+.temper-home-purpose[open] .temper-home-purpose-caret::before { content: '▾' / ''; }
+.temper-home-purpose-name { grid-column: 2; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gf-ink); }
+.temper-home-purpose:not([open]) > .temper-home-purpose-pieces { display: none; }
+/* Within native details, the child grid starts one caret and gap from the edge. */
+.temper-home-purpose > .temper-home-purpose-pieces { grid-template-columns: max-content minmax(0, 1fr) 100px 52px 80px;
+  margin-inline-start: 24px; padding: 4px 0 6px; border-bottom: 1px solid var(--gf-line); }
+.temper-home-purpose-pieces > .temper-flight-line { padding-block: 7px; border-bottom: 0; font-size: 13.5px; }
+.temper-home-purpose-pieces .temper-flight-name { color: var(--gf-ink-2); }
+.temper-flight-check { margin-right: 4px; }
+
+.temper-home-pale-row { display: grid; grid-template-columns: subgrid; }
+.temper-home-pale-row > :nth-child(1) { grid-column: 2; width: 38%; }
 .temper-home-pale-row:nth-child(2 of .temper-home-pale-row) > :nth-child(1) { width: 52%; }
 .temper-home-pale-row:nth-child(3 of .temper-home-pale-row) > :nth-child(1) { width: 30%; }
-.temper-home-pale-row > :nth-child(2) { grid-column: 2; width: 180px; height: 6px; }
-.temper-home-pale-row > :nth-child(3) { grid-column: 3; width: 64px; justify-self: end; }
-.temper-home-progress-row > summary::-webkit-details-marker { display: none; }
-.temper-home-progress-name { grid-column: 1; font-size: 15px; color: var(--gf-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.temper-home-progress-name::before { content: '▸' / ''; margin-right: 8px; color: var(--gf-faint); }
-.temper-home-progress-row[open] .temper-home-progress-name::before { content: '▾' / ''; }
-.temper-home-progress-bar { grid-column: 2; position: relative; display: block; width: 180px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gf-line); font-size: 0; line-height: 0; }
-.temper-home-progress-bar::after, .temper-home-progress-underway { position: absolute; inset: 0 auto 0 0; width: var(--skein-ui-progress, 0%); width: calc(100% * attr(aria-valuenow type(<number>), 0) / attr(aria-valuemax type(<number>), 1)); }
-.temper-home-progress-bar::after { content: ''; background: var(--gf-ink); }
-.temper-home-progress-underway { background: var(--gf-goal-running); }
-.temper-home-progress-figure { grid-column: 3; font: 12px/1.5 var(--gf-mono); color: var(--gf-muted); text-align: right; white-space: nowrap; }
-.temper-home-progress-pieces { margin: 0 0 8px; font-size: 13.5px; color: var(--gf-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-@media (max-width: 760px) {
-  .temper-home-progress-note { min-block-size: 52px; }
-  .temper-home-progress-row > summary,
-  .temper-home-pale-row { grid-template-columns: minmax(0, 1fr) minmax(104px, max-content); grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
-  .temper-home-progress-name,
-  .temper-home-pale-row > :nth-child(1) { grid-area: name; }
-  .temper-home-progress-figure,
-  .temper-home-pale-row > :nth-child(3) { grid-area: figure; }
-  .temper-home-progress-bar,
-  .temper-home-pale-row > :nth-child(2) { grid-area: bar; width: 100%; }
+.temper-home-pale-row > :nth-child(2) { grid-column: 3; width: 100%; height: 5px; }
+.temper-home-pale-row > :nth-child(3) { grid-column: 4; width: 36px; justify-self: end; }
+.temper-home-pale-row::after { content: ''; grid-column: -2; height: 20px; }
+@media (width < 760px) {
+  .temper-home-progress-rows,
+  .temper-home-purpose-line { grid-template-columns: 12px minmax(0, 1fr) 44px 80px; }
+  .temper-home-progress-note,
+  .temper-home-empty-row { min-block-size: 43px; }
+  .temper-home-purpose-line,
+  .temper-home-pale-row { padding-block: 11px; }
+  .temper-home-purpose > .temper-home-purpose-pieces { grid-template-columns: max-content minmax(0, 1fr) 44px 80px; }
+  .temper-home-purpose-pieces > .temper-flight-line { padding-block: 8px; }
+  .temper-home-pale-row > :nth-child(3) { display: none; }
 }
 
 #app > .temper-home .temper-home-rows { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--gf-line); list-style: none; }

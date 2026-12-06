@@ -2,7 +2,9 @@
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 pub mod dashboard;
 mod progress;
-pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
+pub use progress::{
+    PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, PurposeState, PurposeTally, progress,
+};
 
 use super::{
     Request,
