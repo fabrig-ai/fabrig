@@ -92,6 +92,12 @@ impl Chat {
         self.copy.as_ref()?.changes.as_ref()?.shown(since)
     }
 
+    /// The turn span last taken for this ended run, for the life of the page.
+    #[must_use]
+    pub fn copy_run_changes(&self, attempt: u64) -> Option<&w::CopyChangesShown> {
+        self.copy.as_ref()?.changes.as_ref()?.run(attempt)
+    }
+
     pub(in crate::pages) fn watch_copy(&mut self, changes: Option<forge::Limits>, out: &mut Queue<Request>) {
         if self.copy.is_some() {
             return;
@@ -137,12 +143,49 @@ impl Chat {
             return;
         }
         self.mode = mode;
-        if let Some(copy) = &mut self.copy {
-            if let Some(changes) = &mut copy.changes {
-                changes.moved = true;
-            }
-            copy.sync_changes(mode, &mut self.next, out);
+        self.sync_copy_changes(client, out);
+    }
+
+    pub(super) fn sync_copy_changes(&mut self, client: &Client, out: &mut Queue<Request>) {
+        let Some(copy) = &self.copy else { return };
+        if copy.changes.is_none() || copy.read.held().is_none() {
+            return;
         }
+        let ended = self.finished_copy_run(client);
+        let copy = self.copy.as_mut().expect("copy watch held");
+        copy.sync_changes(self.mode, ended, &mut self.next, out);
+    }
+
+    fn finished_copy_run(&self, client: &Client) -> Option<u64> {
+        use jig_client::thread::window::End;
+
+        // The engine serves only its latest attempt. Older pages and a tail still being
+        // caught up cannot establish which ended run owns a new answer.
+        if !self.thread.caught_up() || !self.thread.lines.edges.reaches(End::Before) {
+            return None;
+        }
+        let mut ended = None;
+        for row in &self.thread.lines.rows {
+            if let c::Activity::RunEnded { attempt, .. } = row.source.line {
+                ended = Some(attempt);
+                break;
+            }
+            if let c::Activity::RunBegan { .. } | c::Activity::Turn { .. } = row.source.line {
+                return None;
+            }
+        }
+        let ended = ended?;
+        if let Some(task) = self.task(client)
+            && let c::ChipPhase::Active(c::RunStage::Claimed { attempt } | c::RunStage::Running { attempt })
+            | c::ChipPhase::Closing(c::ClosingStage::Run { attempt }) = task.chip.details.phase
+            && attempt > ended
+        {
+            return None;
+        }
+        if self.thread.attempt > Some(ended) {
+            return None;
+        }
+        Some(ended)
     }
 
     pub(super) fn fire_copy_changes(&mut self, now: Time, out: &mut Queue<Request>) {
@@ -157,7 +200,7 @@ impl Chat {
     pub(super) fn copy_changes_deadline(&self) -> Option<Time> {
         let copy = self.copy.as_ref()?;
         copy.read.held()?;
-        copy.changes.as_ref()?.next_deadline(self.mode)
+        copy.changes.as_ref()?.next_deadline()
     }
 
     pub(in crate::pages) fn accept_offer(
@@ -200,26 +243,35 @@ impl Chat {
         env: &Env<Limits>,
         out: &mut Queue<Request>,
     ) -> bool {
-        let Some(copy) = &mut self.copy else { return false };
+        let Some(copy) = &self.copy else { return false };
+        let ended = if let Told::Page { handle, .. } = told
+            && let Some(changes) = &copy.changes
+            && changes.taking_turn(*handle)
+            && copy.read.held().is_some()
+        {
+            self.finished_copy_run(client)
+        } else {
+            None
+        };
+        let copy = self.copy.as_mut().expect("copy watch held");
         match told {
             Told::Changed { handle } if *handle == copy.handle => {
                 if !copy.changed(client, env.limits.forge) {
                     return false;
                 }
-                copy.sync_changes(self.mode, &mut self.next, out);
-                if let Some(held) = copy.read.held() {
-                    self.views.copy_head(self.task, held.head, out);
+                let head = match copy.read.held() {
+                    Some(held) => Some(held.head),
+                    None => None,
+                };
+                self.sync_copy_changes(client, out);
+                if let Some(head) = head {
+                    self.views.copy_head(self.task, head, out);
                 }
                 true
             }
             Told::Page { handle, page } => {
                 let Some(changes) = &mut copy.changes else { return false };
-                let before = self.mode;
-                let handled = changes.page(env.now, client, *handle, page, copy.read.held(), &mut self.mode);
-                if self.mode != before {
-                    copy.sync_changes(self.mode, &mut self.next, out);
-                }
-                handled
+                changes.page(env.now, client, *handle, page, copy.read.held(), ended)
             }
             Told::Ended { handle, .. } if *handle == copy.handle => {
                 copy.read = Read::Unknown;
@@ -245,11 +297,11 @@ impl Chat {
 }
 
 impl Watching {
-    fn sync_changes(&mut self, mode: Mode, next: &mut u64, out: &mut Queue<Request>) {
+    fn sync_changes(&mut self, mode: Mode, ended: Option<u64>, next: &mut u64, out: &mut Queue<Request>) {
         if let Some(changes) = &mut self.changes
             && let Some(copy) = self.read.held()
         {
-            changes.sync(copy, mode, next, out);
+            changes.sync(copy, mode, ended, next, out);
         }
     }
 

@@ -63,6 +63,7 @@ pub struct Tui {
     written: u64,
     columns: u16,
     body_rows: u16,
+    follows_end: bool,
     aside: Option<ObjectKey>,
     offers_aside: Map<u64, u32>,
     offer_refusal_aside: Option<(u64, usize)>,
@@ -282,6 +283,10 @@ pub enum Told {
     Body {
         rows: u16,
     },
+    /// Whether the host's conversation body follows the end.
+    Following {
+        end: bool,
+    },
     Went,
     LaunchpadHidden {
         project: u32,
@@ -432,6 +437,7 @@ impl Tui {
             written: 0,
             columns: 0,
             body_rows: 0,
+            follows_end: false,
             aside: None,
             offers_aside: Map::uncapped(),
             offer_refusal_aside: None,
@@ -592,6 +598,11 @@ impl Tui {
     #[must_use]
     pub const fn body_rows(&self) -> u16 {
         self.body_rows
+    }
+
+    #[must_use]
+    pub const fn follows_end(&self) -> bool {
+        self.follows_end
     }
     #[must_use]
     pub const fn aside(&self) -> Option<ObjectKey> {
@@ -1169,6 +1180,11 @@ impl Tui {
             Told::Body { rows } => {
                 let changed = self.body_rows != rows;
                 self.body_rows = rows;
+                changed
+            }
+            Told::Following { end } => {
+                let changed = self.follows_end != end;
+                self.follows_end = end;
                 changed
             }
             Told::Closing { chat } => {

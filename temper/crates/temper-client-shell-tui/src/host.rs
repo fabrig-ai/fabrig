@@ -2343,6 +2343,17 @@ impl Host {
         #[cfg(test)]
         self.laid_for.push(self.built_for);
         skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+        if focus.follow != self.state().follows_end()
+            && !self.view.keys_shown()
+            && self.view.pane_mode() == Some(root::pages::chat::document::Mode::Chat)
+            && let Some(chat) = self.root.pages().chat()
+            && let root::pages::chat::Copy::Held(_) = chat.copy()
+        {
+            // Laying the body can reach its end. Only the copy's quiet-line words change.
+            self.tell(Told::Following { end: focus.follow });
+            self.build_view();
+            skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+        }
     }
 
     #[must_use]

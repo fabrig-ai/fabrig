@@ -752,6 +752,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 }
             }
             Body::Chat(part) => {
+                foot.followed_changes(part, tui.follows_end());
                 foot.working = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 if part.carry_on(root, foot.working.active()) {
                     foot.carry_on(&view.words);

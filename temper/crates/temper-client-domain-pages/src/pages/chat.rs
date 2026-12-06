@@ -456,6 +456,18 @@ impl Chat {
         {
             return true;
         }
+        let copy_tail_changed = match &told {
+            Told::Changed { handle } | Told::Page { handle, .. } => {
+                *handle == self.document || *handle == self.activity || Some(*handle) == self.run
+            }
+            Told::Text { handle } => Some(*handle) == self.run,
+            Told::Ended { .. }
+            | Told::Answered { .. }
+            | Told::Pending { .. }
+            | Told::Link { .. }
+            | Told::Kept { .. }
+            | Told::Dropped { .. } => false,
+        };
         match told {
             Told::Changed { handle } if handle == crate::forge::ways::handle() => {}
             Told::Changed { handle } if handle == self.document => {
@@ -587,6 +599,9 @@ impl Chat {
         self.made_cards(client, out);
         self.delegations(client, out);
         self.sync_views(client, out);
+        if copy_tail_changed {
+            self.sync_copy_changes(client, out);
+        }
         self.refresh_talk(client, out);
         true
     }

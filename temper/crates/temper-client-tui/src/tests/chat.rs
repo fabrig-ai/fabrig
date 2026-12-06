@@ -126,6 +126,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
         to_end: 1,
         intro: None,
         entries: f::conversation::transcript(entries),
+        recent_changes: false,
         accepted: Box::default(),
         pane: None,
         wall: f::NOW,

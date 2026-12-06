@@ -3,6 +3,7 @@ use super::{Entry, Piece, TranscriptEntry, Words, printed, run_end, shared};
 use crate::{
     Tui,
     view::{
+        pane::changes::summary,
         thinking,
         waiting::{Form, tag_words},
     },
@@ -41,15 +42,21 @@ const ENDED: u16 = 7;
 const PROPOSAL: u16 = 8;
 const REFUSED: u16 = 9;
 const THINKING: u16 = 10;
+const CHANGES: u16 = 11;
 
 fn key(kind: u16, a: u64, b: u64) -> Key {
     Key { owner: crate::look::OWNER, kind, a, b }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "display preferences and facts from the ordered transcript are independent"
+)]
 struct Reading<'a> {
     run: shared::Run<'a>,
     calls: List<Key>,
     entries: List<TranscriptEntry>,
+    recent_changes: bool,
     whole: bool,
     show_thinking: bool,
     columns: u32,
@@ -138,6 +145,7 @@ impl Reading<'_> {
         }
     }
     fn person_spoke(&mut self) {
+        self.recent_changes = false;
         self.request = Reply::Owed;
         self.turn_replied = Some(false);
         self.offered = false;
@@ -151,6 +159,7 @@ impl Reading<'_> {
     }
     fn ended(
         &mut self,
+        chat: &Chat,
         line: &c::ActivityLine,
         attempt: u64,
         end: &c::RunEnd,
@@ -158,8 +167,12 @@ impl Reading<'_> {
         cut: &List<c::Text>,
     ) {
         let at = line.at;
-        let key = key(ACTIVITY, line.position, 0);
+        let end_key = key(ACTIVITY, line.position, 0);
         self.end_run();
+        if summary::read(chat, attempt).is_some() {
+            self.push(key(CHANGES, line.position, attempt), Entry::Changes(attempt));
+            self.recent_changes = true;
+        }
         // Every end fences the words and beginning of the run before it.
         let began = if let Some((began_attempt, began)) = self.began.take()
             && began_attempt == attempt
@@ -208,14 +221,14 @@ impl Reading<'_> {
         self.last_end = None;
         if let Some(line) = line {
             self.last_end = Some(self.entries.len());
-            self.push(key, Entry::RunEnd(line));
+            self.push(end_key, Entry::RunEnd(line));
         } else if let Some(since) = since {
-            self.push(key, Entry::Worked { since, at });
+            self.push(end_key, Entry::Worked { since, at });
         }
     }
     fn activity(&mut self, root: &Domain, chat: &Chat, line: &c::ActivityLine) {
         if let c::Activity::RunEnded { attempt, end, bound, cut, .. } = &line.line {
-            self.ended(line, *attempt, end, *bound, cut);
+            self.ended(chat, line, *attempt, end, *bound, cut);
             return;
         }
         if let c::Activity::RunBegan { attempt, .. } = line.line {
@@ -577,7 +590,13 @@ pub(super) fn copy_intro(root: &Domain, chat: &Chat, words: &Words) -> Option<Bo
     Some(concat(parts.as_slice()))
 }
 
-pub(super) fn entries(root: &Domain, chat: &Chat, tui: &Tui, words: &Words, columns: u32) -> Box<[TranscriptEntry]> {
+pub(super) fn entries(
+    root: &Domain,
+    chat: &Chat,
+    tui: &Tui,
+    words: &Words,
+    columns: u32,
+) -> (Box<[TranscriptEntry]>, bool) {
     let whole = tui.calls_shown();
     let active = shared::active(root, words.view());
     let status = run_end::Status::read(root, chat, active);
@@ -586,6 +605,7 @@ pub(super) fn entries(root: &Domain, chat: &Chat, tui: &Tui, words: &Words, colu
         run: shared::Run::with_capacity(rows.saturating_mul(rows).saturating_mul(chat.thread.limits.lines)),
         calls: List::uncapped(),
         entries: List::uncapped(),
+        recent_changes: false,
         whole,
         show_thinking: tui.thinking_shown() || whole,
         columns,
@@ -660,7 +680,7 @@ pub(super) fn entries(root: &Domain, chat: &Chat, tui: &Tui, words: &Words, colu
     if let Some(talk) = chat.talk()
         && talk.open().is_none()
     {
-        return reading.entries.into_boxed();
+        return (reading.entries.into_boxed(), reading.recent_changes);
     }
     // Provisional words close the run before them, not a current call that follows them.
     let current = if active { chat.current_call() } else { None };
@@ -676,5 +696,5 @@ pub(super) fn entries(root: &Domain, chat: &Chat, tui: &Tui, words: &Words, colu
             reading.push(key(PROPOSAL, number.number, 0), entry);
         }
     }
-    reading.entries.into_boxed()
+    (reading.entries.into_boxed(), reading.recent_changes)
 }

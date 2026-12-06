@@ -1,4 +1,4 @@
-//! The copy pane's two reads (temper/docs/design/client/tui/pages/copy.md, 10).
+//! The copy pane's two reads and the conversation's kept turn answers (temper/docs/design/client/tui/pages/copy.md, 10).
 use super::{Request, handle, unwatch};
 use crate::{
     forge,
@@ -9,7 +9,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::{Client, Family, Handle, Readable, Readout, contract as c};
-use skein_lib::{Duration, Queue, Reader, Time};
+use skein_lib::{Duration, Map, Queue, Reader, Time};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
@@ -32,6 +32,7 @@ enum State {
 struct Reading {
     handle: Handle,
     commits: Commits,
+    ended: Option<u64>,
     diff: bool,
     state: State,
     wait: Duration,
@@ -41,7 +42,13 @@ struct Reading {
 struct Span {
     since: w::CopySince,
     latest: Option<Reading>,
-    shown: Option<Box<w::CopyChangesShown>>,
+    shown: Option<Shown>,
+}
+
+#[derive(Debug)]
+enum Shown {
+    Span(Box<w::CopyChangesShown>),
+    Run(u64),
 }
 
 #[derive(Debug)]
@@ -50,30 +57,56 @@ pub(super) struct Spans {
     turn: Span,
     task: u64,
     limits: forge::Limits,
-    pub(super) moved: bool,
+    runs: Map<u64, Box<w::CopyChangesShown>>,
 }
 
 impl Spans {
-    pub(super) const fn new(task: u64, limits: forge::Limits) -> Self {
-        Self { base: Span::new(w::CopySince::Base), turn: Span::new(w::CopySince::Turn), task, limits, moved: false }
-    }
-
-    pub(super) fn shown(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
-        match since {
-            w::CopySince::Base => self.base.shown.as_deref(),
-            w::CopySince::Turn => self.turn.shown.as_deref(),
+    pub(super) fn new(task: u64, limits: forge::Limits) -> Self {
+        Self {
+            base: Span::new(w::CopySince::Base),
+            turn: Span::new(w::CopySince::Turn),
+            task,
+            limits,
+            runs: Map::uncapped(),
         }
     }
 
-    pub(super) fn sync(&mut self, copy: &w::CopyAnswer, mode: Mode, next: &mut u64, out: &mut Queue<Request>) {
+    pub(super) fn shown(&self, since: w::CopySince) -> Option<&w::CopyChangesShown> {
+        let span = match since {
+            w::CopySince::Base => &self.base,
+            w::CopySince::Turn => &self.turn,
+        };
+        match span.shown.as_ref()? {
+            Shown::Span(shown) => Some(shown),
+            Shown::Run(attempt) => self.run(*attempt),
+        }
+    }
+
+    pub(super) fn run(&self, attempt: u64) -> Option<&w::CopyChangesShown> {
+        Some(self.runs.get(&attempt)?.as_ref())
+    }
+
+    pub(super) fn taking_turn(&self, handle: Handle) -> bool {
+        if let Some(read) = &self.turn.latest { read.handle == handle && pending(&read.state) } else { false }
+    }
+
+    pub(super) fn sync(
+        &mut self,
+        copy: &w::CopyAnswer,
+        mode: Mode,
+        ended: Option<u64>,
+        next: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
         let commits = Commits { base: copy.base, head: copy.head };
+        let kept = match ended {
+            Some(attempt) => self.runs.contains_key(&attempt),
+            None => false,
+        };
         for span in [&mut self.base, &mut self.turn] {
-            let Some(diff) = wanted(mode, &span.since) else { continue };
-            // A diff read already includes the counts a counts-only read would ask for.
-            if let Some(latest) = &span.latest
-                && latest.commits == commits
-                && (latest.diff || !diff)
-            {
+            let ended = if span.since == w::CopySince::Turn { ended } else { None };
+            let diff = wanted(mode, &span.since);
+            if !span.needs(mode, commits, ended, kept, diff) {
                 continue;
             }
             let Some(read) = reading(self.task, &span.since, diff, self.limits) else { continue };
@@ -81,7 +114,7 @@ impl Spans {
             // A page already queued for the superseded read must not answer this one.
             let handle = handle(*next);
             *next = next.checked_add(1).expect("chat handles fit");
-            span.latest = Some(Reading { handle, commits, diff, state: State::Pending, wait: READ_FIRST });
+            span.latest = Some(Reading { handle, commits, ended, diff, state: State::Pending, wait: READ_FIRST });
             out.push(Request::Client(jig_client::Event::Read { handle, read }));
         }
     }
@@ -93,7 +126,7 @@ impl Spans {
         handle: Handle,
         page: &Readout,
         copy: Option<&w::CopyAnswer>,
-        mode: &mut Mode,
+        ended: Option<u64>,
     ) -> bool {
         for span in [&mut self.base, &mut self.turn] {
             let Some(latest) = &mut span.latest else { continue };
@@ -109,11 +142,17 @@ impl Spans {
             if let Some(shown) = answer(page, self.limits)
                 && stands(&shown, copy, &span.since)
             {
-                if span.since == w::CopySince::Base && !self.moved && *mode == Mode::Chat && lists_files(&shown) {
-                    *mode = Mode::Split;
-                    self.moved = true;
-                }
-                span.shown = Some(Box::new(shown));
+                let shown = Box::new(shown);
+                span.shown = Some(
+                    if let Some(attempt) = latest.ended
+                        && Some(attempt) == ended
+                    {
+                        self.runs.insert(attempt, shown).expect("run answers fit memory");
+                        Shown::Run(attempt)
+                    } else {
+                        Shown::Span(shown)
+                    },
+                );
             }
             return true;
         }
@@ -122,7 +161,7 @@ impl Spans {
 
     pub(super) fn fire(&mut self, mode: Mode, now: Time, out: &mut Queue<Request>) {
         for span in [&mut self.base, &mut self.turn] {
-            let Some(diff) = wanted(mode, &span.since) else { continue };
+            let diff = wanted(mode, &span.since);
             let Some(latest) = &mut span.latest else { continue };
             match latest.state {
                 State::Retry(at) if at <= now => {}
@@ -137,12 +176,8 @@ impl Spans {
         }
     }
 
-    pub(super) fn next_deadline(&self, mode: Mode) -> Option<Time> {
-        let turn = match wanted(mode, &w::CopySince::Turn) {
-            Some(_) => self.turn.next_deadline(),
-            None => None,
-        };
-        earliest(self.base.next_deadline(), turn)
+    pub(super) fn next_deadline(&self) -> Option<Time> {
+        earliest(self.base.next_deadline(), self.turn.next_deadline())
     }
 
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
@@ -154,6 +189,22 @@ impl Spans {
 impl Span {
     const fn new(since: w::CopySince) -> Self {
         Self { since, latest: None, shown: None }
+    }
+
+    fn needs(&self, mode: Mode, commits: Commits, ended: Option<u64>, kept: bool, diff: bool) -> bool {
+        let Some(latest) = &self.latest else { return true };
+        if self.since == w::CopySince::Turn {
+            // An end is new even without a head move. Once taken, a folded turn
+            // needs no more reads, except to catch up with a late copy delivery.
+            let new_end = ended.is_some() && latest.ended != ended;
+            if mode == Mode::Chat {
+                return new_end || (ended.is_some() && !kept && latest.commits != commits);
+            }
+            if new_end {
+                return true;
+            }
+        }
+        latest.commits != commits || (diff && !latest.diff)
     }
 
     fn next_deadline(&self) -> Option<Time> {
@@ -179,14 +230,10 @@ const fn pending(state: &State) -> bool {
     }
 }
 
-fn wanted(mode: Mode, since: &w::CopySince) -> Option<bool> {
+fn wanted(mode: Mode, since: &w::CopySince) -> bool {
     match since {
-        w::CopySince::Base => Some(mode != Mode::Chat),
-        w::CopySince::Turn => match mode {
-            Mode::Chat => None,
-            Mode::Split => Some(true),
-            Mode::Draft => Some(false),
-        },
+        w::CopySince::Base => mode != Mode::Chat,
+        w::CopySince::Turn => mode == Mode::Split,
     }
 }
 
@@ -215,12 +262,5 @@ fn stands(shown: &w::CopyChangesShown, copy: Option<&w::CopyAnswer>, since: &w::
             changes.to == copy.head && (*since != w::CopySince::Base || changes.from == copy.base)
         }
         w::CopyChangesShown::Refused(_) => true,
-    }
-}
-
-fn lists_files(shown: &w::CopyChangesShown) -> bool {
-    match shown {
-        w::CopyChangesShown::Changes(changes) => !changes.files.is_empty(),
-        w::CopyChangesShown::Refused(_) => false,
     }
 }
