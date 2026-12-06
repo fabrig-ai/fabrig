@@ -423,20 +423,19 @@ pub fn step_6_4() -> Vec<calls::Step> {
         call(
             D1,
             argv![
-                "change",
-                "open",
+                "work",
+                "start",
                 "--project",
                 number(PROJECT),
                 "--repository",
                 "acme/app",
-                "--branch",
-                "a4",
-                "--title",
+                "--from",
                 "a4",
                 "--budget",
                 "0.06",
                 "--key",
-                "red-a4"
+                "red-a4",
+                "a4"
             ],
         ),
         calls::held(RED_REVIEW_HOLD),
