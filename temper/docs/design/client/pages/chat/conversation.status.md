@@ -10,6 +10,8 @@
 - **Not yet:** 1, *its calls*: `deliver` is its name, with no phrases and no
   argument; a chat names no call being written, only the call being made.
   [in flight: change 36595]
+- **Not yet:** 1, *its calls*, the second table: the tools in it are their
+  names, counted. [in flight: change 36605]
 - **Not yet:** 1, *while it runs*, on an agent's task's page
   (`../task.md`, 2): its call under way comes from the run's `call` alone, since
   `Task` (`temper/crates/temper-client-domain-pages/src/pages/task.rs`) drops
