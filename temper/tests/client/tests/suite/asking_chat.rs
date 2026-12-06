@@ -57,7 +57,14 @@ fn the_page_starts_the_asking_chat() {
         assert!(assignment.workspace.repositories.is_empty(), "Ask temper names no repository");
         let task = front.engine.task(assignment.task).expect("Ask temper chat");
         assert_eq!(task.spec.words.as_ref(), WORKFLOW);
-        assert!(task.llm().is_none(), "the default model's row preserves omitted intent in Create");
+        let choice = task.llm().expect("Create saves the model choice");
+        let model = front.engine.root.models().get(usize::from(choice.main.model)).expect("configured model");
+        // The scripted model declares no efforts (temper/docs/design/client/pages/chat/composer.md, 1).
+        assert_eq!(
+            (choice.account, model.name.as_ref(), choice.main.effort),
+            (Some(1), b"scripted".as_slice(), None),
+            "Create pins the model, effort and account (picked default row: {choose})",
+        );
         let task = assignment.task;
         let person = root.person();
         assert_eq!(person.pages().address(), &Address::Chat { task });
