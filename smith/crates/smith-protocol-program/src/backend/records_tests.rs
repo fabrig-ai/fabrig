@@ -485,6 +485,61 @@ fn failed_startup_results_keep_the_typed_failure_and_status() {
 }
 
 #[test]
+fn a_missing_resume_on_stdout_carries_over_without_stderr_or_init() {
+    let session_id = [1; 16];
+    let uuid = session::uuid(session_id);
+    let uuid = core::str::from_utf8(&uuid).expect("fixture UUID");
+    let missing = format!("No conversation found with session ID: {uuid}");
+    for (resume, errors, status, expected, detail) in [
+        (true, json!([missing]), None, llm::Failure::SessionGone, "smith: the program session is missing at startup"),
+        (
+            false,
+            json!([missing]),
+            None,
+            llm::Failure::Invalid,
+            "smith: the program reported a failed result before system/init",
+        ),
+        (
+            true,
+            json!(["No conversation found with session ID: 02020202-0202-0202-0202-020202020202"]),
+            None,
+            llm::Failure::Invalid,
+            "smith: the program reported a failed result before system/init",
+        ),
+        (
+            true,
+            json!([missing]),
+            Some(401),
+            llm::Failure::SignedOut,
+            "smith: the program reported a failed result before system/init",
+        ),
+    ] {
+        let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(fixtures::starting());
+        if resume {
+            fixtures::resume_window(session_id, &mut backend);
+        } else {
+            fixtures::new_window(session_id, &mut backend);
+        }
+        let mut result = json!({
+            "type": "result", "subtype": "error_during_execution", "is_error": true, "errors": errors,
+        });
+        if let Some(status) = status {
+            result["api_error_status"] = json!(status);
+        }
+        feed(&mut backend, result, &mut up, &mut below);
+        let Some(ToDomain::Failed { owner, failure, evidence, detail: got, report }) = up.pop() else {
+            panic!("startup failure")
+        };
+        assert_eq!(owner, COMPLETION);
+        assert_eq!(failure, expected);
+        assert_eq!(evidence, llm::Evidence::Unsent);
+        assert_eq!(got.as_ref(), detail.as_bytes());
+        assert_eq!(report, llm::Report { status, ..llm::Report::none() });
+        assert!(up.is_empty());
+    }
+}
+
+#[test]
 fn failed_results_keep_status_and_classify_without_transport_evidence() {
     for (extra, expected, status) in [
         (

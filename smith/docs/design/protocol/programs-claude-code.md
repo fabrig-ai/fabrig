@@ -362,6 +362,10 @@
   same classification, including login and usage limits. Its operator
   detail names the startup phase. It settles the attempt as a failure
   without admitting the program or advancing the conversation.
+  On a resume, a local execution error that reports the requested
+  session missing in its first error entry counts as a gone session
+  (1.8), even if stderr and child exit have yet to arrive. The operator
+  detail carries neither the program's error text nor the session ID.
 - **A start that fails,** the program missing, a check that failed, no
   `system/init` within the start's deadline, or one that lacks what the
   run needs or lists a built-in tool not granted, fails the run as its
