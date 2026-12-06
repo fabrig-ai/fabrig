@@ -276,8 +276,8 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
     }
     let goal = crate::calls::tools_for(
         Duration::from_secs(1),
-        tasks::Tools(1_023),
-        tasks::Tools(4_007),
+        tasks::Tools(991),
+        tasks::Tools(3_975),
         crate::calls::WorkTools::None,
         false,
     );
