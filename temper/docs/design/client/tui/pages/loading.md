@@ -59,8 +59,12 @@ them checked on a slow link, and each opening of a conversation:
   rule that the tabs are drawn together stay.
 - **A tab still reading,** after the start's wait: a tab whose part of
   the start's reads (`launchpad.md`, 2, *The start's reads*) has not
-  answered says so in its body, the line alone, with no blank row
-  before it, as the tab's first line would stand: "Reading chats…" on
+  answered, and that has nothing yet to show, says so in its body, the
+  line alone, with no blank row before it, as the tab's first line
+  would stand, in place of any words that would call it empty. Rows
+  its answered reads already give stand as before, with no line: Team's
+  roles before the findings document has come, for one. The line:
+  "Reading chats…" on
   Chats, "Reading what needs you…" on Needs you, "Reading the team…" on
   Team; "Couldn't read chats.", "Couldn't read what needs you." and
   "Couldn't read the team." after a lasting failure. Chats waits on its
