@@ -1015,7 +1015,7 @@ fn a_person_talks_on_the_roles_page_reads_its_run_reply_and_leaves() {
             Step::See { find: Find::text(WORDS), within: fixtures::WITHIN },
             Step::Press { find: Find::exactly_named(Role::Button, b"Leave") },
             Step::See {
-                find: Find::text(b"Left: its next session starts fresh from its Now."),
+                find: Find::text(b"Left: its next session starts fresh from its status."),
                 within: fixtures::WITHIN,
             },
             Step::See { find: Find::text(b"Talk ended"), within: fixtures::WITHIN },

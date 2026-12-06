@@ -1306,8 +1306,10 @@ fn needs_arrives_as_work_rows_and_links_keep_the_list_filter() {
         detail(&view);
         assert!(has(&view, b"forge-cards"));
         assert_place(&view, b"2 of 3");
-        let back = styled(&view, look::WORK_KICKER).id;
-        assert_eq!(view.tree().find(back).unwrap().shortcut, Some(Shortcut::ESCAPE));
+        let back = styled(&view, look::WORK_KICKER);
+        assert_eq!(back.shortcut, None);
+        let back = back.id;
+        assert_eq!(skein_ui::outline::check(view.tree()), None);
         check_link(&mut view, &root, back, &Address::Inbox { filter });
         assert_eq!(root.pages().address(), &target);
     }

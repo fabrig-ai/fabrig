@@ -14,8 +14,8 @@ use temper_worker_protocol_git::{
 #[derive(Debug)]
 enum Job {
     Metadata(Vec<u8>),
-    Scan(Vec<u8>),
-    List(Vec<u8>, Fd),
+    Scan(Vec<u8>, Option<&'static [u8]>),
+    List(Vec<u8>, Fd, Option<&'static [u8]>),
     ReadOpen(Vec<u8>),
     Read(Vec<u8>, Fd, Vec<u8>),
     Input(Fd),
@@ -32,8 +32,8 @@ enum Job {
 enum Pending {
     Socket,
     Metadata(Vec<u8>),
-    Scan(Vec<u8>),
-    List(Vec<u8>, Fd),
+    Scan(Vec<u8>, Option<&'static [u8]>),
+    List(Vec<u8>, Fd, Option<&'static [u8]>),
     ReadOpen(Vec<u8>),
     Read(Vec<u8>, Fd, Vec<u8>),
     Input(Fd),
@@ -131,9 +131,11 @@ impl<T: Transport> Git<T> {
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
                 | Command::MergeHistory { .. } => {}
-                Command::Origin { directory } => jobs.push_back(Job::Scan(explicit_path(&checked.root, directory))),
+                Command::Origin { directory } => {
+                    jobs.push_back(Job::Scan(explicit_path(&checked.root, directory), None));
+                }
                 Command::Clone { directory, .. } | Command::Store { directory, .. } => {
-                    jobs.push_back(Job::Scan(path(&checked.root, directory)));
+                    jobs.push_back(Job::Scan(path(&checked.root, directory), None));
                 }
                 Command::Reds(_)
                 | Command::Documents(_)
@@ -172,7 +174,7 @@ impl<T: Transport> Git<T> {
                 | Command::BringsList { .. }
                 | Command::IsAncestor { .. }
                 | Command::Push { .. } => jobs.push_back(match &checked.git_dir {
-                    Some(directory) => Job::Scan(directory.to_vec()),
+                    Some(directory) => Job::Scan(directory.to_vec(), None),
                     None => Job::Metadata(checked.at.to_vec()),
                 }),
                 Command::CheckOut { .. }
@@ -180,11 +182,11 @@ impl<T: Transport> Git<T> {
                 | Command::Copy(CopyCommand::Clean | CopyCommand::Replay { .. } | CopyCommand::Abort { .. })
                 | Command::Merge { .. }
                 | Command::Add => {
-                    jobs.push_back(Job::Scan(checked.at.to_vec()));
+                    jobs.push_back(Job::Scan(checked.at.to_vec(), None));
                     if let Some(directory) = &checked.git_dir
                         && directory.as_ref() != checked.at.as_ref()
                     {
-                        jobs.push_back(Job::Scan(directory.to_vec()));
+                        jobs.push_back(Job::Scan(directory.to_vec(), None));
                     }
                 }
             }
@@ -215,14 +217,17 @@ impl<T: Transport> Git<T> {
             submissions: Queue::with_capacity(1),
         }
     }
+    fn metadata(&self, checked: &Checked) -> Vec<u8> {
+        checked
+            .git_dir
+            .as_deref()
+            .map_or_else(|| if self.bare { checked.at.to_vec() } else { path(&checked.at, b".git") }, <[u8]>::to_vec)
+    }
     // A command loads only the git subtrees its answer reads or changes. Unseen
     // directories stay outside both sides of the disk diff, so they stay intact.
     fn needs_directory(&self, directory: &[u8], name: &[u8]) -> bool {
         let checked = self.checked.as_ref().expect("scanning a checked invocation");
-        let metadata = checked
-            .git_dir
-            .as_deref()
-            .map_or_else(|| if self.bare { checked.at.to_vec() } else { path(&checked.at, b".git") }, <[u8]>::to_vec);
+        let metadata = self.metadata(checked);
         if directory != metadata {
             return true;
         }
@@ -291,6 +296,17 @@ impl<T: Transport> Git<T> {
             | Command::Push { .. } => name == b"objects",
         }
     }
+    // A single-ref update needs the old ref and its parents for the disk diff,
+    // not the rest of the ref tree. The object and alternate scans are unchanged.
+    fn only_ref(&self, directory: &[u8]) -> Option<&'static [u8]> {
+        let checked = self.checked.as_ref().expect("scanning a checked invocation");
+        let reference = match &checked.command {
+            Command::UpdateRef { into, .. } => crate::answer::updated_ref(*into),
+            Command::UpdateCounts { .. } => crate::counts::REFERENCE,
+            _ => return None,
+        };
+        if directory == self.metadata(checked) { reference.strip_prefix(b"refs/") } else { None }
+    }
     fn emit(&mut self, op: Op, pending: Pending) {
         self.serial += 1;
         self.pending = Some(pending);
@@ -303,13 +319,13 @@ impl<T: Transport> Git<T> {
                 Op::Open { root: self.root, path: path(&at, b".git").into(), how: OpenHow::DirectoryNoFollow },
                 Pending::Metadata(at),
             ),
-            Job::Scan(path) => self.emit(
+            Job::Scan(path, reference) => self.emit(
                 Op::Open { root: self.root, path: path.clone().into(), how: OpenHow::DirectoryNoFollow },
-                Pending::Scan(path),
+                Pending::Scan(path, reference),
             ),
-            Job::List(path, fd) => self.emit(
+            Job::List(path, fd, reference) => self.emit(
                 Op::List { fd, entries: vec![k::Entry::BLANK; 8].into(), names: vec![0; 2040].into() },
-                Pending::List(path, fd),
+                Pending::List(path, fd, reference),
             ),
             Job::ReadOpen(path) => self.emit(
                 Op::Open { root: self.root, path: path.clone().into(), how: OpenHow::ReadNoFollow },
@@ -379,24 +395,24 @@ impl<T: Transport> Git<T> {
                 let git = path(&at, b".git");
                 self.owned.insert(fd);
                 self.scanned_directory(&git);
-                self.jobs.push_front(Job::List(git, fd));
+                self.jobs.push_front(Job::List(git, fd, None));
             }
             (Pending::Metadata(at), _, Err(k::Error::NotFound)) => {
                 // Bare repositories hold their metadata directly at the command's root.
                 self.bare = true;
-                self.jobs.push_front(Job::Scan(at));
+                self.jobs.push_front(Job::Scan(at, None));
             }
-            (Pending::Scan(path), _, Ok(Done::Fd(fd))) => {
+            (Pending::Scan(path, reference), _, Ok(Done::Fd(fd))) => {
                 self.owned.insert(fd);
                 self.scanned_directory(&path);
-                self.jobs.push_front(Job::List(path, fd));
+                self.jobs.push_front(Job::List(path, fd, reference));
             }
-            (Pending::Scan(_), _, Err(k::Error::NotFound)) => {}
-            (Pending::List(path, fd), Op::List { entries, names, .. }, Ok(Done::Count(count))) => {
+            (Pending::Scan(..), _, Err(k::Error::NotFound)) => {}
+            (Pending::List(path, fd, reference), Op::List { entries, names, .. }, Ok(Done::Count(count))) => {
                 if count == 0 {
                     self.jobs.push_front(Job::Close(fd));
                 } else {
-                    self.jobs.push_front(Job::List(path.clone(), fd));
+                    self.jobs.push_front(Job::List(path.clone(), fd, reference));
                     for entry in entries.iter().take(usize::try_from(count).expect("eight entries")) {
                         let full = path_of_entry(&path, *entry, &names);
                         // Explicit metadata is scanned separately, never through the work tree.
@@ -406,14 +422,24 @@ impl<T: Transport> Git<T> {
                         {
                             continue;
                         }
-                        if entry.kind == k::Kind::Directory
-                            && !self.needs_directory(&path, entry.name(&names).expect("listed name"))
-                        {
+                        let name = entry.name(&names).expect("listed name");
+                        let reference = match reference {
+                            Some(reference) if name != reference => {
+                                let Some(tail) = reference.strip_prefix(name).and_then(|tail| tail.strip_prefix(b"/"))
+                                else {
+                                    continue;
+                                };
+                                Some(tail)
+                            }
+                            None if name == b"refs" => self.only_ref(&path),
+                            _ => None,
+                        };
+                        if entry.kind == k::Kind::Directory && !self.needs_directory(&path, name) {
                             continue;
                         }
                         self.before.insert(full.clone(), entry.kind);
                         match entry.kind {
-                            k::Kind::Directory => self.jobs.push_back(Job::Scan(full)),
+                            k::Kind::Directory => self.jobs.push_back(Job::Scan(full, reference)),
                             k::Kind::File => self.jobs.push_back(Job::ReadOpen(full)),
                             k::Kind::Symlink | k::Kind::Other => self.checkout.special(&full),
                         }
@@ -429,7 +455,7 @@ impl<T: Transport> Git<T> {
                     self.checkout.write(&path, &bytes);
                     if let Some(objects) = path.strip_suffix(b"/info/alternates") {
                         for alternate in skein_fake_checkout::git::alternate_directories(objects, &bytes) {
-                            self.jobs.push_back(Job::Scan(alternate));
+                            self.jobs.push_back(Job::Scan(alternate, None));
                         }
                     }
                     self.files.insert(path, bytes);
@@ -455,7 +481,7 @@ impl<T: Transport> Git<T> {
                     Job::Make(path) => Op::MakeDirectory { dir: fd, name: basename(&path), mode: 0o700 },
                     Job::Remove(path, directory) => Op::Remove { dir: fd, name: basename(&path), directory },
                     Job::Metadata(_)
-                    | Job::Scan(_)
+                    | Job::Scan(..)
                     | Job::List(..)
                     | Job::ReadOpen(_)
                     | Job::Read(..)

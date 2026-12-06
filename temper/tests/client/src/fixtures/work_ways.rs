@@ -434,27 +434,33 @@ fn park_with_offer(driver: &mut Driver, run: &engine::Assignment, parts: engine:
     driver.settle();
 }
 
-pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) -> u64 {
+pub(super) fn is_producer(driver: &Driver, change: u64, run: &engine::Assignment) -> bool {
     use jig_domain_tasks as tasks;
-    use skein_forge::api;
+    driver.task(run.task).is_some_and(|row| {
+        row.requester == tasks::Party::Task(change) && matches!(row.contract, tasks::Contract::Change { .. })
+    })
+}
+
+pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool) -> u64 {
     driver.settle();
     let run = driver
         .delivered
         .iter()
         .rev()
-        .find_map(|delivery| {
-            if let engine::Delivery::Assigned { assignment, .. } = delivery
-                && driver.task(assignment.task).is_some_and(|row| {
-                    row.requester == tasks::Party::Task(change)
-                        && matches!(row.contract, tasks::Contract::Change { .. })
-                })
-            {
+        .find_map(|delivery| match delivery {
+            engine::Delivery::Assigned { assignment, .. } if is_producer(driver, change, assignment) => {
                 Some(assignment.clone())
-            } else {
-                None
             }
+            _ => None,
         })
         .expect("change's producer is assigned");
+    finish_producer_run(driver, &run, pending_ci);
+    run.task
+}
+
+pub(super) fn finish_producer_run(driver: &mut Driver, run: &engine::Assignment, pending_ci: bool) {
+    use jig_domain_tasks as tasks;
+    use skein_forge::api;
     let tasks::Contract::Change { connector, kind, .. } = driver.task(run.task).expect("producer").contract else {
         unreachable!("producer's contract")
     };
@@ -465,7 +471,7 @@ pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool
     let commit = skein_fake_forge_domain::commit_bytes(head);
     let answer = admit_push(
         driver,
-        &run,
+        run,
         worker::Admit {
             tag: item.tag,
             branch: branch.into(),
@@ -512,7 +518,6 @@ pub(super) fn finish_producer(driver: &mut Driver, change: u64, pending_ci: bool
         },
         Protocol::pushed_part(item.tag, commit),
     );
-    run.task
 }
 
 fn admit_push(driver: &mut Driver, run: &engine::Assignment, ask: worker::Admit) -> worker::Answer {

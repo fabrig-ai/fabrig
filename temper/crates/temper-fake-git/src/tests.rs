@@ -181,6 +181,29 @@ fn staging_reads_the_worktree_without_scanning_its_object_store() {
 }
 
 #[test]
+fn updating_a_ref_does_not_open_unrelated_refs() {
+    let mut files = files(REMOTE);
+    let fetched = b"repo/.git/refs/temper/fetched";
+    let landing = b"repo/.git/refs/temper/landing";
+    let branch = b"repo/.git/refs/heads/main";
+    for path in [fetched.as_slice(), landing, branch] {
+        files.push((path.to_vec(), BASE.to_le_bytes().to_vec()));
+    }
+    let mut disk = Disk::new(&files);
+    let answer = disk.run(
+        &spawn(&Command::UpdateRef { into: temper_worker_domain_checkout::git::Into::Fetched, commit: commit(TOPIC) }),
+        &mut Net::new(vec![]),
+        b"",
+    );
+    assert_eq!(answer.exit, 0);
+    assert_eq!(disk.read(fetched).as_deref(), Some(TOPIC.to_le_bytes().as_slice()));
+    for path in [landing.as_slice(), branch] {
+        assert_eq!(disk.read(path).as_deref(), Some(BASE.to_le_bytes().as_slice()));
+        assert!(!disk.opened.iter().any(|opened| opened == path), "opened an unrelated ref: {path:?}");
+    }
+}
+
+#[test]
 fn a_bare_format_query_leaves_the_object_store_unscanned() {
     let files = vec![
         (b"repo/HEAD".to_vec(), b"ref: refs/heads/main\n".to_vec()),

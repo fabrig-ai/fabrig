@@ -148,7 +148,7 @@ fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_
     assert!(skein_lib::bytes::find(&fixtures::text(view.tree()), AMEND).is_some());
     let back = &view.tree().nodes()[styled(view.tree(), look::WORK_KICKER)];
     assert_eq!(back.role, Role::Link);
-    assert_eq!(back.shortcut, Some(Shortcut::ESCAPE));
+    assert_eq!(back.shortcut, None);
     let back = back.id;
     assert_eq!(crate::act(&mut view, back, Act::Press), Some(Action::Pages(pages::Act::Go { address: list.clone() })));
     let withdraw = fixtures::find(view.tree(), Role::Button, b"Withdraw").unwrap();
@@ -171,9 +171,9 @@ fn withdrawing_an_open_amendment_confirms_then_returns_to_the_list_when_its_row_
     assert_eq!(page.root.pages().address(), &detail);
     let view = fixtures::browser_page_view(&page.root);
     let nav = &view.tree().nodes()[styled(view.tree(), look::NEED_NAV)];
-    assert_eq!(nav.role, Role::Group);
+    assert_eq!(nav.role, Role::Group, "the card stays open with its row");
     let back = &view.tree().nodes()[styled(view.tree(), look::WORK_KICKER)];
-    assert_eq!(back.shortcut, Some(Shortcut::ESCAPE), "the card stays open with its row");
+    assert_eq!(back.shortcut, None);
 
     page.out.clear();
     let mut empty = super::documents::inbox(List::with_capacity(0), 0, c::Count { value: 0, limited: false }, 0, false);

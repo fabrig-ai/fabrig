@@ -50,6 +50,7 @@ impl Content {
 pub(crate) enum Motion {
     None,
     OpenTail,
+    MaintainTail,
     FollowTail,
     HoldTurn,
 }
@@ -100,8 +101,9 @@ impl Tasks {
         } else if let Some((old, new)) = same_turns(previous, next) {
             if earlier {
                 Motion::HoldTurn
-            } else if old.live_edge && new.live_edge && new.loaded > old.loaded {
-                Motion::FollowTail
+            } else if old.live_edge && new.live_edge {
+                // The "now" line can grow the live edge before a commit is loaded.
+                if new.loaded > old.loaded { Motion::FollowTail } else { Motion::MaintainTail }
             } else {
                 Motion::None
             }
@@ -163,9 +165,9 @@ impl Motion {
             Self::None => Placement::Keep,
             Self::OpenTail => Placement::Tail,
             Self::HoldTurn => Placement::Anchor { unseen: false },
-            Self::FollowTail => match before {
+            Self::MaintainTail | Self::FollowTail => match before {
                 Some(port) if port.live_tail && port.at_end() => Placement::Tail,
-                Some(port) if port.live_tail => Placement::Anchor { unseen: true },
+                Some(port) if port.live_tail && self == Self::FollowTail => Placement::Anchor { unseen: true },
                 Some(_) | None => Placement::Keep,
             },
         }
@@ -272,7 +274,9 @@ mod tests {
     fn short_and_long_transcripts_follow_at_their_end() {
         for (port, end) in [(SHORT, 0), (AT_TAIL, 900)] {
             assert_eq!(port.end(), end);
-            assert_eq!(Motion::FollowTail.placement(Some(port)), Placement::Tail);
+            for motion in [Motion::MaintainTail, Motion::FollowTail] {
+                assert_eq!(motion.placement(Some(port)), Placement::Tail);
+            }
         }
     }
 
@@ -280,6 +284,7 @@ mod tests {
     fn only_a_live_append_away_from_tail_announces_latest() {
         for (motion, placement) in [
             (Motion::None, Placement::Keep),
+            (Motion::MaintainTail, Placement::Keep),
             (Motion::HoldTurn, Placement::Anchor { unseen: false }),
             (Motion::FollowTail, Placement::Anchor { unseen: true }),
         ] {

@@ -1,4 +1,5 @@
 //! Job file and process operations (temper/docs/design/protocol/tooling.md, 2, 3 and 6).
+//! Process output labels follow temper/docs/design/domain/worker/output.md, 2.
 //! Each kill keeps the job's cause, including across a pending spawn
 //! (temper/docs/design/domain/worker/jobs.md, "A command is a process").
 mod files;
@@ -458,9 +459,12 @@ fn process_label(root: &[u8], spawn: &io::kernel::Spawn, check: bool, member: Op
     } else {
         false
     };
+    let relative_program = match spawn.program.strip_prefix(root) {
+        Some(program) => program.strip_prefix(b"/"),
+        None => None,
+    };
     if (check || hook_verb)
-        && let Some(program) = spawn.program.strip_prefix(root)
-        && let Some(program) = program.strip_prefix(b"/")
+        && let Some(program) = relative_program
         && let Some(hook) = job_hook(program, &spawn.dir, check)
     {
         let label = root::tooling::hook_label(hook);
@@ -470,8 +474,11 @@ fn process_label(root: &[u8], spawn: &io::kernel::Spawn, check: bool, member: Op
         }
         label
     } else {
-        let verb = verb.expect("a project command has a verb");
-        joined(&[b"command `", verb, b"`"])
+        let name = match verb {
+            Some(verb) => verb.as_ref(),
+            None => relative_program.unwrap_or(&spawn.program),
+        };
+        joined(&[b"command `", name, b"`"])
     }
 }
 fn relative(path: &[u8], bound: u32) -> bool {
