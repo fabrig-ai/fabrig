@@ -1277,8 +1277,11 @@ fn needs_arrives_as_work_rows_and_links_keep_the_list_filter() {
         );
         assert!(head.iter().any(|n| n.name.as_deref() == Some(b"oldest first")));
         assert!(f::find(view.tree(), Role::Button, b"In temper serve").is_none());
+        let list = styled_nodes(&view, look::WORK_ROWS);
+        assert_eq!(list[0].role, Role::Slot);
         let rows = closed_rows(&view);
         assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|id| list.iter().any(|node| node.id == *id)));
         for (i, id) in rows.iter().enumerate() {
             let at = view.tree().nodes().iter().position(|n| n.id == *id).unwrap();
             let row = super::inbox::subtree(view.tree(), at);
