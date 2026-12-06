@@ -159,7 +159,8 @@ questions, is `../engine/waits.md`, 2 and 4.
   holder's, counted in its room; the deferral names it as its
   condition, and its notice or timer word meets the deferral instead of
   waking the task by its own kind. A run's `unsubscribe` of it removes
-  it and ends the deferral dead.
+  it and ends the deferral dead. While the deferral is unmet, it is
+  never awaited for its holder's closer, whatever it waits for (4).
 - **Six hours at most** (the user, 2026-12-01): an `at` more than six
   hours after the act's instant is refused, and a deferral until an
   answer or a task's end still unmet six hours after its *since* ends
@@ -244,8 +245,13 @@ questions, is `../engine/waits.md`, 2 and 4.
   follows (`stuck.md`, 2).
 - **Nothing left to await** counts each live question the task holds,
   open at its first holding, passed up to it or deferred, as something
-  awaited (`lifecycle.md`, 2), and a `task` until's watch as a watch,
-  but for its closer a watch of the holder's own end (`lifecycle-endings.md`, 3).
+  awaited (`lifecycle.md`, 2), and a `task` until's watch as a watch
+  and an `at` until's timer as a timer. For its closer, nothing a
+  deferral installs is awaited, its watch of any task's end or its
+  timer: what it defers is awaited as itself, a question or a decision
+  holding still holding the closer off and a connector's holding not.
+  Its condition stays installed while the closer runs, with these end
+  rules (`lifecycle-endings.md`, 3).
 - **The owed-question reminder** (`lifecycle-endings.md`, 1), about the
   task's own question to its requester, is untouched.
 
