@@ -170,7 +170,7 @@ FileSent: ceilings encoded=21 decoded=0; at_most(3) encoded=21 decoded=0
 FileState: ceilings encoded=77 decoded=64; at_most(3) encoded=16 decoded=3
 Filed: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Filer: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-FindingAnswer: ceilings encoded=722780 decoded=1081456; at_most(3) encoded=831 decoded=1442
+FindingAnswer: ceilings encoded=724898 decoded=1083592; at_most(3) encoded=904 decoded=1533
 FindingAnswerCondition: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingAreas: ceilings encoded=580 decoded=768; at_most(3) encoded=25 decoded=57
 FindingAskRow: ceilings encoded=227 decoded=200; at_most(3) encoded=30 decoded=3
@@ -181,7 +181,7 @@ FindingClearing: ceilings encoded=84 decoded=64; at_most(3) encoded=23 decoded=3
 FindingDeferUntil: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 FindingDeferred: ceilings encoded=213 decoded=200; at_most(3) encoded=16 decoded=3
 FindingDelivery: ceilings encoded=240 decoded=200; at_most(3) encoded=43 decoded=3
-FindingDetail: ceilings encoded=722777 decoded=1080920; at_most(3) encoded=828 decoded=906
+FindingDetail: ceilings encoded=724895 decoded=1082968; at_most(3) encoded=901 decoded=909
 FindingDrop: ceilings encoded=404 decoded=400; at_most(3) encoded=7 decoded=3
 FindingEvidence: ceilings encoded=593 decoded=576; at_most(3) encoded=45 decoded=6
 FindingHeard: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
@@ -196,7 +196,7 @@ FindingRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingRefusal: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRefused: ceilings encoded=1029 decoded=1024; at_most(3) encoded=26 decoded=57
 FindingRepair: ceilings encoded=4210 decoded=4188; at_most(3) encoded=40 decoded=18
-FindingResult: ceilings encoded=722778 decoded=1081456; at_most(3) encoded=829 decoded=1442
+FindingResult: ceilings encoded=724896 decoded=1083592; at_most(3) encoded=902 decoded=1533
 FindingRoute: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingRow: ceilings encoded=2882 decoded=2648; at_most(3) encoded=292 decoded=36
 FindingState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -215,6 +215,8 @@ FirstAsk: ceilings encoded=2124 decoded=2112; at_most(3) encoded=21 decoded=9
 FirstEmpty: ceilings encoded=2058 decoded=2048; at_most(3) encoded=16 decoded=6
 FirstRepository: ceilings encoded=2135 decoded=2112; at_most(3) encoded=32 decoded=9
 FirstState: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+FlakeRateRow: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
+FlakeTrialsRow: ceilings encoded=2107 decoded=2048; at_most(3) encoded=62 decoded=3
 Follow: ceilings encoded=75344 decoded=78368; at_most(3) encoded=84 decoded=72
 FollowAct: ceilings encoded=8229 decoded=8192; at_most(3) encoded=101 decoded=96
 FollowActRequest: ceilings encoded=8237 decoded=8192; at_most(3) encoded=109 decoded=96

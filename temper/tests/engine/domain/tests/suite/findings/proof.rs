@@ -216,8 +216,7 @@ fn a_project_owner_may_choose_proof_for_another_holder() {
     assert_eq!(row(&driver, NUMBER).proof, Some(choice(FindingProof::Person, Some(WHY))));
 }
 
-#[test]
-fn a_check_flake_keeps_runs_as_its_proof() {
+fn check_flake() -> forge::Finding {
     use crate::forge_routes::red_findings::{findings, incident_world};
     use engine::wire::{Ask, Asking, CheckResults, Flake, Verdict};
     use skein_lib::Token;
@@ -247,5 +246,16 @@ fn a_check_flake_keeps_runs_as_its_proof() {
     world.until(Until::Ready);
     let rows = findings(&world);
     let [flake] = rows.as_slice() else { panic!("a check filed a flake: {rows:?}") };
-    assert_eq!((flake.kind, &flake.proof), (FindingKind::Flake, &Some(choice(FindingProof::Runs, None))));
+    (*flake).clone()
+}
+
+#[test]
+fn a_check_flake_keeps_runs_as_its_proof() {
+    let flake = check_flake();
+    assert_eq!((flake.kind, flake.proof), (FindingKind::Flake, Some(choice(FindingProof::Runs, None))));
+}
+
+#[test]
+fn a_check_flake_files_at_one_failed_of_one() {
+    assert_eq!(check_flake().rate, Some(forge::FlakeRate { failed: 1, opportunities: 1, frozen: false }));
 }

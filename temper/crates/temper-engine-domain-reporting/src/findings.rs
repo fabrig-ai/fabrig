@@ -284,6 +284,8 @@ pub fn answer(forge: &forge::Domain, row: &forge::Finding, held: Holder, outlook
         filer: row.filer,
         blame: row.blame.clone(),
         outlook,
+        rate: row.rate,
+        trials: row.trials.clone(),
     }
 }
 

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x0e, 0xca, 0x36, 0x28, 0x3a, 0x82, 0x01, 0x3b, 0x5e, 0xbd, 0x5f, 0x2e, 0x5d, 0x70, 0xc8, 0xa1, 0x4d, 0x80, 0xeb,
-    0x14, 0xba, 0xd1, 0x77, 0x33, 0x12, 0xf3, 0x51, 0x7c, 0x14, 0xa7, 0xd8, 0x3d,
+    0x29, 0x9c, 0xef, 0xa1, 0x96, 0x19, 0x6d, 0x69, 0x29, 0x81, 0x53, 0x04, 0xea, 0x13, 0x47, 0xda, 0x8c, 0x48, 0x08,
+    0xde, 0x44, 0xc3, 0x20, 0xcb, 0x3f, 0x04, 0x2c, 0x41, 0xf7, 0x8d, 0x50, 0x28,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -109,6 +109,7 @@ pub struct Limits {
     pub blamed_landing_goals: u32,
     pub blamed_landing_members: u32,
     pub finding_blame_landings: u32,
+    pub flake_trials_row_log_some: u32,
     pub finding_detail_body: u32,
     pub finding_detail_outlook: u32,
     pub finding_repair_more: u32,
@@ -625,6 +626,7 @@ pub const CEILINGS: Limits = Limits {
     blamed_landing_goals: 64,
     blamed_landing_members: 64,
     finding_blame_landings: 256,
+    flake_trials_row_log_some: 2_048,
     finding_detail_body: 4_096,
     finding_detail_outlook: 1_024,
     finding_repair_more: 15,
@@ -1141,6 +1143,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "blamed_landing_goals",
     "blamed_landing_members",
     "finding_blame_landings",
+    "flake_trials_row_log_some",
     "finding_detail_body",
     "finding_detail_outlook",
     "finding_repair_more",
@@ -1661,6 +1664,7 @@ impl Limits {
             self.blamed_landing_goals,
             self.blamed_landing_members,
             self.finding_blame_landings,
+            self.flake_trials_row_log_some,
             self.finding_detail_body,
             self.finding_detail_outlook,
             self.finding_repair_more,
@@ -2182,6 +2186,7 @@ impl Limits {
             blamed_landing_goals: self.blamed_landing_goals.min(most),
             blamed_landing_members: self.blamed_landing_members.min(most),
             finding_blame_landings: self.finding_blame_landings.min(most),
+            flake_trials_row_log_some: self.flake_trials_row_log_some.min(most),
             finding_detail_body: self.finding_detail_body.min(most),
             finding_detail_outlook: self.finding_detail_outlook.min(most),
             finding_repair_more: self.finding_repair_more.min(most),
@@ -2711,6 +2716,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::BLAMED_LANDING_GOALS,
     paths::BLAMED_LANDING_MEMBERS,
     paths::FINDING_BLAME_LANDINGS,
+    paths::FLAKE_TRIALS_ROW_LOG,
     paths::FINDING_DETAIL_BODY,
     paths::FINDING_DETAIL_OUTLOOK,
     paths::FINDING_REPAIR_MORE,
@@ -3597,11 +3603,25 @@ pub mod paths {
     pub const FINDING_BLAME_STRENGTH: Path = Path::new("FindingBlame.strength");
     pub const FINDING_BLAME_LANDINGS: Path = Path::new("FindingBlame.landings");
     pub const FINDING_BLAME_TAIL: Path = Path::new("FindingBlame (tail)");
+    pub const FLAKE_RATE_ROW_FAILED: Path = Path::new("FlakeRateRow.failed");
+    pub const FLAKE_RATE_ROW_OPPORTUNITIES: Path = Path::new("FlakeRateRow.opportunities");
+    pub const FLAKE_RATE_ROW_FROZEN: Path = Path::new("FlakeRateRow.frozen");
+    pub const FLAKE_RATE_ROW_TAIL: Path = Path::new("FlakeRateRow (tail)");
+    pub const FLAKE_TRIALS_ROW_CLAIM: Path = Path::new("FlakeTrialsRow.claim");
+    pub const FLAKE_TRIALS_ROW_PINNED: Path = Path::new("FlakeTrialsRow.pinned");
+    pub const FLAKE_TRIALS_ROW_COUNT: Path = Path::new("FlakeTrialsRow.count");
+    pub const FLAKE_TRIALS_ROW_PASSED: Path = Path::new("FlakeTrialsRow.passed");
+    pub const FLAKE_TRIALS_ROW_CPU_MS: Path = Path::new("FlakeTrialsRow.cpu_ms");
+    pub const FLAKE_TRIALS_ROW_WAITED: Path = Path::new("FlakeTrialsRow.waited");
+    pub const FLAKE_TRIALS_ROW_LOG: Path = Path::new("FlakeTrialsRow.log");
+    pub const FLAKE_TRIALS_ROW_TAIL: Path = Path::new("FlakeTrialsRow (tail)");
     pub const FINDING_DETAIL_ROW: Path = Path::new("FindingDetail.row");
     pub const FINDING_DETAIL_BODY: Path = Path::new("FindingDetail.body");
     pub const FINDING_DETAIL_FILER: Path = Path::new("FindingDetail.filer");
     pub const FINDING_DETAIL_BLAME: Path = Path::new("FindingDetail.blame");
     pub const FINDING_DETAIL_OUTLOOK: Path = Path::new("FindingDetail.outlook");
+    pub const FINDING_DETAIL_RATE: Path = Path::new("FindingDetail.rate");
+    pub const FINDING_DETAIL_TRIALS: Path = Path::new("FindingDetail.trials");
     pub const FINDING_DETAIL_TAIL: Path = Path::new("FindingDetail (tail)");
     pub const FINDING_REPAIR_MORE: Path = Path::new("FindingRepair.more");
     pub const FINDING_REPAIR_WORDS: Path = Path::new("FindingRepair.words");
@@ -13888,6 +13908,140 @@ impl Record for FindingBlame {
     }
 }
 
+// Type: FlakeRateRow.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FlakeRateRow {
+    pub failed: u32,
+    pub opportunities: u32,
+    pub frozen: bool,
+}
+
+// Record: FlakeRateRow.
+impl FlakeRateRow {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for FlakeRateRow {
+    type Limits = Limits;
+    const TAIL: Path = paths::FLAKE_RATE_ROW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeRateRow")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeRateRow")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.failed, limits, out, paths::FLAKE_RATE_ROW_FAILED)?;
+        field::write(field::U32, &self.opportunities, limits, out, paths::FLAKE_RATE_ROW_OPPORTUNITIES)?;
+        field::write(field::Boolean, &self.frozen, limits, out, paths::FLAKE_RATE_ROW_FROZEN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            failed: field::read(field::U32, limits, reader, paths::FLAKE_RATE_ROW_FAILED)?,
+            opportunities: field::read(field::U32, limits, reader, paths::FLAKE_RATE_ROW_OPPORTUNITIES)?,
+            frozen: field::read(field::Boolean, limits, reader, paths::FLAKE_RATE_ROW_FROZEN)?,
+        })
+    }
+}
+
+// Type: FlakeTrialsRow.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FlakeTrialsRow {
+    pub claim: u32,
+    pub pinned: Option<[u8; 32]>,
+    pub count: u32,
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub waited: bool,
+    pub log: Option<Box<[u8]>>,
+}
+
+// Record: FlakeTrialsRow.
+impl FlakeTrialsRow {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, flake_trials_row_log_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4, 5, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 59;
+}
+
+impl Record for FlakeTrialsRow {
+    type Limits = Limits;
+    const TAIL: Path = paths::FLAKE_TRIALS_ROW_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeTrialsRow")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FlakeTrialsRow")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.claim, limits, out, paths::FLAKE_TRIALS_ROW_CLAIM)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.pinned, limits, out, paths::FLAKE_TRIALS_ROW_PINNED)?;
+        field::write(field::U32, &self.count, limits, out, paths::FLAKE_TRIALS_ROW_COUNT)?;
+        field::write(field::U32, &self.passed, limits, out, paths::FLAKE_TRIALS_ROW_PASSED)?;
+        field::write(field::U64, &self.cpu_ms, limits, out, paths::FLAKE_TRIALS_ROW_CPU_MS)?;
+        field::write(field::Boolean, &self.waited, limits, out, paths::FLAKE_TRIALS_ROW_WAITED)?;
+        field::write(field::Optional { item: field::Text { limit: limits.flake_trials_row_log_some.min(CEILINGS.flake_trials_row_log_some) } }, &self.log, limits, out, paths::FLAKE_TRIALS_ROW_LOG)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            claim: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_ROW_CLAIM)?,
+            pinned: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::FLAKE_TRIALS_ROW_PINNED)?,
+            count: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_ROW_COUNT)?,
+            passed: field::read(field::U32, limits, reader, paths::FLAKE_TRIALS_ROW_PASSED)?,
+            cpu_ms: field::read(field::U64, limits, reader, paths::FLAKE_TRIALS_ROW_CPU_MS)?,
+            waited: field::read(field::Boolean, limits, reader, paths::FLAKE_TRIALS_ROW_WAITED)?,
+            log: field::read(field::Optional { item: field::Text { limit: limits.flake_trials_row_log_some.min(CEILINGS.flake_trials_row_log_some) } }, limits, reader, paths::FLAKE_TRIALS_ROW_LOG)?,
+        })
+    }
+}
+
 // Type: FindingDetail.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FindingDetail {
@@ -13896,6 +14050,8 @@ pub struct FindingDetail {
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
     pub outlook: Box<[u8]>,
+    pub rate: Option<FlakeRateRow>,
+    pub trials: Option<FlakeTrialsRow>,
 }
 
 // Record: FindingDetail.
@@ -13907,11 +14063,15 @@ impl FindingDetail {
         skein_codec::bounds::Node::Named("FindingBlame"),
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_detail_outlook) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5] },
+        skein_codec::bounds::Node::Named("FlakeRateRow"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Named("FlakeTrialsRow"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 285;
+    pub const ENCODED_AT_ZERO: u64 = 355;
 }
 
 impl Record for FindingDetail {
@@ -13941,6 +14101,8 @@ impl Record for FindingDetail {
         field::write(field::Nested, &self.filer, limits, out, paths::FINDING_DETAIL_FILER)?;
         field::write(field::Optional { item: field::Nested }, &self.blame, limits, out, paths::FINDING_DETAIL_BLAME)?;
         field::write(field::Text { limit: limits.finding_detail_outlook.min(CEILINGS.finding_detail_outlook) }, &self.outlook, limits, out, paths::FINDING_DETAIL_OUTLOOK)?;
+        field::write(field::Optional { item: field::Nested }, &self.rate, limits, out, paths::FINDING_DETAIL_RATE)?;
+        field::write(field::Optional { item: field::Nested }, &self.trials, limits, out, paths::FINDING_DETAIL_TRIALS)?;
         Ok(())
     }
 
@@ -13951,6 +14113,8 @@ impl Record for FindingDetail {
             filer: field::read(field::Nested, limits, reader, paths::FINDING_DETAIL_FILER)?,
             blame: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_DETAIL_BLAME)?,
             outlook: field::read(field::Text { limit: limits.finding_detail_outlook.min(CEILINGS.finding_detail_outlook) }, limits, reader, paths::FINDING_DETAIL_OUTLOOK)?,
+            rate: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_DETAIL_RATE)?,
+            trials: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_DETAIL_TRIALS)?,
         })
     }
 }
@@ -14670,7 +14834,7 @@ impl FindingResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 286;
+    pub const ENCODED_AT_ZERO: u64 = 356;
 }
 
 impl Record for FindingResult {
@@ -14725,7 +14889,7 @@ impl FindingAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 288;
+    pub const ENCODED_AT_ZERO: u64 = 358;
 }
 
 impl Record for FindingAnswer {
@@ -48471,6 +48635,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FirstEmpty", nodes: FirstEmpty::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstRepository", nodes: FirstRepository::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstState", nodes: FirstState::SHAPE },
+    skein_codec::bounds::Declaration { name: "FlakeRateRow", nodes: FlakeRateRow::SHAPE },
+    skein_codec::bounds::Declaration { name: "FlakeTrialsRow", nodes: FlakeTrialsRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Follow", nodes: Follow::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowAct", nodes: FollowAct::SHAPE },
     skein_codec::bounds::Declaration { name: "FollowActRequest", nodes: FollowActRequest::SHAPE },
@@ -49042,6 +49208,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.blamed_landing_goals,
     CEILINGS.blamed_landing_members,
     CEILINGS.finding_blame_landings,
+    CEILINGS.flake_trials_row_log_some,
     CEILINGS.finding_detail_body,
     CEILINGS.finding_detail_outlook,
     CEILINGS.finding_repair_more,

@@ -6,6 +6,9 @@ use skein_forge::api::{Answer, Read};
 use temper_engine_domain_forge_change::Wait;
 use temper_landing_fixtures::{ProjectLanding, Way};
 
+#[path = "proofs/flake_rates.rs"]
+mod flake_rates;
+
 const NUMBER: u32 = claims::NUMBER;
 const TEST: &[u8] = change_claims::TEST;
 const SLOW: &[u8] = b"slow";
@@ -48,7 +51,7 @@ fn configuration(two: bool) -> ProjectLanding {
     landing
 }
 
-fn qa_world(two: bool) -> World {
+fn tier_world(two: bool) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -64,8 +67,13 @@ fn qa_world(two: bool) -> World {
         },
     );
     world.declare_settings_kinds();
-    world.store.seed(Box::new([change_claims::finding(NUMBER, FindingKind::Qa)]), Box::new([]));
     world.forge_reads = Some(Vec::new());
+    world
+}
+
+fn qa_world(two: bool) -> World {
+    let mut world = tier_world(two);
+    world.store.seed(Box::new([change_claims::finding(NUMBER, FindingKind::Qa)]), Box::new([]));
     world
 }
 

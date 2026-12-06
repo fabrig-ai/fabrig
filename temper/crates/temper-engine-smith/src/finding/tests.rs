@@ -393,6 +393,8 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
             filer: f::Filer::Task(2),
             blame: None,
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         })),
     })));
     assert!(!shown.error());
@@ -422,6 +424,8 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             filer: f::Filer::Task(2),
             blame: None,
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         })),
     })));
     assert!(!shown.error());
@@ -429,8 +433,15 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
 }
 
 fn show_red(blame: Option<f::FindingBlame>, body: &[u8], outlook: &[u8]) -> smith_domain_run::HostAnswer {
-    let finding =
-        f::FindingAnswer { row: row(12), body: body.into(), filer: f::Filer::Task(2), blame, outlook: outlook.into() };
+    let finding = f::FindingAnswer {
+        row: row(12),
+        body: body.into(),
+        filer: f::Filer::Task(2),
+        blame,
+        outlook: outlook.into(),
+        rate: None,
+        trials: None,
+    };
     answer(&engine::CallAnswer::Finding(Box::new(Answer::Show {
         project: 3,
         number: 12,
@@ -691,6 +702,8 @@ fn finding_show_and_list_print_every_delivery_state() {
                 filer: f::Filer::Party(8),
                 blame: None,
                 outlook: Box::new([]),
+                rate: None,
+                trials: None,
             })),
         })));
         assert!(!show.error());

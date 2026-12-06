@@ -146,6 +146,8 @@ record BlamedGoal = f::BlamedGoal
 record BlamedMember = f::BlamedMember
 record BlamedLanding = f::BlamedLanding { goals slice, members slice }
 record FindingBlame by hand
+record FlakeRateRow = f::FlakeRate
+record FlakeTrialsRow by hand
 record FindingDetail = f::FindingAnswer
 record FindingRepair = f::RepairAct to domain { more slice }
 enum EscalateBecause = f::Because to domain

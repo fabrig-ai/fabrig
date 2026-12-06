@@ -286,7 +286,11 @@ impl Domain {
                 proof: Some(proof),
                 claims: 0,
                 claim: None,
-                rate: None,
+                rate: if call.kind == FindingKind::Flake {
+                    Some(FlakeRate { failed: 1, opportunities: 1, frozen: false })
+                } else {
+                    None
+                },
                 trials: None,
                 ask: None,
                 proved: None,

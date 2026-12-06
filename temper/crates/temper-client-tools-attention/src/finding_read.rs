@@ -319,6 +319,20 @@ pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     if let Some(proved) = &detail.row.proved {
         proved_text(proved, out);
     }
+    if let Some(rate) = &detail.rate {
+        out.put(b"rate: ");
+        out.number(u64::from(rate.failed));
+        out.put(b" failed of ");
+        out.number(u64::from(rate.opportunities));
+        out.put(b" runs");
+        if rate.frozen {
+            out.put(b", frozen");
+        }
+        out.put(b"\n");
+    }
+    if let Some(trials) = &detail.trials {
+        trials_text(trials, out);
+    }
     out.put(b"\n");
     out.put(&detail.body);
     if !detail.body.ends_with(b"\n") {
@@ -332,6 +346,61 @@ pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
         }
     }
 }
+fn trials_text(trials: &w::FlakeTrialsRow, out: &mut Text) {
+    const MILLIS: u64 = 1000;
+    out.put(b"trials: ");
+    out.number(u64::from(trials.passed));
+    out.put(b" of ");
+    out.number(u64::from(trials.count));
+    out.put(b" passed");
+    if let Some(pinned) = &trials.pinned {
+        out.put(b" at ");
+        short_commit(pinned, out);
+    }
+    out.put(b", CPU ");
+    out.number(trials.cpu_ms.checked_div(MILLIS).expect("milliseconds per second"));
+    let fraction = trials.cpu_ms.checked_rem(MILLIS).expect("milliseconds per second");
+    if fraction != 0 {
+        out.put(b".");
+        if fraction < 100 {
+            out.put(b"0");
+        }
+        if fraction < 10 {
+            out.put(b"0");
+        }
+        out.number(fraction);
+    }
+    out.put(b" s\n");
+    if let Some(log) = &trials.log {
+        log_text(log, out);
+    }
+}
+
+fn log_text(log: &[u8], out: &mut Text) {
+    let mut from = 0;
+    for (at, byte) in log.iter().enumerate() {
+        if *byte == b'\n' {
+            from = log_line(log, from, at.checked_add(1).expect("newline inside log"), out);
+        }
+    }
+    if from < log.len() {
+        log_line(log, from, log.len(), out);
+        out.put(b"\n");
+    }
+}
+
+fn log_line(log: &[u8], from: usize, to: usize, out: &mut Text) -> usize {
+    out.put(b"  ");
+    out.put(log.get(from..to).expect("line within log"));
+    to
+}
+
+fn short_commit(commit: &[u8; 32], out: &mut Text) {
+    for byte in commit.iter().take(6) {
+        out.put(&[skein_lib::bytes::hex_digit(byte >> 4_u8), skein_lib::bytes::hex_digit(byte & 15)]);
+    }
+}
+
 fn strength(value: &w::BlameStrength) -> &'static [u8] {
     match value {
         w::BlameStrength::Owned => b"owned",
@@ -346,9 +415,7 @@ fn blame_text(blame: &w::FindingBlame, out: &mut Text) {
     out.put(b"\n");
     for landing in &blame.landings {
         out.put(b"  landing ");
-        for byte in landing.commit.iter().take(6) {
-            out.put(&[skein_lib::bytes::hex_digit(byte >> 4_u8), skein_lib::bytes::hex_digit(byte & 15)]);
-        }
+        short_commit(&landing.commit, out);
         out.put(b": ");
         if landing.goals.is_empty() {
             out.put(b"no goal");

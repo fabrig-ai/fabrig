@@ -423,6 +423,8 @@ fn the_wire_keeps_a_claimed_findings_integration_and_test() {
             filer: v1::Filer::Party(v1::HolderParty { number: 1 }),
             blame: None,
             outlook: Box::default(),
+            rate: None,
+            trials: None,
         })),
     };
     assert_eq!(crate::decode_finding_answer(&crate::finding_answer(&answer), &v1::CEILINGS), Some(answer));
@@ -529,6 +531,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
             outlook: Box::default(),
+            rate: None,
+            trials: None,
         })),
         v1::FindingResult::Finding(Box::new(v1::FindingDetail {
             row: row(),
@@ -536,6 +540,8 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
             filer: v1::Filer::Task(v1::HolderTask { number: u64::MAX }),
             blame: Some(blame()),
             outlook: filled(1024),
+            rate: None,
+            trials: None,
         })),
     ] {
         let answer = v1::FindingAnswer { result };

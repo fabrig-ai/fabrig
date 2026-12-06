@@ -94,20 +94,55 @@ fn deliver(root: &mut f::Harness, state: Option<w::FindingState>, mine: bool) {
         },
     });
 }
-fn serve(root: &mut f::Harness, call: u32) {
-    let detail = w::FindingDetail {
+fn detail() -> w::FindingDetail {
+    w::FindingDetail {
         row: row(),
         body: b"Boot twice".as_slice().into(),
         filer: w::Filer::Party(w::HolderParty { number: 8 }),
         blame: None,
         outlook: Box::new([]),
-    };
+        rate: None,
+        trials: None,
+    }
+}
+
+fn serve(root: &mut f::Harness, call: u32) {
+    serve_detail(root, call, detail());
+}
+
+fn serve_detail(root: &mut f::Harness, call: u32, detail: w::FindingDetail) {
     let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
     root.serve_readout(
         call,
         client::Readout::Family { family: wire::FORGE, record: Some(wire::finding_answer(&answer)) },
     );
 }
+fn show_flake(rate: Option<w::FlakeRateRow>, trials: Option<w::FlakeTrialsRow>) -> String {
+    let mut root = root();
+    let show = root.submit_prepared(f::call(&["finding", "show", "shop/12"]), false, None);
+    let mut detail = w::FindingDetail { rate, trials, ..detail() };
+    detail.row.kind = w::FindingKind::Flake;
+    serve_detail(&mut root, show, detail);
+    let printed = root.answer(show).expect("finding show");
+    core::str::from_utf8(&printed.stdout).expect("UTF-8 finding show").into()
+}
+
+#[test]
+fn finding_show_marks_the_rate_frozen_only_after_integration() {
+    for (frozen, expected) in [(false, "rate: 1 failed of 2 runs"), (true, "rate: 1 failed of 2 runs, frozen")] {
+        let text = show_flake(Some(w::FlakeRateRow { failed: 1, opportunities: 2, frozen }), None);
+        assert_eq!(text.lines().find(|line| line.starts_with("rate: ")), Some(expected));
+    }
+}
+
+#[test]
+fn finding_show_names_the_unpinned_trials_count() {
+    let trials =
+        w::FlakeTrialsRow { claim: 1, pinned: None, count: 31, passed: 0, cpu_ms: 0, waited: false, log: None };
+    let text = show_flake(None, Some(trials));
+    assert!(text.contains("\ntrials: 0 of 31 passed, CPU 0 s\n"), "{text}");
+}
+
 #[test]
 fn finding_acts_send_their_fields_and_print_the_committed_holder() {
     let mut root = root();
@@ -628,6 +663,8 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: None,
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
@@ -849,6 +886,8 @@ fn finding_show_prints_blame_landings_and_clearing_before_the_body() {
                 filer: w::Filer::Party(w::HolderParty { number: 8 }),
                 blame: blame.clone(),
                 outlook: outlook.into(),
+                rate: None,
+                trials: None,
             };
             let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
             root.serve_readout(
@@ -1026,6 +1065,8 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: Some(w::FindingBlame { strength: w::BlameStrength::Unblamed, landings: List::uncapped() }),
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(
@@ -1191,6 +1232,8 @@ fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding
         filer: w::Filer::Party(w::HolderParty { number: 8 }),
         blame: None,
         outlook: Box::new([]),
+        rate: None,
+        trials: None,
     };
     let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
     let subject = finding::subject(doc.project, None, false);
@@ -1265,6 +1308,8 @@ fn finding_show_prints_the_person_asked_and_the_person_who_proved_it() {
             filer: w::Filer::Party(w::HolderParty { number: 8 }),
             blame: None,
             outlook: Box::new([]),
+            rate: None,
+            trials: None,
         };
         let answer = w::FindingAnswer { result: w::FindingResult::Finding(Box::new(detail)) };
         root.serve_readout(

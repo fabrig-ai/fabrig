@@ -9,7 +9,7 @@ use skein_lib::Queue;
 mod clearing;
 mod words;
 pub(crate) use words::filed_by_tier;
-pub(super) use words::first as log_first;
+pub(super) use words::{first as log_first, flake_run};
 
 struct Filings {
     rows: List<VerdictFiling>,

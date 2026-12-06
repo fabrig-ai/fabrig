@@ -1107,8 +1107,18 @@ pub fn blamed_landing_to_record(value: &temper_engine_domain_forge::BlamedLandin
     })
 }
 
+#[must_use]
+pub fn flake_rate_row_to_record(value: &temper_engine_domain_forge::FlakeRate) -> temper_client_protocol_wire::v1::FlakeRateRow {
+    let temper_engine_domain_forge::FlakeRate { failed: field_000000, opportunities: field_000001, frozen: field_000002 } = value;
+    temper_client_protocol_wire::v1::FlakeRateRow {
+        failed: *field_000000,
+        opportunities: *field_000001,
+        frozen: *field_000002
+    }
+}
+
 pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswer, context: &crate::family::Context<'_>) -> Result<temper_client_protocol_wire::v1::FindingDetail, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003, outlook: field_000004 } = value;
+    let temper_engine_domain_forge::FindingAnswer { row: field_000000, body: field_000001, filer: field_000002, blame: field_000003, outlook: field_000004, rate: field_000005, trials: field_000006 } = value;
     Ok(temper_client_protocol_wire::v1::FindingDetail {
         row: finding_row_to_record(field_000000),
         body: field_000001.clone(),
@@ -1120,7 +1130,21 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
             }
             None => None,
         },
-        outlook: field_000004.clone()
+        outlook: field_000004.clone(),
+        rate: match field_000005 {
+            Some(item) => {
+                let converted = flake_rate_row_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        trials: match field_000006 {
+            Some(item) => {
+                let converted = crate::family::flake_trials_row_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

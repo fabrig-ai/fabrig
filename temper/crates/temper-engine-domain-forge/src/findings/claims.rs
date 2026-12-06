@@ -1,7 +1,7 @@
 //! Claims at landings and their integration (temper/docs/design/domain/finding-proofs.md, 5–8).
 use crate::{
-    ChangeRow, ClaimIntegration, Domain, Finding, FindingClaim, FindingProof, FindingState, FindingWrite, Limits,
-    Request,
+    ChangeRow, ClaimIntegration, Domain, Finding, FindingClaim, FindingKind, FindingProof, FindingState, FindingWrite,
+    FlakeTrials, Limits, Request,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -165,7 +165,13 @@ pub(super) fn returned(finding: &mut Finding, why: Box<[u8]>) {
 /// The integration hook: start the proof using the settings in force at the landing.
 fn start_proof(d: &Domain, finding: &mut Finding) -> Result<(), Box<[u8]>> {
     match finding.proof() {
-        FindingProof::Runs | FindingProof::Person => Ok(()),
+        FindingProof::Runs => {
+            if finding.kind == FindingKind::Flake {
+                start_flake_proof(finding);
+            }
+            Ok(())
+        }
+        FindingProof::Person => Ok(()),
         FindingProof::Test => {
             let claim = finding.claim.as_mut().expect("integrated claim");
             let Some(test) = &claim.test else { return Err(b"its claim names no test".as_slice().into()) };
@@ -182,6 +188,28 @@ fn start_proof(d: &Domain, finding: &mut Finding) -> Result<(), Box<[u8]>> {
             Err(crate::text::fit(&words, 200, b"..."))
         }
     }
+}
+
+fn start_flake_proof(finding: &mut Finding) {
+    let claim = finding.claim.as_ref().expect("integrated claim");
+    let at = claim.integrated.expect("integration kept before its proof").at;
+    if let Some(rate) = &mut finding.rate {
+        rate.frozen = true;
+        if let Some(count) = super::flake_trials(rate.failed, rate.opportunities) {
+            finding.trials = Some(FlakeTrials {
+                claim: claim.number,
+                pinned: None,
+                count,
+                passed: 0,
+                cpu_ms: 0,
+                job: None,
+                waited: false,
+                log: None,
+            });
+            return;
+        }
+    }
+    super::ask_owners(finding, at, b"its rate is unknown".as_slice().into());
 }
 
 pub(crate) fn proof_sources(d: &Domain, project: u32, repository: Repository) -> Box<[Box<[u8]>]> {

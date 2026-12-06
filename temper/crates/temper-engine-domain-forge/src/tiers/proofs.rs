@@ -4,11 +4,14 @@ use crate::findings::claims::send_back;
 use crate::findings::run_proofs::{self, TestOutcome, compare_needed, current, integrated, waiting};
 use crate::{Finding, FindingProof};
 use skein_lib::{Decimal, bytes};
+mod flake_rate;
 
 #[derive(Hash, Debug)]
 pub(super) struct Search {
     project: u32,
     candidates: Box<[Candidate]>,
+    flakes: Box<[flake_rate::Candidate]>,
+    rates: Box<[flake_rate::Opportunity]>,
     compared: Map<Commit, bool>,
     pending: Option<Pending>,
     decisions: Option<Box<[Decision]>>,
@@ -111,10 +114,19 @@ pub(super) fn ready(
             }
             let project = d.repositories.get(&row.repository).expect("adopted tier").project;
             let candidates = candidates(d, row, verdict, project);
-            if candidates.is_empty() {
+            let flakes = flake_rate::candidates(d, row, project, verdict.number);
+            if candidates.is_empty() && flakes.is_empty() {
                 return true;
             }
-            Search { project, candidates, compared: Map::uncapped(), pending: None, decisions: None }
+            Search {
+                project,
+                candidates,
+                flakes,
+                rates: Box::new([]),
+                compared: Map::uncapped(),
+                pending: None,
+                decisions: None,
+            }
         }
     };
     if search.pending.is_some() || search.decisions.is_some() {
@@ -143,7 +155,7 @@ pub(super) fn ready(
         }
     }
     search.candidates = qualifying.into_boxed();
-    if tests
+    if (tests || !search.flakes.is_empty())
         && let Some(id) = row.whole_run
         && let Some((_, tier)) = super::setting(d, row.repository, &row.tier)
     {
@@ -204,22 +216,7 @@ pub(super) fn answered(
             let holds = run_proofs::comparison_holds(&answer, before, after);
             search.compared.insert(before, holds).expect("one comparison per integration");
         }
-        Pending::Artifact => {
-            let candidates = core::mem::replace(&mut search.candidates, Box::new([]));
-            let enumeration = match answer {
-                Ok(api::Answer::File { bytes, truncated, .. }) => {
-                    let mut tests = List::with_capacity(u32::try_from(candidates.len()).expect("admitted findings"));
-                    for candidate in &candidates {
-                        if let Some(test) = &candidate.test {
-                            tests.push(test.clone()).expect("at most one test per claim");
-                        }
-                    }
-                    p::enumerate(p::Format::Junit, &bytes, truncated, tests.into_boxed())
-                }
-                Ok(_) | Err(_) => None,
-            };
-            search.decisions = Some(decisions(candidates, enumeration));
-        }
+        Pending::Artifact => enumerate(&mut search, answer),
     }
     if let Some(row) = d.tiers.get(&key)
         && let Some(task) = row.task
@@ -228,6 +225,32 @@ pub(super) fn answered(
         out.push(Request::WakeProcedure { task });
     }
     keep(d, key, search);
+}
+
+fn enumerate(search: &mut Search, answer: Result<api::Answer, api::Error>) {
+    let candidates = core::mem::replace(&mut search.candidates, Box::new([]));
+    let flakes = core::mem::replace(&mut search.flakes, Box::new([]));
+    let mut enumeration = None;
+    if let Ok(api::Answer::File { bytes, truncated, .. }) = answer {
+        let mut tests = List::uncapped();
+        for candidate in &candidates {
+            if let Some(test) = &candidate.test {
+                tests.push(test.clone()).expect("one test per claim");
+            }
+        }
+        let first_flake = tests.as_slice().len();
+        for flake in &flakes {
+            for id in &flake.ids {
+                tests.push(id.clone()).expect("ids of admitted findings");
+            }
+        }
+        enumeration = p::enumerate(p::Format::Junit, &bytes, truncated, tests.into_boxed());
+        if let Some(listed) = &enumeration {
+            let flake_tests = listed.tests.get(first_flake..).expect("claim tests precede flake tests");
+            search.rates = flake_rate::opportunities(flakes, flake_tests);
+        }
+    }
+    search.decisions = Some(decisions(candidates, enumeration));
 }
 
 fn decisions(candidates: Box<[Candidate]>, enumeration: Option<p::Enumeration>) -> Box<[Decision]> {
@@ -255,6 +278,7 @@ fn decisions(candidates: Box<[Candidate]>, enumeration: Option<p::Enumeration>) 
 pub(super) fn judged(d: &mut Domain, env: &Env<Limits>, row: &TierRow, verdict: &p::Verdict, out: &mut Queue<Request>) {
     let Some(search) = d.tier_ops.proofs.remove(&(row.repository, row.tier.clone())) else { return };
     let p::Failures::Tests(failed) = &verdict.failing else { return };
+    flake_rate::judged(d, env, row, search.project, verdict, search.rates, out);
     let run = Decimal::of(verdict.number);
     for decision in search.decisions.expect("proof reads completed before the verdict") {
         let Some(finding) = current(d, search.project, decision.finding, decision.claim) else { continue };

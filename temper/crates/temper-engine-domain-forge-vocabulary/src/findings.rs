@@ -7,6 +7,8 @@ use skein_lib::{List, Queue, Wall};
 
 mod escalation;
 pub use escalation::valid_escalation;
+mod flake_rate;
+pub use flake_rate::flake_trials;
 mod proof;
 pub use proof::{
     ClaimIntegration, ClaimTest, FindingAsk, FindingClaim, FindingProof, FindingProved, FlakeRate, FlakeTrials,
@@ -795,6 +797,8 @@ pub struct FindingAnswer {
     pub filer: Filer,
     pub blame: Option<FindingBlame>,
     pub outlook: Box<[u8]>,
+    pub rate: Option<FlakeRate>,
+    pub trials: Option<FlakeTrials>,
 }
 impl Finding {
     /// Attribution uses retained landing evidence, not a finding's current route.

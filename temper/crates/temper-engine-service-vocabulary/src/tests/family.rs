@@ -5423,6 +5423,51 @@ fn finding_blame_pair(
 }
 
 #[test]
+fn finding_detail_projects_rate_and_trials_without_the_job() {
+    const COMMIT: [u8; 32] = [3; 32];
+    let (mut row, _) = finding_row_pair();
+    row.kind = forge::FindingKind::Flake;
+    let bytes = family::forge_read(
+        root::ForgeReadAnswer::Finding(Some(Box::new(forge::FindingAnswer {
+            row,
+            body: Box::new([]),
+            filer: forge::Filer::Party(19),
+            blame: None,
+            outlook: Box::new([]),
+            rate: Some(forge::FlakeRate { failed: 1, opportunities: 2, frozen: true }),
+            trials: Some(forge::FlakeTrials {
+                claim: 1,
+                pinned: Some(COMMIT),
+                count: 31,
+                passed: 2,
+                cpu_ms: 125,
+                job: Some(51),
+                waited: true,
+                log: Some(b"failed\xff".as_slice().into()),
+            }),
+        }))),
+        b"",
+        &w::CEILINGS,
+    )
+    .expect("finding detail encodes");
+    let answer = wire::decode_finding_answer(&bytes, &w::CEILINGS).expect("finding detail decodes");
+    let w::FindingResult::Finding(detail) = answer.result else { panic!("a finding detail") };
+    assert_eq!(detail.rate, Some(w::FlakeRateRow { failed: 1, opportunities: 2, frozen: true }));
+    assert_eq!(
+        detail.trials,
+        Some(w::FlakeTrialsRow {
+            claim: 1,
+            pinned: Some(COMMIT),
+            count: 31,
+            passed: 2,
+            cpu_ms: 125,
+            waited: true,
+            log: Some(b"failed?".as_slice().into()),
+        })
+    );
+}
+
+#[test]
 fn finding_reads_keep_their_scope_detail_and_absence() {
     let reading = w::Reading { read: w::Read::Finding(w::FindingRead { project: 7, number: 27 }) };
     let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope, query }) =
@@ -5463,6 +5508,8 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     filer,
                     blame,
                     outlook: outlook.into(),
+                    rate: None,
+                    trials: None,
                 }))),
                 b"",
                 &w::CEILINGS,
@@ -5479,6 +5526,8 @@ fn finding_reads_keep_their_scope_detail_and_absence() {
                     filer: expected.clone(),
                     blame: expected_blame,
                     outlook: outlook.into(),
+                    rate: None,
+                    trials: None,
                 }))
             );
         }

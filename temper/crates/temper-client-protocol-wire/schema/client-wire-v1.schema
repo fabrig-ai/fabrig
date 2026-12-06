@@ -165,7 +165,9 @@ record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedMember { change: u64 piece: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal members: list 64 BlamedMember = [] }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
-record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
+record FlakeRateRow { failed: u32 opportunities: u32 frozen: bool }
+record FlakeTrialsRow { claim: u32 pinned: option fixed 32 count: u32 passed: u32 cpu_ms: u64 waited: bool log: option text 2048 }
+record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" rate: option FlakeRateRow = none trials: option FlakeTrialsRow = none }
 record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none way: option text 32 = none }
 enum EscalateBecause { class, decision }
 record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }

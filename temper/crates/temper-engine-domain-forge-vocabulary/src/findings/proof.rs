@@ -78,6 +78,20 @@ pub struct FlakeRate {
     pub frozen: bool,
 }
 
+impl FlakeRate {
+    /// Count one qualifying, previously uncounted run. Returns whether the rate changed.
+    pub fn count_opportunity(&mut self, failed: bool) -> bool {
+        if self.frozen {
+            return false;
+        }
+        let Some(opportunities) = self.opportunities.checked_add(1) else { return false };
+        let Some(failed) = self.failed.checked_add(u32::from(failed)) else { return false };
+        self.opportunities = opportunities;
+        self.failed = failed;
+        true
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FlakeTrials {
     pub claim: u32,

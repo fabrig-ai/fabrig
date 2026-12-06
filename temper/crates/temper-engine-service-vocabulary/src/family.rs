@@ -20,7 +20,7 @@ mod milestones;
 mod refusals;
 mod ways;
 mod work;
-pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record};
+pub(crate) use findings::{finding_blame_act_to_domain, finding_blame_to_record, flake_trials_row_to_record};
 pub(crate) use history::{
     history_cursor_to_domain, history_cursor_to_record, history_departure_to_record, priority_to_record,
 };

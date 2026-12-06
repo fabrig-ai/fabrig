@@ -70,6 +70,22 @@ pub(super) fn read_answer(value: Option<Box<forge::FindingAnswer>>, limits: &w::
     record.encode(limits).ok()
 }
 
+pub(crate) fn flake_trials_row_to_record(value: &forge::FlakeTrials) -> w::FlakeTrialsRow {
+    let log = match &value.log {
+        Some(log) => Some(skein_lib::bytes::utf8_replaced(log)),
+        None => None,
+    };
+    w::FlakeTrialsRow {
+        claim: value.claim,
+        pinned: value.pinned,
+        count: value.count,
+        passed: value.passed,
+        cpu_ms: value.cpu_ms,
+        waited: value.waited,
+        log,
+    }
+}
+
 // Blame keeps the wire's nested count checks at the list writer.
 pub(crate) fn finding_blame_to_record(
     value: &forge::FindingBlame,
