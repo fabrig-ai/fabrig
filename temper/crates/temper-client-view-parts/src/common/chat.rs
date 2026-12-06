@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_ui::phrases::Hole;
 use temper_client_domain::Domain;
+pub use temper_client_domain::pages::chat::display_title;
 
 /// The line under a composer past what one message holds (temper/docs/design/client/view.md, 4).
 pub fn composer_over(b: &mut skein_ui::Builder, words: &Words, characters: u64) {
@@ -67,15 +68,6 @@ pub const ROW_TITLE: usize = 80;
 #[must_use]
 pub fn row_title(title: &[u8]) -> Box<[u8]> {
     cut_title(title, ROW_TITLE, false)
-}
-
-/// The words naming a task in the client, separate from the spec's first line.
-#[must_use]
-pub fn display_title(chip: &c::Chip) -> &[u8] {
-    match &chip.name {
-        Some(name) => name.bytes(),
-        None => chip.title.bytes(),
-    }
 }
 
 /// A task's title on a line, including jobs whose spec has no words.

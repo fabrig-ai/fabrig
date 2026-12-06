@@ -170,7 +170,7 @@ impl DirectTasks {
             let Some(state) = direct_task_state(row.chip) else { continue };
             rows.push(DirectTask {
                 task: *task,
-                title: copy_of(row.chip.title.bytes()),
+                title: copy_of(crate::pages::chat::display_title(row.chip)),
                 recipe: match row.task_line {
                     Some(line) => recipe(line),
                     None => None,

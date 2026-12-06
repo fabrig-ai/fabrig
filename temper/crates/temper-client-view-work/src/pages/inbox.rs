@@ -871,7 +871,10 @@ fn update_body(b: &mut Builder, card: &Card, page: &ReadValue, words: &Words, bi
     let task = words.say(Word::TaskWho, &[Hole::Number(chip.task)]);
     b.open(Role::Heading { level: 3 });
     b.style(look::TITLE);
-    let name = words.say(word, &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(crate::common::chat::display_title(chip)))]);
+    let name = words.say(
+        word,
+        &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(crate::common::chat::display_title(chip)))],
+    );
     b.name(&name);
     control(b, bindings, Role::Link, &name, update_act(card, chip.task));
     b.close();

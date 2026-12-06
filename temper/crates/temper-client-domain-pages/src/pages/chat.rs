@@ -26,6 +26,8 @@ use jig_client::{
 };
 use skein_lib::{Env, List, Map, Queue, Time, Wall};
 
+pub use crate::pages::delegation::display_title;
+
 pub(super) fn asking(client: &Client, task: &c::Task) -> bool {
     match latest(client, super::me_handle()) {
         Some(Latest::Jig(c::Delivery::Me(me))) => super::chats::asking(me, task.project, &task.chip.executor),

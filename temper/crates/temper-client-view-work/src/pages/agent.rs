@@ -131,7 +131,10 @@ fn header(
     text(
         b,
         Role::Heading { level: 1 },
-        &words.say(Word::ChatTitle, &[Hole::Number(task.chip.task), Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))]),
+        &words.say(
+            Word::ChatTitle,
+            &[Hole::Number(task.chip.task), Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))],
+        ),
     );
     super::task::state(b, task::header_state(task, me), words);
     b.close();
@@ -278,7 +281,10 @@ fn composer(
             b.open(Role::TextArea);
             b.name(&words.say(label, &[]));
             if talking {
-                b.placeholder(&words.say(Word::TalkPlaceholder, &[Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))]));
+                b.placeholder(&words.say(
+                    Word::TalkPlaceholder,
+                    &[Hole::Name(copy_of(crate::common::chat::display_title(&task.chip)))],
+                ));
             }
             if page.composer_focus != 0 && root.pages().switcher().renaming().is_none() {
                 b.focus(page.composer_focus);
