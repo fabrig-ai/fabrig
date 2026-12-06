@@ -2,9 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
-- **Not yet:** 1, *Tasks*: ignore and omit the former order field. [in flight: change 35853]
 
-- **Not yet:** 1, *Tasks*: open and restore the transcript scrollport independently of the page. [in flight: change 35858]
 
 - **Design departs:** 1, *A need's address* and *A decision's number*: the
   requested paths are kept, but links include a selector for exact needs

@@ -3,9 +3,7 @@
 2026-12-05. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
-- **Not yet:** 1, *Tasks*: no Order control. [in flight: change 35853]
 
-- **Not yet:** 1, *Tasks*: no link from the detail head to the full task page. [in flight: change 35866]
 
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
   because `temper-client-view`'s `pages/terminal.rs`, `under`, reuses
