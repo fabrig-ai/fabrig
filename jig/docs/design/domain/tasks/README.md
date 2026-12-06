@@ -17,6 +17,7 @@ is still open is listed in `README.md`, section 8.
 - [`record.md`](record.md): a task's record, its common fields and one part for its executor, and how it is stored.
 - [`lifecycle-holds.md`](lifecycle-holds.md): failures and placed holds.
 - [`lifecycle-endings.md`](lifecycle-endings.md): added dependencies and ending a task.
+- [`history.md`](history.md): chronological lifecycle and need history for a task.
 - [`stuck.md`](stuck.md): a parked task whose every wake is dead, or that has none, judged when it parks.
 - [`holdings.md`](holdings.md): work an owner hands a task, a question or a connector's, offered by its entry, heard by a fence, settled, deferred or owed, and reminded every 30 minutes while owed.
 - [`deferrals.md`](deferrals.md): a holding deferred until what its holder names, six hours at most, and a question's holding at each of its holders, heard or not.
