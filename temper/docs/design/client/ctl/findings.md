@@ -85,6 +85,10 @@ read one and its reds after landing".
   once raised and `, because WHY` where the ask keeps one; where
   proved, `proved: by SOURCE run N, test TEST, at TIME`, `proved: by K
   trials at COMMIT, CPU S s, at TIME` or `proved: by party P at TIME`;
+  for a flake with a rate, `rate: F failed of O runs`, with `, frozen`
+  once frozen, and with trials, `trials: P of C passed`, then ` at
+  COMMIT` once pinned, `, CPU S s`, and the last failed trial's log
+  below it, each line indented two spaces;
   then its body; then, where the read carries one, a blank line and its
   outlook's lines, as the forge composes them for its holder
   (`../../domain/red-findings.md`, section 4, *Read by its holder*).

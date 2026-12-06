@@ -14,6 +14,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 6, head | a prepared landing's head: its source's tip with `.goal/` as the base holds it (`../forge/goal-plan.md`, 4) | the goal, the source's tip and the base's tip | none |
 | 7, write | a change written from a batch of ways: the batch's files laid over its landing branch's tip (`../forge/change/written.md`, 5) | the commit's message and the files, each a path and its text | none |
 | 8, publish ways | the batch's files over the pinned home landing tip, created at one new branch outside the managed prefix (`../forge/change/written.md`, 4) | the write request of kind 7; the scoped workspace names the pinned base and the absent target | the commit published, or a definite name collision; an uncertain write is reconciled, not retried as a collision |
+| 9, trial | a flake's trials: the repository's `trial` hook run once per trial at a pinned commit, a fresh process each (`../finding-proofs.md`, 11) | the repository, the pinned commit, the finding and its claim's number, the flake's source and ids, and the trials still to run | the trials passed, the CPU they spent in milliseconds, and how it ended: the trials all passed, a trial failed (its number and log), a trial couldn't run here (its words), or the job's time ran short |
 
 ## 1. Job declarations, commands and delivery
 
@@ -23,7 +24,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   declares each with the worker's limits for jobs: its spec's and
   result's bytes and its longest deadline. Prepare and key are the first
   two, by the table, merge the third, close the fourth, finish the
-  fifth, head the sixth and write the seventh, publish ways the eighth; a worker
+  fifth, head the sixth and write the seventh, publish ways the eighth,
+  trial the ninth; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it
@@ -362,6 +364,28 @@ smith's agent processes, and declares in its hello the kinds it runs:
   charters fits, a result of 512 and a deadline of 10 minutes, as the
   head kind's; the engine declares it only where its tasks limits hold
   those bounds, as kind 3's.
+- **The trial kind,** kind 9, verb `trial`, not delivering, temper's own:
+  a flake's trials (`../finding-proofs.md`, 11). Its request is the
+  worker wire's `TrialRequest`: the finding (project and number) and its
+  claim's number, the source (at most 64 bytes), the ids (at most 64, of
+  at most 512 bytes), and `trials`, those still to run. Its checkout
+  holds the repository alone, read-only, at the pinned commit, fetched
+  as a run's base is. The worker finds the `trial` hook as `close`'s is
+  found (`../../protocol/hooks.md`, 2.2 and 4.2) and runs it once per
+  trial, `.temper/hooks/trial SOURCE ID...`, a fresh process each, with
+  no credential, each within its time (`../../protocol/hooks.md`, 2.3),
+  measuring each process group's CPU, user and system. It stops at the
+  first trial that doesn't pass, at `trials` passed, or where the job's
+  deadline leaves less than one trial's time. Its result is the worker
+  wire's `TrialResult`: `passed`, the trials passed, `cpu_ms`, and its
+  end, `done`, `failed { trial, log }` (the trial's number from 1 in
+  this job and its output's tail, at most 2,048 bytes), `unrun { words }`
+  (exit 3, its output's last line, at most 512 bytes; or no hook, or a
+  hook its check refuses, saying so) or `time`. A trial past its time is
+  killed and failed, its log ending ``ran past its N s``. The job fails
+  only where its checkout can't be made, which the engine reads as
+  `unrun`. Its bounds: a spec of 65,536 bytes, a result of 4,096 and a
+  deadline of the project's hook ceiling (`../landing-settings.md`, 1.1).
 
 ## 3. Writing the spec and bounding the request
 
