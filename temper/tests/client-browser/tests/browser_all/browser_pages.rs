@@ -6,7 +6,10 @@ use skein_browser::boundary::Key;
 use skein_fake_person::{Find, Step as PersonStep, Target};
 use skein_fake_person_browser::{Harness, Script, Step};
 use skein_ui::Role;
-use temper_client_browser_world::{ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, Stories, Tier, WITHIN, first_chat, reading};
+use temper_client_browser_world::{
+    ABSENT, FIRST_CHAT, FIRST_CHAT_ADDRESS, PlaygroundHistory, Stories, Tier, WITHIN, dismiss_playground_guide,
+    first_chat, reading,
+};
 
 mod serve;
 mod tasks;
@@ -139,10 +142,11 @@ fn history_keeps_the_chat_focus_and_filter_across_reload_and_back() {
         "history-ask",
         "Tell temper how you work",
     ]));
-    steps.extend(home_replaces(b"/", FIRST_CHAT_ADDRESS));
-    steps.extend(filter_steps());
-    steps.extend(home_replaces(b"/nowhere", b"/chats"));
-    let mut script = Script::new(steps.into_boxed_slice());
+    let mut script = PlaygroundHistory::default();
+    script.steps(steps);
+    home_replaces(&mut script, b"/", FIRST_CHAT_ADDRESS);
+    filter_steps(&mut script);
+    home_replaces(&mut script, b"/nowhere", b"/chats");
     let mut harness = temper_client_browser_world::harness(tier.held_widget_setup());
     stories.assert_done(harness.run(&mut [&mut owner, &mut script]));
     phone_ask_geometry(&harness);
@@ -180,7 +184,7 @@ fn phone_ask_steps() -> Vec<Step> {
 }
 
 fn go_in_playground(path: &[u8]) -> impl Iterator<Item = Step> {
-    std::iter::once(go(path)).chain(temper_client_browser_world::dismiss_playground_guide())
+    std::iter::once(go(path)).chain(dismiss_playground_guide())
 }
 
 fn phone_ask_geometry(harness: &Harness) {
@@ -207,8 +211,8 @@ fn night_steps() -> impl Iterator<Item = Step> {
         .chain([pressed(NIGHT), see(owner), press(Role::Button, NIGHT)])
 }
 
-fn home_replaces(path: &[u8], previous: &[u8]) -> impl Iterator<Item = Step> {
-    go_in_playground(path).chain([
+fn home_replaces(script: &mut PlaygroundHistory, path: &[u8], previous: &[u8]) {
+    script.steps(go_in_playground(path).chain([
         see(Find::exactly_named(Role::Link, b"New change")),
         Step::Keep {
             selector: b"main.temper-home".as_slice().into(),
@@ -218,25 +222,28 @@ fn home_replaces(path: &[u8], previous: &[u8]) -> impl Iterator<Item = Step> {
         address(HOME),
         Step::Back,
         address(previous),
-        Step::Forward,
-        address(HOME),
-    ])
+    ]));
+    script.after_history("Back from Home");
+    script.steps([Step::Forward, address(HOME)]);
+    script.after_history("Forward to Home");
 }
 
-fn filter_steps() -> impl Iterator<Item = Step> {
+fn filter_steps(script: &mut PlaygroundHistory) {
     const CLOSED: &[u8] = b"/chats?state=closed";
-    go_in_playground(b"/chats")
-        .chain([pressed(b"All"), press(Role::Button, b"Closed"), address(CLOSED)])
-        .chain(go_in_playground(CLOSED))
-        .chain([
-            pressed(b"Closed"),
-            address(CLOSED),
-            // The fresh load with internal settings added an entry of its own.
-            Step::Back,
-            Step::Back,
-            pressed(b"All"),
-            address(b"/chats"),
-        ])
+    script.steps(
+        go_in_playground(b"/chats")
+            .chain([pressed(b"All"), press(Role::Button, b"Closed"), address(CLOSED)])
+            .chain(go_in_playground(CLOSED))
+            .chain([
+                pressed(b"Closed"),
+                address(CLOSED),
+                // The fresh load with internal settings added an entry of its own.
+                Step::Back,
+                Step::Back,
+            ]),
+    );
+    script.after_history("Back twice from the reloaded Closed filter");
+    script.steps([pressed(b"All"), address(b"/chats")]);
 }
 
 fn call_line_steps() -> Vec<Step> {
