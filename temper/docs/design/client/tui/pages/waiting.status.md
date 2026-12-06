@@ -2,6 +2,18 @@
 
 2026-12-06. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
+- **Not yet:** 3, *Live*, *The line*, *Its tag* and *A row's state*: no
+  `Chat::waited`; the TUI orders the chat's live delegates itself,
+  counting none the chat's document doesn't list, and the line, the
+  tag's forms and a row's state are the TUI's own phrases, not the
+  shared surface's [in flight: change 37366].
+- **Not yet:** 1 and 2: the TUI's row and list read its own order and
+  words, and no row stands before a delegate's document arrives [in
+  flight: change 37368].
+- **Not yet:** 3, *The lone delegates' reads*: they open on the TUI's
+  launchpad alone, held by its Home page's state [in flight: change
+  37367].
+
 - **Design departs:** 2, *Where it stands*: the request has the list
   stand "above the box as a command's list stands"; a command's list
   stands under the box, in the quiet line's place, and the request's

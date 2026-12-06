@@ -1,6 +1,10 @@
 # look-chats: status
 
-2026-11-22. Where the tree's code lags or departs from [look-chats.md](look-chats.md).
+2026-12-06. Where the tree's code lags or departs from [look-chats.md](look-chats.md).
+
+- **Not yet:** the whole document: a chat's status line has no
+  `.temper-status-title`, and cuts no title alone [in flight: change
+  37369].
 
 - **Not yet:** the whole document: the answer of 2026-11-06 to the `ui-rename-focus` task
   `rename-row` asks a test that a long chat's document never exceeds its window at

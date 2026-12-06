@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [home.md](home.md).
 
+- **Not yet:** 1.1, *Chats*: a row waiting on its delegates says jig's
+  "waiting on N delegates", and Home opens no lone delegate's read [in
+  flight: change 37369].
 
 
 

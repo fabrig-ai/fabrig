@@ -5,6 +5,8 @@
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
+- **Not yet:** the opening, *Its words*: the TUI says what a chat waits
+  on in its own phrases [in flight: change 37368].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
   `temper` (`temper-shell`'s `rows.rs`, printed into
   `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s
