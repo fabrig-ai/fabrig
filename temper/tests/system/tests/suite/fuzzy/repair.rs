@@ -1,8 +1,5 @@
 //! B1's recorded approval, failed CI, repair and landing (temper/docs/design/testing/tiers.md, 1.1).
-use jig_domain_core::{
-    documents::{Ending, InboxObject, PhaseLine, ResultValue, TaskLink},
-    reads::PageRow,
-};
+use jig_domain_core::documents::{Ending, PhaseLine, ResultValue};
 use jig_domain_tasks::{self as tasks, TaskResult};
 use serde_json::Value;
 use skein_fake_forge_domain::{Observation, api};
@@ -10,16 +7,19 @@ use smith_protocol_llm_world::fixture::Dialect;
 use temper_recordings::b1::{FORGE, LLM as TAPE, PERSON, TAKES};
 use temper_system_world::composed::{World, provider::Playback, review_rule, stretches};
 
-use super::twin::{HOST, calls, chat_text, done, hex, query, replies, repository, told, utf8};
+use super::twin::{self, HOST, RELAY, calls, chat_text, done, hex, query, replies, repository, told, utf8};
 
 const SEED: u64 = 17;
 const CHAT: u64 = 1;
 const GOAL: u64 = 2;
-const CHANGE: u64 = 3;
-const PRODUCER: u64 = 4;
-const REPAIR: u64 = 5;
-const REVIEW: u64 = 6;
+const CARD: u64 = 3;
+const CHANGE: u64 = 4;
+const PRODUCER: u64 = 5;
+const REPAIR: u64 = 6;
+const REVIEW: u64 = 7;
 const QUESTION: u64 = 2;
+const REPLY_TURN: usize = 4;
+const LANDING_TURN: usize = REPLY_TURN + 2;
 const PULL: u64 = 2;
 const CHECK: &[u8] = b"/ check (pull_request)";
 const CHANGES: &[u8] = b"/ changes (pull_request)";
@@ -42,7 +42,7 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     let before_finish = turns.len() - 1;
     assert_eq!(turns[before_finish]["lines"][0]["call"], "finish");
     turns.insert(before_finish, stretch);
-    super::twin::ways_tape(&mut tape);
+    twin::ways_tape(&mut tape, QUESTION, REPLY_TURN);
     let bytes = serde_json::to_vec(&tape).expect("B1 with drawn rounds");
     let document = temper_fake::llm::Document::decode(&bytes).expect("B1 LLM document").with_strict(true);
     let end = before_finish + usize::try_from(stretches::ROUNDS).expect("stretch length");
@@ -68,7 +68,9 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     let starting = world.forge_observations().len();
     let branches = world.branches();
     world.run();
-    check_waiting(&mut world, &person);
+    let revision = twin::waiting_card(&mut world, CHAT, GOAL, CARD, QUESTION, words(&person, "question"));
+    assert_eq!(world.party.last_task, Some(CHAT));
+    twin::check_plan(&mut world, CHAT, GOAL, QUESTION, words(&person, "question"));
     assert_eq!(world.branch(b"main"), seed, "main stays at the seed until approval");
     assert_eq!(world.branches(), branches);
     assert!(
@@ -78,14 +80,14 @@ fn a_change_failing_ci_is_repaired_and_lands() {
         "no push or pull before approval"
     );
 
-    world.answer_inbox_question(CHAT, QUESTION, words(&person, "answer").as_bytes());
+    world.answer_inbox_card(CARD, revision, words(&person, "answer").as_bytes());
     world.finish_goal();
     world.run();
     for key in 62..65 {
-        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == 4) {
+        if world.observed.queries.iter().any(|(task, _, query)| *task == CHAT && replies(query) == LANDING_TURN) {
             break;
         }
-        super::twin::ask_chat(&mut world, key, b"Which change landed?");
+        twin::ask_chat(&mut world, key, b"Which change landed?");
     }
     check_agreement(&world, &person);
     let (first, repaired, merge) = check_ci(&mut world);
@@ -121,50 +123,9 @@ fn a_change_failing_ci_is_repaired_and_lands() {
     assert!(inbox.rows.is_empty() && !inbox.cut && inbox.next.is_none(), "no question left");
 }
 
-fn check_waiting(world: &mut World, person: &Value) {
-    assert_eq!(world.party.last_task, Some(CHAT));
-    let question = world.task_question(CHAT, QUESTION);
-    assert_eq!((question.task.number, question.message, question.from), (CHAT, QUESTION, tasks::Party::Task(GOAL)));
-    assert_eq!(question.words.bytes.as_ref(), words(person, "question").as_bytes());
-    let inbox = world.inbox_needs();
-    let [PageRow::Inbox(question)] = inbox.rows.as_slice() else { panic!("one waiting question: {inbox:?}") };
-    assert!(!inbox.cut && inbox.next.is_none());
-    assert!(matches!(&question.task, TaskLink::Live(chip) if chip.number == CHAT));
-    assert_eq!(question.object, InboxObject::Question { message: QUESTION });
-    let tree = world.task_tree(CHAT);
-    let [goal] = tree.rows.as_slice() else { panic!("only the goal before approval: {tree:?}") };
-    assert_eq!((tree.root.number, goal.chip.number, goal.parent), (CHAT, GOAL, CHAT));
-    assert_eq!(tree.root.phase, PhaseLine::Active(tasks::Active::Idle));
-    assert!(tree.next.is_none() && tree.folded.is_empty(), "no hidden or truncated tree rows");
-    let activity = world.task_activity(CHAT);
-    assert!(
-        activity.rows.iter().any(|row| {
-            let PageRow::Activity { line, .. } = row else { return false };
-            match &line.line {
-                tasks::Line::Heard(message) => {
-                    message.from == tasks::Party::Task(GOAL)
-                        && message.words.as_ref() == words(person, "question").as_bytes()
-                }
-                tasks::Line::Words { message, by, words: body, .. } => {
-                    (*message, *by, body.as_ref())
-                        == (QUESTION, tasks::Party::Task(GOAL), words(person, "question").as_bytes())
-                }
-                _ => false,
-            }
-        }),
-        "the plan is in the chat activity"
-    );
-}
-
 fn check_agreement(world: &World, person: &Value) {
-    let notice = told(query(world, CHAT, 3));
-    assert!(
-        notice.find(words(person, "question")).expect("chat hears the question")
-            < notice
-                .find("Person answered task 2's question 2 in their inbox; task 2 has the answer and does the work")
-                .expect("chat hears the numbered answer notice")
-    );
-    let chat = calls(query(world, CHAT, 4));
+    twin::check_card_relay(world, CHAT, GOAL, CARD, QUESTION, REPLY_TURN, person);
+    let chat = calls(query(world, CHAT, LANDING_TURN));
     let goals: Vec<_> = chat.iter().filter(|(name, _)| *name == "deliver").collect();
     assert_eq!(goals.len(), 1, "chat offers one goal");
     assert_eq!(goals[0].1["fields"]["way"], "goal", "the offer names the goal way");
@@ -172,15 +133,11 @@ fn check_agreement(world: &World, person: &Value) {
         world.observed.queries.iter().filter(|(task, _, query)| *task == GOAL && replies(query) == 0).count(),
         1
     );
-    assert!(
-        chat.iter().all(|(name, args)| *name != "message" || args["form"] != "answer"),
-        "chat does not relay the answer"
-    );
     let approved = query(world, GOAL, 5);
     let received = told(approved);
     assert!(
-        received.lines().any(|line| line == format!("1 answers question 2: {}", words(person, "answer"))),
-        "the exact answer reaches the goal: {received}"
+        received.lines().any(|line| line == format!("{CHAT} answers question {QUESTION}: {RELAY}")),
+        "the chat's answer reaches the goal: {received}"
     );
     assert!(calls(approved).iter().all(|(name, _)| *name != "start"));
     assert_eq!(calls(query(world, GOAL, 6)).iter().filter(|(name, _)| *name == "start").count(), 1);
@@ -347,7 +304,7 @@ fn check_landing(world: &mut World, person: &Value, repaired: u64, merge: u64, s
         assert!(report.contains(citation), "goal cites {citation}: {report}");
         assert!(last.contains(citation), "chat cites {citation}: {last}");
     }
-    assert!(told(query(world, CHAT, 4)).contains(report), "chat hears the goal's landing report");
+    assert!(told(query(world, CHAT, LANDING_TURN)).contains(report), "chat hears the goal's landing report");
     assert!(!last.contains("tests passed"), "no unseen test claimed");
 }
 

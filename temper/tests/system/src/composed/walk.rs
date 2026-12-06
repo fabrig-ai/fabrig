@@ -95,7 +95,7 @@ executor = { agent = "chat" }
 contract = "report"
 holds = ["copy"]
 conversation = true
-wakes = ["words"]
+wakes = ["words", "questions", "results"]
 "#,
             &[("goal", WALK_WAY)],
         );
@@ -163,9 +163,9 @@ wakes = ["words"]
         panic!("tree never arrived for task {task}");
     }
 
-    /// The owner's typed activity page, not the live process's provisional turns.
-    pub fn task_activity(&mut self, task: u64) -> Box<reads::Page> {
-        let answer = self.notes_read(reads::Read::Activity { task, before: None });
+    /// One page of the owner's durable activity, newest first.
+    pub fn task_activity(&mut self, task: u64, before: Option<reads::Cursor>) -> Box<reads::Page> {
+        let answer = self.notes_read(reads::Read::Activity { task, before });
         let reads::Answer::Page(page) = answer else { panic!("task activity: {answer:?}") };
         page
     }
@@ -225,7 +225,8 @@ wakes = ["words"]
 fn limits(limits: &mut engine::Limits) {
     // Chat and goal pages may load together while the completed page waits to be reclaimed.
     limits.loads.loads = 3;
-    limits.tasks.result_bytes = RESULT_BYTES;
+    // The chat's card has a 4096-byte report contract, apart from the stock agents' reports.
+    limits.tasks.result_bytes = 4096;
     // Each short conversation fits one store page, even when two tasks prepare together.
     limits.loads.rows = 32;
 }

@@ -1873,9 +1873,6 @@ impl World {
             assert!(matches!(reply, people::Reply::Outcome(people::Outcome::AccountKeyKept { source: 1 })));
             return;
         }
-        if agreement::answered(to, &reply) {
-            return;
-        }
         let signed_in = matches!(reply, people::Reply::SignedIn { .. });
         let reply = match reply {
             people::Reply::SignedIn { person, sign_in, .. } => parties::Reply::SignedIn { person, sign_in },

@@ -1,8 +1,7 @@
 //! The stock agreed-goal walk through real tool admission and durable answers.
 //! Contract: temper/docs/design/domain/agent/charter.md, section 5, and temper/docs/design/domain/agent/agents.md, section 2.
 use super::{
-    Duration, Finish, Key, Line, Process, ReplyTo, Script, Token, Turn, VecDeque, World, engine, fake, people, run,
-    tasks, worker,
+    Duration, Finish, Key, Line, Process, Script, Turn, VecDeque, World, engine, fake, people, run, tasks, worker,
 };
 use std::fmt::Write;
 use temper_engine_domain_forge as forge;
@@ -183,17 +182,6 @@ pub(super) fn quiet(member: &mut people::Member) {
     wake.timers = false;
 }
 
-const ANSWER: Token = Token::new(902);
-
-/// Acknowledge the direct fake person's durable inbox answer.
-pub(super) fn answered(to: Token, reply: &people::Reply) -> bool {
-    if to != ANSWER {
-        return false;
-    }
-    assert!(matches!(reply, people::Reply::Outcome(people::Outcome::QuestionAnswered { .. })), "{reply:?}");
-    true
-}
-
 impl World {
     /// Select the next task's script or restore its parked concrete history.
     pub(super) fn select_process(&mut self, task: u64) {
@@ -280,33 +268,20 @@ impl World {
         );
     }
 
-    /// Answer a numbered question as the authenticated person, on the task shown in their inbox.
-    pub fn answer_inbox_question(&mut self, requester: u64, question: u64, words: &[u8]) {
-        self.root_events.push_back(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new({
-                let intent = jig_domain_people::PartyIntent::one(
-                    jig_domain_contract::requests::ApplicationScope::Project(1),
-                    jig_domain_contract::ops::Op::Message {
-                        task: requester,
-                        words: words.into(),
-                        kind: jig_domain_contract::ops::MessageKind::Answer { question },
-                    },
-                );
-                jig_domain_contract::ops::Act {
-                    by: jig_domain_contract::ops::Actor::Party {
-                        reply: ReplyTo::new(ANSWER),
-                        sign_in: self.party.sign_in.expect("signed in"),
-                        key: [45; 16],
-                    },
-                    scope: intent.scope,
-                    ops: intent.ops,
-                    compound: intent.compound,
-                }
-            }),
-            carrying: None,
-            models: Box::default(),
-            kinds: Box::new([]),
-        }));
+    /// Send a report to the chat's card at the revision the authenticated person read.
+    pub fn answer_inbox_card(&mut self, card: u64, revision: u64, words: &[u8]) {
+        let reply = self.notes_act(
+            people::PartyIntent::one(
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::AnswerPerson {
+                    task: card,
+                    revision,
+                    result: people::PersonResult::Report { words: words.into() },
+                },
+            ),
+            [45; 16],
+        );
+        assert_eq!(reply, people::Reply::Outcome(people::Outcome::PersonAnswered { task: card }));
     }
 
     /// Hold the person's answer past parking with no active process to drive.
