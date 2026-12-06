@@ -85,6 +85,7 @@ pub fn draws(address: &crate::Address) -> bool {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }

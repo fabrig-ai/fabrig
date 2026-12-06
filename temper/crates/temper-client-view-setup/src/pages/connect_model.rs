@@ -439,6 +439,7 @@ fn welcome(root: &Domain) -> bool {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }

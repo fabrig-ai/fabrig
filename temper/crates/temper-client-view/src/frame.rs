@@ -202,6 +202,7 @@ fn all_projects(
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Settings { .. }
@@ -583,6 +584,7 @@ fn shown(root: &Domain) -> Shown {
         | Address::Chats { .. }
         | Address::NewChat
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Tasks { .. }
@@ -758,6 +760,7 @@ fn deployment_link(b: &mut Builder, root: &Domain, w: &crate::words::Words, bind
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Settings { .. }

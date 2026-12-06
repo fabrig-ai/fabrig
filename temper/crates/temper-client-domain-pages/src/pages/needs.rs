@@ -1399,6 +1399,7 @@ pub(crate) fn act(
                 | Address::Chat { .. }
                 | Address::Talk { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Models { .. }
                 | Address::Builders { .. }
                 | Address::Role { .. }

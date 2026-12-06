@@ -1382,7 +1382,8 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         Address::Task { task, .. } => ("task", Some(task)),
         Address::ConnectForge { .. } => ("connect-forge", None),
         Address::Forges => ("forges", None),
-        Address::Goals { .. }
+        Address::Work { .. }
+        | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Changes { .. }
@@ -1435,6 +1436,7 @@ pub fn mockup(sample: &Sample) -> Option<String> {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Changes { .. }
         | Address::Team { .. }

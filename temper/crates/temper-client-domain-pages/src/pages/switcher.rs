@@ -109,6 +109,7 @@ impl Switcher {
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. } => {}
         }

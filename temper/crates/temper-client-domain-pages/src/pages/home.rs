@@ -1267,6 +1267,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Chat { .. }
         | crate::Address::Talk { .. }
         | crate::Address::Task { .. }
+        | crate::Address::Work { .. }
         | crate::Address::Changes { .. }
         | crate::Address::Team { .. }
         | crate::Address::Settings { .. }

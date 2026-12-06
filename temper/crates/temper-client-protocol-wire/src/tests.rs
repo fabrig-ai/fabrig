@@ -26,6 +26,7 @@ fn temper_reserves_its_address_segments_in_order() {
             "home",
             "chats",
             "tasks",
+            "work",
             "accounts",
             "forges",
             "deployment",
