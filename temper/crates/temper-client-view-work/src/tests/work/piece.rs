@@ -59,6 +59,14 @@ fn open(task: &c::Task) -> Fixture {
     page
 }
 
+// The header and timeline clock examples use different making times.
+fn timeline_document(page: &mut Fixture, made: Wall) {
+    let mut task = page.root.pages().piece().unwrap().document().unwrap().clone();
+    task.made = made;
+    let watch = requested_watch(page, &Watchable::Jig(c::Subject::Task { task: task.chip.task }));
+    page.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
+}
+
 fn table(page: &mut Fixture, task: u64, live: &[c::TaskLine], ended: &[c::TaskLine]) {
     let mut kids = None;
     let mut endings = None;
@@ -167,6 +175,10 @@ fn ways(page: &mut Fixture, names: &[&[u8]], position: u32, headline: &[u8], lin
 }
 
 fn reds(page: &mut Fixture, task: u64) {
+    finding_rows(page, task, &[], 1);
+}
+
+fn finding_rows(page: &mut Fixture, task: u64, rows: &[w::FindingRow], count: u32) {
     let wanted = w::Watch::Findings(w::FindingsSubject {
         project: f::PROJECT,
         filter: w::FindingsFilter::Piece(w::FindingsPiece { task }),
@@ -185,8 +197,8 @@ fn reds(page: &mut Fixture, task: u64) {
         }
     }
     let watch = found.expect("piece reds watch");
-    let mut panel = f::goal::reds(f::PROJECT, &[], false);
-    panel.reds_owed = 1;
+    let mut panel = f::goal::reds(f::PROJECT, rows, false);
+    panel.reds_owed = count;
     family(page, watch, wire::findings(&panel));
 }
 
@@ -372,15 +384,20 @@ fn box_for<'a>(tree: &'a Tree, node: &Node, kicker: &[u8], when: &[u8]) -> &'a N
     row[1]
 }
 
-fn parts<'a>(tree: &'a Tree, heading: &[u8]) -> Box<[&'a Node]> {
+fn section_named<'a>(tree: &'a Tree, name: &[u8]) -> &'a Node {
     let mut section = None;
     for node in styled(tree, look::WORK_SECTION) {
-        if node.name.as_deref() == Some(b"Parts".as_slice()) {
+        if node.name.as_deref() == Some(name) {
             assert!(section.replace(node).is_none());
         }
     }
-    let section = section.expect("Parts region");
+    let section = section.expect("named Work region");
     assert_eq!(section.role, Role::Region);
+    section
+}
+
+fn parts<'a>(tree: &'a Tree, heading: &[u8]) -> Box<[&'a Node]> {
+    let section = section_named(tree, b"Parts");
     let children_of_section = children(tree, section);
     assert_eq!(children_of_section.len(), 2);
     assert_eq!(classes(children_of_section[0]).as_ref(), ["temper-work-section-head".as_bytes()]);
@@ -396,10 +413,16 @@ fn parts<'a>(tree: &'a Tree, heading: &[u8]) -> Box<[&'a Node]> {
     rows
 }
 
-fn waiting_milestone() -> Fixture {
+fn waiting_milestone(made: Wall) -> Fixture {
     let mut task = document(MILESTONE, MILESTONE_TITLE, b"milestone");
     task.spec.specification.words = text(b"PRIVATE WORK BRIEF");
+    task.made = made;
+    task.requester = c::Requester::Task(timeline::CHAT);
     let mut page = open(&task);
+    let mut chat = document(timeline::CHAT, b"Hand files back from a chat", b"chat");
+    chat.flags.conversation = true;
+    let source = read(&page, &c::Read::Task { task: timeline::CHAT });
+    page.answer(source, c::ReadValue::Task(Box::new(chat)));
     let mut engine = part(timeline::ENGINE, MILESTONE, b"Files on the engine", b"goal");
     engine.tracked = Some(1);
     end(&mut engine, landed());
@@ -430,7 +453,7 @@ fn waiting_milestone() -> Fixture {
 
 #[test]
 fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
-    let page = waiting_milestone();
+    let mut page = waiting_milestone(AT);
     let (tree, bindings) = tree(&page);
     head(&tree, true);
     let main = one(&tree, look::PIECE, Role::Main);
@@ -440,7 +463,7 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
         &["temper-piece-need".as_bytes()],
         &["temper-piece-need".as_bytes()],
         &["temper-work-section".as_bytes()],
-        &["temper-work-section".as_bytes(), "temper-piece-timeline".as_bytes()],
+        &["temper-work-section".as_bytes()],
         &["temper-ask-line".as_bytes(), "temper-piece-tell".as_bytes()],
         &["temper-piece-foot".as_bytes()],
     ];
@@ -495,10 +518,9 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
         } else {
             assert_eq!(bar.fraction, Some(Fraction { done: 3, total: 4 }));
             assert_eq!(subtree_text(&tree, count).as_ref(), b"3 / 4");
-            assert_eq!(classes(state).as_ref(), ["temper-flight-state".as_bytes(), "temper-piece-signal".as_bytes()]);
+            assert_eq!(classes(state).as_ref(), ["temper-flight-state".as_bytes(), "temper-flight-signal".as_bytes()]);
         }
     }
-    timeline::milestone_lines(&page, &tree, &bindings);
     assert_eq!(styled(&tree, look::FLIGHT_REDS).len(), 2);
     let foot = one(&tree, look::PIECE_FOOT, Role::Paragraph);
     assert_eq!(subtree_text(&tree, foot).as_ref(), b"A milestone: each part is a goal that lands on its own. Details");
@@ -514,6 +536,9 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
     ] {
         assert!(!has(&tree, absent), "unexpected {absent}");
     }
+    timeline_document(&mut page, timeline::ago(36_000));
+    let (shown, bindings) = self::tree(&page);
+    timeline::milestone_lines(&page, &shown, &bindings);
 }
 
 #[test]
@@ -521,6 +546,7 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     let mut task = document(GOAL, GOAL_TITLE, b"goal");
     task.work = MILESTONE;
     task.requester = c::Requester::Task(MILESTONE);
+    task.made = timeline::ago(660);
     task.recipes = None;
     task.recipe = Some(b"goal".as_slice().into());
     let mut page = open(&task);
@@ -574,12 +600,122 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     }
     timeline::nested_lines(&page, &tree, &bindings);
     assert!(has(&tree, "3 of 4 parts done."));
+    let bar = one(&tree, look::FLIGHT_BAR, Role::Progress);
+    assert_eq!(bar.fraction, Some(Fraction { done: 3, total: 4 }));
     assert!(!has(&tree, "SECRET LEAF REPORT"));
+}
+
+#[test]
+fn a_paused_piece_offers_resume_and_keeps_its_progress() {
+    let mut task = document(MILESTONE, MILESTONE_TITLE, b"milestone");
+    let paused = f::goal::paused_document();
+    task.chip.phase = paused.chip.phase;
+    task.chip.details.phase = paused.chip.details.phase;
+    let mut hold = paused.chip.details.details.hold.unwrap();
+    hold.placed.as_mut().unwrap().scope = c::HoldScope::Subtree { task: MILESTONE };
+    task.chip.details.details.hold = Some(hold);
+    task.acts = f::goal::offers(&[c::ActKind::Stop, c::ActKind::Release, c::ActKind::Cancel]);
+    let mut page = open(&task);
+    let mut done = part(102, MILESTONE, b"First part", b"goal");
+    end(&mut done, c::ChipEnding::Done(c::ResultValue::Report(text(b"Done"))));
+    let running = part(103, MILESTONE, b"Second part", b"goal");
+    let mut waiting = part(GOAL, MILESTONE, b"Third part", b"goal");
+    waiting.chip.phase = c::Phase::Held;
+    waiting.chip.details.phase = c::ChipPhase::Held { reason: c::HoldCategory::Stopped, revision: 1 };
+    table(&mut page, MILESTONE, &[running, waiting], &[done]);
+    let (tree, bindings) = tree(&page);
+    let controls = children(&tree, one(&tree, look::PIECE_ACTS, Role::Slot));
+    let [resume, close] = controls.as_ref() else { panic!("Resume replaces Pause") };
+    assert_eq!(resume.name.as_deref(), Some(b"Resume".as_slice()));
+    assert_eq!(bound(&bindings, resume, skein_ui::Act::Press), Action::Pages(Act::Resume));
+    assert_eq!(close.name.as_deref(), Some(b"Close".as_slice()));
+    assert!(styled(&tree, look::PIECE_NEED).is_empty());
+    let facts = one(&tree, look::PIECE_FACTS, Role::Paragraph);
+    let state = children(&tree, facts)[0];
+    assert_eq!(subtree_text(&tree, state).as_ref(), b"paused");
+    assert!(state.styles.as_slice().contains(&look::FLIGHT_MUTED));
+    let bar = one(&tree, look::FLIGHT_BAR, Role::Progress);
+    assert_eq!(bar.fraction, Some(Fraction { done: 1, total: 3 }));
+    let shares = children(&tree, children(&tree, bar)[0]);
+    let [done, live, waiting] = shares.as_ref() else { panic!("one segment per part") };
+    for (segment, look) in [(done, look::FLIGHT_DONE), (live, look::FLIGHT_LIVE), (waiting, look::FLIGHT_WAITING)] {
+        assert_eq!(segment.styles.as_slice(), [look::FLIGHT_SHARE, look]);
+    }
+}
+
+#[test]
+fn parts_keep_a_persons_close_and_a_failure_but_not_a_requesters_cancellation() {
+    let mut page = open(&document(MILESTONE, MILESTONE_TITLE, b"milestone"));
+    let mut failed = part(102, MILESTONE, b"Failed part", b"goal");
+    end(&mut failed, c::ChipEnding::Failed(text(b"Private reason")));
+    failed.chip.phase = c::Phase::Failed;
+    let closed_at = timeline::ago(20 * 60);
+    let mut closed = part(103, MILESTONE, b"Closed part", b"goal");
+    end(
+        &mut closed,
+        c::ChipEnding::Cancelled {
+            by: c::Requester::Person(f::chat::PARTY),
+            at: closed_at,
+            reason: text(b"Private reason"),
+            result: None,
+        },
+    );
+    closed.ended_at = Some(closed_at);
+    closed.chip.phase = c::Phase::Cancelled;
+    let mut cancelled = part(GOAL, MILESTONE, b"Cancelled part", b"goal");
+    end(
+        &mut cancelled,
+        c::ChipEnding::Cancelled {
+            by: c::Requester::Task(MILESTONE),
+            at: AT,
+            reason: text(b"Private reason"),
+            result: None,
+        },
+    );
+    cancelled.chip.phase = c::Phase::Cancelled;
+    let mut generated = part(CLOSER, MILESTONE, b"Generated closer", b"close");
+    generated.closer = true;
+    table(&mut page, MILESTONE, &[generated], &[failed, closed, cancelled]);
+    let (tree, bindings) = tree(&page);
+    let rows = parts(&tree, "Parts · 2".as_bytes());
+    assert_eq!(rows.len(), 2);
+    for (row, (url, at, outcome, mark)) in rows.into_iter().zip([
+        (b"/tasks/102", b"07:54", "✕ failed", look::FLIGHT_SIGNAL),
+        (b"/tasks/103", b"07:40", "– closed", look::FLIGHT_MUTED),
+    ]) {
+        let cells = children(&tree, row);
+        assert_eq!(cells.len(), 5);
+        href(&page, &tree, &bindings, children(&tree, cells[1])[0], url);
+        assert!(cells[2].styles.is_empty() && cells[2].text.is_empty());
+        assert_eq!(cells[3].styles.as_slice(), [look::FLIGHT_COUNT]);
+        assert_eq!(subtree_text(&tree, cells[3]).as_ref(), at);
+        assert_eq!(cells[4].styles.as_slice(), [look::FLIGHT_STATE]);
+        assert_eq!(subtree_text(&tree, cells[4]).as_ref(), outcome.as_bytes());
+        assert_eq!(children(&tree, cells[4])[0].styles.as_slice(), [mark]);
+    }
+}
+
+#[test]
+fn a_long_requester_title_has_an_ellipsis_and_a_full_hint() {
+    const TITLE: &[u8; 45] = b"123456789012345678901234567890123456789012345";
+    let mut task = document(GOAL, GOAL_TITLE, b"goal");
+    task.work = MILESTONE;
+    task.requester = c::Requester::Task(MILESTONE);
+    let mut page = open(&task);
+    let read = read(&page, &c::Read::Task { task: MILESTONE });
+    page.answer(read, c::ReadValue::Task(Box::new(document(MILESTONE, TITLE, b"milestone"))));
+    let (tree, bindings) = tree(&page);
+    let trail = children(&tree, one(&tree, look::PIECE_TRAIL, Role::Navigation));
+    let ancestor = trail[2];
+    assert_eq!(subtree_text(&tree, ancestor).as_ref(), "123456789012345678901234567890123456789…".as_bytes());
+    assert_eq!(ancestor.hint.as_deref(), Some(TITLE.as_slice()));
+    href(&page, &tree, &bindings, ancestor, b"/work/101");
 }
 
 #[test]
 fn an_ended_land_keeps_the_commit_but_not_its_live_controls() {
     let mut task = document(timeline::LAND, b"Hand over the files", b"land");
+    task.made = timeline::ago(840);
     f::task::phase(&mut task, c::ChipPhase::Ended);
     task.chip.phase = c::Phase::Done;
     task.chip.details.details.ending = Some(landed());
@@ -623,7 +759,6 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
     ways(&mut page, &[b"land", WAY], 1, b"Check by area.", None);
     timeline::new_piece(&mut page);
     let (shown, bindings) = tree(&page);
-    timeline::new_lines(&page, &shown, &bindings);
     assert_eq!(
         classes(one(&shown, look::FLIGHT_TAG, Role::Text)).as_ref(),
         ["temper-flight-tag".as_bytes(), "temper-flight-way-2".as_bytes()]
@@ -650,6 +785,9 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
     let words = b"Check the other area too".as_slice();
     let input = bound(&bindings, field, skein_ui::Act::Input { value: words.into() });
     assert_eq!(input, Action::Pages(Act::MessageWords { words: words.into() }));
+    timeline_document(&mut page, timeline::ago(480));
+    let (timeline, timeline_bindings) = tree(&page);
+    timeline::new_lines(&page, &timeline, &timeline_bindings);
     act(&mut page, input);
     let (typed, bindings) = tree(&page);
     let composer = children(&typed, one(&typed, look::PIECE_TELL, Role::Slot));

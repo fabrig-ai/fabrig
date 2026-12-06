@@ -326,8 +326,6 @@ impl World {
                         | tasks::Stored::Hold(_)
                         | tasks::Stored::History(_)
                         | tasks::Stored::Timeline(_)
-                        | tasks::Stored::TimelineIndex(_)
-                        | tasks::Stored::TimelineSeal(_)
                         | tasks::Stored::PersonProposal(_)
                         | tasks::Stored::Update(_)
                         | tasks::Stored::Result(_)

@@ -29,16 +29,16 @@ fn previous() -> OwnerSets {
             if family.name != "jig-store-tasks" {
                 return *family;
             }
-            // Before the index the Work range ran to the end of tasks' keys.
+            // In the pre-index fixture, Work covers the index's range but not the timeline range.
             let types = family
                 .types
                 .iter()
                 .copied()
-                .filter(|ty| !ty.keys.iter().any(|range| matches!(range.from, [1, 1, 33 | 34])))
+                .filter(|ty| !ty.keys.iter().any(|range| matches!(range.from, [1, 1, 33])))
                 .map(|ty| {
                     if ty.variant == Some("work") {
                         jig_protocol_store::ValueType {
-                            keys: &[jig_protocol_store::KeyRange { from: &[1, 1, 32], to: &[1, 2] }],
+                            keys: &[jig_protocol_store::KeyRange { from: &[1, 1, 32], to: &[1, 1, 34] }],
                             ..ty
                         }
                     } else {
@@ -172,11 +172,8 @@ fn a_pre_index_store_backfills_only_open_project_roots_once() {
     let mut world = committed_before_index();
     let last = world.open().unwrap_or_else(|| panic!("backfill opens a copy: {:?}", world.refusal()));
     assert!(world.pending);
-    let [(of, job, rows, _), (timeline_owner, timeline, _, _)] = world.ran() else {
-        panic!("jobs ran: {:?}", world.ran())
-    };
+    let [(of, job, rows, _)] = world.ran() else { panic!("jobs ran: {:?}", world.ran()) };
     assert_eq!((*of, job.as_ref(), *rows), (Owner::Jig, JOB, 9)); // Eight summaries and one Forgotten row.
-    assert_eq!((*timeline_owner, timeline.as_ref()), (Owner::Jig, "timeline"));
     world.switch().expect("activate backfilled store");
     let contents = world.contents();
     let manifest = contents.get(b"generations/2/manifest".as_slice()).and_then(Option::as_deref).expect("manifest");

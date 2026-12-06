@@ -602,7 +602,6 @@ fn root_at_with_documents(
                 w::Read::RevisionSetting(_)
                 | w::Read::Finding(_)
                 | w::Read::History(_)
-                | w::Read::RedHistory(_)
                 | w::Read::Milestone(_)
                 | w::Read::ProposalItems(_)
                 | w::Read::ProgramEnvironment

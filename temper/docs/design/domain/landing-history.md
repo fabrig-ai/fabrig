@@ -486,26 +486,15 @@ history reads already in flight (`READS`), another is refused busy.
 - **The public projection shows none of it** (`../client/forge/README.md`,
   9.3).
 
-### 5.4 A change's wall-ordered history
+### 5.4 A change's history by wall time
 
-The Work page can ask `History` for one change in descending recorded
-wall order, ties by ascending event number. This is not a reversed
-`ctl` page: a wall correction can put a later write earlier in time.
-The ordinary history, lookup permissions and retention are unchanged.
-As in 5.1, at most eight reads are admitted at once, with at most 32
-events and 256 examined rows per page. A continuation pins the first
-page's upper event number and advances exclusively past the last examined
-wall/number. It binds to the mode, project and change. A swept cursor is
-`Gone`; a busy load does not move it. Cuts continue even without a row.
-
-A demand-loaded change index keys events by complemented wall then event
-number under the project and change. Writing and sweeping change the
-lookup and event together. The original index can name the wall key on
-erasure. Populate the index for already retained events as part of the
-layout upgrade in bounded pages without changing their numbers or
-walls. Until the indexed prefix is complete, it is not an authoritative
-empty history. No history is restored into the running forge just to
-show the page.
+The Work page shows a change's events newest first by `at`
+(`../client/pages/piece.md`, 4). The forge keeps no second order for it.
+The page reads the change's history as `--change` does (5.1), a page at
+a time to its end, at most 16 pages as 5.2 reads, and orders the events
+itself, equal times by ascending number. A change has a few dozen events,
+so the whole read is bounded work. A clock that stepped back may put an
+event out of order, and nothing guards against it.
 
 ## 6. Settings and bounds
 

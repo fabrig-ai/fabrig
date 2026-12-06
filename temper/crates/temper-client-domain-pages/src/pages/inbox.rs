@@ -40,6 +40,47 @@ pub struct Card {
     pub key: Option<jig_client::Key>,
     pub outcome: Option<jig_client::Outcome>,
 }
+/// The card's wait; task-page decision facts carry no wait.
+#[must_use]
+pub fn waiting_since(page: &ReadValue) -> Option<skein_lib::Wall> {
+    match page {
+        ReadValue::Proposal(proposal) => Some(proposal.waiting.since),
+
+        ReadValue::Words(words) => Some(words.at),
+        ReadValue::Question(question) => Some(question.since),
+
+        ReadValue::Escalation(escalation) => match escalation.task.hold.as_ref() {
+            Some(hold) => hold.hold_wait_since,
+            None => None,
+        },
+
+        ReadValue::PersonTask(task) => task.since,
+        ReadValue::Settings(_)
+        | ReadValue::Setting(_)
+        | ReadValue::Revision(_)
+        | ReadValue::TaskText(_)
+        | ReadValue::Revisions(_)
+        | ReadValue::Tasks(_)
+        | ReadValue::Waits(_)
+        | ReadValue::Processes(_)
+        | ReadValue::Output(_)
+        | ReadValue::Project(_)
+        | ReadValue::Ended(_)
+        | ReadValue::Me(_)
+        | ReadValue::Turn(_)
+        | ReadValue::Task(_)
+        | ReadValue::Result(_)
+        | ReadValue::EndedPage(_)
+        | ReadValue::History(_)
+        | ReadValue::Timeline(_)
+        | ReadValue::Activity(_)
+        | ReadValue::Inbox(_)
+        | ReadValue::Spend(_)
+        | ReadValue::Notes(_)
+        | ReadValue::Deployment(_) => None,
+    }
+}
+
 /// What a card's question reads (temper/docs/design/client/pages/README.md, Whole, Cut).
 #[derive(Debug)]
 pub enum QuestionWords<'a> {

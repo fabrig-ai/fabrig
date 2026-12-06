@@ -451,8 +451,7 @@ fn key_is(key: &forge::Key, repository: Repository) -> bool {
         | forge::Key::HistoryEvent { .. }
         | forge::Key::HistoryChange { .. }
         | forge::Key::HistoryLanding { .. }
-        | forge::Key::HistoryLast { .. }
-        | forge::Key::HistoryWall { .. } => false,
+        | forge::Key::HistoryLast { .. } => false,
     }
 }
 
@@ -608,8 +607,7 @@ fn names_repository(row: (&Key, &Record), repository: Repository) -> bool {
         | forge::Stored::HistoryChange(_)
         | forge::Stored::HistoryLanding(_)
         | forge::Stored::Escalation(_)
-        | forge::Stored::HistoryLast(_)
-        | forge::Stored::HistoryWall(_) => false,
+        | forge::Stored::HistoryLast(_) => false,
     }
 }
 

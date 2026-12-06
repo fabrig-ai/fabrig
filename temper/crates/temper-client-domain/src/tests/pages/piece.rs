@@ -4,7 +4,10 @@ use super::welcome::{deliver, event, up};
 use crate::address::{Filter, InboxDetail, NeedKey, TaskNeed};
 use crate::pages::{
     Act, goals,
-    work::piece::{Control, End, Ending, Piece, Progress, State},
+    work::{
+        self,
+        piece::{Control, End, Ending, Piece, Progress, State},
+    },
 };
 use crate::tests::fixtures as f;
 use crate::{Action, Address, Domain, Event, Place, Request};
@@ -366,6 +369,12 @@ fn a_milestone_piece_joins_ordinary_parts_and_subtree_needs() {
     let mut cancelled = line(CANCELLED, ROOT, b"Withdrawn", None, false, NO_PARTS);
     cancelled.chip.phase = c::Phase::Cancelled;
     cancelled.chip.details.phase = c::ChipPhase::Ended;
+    cancelled.chip.details.details.ending = Some(c::ChipEnding::Cancelled {
+        by: c::Requester::Task(ROOT),
+        at: LANDED_AT,
+        reason: title(b"Withdrawn"),
+        result: None,
+    });
 
     deliver(&mut world.root, watched, live(&[closer.clone(), running.clone()], false));
     let next = cursor(1);
@@ -387,7 +396,10 @@ fn a_milestone_piece_joins_ordinary_parts_and_subtree_needs() {
     world.value(asked, words);
 
     let piece = world.piece();
-    assert_eq!(piece.progress(), Progress { done: 2, running: 0, waiting: 1, total: 3, landed: 2 });
+    assert_eq!(
+        piece.progress(),
+        Progress { shares: work::Progress { total: 3, done: 2, live: 0, waiting: 1 }, landed: 2 }
+    );
     assert_eq!(piece.since(), Some(BEGAN));
     assert_eq!(piece.state(), Some(State::Live(goals::State::Needs { funds: false })));
     assert_eq!(piece.reds_owed(), Some(3), "owner count is independent of the wire row cut");
@@ -418,6 +430,34 @@ fn a_milestone_piece_joins_ordinary_parts_and_subtree_needs() {
         let Some(c::ReadValue::Question(question)) = &shown.card.page else { panic!("reused question card") };
         assert_eq!(question.words.bytes(), b"Leave this part for later?");
     }
+}
+
+#[test]
+fn a_persons_close_is_an_ordinary_part_but_the_requesters_cancellation_is_not() {
+    let mut world = World::open(ROOT);
+    let opened = world.document(root_task(b"milestone"));
+    let closed = [
+        (PART_A, c::Requester::Person(f::PARTY), false),
+        (CANCELLED, c::Requester::Task(ROOT), false),
+        (CLOSER, c::Requester::Person(f::PARTY), true),
+    ]
+    .map(|(number, by, closer)| {
+        let mut row = line(number, ROOT, b"Closed", Some(1), closer, NO_PARTS);
+        row.chip.phase = c::Phase::Cancelled;
+        row.chip.details.phase = c::ChipPhase::Ended;
+        row.chip.details.details.ending =
+            Some(c::ChipEnding::Cancelled { by, at: LANDED_AT, reason: title(b"Private"), result: None });
+        row.ended_at = Some(LANDED_AT);
+        row
+    });
+    world.value(parts_read(&opened, ROOT, Some(c::PhaseClass::Ended), None), ended(&closed, None));
+    let [retained] = world.piece().parts() else { panic!("only the part a person closed") };
+    assert_eq!(retained.line.chip.task, PART_A);
+    assert_eq!(retained.end(), Some(End { state: Ending::Closed, at: Some(LANDED_AT), commit: None }));
+    assert_eq!(
+        world.piece().progress(),
+        Progress { shares: work::Progress { total: 1, done: 0, live: 0, waiting: 0 }, landed: 0 }
+    );
 }
 
 #[test]

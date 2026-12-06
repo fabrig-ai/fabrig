@@ -375,6 +375,7 @@ fn row() -> v1::FindingRow {
         cleared: Some(v1::FindingClearing { tier: b"slow".as_slice().into(), run: 19, at: 23 }),
         no_longer_run: None,
         delivery: None,
+        tests: Some(u32::MAX),
         number: u32::MAX,
         kind: v1::FindingKind::Feedback,
         severity: v1::Severity::High,
@@ -631,6 +632,7 @@ record FindingRow { number: u32 kind: FindingKind severity: Severity area: optio
             cleared: None,
             no_longer_run: None,
             delivery: None,
+            tests: None,
         })
     );
 }

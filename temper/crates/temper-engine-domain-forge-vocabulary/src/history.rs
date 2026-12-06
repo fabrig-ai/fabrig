@@ -99,7 +99,6 @@ pub struct ChangeIndex {
     pub change: u64,
     pub number: u64,
     pub landing: Option<u64>,
-    pub at: Option<Wall>,
 }
 impl Event {
     #[must_use]
@@ -109,30 +108,7 @@ impl Event {
             Some(landing) => Some(landing.task),
             None => None,
         };
-        ChangeIndex { project: self.project, change: self.change, number: self.number, landing, at: Some(self.at) }
-    }
-}
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct WallIndex {
-    pub project: u32,
-    pub change: u64,
-    pub number: u64,
-    pub at: Wall,
-}
-impl WallIndex {
-    #[must_use]
-    pub fn from_event(event: &Event) -> Self {
-        Self { project: event.project, change: event.change, number: event.number, at: event.at }
-    }
-
-    #[must_use]
-    pub fn key(self) -> crate::Key {
-        crate::Key::HistoryWall {
-            project: self.project,
-            change: self.change,
-            wall_order: !self.at.as_nanos(),
-            number: self.number,
-        }
+        ChangeIndex { project: self.project, change: self.change, number: self.number, landing }
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -384,4 +360,4 @@ pub fn event_bytes(event: &Event) -> Option<u64> {
 }
 
 mod read;
-pub use read::{Cursor, HistoryRange, Mode, Of, Query, Reply};
+pub use read::{Cursor, HistoryRange, Of, Query, Reply};

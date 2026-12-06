@@ -86,26 +86,3 @@ pub(crate) fn finding_blame_to_record(
     blame.measure(limits)?;
     Ok(blame)
 }
-
-pub(super) fn red_history(
-    value: Result<forge::findings::RedHistory, forge::findings::RedHistoryRefusal>,
-    limits: &w::Limits,
-) -> Option<Box<[u8]>> {
-    use forge::findings::{RedEventKind, RedHistoryRefusal};
-    let result = match value {
-        Ok(page) => {
-            let mut events = List::with_capacity(limits.red_history_events);
-            for event in &page.events {
-                let kind = match event.kind {
-                    RedEventKind::Filed { tests } => w::RedEventKind::Filed(w::RedFiled { tests }),
-                    RedEventKind::Cleared => w::RedEventKind::Cleared,
-                };
-                events.push(w::RedEvent { finding: event.finding, at: event.at.as_nanos(), kind }).ok()?;
-            }
-            w::RedHistoryResult::Page(w::RedHistory { events, next: page.next })
-        }
-        Err(RedHistoryRefusal::Stale) => w::RedHistoryResult::Stale,
-        Err(RedHistoryRefusal::Refused) => w::RedHistoryResult::Refused,
-    };
-    w::RedHistoryAnswer { result }.encode(limits).ok()
-}

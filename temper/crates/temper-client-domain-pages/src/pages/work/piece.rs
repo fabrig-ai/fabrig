@@ -45,6 +45,7 @@ pub struct Piece {
     trail: List<TrailLink>,
     ancestor_way: Option<Box<[u8]>>,
     ancestor: Option<(u64, Handle)>,
+    requester: Option<(timeline::Title, Option<u64>)>,
     related: Option<Related>,
     actions: actions::Actions,
     timeline: timeline::Timeline,
@@ -77,6 +78,7 @@ impl Piece {
             trail: List::uncapped(),
             ancestor_way: None,
             ancestor: None,
+            requester: None,
             related: None,
             actions: actions::Actions::new(),
             timeline: timeline::Timeline::new(),
@@ -125,6 +127,10 @@ impl Piece {
         }
     }
     #[must_use]
+    pub fn tag_place(&self, name: &[u8]) -> u32 {
+        project_ways::place(self.ways(), name)
+    }
+    #[must_use]
     #[expect(clippy::manual_find, reason = "the step subset uses a loop for the retained name lookup")]
     pub fn way(&self) -> Option<&w::WayRow> {
         let task = self.document()?;
@@ -158,7 +164,7 @@ impl Piece {
             &task.chip,
             !self.needs().is_empty(),
             self.headline().is_some(),
-            self.progress().total,
+            self.progress().shares.total,
         )))
     }
     #[must_use]
@@ -181,6 +187,9 @@ impl Piece {
 
     pub(in crate::pages) fn show_earlier(&mut self, next: &mut u64, out: &mut Queue<Request>) {
         self.timeline.earlier(next, out);
+        if let Some(related) = &mut self.related {
+            related.parts.apply_history(&self.timeline);
+        }
     }
 
     #[must_use]
@@ -235,6 +244,9 @@ impl Piece {
 
     pub(in crate::pages) fn fire(&mut self, now: Time, next: &mut u64, out: &mut Queue<Request>) {
         self.timeline.fire(now, next, out);
+        if let Some(related) = &mut self.related {
+            related.parts.apply_history(&self.timeline);
+        }
     }
 
     fn acting_document(&self) -> Option<&c::Task> {
@@ -287,6 +299,7 @@ impl Piece {
                     if *why == Why::NotAllowed || *why == Why::SignedOut {
                         self.document = None;
                         self.trail.clear();
+                        self.requester = None;
                         self.ancestor_way = None;
                         self.timeline.leave(out);
                         self.timeline = timeline::Timeline::new();
@@ -313,23 +326,8 @@ impl Piece {
             }
             Told::Page { handle, page } if Some(*handle) == self.ancestor_handle() => {
                 let (number, _) = self.ancestor.take().expect("ancestor requested");
-                if let Some((task, _)) = decided::task_read(page, number)
-                    && let Some(document) = self.document()
-                    && task.project == document.project
-                    && task.work == document.work
-                {
-                    if task.work == number {
-                        self.ancestor_way = match &task.recipes {
-                            Some(recipes) => Some(recipes.name.clone()),
-                            None => None,
-                        };
-                    }
-                    let mut link = TrailLink { task: number, title: copy_of(task.chip.title.bytes()) };
-                    for held in self.trail.iter_mut() {
-                        core::mem::swap(held, &mut link);
-                    }
-                    self.trail.push(link).expect("one link per readable requester");
-                    self.read_ancestor(task, next, out);
+                if let Some((task, _)) = decided::task_read(page, number) {
+                    self.receive_requester(task, next, out);
                     self.sync_timeline(client, false, next, out);
                 }
                 return true;
@@ -353,7 +351,7 @@ impl Piece {
         if !related.told(document, client, limits, told, next, out) {
             return false;
         }
-        let marked = related.history_mark(client, limits, told);
+        let marked = related.history_mark(client, told);
         self.sync_timeline(client, marked, next, out);
         true
     }
@@ -361,6 +359,10 @@ impl Piece {
     fn sync_timeline(&mut self, client: &Client, marked: bool, next: &mut u64, out: &mut Queue<Request>) {
         let Some(document) = &self.document else { return };
         let Some(related) = &mut self.related else { return };
+        let party = match pages::accounts::current_me(client) {
+            Some(me) => Some(me.party.number),
+            None => None,
+        };
         let mut trail = Map::with_capacity(self.trail.len());
         for link in &self.trail {
             let title = timeline::Title { title: link.title.clone(), address: Some(link.address()) };
@@ -369,10 +371,10 @@ impl Piece {
         let context = timeline::Context {
             project: document.project,
             task: self.number,
-            party: match pages::accounts::current_me(client) {
-                Some(me) => Some(me.party.number),
-                None => None,
-            },
+            party,
+            made_at: document.made,
+            making: making(document.requester, party, self.requester.as_ref()),
+            reds: related.parts.history_reds.clone(),
             ready: related.parts.history_ready(),
             head: timeline::Subject {
                 title: timeline::Title {
@@ -381,6 +383,7 @@ impl Piece {
                 },
                 forge: head_history(document),
                 end: parts::task_end(document, self.retained_at),
+                closed_by: parts::closed_by(&document.chip),
             },
             direct: related.parts.history.clone(),
             trail,
@@ -411,7 +414,12 @@ impl Piece {
             }
             self.trail.clear();
             self.ancestor_way = None;
-            self.read_ancestor(task, next, out);
+            self.requester = None;
+            if let c::Requester::Task(requester) = task.requester
+                && requester != self.number
+            {
+                self.read_requester(requester, next, out);
+            }
         }
         self.document = Some(Box::new(task.clone()));
         self.document_read = task::DocumentRead::Ready;
@@ -440,20 +448,72 @@ impl Piece {
         Some(handle)
     }
 
-    fn read_ancestor(&mut self, task: &c::Task, next: &mut u64, out: &mut Queue<Request>) {
-        if task.work == 0 || task.chip.task == task.work {
+    fn read_requester(&mut self, number: u64, next: &mut u64, out: &mut Queue<Request>) {
+        self.ancestor = Some((number, pages::read(c::Read::Task { task: number }, next, out)));
+    }
+
+    fn receive_requester(&mut self, task: &c::Task, next: &mut u64, out: &mut Queue<Request>) {
+        let Some(document) = self.document() else { return };
+        let number = task.chip.task;
+        let same_work = task.project == document.project && task.work == document.work;
+        let on_trail = same_work && task.work != 0 && document.work != self.number;
+        let title = copy_of(task.chip.title.bytes());
+        if document.requester == c::Requester::Task(number) {
+            // A conversation is linked as the viewer's chat only for its owner.
+            let chat_owner = if let c::Requester::Person(person) = task.requester
+                && task.flags.conversation
+            {
+                Some(person)
+            } else {
+                None
+            };
+            let address = if on_trail { Address::Work { task: number } } else { Address::Task { task: number } };
+            self.requester = Some((timeline::Title { title: title.clone(), address: Some(address) }, chat_owner));
+        }
+        if !on_trail {
             return;
         }
-        if let c::Requester::Task(number) = task.requester
-            && number != self.number
+        if task.work == number {
+            self.ancestor_way = match &task.recipes {
+                Some(recipes) => Some(recipes.name.clone()),
+                None => None,
+            };
+        }
+        let mut link = TrailLink { task: number, title };
+        for held in self.trail.iter_mut() {
+            core::mem::swap(held, &mut link);
+        }
+        self.trail.push(link).expect("one link per readable requester");
+        if task.work != number
+            && let c::Requester::Task(requester) = task.requester
+            && requester != self.number
         {
             for link in &self.trail {
-                if link.task == number {
+                if link.task == requester {
                     return;
                 }
             }
-            self.ancestor = Some((number, pages::read(c::Read::Task { task: number }, next, out)));
+            self.read_requester(requester, next, out);
         }
+    }
+}
+
+fn making(
+    requester: c::Requester,
+    party: Option<u64>,
+    read: Option<&(timeline::Title, Option<u64>)>,
+) -> timeline::Kind {
+    match requester {
+        c::Requester::Person(person) => timeline::Kind::Started { by_you: party == Some(person), chat: None },
+        c::Requester::Task(task) => match read {
+            Some((title, owner)) if owner.is_some() && *owner == party => timeline::Kind::Started {
+                by_you: true,
+                chat: Some(timeline::Title { title: title.title.clone(), address: Some(Address::Chat { task }) }),
+            },
+            Some((title, _)) => timeline::Kind::PlannedBy { requester: Some(title.clone()) },
+            None => timeline::Kind::PlannedBy { requester: None },
+        },
+        c::Requester::Deployment { .. } => timeline::Kind::Started { by_you: false, chat: None },
     }
 }
 
@@ -577,9 +637,9 @@ impl Related {
         }
         self.needs.titles(task.chip.task, tree, self.parts.rows.as_slice());
     }
-    fn history_mark(&self, client: &Client, limits: &Limits, told: &Told) -> bool {
+    fn history_mark(&self, client: &Client, told: &Told) -> bool {
         let Told::Changed { handle } = told else { return false };
-        if self.parts.history_mark(client, limits, *handle) {
+        if self.parts.history_mark(client, *handle) {
             return true;
         }
         if Some(*handle) == self.change {

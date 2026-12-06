@@ -2071,11 +2071,6 @@ pub(crate) fn make_admitted(
         Some(number) => record(domain, number).expect("creator admitted").closer,
         None => None,
     };
-    let actor = match origin.party() {
-        Some(person) => Party::Person(person),
-        None => creator,
-    };
-    let source = crate::timeline::source(domain, creator, actor);
     if let Some(number) = parent {
         crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
     }
@@ -2324,18 +2319,7 @@ pub(crate) fn make_admitted(
             task_mut(domain, number).expect("handed child live").record.phase = Phase::Active(Active::Due);
         }
         let held = crate::placed::covering(domain, &crate::compound::Staged::new(0), number, None);
-        let row = &mut task_mut(domain, number).expect("new task").record;
-        crate::timeline::own(
-            row,
-            env.wall,
-            crate::timeline::TimelineKind::Made {
-                actor: Some(actor),
-                requester: Some(creator),
-                source: source.clone(),
-            },
-            out,
-        );
-        row.placed = held;
+        task_mut(domain, number).expect("new task").record.placed = held;
         if let Some(hold) = held {
             fact(domain, Fact::Held { task: number, why: crate::Hold::Placed { hold } });
         }

@@ -23,8 +23,6 @@ fn notified(world: &World, task: u64) -> &tasks::ActivityLine {
             | tasks::Stored::PersonProposal(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Timeline(_)
-            | tasks::Stored::TimelineIndex(_)
-            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Live(_)
             | tasks::Stored::Ended(_)
             | tasks::Stored::Summary(_)

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x1a, 0xd5, 0xc7, 0x2b, 0xcd, 0x1f, 0x4f, 0x43, 0x87, 0xd8, 0x8f, 0x97, 0xa2, 0x80, 0x90, 0x20, 0x3a, 0x39, 0x07,
-    0x1e, 0x0d, 0x43, 0x24, 0xab, 0x5e, 0xef, 0x09, 0xb6, 0x74, 0x04, 0x1a, 0x71,
+    0xe9, 0x9b, 0xbd, 0x43, 0x4e, 0xaf, 0x51, 0xb3, 0xa9, 0x45, 0x9b, 0x11, 0x09, 0xdf, 0x3c, 0xee, 0x8d, 0x62, 0xfd,
+    0xae, 0x4d, 0xb0, 0xee, 0xcf, 0xe5, 0xf8, 0x9b, 0x48, 0x60, 0xa8, 0xf6, 0x72,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5265,13 +5265,7 @@ pub mod paths {
     pub const HISTORY_CHANGE_CHANGE: Path = Path::new("HistoryChange.change");
     pub const HISTORY_CHANGE_NUMBER: Path = Path::new("HistoryChange.number");
     pub const HISTORY_CHANGE_LANDING: Path = Path::new("HistoryChange.landing");
-    pub const HISTORY_CHANGE_AT: Path = Path::new("HistoryChange.at");
     pub const HISTORY_CHANGE_TAIL: Path = Path::new("HistoryChange (tail)");
-    pub const HISTORY_WALL_PROJECT: Path = Path::new("HistoryWall.project");
-    pub const HISTORY_WALL_CHANGE: Path = Path::new("HistoryWall.change");
-    pub const HISTORY_WALL_NUMBER: Path = Path::new("HistoryWall.number");
-    pub const HISTORY_WALL_AT: Path = Path::new("HistoryWall.at");
-    pub const HISTORY_WALL_TAIL: Path = Path::new("HistoryWall (tail)");
     pub const HISTORY_LANDING_PROJECT: Path = Path::new("HistoryLanding.project");
     pub const HISTORY_LANDING_LANDING: Path = Path::new("HistoryLanding.landing");
     pub const HISTORY_LANDING_NUMBER: Path = Path::new("HistoryLanding.number");
@@ -43528,7 +43522,6 @@ pub struct HistoryChange {
     pub change: u64,
     pub number: u64,
     pub landing: Option<u64>,
-    pub at: Option<u64>,
 }
 
 // Record: HistoryChange.
@@ -43539,13 +43532,11 @@ impl HistoryChange {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 38;
+    pub const ENCODED_AT_ZERO: u64 = 29;
 }
 
 impl Record for HistoryChange {
@@ -43574,7 +43565,6 @@ impl Record for HistoryChange {
         field::write(field::U64, &self.change, limits, out, paths::HISTORY_CHANGE_CHANGE)?;
         field::write(field::U64, &self.number, limits, out, paths::HISTORY_CHANGE_NUMBER)?;
         field::write(field::Optional { item: field::U64 }, &self.landing, limits, out, paths::HISTORY_CHANGE_LANDING)?;
-        field::write(field::Optional { item: field::U64 }, &self.at, limits, out, paths::HISTORY_CHANGE_AT)?;
         Ok(())
     }
 
@@ -43584,69 +43574,6 @@ impl Record for HistoryChange {
             change: field::read(field::U64, limits, reader, paths::HISTORY_CHANGE_CHANGE)?,
             number: field::read(field::U64, limits, reader, paths::HISTORY_CHANGE_NUMBER)?,
             landing: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HISTORY_CHANGE_LANDING)?,
-            at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HISTORY_CHANGE_AT)?,
-        })
-    }
-}
-
-// Type: HistoryWall.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct HistoryWall {
-    pub project: u32,
-    pub change: u64,
-    pub number: u64,
-    pub at: u64,
-}
-
-// Record: HistoryWall.
-impl HistoryWall {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
-}
-
-impl Record for HistoryWall {
-    type Limits = Limits;
-    const TAIL: Path = paths::HISTORY_WALL_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryWall")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryWall")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.project, limits, out, paths::HISTORY_WALL_PROJECT)?;
-        field::write(field::U64, &self.change, limits, out, paths::HISTORY_WALL_CHANGE)?;
-        field::write(field::U64, &self.number, limits, out, paths::HISTORY_WALL_NUMBER)?;
-        field::write(field::U64, &self.at, limits, out, paths::HISTORY_WALL_AT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            project: field::read(field::U32, limits, reader, paths::HISTORY_WALL_PROJECT)?,
-            change: field::read(field::U64, limits, reader, paths::HISTORY_WALL_CHANGE)?,
-            number: field::read(field::U64, limits, reader, paths::HISTORY_WALL_NUMBER)?,
-            at: field::read(field::U64, limits, reader, paths::HISTORY_WALL_AT)?,
         })
     }
 }
@@ -52554,7 +52481,6 @@ pub enum Value {
     WaitingPiece(ChatFilePiece),
     HandedFile(HandedFileRecord),
     HandedPiece(ChatFilePiece),
-    HistoryWall(HistoryWall),
 }
 
 // Record: Value.
@@ -52632,8 +52558,7 @@ impl Value {
         skein_codec::bounds::Node::Named("ChatFilePiece"),
         skein_codec::bounds::Node::Named("HandedFileRecord"),
         skein_codec::bounds::Node::Named("ChatFilePiece"),
-        skein_codec::bounds::Node::Named("HistoryWall"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -52728,7 +52653,6 @@ impl Record for Value {
             Self::WaitingPiece(value) => { field::put(out, &[62], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::HandedFile(value) => { field::put(out, &[63], paths::VALUE_TAG)?; value.write(limits, out) },
             Self::HandedPiece(value) => { field::put(out, &[64], paths::VALUE_TAG)?; value.write(limits, out) },
-            Self::HistoryWall(value) => { field::put(out, &[65], paths::VALUE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -52800,8 +52724,7 @@ impl Record for Value {
             62 => Ok(Self::WaitingPiece(ChatFilePiece::read(limits, reader)?)),
             63 => Ok(Self::HandedFile(HandedFileRecord::read(limits, reader)?)),
             64 => Ok(Self::HandedPiece(ChatFilePiece::read(limits, reader)?)),
-            65 => Ok(Self::HistoryWall(HistoryWall::read(limits, reader)?)),
-            66..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
+            65..=u8::MAX => Err(Problem { path: paths::VALUE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -53202,7 +53125,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HistoryUpdate", nodes: HistoryUpdate::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryUpdateOutcome", nodes: HistoryUpdateOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryUpdated", nodes: HistoryUpdated::SHAPE },
-    skein_codec::bounds::Declaration { name: "HistoryWall", nodes: HistoryWall::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryWhat", nodes: HistoryWhat::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryWith", nodes: HistoryWith::SHAPE },
     skein_codec::bounds::Declaration { name: "Hold", nodes: Hold::SHAPE },

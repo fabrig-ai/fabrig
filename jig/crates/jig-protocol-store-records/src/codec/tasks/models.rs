@@ -111,8 +111,6 @@ fn referenced(row: &d::Stored) -> u64 {
         | d::Stored::Activity(_)
         | d::Stored::Attempt(_)
         | d::Stored::Timeline(_)
-        | d::Stored::TimelineIndex(_)
-        | d::Stored::TimelineSeal(_)
         | d::Stored::Hold(_)
         | d::Stored::ClosedLedger(_)
         | d::Stored::PlacedHold(_)

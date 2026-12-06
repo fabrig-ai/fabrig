@@ -127,14 +127,9 @@ fn filtered_findings_keep_owned_and_suspected_reds_in_every_state_and_their_deta
         let piece = document(&mut world, FindingsFilter::Piece(change));
         assert_eq!(numbers(&piece), [number]);
         assert_eq!(piece.reds_owed, 1);
+        assert_eq!(piece.rows[0].tests, if change == owned_change { Some(1) } else { None });
     }
     assert!(!numbers(&document(&mut world, FindingsFilter::Piece(other_goal.task))).contains(&owned));
-    let filed_many = red_page(&mut world, suspected_change, None).unwrap();
-    assert_eq!(
-        filed_many.events[0].kind,
-        client::RedEventKind::Filed { tests: None },
-        "a later count does not rewrite the filing"
-    );
     let routed_and_dropped = document(&mut world, FindingsFilter::Goal(goal.task));
     assert_eq!(numbers(&routed_and_dropped), [suspected, owned]);
     assert_eq!(routed_and_dropped.rows[0].state, FindingState::Dropped);
@@ -212,36 +207,6 @@ fn from_client(world: &mut World, input: ToApplication) {
     world.send(event);
 }
 
-fn red_page(
-    world: &mut World,
-    task: u64,
-    cursor: Option<Box<[u8]>>,
-) -> Result<client::RedHistory, client::RedHistoryRefusal> {
-    const REPLY: Token = Token::new(548);
-    tiers::sign_in(world);
-    let reply = ReplyTo::new(REPLY);
-    from_client(
-        world,
-        ToApplication::Read {
-            reply,
-            sign_in: world.signed_in.expect("reader"),
-            family: wire::FORGE,
-            version: wire::CLIENT_VERSION,
-            record: client::red_history_read(PROJECT, task, cursor).expect("encode red events read"),
-            scope: people::ApplicationScope::Project(PROJECT),
-            window: WINDOW,
-        },
-    );
-    until(world, LANDING_TICKS, "red events reply", |world| {
-        world.documents_reads.iter().any(|(got, _)| *got == ReplyTo::new(REPLY))
-    });
-    let index =
-        world.documents_reads.iter().position(|(got, _)| *got == ReplyTo::new(REPLY)).expect("the red read answered");
-    let (_, answer) = world.documents_reads.remove(index);
-    let bytes = family::forge_read(answer, b"", &w::CEILINGS).expect("encode red events reply");
-    client::decode_red_history(&bytes).expect("decode red events reply")
-}
-
 fn watch_piece(world: &mut World, watcher: u64, task: u64) {
     tiers::sign_in(world);
     let filter = w::FindingsFilter::Piece(w::FindingsPiece { task });
@@ -287,7 +252,7 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
     tiers::baseline(&mut world);
     let piece =
         start_change_owner(&mut world, 171, b"Coordinate the fix", tasks::TemplateBudget::AsAllowed { cap: Some(300) });
-    let change = tiers::produce(&mut world, &piece, 94, b"failures", b"suite.alpha\n");
+    let change = tiers::produce(&mut world, &piece, 94, b"failures", b"suite.alpha\nsuite.delta\nsuite.gamma\n");
     until(&mut world, RUN_TICKS * 3, "custom piece filed", |world| {
         !findings(world).is_empty() && tier(world).posting.is_none()
     });
@@ -298,18 +263,10 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
     assert_eq!(blame.landings[0].goals.as_ref(), [], "not a stock or tracked goal");
     watch_piece(&mut world, 541, piece.task);
     watch_piece(&mut world, 542, change);
-    for (watch, task) in [(541, piece.task), (542, change)] {
+    for watch in [541, 542] {
         let answer = watched_piece(&mut world, watch);
         assert_eq!((answer.reds_owed, answer.rows.len(), answer.rows.get(0).unwrap().number), (1, 1, red.number));
-        let page = red_page(&mut world, task, None).unwrap();
-        assert_eq!(
-            page.events.as_ref(),
-            [client::RedEvent {
-                finding: red.number,
-                at: red.at,
-                kind: client::RedEventKind::Filed { tests: Some(1) },
-            }]
-        );
+        assert_eq!(answer.rows.get(0).unwrap().tests, Some(3));
     }
 
     let other = start_change_owner(
@@ -318,7 +275,8 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
         b"Coordinate the next fix",
         tasks::TemplateBudget::AsAllowed { cap: Some(300) },
     );
-    let next_change = tiers::produce(&mut world, &other, 95, b"failures", b"suite.alpha\nsuite.beta\n");
+    let next_change =
+        tiers::produce(&mut world, &other, 95, b"failures", b"suite.alpha\nsuite.beta\nsuite.delta\nsuite.gamma\n");
     until(&mut world, RUN_TICKS * 3, "second red filed", |world| {
         findings(world).len() == 2 && tier(world).posting.is_none()
     });
@@ -350,16 +308,14 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
         !log(&world).landings.iter().any(|entry| entry.commit == blame.landings[0].commit),
         "the blamed landing has aged out"
     );
-    assert!(red_page(&mut world, newest, None).unwrap().events.is_empty());
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"failures", b"", 1).unwrap();
     until(&mut world, RUN_TICKS * 3, "custom piece cleared", |world| {
         findings(world).iter().all(|row| row.cleared.is_some())
     });
-    for (watch, task) in [(541, piece.task), (542, change)] {
+    for watch in [541, 542] {
         let answer = watched_piece(&mut world, watch);
         assert_eq!(answer.reds_owed, 0);
         assert!(answer.rows.get(0).unwrap().cleared.is_some());
-        assert_eq!(red_page(&mut world, task, None).unwrap().events[0].kind, client::RedEventKind::Cleared);
     }
 }
 
@@ -425,7 +381,7 @@ fn some_piece_red(number: u32, piece: u64) -> forge_top::Finding {
 }
 
 #[test]
-fn piece_red_count_and_history_scan_past_the_row_cut_and_stale_a_changed_mark() {
+fn piece_red_count_updates_when_a_finding_beyond_the_row_cut_clears() {
     const PIECE: u64 = 400;
     const OWED: u32 = 130;
     let wait = temper_engine_domain_forge_change::Wait::Landed;
@@ -451,44 +407,10 @@ fn piece_red_count_and_history_scan_past_the_row_cut_and_stale_a_changed_mark() 
     assert_eq!((listed.reds_owed, listed.rows.len(), listed.cut), (OWED, 128, true));
     assert_eq!(listed.rows.get(0).unwrap().number, OWED, "row order still follows filing number");
     assert_eq!(listed.rows.last().unwrap().number, 3);
-    let first = red_page(&mut world, PIECE, None).unwrap();
-    assert_eq!(first.events.len(), 32);
-    assert_eq!(first.events[..3].iter().map(|event| event.finding).collect::<Vec<_>>(), [128, 129, 130]);
-    let next = first.next.expect("more than one page");
-    assert_eq!(red_page(&mut world, PIECE + 1, Some(next.clone())), Err(client::RedHistoryRefusal::Refused));
-    assert_eq!(red_page(&mut world, PIECE, Some(next.clone())).unwrap().events[0].finding, 98);
 
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"failures", b"", 1).unwrap();
     judged(&mut world, 2);
     let cleared = watched_piece(&mut world, 545);
     assert_eq!((cleared.reds_owed, cleared.rows.len(), cleared.cut), (OWED - 1, 128, true));
     assert_eq!(cleared.rows, listed.rows, "the clearing was beyond the findings row cut");
-    assert_eq!(red_page(&mut world, PIECE, Some(next.clone())), Err(client::RedHistoryRefusal::Stale));
-
-    let mut cursor = None;
-    let mut events = Vec::new();
-    for _ in 0..5 {
-        let page = red_page(&mut world, PIECE, cursor.take()).unwrap();
-        assert!(page.events.len() <= 32);
-        events.extend(page.events);
-        cursor = page.next;
-        if cursor.is_none() {
-            break;
-        }
-    }
-    assert!(cursor.is_none(), "all events fit five pages");
-    assert_eq!(events.len(), usize::try_from(OWED).unwrap() + 1, "no duplicate events on multiple matching landings");
-    assert_eq!(
-        (events[0].finding, events[0].kind),
-        (1, client::RedEventKind::Cleared),
-        "old red cleared most recently"
-    );
-    assert_eq!(events.last().unwrap().kind, client::RedEventKind::Filed { tests: None });
-    let filed: Vec<_> = events.iter().skip(1).map(|event| event.finding).collect();
-    assert_eq!(filed, (128..=OWED).chain((1..128).rev()).collect::<Vec<_>>());
-    assert_eq!(
-        red_page(&mut world, PIECE, Some(next)),
-        Err(client::RedHistoryRefusal::Stale),
-        "a fresh page cannot revive an earlier mark"
-    );
 }

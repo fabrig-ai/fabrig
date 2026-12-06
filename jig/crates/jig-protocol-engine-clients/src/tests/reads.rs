@@ -100,6 +100,52 @@ fn a_cursor_round_trips_to_the_same_position() {
     }
 }
 #[test]
+fn a_timeline_cursor_round_trips_the_row_key_and_rejects_another_prefix() {
+    const TASK: u64 = 19;
+    const WALL: u64 = 20;
+    const SOURCE: u64 = 7;
+    const NUMBER: u64 = 8;
+    let position = reads::TimelinePosition {
+        task: TASK,
+        at: jig_domain_core_vocabulary::tasks::Newest::of(WALL),
+        source: SOURCE,
+        number: NUMBER,
+    };
+    let mut key = skein_lib::Writer::new(35);
+    key.put(&[1, 1, 35]).unwrap();
+    for number in [TASK, !WALL, SOURCE, NUMBER] {
+        key.put(&number.to_be_bytes()).unwrap();
+    }
+    let key = key.finish();
+    let mut exchange = f::read_exchange();
+    let (owner, reply, _) = exchange.read(&w::Read::Timeline(w::ReadTimeline { task: TASK, after: None }));
+    exchange.release_read(
+        reply,
+        reads::Answer::Timeline(Box::new(reads::TimelinePage {
+            events: skein_lib::List::with_capacity(0),
+            next: Some(position),
+        })),
+    );
+    let after = w::Cursor { value: key.clone() };
+    let value = w::ReadValue::Timeline(Box::new(w::TimelinePage {
+        events: skein_lib::List::with_capacity(0),
+        next: Some(after.clone()),
+    }));
+    assert_eq!(exchange.read_answer(owner), f::value_answer(&value));
+
+    let (_, _, read) = exchange.read(&w::Read::Timeline(w::ReadTimeline { task: TASK, after: Some(after) }));
+    assert_eq!(read, reads::Read::Timeline { task: TASK, after: Some(position) });
+
+    let mut key = key;
+    *key.get_mut(2).unwrap() = 34;
+    let read = w::Read::Timeline(w::ReadTimeline { task: TASK, after: Some(w::Cursor { value: key }) });
+    let owner = exchange.send(crate::Message::Read(f::owned_read(w::Owner::Jig, w::VERSION, f::encoded_read(&read))));
+    exchange.authenticate();
+    assert!(exchange.out.is_empty(), "malformed cursor does not reach the core");
+    assert_eq!(exchange.read_answer(owner), f::read_none(w::ReadNone::Malformed));
+}
+
+#[test]
 fn a_cursor_that_does_not_decode_is_answered_unknown() {
     use crate::{cursor_v2::LAYOUT, translate::cursor::CURSOR_VERSION};
     for (label, bytes) in [

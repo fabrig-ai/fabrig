@@ -35,8 +35,6 @@ fn owner_number(key: &core::Key) -> Result<u64, Failure> {
             | tasks::Key::History { .. }
             | tasks::Key::Attempt { .. }
             | tasks::Key::Timeline { .. }
-            | tasks::Key::TimelineIndex { .. }
-            | tasks::Key::TimelineSeal(_)
             | tasks::Key::Hold { .. }
             | tasks::Key::Activity { .. }
             | tasks::Key::Result { .. }
@@ -133,8 +131,6 @@ fn update(value: &core::Record) -> Option<tasks::Update> {
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
             | tasks::Stored::Timeline(_)
-            | tasks::Stored::TimelineIndex(_)
-            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Result(_)
@@ -172,8 +168,6 @@ fn delegate(value: &core::Record) -> Option<tasks::Edge> {
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
             | tasks::Stored::Timeline(_)
-            | tasks::Stored::TimelineIndex(_)
-            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Result(_)

@@ -174,7 +174,13 @@ impl DirectTasks {
                 task: *task,
                 title: copy_of(crate::pages::chat::display_title(row.chip)),
                 recipe: match row.task_line {
-                    Some(line) => recipe(line),
+                    Some(line) => {
+                        let change = if line.recipe.is_none() { parts::change(line) } else { None };
+                        match recipe(line, change.as_ref()) {
+                            Some(name) => Some(copy_of(name)),
+                            None => None,
+                        }
+                    }
                     None => None,
                 },
                 state,
@@ -187,11 +193,14 @@ impl DirectTasks {
 }
 
 // Jig's recipe edge takes precedence over a display-only name kept by Forge.
-fn recipe(line: &c::TaskLine) -> Option<Box<[u8]>> {
+pub(super) fn recipe<'a>(
+    line: &'a c::TaskLine,
+    change: Option<&'a temper_client_protocol_wire::v1::ChangePart>,
+) -> Option<&'a [u8]> {
     if let Some(name) = &line.recipe {
-        return Some(name.clone());
+        return Some(name);
     }
-    parts::change(line)?.recipe
+    change?.recipe.as_deref()
 }
 
 fn direct_task_state(chip: &c::Chip) -> Option<DirectTaskState> {

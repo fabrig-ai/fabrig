@@ -1,133 +1,56 @@
 # A piece of work
 
-A person’s browser page for a task, with the same shape for any way or recipe. `../../draft/piece-page.md` is the accepted look and wording.
+A person's browser page for any task, at `/work/<task>`, the same whatever way or recipe started it. Its look and words are the accepted draft's (`../../draft/piece-page.md`); this document says how the client builds them. Where the page draws what Home draws, a line of In flight, a Needs you box, a section head, it draws it with Home's own code.
 
 ## 1. Address and navigation
 
-`Work { task }` opens at `/work/<task>`, a fixed address using the same decimal and canonicalization rules as `Task { task }` (`../web/addresses.md`, 1). The address contains no project: the open task’s document identifies the project. Any readable task, live or ended, can open here without redirecting by kind. The prior `/<project>/work` entry hint still opens Dashboard; it is not this address.
+`Work { task }` opens at `/work/<task>`, by the same decimal and canonical rules as `Task { task }` (`../web/addresses.md`, 1). The address holds no project: the task's document says which. Any task the person may read opens here, live or ended, whatever its kind. The older `/<project>/work` hint still opens Dashboard; it is not this address.
 
-Home Dashboard’s In flight titles and Landed rows open Work (`work.md`, 1). In flight’s tag continues to unfold the row. The project Work overview’s In flight and Ended rows also open Work. The trail’s first link, “PROJECT · Work”, opens that overview when there is one, otherwise its Home on Dashboard. The next links are the requester chain within the task’s work, root first, up to and including this task’s requester. Each opens that ancestor’s Work page. Parts navigate to Work if tracked or if their own summaries count delegates, otherwise Task. Details always opens the addressed task’s existing Task page; Details is not a second Work layout.
+These link here: Home's In flight titles and Landed rows (`work.md`, 1), the Work overview's In flight and Ended rows, a part's title on this page, and the trail. In flight's tag still unfolds its line in place. The trail's first link, "PROJECT · Work", opens the project's Work overview, or Home's Dashboard where there is none. Then come the task's requesters, from its work's root down to its own requester, each opening its Work. A part's title opens its Work where it is tracked or has delegates of its own, and its Task otherwise, as a single task with no delegates has its transcript there. Details opens the task's Task page, which is no second layout of this one.
 
 ## 2. Layout and acts
 
-Use the accepted drawing (`../../draft/piece-page.md`, 3): a 760 px Home
-work column, 40 px between sections (28 px on a phone), on the theme's
-variables. The head has the trail and quiet live controls (Pause or
-Resume, Close), then tag, title and now line. Titles come from task titles,
-never a report or pull title. Trim trail titles past 40 characters. A
-root's tag is its retained way; a part's is its retained recipe. Use
-Home's offered-way palette, falling back to its recipe tag for an
-unoffered part. Unnamed tasks have no tag.
+The drawing is the draft's (`../../draft/piece-page.md`, 3): Home's 760 px work column, 40 px between sections, 28 px on a phone. Every colour is a stylesheet variable, so the page follows the night switch as Home does.
 
-Below the now line, give the full-width 6 px Home segment bar over the
-ordinary parts, then one facts line. Use Home's state and owed-red mark;
-show done of total (landed of total if every done part landed on a landing
-branch), and when it started. Without parts, give the facts alone. When
-ended, say landed, done, failed or closed and when, with a landing's short
-commit. No raw end or run reason enters the head.
-
-Needs you is one compact signal card per waiting need, newest first.
-Reuse Needs you's short question wording and exact Answer link
-(`needs-you.md`, 1); show when it was asked, and the asker's title only
-for a part. A closer's need stays here; the closer is not a part.
-
-Parts · N lists direct delegates in number (creation) order, excluding
-cancelled delegates and generated closers. Reuse Home's In flight grid:
-tag, name, reds, progress, count and state. An ended line has no bar and
-uses the count column for its end clock. Landed and done get a green
-check; set aside (a change that ended with no change), failed and closed
-use the draft's end marks. The title link follows section 1.
-
-Timeline follows (section 4). After it, while the task lives and may
-receive messages, show Home's Ask line with the label Tell it, words
-placeholder “Add to it, change its plan, or ask it something”, and Send.
-Use Task's offered message, pause, resume and confirmed close acts
-(`task.md`, 4); the text submission is a message, never an inferred
-specification edit. An accepted edit to the plan is an amendment event,
-not a copy of the amendment. The foot gives the project's offered way's
-headline and line, looked up by the work's retained recipe-set name, then
-Details. If no such way is offered, the way line is absent. On phones the
-tag goes above the 21 px title, Answer under the question, parts follow
-Home's mobile grid, and Tell it is absent. Use the existing browser clock.
+- **The head:** the trail and, while the task is live, its quiet acts: Pause, or Resume in its place while the task is paused, and Close. Then the tag, the title and the now line. The title is the task's first line, never a report's or a pull request's. A trail title past 40 characters is cut with an ellipsis and shows whole on hover. A root's tag is its way and a part's its recipe, coloured by its place in the project's offer as Home colours it, else as a direct task's recipe tag; a task with no recipe name has no tag.
+- **Progress and facts:** with parts, Home's 6 px segmented bar across the column, then the facts line; without, the facts line alone. The facts line gives the state's word as Home's line does, paused in `--gf-muted` with the bar as it was; the owed reds' mark; the parts' count, "2 of 3 landed" where every done part landed on a landing branch, else "3 of 4 done"; and since when. An ended task's facts give its outcome and clock as one item, "✓ landed at HH:MM", "✓ done at HH:MM", "✕ failed at HH:MM" or "– closed at HH:MM", and a landing's short commit.
+- **Needs you:** one box per need in the task's tree waiting on the person, newest first, 12 px apart, and none when nothing waits. Each is Needs you's box at its smallest (`needs-you.md`, 1): "Needs you", with the asking part's title where the asker is below this task; the question as Needs you words it, and "Answer", Needs you's link to the need's own page; and when it was asked. A held closer's need shows here, and a closer is never a part.
+- **Parts · N:** a line per direct delegate, in the order they were made, drawn as Home's In flight line (`work.md`, 1, *A line in flight*). A live part has its tag, its title, its owed reds, Home's bar and count where it has parts of its own, and its state. An ended part has no bar, the clock it ended in the count's column, and its outcome in the state's column: "✓ landed" or "✓ done", "– set aside" for a change that ended with nothing kept, "✕ failed" with the ✕ in `--gf-signal`, or "– closed". A part a person closed shows as closed; a part its requester cancelled is left out, and so is a generated closer.
+- **Timeline** (section 4).
+- **Tell it:** while the task is live and the person may message it, Home's Ask line labelled "Tell it", with the placeholder "Add to it, change its plan, or ask it something", and "Send". Sending is a message to the task, never an edit of its specification.
+- **The foot:** the way's headline and line from the project's offered ways, found by the work's recipe set name and absent where the project no longer offers it; then Details.
+- **Acts:** Task's message, pause, resume and confirmed close (`task.md`, 4). A task that ended, landed, done, failed or closed, has no acts and no Tell it.
+- **On a phone,** under 760 px: the tag above the title and the title at 21 px; "Answer" under the question, at its left; the timeline's columns 40 px, 18 px and the rest, 8 px apart; the parts as Home's lines are on a phone; no Tell it.
 
 ## 3. Facts and reads
 
-Open the task document and tree by number. Establish project context
-from the authorized document, not a previously selected project. Read each
-requester by number, stopping when it is this work's root or when no
-available document within the same project and work continues the chain.
-Stop on an already read number as well. A retained ending is a valid
-answer; the lack of an answer is not an empty task.
-
-Read the ordinary direct-delegate set using the live tree/direct group
-and the ended delegates, merged by task number with the live copy winning.
-Use parent-keyed task lines to supply the parts' tracking, retained
-recipe and ordinary counts (Jig's `client/domain/contract/reads.md`, 1.1).
-Continue cut windows, without letting a read ending without value replace
-a known set. Read the report note in task scope as a goal does, and copy
-only its headline. Read open needs in this task's subtree, including a
-held closer. The inbox key and asker are distinct facts. The project's ways
-supply the tag palette and foot; the piece-reds filter supplies exact owed
-counts for this task and its displayed parts (`../../domain/red-findings.md`,
-10). The document's `last_activity`, tree deliveries and inbox/forge marks
-refresh their affected facts. Read through bounded handles, closing them
-on departure or credential change; discard late replies from those handles.
-Do not open Details' run, transcript, brief, spend or model reads. No
-label, way name or kind decides whether a task qualifies for the page.
-
-The now line is the task's report headline if present; otherwise the
-state's sentence in `../../draft/piece-page.md`, 4.1. No brief, report body,
-raw hold reason, task or pull request number, model or budget enters the
-rendered page. A validated short commit is not a pull request number.
+- **The task:** its document and tree, by number. The project comes from the document, never from a project chosen earlier. Each requester is read by number up the same work, root first, stopping at the work's root, at a requester outside the work and at one already read. A retained ending is an answer; a read with no answer is not an empty task.
+- **Its parts:** the tree's direct delegates and the ended delegates' pages, merged by number with the live copy winning. Each part's line gives its tracking, its recipe and its ordinary counts (jig's `client/domain/contract/reads.md`, 1.1). Cut windows are read on, and a read that ends without a value keeps the known set.
+- **The now line:** the headline of the task's report note, read in the task's scope as a goal's page reads it, else the state's sentence (`../../draft/piece-page.md`, 4.1). No brief, report body, hold reason, task or pull request number, model or budget reaches the page; a short commit is no pull request number.
+- **Its needs:** the inbox's open needs in the task's tree, a held closer's included.
+- **Its ways:** the project's offered ways, for the tag and the foot.
+- **Its reds:** the forge's findings filtered by piece (`../../domain/red-findings.md`, 10), for the task and each part shown. They give the exact owed counts and the timeline's red lines.
+- **Freshness:** the document's `last_activity`, the tree's deliveries and the inbox's and the forge's marks refresh what they touch. Reads close on leaving the page or on a change of sign-in, and their late replies are dropped. Details' reads, runs, transcript, brief, spend and model, are never opened, and no label, way name or kind decides whether a task has this page.
 
 ## 4. Timeline
 
-Read Jig's chronological history of this task and the public life of its
-ordinary direct delegates; include visible needs asked and answered across
-this task's tree. A child's retries and inner events are not this task's
-history. For a change and each direct child that is a change, read the
-forge's change history (`../../domain/landing-history.md`, 5.4); fetch the
-red events blamed on this task (`../../domain/red-findings.md`, 10.1).
-Known history remains readable if a title or branch is unavailable; never
-substitute a number, current branch or invented actor. Use the existing
-outcome and commit as fallback for the task's end if forge history is gone.
+The timeline holds the task's own events and those of its direct parts, from four sources the page merges by wall time:
 
-Merge wall newest first, ties by ascending source task then event identity,
-with a fixed order of source kinds for otherwise equal identities. Merge
-from ready ordered heads, advancing empty cut pages, before claiming the
-first dozen lines are newest. If a cursor expires reread the open window;
-do not append it as the next page. Keep reads within the owners' admission
-bounds. Only one event represents a landing shown both by Jig's ending
-and forge evidence; the forge supplies the known branch and commit.
-Repeats of a run after its first start and a gate's individual proof do
-not create new public starts or passed-check lines. Group first starts at
-one minute, even across a source page boundary. An operation that begins
-a set of required checks supplies one start, and the proof of that set,
-not a single gate, supplies one pass.
+1. **Jig's timeline of the task** (jig's `domain/tasks/history.md`), a page at a time: its batches of parts, its own and its parts' first starts, a person's words, amendments, holds and releases, and the needs asked and answered anywhere in its tree.
+2. **The documents the page holds:** the task's making, from its document, and its end; and each part's end, from its line, a part left out of Parts as cancelled included. The making's line follows the requester: "Started by you." where that is the person; "Started by you, from your chat “TITLE”." where it is the person's chat, whose document the page reads for it; "Planned by TITLE." where it is another task.
+3. **The forge's history of each change** among the task and its direct parts, read by change to its end and ordered by wall (`../../domain/landing-history.md`, 5.4).
+4. **The piece's findings rows:** a filing line and, once cleared, a clearing line (`../../domain/red-findings.md`, 10.1).
 
-The words and links follow `../../draft/piece-page.md`, 4.2. Commit and
-branch holes use typed landing evidence, not prose. Use a neutral sentence
-when an actor is unknown, and omit only the unavailable clause (“Landed.”
-without branch evidence, “Tests failed after TITLE landed.” without an
-exact count). Keep actually received person's message snippets bounded and
-quoted; do not copy any amended plan, internal receipt or person's typed
-answer as a choice. Display an accepted choice label or “You answered.”
-
-Use local-day dividers and clock per line, with the three-column rail and
-status dots in the accepted drawing (`../../draft/piece-page.md`, 3).
-Show 12 lines, not 12 raw records, then Show earlier when more remain.
-Reveal 12 more with each activation, reading the next pages as needed.
-Each event or grouped sentence draws once, without printing its key.
+- **Order:** newest first; equal times by ascending task, then by source in the order above, then by event number. A clock that stepped back may put a line out of order, and nothing guards against it.
+- **Twelve, then Show earlier:** the page shows the newest 12 lines. "Show earlier" stands under them where more remain, in the look of Home's folded "N more in the last 24 hours". Each press shows 12 more, reading Jig's next page first where the lines would reach past what has been read of it. A refresh builds the lines again from the sources and keeps how many are shown.
+- **One line per fact:** a task's end is drawn once, from the forge's landing, with its branch and short commit, or its setting aside where the forge has one, else from its document. Parts' first starts within one minute share a line. A landing operation's checks give one "Checks started", and the proof of its set one "Checks passed"; a gate's own proof and a run's later starts give none.
+- **Words and links** follow `../../draft/piece-page.md`, 4.2. A title links as a part's title does. An unknown actor gets a neutral sentence, and only a clause whose fact is missing is left out: "Landed." with no branch, "Tests failed after TITLE landed." with no count. A person's own words are quoted and bounded; an amended plan, a receipt or a typed answer is never copied, and an answer shows its chosen label or "You answered."
+- **Its look:** a day label above each day's lines, "Today", "Yesterday", else the weekday and date as the clock form spells them; a clock per line; the draft's three-column rail and dots (3, item 6), a failed end's dot a `--gf-signal` ring and a closed one's a `--gf-line-2` ring, each dot ringed by 3 px of the page's ground.
 
 ## 5. Checks
 
-Follow `../../draft/piece-page.md`, 8: focused address and reservation
-checks; page reduction with a milestone and an open need, nested parts,
-an ended land, new work without a note, and a project's own way; and
-focused rendering and merge cases for words, links, direct children, wall
-order, day groups and the twelve-line boundary. The browser tier's Home to
-piece to part story is compiled here and run after landing.
+Focused tests in the client's domain and view, as the draft's section 8 lists, each pinning what a person sees: the address and its reservation; a milestone with an open need, a nested part, an ended land, new work without a note and a project's own way; the timeline's words, links, order, day labels and twelve-line window. The states the look request names are pinned too: paused; no need and several; a part with parts of its own; a failed and a closed part; a failed and a closed piece; a day older than yesterday; a long trail title; a part's link. The browser tier's story from Home to a piece and its part is compiled with the goal and run after landing.
 
 ## 6. Later
 
-The terminal’s Work page, a single replacement for the existing Task layouts, a person’s field separate from the report headline, and timeline search or filters.
+The terminal's Work page, a single replacement for the existing Task layouts, a person's field separate from the report headline, and timeline search or filters.

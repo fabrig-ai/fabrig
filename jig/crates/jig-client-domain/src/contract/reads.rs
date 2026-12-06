@@ -343,28 +343,13 @@ pub struct TimelineTask {
     pub title: Box<[u8]>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum TimelineEnding {
-    Done,
-    Failed,
-    Cancelled { by: super::Actor },
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TimelineKind {
-    Made {
-        actor: Option<super::Actor>,
-        requester: Option<super::Actor>,
-        source: Option<TimelineTask>,
-    },
     Delegated {
         first: bool,
         members: Box<[TimelineTask]>,
     },
     FirstStart,
-    Ended {
-        ending: TimelineEnding,
-    },
     Words {
         sender: u64,
         snippet: Option<Box<[u8]>>,

@@ -111,6 +111,7 @@ fn row(number: u32, at: u64) -> w::FindingRow {
         cleared: None,
         no_longer_run: None,
         delivery: None,
+        tests: None,
     }
 }
 fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings {

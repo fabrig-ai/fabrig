@@ -6,10 +6,10 @@ use super::{End, Ending};
 use crate::Address;
 use crate::pages::{self, Request, activity};
 use alloc::boxed::Box;
-use core::cmp::Reverse;
 use jig_client::{Told, contract as c};
 use skein_lib::{Duration, List, Map, Queue, Set, Time, Wall};
-use stream::{Event, Key, Reply, Source, Stream};
+pub(super) use stream::Red;
+use stream::{Fact, Forge, Jig, Key};
 
 const WINDOW: u32 = 12;
 
@@ -109,6 +109,7 @@ pub(super) struct Subject {
     pub title: Title,
     pub forge: bool,
     pub end: Option<End>,
+    pub closed_by: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -118,18 +119,29 @@ pub(super) struct Context {
     pub party: Option<u64>,
     pub ready: bool,
     pub head: Subject,
+    pub made_at: Wall,
+    pub making: Kind,
+    pub reds: List<Red>,
     pub direct: Map<u64, Subject>,
     pub trail: Map<u64, Title>,
 }
 
 impl Context {
-    fn same(&self, other: &Self) -> bool {
+    fn same_reads(&self, other: &Self) -> bool {
         self.project == other.project
             && self.task == other.task
-            && self.party == other.party
             && self.ready == other.ready
-            && self.head == other.head
+            && self.head.forge == other.head.forge
             && self.direct.iter().eq(other.direct.iter())
+    }
+
+    fn same(&self, other: &Self) -> bool {
+        self.same_reads(other)
+            && self.party == other.party
+            && self.head == other.head
+            && self.made_at == other.made_at
+            && self.making == other.making
+            && self.reds == other.reds
             && self.trail.iter().eq(other.trail.iter())
     }
 
@@ -148,7 +160,6 @@ pub struct Timeline {
     want: u32,
     more: bool,
     dirty: bool,
-    reopened: bool,
     retry_at: Option<Time>,
     wait: Duration,
 }
@@ -187,7 +198,6 @@ impl Timeline {
             want: WINDOW,
             more: false,
             dirty: false,
-            reopened: false,
             retry_at: None,
             wait: activity::READ_FIRST,
         }
@@ -208,22 +218,20 @@ impl Timeline {
     }
 
     pub(super) fn sync(&mut self, context: Context, marked: bool, next: &mut u64, out: &mut Queue<Request>) {
-        let changed = match &self.context {
-            Some(held) => !held.same(&context),
-            None => true,
+        let (reads_changed, changed) = match &self.context {
+            Some(held) => (!held.same_reads(&context), !held.same(&context)),
+            None => (true, true),
         };
         self.context = Some(context);
-        if changed || marked {
-            self.dirty = true;
-            self.reopened = false;
-        }
-        // A newly discovered part or changed link must be included before publishing.
+        self.dirty |= marked;
         let ready = match &self.build {
             Some(build) => build.ready,
             None => false,
         };
-        if changed || (self.dirty && ready) {
+        if reads_changed || (self.dirty && ready) {
             self.restart(out);
+        }
+        if changed || marked {
             self.advance(next, out);
         }
     }
@@ -249,7 +257,8 @@ impl Timeline {
         {
             self.retry_at = None;
             if let Some(build) = &mut self.build {
-                build.unblock();
+                build.jig.retry();
+                build.forge.blocked = false;
             }
             self.advance(next, out);
         }
@@ -281,34 +290,16 @@ impl Timeline {
     pub(super) fn told(&mut self, now: Time, told: &Told, next: &mut u64, out: &mut Queue<Request>) -> bool {
         let Told::Page { handle, page } = told else { return false };
         let Some(build) = &mut self.build else { return false };
-        let Some(pos) = build.pending(*handle) else { return false };
-        let stream = build.all.get_mut(pos).expect("owned history stream");
         let context = self.context.as_ref().expect("an open history's scope");
-        stream.handle = None;
-        match stream.source.reply(page, context, stream) {
-            Reply::Page { rows, after } => {
-                for event in rows.into_boxed() {
-                    if let Some(outcome) = projection::outcome(&event, context) {
-                        build.outcomes.insert(event.key.task, outcome).expect("one ending per change");
-                    }
-                    stream.rows.push(event);
-                }
-                stream.finish_page(after);
-            }
-            Reply::Unavailable => stream.finish_page(None),
-            Reply::Busy => {
-                stream.blocked = true;
-                self.backoff(now);
-            }
-            Reply::Expired => {
-                self.restart(out);
-                if self.reopened {
-                    // Back off if even the replacement snapshot expired.
-                    self.backoff(now);
-                    return true;
-                }
-                self.reopened = true;
-            }
+        if build.jig.handle == Some(*handle) {
+            build.jig.page(page, context.task, &mut build.facts);
+        } else if build.forge.handle == Some(*handle) {
+            build.forge.page(page, context, &mut build.facts);
+        } else {
+            return false;
+        }
+        if build.jig.blocked || build.forge.blocked {
+            self.backoff(now);
         }
         self.advance(next, out);
         true
@@ -317,247 +308,139 @@ impl Timeline {
     fn advance(&mut self, next: &mut u64, out: &mut Queue<Request>) {
         let Some(context) = &self.context else { return };
         let Some(build) = &mut self.build else { return };
-        match build.advance(context, self.want, next, out) {
-            Progress::Waiting | Progress::Blocked => {}
-            Progress::Ready => {
-                if context.ready {
-                    self.lines.clear();
-                    for line in build.lines.as_slice().iter().take(skein_lib::usize_of(self.want)) {
-                        self.lines.push(line.clone()).expect("visible timeline window");
-                    }
-                    self.more = build.lines.len() > self.want;
-                    self.outcomes = build.outcomes.clone();
-                    self.reopened = false;
-                    self.wait = activity::READ_FIRST;
-                    self.retry_at = None;
-                }
-                if self.dirty {
-                    self.restart(out);
-                    self.advance(next, out);
-                }
-            }
+        build.ready = false;
+        if !build.jig.started {
+            build.jig.read(context.task, next, out);
+        }
+        if build.forge.load(context.project, next, out) || build.jig.handle.is_some() || build.jig.blocked {
+            return;
+        }
+        let window = ordered(&build.facts, context, self.want);
+        if build.jig.after.is_some() && window.needs_earlier(build.jig.oldest) {
+            build.jig.read(context.task, next, out);
+            return;
+        }
+        self.more = window.more || build.jig.after.is_some();
+        self.lines = window.lines;
+        self.outcomes = window.outcomes;
+        build.ready = true;
+        self.wait = activity::READ_FIRST;
+        self.retry_at = None;
+        if self.dirty {
+            self.restart(out);
+            self.advance(next, out);
         }
     }
 }
 
 #[derive(Debug)]
 struct Build {
-    all: List<Stream>,
-    lines: List<Line>,
-    outcomes: Map<u64, Outcome>,
-    endings: Set<(u64, Ending)>,
-    operations: Set<projection::Operation>,
-    /// Position of this minute's combined delegate starts in the visible order.
-    starts: Option<(u64, u32)>,
+    jig: Jig,
+    forge: Forge,
+    facts: Map<Key, Fact>,
     ready: bool,
-}
-
-#[derive(Clone, Copy)]
-enum Progress {
-    Waiting,
-    Blocked,
-    Ready,
 }
 
 impl Build {
     fn new(context: &Context) -> Self {
-        let mut all = List::uncapped();
-        for source in [Source::Jig, Source::Reds] {
-            all.push(Stream::new(source)).expect("history sources");
-        }
-        if context.head.forge {
-            all.push(Stream::new(Source::Forge(context.task))).expect("piece change");
-        }
-        for (task, subject) in &context.direct {
-            if subject.forge {
-                all.push(Stream::new(Source::Forge(*task))).expect("direct change");
-            }
-        }
-        all.push(stream::fallback(context)).expect("local ending facts");
-        Self {
-            all,
-            lines: List::uncapped(),
-            outcomes: Map::uncapped(),
-            endings: Set::with_capacity(u32::MAX),
-            operations: Set::with_capacity(u32::MAX),
-            starts: None,
-            ready: false,
-        }
-    }
-
-    fn pending(&self, handle: jig_client::Handle) -> Option<u32> {
-        for (pos, stream) in self.all.iter().enumerate() {
-            if stream.handle == Some(handle) {
-                return u32::try_from(pos).ok();
-            }
-        }
-        None
+        Self { jig: Jig::new(), forge: Forge::new(context), facts: Map::uncapped(), ready: false }
     }
 
     fn leave(&self, out: &mut Queue<Request>) {
-        for stream in &self.all {
-            if let Some(handle) = stream.handle {
-                pages::unwatch(handle, out);
-            }
+        for handle in [self.jig.handle, self.forge.handle].into_iter().flatten() {
+            pages::unwatch(handle, out);
         }
     }
+}
 
-    fn unblock(&mut self) {
-        for stream in self.all.iter_mut() {
-            stream.blocked = false;
+struct Window {
+    lines: List<Line>,
+    outcomes: Map<u64, Outcome>,
+    cutoff: Option<Key>,
+    last_start: Option<u64>,
+    more: bool,
+}
+
+impl Window {
+    fn needs_earlier(&self, oldest: Option<Key>) -> bool {
+        let (Some(cutoff), Some(oldest)) = (self.cutoff, oldest) else { return true };
+        // This is a demand boundary, not a validation of either page's order.
+        cutoff > oldest || self.last_start == Some(oldest.wall.0.as_secs() / 60)
+    }
+}
+
+fn ordered(facts: &Map<Key, Fact>, context: &Context, want: u32) -> Window {
+    let mut outcomes = Map::uncapped();
+    for (key, fact) in facts {
+        if let Fact::Forge(event) = fact
+            && !outcomes.contains_key(&key.task)
+            && let Some(outcome) = projection::outcome(event, context)
+        {
+            outcomes.insert(key.task, outcome).expect("one ending per change");
         }
     }
-
-    /// Admit at most one change-history read at once, independently of Jig and reds.
-    fn load(
-        &mut self,
-        context: &Context,
-        lookahead: Option<Source>,
-        next: &mut u64,
-        out: &mut Queue<Request>,
-    ) -> Progress {
-        let mut forge = true;
-        let mut progress = Progress::Ready;
-        for stream in &self.all {
-            if let Source::Forge(_) = stream.source
-                && stream.handle.is_some()
-            {
-                forge = false;
-            }
-        }
-        for stream in self.all.iter_mut() {
-            let source = stream.source;
-            if stream.ended || (!stream.rows.is_empty() && Some(source) != lookahead) {
-                continue;
-            }
-            if stream.blocked {
-                if let Progress::Ready = progress {
-                    progress = Progress::Blocked;
-                }
-                continue;
-            }
-            progress = Progress::Waiting;
-            if stream.handle.is_some() {
-                continue;
-            }
-            if let Source::Forge(_) = source {
-                if !forge {
+    let mut window = Window { lines: List::uncapped(), outcomes, cutoff: None, last_start: None, more: false };
+    let mut endings = Set::with_capacity(u32::MAX);
+    let mut operations = Set::with_capacity(u32::MAX);
+    let mut starts = None;
+    let local = stream::local(context);
+    let mut remote = facts.iter().peekable();
+    let mut local = local.iter().peekable();
+    loop {
+        let entry = match (remote.peek(), local.peek()) {
+            (Some((a, _)), Some((b, _))) if a < b => remote.next(),
+            (Some(_) | None, Some(_)) => local.next(),
+            (Some(_), None) => remote.next(),
+            (None, None) => break,
+        };
+        let (key, fact) = entry.expect("one source has a fact");
+        let wall = key.wall.0;
+        let line = match projection::line(key.task, fact, context, &window.outcomes) {
+            projection::Projected::Skip => continue,
+            projection::Projected::Line(kind) => Line { wall, kind, commit: None },
+            projection::Projected::End { kind, commit } => {
+                if !endings.insert(key.task).expect("one end per task") {
                     continue;
                 }
-                forge = false;
+                Line { wall, kind, commit }
             }
-            stream.read(context, next, out);
-        }
-        progress
-    }
-
-    fn advance(&mut self, context: &Context, want: u32, next: &mut u64, out: &mut Queue<Request>) -> Progress {
-        self.ready = false;
-        loop {
-            // A lookahead line proves there is more. But a group already being
-            // drawn is not sealed until every source has left its minute.
-            let head = self.head();
-            if self.lines.len() > want && self.starts.is_none() {
-                break;
-            }
-            let progress = self.load(context, None, next, out);
-            if let Progress::Waiting | Progress::Blocked = progress {
-                return progress;
-            }
-            let Some((pos, key)) = head else {
-                self.starts = None;
-                break;
-            };
-            let minute = key.wall.0.as_secs() / 60;
-            if let Some((held, _)) = self.starts
-                && held != minute
-            {
-                self.starts = None;
-                if self.lines.len() > want {
-                    break;
+            projection::Projected::Check { operation, kind } => {
+                if !operations.insert(operation).expect("one check line per operation") {
+                    continue;
                 }
+                Line { wall, kind, commit: None }
             }
-            if let Some(forge) = self.ending_lookahead(pos, key) {
-                return self.load(context, Some(forge), next, out);
-            }
-            let event = self.all.get_mut(pos).expect("ordered head's source").rows.pop().expect("ordered head");
-            self.project(event, context);
-        }
-        self.ready = true;
-        Progress::Ready
-    }
-
-    fn head(&self) -> Option<(u32, Key)> {
-        let mut head = None;
-        for (pos, stream) in self.all.iter().enumerate() {
-            if let Some(event) = stream.head()
-                && !older(head, event.key)
-            {
-                head = Some((u32::try_from(pos).expect("source list position"), event.key));
-            }
-        }
-        head
-    }
-
-    fn ending_lookahead(&self, pos: u32, key: Key) -> Option<Source> {
-        let head = self.all.get(pos)?.head()?;
-        if !head.is_fallback_end() || self.outcomes.contains_key(&key.task) {
-            return None;
-        }
-        let forge = Source::Forge(key.task);
-        for stream in &self.all {
-            if stream.source == forge && !stream.ended {
-                return Some(forge);
-            }
-        }
-        None
-    }
-
-    fn project(&mut self, event: Event, context: &Context) {
-        use projection::Projected;
-        let wall = event.key.wall.0;
-        let task = event.key.task;
-        match projection::line(event, context, &self.outcomes) {
-            Projected::Skip => {}
-            Projected::Line(kind) => self.push(wall, kind, None),
-            Projected::End { kind, state, commit } => {
-                if self.endings.insert((task, state)).expect("one line per ending of a task") {
-                    self.push(wall, kind, commit);
-                }
-            }
-            Projected::Check { operation, kind } => {
-                if self.operations.insert(operation).expect("one check line per set") {
-                    self.push(wall, kind, None);
-                }
-            }
-            Projected::Start(title) => {
-                if let Some((_, pos)) = self.starts
-                    && let Some(Line { kind: Kind::PartsStarted { parts }, .. }) = self.lines.get_mut(pos)
+            projection::Projected::Start(title) => {
+                let minute = wall.as_secs() / 60;
+                if let Some((held, pos)) = starts
+                    && minute == held
+                    && let Some(Line { kind: Kind::PartsStarted { parts }, .. }) = window.lines.get_mut(pos)
                 {
                     parts.push(title).expect("first starts in this minute");
-                } else {
-                    let pos = self.lines.len();
-                    let mut parts = List::uncapped();
-                    parts.push(title).expect("first start in this minute");
-                    self.push(wall, Kind::PartsStarted { parts }, None);
-                    self.starts = Some((wall.as_secs() / 60, pos));
+                    continue;
                 }
+                let mut parts = List::uncapped();
+                parts.push(title).expect("first start in this minute");
+                if !window.more && window.lines.len() < want {
+                    starts = Some((minute, window.lines.len()));
+                    window.last_start = Some(minute);
+                }
+                Line { wall, kind: Kind::PartsStarted { parts }, commit: None }
+            }
+        };
+        if window.lines.len() < want {
+            window.lines.push(line).expect("ordered timeline line");
+            if window.lines.len() == want {
+                window.cutoff = Some(*key);
+            }
+        } else {
+            window.more = true;
+            // Look no further than the first hidden line, unless a visible
+            // start could still get another title from this minute.
+            if window.last_start != Some(wall.as_secs() / 60) {
+                break;
             }
         }
     }
-
-    fn push(&mut self, wall: Wall, kind: Kind, commit: Option<[u8; 7]>) {
-        self.lines.push(Line { wall, kind, commit }).expect("ordered timeline line");
-    }
-}
-
-fn older(head: Option<(u32, Key)>, key: Key) -> bool {
-    match head {
-        Some((_, best)) => best <= key,
-        None => false,
-    }
-}
-
-const fn newest(wall: Wall) -> Reverse<Wall> {
-    Reverse(wall)
+    window
 }

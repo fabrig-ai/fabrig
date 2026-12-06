@@ -2,8 +2,7 @@ use crate::engine::{Peer, store as engine_store};
 use crate::reads;
 use crate::tests::*;
 use tasks::timeline::{
-    NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, TimelineEvent, TimelineFact, TimelineKind,
-    TimelineTask,
+    NeedIdentity, NeedObject, NeedQuestion, NeedScope, NeedText, TimelineEvent, TimelineKind, TimelineRow, TimelineTask,
 };
 
 #[test]
@@ -72,7 +71,7 @@ const OTHER: u64 = 3;
 const REPLY: ReplyTo = ReplyTo::new(Token::new(90));
 const QUESTION: u64 = 21;
 
-fn history_step(core: &mut Core, limits: &Limits, at: u64, event: tasks::Event) -> Box<[TimelineFact]> {
+fn history_step(core: &mut Core, limits: &Limits, at: u64, event: tasks::Event) -> Box<[TimelineRow]> {
     let env = Env { now: Time::from_nanos(at), wall: Wall::from_nanos(at), limits: *limits };
     let mut child = Queue::uncapped();
     tasks::step(&mut core.tasks, &env.with(limits.tasks), event, &mut child);
@@ -127,7 +126,7 @@ fn word(number: u64, from: tasks::Party, kind: tasks::MessageKind, words: &[u8],
     }
 }
 
-fn ask(core: &mut Core, limits: &Limits, message: u64, held_until: Option<Wall>, at: u64) -> Box<[TimelineFact]> {
+fn ask(core: &mut Core, limits: &Limits, message: u64, held_until: Option<Wall>, at: u64) -> Box<[TimelineRow]> {
     let mut word = word(message, tasks::Party::Task(ASKER), tasks::MessageKind::Question, b"Keep both?", at);
     word.passed = Some(tasks::Passed { task: PARENT, requester: true });
     history_step(
@@ -149,15 +148,28 @@ fn inbox(core: &Core, person: u64, message: u64) -> Option<people::Entry> {
     found
 }
 
-fn one_need(facts: &[TimelineFact]) -> &TimelineFact {
+fn one_need(rows: &[TimelineRow]) -> &TimelineRow {
     let mut found = None;
-    for fact in facts {
-        if let TimelineKind::NeedAsked { .. } | TimelineKind::NeedAnswered { .. } = fact.event.kind {
+    for row in rows {
+        if row.address == row.event.task.task
+            && let TimelineKind::NeedAsked { .. } | TimelineKind::NeedAnswered { .. } = row.event.kind
+        {
             assert!(found.is_none(), "one event, not another relay or retry");
-            found = Some(fact);
+            found = Some(row);
         }
     }
     found.expect("one retained need event")
+}
+
+fn assert_copies(rows: &[TimelineRow], source: &TimelineRow, expected: &[u64]) {
+    let mut addresses = List::with_capacity(u32::try_from(expected.len()).unwrap());
+    for row in rows {
+        if let TimelineKind::NeedAsked { .. } | TimelineKind::NeedAnswered { .. } = row.event.kind {
+            assert_eq!(row.event, source.event);
+            addresses.push(row.address).expect("one per timeline");
+        }
+    }
+    assert_eq!(addresses.as_slice(), expected);
 }
 
 #[test]
@@ -173,8 +185,9 @@ fn a_held_closer_question_records_the_first_visible_offer_and_the_real_answerer(
     };
     let asked = history_step(&mut core, &limits, 6, offer(tasks::EscalationHolder::Person(FIRST)));
     assert_eq!(inbox(&core, FIRST, QUESTION).unwrap().task, ASKER, "the held question uses its offered link");
-    let asked = one_need(&asked);
-    assert_eq!(asked.also.as_ref(), &[PARENT, ROOT]);
+    let asked_rows = asked;
+    let asked = one_need(&asked_rows);
+    assert_copies(&asked_rows, asked, &[PARENT, ROOT, ASKER]);
     assert_eq!(asked.event.task, TimelineTask { task: ASKER, title: Box::from(&b"Closing review"[..]) });
     assert_eq!(asked.event.at, Wall::from_nanos(6));
     let key = NeedIdentity { task: ASKER, object: NeedObject::Question { message: QUESTION } };
@@ -194,8 +207,9 @@ fn a_held_closer_question_records_the_first_visible_offer_and_the_real_answerer(
         word: word(number, tasks::Party::Person(FIRST), tasks::MessageKind::Answer { question: QUESTION }, b"Yes", 8),
     };
     let answered = history_step(&mut core, &limits, 8, answer(22));
-    let answered = one_need(&answered);
-    assert_eq!(answered.also, asked.also);
+    let answered_rows = answered;
+    let answered = one_need(&answered_rows);
+    assert_copies(&answered_rows, answered, &[PARENT, ROOT, ASKER]);
     assert_eq!(
         answered.event.kind,
         TimelineKind::NeedAnswered {
@@ -271,6 +285,13 @@ fn cold_reads(events: &[TimelineEvent], expected: &[(u64, &[u64])]) {
     );
     finish_people(&mut cold.people, &env);
     assert!(cold.tasks.task(ASKER).is_none(), "no live asker, question or relay participates in completion");
+    let last = events.last().expect("raw page with at least one row");
+    let next = Some(reads::TimelinePosition {
+        task: ROOT,
+        at: tasks::Newest::of(last.at.as_nanos()),
+        source: last.task.task,
+        number: last.number,
+    });
     for (party, walls) in expected {
         let Peer::Store(engine_store::Out::Load { load, .. }) = read_start(
             &mut cold,
@@ -287,7 +308,7 @@ fn cold_reads(events: &[TimelineEvent], expected: &[(u64, &[u64])]) {
             engine_store::Answer::Rows(engine_store::Rows::Timeline(Box::new(reads::TimelineRows {
                 task: ROOT,
                 project: PROJECT,
-                page: Ok(reads::TimelinePage { events: List::from_boxed(Box::from(events)), next: None }),
+                page: Ok(reads::TimelinePage { events: List::from_boxed(Box::from(events)), next }),
             }))),
         );
         let Some(reads::Answer::Timeline(page)) = answer else { panic!("{answer:?}") };
@@ -296,6 +317,7 @@ fn cold_reads(events: &[TimelineEvent], expected: &[(u64, &[u64])]) {
             visible.push(event.at.as_nanos()).unwrap();
         }
         assert_eq!(visible.as_slice(), *walls, "party {party}");
+        assert_eq!(page.next, next, "filtered rows still advance the cursor");
         for received in &page.events {
             assert!(events.contains(received), "completion preserves the owner payload");
         }
@@ -342,8 +364,9 @@ fn a_new_requester_can_see_their_resolution_but_does_not_inherit_the_ask() {
             ),
         },
     );
-    let answered = one_need(&answered);
-    assert_eq!(answered.also, asked.also);
+    let answered_rows = answered;
+    let answered = one_need(&answered_rows);
+    assert_copies(&answered_rows, answered, &[PARENT, ROOT, ASKER]);
     assert_eq!(
         answered.event.kind,
         TimelineKind::NeedAnswered {
@@ -452,9 +475,10 @@ fn a_role_scoped_escalation_keeps_the_hold_fact_and_accepted_choice() {
             holder: tasks::EscalationHolder::Role { project: PROJECT, role: people::Role::Member.number() },
         },
     );
-    let asked = one_need(&asked);
+    let asked_rows = asked;
+    let asked = one_need(&asked_rows);
     let key = NeedIdentity { task: ASKER, object: NeedObject::Escalation { revision } };
-    assert_eq!(asked.also.as_ref(), &[PARENT, ROOT]);
+    assert_copies(&asked_rows, asked, &[PARENT, ROOT, ASKER]);
     assert_eq!(
         asked.event.kind,
         TimelineKind::NeedAsked {
@@ -484,7 +508,7 @@ fn a_role_scoped_escalation_keeps_the_hold_fact_and_accepted_choice() {
     cold_reads(&[resolved.event.clone(), asked.event.clone()], &[(FIRST, &[]), (RESOLVER, &[6, 5]), (OTHER, &[6, 5])]);
 }
 
-fn assert_resolution(fact: &TimelineFact, key: NeedIdentity, person: u64, label: &[u8]) {
+fn assert_resolution(fact: &TimelineRow, key: NeedIdentity, person: u64, label: &[u8]) {
     let TimelineKind::NeedAnswered { need, actor, choice, .. } = &fact.event.kind else {
         panic!("resolution: {fact:?}")
     };

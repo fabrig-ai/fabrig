@@ -262,7 +262,7 @@ record HistoryLeftChange
 record HistoryBlamed
 enum HistoryLeave by hand
 record HistoryTask stands for task
-enum HistoryOf = history::Of to domain { change tuple, landing tuple, change_wall tuple }
+enum HistoryOf = history::Of to domain { change tuple, landing tuple }
 record HistoryRead = history::Query to domain { since via s::wall, until via s::wall, after via h::history_cursor }
 record HistoryInLanding = history::InLanding
 enum HistoryUnready = history::Unready

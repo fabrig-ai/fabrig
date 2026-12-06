@@ -32,7 +32,7 @@ fn issue(domain: &mut Domain, env: &Env<Limits>, load: u64, most: u32, after: Op
     Some(owner)
 }
 fn index(number: u64) -> forge::Stored {
-    forge::Stored::HistoryChange(forge::history::ChangeIndex { project: 3, change: 9, number, landing: None, at: None })
+    forge::Stored::HistoryChange(forge::history::ChangeIndex { project: 3, change: 9, number, landing: None })
 }
 fn terminal(domain: &mut Domain) -> forge::Event {
     let Some(Work::Forge(event)) = domain.work.pop() else { panic!("forge load terminal") };

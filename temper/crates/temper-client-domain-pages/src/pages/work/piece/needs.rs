@@ -7,7 +7,7 @@ use core::cmp::Reverse;
 use jig_client::{Handle, Readout, Told, contract as c};
 use skein_lib::{List, Map, Queue, Wall, bytes::copy_of};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Need {
     pub address: Address,
     pub card: inbox::Card,
@@ -115,7 +115,7 @@ impl Needs {
                     && card_matches(need.card.object, value)
                 {
                     need.card.page = Some(value.clone());
-                    need.asked = card_wall(value).or(need.asked);
+                    need.asked = inbox::waiting_since(value).or(need.asked);
                 }
                 self.read_cards(index.checked_add(1).expect("joined rows fit"), next, out);
                 return true;
@@ -161,7 +161,7 @@ impl Needs {
                 card.page.clone_from(&old.card.page);
             }
             let asked = match &card.page {
-                Some(value) => card_wall(value).or(row.at),
+                Some(value) => inbox::waiting_since(value).or(row.at),
                 None => row.at,
             };
             let asker_title = if row.task_number() == task.chip.task {
@@ -180,7 +180,7 @@ impl Needs {
         if cut {
             for (_, row) in &previous {
                 if !self.across.contains_key(&row.card.object) {
-                    joined.insert((Reverse(row.asked), row.card.object), copy_need(row)).expect("partial needs fit");
+                    joined.insert((Reverse(row.asked), row.card.object), (*row).clone()).expect("partial needs fit");
                 }
             }
         }
@@ -232,30 +232,6 @@ fn title<'a>(asker: u64, tree: &'a [c::TreeRow], parts: &'a [super::Part]) -> Op
         }
     }
     None
-}
-fn copy_need(row: &Need) -> Need {
-    Need {
-        address: row.address.clone(),
-        card: row.card.clone(),
-        task: row.task,
-        asker_title: row.asker_title.clone(),
-        asked: row.asked,
-    }
-}
-fn card_wall(value: &c::ReadValue) -> Option<Wall> {
-    if let c::ReadValue::Question(row) = value {
-        Some(row.since)
-    } else if let c::ReadValue::PersonTask(row) = value {
-        row.since
-    } else if let c::ReadValue::Proposal(row) = value {
-        Some(row.waiting.since)
-    } else if let c::ReadValue::Escalation(row) = value {
-        row.task.hold.as_ref()?.hold_wait_since
-    } else if let c::ReadValue::Words(row) = value {
-        Some(row.at)
-    } else {
-        None
-    }
 }
 fn card_matches(key: c::ObjectKey, value: &c::ReadValue) -> bool {
     if let c::ReadValue::Question(row) = value {

@@ -6,30 +6,25 @@ use jig_domain_core_vocabulary::{
     reads::{TimelinePage, TimelinePosition},
     tasks::{
         Newest, Party, ProposalKind,
-        timeline::{
-            NeedIdentity, NeedObject, NeedQuestion, NeedText, PersonForm, TimelineEnding, TimelineKind, TimelineTask,
-        },
+        timeline::{NeedIdentity, NeedObject, NeedQuestion, NeedText, PersonForm, TimelineKind, TimelineTask},
     },
 };
 use skein_lib::{List, Reader, Writer, length::len_u64};
 
-// A distinct cursor form, without changing any existing query's cursor layout.
-const TAG: &[u8] = b"JigTimeline\x01";
-const SIZE: usize = TAG.len() + 7 * 8;
+// The timeline cursor is the store row key (history.md, 3).
+const PREFIX: &[u8] = &[1, 1, 35];
+const SIZE: usize = PREFIX.len() + 4 * 8;
 
 pub(super) fn position(value: w::Cursor) -> Option<TimelinePosition> {
     if value.value.len() != SIZE {
         return None;
     }
     let mut reader = Reader::new(&value.value);
-    if reader.bytes(u32::try_from(TAG.len()).expect("fixed prefix width"))? != TAG {
+    if reader.bytes(u32::try_from(PREFIX.len()).expect("fixed prefix width"))? != PREFIX {
         return None;
     }
     Some(TimelinePosition {
-        party: reader.u64()?,
         task: reader.u64()?,
-        snapshot: reader.u64()?,
-        epoch: reader.u64()?,
         at: Newest::from_raw(reader.u64()?),
         source: reader.u64()?,
         number: reader.u64()?,
@@ -41,8 +36,8 @@ fn cursor(value: TimelinePosition, limits: &w::Limits) -> Result<w::Cursor, w::P
         return Err(w::paths::CURSOR_VALUE.problem(skein_codec::Reason::Bound));
     }
     let mut writer = Writer::new(SIZE);
-    writer.put(TAG).expect("fixed prefix");
-    for number in [value.party, value.task, value.snapshot, value.epoch, value.at.raw(), value.source, value.number] {
+    writer.put(PREFIX).expect("fixed prefix");
+    for number in [value.task, value.at.raw(), value.source, value.number] {
         writer.put(&number.to_be_bytes()).expect("fixed position");
     }
     Ok(w::Cursor { value: writer.finish() })
@@ -88,14 +83,6 @@ fn optional_actor(value: Option<Party>) -> Option<w::Actor> {
 
 fn kind(asker: u64, value: &TimelineKind) -> w::TimelineKind {
     match value {
-        TimelineKind::Made { actor: by, requester, source } => w::TimelineKind::Made(w::TimelineMade {
-            actor: optional_actor(*by),
-            requester: optional_actor(*requester),
-            source: match source {
-                Some(from) => Some(task(&from.task)),
-                None => None,
-            },
-        }),
         TimelineKind::Delegated { first, members } => {
             let mut rows = List::with_capacity(u32::try_from(members.len()).expect("admitted batch count"));
             for member in members {
@@ -104,15 +91,6 @@ fn kind(asker: u64, value: &TimelineKind) -> w::TimelineKind {
             w::TimelineKind::Delegated(w::TimelineDelegated { first: *first, members: rows })
         }
         TimelineKind::FirstStart => w::TimelineKind::FirstStart,
-        TimelineKind::Ended { ending } => w::TimelineKind::Ended(w::TimelineEnded {
-            ending: match ending {
-                TimelineEnding::Done => w::TimelineEnding::Done,
-                TimelineEnding::Failed => w::TimelineEnding::Failed,
-                TimelineEnding::Cancelled { by } => {
-                    w::TimelineEnding::Cancelled(w::TimelineCancelled { by: actor(*by) })
-                }
-            },
-        }),
         TimelineKind::Words { sender, snippet } => {
             w::TimelineKind::Words(w::TimelineWords { sender: *sender, snippet: snippet.clone() })
         }

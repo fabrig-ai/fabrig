@@ -59,6 +59,7 @@ fn old_sets() -> OwnerSets {
             "jig-store-core" => &family.keys[..1],
             // The kept registry text does not declare Order.
             "jig-store-registry" => &family.keys[..3],
+            "jig-store-tasks" => fixtures::TASK_KEYS_BEFORE_WORK,
             "jig-store-settings" => {
                 Box::leak(family.keys.iter().copied().filter(|key| key.root != "ProjectCharters").collect())
             }
@@ -289,9 +290,7 @@ fn registry(store: &mut Store) {
         let family = crate::STORE_FAMILIES.iter().find(|held| held.name == family).unwrap();
         let schema = schema::parse(text.as_bytes()).unwrap();
         for ty in family.types {
-            if (family.name == crate::owner_set::TASKS_FAMILY && ty.number == crate::owner_set::TIMELINE_TYPE)
-                || schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none()
-            {
+            if schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none() {
                 continue;
             }
             let id = schema.version();
@@ -407,17 +406,6 @@ fn read_back(disk: &mut Disk, store: &mut Store, calls: &[Record], activities: &
             range.after,
             found.iter().map(Record::key).collect::<Vec<_>>()
         );
-        let mut timeline = 0_u32;
-        found.retain(|row| {
-            if let Record::Tasks(tasks::Stored::Timeline(fact)) = row {
-                assert_eq!(fact.event.task.task, task);
-                timeline = timeline.checked_add(1).unwrap();
-                false
-            } else {
-                true
-            }
-        });
-        assert_eq!(timeline, 2, "the opening job kept making and settlement separately");
         assert_eq!(
             found,
             [

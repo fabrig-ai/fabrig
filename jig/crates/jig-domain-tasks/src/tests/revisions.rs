@@ -2341,7 +2341,7 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
     });
     let Some(Stored::Timeline(amended)) = amended else { panic!("has accepted amendment") };
     assert_eq!(amended.event.task.task, 3);
-    assert!(amended.also.is_empty());
+    assert_eq!(amended.address, 3);
     let seen: Vec<_> = h
         .stored
         .values()
@@ -2349,7 +2349,7 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
             let Stored::Timeline(row) = row else { return None };
             let TimelineKind::Delegated { first, members } = &row.event.kind else { return None };
             assert_eq!(row.event.task.task, 1);
-            assert!(row.also.is_empty());
+            assert_eq!(row.address, 1);
             Some((*first, members.iter().map(|member| member.task).collect::<Vec<_>>()))
         })
         .collect();
@@ -2367,23 +2367,22 @@ fn timeline_keeps_the_admitted_batches_not_their_walls_or_retries() {
         batch: Box::new([grandchild]),
     });
     assert!(h.domain.task(5).is_some());
-    for (number, parent) in [(5, 2), (2, 1)] {
-        h.send(Event::Cancel {
-            reply_to: to(),
-            by: Party::Person(9),
-            operation: Cancel { task: number, reason: Box::from(&b"Ended"[..]), grace: None, message: None },
-        });
-        h.send(Event::EffectsSettled { task: number });
-        h.send(Event::Settled { task: number });
-        let ending = h.stored.values().find(|row| {
-            let Stored::Timeline(fact) = row else { return false };
-            fact.event.task.task == number
-                && fact.event.kind
-                    == TimelineKind::Ended {
-                        ending: crate::timeline::TimelineEnding::Cancelled { by: Party::Person(9) },
-                    }
-        });
-        let Some(Stored::Timeline(ending)) = ending else { panic!("settled ending is retained") };
-        assert_eq!(ending.also.as_ref(), [parent]);
+    for number in [5, 2] {
+        for event in [
+            Event::Cancel {
+                reply_to: to(),
+                by: Party::Person(9),
+                operation: Cancel { task: number, reason: Box::from(&b"Ended"[..]), grace: None, message: None },
+            },
+            Event::EffectsSettled { task: number },
+            Event::Settled { task: number },
+        ] {
+            for request in h.send(event) {
+                if let Request::Save { record: Stored::Timeline(row) } = request {
+                    panic!("cancellation wrote a timeline event: {row:?}");
+                }
+            }
+        }
+        assert!(h.stored.contains_key(&Key::Ended(number)));
     }
 }

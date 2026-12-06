@@ -602,11 +602,7 @@ record InboxObjectTurn
 record InboxObjectResult
 enum InboxObject = c::InboxObject { turn = Reply }
 record TimelineTask = c::TimelineTask
-record TimelineMade
 record TimelineDelegated { members slice }
-record TimelineCancelled
-enum TimelineEnding = c::TimelineEnding
-record TimelineEnded
 record TimelineWords
 record TimelineActor
 record TimelineHeld

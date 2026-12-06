@@ -840,8 +840,7 @@ fn history_driver() -> (Driver, [u64; 2]) {
             | forge::Stored::HistoryEvent(_)
             | forge::Stored::HistoryChange(_)
             | forge::Stored::HistoryLanding(_)
-            | forge::Stored::HistoryLast(_)
-            | forge::Stored::HistoryWall(_) => Some(root::Record::Forge { row: Box::new(row.clone()) }),
+            | forge::Stored::HistoryLast(_) => Some(root::Record::Forge { row: Box::new(row.clone()) }),
             _ => None,
         })
         .collect();

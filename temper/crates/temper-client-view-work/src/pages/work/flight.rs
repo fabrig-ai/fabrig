@@ -8,7 +8,7 @@ use temper_client_domain::{
     forge::TourFocus,
     pages::{
         Act,
-        work::{DirectTask, DirectTaskState, EndedPiece, Outcome, Piece, Progress, WorkState},
+        work::{DirectTask, DirectTaskState, EndedPiece, Outcome, Piece, Progress, WorkState, piece::Ending},
     },
 };
 
@@ -51,11 +51,7 @@ impl Rows<'_> {
                     b.style(look::FLIGHT_NAME);
                     self.piece_name(b, piece);
                     if let Some(owed) = owed {
-                        b.open(Role::Text);
-                        b.style(look::FLIGHT_REDS);
-                        b.hint(&self.words.say(Word::HomeWorkRedOnMainTitle, &[]));
-                        b.run(Run::Plain, &owed);
-                        b.close();
+                        reds_cell(b, &owed, Some(&self.words.say(Word::HomeWorkRedOnMainTitle, &[])));
                     }
                     b.close();
                     if let (Some(count), Some(progress)) = (count, progress) {
@@ -118,21 +114,18 @@ impl Rows<'_> {
     }
 
     fn outcome(&self, b: &mut Builder, outcome: Outcome) {
-        let (mark, colour, word) = match outcome {
-            Outcome::Landed => ("✓", look::FLIGHT_GOOD, Word::GoalLandedAlone),
-            Outcome::Done => ("✓", look::FLIGHT_GOOD, Word::MsDone),
-            Outcome::Failed => ("✕", look::FLIGHT_SIGNAL, Word::GoalFailed),
-            Outcome::Closed => ("–", look::FLIGHT_MUTED, Word::GoalClosed),
-        };
+        let label = end_label(match outcome {
+            Outcome::Landed => Ending::Landed,
+            Outcome::Done => Ending::Done,
+            Outcome::Failed => Ending::Failed,
+            Outcome::Closed => Ending::Closed,
+        });
         b.open(Role::Text);
         b.style(look::FLIGHT_STATE);
         b.style(look::FLIGHT_MUTED);
-        b.open(Role::Text);
-        b.style(colour);
-        b.run(Run::Plain, mark.as_bytes());
-        b.close();
+        label.mark(b);
         b.text(Run::Plain, b" ");
-        self.words.text(b, word, &[]);
+        self.words.text(b, label.word, &[]);
         b.close();
     }
 
@@ -166,23 +159,28 @@ impl Rows<'_> {
     }
 
     fn piece_name(&mut self, b: &mut Builder, piece: &Piece) {
-        name_link(
-            b,
-            self.words,
-            self.bindings,
-            &piece.title,
-            piece_address(self.words.shell, piece.task),
-            piece.source_chat.as_deref(),
-        );
+        let from_chat = match (self.words.shell, piece.source_chat.as_deref()) {
+            (Shell::Browser, Some(chat)) => {
+                let opening = crate::shared::heading(chat);
+                let suffix = self.words.say(Word::WorkFromChat, &[Hole::Name(opening)]);
+                Some(skein_lib::bytes::concat(&[&piece.title, &suffix]))
+            }
+            (Shell::Browser, None) | (Shell::Terminal, Some(_) | None) => None,
+        };
+        let hint =
+            if self.words.shell == Shell::Browser { Some(from_chat.as_deref().unwrap_or(&piece.title)) } else { None };
+        name_link(b, self.words, self.bindings, &piece.title, piece_address(self.words.shell, piece.task), hint);
     }
 
     fn task_detail(&mut self, b: &mut Builder, row: &DirectTask) {
-        let (mark, good, word) = match row.state {
-            DirectTaskState::Landed => ("✓", true, Word::GoalLandedAlone),
-            DirectTaskState::Done => ("✓", true, Word::MsDone),
-            DirectTaskState::Running => ("▸", false, Word::Running),
-            DirectTaskState::Waiting => ("·", false, Word::HomeWorkWaiting),
-            DirectTaskState::Closed => ("–", false, Word::GoalClosed),
+        let label = match row.state {
+            DirectTaskState::Landed => end_label(Ending::Landed),
+            DirectTaskState::Done => end_label(Ending::Done),
+            DirectTaskState::Running => StateLabel { mark: "▸", colour: look::FLIGHT_MUTED, word: Word::Running },
+            DirectTaskState::Waiting => {
+                StateLabel { mark: "·", colour: look::FLIGHT_MUTED, word: Word::HomeWorkWaiting }
+            }
+            DirectTaskState::Closed => end_label(Ending::Closed),
         };
         let clock = match row.landed_at {
             Some(at) => Some(self.times.say(self.words, TimeForm::Clock, at)),
@@ -194,10 +192,10 @@ impl Rows<'_> {
                 task: row.task,
                 title: &row.title,
                 recipe: row.recipe.as_deref(),
-                mark,
-                good,
+                mark: label.mark,
+                good: label.colour == look::FLIGHT_GOOD,
                 count: clock.as_deref(),
-                state: &self.words.say(word, &[]),
+                state: &self.words.say(label.word, &[]),
             },
         );
     }
@@ -226,7 +224,8 @@ impl Rows<'_> {
             b.run(Run::Plain, recipe);
         }
         b.close();
-        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task }, None);
+        let hint = if self.words.shell == Shell::Browser { Some(row.title) } else { None };
+        name_link(b, self.words, self.bindings, row.title, Address::Task { task: row.task }, hint);
         b.close();
         if let Some(count) = row.count {
             count_cell(b, count);
@@ -270,25 +269,56 @@ pub(super) const fn piece_address(shell: Shell, task: u64) -> Address {
     }
 }
 
-fn name_link(
+pub(super) fn name_link(
     b: &mut Builder,
     words: &Words,
     bindings: &mut Bindings,
     title: &[u8],
     address: Address,
-    source_chat: Option<&[u8]>,
+    hint: Option<&[u8]>,
 ) {
     link(b, words, bindings, &crate::common::chat::row_title(title), address);
     b.style(look::FLIGHT_LINK);
-    if words.shell == Shell::Browser {
-        if let Some(chat) = source_chat {
-            let opening = crate::shared::heading(chat);
-            let suffix = words.say(Word::WorkFromChat, &[Hole::Name(opening)]);
-            b.hint(&skein_lib::bytes::concat(&[title, &suffix]));
-        } else {
-            b.hint(title);
-        }
+    if let Some(hint) = hint {
+        b.hint(hint);
     }
+    b.close();
+}
+
+pub(super) struct StateLabel {
+    pub(super) mark: &'static str,
+    pub(super) colour: Style,
+    pub(super) word: Word,
+}
+
+impl StateLabel {
+    pub(super) fn mark(&self, b: &mut Builder) {
+        b.open(Role::Text);
+        b.style(self.colour);
+        b.run(Run::Plain, self.mark.as_bytes());
+        b.close();
+    }
+}
+
+pub(super) const fn end_label(end: Ending) -> StateLabel {
+    let (mark, colour, word) = match end {
+        Ending::Landed => ("✓", look::FLIGHT_GOOD, Word::GoalLandedAlone),
+        Ending::Done => ("✓", look::FLIGHT_GOOD, Word::MsDone),
+        Ending::SetAside => ("–", look::FLIGHT_MUTED, Word::PieceAside),
+        Ending::Failed => ("✕", look::FLIGHT_SIGNAL, Word::GoalFailed),
+        Ending::Closed => ("–", look::FLIGHT_MUTED, Word::GoalClosed),
+        Ending::Ended => ("–", look::FLIGHT_MUTED, Word::MsEnded),
+    };
+    StateLabel { mark, colour, word }
+}
+
+pub(super) fn reds_cell(b: &mut Builder, owed: &[u8], hint: Option<&[u8]>) {
+    b.open(Role::Text);
+    b.style(look::FLIGHT_REDS);
+    if let Some(hint) = hint {
+        b.hint(hint);
+    }
+    b.run(Run::Plain, owed);
     b.close();
 }
 

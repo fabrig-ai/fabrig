@@ -33,8 +33,7 @@ pub(crate) fn submit(
     crate::directory::events_up(store, false, &mut events, above, below);
 }
 fn prepare(store: &mut Store, number: u64, ops: Box<[skein_kv::Op]>) -> Result<Box<[skein_kv::Op]>, CommitCheck> {
-    let ops = unique(ops, store.limits.store.ops).ok_or(CommitCheck::Capacity)?;
-    let mut ops = crate::logs::timeline::route(store, number, ops)?;
+    let mut ops = unique(ops, store.limits.store.ops).ok_or(CommitCheck::Capacity)?;
     for op in &mut ops {
         if let skein_kv::Op::Put { key, value } = op {
             store.registry.write(key, value).or(Err(CommitCheck::Encoding))?;

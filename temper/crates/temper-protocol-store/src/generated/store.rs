@@ -11864,7 +11864,7 @@ pub fn history_event_to_domain(record: crate::v25::HistoryEvent) -> temper_engin
 
 #[must_use]
 pub fn history_change_to_record(value: &temper_engine_domain_forge_vocabulary::history::ChangeIndex) -> crate::v25::HistoryChange {
-    let temper_engine_domain_forge_vocabulary::history::ChangeIndex { project: field_000000, change: field_000001, number: field_000002, landing: field_000003, at: field_000004 } = value;
+    let temper_engine_domain_forge_vocabulary::history::ChangeIndex { project: field_000000, change: field_000001, number: field_000002, landing: field_000003 } = value;
     crate::v25::HistoryChange {
         project: *field_000000,
         change: *field_000001,
@@ -11875,20 +11875,13 @@ pub fn history_change_to_record(value: &temper_engine_domain_forge_vocabulary::h
                 Some(converted)
             }
             None => None,
-        },
-        at: match field_000004 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_record(item);
-                Some(converted)
-            }
-            None => None,
         }
     }
 }
 
 #[must_use]
 pub fn history_change_to_domain(record: crate::v25::HistoryChange) -> temper_engine_domain_forge_vocabulary::history::ChangeIndex {
-    let crate::v25::HistoryChange { project: field_000000, change: field_000001, number: field_000002, landing: field_000003, at: field_000004 } = record;
+    let crate::v25::HistoryChange { project: field_000000, change: field_000001, number: field_000002, landing: field_000003 } = record;
     temper_engine_domain_forge_vocabulary::history::ChangeIndex {
         project: field_000000,
         change: field_000001,
@@ -11899,36 +11892,7 @@ pub fn history_change_to_domain(record: crate::v25::HistoryChange) -> temper_eng
                 Some(converted)
             }
             None => None,
-        },
-        at: match field_000004 {
-            Some(item) => {
-                let converted = skein_codec::convert::wall_to_domain(item);
-                Some(converted)
-            }
-            None => None,
         }
-    }
-}
-
-#[must_use]
-pub fn history_wall_to_record(value: &temper_engine_domain_forge_vocabulary::history::WallIndex) -> crate::v25::HistoryWall {
-    let temper_engine_domain_forge_vocabulary::history::WallIndex { project: field_000000, change: field_000001, number: field_000002, at: field_000003 } = value;
-    crate::v25::HistoryWall {
-        project: *field_000000,
-        change: *field_000001,
-        number: *field_000002,
-        at: skein_codec::convert::wall_to_record(field_000003)
-    }
-}
-
-#[must_use]
-pub fn history_wall_to_domain(record: crate::v25::HistoryWall) -> temper_engine_domain_forge_vocabulary::history::WallIndex {
-    let crate::v25::HistoryWall { project: field_000000, change: field_000001, number: field_000002, at: field_000003 } = record;
-    temper_engine_domain_forge_vocabulary::history::WallIndex {
-        project: field_000000,
-        change: field_000001,
-        number: field_000002,
-        at: skein_codec::convert::wall_to_domain(field_000003)
     }
 }
 

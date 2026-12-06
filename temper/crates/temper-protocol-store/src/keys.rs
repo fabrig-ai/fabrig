@@ -74,7 +74,6 @@ pub const KEYSPACES: jig_protocol_store::Keyspaces = jig_protocol_store::Keyspac
         (130, "temper.history-landing"),
         (131, "temper.history-last"),
         (HANDED_PIECE, "temper.handed-pieces"),
-        (HISTORY_WALL, "temper.history-wall"),
     ],
 };
 
@@ -160,8 +159,6 @@ pub const HISTORY_CHANGE: u8 = 129;
 pub const HISTORY_LANDING: u8 = 130;
 /// Landing history (temper/docs/design/domain/landing-history.md, 4.1).
 pub const HISTORY_LAST: u8 = 131;
-/// Change history, in recorded wall order (domain/landing-history.md, 5.4).
-pub const HISTORY_WALL: u8 = 133;
 
 fn write_name(writer: &mut KeyWriter, name: &forge::Name) {
     writer.u64(u64::from(name.forge)).u64(u64::from(name.repository));
@@ -253,9 +250,6 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
         }
         forge::Key::HistoryLast { project, number, change } => {
             writer.tag(HISTORY_LAST).u64(u64::from(*project)).u64(*number).u64(*change);
-        }
-        forge::Key::HistoryWall { project, change, wall_order, number } => {
-            writer.tag(HISTORY_WALL).u64(u64::from(*project)).u64(*change).u64(*wall_order).u64(*number);
         }
         forge::Key::Setting(key) => {
             writer.tag(SETTING).u64(u64::from(key.kind)).u64(u64::from(key.scope)).u64(u64::from(key.number));
@@ -663,12 +657,6 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
             project: u32::try_from(reader.u64()?).ok()?,
             number: reader.u64()?,
             change: reader.u64()?,
-        },
-        HISTORY_WALL => forge::Key::HistoryWall {
-            project: u32::try_from(reader.u64()?).ok()?,
-            change: reader.u64()?,
-            wall_order: reader.u64()?,
-            number: reader.u64()?,
         },
         DEVICE => forge::Key::Device { party: reader.u64()?, number: u32::try_from(reader.u64()?).ok()? },
         LANDED_DRAFT => {

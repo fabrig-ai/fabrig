@@ -545,7 +545,9 @@ pub fn fallback(state: goals::State, task: &c::Task, counts: Counts) -> Fallback
         }
     }
 }
-fn first_line(words: &[u8]) -> &[u8] {
+/// The first line of a task title or a report.
+#[must_use]
+pub fn first_line(words: &[u8]) -> &[u8] {
     match bytes::find(words, b"\n") {
         Some(end) => words.get(..end).expect("newline lies within the result"),
         None => words,

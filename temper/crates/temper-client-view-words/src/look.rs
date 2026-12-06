@@ -2006,7 +2006,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-now",
         b"temper-piece-progress",
         b"temper-piece-facts",
-        b"temper-piece-signal",
+        b"temper-reserved-1189",
         b"temper-piece-need",
         b"temper-piece-need-kicker",
         b"temper-piece-need-dot",
@@ -2017,7 +2017,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-tell",
         b"temper-piece-foot",
         b"temper-piece-fact",
-        b"temper-piece-timeline",
+        b"temper-reserved-1200",
         b"temper-piece-events",
         b"temper-piece-day",
         b"temper-piece-event",
@@ -2818,7 +2818,6 @@ pub const PIECE_TITLE: Style = Style { owner: owner(), token: 1185 };
 pub const PIECE_NOW: Style = Style { owner: owner(), token: 1186 };
 pub const PIECE_PROGRESS: Style = Style { owner: owner(), token: 1187 };
 pub const PIECE_FACTS: Style = Style { owner: owner(), token: 1188 };
-pub const PIECE_SIGNAL: Style = Style { owner: owner(), token: 1189 };
 pub const PIECE_NEED: Style = Style { owner: owner(), token: 1190 };
 pub const PIECE_NEED_KICKER: Style = Style { owner: owner(), token: 1191 };
 pub const PIECE_NEED_DOT: Style = Style { owner: owner(), token: 1192 };
@@ -2829,7 +2828,6 @@ pub const PIECE_NEED_WHEN: Style = Style { owner: owner(), token: 1196 };
 pub const PIECE_TELL: Style = Style { owner: owner(), token: 1197 };
 pub const PIECE_FOOT: Style = Style { owner: owner(), token: 1198 };
 pub const PIECE_FACT: Style = Style { owner: owner(), token: 1199 };
-pub const PIECE_TIMELINE: Style = Style { owner: owner(), token: 1200 };
 pub const PIECE_EVENTS: Style = Style { owner: owner(), token: 1201 };
 pub const PIECE_DAY: Style = Style { owner: owner(), token: 1202 };
 pub const PIECE_EVENT: Style = Style { owner: owner(), token: 1203 };

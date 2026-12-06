@@ -25,8 +25,6 @@ pub(super) fn as_task(value: &core::Record) -> Option<&tasks::TaskRecord> {
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
             | tasks::Stored::Timeline(_)
-            | tasks::Stored::TimelineIndex(_)
-            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Update(_)

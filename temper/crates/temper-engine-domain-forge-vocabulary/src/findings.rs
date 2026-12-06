@@ -632,6 +632,7 @@ pub struct FindingRow {
     pub cleared: Option<FindingClearing>,
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<Delivery>,
+    pub tests: Option<u32>,
 }
 /// The receipt and delivery state on a holder's reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -702,35 +703,6 @@ pub struct Findings {
     pub reds_owed: u32,
     pub areas_from: Option<AreaRevision>,
 }
-/// A page of the events attributable to one project and piece (domain/red-findings.md, 10.1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct RedHistory {
-    pub events: Box<[RedEvent]>,
-    pub next: Option<RedCursor>,
-}
-
-/// The cursor is opaque off the forge. It includes a scoped mark and an exclusive event key.
-pub type RedCursor = [u8; 41];
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct RedEvent {
-    pub finding: u32,
-    pub at: Wall,
-    pub kind: RedEventKind,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum RedEventKind {
-    Filed { tests: Option<u32> },
-    Cleared,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum RedHistoryRefusal {
-    Stale,
-    Refused,
-}
-
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingAnswer {
     pub row: FindingRow,
@@ -802,6 +774,7 @@ impl Finding {
             },
             no_longer_run: None,
             delivery: self.delivery(holder),
+            tests: self.filed_tests,
         }
     }
 

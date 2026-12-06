@@ -336,6 +336,7 @@ fn row(number: u32) -> f::FindingRow {
         cleared: None,
         no_longer_run: None,
         delivery: None,
+        tests: None,
     }
 }
 #[test]

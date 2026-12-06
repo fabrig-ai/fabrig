@@ -178,9 +178,10 @@ party reads is therefore never lost by a crash.
   many more. The last page says whether older revisions were forgotten.
   It is read, never watched: the `settings`' mark says a revision came.
 
-- **`Timeline { task, after }`:** the wall-ordered history of the task,
-  its ordinary direct delegates' admission, first starts and ends, and
-  the eligible needs of its subtree (`../../../domain/tasks/history.md`, 3).
+- **`Timeline { task, after }`:** a page of the task's timeline, newest
+  first: its batches of parts, its own and its direct parts' first
+  starts, a person's words, amendments, holds and releases, and the needs
+  asked and answered in its tree (`../../../domain/tasks/history.md`, 3).
   Its opaque cursor is independent of `History` and `Activity`.
 
 ### 1.1 Task queries

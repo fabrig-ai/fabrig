@@ -60,18 +60,10 @@ impl Need<'_> {
             Self::Follow { row, .. } => return row.since,
             Self::Card(card) => card,
         };
-        let since = if let Some(ReadValue::Question(row)) = &card.page {
-            Some(row.since)
-        } else if let Some(ReadValue::PersonTask(row)) = &card.page {
-            row.since
-        } else if let Some(ReadValue::Proposal(row)) = &card.page {
-            Some(row.waiting.since)
-        } else if let Some(ReadValue::Escalation(row)) = &card.page
-            && let Some(hold) = &row.task.hold
-        {
-            hold.hold_wait_since
-        } else {
-            None
+        let since = match &card.page {
+            // Words are ordered by the inbox row, not by the message's own clock.
+            Some(ReadValue::Words(_)) | None => None,
+            Some(page) => super::inbox::waiting_since(page),
         };
         match since {
             Some(since) => since,

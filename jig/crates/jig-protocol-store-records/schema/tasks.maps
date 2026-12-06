@@ -368,12 +368,7 @@ record NeedScope = tl::NeedScope { audience slice }
 record Exposure = tl::Exposure { also slice }
 record TimelineProgress = tl::TimelineProgress { open slice }
 record TimelineTask = tl::TimelineTask
-record TimelineSource = tl::TimelineSource
-record TimelineMade
 record TimelineDelegated { members slice }
-record TimelineCancelled
-enum TimelineEnding = tl::TimelineEnding
-record TimelineEnded
 record TimelineWords
 record TimelineActor
 record TimelineHeld
@@ -388,9 +383,6 @@ record TimelineNeedAsked
 record TimelineNeedAnswered
 enum TimelineKind = tl::TimelineKind
 record TimelineEvent = tl::TimelineEvent { at via s::wall }
-record TimelineFact = tl::TimelineFact { also slice }
-record TimelineIndex = tl::TimelineIndex { at via s::wall }
-record TimelineSeal = tl::TimelineSeal
 
 record TaskHistory by hand # part of the flat TaskRecord
 record TaskRun by hand # part of the flat TaskRecord

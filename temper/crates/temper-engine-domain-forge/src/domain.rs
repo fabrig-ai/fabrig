@@ -326,8 +326,6 @@ pub struct Domain {
     pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
-    pub(crate) red_history_marks: Map<(u32, u64), [u64; 2]>,
-    pub(crate) red_history_serial: u64,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
     pub(crate) repairs_asked: Set<u64>,
@@ -1232,8 +1230,6 @@ impl Domain {
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
-            red_history_marks: Map::uncapped(),
-            red_history_serial: 0,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
@@ -12186,7 +12182,6 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        | Stored::HistoryWall(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.

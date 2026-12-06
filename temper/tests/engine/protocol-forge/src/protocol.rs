@@ -1000,12 +1000,6 @@ fn key(row: &top::Stored) -> top::Key {
         top::Stored::HistoryLast(row) => {
             top::Key::HistoryLast { project: row.project, number: row.number, change: row.change }
         }
-        top::Stored::HistoryWall(row) => top::Key::HistoryWall {
-            project: row.project,
-            change: row.change,
-            wall_order: !row.at.as_nanos(),
-            number: row.number,
-        },
         top::Stored::Landing(row) => top::Key::Landing(row.landing.task),
         top::Stored::Receipt { key, .. } => top::Key::Receipt(key.clone()),
         top::Stored::Call { key, .. } => top::Key::Call(*key),

@@ -923,13 +923,10 @@ pub struct RevisionsPage {
     pub forgotten: bool,
 }
 
-/// An exclusive wall-index position in one party's first-page snapshot.
+/// The last row key consumed by a timeline page.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct TimelinePosition {
-    pub party: u64,
     pub task: u64,
-    pub snapshot: u64,
-    pub epoch: u64,
     pub at: tasks::Newest,
     pub source: u64,
     pub number: u64,

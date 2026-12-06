@@ -418,10 +418,11 @@ serve their existing views; the piece filter serves any task by number.
   routed to, a drop's reason, and its clearing, the tier (its
   signature's source), the run and the time. These filters take no state
   and no `mine`. The piece filter supplies the exact count of matching
-  uncleared red findings before cutting rows. For Work's timeline, an
-  independent piece-red read pages filing and clearing from the full matching
-  set, wall newest first even when a clearing belongs to an old finding. The
-  client takes no facts from titles or bodies. See section 10.1.
+  uncleared red findings before cutting rows. Each row also carries
+  `tests`, the number of tests its filing named where it kept one (the
+  finding's `filed_tests`), an added field of the client's wire whose
+  default is none, so Work's timeline words a filing from the row alone
+  (10.1).
 - **Its key and marks:** a filtered subject's key holds the task number
   within the filter's kind, since task numbers are the
   deployment's, never reused, and its document is made in its watch's
@@ -473,20 +474,16 @@ serve their existing views; the piece filter serves any task by number.
   triager's acts on a red are the draft's sections 7 and 8, which move
   the host tools' contract once for them.
 
-### 10.1 Work's red events
+### 10.1 Work's red lines
 
-Read by project and `Piece(task)`, in the same scope as the filtered watch.
-The page carries at most 32 events. Each gives the finding identity, wall,
-filing or clearing, the typed tests count where applicable, and the task
-that matched. For a piece use the piece itself for the title; for a change
-use that change. A finding produces at most one event of each kind per
-subject. Older data lacking a count still give a red event, not an invented
-count. An exclusive cursor is bound to the subject and its findings mark,
-with order by descending wall and ascending finding number and kind; a
-changed mark makes a continuation stale rather than silently skipping or
-repeating an event. This projection scans the bounded project's findings
-and needs no second copy of the finding or tests. The watch's mark refreshes
-this stream independently of task activity.
+Work's timeline (`../client/pages/piece.md`, 4) takes a piece's red lines
+from the rows of its filtered subject, which the page already watches for
+its owed reds: a red finding's row gives a filing line at its `at`, with
+its `tests` where the row has them, and, once cleared, a clearing line at
+its clearing's `at`. Each line names the piece. A finding past the
+subject's 128 rows gives no line. The forge keeps no read beside the
+subject for these lines, and the page takes no fact from a title or a
+body. The subject's mark refreshes them, as it refreshes the owed count.
 
 ## 11. The world
 

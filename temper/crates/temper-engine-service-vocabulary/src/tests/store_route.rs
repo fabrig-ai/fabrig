@@ -1594,10 +1594,9 @@ fn history_loads_use_application_intervals_and_continue_past_the_exact_index_key
         }
         skein_kv::Range::prefix(&bytes.finish())
     }
-    let cases: [(H, Box<[skein_kv::Range]>); 6] = [
+    let cases: [(H, Box<[skein_kv::Range]>); 5] = [
         (H::Events { project: 3 }, Box::new([prefix(128, &[3])])),
         (H::Change { project: 3, change: 9 }, Box::new([prefix(129, &[3, 9])])),
-        (H::ChangeWall { project: 3, change: 9 }, Box::new([prefix(133, &[3, 9])])),
         (H::Landing { project: 3, landing: 9 }, Box::new([prefix(130, &[3, 9])])),
         (H::Last { project: 3 }, Box::new([prefix(131, &[3])])),
         (
@@ -1663,7 +1662,6 @@ fn history_application_rows_decode_as_stored_without_entering_the_restart() {
         change: 9,
         number: 4,
         landing: Some(7),
-        at: Some(skein_lib::Wall::from_nanos(42)),
     });
     let request = route::down(
         &mut routes,

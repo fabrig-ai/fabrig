@@ -650,8 +650,7 @@ record HistoryUnreadyStep
 enum HistoryWhat = h::What
 record HistoryDestination = h::Destination
 record HistoryEvent = h::Event { at via s::wall, source_at via s::wall }
-record HistoryChange = h::ChangeIndex { at via s::wall }
-record HistoryWall = h::WallIndex { at via s::wall }
+record HistoryChange = h::ChangeIndex {}
 record HistoryLanding = h::LandingIndex
 record HistoryLast = h::Last { at via s::wall }
 record TaskRelease = d::TaskRelease { at via s::wall, measured = measure }

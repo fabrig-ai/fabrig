@@ -25,15 +25,13 @@ use temper_client_protocol_wire::v1 as w;
 /// Work uses the same complete In flight list as Dashboard, followed by the ended index.
 pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     let flight = work::flight(root, project);
-    let name = super::project_name(root.pages().me(root.client()), project)
-        .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
     b.style(look::WORK_HISTORY);
     b.open(Role::Slot);
     b.style(look::WORK_INTRO);
-    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name)]));
+    text(b, Role::Paragraph, look::WORK_KICKER, &project_label(words, root.pages().me(root.client()), project));
     if let Some(flight) = &flight
         && flight.usable
     {
@@ -53,7 +51,7 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     if let Some(history) = work::history(root, project)
         && (!history.pieces.is_empty() || history.more)
     {
-        section(b, words, &words.say(Word::WorkEndedSection, &[]), Some(Word::WorkNewestFirst));
+        section(b, words, &words.say(Word::WorkEndedSection, &[]), None, Some(Word::WorkNewestFirst));
         rows.ended(b, history.pieces.as_slice());
         if history.more {
             b.open(Role::Button);
@@ -92,7 +90,7 @@ impl Rows<'_> {
             && !flight.pieces.is_empty()
         {
             let name = self.words.say(Word::WorkFlightSection, &[Hole::Number(u64::from(flight.pieces.len()))]);
-            section(b, self.words, &name, Some(Word::WorkNewest));
+            section(b, self.words, &name, None, Some(Word::WorkNewest));
             flight_refusals(b, self.root, self.words, self.project);
             self.draw(b, flight.pieces.as_slice());
             b.close();
@@ -125,11 +123,9 @@ pub(crate) fn head(
         Some(facts) => Some(work::place(&facts, times.now)),
         None => None,
     };
-    let name = super::project_name(root.pages().me(root.client()), project)
-        .unwrap_or(words.say(Word::Project, &[Hole::Number(u64::from(project))]));
     b.open(Role::Slot);
     b.style(look::WORK_INTRO);
-    text(b, Role::Paragraph, look::WORK_KICKER, &words.say(Word::WorkKicker, &[Hole::Name(name)]));
+    text(b, Role::Paragraph, look::WORK_KICKER, &project_label(words, root.pages().me(root.client()), project));
     if let Some(placed) = &placed
         && placed.known
     {
@@ -283,14 +279,22 @@ fn goals_current(address: &Address, project: u32) -> bool {
     if let Address::Goals { project: open, .. } = address { *open == project } else { false }
 }
 
-// With a right-side link, the caller closes the head after adding it.
-fn section(b: &mut Builder, words: &Words, name: &[u8], quiet: Option<Word>) {
+fn project_label(words: &Words, me: Option<&jig_client::contract::Me>, project: u32) -> Box<[u8]> {
+    let name = match super::project_name(me, project) {
+        Some(name) => name,
+        None => words.say(Word::Project, &[Hole::Number(u64::from(project))]),
+    };
+    words.say(Word::WorkKicker, &[Hole::Name(name)])
+}
+
+// Without a byline, the caller closes the head after any right-side link.
+fn section(b: &mut Builder, words: &Words, title: &[u8], label: Option<&[u8]>, quiet: Option<Word>) {
     b.open(Role::Region);
-    b.name(name);
+    b.name(label.unwrap_or(title));
     b.style(look::WORK_SECTION);
     b.open(Role::Slot);
     b.style(look::WORK_SECTION_HEAD);
-    text(b, Role::Heading { level: 2 }, look::GOALS_SECTION_TITLE, name);
+    text(b, Role::Heading { level: 2 }, look::GOALS_SECTION_TITLE, title);
     if let Some(quiet) = quiet {
         text(b, Role::Paragraph, look::WORK_BYLINE, &words.say(quiet, &[]));
         b.close();

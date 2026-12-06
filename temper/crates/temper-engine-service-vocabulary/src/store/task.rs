@@ -128,8 +128,6 @@ fn task_key(key: &TaskKey) -> Option<u64> {
         | TaskKey::Ended(task)
         | TaskKey::History { task, .. }
         | TaskKey::Timeline { task, .. }
-        | TaskKey::TimelineIndex { address: task, .. }
-        | TaskKey::TimelineSeal(task)
         | TaskKey::Activity { task, .. }
         | TaskKey::EndedDelegate { task, .. }
         | TaskKey::Delegate { task, .. }

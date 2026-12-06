@@ -290,6 +290,10 @@ pub(super) fn link(b: &mut Builder, bindings: &mut Bindings, title: &[u8], addre
     b.close();
 }
 
+pub(super) fn band_kicker(w: &Words, title: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[&w.say(Word::NeedsYou, &[]), &w.say(Word::ToolSeparator, &[]), title])
+}
+
 pub(super) fn kicker(root: &Domain, w: &Words, filter: Filter) -> Box<[u8]> {
     if let Some(project) = filter.project {
         w.say(Word::NeedsProject, &[Hole::Name(lines::project_name(root, w, project))])

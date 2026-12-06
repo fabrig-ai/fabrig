@@ -153,7 +153,6 @@ pub fn evidence(forge: u16, rows: &[(Box<[u8]>, Box<[u8]>)], limits: &d::Limits)
             | d::Stored::HistoryChange(_)
             | d::Stored::HistoryLanding(_)
             | d::Stored::HistoryLast(_)
-            | d::Stored::HistoryWall(_)
             | d::Stored::Flight { .. }
             | d::Stored::Call { .. }
             | d::Stored::ProposedEffect(_)

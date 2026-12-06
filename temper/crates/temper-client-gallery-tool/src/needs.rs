@@ -570,6 +570,7 @@ fn finding() -> temper_client_protocol_wire::v1::Findings {
         cleared: None,
         no_longer_run: None,
         delivery: None,
+        tests: None,
     };
     let area = w::AreaRow {
         name: b"view".as_slice().into(),

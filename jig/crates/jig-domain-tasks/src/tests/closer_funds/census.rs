@@ -37,15 +37,7 @@ fn assert_ended_closer(h: &Harness, task: u64, status: SummaryEnding) {
     assert!(row.is_closer());
     assert!(summary.is_closer());
     assert_eq!(summary.ending, status);
-    let mut lifecycle = 0_u32;
     for value in h.stored.values() {
-        if let Stored::Timeline(fact) = value
-            && fact.event.task.task == task
-            && let crate::timeline::TimelineKind::Ended { .. } = fact.event.kind
-        {
-            assert_eq!(fact.also.as_ref(), &[]);
-            lifecycle = lifecycle.checked_add(1).unwrap();
-        }
         if let Stored::Timeline(fact) = value
             && let crate::timeline::TimelineKind::Delegated { members, .. } = &fact.event.kind
         {
@@ -54,7 +46,56 @@ fn assert_ended_closer(h: &Harness, task: u64, status: SummaryEnding) {
             }
         }
     }
-    assert_eq!(lifecycle, 1);
+}
+
+#[test]
+fn a_root_timeline_keeps_the_batch_and_first_starts_not_makings_or_ends() {
+    use crate::timeline::{TimelineKind, TimelineTask};
+    use skein_lib::{List, Wall};
+
+    let mut h = Harness::new();
+    let mut root = task(TASK, &[]);
+    root.numbers.budget = TASK_BUDGET;
+    root.authority.budget.spend = TASK_BUDGET;
+    h.make([root].into());
+    h.env.wall = Wall::from_nanos(10);
+    start(&mut h, TASK, RUN_BUDGET);
+    h.env.wall = Wall::from_nanos(20);
+    child(&mut h, TASK, ENDED, 100);
+    let part = TimelineTask::from_record(h.domain.task(ENDED).expect("admitted part"));
+    h.env.wall = Wall::from_nanos(30);
+    finish(&mut h, ENDED, 10);
+    h.env.wall = Wall::from_nanos(40);
+    answer(
+        &mut h,
+        TASK,
+        FIRST_RUN_SPEND,
+        End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+    );
+    settle(&mut h, TASK);
+    for number in [TASK, ENDED] {
+        let Stored::Ended(task) = &h.stored[&Key::Ended(number)] else { panic!("retained task {number}") };
+        let Phase::Ended(crate::Ending::Done(_)) = task.phase else { panic!("task {number} did not finish") };
+    }
+
+    let mut root_events = List::with_capacity(3);
+    for value in h.stored.values() {
+        if let Stored::Timeline(row) = value
+            && row.address == TASK
+        {
+            root_events
+                .push((row.event.task.task, row.event.number, row.event.kind.clone()))
+                .expect("only three events on the root timeline");
+        }
+    }
+    assert_eq!(
+        root_events.as_slice(),
+        &[
+            (ENDED, 1, TimelineKind::FirstStart),
+            (TASK, 2, TimelineKind::Delegated { first: true, members: Box::new([part]) }),
+            (TASK, 1, TimelineKind::FirstStart),
+        ]
+    );
 }
 
 #[test]

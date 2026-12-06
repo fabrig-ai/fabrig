@@ -390,8 +390,7 @@ fn judge(row: &JobRow, present: &Present, bounds: &Bounds) -> Result<Judged, Job
         | Stored::HistoryEvent(_)
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
-        | Stored::HistoryLast(_)
-        | Stored::HistoryWall(_) => return Err(unreadable(&row.key, family)),
+        | Stored::HistoryLast(_) => return Err(unreadable(&row.key, family)),
     };
     for repository in repositories.into_boxed() {
         if present.missing(repository, kind) {

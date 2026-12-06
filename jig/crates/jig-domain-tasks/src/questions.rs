@@ -893,8 +893,6 @@ fn live_save(request: &Request) -> Option<crate::Key> {
         | crate::Stored::Retention(_)
         | crate::Stored::Attempt(_)
         | crate::Stored::Timeline(_)
-        | crate::Stored::TimelineIndex(_)
-        | crate::Stored::TimelineSeal(_)
         | crate::Stored::Hold(_)
         | crate::Stored::PlacedHold(_)
         | crate::Stored::Update(_)

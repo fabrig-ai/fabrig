@@ -66,10 +66,8 @@ impl Domain {
             destination,
         };
         let change_index = event.change_index();
-        let wall_index = WallIndex::from_event(&event);
         save(out, Stored::HistoryEvent(event));
         save(out, Stored::HistoryChange(change_index));
-        save(out, Stored::HistoryWall(wall_index));
         if let Some(landing) = landing {
             if let Some(row) = self.landing.rows.get_mut(&landing.task) {
                 row.last_event = Some(wall);
