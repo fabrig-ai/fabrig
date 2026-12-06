@@ -1,11 +1,11 @@
 //! Activity summaries and whole turns (temper/docs/design/domain/agent/ask-temper.md, 1 and 4).
-use super::{count, join, words};
+use super::{finish_list, join, list_part, words};
 use alloc::boxed::Box;
 use jig_domain_core::reads::{Answer, EndedValue, PageRow, PageTurn, Why};
 use jig_domain_core::tasks as t;
 use jig_protocol_transcript as c;
 use skein_lib::{List, bytes};
-use temper_engine_domain::SeeNames;
+use temper_engine_domain::{SeeGroup, SeeNames};
 
 fn name(attempt: u64, turn: u32) -> Box<[u8]> {
     join(&[&words::number(attempt), b".", &words::number(u64::from(turn))])
@@ -57,19 +57,27 @@ fn decode(
     }
 }
 
-pub(super) fn activity(task: u64, answer: &Answer, names: &SeeNames, lines: &mut List<Box<[u8]>>) {
+pub(super) fn activity(
+    task: u64,
+    answer: &Answer,
+    names: &SeeNames,
+    line: &[u8],
+    continued: bool,
+    lines: &mut List<Box<[u8]>>,
+) -> Option<Box<[u8]>> {
     let Answer::Page(page) = answer else {
         lines.push(b"activity: not read\n".as_slice().into()).expect("unread activity");
-        return;
+        return None;
     };
-    let more = page.before.is_some() || page.next.is_some() || page.cut;
+    let earlier = page.before.as_ref().or(page.next.as_ref());
+    let part = list_part(line, SeeGroup::Activity, page.rows.len(), earlier, page.cut, continued);
     lines
         .push(join(&[
             b"activity of task ",
             &words::number(task),
             b": ",
-            &count(page.rows.len(), more),
-            if page.rows.is_empty() && !more { b", oldest first\n" } else { b" events, oldest first\n" },
+            &part.count,
+            if page.rows.is_empty() { b", oldest first\n" } else { b" events, oldest first\n" },
         ]))
         .expect("activity heading");
     // The core supplies its end-page in descending commit position, not wall time.
@@ -125,9 +133,14 @@ pub(super) fn activity(task: u64, answer: &Answer, names: &SeeNames, lines: &mut
             .push(join(&[&words::time(line.at), " · ".as_bytes(), &who, " · ".as_bytes(), &what, b"\n"]))
             .expect("activity line");
     }
-    if more {
-        lines.push(b"earlier events not read\n".as_slice().into()).expect("earlier activity");
+    if !page.rows.is_empty() {
+        if let Some(token) = &part.more {
+            lines.push(join(&[b"earlier events: read on with more: ", token, b"\n"])).expect("earlier activity");
+        } else if earlier.is_some() || page.cut {
+            lines.push(b"earlier events not read\n".as_slice().into()).expect("earlier activity unavailable");
+        }
     }
+    finish_list(part, lines)
 }
 
 fn party(value: t::Party, names: &SeeNames) -> Box<[u8]> {

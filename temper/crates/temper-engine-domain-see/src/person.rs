@@ -123,7 +123,7 @@ fn keep_goals(rows: &mut List<documents::TaskLine>) {
 
 /// The next read depends only on the address, its project and the answers gathered so far.
 #[must_use]
-pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
+pub fn next(address: &Address, project: u32, gathered: &Gathered, group: Option<SeeGroup>) -> Step {
     if let Some(first) = &gathered.first {
         if let Some(why) = refused(first) {
             return Step::Deliver(Some(why));
@@ -147,7 +147,7 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
                 description: None,
                 from: None,
             }),
-            Address::Tree { number } => Step::Read(tree(project, *number, true)),
+            Address::Tree { number } => Step::Read(tree(project, *number, group != Some(SeeGroup::Ended))),
             Address::Changes => {
                 Step::Read(application(project, gathered.connector, forge::landings_subject(project, false)))
             }
@@ -184,7 +184,8 @@ pub fn next(address: &Address, project: u32, gathered: &Gathered) -> Step {
         }
         Address::Tasks => tasks(query(project, documents::QueryOrder::Activity)),
         Address::Task { number } => Read::Task { task: *number },
-        Address::Tree { number } => tree(project, *number, false),
+        // Read the requested page first, so a stale cursor refuses before the other group is read.
+        Address::Tree { number } => tree(project, *number, group == Some(SeeGroup::Ended)),
         Address::Activity { number } => Read::Activity { task: *number, before: None },
         Address::Turn { number, attempt, turn } => Read::Turn { task: *number, attempt: *attempt, turn: *turn },
         Address::Change { number } => application(project, gathered.connector, *number),
@@ -217,13 +218,13 @@ pub fn task_address(address: &Address) -> bool {
 }
 
 #[must_use]
-pub fn next_task(address: &Address, project: u32, gathered: &Gathered) -> Step {
+pub fn next_task(address: &Address, project: u32, gathered: &Gathered, group: Option<SeeGroup>) -> Step {
     if let Some(first) = &gathered.first
         && let Address::Goals { .. } | Address::Task { .. } = address
     {
         return Step::Deliver(refused(first));
     }
-    next(address, project, gathered)
+    next(address, project, gathered, group)
 }
 
 /// Select only questions from the answered page, skipping the word reads already gathered.
@@ -413,25 +414,40 @@ fn tasks(query: documents::TaskQuery) -> Read {
     Read::Tasks { query, live: None, ended: None }
 }
 
-/// Set a task group's continuation only for this address's exact query.
-/// Jig checks the cursor's position when it serves the read.
+/// Set the continuation only for this address's exact read. Jig checks its position.
 #[must_use]
 pub fn resume(read: &mut Read, page: &SeePage) -> bool {
-    let Read::Tasks { query, live, ended } = read else { return false };
-    if let (SeeGroup::Live, Cursor::Live { scope: Scope::Tasks { query: owner }, .. }) = (page.group, &page.cursor)
-        && owner == query
+    let slot = if let Read::Tasks { query, live, ended } = read {
+        if let (SeeGroup::Live, Cursor::Live { scope: Scope::Tasks { query: owner }, .. }) = (page.group, &page.cursor)
+            && owner == query
+        {
+            live
+        } else if let (SeeGroup::Ended, Cursor::Store { scope: Scope::Tasks { query: owner }, .. }) =
+            (page.group, &page.cursor)
+            && owner == query
+        {
+            ended
+        } else {
+            return false;
+        }
+    } else if let Read::Inbox { group, filter, from } = read
+        && let (SeeGroup::Needs, Cursor::Live { scope: Scope::Inbox { group: owner, filter: scope }, .. }) =
+            (page.group, &page.cursor)
+        && group == owner
+        && filter == scope
     {
-        *live = Some(page.cursor.clone());
-        true
-    } else if let (SeeGroup::Ended, Cursor::Store { scope: Scope::Tasks { query: owner }, .. }) =
-        (page.group, &page.cursor)
-        && owner == query
+        from
+    } else if let Read::Activity { task, before } = read
+        && let (SeeGroup::Activity, Cursor::Store { scope: Scope::Activity { task: owner }, .. }) =
+            (page.group, &page.cursor)
+        && task == owner
     {
-        *ended = Some(page.cursor.clone());
-        true
+        before
     } else {
-        false
-    }
+        return false;
+    };
+    *slot = Some(page.cursor.clone());
+    true
 }
 
 fn tree(project: u32, number: u64, ended: bool) -> Read {
@@ -492,7 +508,14 @@ fn forge(part: Option<Part>) -> Option<Box<forge::Document>> {
     }
 }
 
-fn record(connector: &forge::Domain, address: Address, person: u64, project: u32, gathered: Gathered) -> SeeRead {
+fn record(
+    connector: &forge::Domain,
+    address: Address,
+    person: u64,
+    project: u32,
+    gathered: Gathered,
+    group: Option<SeeGroup>,
+) -> SeeRead {
     let Gathered { first, second, words, .. } = gathered;
     match address {
         Address::Me => SeeRead::Me { person, project: jig(first), needs: jig(second), words: words.into_boxed() },
@@ -511,7 +534,10 @@ fn record(connector: &forge::Domain, address: Address, person: u64, project: u32
                 None => None,
             },
         },
-        Address::Tree { number } => SeeRead::Tree { number, live: jig(first), ended: jig(second) },
+        Address::Tree { number } => {
+            let (live, ended) = if group == Some(SeeGroup::Ended) { (second, first) } else { (first, second) };
+            SeeRead::Tree { number, live: jig(live), ended: jig(ended) }
+        }
         Address::Activity { number } => SeeRead::Activity { number, activity: jig(first) },
         Address::Turn { number, attempt, turn } => SeeRead::Turn { number, attempt, turn, read: jig(first) },
         Address::Change { number } => SeeRead::Change { number, panel: forge(first).expect("read change panel") },
@@ -541,13 +567,14 @@ pub fn answer(
     person: u64,
     project: u32,
     gathered: Gathered,
+    group: Option<SeeGroup>,
 ) -> SeePerson {
     if let Some(Part::Jig(Answer::Document(document))) = &gathered.first
         && let documents::Document::Project(row) = document.as_ref()
     {
         names.project.name.clone_from(&row.name.bytes);
     }
-    SeePerson { read: record(connector, address, person, project, gathered), names }
+    SeePerson { read: record(connector, address, person, project, gathered, group), names }
 }
 
 /// Render status's task addresses without any supplementary note reads.
@@ -559,13 +586,14 @@ pub fn status_answer(
     person: u64,
     project: u32,
     gathered: Gathered,
+    group: Option<SeeGroup>,
 ) -> SeePerson {
     let read = if let Address::Goals { .. } = address {
         SeeRead::StatusGoals { goals: jig(gathered.first) }
     } else if let Address::Task { number } = address {
         SeeRead::StatusTask { number, task: jig(gathered.first) }
     } else {
-        record(connector, address, person, project, gathered)
+        record(connector, address, person, project, gathered, group)
     };
     SeePerson { read, names }
 }

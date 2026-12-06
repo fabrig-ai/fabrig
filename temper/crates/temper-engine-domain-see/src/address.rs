@@ -39,6 +39,9 @@ impl Address {
         match self {
             Self::Goals { ended: false } | Self::Tasks => group == SeeGroup::Live,
             Self::Goals { ended: true } => group == SeeGroup::Ended,
+            Self::Tree { .. } => group == SeeGroup::Live || group == SeeGroup::Ended,
+            Self::Inbox => group == SeeGroup::Needs,
+            Self::Activity { .. } => group == SeeGroup::Activity,
             Self::Ways
             | Self::Inventory
             | Self::Setting(_)
@@ -53,12 +56,9 @@ impl Address {
             | Self::Me
             | Self::Project
             | Self::Task { .. }
-            | Self::Tree { .. }
-            | Self::Activity { .. }
             | Self::Turn { .. }
             | Self::Change { .. }
             | Self::Changes
-            | Self::Inbox
             | Self::Unknown => false,
         }
     }

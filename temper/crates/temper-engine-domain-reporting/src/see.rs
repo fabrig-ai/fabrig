@@ -8,7 +8,7 @@ use jig_domain_core::{
 use jig_domain_core_vocabulary::tasks::Party;
 use skein_forge::api::{Read as ForgeRead, Repository};
 use skein_lib::{List, ReplyTo, Token};
-use temper_engine_domain_boundary::{HostDelivery, SeePage};
+use temper_engine_domain_boundary::{HostDelivery, SeeGroup, SeePage};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::change::{named_repository, read_repositories};
 use temper_engine_domain_see::{
@@ -96,7 +96,7 @@ pub fn start(
         | Address::Changes
         | Address::Inbox) => {
             let gathered = Gathered::new(connector);
-            let Step::Read(mut read) = person::next(&address, project, &gathered) else {
+            let Step::Read(mut read) = person::next(&address, project, &gathered, page_group(page.as_ref())) else {
                 unreachable!("first person read")
             };
             if let Some(page) = &page
@@ -122,6 +122,11 @@ pub fn start(
         asked,
     };
     Start::Core { standing: Standing::Itself, read: settings.into_read() }
+}
+
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+fn page_group(page: Option<&SeePage>) -> Option<SeeGroup> {
+    if let Some(page) = page { Some(page.group) } else { None }
 }
 
 fn rendering(line: Box<[u8]>, from: u32, page: Option<SeePage>, reading: SeeReading) -> FlightRender {
@@ -270,9 +275,10 @@ pub fn person_answer(flight: &mut Flight, to: ReplyTo, answer: Part) -> PersonSt
     let SeeReading::Person(person) = &mut see.reading else { unreachable!("see person flight") };
     let first = person.gathered.first.is_none();
     person.gathered.push(&address, answer);
+    let group = page_group(see.page.as_ref());
     let next = match access {
-        Access::General => person::next(&address, project, &person.gathered),
-        Access::ProjectTasks => person::next_task(&address, project, &person.gathered),
+        Access::General => person::next(&address, project, &person.gathered, group),
+        Access::ProjectTasks => person::next_task(&address, project, &person.gathered, group),
     };
     let why = match next {
         Step::Read(read) => return PersonStep::Read { key, read },
@@ -325,9 +331,10 @@ pub fn person_named(
         person::names(project, name, &List::with_capacity(0), &List::with_capacity(0))
     };
     let address = address(&see.line, project);
+    let group = page_group(see.page.as_ref());
     let answer = match access {
-        Access::General => person::answer(names, forge, address, party, project, gathered),
-        Access::ProjectTasks => person::status_answer(names, forge, address, party, project, gathered),
+        Access::General => person::answer(names, forge, address, party, project, gathered, group),
+        Access::ProjectTasks => person::status_answer(names, forge, address, party, project, gathered, group),
     };
     delivery(to, see.line.clone(), from, see.page.clone(), SeeAnswer::Person(Box::new(answer)))
 }

@@ -1,4 +1,5 @@
-//! Person reads in temper's words (temper/docs/design/domain/agent/ask-temper.md, 1).
+//! Person reads in temper's words (temper/docs/design/domain/agent/ask-temper.md, 1;
+//! temper/docs/design/domain/agent/see-pages.md, 1–3).
 
 mod changes;
 mod runs;
@@ -11,14 +12,15 @@ use jig_domain_core::{
     reads::{Answer, Cursor, EndedGroup, PageRow},
 };
 use skein_lib::List;
-use temper_engine_domain::{SeeGroup, SeeNames, SeePerson, SeeRead, SeeWords};
+use temper_engine_domain::{SeeGroup, SeeNames, SeePage, SeePerson, SeeRead, SeeWords};
 
 pub(super) fn text(
     person: &SeePerson,
     catalogue: &[jig_domain_core::settings::CatalogueModel],
     line: &[u8],
-    continued: bool,
+    current: Option<&SeePage>,
 ) -> (Box<[u8]>, Option<Box<[u8]>>) {
+    let continued = current.is_some();
     let names = &person.names;
     let mut lines = List::uncapped();
     let mut more = None;
@@ -39,9 +41,13 @@ pub(super) fn text(
             task_text(*number, task, None, names, catalogue, &mut lines);
             status_questions(task, &mut lines);
         }
-        SeeRead::Tree { number, live, ended } => tree(*number, live, ended, names, catalogue, &mut lines),
-        SeeRead::Inbox { needs, words } => inbox(needs, words, names, &mut lines),
-        SeeRead::Activity { number, activity } => runs::activity(*number, activity, names, &mut lines),
+        SeeRead::Tree { number, live, ended } => {
+            more = tree(*number, [live, ended], names, catalogue, line, current, &mut lines);
+        }
+        SeeRead::Inbox { needs, words } => more = inbox(needs, words, names, line, continued, &mut lines),
+        SeeRead::Activity { number, activity } => {
+            more = runs::activity(*number, activity, names, line, continued, &mut lines);
+        }
         SeeRead::Turn { number, attempt, turn, read } => runs::turn(*number, *attempt, *turn, read, &mut lines),
         SeeRead::Change { number, panel } => changes::change(*number, panel, &mut lines),
         SeeRead::Changes { changes, landings } => {
@@ -61,6 +67,8 @@ fn count(value: u32, more: bool) -> Box<[u8]> {
     join(&[&number(u64::from(value)), if more { b" or more" } else { b"" }])
 }
 
+const CANNOT_READ_ON: &[u8] = b"; the rest cannot be read on from here";
+
 /// Words and continuation for a list's selected group. `more` is the part's tail,
 /// not part of the text offset: a text cut comes before the next list page.
 struct ListPart {
@@ -72,20 +80,26 @@ struct ListPart {
 fn list_part(line: &[u8], group: SeeGroup, rows: u32, next: Option<&Cursor>, cut: bool, continued: bool) -> ListPart {
     let goes_on = next.is_some() || cut;
     let more = if let Some(next) = next { list_token(line, group, next) } else { None };
-    let count =
-        if rows == 0 && (goes_on || continued) { b"none on this page".as_slice().into() } else { count(rows, goes_on) };
-    let count =
-        if goes_on && more.is_none() { join(&[&count, b"; the rest cannot be read on from here"]) } else { count };
+    let count = page_count(rows, goes_on, continued);
+    let count = if goes_on && more.is_none() { join(&[&count, CANNOT_READ_ON]) } else { count };
     let after_rows = if let Some(token) = &more
         && rows == 0
     {
-        Some(join(&[b"none on this page; read on with more: ", token, b"\n"]))
+        Some(empty_read_on(token))
     } else if !goes_on && continued {
         Some(b"the list ends here.\n".as_slice().into())
     } else {
         None
     };
     ListPart { count, after_rows, more }
+}
+
+fn page_count(rows: u32, goes_on: bool, continued: bool) -> Box<[u8]> {
+    if rows == 0 && (goes_on || continued) { b"none on this page".as_slice().into() } else { count(rows, goes_on) }
+}
+
+fn empty_read_on(token: &[u8]) -> Box<[u8]> {
+    join(&[b"none on this page; read on with more: ", token, b"\n"])
 }
 
 fn finish_list(part: ListPart, lines: &mut List<Box<[u8]>>) -> Option<Box<[u8]>> {
@@ -204,6 +218,10 @@ fn me(
         None => b"your pool this period: none open\n".as_slice().into(),
     };
     lines.push(pool_text).expect("pool");
+    me_needs(needs, words, lines);
+}
+
+fn me_needs(needs: &Answer, words: &[SeeWords], lines: &mut List<Box<[u8]>>) {
     let Answer::Page(page) = needs else {
         lines.push(b"waiting on you here: not read\n".as_slice().into()).expect("unread needs");
         return;
@@ -221,7 +239,8 @@ fn me(
         let value = counts.get_mut(index).expect("four kinds");
         *value = value.checked_add(1).expect("bounded page");
     }
-    let mut heading = join(&[b"waiting on you here: ", &count(page.rows.len(), page.next.is_some() || page.cut)]);
+    let mut heading =
+        join(&[b"waiting on you here: ", &page_count(page.rows.len(), page.next.is_some() || page.cut, false)]);
     for (value, (singular, plural)) in counts.into_iter().zip([
         (b"question".as_slice(), b"questions".as_slice()),
         (b"proposal", b"proposals"),
@@ -240,6 +259,9 @@ fn me(
     }
     lines.push(join(&[&heading, b"\n"])).expect("needs heading");
     inbox_rows(page, words, lines);
+    if page.next.is_some() {
+        lines.push(b"more wait on you: see inbox\n".as_slice().into()).expect("needs summary");
+    }
 }
 
 fn project_text(
@@ -323,7 +345,7 @@ fn project_text(
         return;
     };
     lines
-        .push(join(&[b"held tasks: ", &count(held.live.len(), held.live_next.is_some()), b"\n"]))
+        .push(join(&[b"held tasks: ", &page_count(held.live.len(), held.live_next.is_some(), false), b"\n"]))
         .expect("held heading");
     for row in &held.live {
         lines
@@ -338,6 +360,9 @@ fn project_text(
                 b"\n",
             ]))
             .expect("held task");
+    }
+    if held.live_next.is_some() {
+        lines.push(b"more are held: see tasks\n".as_slice().into()).expect("held summary");
     }
 }
 
@@ -541,74 +566,122 @@ fn report_head(task: u64, reports: &Answer, project: u64) -> Box<[u8]> {
 
 fn tree(
     number_value: u64,
-    live: &Answer,
-    ended: &Answer,
+    [live, ended]: [&Answer; 2],
+    names: &SeeNames,
+    catalogue: &[jig_domain_core::settings::CatalogueModel],
+    address: &[u8],
+    current: Option<&SeePage>,
+    lines: &mut List<Box<[u8]>>,
+) -> Option<Box<[u8]>> {
+    let live = task_rows(live, false);
+    let ended = task_rows(ended, true);
+    let (only_live, only_ended) = match current {
+        None => (false, false),
+        Some(page) => (page.group == SeeGroup::Live, page.group == SeeGroup::Ended),
+    };
+    let (mut live_part, live_goes_on) = delegate_part(live, address, SeeGroup::Live, only_live);
+    let (mut ended_part, ended_goes_on) = delegate_part(ended, address, SeeGroup::Ended, only_ended);
+    // The ended first page is read afresh for the hand-off, not printed again.
+    if only_live && !live_goes_on {
+        if ended_goes_on {
+            live_part.after_rows = if let Some(token) = ended_part.more.as_deref() {
+                if let Some(([], _, _)) = live { Some(empty_read_on(token)) } else { None }
+            } else {
+                live_part.count = join(&[&live_part.count, CANNOT_READ_ON]);
+                None
+            };
+            live_part.more = ended_part.more.take();
+        } else if ended.is_none() {
+            live_part.after_rows = Some(b"ended delegates: not read\n".as_slice().into());
+        }
+    }
+    let count = if only_live {
+        join(&[&live_part.count, b" live"])
+    } else if only_ended {
+        join(&[&ended_part.count, b" ended"])
+    } else {
+        join(&[&live_part.count, b" live, ", &ended_part.count, b" ended"])
+    };
+    lines.push(join(&[b"delegates of task ", &number(number_value), b": ", &count, b"\n"])).expect("tree heading");
+    if !only_ended {
+        delegate_rows(b"live delegates", live, names, catalogue, lines);
+    }
+    if !only_live {
+        delegate_rows(b"ended delegates", ended, names, catalogue, lines);
+    }
+    finish_list(if only_live || (!only_ended && live_goes_on) { live_part } else { ended_part }, lines)
+}
+
+fn delegate_part(
+    rows: Option<(&[d::TaskLine], Option<&Cursor>, bool)>,
+    line: &[u8],
+    group: SeeGroup,
+    continued: bool,
+) -> (ListPart, bool) {
+    if let Some((rows, next, cut)) = rows {
+        let part = list_part(line, group, u32::try_from(rows.len()).expect("bounded rows"), next, cut, continued);
+        (part, next.is_some() || cut)
+    } else {
+        (ListPart { count: b"not read".as_slice().into(), after_rows: None, more: None }, false)
+    }
+}
+
+fn delegate_rows(
+    label: &[u8],
+    group: Option<(&[d::TaskLine], Option<&Cursor>, bool)>,
     names: &SeeNames,
     catalogue: &[jig_domain_core::settings::CatalogueModel],
     lines: &mut List<Box<[u8]>>,
 ) {
-    let live = task_rows(live, false);
-    let ended = task_rows(ended, true);
-    let live_count = match live {
-        Some((rows, next, cut)) => count(u32::try_from(rows.len()).expect("rows"), next.is_some() || cut),
-        None => b"not read".as_slice().into(),
-    };
-    let ended_count = match ended {
-        Some((rows, next, cut)) => count(u32::try_from(rows.len()).expect("rows"), next.is_some() || cut),
-        None => b"not read".as_slice().into(),
-    };
-    lines
-        .push(join(&[
-            b"delegates of task ",
-            &number(number_value),
-            b": ",
-            &live_count,
-            b" live, ",
-            &ended_count,
-            b" ended\n",
-        ]))
-        .expect("tree heading");
-    for (label, group) in [(b"live delegates".as_slice(), live), (b"ended delegates".as_slice(), ended)] {
-        let Some((rows, _, _)) = group else {
-            lines.push(join(&[label, b": not read\n"])).expect("unread delegates");
-            continue;
-        };
-        for row in rows {
-            lines
-                .push(join(&[
-                    &task_name(b"task", &row.chip),
-                    " · ".as_bytes(),
-                    &executor(row.chip.details.executor, None, names, catalogue),
-                    " · ".as_bytes(),
-                    &state(&row.chip, &row.waits_on, names),
-                    " · spent ".as_bytes(),
-                    &words::spent(&row.budget.numbers),
-                    " · delegates: ".as_bytes(),
-                    &number(u64::from(row.delegates_total)),
-                    b"\n",
-                ]))
-                .expect("delegate");
-        }
-    }
-}
-fn inbox(needs: &Answer, words: &[SeeWords], names: &SeeNames, lines: &mut List<Box<[u8]>>) {
-    let Answer::Page(page) = needs else {
-        lines.push(b"inbox: not read\n".as_slice().into()).expect("unread inbox");
+    let Some((rows, _, _)) = group else {
+        lines.push(join(&[label, b": not read\n"])).expect("unread delegates");
         return;
     };
+    for row in rows {
+        lines
+            .push(join(&[
+                &task_name(b"task", &row.chip),
+                " · ".as_bytes(),
+                &executor(row.chip.details.executor, None, names, catalogue),
+                " · ".as_bytes(),
+                &state(&row.chip, &row.waits_on, names),
+                " · spent ".as_bytes(),
+                &words::spent(&row.budget.numbers),
+                " · delegates: ".as_bytes(),
+                &number(u64::from(row.delegates_total)),
+                b"\n",
+            ]))
+            .expect("delegate");
+    }
+}
+
+fn inbox(
+    needs: &Answer,
+    words: &[SeeWords],
+    names: &SeeNames,
+    line: &[u8],
+    continued: bool,
+    lines: &mut List<Box<[u8]>>,
+) -> Option<Box<[u8]>> {
+    let Answer::Page(page) = needs else {
+        lines.push(b"inbox: not read\n".as_slice().into()).expect("unread inbox");
+        return None;
+    };
+    let part = list_part(line, SeeGroup::Needs, page.rows.len(), page.next.as_ref(), page.cut, continued);
     lines
         .push(join(&[
             b"waiting on you in ",
             &project_name(names),
             b": ",
-            &count(page.rows.len(), page.next.is_some() || page.cut),
+            &part.count,
             b", oldest first; each is answered on Needs you\n",
         ]))
         .expect("inbox heading");
     inbox_rows(page, words, lines);
-    if page.next.is_some() || page.cut {
+    if !page.rows.is_empty() && (page.next.is_some() || page.cut) {
         lines.push(b"more wait on you\n".as_slice().into()).expect("more needs");
     }
+    finish_list(part, lines)
 }
 fn inbox_rows(page: &jig_domain_core::reads::Page, words: &[SeeWords], lines: &mut List<Box<[u8]>>) {
     for row in &page.rows {

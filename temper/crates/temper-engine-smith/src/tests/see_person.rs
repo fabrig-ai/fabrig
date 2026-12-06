@@ -2,7 +2,7 @@
 use super::see::{cursor_hex, task_cursor};
 use jig_domain_core::{
     documents as d,
-    reads::{Answer, EndedGroup, TaskPage},
+    reads::{Answer, Cursor, EndedGroup, Filter, Group, PageRow, Position, Scope, TaskPage},
 };
 use jig_domain_core_vocabulary::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
 use jig_domain_tasks as tasks;
@@ -119,8 +119,23 @@ fn list_row(value: d::TaskLine, ended: bool, more: bool) -> Answer {
         TaskPage { ended_mark: 0, live: rows, live_next: next, ended: EndedGroup::None }
     }))
 }
-fn continuation() -> jig_domain_core::reads::Cursor {
-    jig_domain_core::reads::Cursor::Store { scope: jig_domain_core::reads::Scope::EndedTasks, after: None }
+fn needs_cursor() -> Cursor {
+    Cursor::Live {
+        scope: Scope::Inbox { group: Group::Needs, filter: Filter { project: Some(7), goal: None } },
+        after: d::Cursor::Inbox {
+            task: 41,
+            object: d::InboxObject::Proposal { proposer: jig_domain_people::Proposer::Task(41), number: 2 },
+            at: Some(Wall::EPOCH),
+        },
+        store_after: None,
+    }
+}
+
+fn activity_cursor() -> Cursor {
+    Cursor::Store {
+        scope: Scope::Activity { task: 41 },
+        after: Some(Position::Owner(jig_domain_core::Key::Tasks(tasks::Key::Activity { task: 41, position: 3 }))),
+    }
 }
 fn authority() -> d::AuthorityLine {
     d::AuthorityLine {
@@ -196,7 +211,7 @@ fn needs(more: bool) -> Answer {
         d::InboxObject::Proposal { proposer: jig_domain_people::Proposer::Task(41), number: 1 },
         d::InboxObject::Proposal { proposer: jig_domain_people::Proposer::Task(41), number: 2 },
     ] {
-        rows.push(jig_domain_core::reads::PageRow::Inbox(d::InboxEntry {
+        rows.push(PageRow::Inbox(d::InboxEntry {
             parts: List::with_capacity(0),
             card: None,
             reply: None,
@@ -212,7 +227,7 @@ fn needs(more: bool) -> Answer {
         }))
         .unwrap();
     }
-    page(rows, more)
+    page(rows, more.then_some(needs_cursor()))
 }
 
 fn question_needs() -> Answer {
@@ -221,7 +236,7 @@ fn question_needs() -> Answer {
         let mut chip = chip();
         chip.number = task;
         let object = d::InboxObject::Question { message };
-        rows.push(jig_domain_core::reads::PageRow::Inbox(d::InboxEntry {
+        rows.push(PageRow::Inbox(d::InboxEntry {
             parts: List::with_capacity(0),
             card: None,
             reply: None,
@@ -237,7 +252,7 @@ fn question_needs() -> Answer {
         }))
         .unwrap();
     }
-    page(rows, false)
+    page(rows, None)
 }
 
 fn question_words(words: &[u8]) -> Box<[SeeWords]> {
@@ -258,14 +273,8 @@ fn question_words(words: &[u8]) -> Box<[SeeWords]> {
         SeeWords { task: 41, message: 5, words: Answer::None(jig_domain_core::reads::Why::Busy) },
     ])
 }
-fn page(rows: List<jig_domain_core::reads::PageRow>, more: bool) -> Answer {
-    Answer::Page(Box::new(jig_domain_core::reads::Page {
-        rows,
-        before: None,
-        next: more.then_some(continuation()),
-        cut: false,
-        inbox_selection: None,
-    }))
+fn page(rows: List<PageRow>, next: Option<Cursor>) -> Answer {
+    Answer::Page(Box::new(jig_domain_core::reads::Page { rows, before: None, next, cut: false, inbox_selection: None }))
 }
 fn goal_row(ended: bool) -> d::TaskLine {
     let mut value = row();
@@ -292,7 +301,7 @@ fn reports() -> Answer {
         (2, b"report: An older headline.", b"older body", 1),
         (3, b"report: The export lands this week.", b"The first paragraph.\n\nLeft: Choose a delimiter.", 2),
     ] {
-        rows.push(jig_domain_core::reads::PageRow::Note(d::Note {
+        rows.push(PageRow::Note(d::Note {
             acts: List::uncapped(),
             number,
             scope: d::NoteLocation::Goal { project: 7, task: 12 },
@@ -306,7 +315,7 @@ fn reports() -> Answer {
         }))
         .unwrap();
     }
-    page(rows, false)
+    page(rows, None)
 }
 fn task() -> d::Task {
     d::Task {
@@ -538,7 +547,7 @@ fn turn_answer(record: jig_domain_core::TurnRecord, withheld: bool) -> Answer {
     }))
 }
 fn turn_activity(record: jig_domain_core::TurnRecord, withheld: bool) -> Answer {
-    use jig_domain_core::reads::{PageRow, PageTurn};
+    use jig_domain_core::reads::PageTurn;
     page(
         List::from_boxed(Box::new([PageRow::Activity {
             line: tasks::ActivityLine {
@@ -549,17 +558,17 @@ fn turn_activity(record: jig_domain_core::TurnRecord, withheld: bool) -> Answer 
             },
             turn: Some(if withheld { PageTurn::Withheld(record) } else { PageTurn::Carried(record) }),
         }])),
-        false,
+        None,
     )
 }
 fn activity() -> Answer {
-    use jig_domain_core::reads::{PageRow, PageTurn};
+    use jig_domain_core::reads::PageTurn;
     let turn = turn_record(b"{ \"address\": \"settings charter 4\" }");
     let rows = List::from_boxed(Box::new([
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 6,
+                position: 8,
                 at: AT,
                 line: tasks::Line::RunEnded {
                     attempt: 3,
@@ -574,7 +583,7 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 5,
+                position: 7,
                 at: AT,
                 line: tasks::Line::NowWritten { attempt: 3, line: b"Waiting for CI".as_slice().into() },
             },
@@ -583,7 +592,7 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 4,
+                position: 6,
                 at: AT,
                 line: tasks::Line::Turn { reply: 1, attempt: 3, turn: 3, read: None },
             },
@@ -592,7 +601,7 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 3,
+                position: 5,
                 at: AT,
                 line: tasks::Line::Turn { reply: 1, attempt: 3, turn: 2, read: None },
             },
@@ -601,7 +610,7 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 2,
+                position: 4,
                 at: AT,
                 line: tasks::Line::Words {
                     message: 1,
@@ -615,14 +624,14 @@ fn activity() -> Answer {
         PageRow::Activity {
             line: tasks::ActivityLine {
                 task: 41,
-                position: 1,
+                position: 3,
                 at: AT,
                 line: tasks::Line::RunBegan { attempt: 3, why: tasks::Why::Made, resumed: false, fresh: None },
             },
             turn: None,
         },
     ]));
-    page(rows, true)
+    page(rows, Some(activity_cursor()))
 }
 fn panel(pull: Option<u64>) -> Box<temper_engine_domain_forge::Document> {
     use temper_engine_domain_forge as f;
@@ -920,7 +929,7 @@ fn person_answers_read_as_named_bounded_lines() {
                 "2026-11-09 07:40 · its run · run 3 began\n2026-11-09 07:40 · Ada · Please check.…\n2026-11-09 07:40 · its run · turn 3.2 · 2 calls",
                 "  see: read settings charter 4\n  propose_settings: proposed, waiting for an owner",
                 "2026-11-09 07:40 · its run · turn 3.3 · 8388609 bytes, too large for this page\n  see: task 41 turn 3.3",
-                "2026-11-09 07:40 · its run · Updated its status: Waiting for CI\n2026-11-09 07:40 · its run · run 3 ended\nearlier events not read",
+                "2026-11-09 07:40 · its run · Updated its status: Waiting for CI\n2026-11-09 07:40 · its run · run 3 ended",
             ][..],
             "task N turn A.T · task N · task N tree",
         ),
@@ -962,7 +971,7 @@ fn person_answers_read_as_named_bounded_lines() {
         ),
         (
             "task 41 activity",
-            SeeRead::Activity { number: 41, activity: page(List::uncapped(), false) },
+            SeeRead::Activity { number: 41, activity: page(List::uncapped(), None) },
             "activity of task 41: none, oldest first",
             &[],
             "task N turn A.T · task N · task N tree",
@@ -1002,12 +1011,13 @@ fn person_answers_read_as_named_bounded_lines() {
         ),
         (
             "me",
-            SeeRead::Me { person: 9, project: project(), needs: needs(false), words: Box::new([]) },
+            SeeRead::Me { person: 9, project: project(), needs: needs(true), words: Box::new([]) },
             "you: Ada · owner in project 7, Shop",
             &[
                 "your pool this period: $12.50, $7.26 left",
-                "waiting on you here: 3 · 1 question · 2 proposals",
+                "waiting on you here: 3 or more · 1 question · 2 proposals",
                 "question · task 41, Add CSV export",
+                "more wait on you: see inbox",
             ],
             ME_NEXT,
         ),
@@ -1015,7 +1025,7 @@ fn person_answers_read_as_named_bounded_lines() {
             "project",
             SeeRead::Project {
                 project: project(),
-                held: tasks_page(&[held_row()]),
+                held: list_row(held_row(), false, true),
                 repositories: Box::new([temper_engine_domain::RepositoryIdentity {
                     landing: b"main".as_slice().into(),
                     host: b"forge.example".as_slice().into(),
@@ -1031,7 +1041,8 @@ fn person_answers_read_as_named_bounded_lines() {
                 "Ada, owner",
                 "person 88, member",
                 "this period: 3, from 1970-01-01 00:00 to 1970-01-08 00:00 · budget $12.50 · reserved $3.00 · spent $2.24 · left $7.26",
-                "held tasks: 1",
+                "held tasks: 1 or more",
+                "more are held: see tasks",
                 "task 41, Add CSV export · held · an agent, charter 2, the producer's · the budget is exhausted",
             ],
             PROJECT_NEXT,
@@ -1160,7 +1171,7 @@ fn person_answers_read_as_named_bounded_lines() {
             SeeRead::Goals {
                 ended: false,
                 goals: tasks_page(&[goal_row(false)]),
-                reports: page(List::uncapped(), false),
+                reports: page(List::uncapped(), None),
             },
             "goals of project 7, Shop: 1, by priority",
             &["goal 12, Add CSV export · priority 1 · working, waiting on Ada · no report yet"],
@@ -1239,6 +1250,20 @@ fn person_answers_read_as_named_bounded_lines() {
             };
             let hex = cursor_hex(&task_cursor(group, order));
             assert!(rendered.ends_with(&format!("\nmore: {words}@0.{letter}{hex}\nsee: {following}\n")));
+        }
+        if address == "inbox" && first.contains(" or more") {
+            let hex = cursor_hex(&needs_cursor());
+            assert!(rendered.ends_with(&format!("\nmore wait on you\nmore: inbox@0.n{hex}\nsee: {following}\n")));
+        }
+        if address == "task 41 activity" && first.contains(" or more") {
+            let token = format!("task+41+activity@0.a{}", cursor_hex(&activity_cursor()));
+            assert!(rendered.ends_with(&format!(
+                "\nearlier events: read on with more: {token}\nmore: {token}\nsee: {following}\n"
+            )));
+            assert!(!rendered.contains("earlier events not read"));
+        }
+        if address == "me" || address == "project" {
+            assert!(!rendered.contains("\nmore: "), "summaries do not read on: {rendered}");
         }
         assert!(rendered.ends_with(&format!("see: {following}\n")), "{address}: {rendered}");
     }
@@ -1336,6 +1361,171 @@ fn goals_give_a_live_page_token_in_both_charters() {
             format!("{heading}\n{row}\nmore: {token}\nsee: task N · task N tree · goals ended\n")
         );
     }
+}
+
+#[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "the fixture returns rendered UTF-8 text")]
+fn read_part(line: &str, current: Option<&SeePage>, read: SeeRead) -> String {
+    let answer = SeeAnswer::Person(Box::new(SeePerson { names: names(), read }));
+    let (body, error) =
+        crate::see_answer(line.as_bytes(), 0, current, &answer, &catalogue(), 20_000, crate::ForgeReadBounds::STOCK)
+            .into_parts();
+    assert!(!error, "{line}: {}", String::from_utf8_lossy(&body));
+    String::from_utf8(body.into_vec()).unwrap()
+}
+
+fn follow(rendered: &str, line: &str, token: &str) -> SeePage {
+    let (_, tail) = rendered.rsplit_once("\nmore: ").expect("the next page has a more: footer");
+    let (actual, following) = tail.split_once('\n').unwrap();
+    assert_eq!(actual, token);
+    assert!(following.starts_with("see: "));
+    let input = format!(r#"{{"address":"more {actual}"}}"#);
+    let temper_engine_domain::Tool::See { line: decoded, from: 0, page: Some(page) } =
+        super::decided(b"see", input.as_bytes()).unwrap().tool
+    else {
+        panic!("expected a list continuation: {actual}");
+    };
+    assert_eq!(decoded.as_ref(), line.as_bytes());
+    page
+}
+
+fn delegate_page(numbers: &[u64], group: SeeGroup, next: Option<Cursor>) -> Answer {
+    let mut rows = List::uncapped();
+    for number in numbers {
+        let mut row = goal_row(group == SeeGroup::Ended);
+        row.chip.number = *number;
+        rows.push(row).unwrap();
+    }
+    let mut page = TaskPage { ended_mark: 0, live: List::uncapped(), live_next: None, ended: EndedGroup::None };
+    if group == SeeGroup::Ended {
+        page.ended = EndedGroup::Rows { rows, next, cut: false };
+    } else {
+        page.live = rows;
+        page.live_next = next;
+    }
+    Answer::Tasks(Box::new(page))
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "the test checks exact groups and framing")]
+fn tree_pages_finish_live_before_reading_on_ended_delegates() {
+    const LINE: &str = "task 5 tree";
+    const FOOT: &str = "see: task N · task N activity · task N tree\n";
+    let Cursor::Live { scope: Scope::Tasks { mut query }, .. } = task_cursor(SeeGroup::Live, d::QueryOrder::Activity)
+    else {
+        panic!("live task query");
+    };
+    query.parent = Some(5);
+    query.order = d::QueryOrder::Number;
+    let live_cursor = Cursor::Live {
+        scope: Scope::Tasks { query: query.clone() },
+        after: d::Cursor::Number { number: 12 },
+        store_after: None,
+    };
+    query.phase = Some(d::PhaseClass::Ended);
+    let ended_cursor = Cursor::Store {
+        scope: Scope::Tasks { query },
+        after: Some(Position::Owner(jig_domain_core::Key::Tasks(tasks::Key::Summary(22)))),
+    };
+    let live = delegate_page(&[11, 12], SeeGroup::Live, Some(live_cursor.clone()));
+    let ended = delegate_page(&[21, 22], SeeGroup::Ended, Some(ended_cursor.clone()));
+    let latest_live = delegate_page(&[13], SeeGroup::Live, None);
+    let latest_ended = delegate_page(&[23], SeeGroup::Ended, None);
+    let first = read_part(LINE, None, SeeRead::Tree { number: 5, live: live.clone(), ended: ended.clone() });
+    let l = follow(&first, LINE, &format!("task+5+tree@0.l{}", cursor_hex(&live_cursor)));
+    let second = read_part(LINE, Some(&l), SeeRead::Tree { number: 5, live: latest_live, ended });
+    let e = follow(&second, LINE, &format!("task+5+tree@0.e{}", cursor_hex(&ended_cursor)));
+    assert_eq!(l, SeePage { group: SeeGroup::Live, cursor: live_cursor });
+    assert_eq!(e, SeePage { group: SeeGroup::Ended, cursor: ended_cursor });
+    let third = read_part(LINE, Some(&e), SeeRead::Tree { number: 5, live, ended: latest_ended });
+    for (part, header, rows) in [
+        (&first, "delegates of task 5: 2 or more live, 2 or more ended", &["11", "12", "21", "22"][..]),
+        (&second, "delegates of task 5: 1 live", &["13"][..]),
+        (&third, "delegates of task 5: 1 ended", &["23"][..]),
+    ] {
+        assert_eq!(part.lines().next(), Some(header));
+        let actual: Vec<_> =
+            part.lines().filter_map(|line| line.strip_prefix("task ")?.split_once(", ").map(|x| x.0)).collect();
+        assert_eq!(actual, rows);
+        assert!(part.ends_with(FOOT));
+    }
+    assert!(!third.contains("\nmore: "));
+    assert!(third.ends_with(&format!("\nthe list ends here.\n{FOOT}")));
+}
+
+#[test]
+fn inbox_and_activity_pages_name_an_empty_page_and_the_end() {
+    for (line, word, group, cursor, heading, next) in [
+        (
+            "inbox",
+            "inbox@0.n",
+            SeeGroup::Needs,
+            needs_cursor(),
+            "waiting on you in project 7, Shop: none on this page, oldest first; each is answered on Needs you",
+            "task N · me",
+        ),
+        (
+            "task 41 activity",
+            "task+41+activity@0.a",
+            SeeGroup::Activity,
+            activity_cursor(),
+            "activity of task 41: none on this page, oldest first",
+            "task N turn A.T · task N · task N tree",
+        ),
+    ] {
+        let token = format!("{word}{}", cursor_hex(&cursor));
+        let read = |next: Option<Cursor>| {
+            let answer = page(List::uncapped(), next);
+            if group == SeeGroup::Needs {
+                SeeRead::Inbox { needs: answer, words: Box::new([]) }
+            } else {
+                SeeRead::Activity { number: 41, activity: answer }
+            }
+        };
+        let first = read_part(line, None, read(Some(cursor.clone())));
+        assert_eq!(
+            first,
+            format!("{heading}\nnone on this page; read on with more: {token}\nmore: {token}\nsee: {next}\n")
+        );
+        let current = follow(&first, line, &token);
+        assert_eq!(current, SeePage { group, cursor });
+        assert_eq!(
+            read_part(line, Some(&current), read(None)),
+            format!("{heading}\nthe list ends here.\nsee: {next}\n")
+        );
+    }
+}
+
+#[test]
+fn an_activity_continuation_shows_earlier_events_oldest_first() {
+    let mut rows = List::uncapped();
+    for (position, words) in [(2, b"Second event".as_slice()), (1, b"First event".as_slice())] {
+        rows.push(PageRow::Activity {
+            turn: None,
+            line: tasks::ActivityLine {
+                task: 41,
+                position,
+                at: AT,
+                line: tasks::Line::Words {
+                    message: position,
+                    by: tasks::Party::Person(9),
+                    kind: tasks::MessageKind::Words,
+                    words: words.into(),
+                },
+            },
+        })
+        .unwrap();
+    }
+    let cursor = activity_cursor();
+    let current = SeePage { group: SeeGroup::Activity, cursor };
+    assert_eq!(
+        read_part("task 41 activity", Some(&current), SeeRead::Activity { number: 41, activity: page(rows, None) }),
+        concat!(
+            "activity of task 41: 2 events, oldest first\n",
+            "2026-11-09 07:40 · Ada · First event\n",
+            "2026-11-09 07:40 · Ada · Second event\n",
+            "the list ends here.\nsee: task N turn A.T · task N · task N tree\n",
+        )
+    );
 }
 
 fn turn_with_replay(summary: bool, padding: [usize; 2]) -> jig_domain_core::TurnRecord {

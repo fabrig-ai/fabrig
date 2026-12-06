@@ -58,7 +58,7 @@ pub fn see_answer(
     let text = match answer {
         SeeAnswer::Ways(document) => Ok(ways_text(document)),
         SeeAnswer::Person(value) => {
-            let (body, next_page) = person::text(value, catalogue, line, current.is_some());
+            let (body, next_page) = person::text(value, catalogue, line, current);
             more = next_page;
             Ok(body)
         }
