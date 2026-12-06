@@ -121,6 +121,7 @@ pub fn settings_values() -> List<SettingValue> {
         .expect("charter");
     values
         .push(SettingValue::Template(Box::new(Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             number: 1,

@@ -375,6 +375,7 @@ pub fn start_status_step(
                 | tasks::MessageKind::Question
                 | tasks::MessageKind::Answer { .. }
                 | tasks::MessageKind::Notice { .. }
+                | tasks::MessageKind::Cadence { .. }
                 | tasks::MessageKind::Timer { .. }
                 | tasks::MessageKind::News { .. }
                 | tasks::MessageKind::Met { .. }

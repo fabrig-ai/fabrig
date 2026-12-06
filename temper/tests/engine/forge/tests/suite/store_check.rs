@@ -38,6 +38,7 @@ fn a_new_change_commits_both_parts_together_and_checks_no_empty_batch() {
 
 fn subscriber() -> top::Subscriber {
     top::Subscriber {
+        named: false,
         task: 91,
         number: 1,
         topic: top::Topic::Findings { project: 5 },

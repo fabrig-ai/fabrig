@@ -1,5 +1,5 @@
 # files: status
 
-2026-12-05. Where temper's code lags or departs from [files.md](files.md).
+2026-12-06. Where temper's code lags or departs from [files.md](files.md).
 
 No gap.

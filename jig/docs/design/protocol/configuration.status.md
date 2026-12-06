@@ -1,6 +1,7 @@
 # configuration: status
 
-2026-11-21. Where jig's code lags or departs from [configuration.md](configuration.md).
+2026-12-06. Where jig's code lags or departs from [configuration.md](configuration.md).
+
 
 
 - **Not yet:** 4: the `programs` row's credential source on a provider's `direct` endpoint (`../domain/accounts-sources.md`, 1) [in flight: change 928].

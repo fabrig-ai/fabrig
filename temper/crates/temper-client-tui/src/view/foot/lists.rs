@@ -9,7 +9,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{
-    Decimal, List, Wall,
+    List, Wall,
     bytes::{concat, copy_of},
 };
 use skein_ui::{Builder, Role, State, phrases::Hole};
@@ -19,7 +19,7 @@ use temper_client_domain::{
     pages::{
         Act,
         chat::Copy,
-        delegation, launchpad, needs,
+        delegation, launchpad, needs, rail,
         terminal::{Command, Listing},
     },
 };
@@ -159,14 +159,14 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
         for started in &copy.started {
             if started.task == delegate.chip.task {
                 state = Some(if let Some(milestone) = &started.milestone {
-                    concat(&[
-                        b"a milestone",
-                        &separator,
-                        Decimal::of(u64::from(milestone.landed)).as_bytes(),
-                        b" of ",
-                        Decimal::of(u64::from(milestone.goals)).as_bytes(),
-                        b" goals in",
-                    ])
+                    words.say(
+                        Word::CopyCloseMilestone,
+                        &[
+                            Hole::Name(separator.clone()),
+                            Hole::Number(u64::from(milestone.landed)),
+                            Hole::Number(u64::from(milestone.goals)),
+                        ],
+                    )
                 } else {
                     copy_of(&started.state)
                 });
@@ -183,17 +183,17 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
     if work.is_empty() {
         return None;
     }
-    let head = b"Close this chat? Its work goes on, and what it asks comes to you.";
+    let head = words.say(Word::CopyCloseHead, &[]);
     Some(Options {
         style: look::OPTION,
-        head: Some(copy_of(head)),
+        head: Some(head.clone()),
         close_work: work.into_boxed(),
         path: None,
         why: None,
-        name: copy_of(head),
+        name: head,
         items: Box::new([
             OptionItem {
-                name: numbered(b"Close it", 1, words),
+                name: numbered(&words.say(Word::CopyCloseIt, &[]), 1, words),
                 words: Box::default(),
                 side: Box::default(),
                 selected: false,
@@ -201,7 +201,7 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
                 event: Event::Act { act: Act::Confirm },
             },
             OptionItem {
-                name: numbered(b"Keep it open", 2, words),
+                name: numbered(&words.say(Word::CopyKeepOpen, &[]), 2, words),
                 words: Box::default(),
                 side: Box::default(),
                 selected: false,
@@ -214,11 +214,8 @@ fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
 }
 
 /// A reply may stand behind typed words, but never behind another prompt.
-pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
-    if tui.history_hidden()
-        || shared::running(root, words.view()).is_some()
-        || shared::question(root, words.view()).is_some()
-    {
+pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Option<Options> {
+    if shared::running(root, words.view(), wall).is_some() || shared::question(root, words.view()).is_some() {
         return None;
     }
     let (turn, text) = crate::view::chat::read::last_reply(root)?;
@@ -387,7 +384,7 @@ fn projects(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: Wall) -
         if project.project == current {
             continue;
         }
-        let count = root.pages().needs().count(root.client(), root.forge().approvals(), project.project);
+        let count = rail::count(root, project.project);
         let needing = if count.count == 0 {
             Box::default()
         } else {
@@ -603,25 +600,15 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
-            Own::Web => {
-                if !own.contains(&Own::Open) {
-                    items.push(own_item(*command, words)).expect("web counted");
-                }
-            }
-            Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {}
+            Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {}
         }
     }
     for command in commands {
         if command == Command::Help {
             for command in &own {
                 match command {
-                    Own::Project | Own::Waiting | Own::Open | Own::Rename | Own::Close | Own::Theme => {
+                    Own::Project | Own::Waiting | Own::Web | Own::Rename | Own::Close | Own::SignIn | Own::Theme => {
                         items.push(own_item(*command, words)).expect("own commands counted");
-                    }
-                    Own::Web => {
-                        if own.contains(&Own::Open) {
-                            items.push(own_item(*command, words)).expect("web counted");
-                        }
                     }
                     Own::Talk | Own::Ask => {}
                 }
@@ -659,9 +646,9 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),
         Own::Waiting => words.say(Word::WaitingCommand, &[]),
-        Own::Open => words.say(Word::OpenCommand, &[]),
-        Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
+        Own::Rename => words.say(Word::RenameCommand, &[]),
+        Own::SignIn => words.say(Word::SignInCommand, &[]),
         Own::Theme => words.say(Word::ThemeCommand, &[]),
     };
     OptionItem {

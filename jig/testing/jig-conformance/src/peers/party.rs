@@ -136,7 +136,8 @@ fn party_refusal(why: people::Refusal) -> parties::Refusal {
             ..
         } => parties::Refusal::Limit { which: parties::LimitKind::Batch },
         people::Refusal::NotWellFormed {
-            why: people::Malformed::Conversation | people::Malformed::EndedBy, ..
+            why: people::Malformed::Conversation | people::Malformed::EndedBy | people::Malformed::Cadence,
+            ..
         } => parties::Refusal::Limit { which: parties::LimitKind::Spec },
         people::Refusal::NotWaiting | people::Refusal::QuestionAnswered { .. } => parties::Refusal::NotWaiting,
         people::Refusal::NoFurther => parties::Refusal::NoFurther,

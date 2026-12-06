@@ -290,10 +290,22 @@ the tree's nodes and the frame's cells.
   border, which has no sides and draws no title (3), is its glyph down in
   its first column on each of the body's rows, in the border's paint;
   then its padding; then its content, laid as lines at the inner width
-  that leaves, from the body's first row, and cut at the body's rows: it
-  shows its first rows, and nothing scrolls it. Its nodes are no part of
-  the body's scroll, its following or the focus kept in view; a focused
-  node in it takes the focus's paint where it lies. With no side region
+  that leaves, from the body's first row, and cut at the body's rows.
+  Its nodes are no part of the body's scroll, its following or the
+  focus kept in view; a focused node in it takes the focus's paint
+  where it lies.
+  - *Its scroll,* `Focus::side_scroll`, is its content's first row
+    shown, which the other window's keys page (`keys.md`, 2) while the
+    focus stays where it is: the frame shows its content from that row,
+    never past the row that puts its last row on the body's last, and
+    says the scroll it used, which the shell keeps; `Focus::side_rows`
+    is the rows it laid, the body's. It neither follows an end nor
+    keeps the focus in view, and its place is a row: content added,
+    grown or shrunk after that row leaves the rows shown as they were,
+    within its last row.
+  - *It opens at its head:* a frame that lays no side region, none in
+    the tree or no room for one, sets `side_scroll` and `side_rows` to
+    0, so that one laid again shows its first rows. With no side region
   in the tree the body takes the frame's width; with two, the first in
   preorder is laid and the others are not. The top and bottom regions
   keep the frame's width. Illustrative, `Side { percent: 50 }` with a
@@ -394,10 +406,12 @@ the tree's nodes and the frame's cells.
 - **The focus,** `Focus`: the focused node's id or none, the caret's
   byte offset in its value, the body's scroll and the last focus request
   honoured; an options menu's active item or none; whether the body
-  follows its end, and the last log end request honoured (5.2); and the
-  body's rows in the last frame laid. The shell keeps it; the renderer
-  and the key reader change it. It starts with none of them: no focus,
-  nothing active, not following, no request honoured, no rows.
+  follows its end, and the last log end request honoured (5.2); the
+  body's rows in the last frame laid; and a side region's scroll and
+  rows (5.2, *A side region*). The shell keeps it; the renderer and the
+  key reader change it. It starts with none of them: no focus, nothing
+  active, not following, no request honoured, no rows, a side region at
+  its first row.
 - **The active item** of an options menu (tree.md, 1.2): the shell's, while
   the focus is in the field the menu follows. The renderer keeps it on
   one of the menu's enabled items: one gone, disabled, or none, and it is
@@ -546,7 +560,9 @@ Moved to [`terminal.md`](terminal.md), section 1.
   - a side region beside a body that follows its log's end, its border's
     glyph down on each of the body's rows, its content cut at them, and
     the top and bottom regions across the frame's width; the same body
-    with no side region in the tree;
+    with no side region in the tree; a side region taller than the
+    body's rows at a scroll, at one past its last row shown at its last
+    rows, and at its first rows again after a frame with none;
   - a table (5.5) whose columns take their widest cells' widths; the
     same table narrowed a column at a time at a smaller room, its cells
     wrapped in their columns; its rules faint and its head bold in the
@@ -562,7 +578,9 @@ Moved to [`terminal.md`](terminal.md), section 1.
   with a disabled node, a shortcut while a field has the focus, Escape in
   a dialog and in a form, a value at its bound, the keys of a field an
   options menu follows, and paging by the body's rows with `follow`
-  cleared and set.
+  cleared and set; the other window's keys paging the side region by
+  its rows, the body's scroll and the focus left as they were, and
+  doing nothing with no side region laid.
 - **The drawing:** a first frame whole, one cell changed, a resize whole,
   the cursor shown and hidden, the indexed depth's nearest colours, a
   cell whose paint names no colour drawn in the terminal's defaults
@@ -600,8 +618,11 @@ Moved to [`terminal.md`](terminal.md), section 1.
 - **A text area's rows:** `Up` and `Down` moving the caret by rows in a
   text area, in place of the focus.
 - **The pointer:** a mouse's press on a node and its wheel on the body.
-- **A side region's scroll:** a side region shows its first rows (5.2);
-  a scroll of its own, paged by keys of its own, is later.
+- **A side region's place kept by its item:** a side region's scroll is
+  a row (5.2, *A side region*), so content grown above that row moves
+  what it shows; keeping its place by a keyed item, as the body's is
+  (5.2, *A place read back*), is later, until an application's side
+  region grows above the place read by more than a row or two.
 - **Right-to-left text,** with the text shell's (text.md, section 9).
 
 ## 11. Open questions

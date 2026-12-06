@@ -1,6 +1,8 @@
 //! Reports in and duties out (temper/docs/design/client/tui/host.md, 1).
+mod chat_send;
 mod paste;
 mod tour;
+mod undo;
 
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
@@ -12,7 +14,9 @@ use temper_client_domain::{
     self as root, Address, Event, Given, Place,
     address::Filter,
     pages::{
-        Act, chat_name,
+        Act,
+        chat::{Earlier, document::Mode},
+        chat_name,
         how::{self, ReachDial},
         needs,
         terminal::{self, Command as TuiCommand, Font, Look},
@@ -27,6 +31,30 @@ pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
 pub const EXPIRY_SLACK: Duration = Duration::from_secs(60);
 const HISTORY_LEAD_SCREENS: u32 = 3;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct HistoryWindow {
+    document: jig_client::Handle,
+    version: u64,
+}
+
+/// The conversation or its opening hint (temper/docs/design/client/tui/pages/chat.md, 1).
+#[derive(Clone, Copy)]
+struct HistoryBody {
+    window: HistoryWindow,
+    // Absent while the page has only its opening hint.
+    earlier: Option<Earlier>,
+}
+
+impl HistoryBody {
+    fn transcript(self) -> Option<HistoryWindow> {
+        self.earlier.map(|_| self.window)
+    }
+
+    fn bottom(self, held: Option<HistoryWindow>) -> bool {
+        self.earlier.is_none() || self.earlier == Some(Earlier::More) || held == Some(self.window)
+    }
+}
 
 struct Attendance {
     chat: u64,
@@ -215,13 +243,14 @@ pub struct Host {
     focus: Focus,
     behind_keys: Option<(u32, bool, Option<Anchor>)>,
     deleted: Box<[u8]>,
+    undo: undo::History,
     frame: Frame,
     #[cfg(test)]
     built_for: u16,
     #[cfg(test)]
     laid_for: Vec<u16>,
-    conversation: Option<jig_client::Handle>,
-    history_ready: Option<jig_client::Handle>,
+    conversation: Option<HistoryWindow>,
+    bottom_history: Option<HistoryWindow>,
     waiting_caret: Option<(jig_client::Handle, u32)>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -234,6 +263,7 @@ pub struct Host {
     project: Option<u32>,
     need: Option<Need>,
     notice_end: Option<Time>,
+    send_wait: Option<chat_send::Waiting>,
     pending_tour: bool,
     tour_draft: Option<u32>,
     rename_noticed: bool,
@@ -300,13 +330,14 @@ impl Host {
             focus: Focus::default(),
             behind_keys: None,
             deleted: Box::default(),
+            undo: undo::History::default(),
             frame: Frame::new(limits.most),
             #[cfg(test)]
             built_for: 0,
             #[cfg(test)]
             laid_for: Vec::new(),
             conversation: None,
-            history_ready: None,
+            bottom_history: None,
             waiting_caret: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -320,6 +351,7 @@ impl Host {
             project: None,
             need: None,
             notice_end: None,
+            send_wait: None,
             pending_tour: false,
             tour_draft: None,
             rename_noticed: false,
@@ -385,6 +417,7 @@ impl Host {
         let project = self.root.pages().project();
         let renaming_box = self.root.pages().chat_name().is_some() && self.root.pages().chat().is_some();
         let due = matches!(report, Report::Due);
+        let check_send = matches!(report, Report::Due | Report::Heard(_) | Report::Read(_));
         if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
             // Even a key with no event keeps the focus where it was drawn.
             self.tell(Told::WantChat { task: None });
@@ -426,7 +459,9 @@ impl Host {
             }
             Report::Key(key) => {
                 let key = self.page_alias(&key).unwrap_or(key);
-                if let Some(event) = self.key_before_reader(&key) {
+                if matches!(key, Key::AltPageUp | Key::AltPageDown) {
+                    self.page_pane(&key);
+                } else if let Some(event) = self.key_before_reader(&key) {
                     self.event(event, &mut duties);
                 } else if self.view.waiting_focused() {
                     if key == Key::Control(b'c') {
@@ -441,12 +476,20 @@ impl Host {
                         let result = command(&key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
                         assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
                     }
+                } else if key == Key::ControlUnderscore {
+                    self.undo_edit(&mut duties);
                 } else if let Some(edit) = self.paste_key(&key) {
                     self.apply_edit_key(edit, &mut duties);
                 } else {
-                    match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
+                    let before = self.focus;
+                    let command = list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds);
+                    if matches!(key, Key::PageUp | Key::PageDown) && self.view.row_name_node().is_none() {
+                        self.relayout_history();
+                    }
+                    match command {
                         Command::Act { node, act } => {
                             if let Some(event) = tui::event(&self.view, node, act) {
+                                self.remember_edit(node, &event, &before);
                                 self.event(event, &mut duties);
                             }
                         }
@@ -465,11 +508,7 @@ impl Host {
                             }
                             None => {}
                         },
-                        Command::Moved => {
-                            if matches!(key, Key::PageUp | Key::PageDown) {
-                                self.view.release_catch_up_space();
-                            }
-                        }
+                        Command::Moved => {}
                     }
                 }
             }
@@ -492,6 +531,7 @@ impl Host {
             },
         }
         if self.refused() {
+            self.undo.clear();
             self.out.clear();
             let mut duties = Duties { answer: duties.answer, unlisten: duties.unlisten, ..Duties::default() };
             self.unlisten(&mut duties);
@@ -507,6 +547,9 @@ impl Host {
         }
         self.closed_chat();
         self.launchpad(project);
+        if check_send {
+            self.retry_chat_send();
+        }
         self.route(&mut duties);
         if let Some(aside) = self.state().aside()
             && !self.aside_stands(aside)
@@ -571,6 +614,7 @@ impl Host {
             self.tell(Told::Linked { linked });
         }
         self.draw_report(&mut duties);
+        self.forget_stale_undo();
         self.read_history(&mut duties);
         if !self.closed
             && let Some(project) = self.project_drawn()
@@ -957,8 +1001,13 @@ impl Host {
         self.state.as_ref().expect("started TUI")
     }
 
-    fn resize(&mut self, size: Size) {
+    fn relayout_history(&mut self) {
+        self.bottom_history = None;
         self.view.release_catch_up_space();
+    }
+
+    fn resize(&mut self, size: Size) {
+        self.relayout_history();
         self.size = size;
         // The view prices its fixed-width rows using the same ceiling as the frame.
         self.tell(Told::Size { columns: size.columns.min(self.frame.most().columns) });
@@ -997,6 +1046,7 @@ impl Host {
     }
 
     fn typed(&mut self, value: Box<[u8]>) {
+        self.send_wait = None;
         if self.state().aside().is_none() && self.state().walk().is_some() && !value.is_empty() {
             self.tell(Told::EndWalk);
         }
@@ -1257,24 +1307,17 @@ impl Host {
                 self.tell(Told::ThemeList { open: true });
                 self.focus.active = None;
             }
-            tui::Own::Web => {
-                self.act(Act::Terminal(terminal::Act::Dismiss));
-                self.tell(Told::Cleared);
+            tui::Own::SignIn => {
                 if let Some(link) = self.state().live_link() {
                     duties.open = Some(link.expose().into());
                     self.opens.push(Opening::Link);
-                } else {
-                    let path = self.root.pages().project().and_then(|project| {
-                        root::address::print(&Address::Home { project }, self.root.pages().me(self.root.client()))
-                    });
-                    let address =
-                        skein_lib::bytes::concat(&[&self.state().address().print(), path.as_deref().unwrap_or(b"/")]);
-                    self.open(address, duties);
+                    self.act(Act::Terminal(terminal::Act::Dismiss));
+                    self.tell(Told::Cleared);
                 }
             }
             tui::Own::Rename => self.rename(),
             tui::Own::Close => self.prepare_row_close(),
-            tui::Own::Open => {
+            tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
                     self.act(Act::Terminal(terminal::Act::Dismiss));
@@ -1488,6 +1531,7 @@ impl Host {
     }
 
     fn send(&mut self, duties: &mut Duties) {
+        self.send_wait = None;
         if self.root.pages().chat_name().is_some() {
             self.rename_noticed = false;
             self.act(Act::ChatName(chat_name::Act::Save));
@@ -1508,15 +1552,13 @@ impl Host {
             self.tell(Told::Cleared);
             return;
         }
-        let pastes = self.state().pastes();
-        match pastes.expand(self.words(), self.long_text()) {
+        match self.expanded_words() {
             Ok(value) => self.send_words(value, duties),
-            Err(_) if tui::landing(&self.root) => self.notice(tui::Notice::SigningIn),
-            Err(over) => {
-                let bound = self.message_bound();
-                let over = if bound < self.long_text() { pastes.over(self.words(), bound) } else { over };
-                self.notice(tui::Notice::NotSent { over: over.saturating_add(self.beyond()) });
+            Err(over) if matches!(self.root.pages().address(), Address::Chat { .. }) => {
+                self.send_chat(Err(over));
             }
+            Err(_) if tui::landing(&self.root) => self.notice(tui::Notice::SigningIn),
+            Err(over) => self.notice(tui::Notice::NotSent { over }),
         }
     }
 
@@ -1535,7 +1577,8 @@ impl Host {
             self.start_tour(name);
             return;
         }
-        if tui::landing(&self.root) {
+        let in_chat = matches!(self.root.pages().address(), Address::Chat { .. });
+        if tui::landing(&self.root) && (!in_chat || self.root.client().link().state == Link::SignedOut) {
             if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), &value) {
                 self.event(event, duties);
             } else {
@@ -1594,17 +1637,18 @@ impl Host {
             self.event(event, duties);
             return;
         }
-        if !self.fits_message(&value) {
+        if let Some(object) = self.chat_reply() {
+            self.send_chat_reply(object, value);
             return;
         }
-        if let Some(object) = self.chat_reply() {
-            self.act(Act::Needs(needs::Act::OpenReply { object }));
-            self.act(Act::CardWords { object, words: value });
-            self.act(Act::Needs(needs::Act::SendReply { object }));
-            self.act(Act::MessageWords { words: Box::default() });
-        } else if self.root.pages().project().is_none() {
+        if in_chat {
+            self.send_chat(Ok(value));
             return;
-        } else if self.root.pages().chat().is_some() {
+        }
+        if !self.fits_message(&value) || self.root.pages().project().is_none() {
+            return;
+        }
+        if self.root.pages().chat().is_some() {
             self.send_composer(value, Act::Send);
         } else if let Address::Home { .. } = self.root.pages().address() {
             self.send_composer(value, Act::StartCopyChat);
@@ -1763,6 +1807,7 @@ impl Host {
             return;
         }
         let Some((project, chip)) = tui::rename_target(&self.root, self.state()) else { return };
+        self.send_wait = None;
         let task = chip.task;
         let open = shared::open_chat_rename(project, chip);
         // Consume the command, not the underlying composer draft.
@@ -1956,6 +2001,7 @@ impl Host {
 
     /// A start may pass through `NewChat` or `Home` without ending the TUI place.
     fn start_at(&mut self, address: Address) {
+        self.send_wait = None;
         self.pending_tour = false;
         self.keep_launchpad_pick();
         let start = address == (Address::Inbox { filter: Filter::ALL });
@@ -2380,42 +2426,26 @@ impl Host {
         // The native shell closes its exchanges in the same step as this duty;
         // a new leave queued here would be dropped. Let that lease expire.
         self.attending = None;
+        self.undo.clear();
         self.closed = true;
         duties.close = true;
     }
 
-    // Fill the opening before exposing the transcript. Once exposed, a short lead
-    // is background work, behind the reads requested by the chat's current lines.
+    // Fill a short body ahead of other reads. Once full, the lead yields to
+    // the reads requested by the lines on screen (chat.md, 1, The lead).
     fn read_history(&mut self, duties: &mut Duties) {
-        use root::pages::chat::{Earlier, document::Mode};
-        if self.closed || self.stopping || !self.view.conversation() || self.view.pane_mode() == Some(Mode::Draft) {
+        if self.closed || self.stopping || self.view.pane_mode() == Some(Mode::Draft) {
             return;
         }
-        let Some(chat) = self.root.pages().chat() else { return };
-        if chat.opening_history() {
+        let Some(history) = self.history_body() else { return };
+        if !self.root.pages().chat().is_some_and(|chat| chat.can_read_earlier(self.root.client(), true)) {
             return;
         }
-        let document = chat.document;
-        let opening = self.history_ready != Some(document);
-        let more = chat.earlier() == Earlier::More;
-        if !opening && !chat.can_read_earlier(self.root.client(), false) {
-            return;
-        }
-        self.hide_history(false);
-        if !more {
-            self.history_ready = Some(document);
-            return;
-        }
-        // Positive overflow with the earlier hint still at the top means the
-        // conversation fills the body. A catch-up hint cannot fill it on its own.
-        let (focus, measured) = self.layout(self.conversation_focus(Some(document), false));
-        let hint_fills = self.view.catch_up_hint_in_body() && measured <= u32::from(focus.rows) + 1;
-        let short = opening && (focus.rows == 0 || focus.scroll == 0 || hint_fills);
-        if short {
-            self.hide_history(true);
-        } else {
-            self.history_ready = Some(document);
-        }
+        let (focus, measured) = self.layout_page(Some(history), false);
+        // The earlier hint and the catch-up hint cannot fill the body by themselves.
+        let hints = 1 + u32::from(self.view.catch_up_row_in_body());
+        let padding = u32::from(self.state().history_padding());
+        let short = measured.saturating_sub(hints + padding) < u32::from(focus.rows);
         if focus.rows != 0
             && (short || focus.scroll < u32::from(focus.rows) * HISTORY_LEAD_SCREENS)
             && self.root.pages().chat().is_some_and(|chat| chat.can_read_earlier(self.root.client(), short))
@@ -2423,23 +2453,22 @@ impl Host {
             self.act(Act::Older);
             root::settle(&mut self.root, &self.env, &mut self.out);
             self.route(duties);
-            // A local refusal can settle the read without another host report.
-            if short && self.root.pages().chat().is_some_and(|chat| chat.earlier() != Earlier::More) {
-                self.history_ready = Some(document);
-                self.hide_history(false);
-            }
             self.build_view();
         }
     }
 
-    fn hide_history(&mut self, hidden: bool) {
-        if self.state().history_hidden() != hidden {
-            self.tell(Told::History { hidden });
-            self.build_view();
+    fn history_body(&self) -> Option<HistoryBody> {
+        if !self.view.conversation() {
+            return None;
         }
+        let chat = self.root.pages().chat()?;
+        Some(HistoryBody {
+            window: HistoryWindow { document: chat.document, version: chat.history_window() },
+            earlier: if chat.opening_history() || chat.opening_history_failed() { None } else { Some(chat.earlier()) },
+        })
     }
 
-    fn conversation_focus(&self, conversation: Option<jig_client::Handle>, draft: bool) -> Focus {
+    fn conversation_focus(&self, conversation: Option<HistoryWindow>, draft: bool) -> Focus {
         let mut focus = self.focus;
         let changed = conversation != self.conversation;
         if changed {
@@ -2460,19 +2489,28 @@ impl Host {
         #[cfg(test)]
         self.laid_for.clear();
         if self.state.is_some() {
-            let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            // The head and box can stand before the transcript has an end to follow.
-            let conversation =
-                self.root.pages().chat().and_then(|chat| {
-                    (!chat.opening_history() && !self.state().history_hidden()).then_some(chat.document)
-                });
-            let (focus, measured) = self.layout(self.conversation_focus(conversation, draft));
+            let draft = self.view.pane_mode() == Some(Mode::Draft);
+            let history = self.history_body();
+            let conversation = history.and_then(HistoryBody::transcript);
+            let (focus, measured) = self.layout_page(history, draft);
+            self.bottom_history = match history {
+                Some(body)
+                    if self.bottom_history == Some(body.window)
+                        || (!draft
+                            && body.earlier == Some(Earlier::More)
+                            && focus.rows != 0
+                            && measured <= u32::from(focus.rows)) =>
+                {
+                    Some(body.window)
+                }
+                _ => None,
+            };
+            let rows = u32::from(focus.rows);
             self.view.presented_body(
                 conversation.is_some()
-                    && focus.follow
+                    && !draft
                     && focus.rows != 0
-                    && measured >= u32::from(focus.rows)
-                    && focus.scroll.saturating_add(u32::from(focus.rows)) >= measured,
+                    && (measured == rows || (focus.follow && measured > rows && focus.scroll + rows >= measured)),
             );
             self.focus = focus;
             self.conversation = conversation;
@@ -2487,6 +2525,30 @@ impl Host {
             self.frame.clear(self.size, Cell::BLANK);
         }
         &self.frame
+    }
+
+    // Measure the body's own rows, then put just enough empty rows above them.
+    // Use the same starting focus on both passes; only the padded frame is shown.
+    fn layout_page(&mut self, history: Option<HistoryBody>, draft: bool) -> (Focus, u32) {
+        let start = self.conversation_focus(history.and_then(HistoryBody::transcript), draft);
+        let bottom = !draft && history.is_some_and(|body| body.bottom(self.bottom_history));
+        if !bottom {
+            self.history_padding(0);
+            return self.layout(start);
+        }
+        let (focus, measured) = self.layout(start);
+        let body = measured.saturating_sub(u32::from(self.state().history_padding()));
+        let padding = focus.rows.saturating_sub(u16::try_from(body).unwrap_or(u16::MAX));
+        if self.history_padding(padding) { self.layout(start) } else { (focus, measured) }
+    }
+
+    fn history_padding(&mut self, rows: u16) -> bool {
+        if self.state().history_padding() == rows {
+            return false;
+        }
+        self.tell(Told::HistoryPadding { rows });
+        self.build_view();
+        true
     }
 
     fn layout(&mut self, start: Focus) -> (Focus, u32) {
@@ -2541,8 +2603,25 @@ impl Host {
         self.view.tree()
     }
 
+    fn page_pane(&mut self, key: &Key) {
+        use root::pages::chat::document::Mode;
+        let key = match self.view.pane_mode() {
+            Some(Mode::Split) => key,
+            Some(Mode::Draft) if *key == Key::AltPageUp => &Key::PageUp,
+            Some(Mode::Draft) => &Key::PageDown,
+            Some(Mode::Chat) | None => return,
+        };
+        let result = command(key, self.view.tree(), &mut self.focus, &mut self.deleted, &self.bounds);
+        assert!(matches!(result, Command::Moved | Command::Nothing), "page keys only scroll");
+        if result == Command::Moved && matches!(key, Key::PageUp | Key::PageDown) {
+            self.view.release_catch_up_space();
+        }
+    }
+
     fn page_alias(&self, key: &Key) -> Option<Key> {
-        if let Some(page @ (Key::PageUp | Key::PageDown)) = alias(key, self.view.tree(), &self.focus) {
+        if let Some(page @ (Key::PageUp | Key::PageDown | Key::AltPageUp | Key::AltPageDown)) =
+            alias(key, self.view.tree(), &self.focus)
+        {
             Some(page)
         } else {
             None
@@ -2556,11 +2635,17 @@ impl Host {
         }
         let page = self.page_alias(key);
         let key = page.as_ref().unwrap_or(key);
+        if matches!(key, Key::AltPageUp | Key::AltPageDown) {
+            return None;
+        }
         if let Some(event) = self.key_before_reader(key) {
             return Some(event);
         }
         if self.view.keys_shown() || self.view.waiting_focused() {
             return None;
+        }
+        if *key == Key::ControlUnderscore {
+            return self.undo_event();
         }
         if let Some(edit) = self.paste_key(key) {
             return match edit {
@@ -2647,8 +2732,12 @@ impl Host {
             | Key::ControlRight
             | Key::AltLeft
             | Key::AltRight
+            | Key::AltPageUp
+            | Key::AltPageDown
             | Key::Escape
             | Key::Control(_)
+            | Key::ControlAlt(_)
+            | Key::ControlUnderscore
             | Key::Alt(_) => return None,
         };
         tui::arrow(&self.view, arrow)

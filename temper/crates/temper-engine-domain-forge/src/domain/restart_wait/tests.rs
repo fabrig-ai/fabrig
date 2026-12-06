@@ -31,6 +31,7 @@ fn setup(count: usize) -> Domain {
         .insert(
             (99, Topic::Landings { repository, branch: b"main".as_slice().into() }),
             Subscriber {
+                named: false,
                 task: 99,
                 number: 1,
                 topic: Topic::Landings { repository, branch: b"main".as_slice().into() },

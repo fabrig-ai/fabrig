@@ -716,7 +716,9 @@ fn span(run: &skein_ui::TextRun, out: &mut List<u8>, indent: u32, quote: bool) {
             safe(out, &run.text, indent, quote);
             raw(out, b"`");
         }
-        Run::Plain | Run::Emphasis | Run::Strong | Run::Link { .. } => safe(out, &run.text, indent, quote),
+        Run::Plain | Run::Emphasis | Run::Strong | Run::Link { .. } | Run::ValueText => {
+            safe(out, &run.text, indent, quote);
+        }
     }
 }
 fn raw(out: &mut List<u8>, bytes: &[u8]) {

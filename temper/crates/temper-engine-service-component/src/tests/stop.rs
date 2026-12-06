@@ -5,6 +5,7 @@
     reason = "ordinary diagnostic fixtures render exact expected text"
 )]
 mod drop_job;
+mod laying;
 mod snapshots;
 mod start;
 use super::fixtures;

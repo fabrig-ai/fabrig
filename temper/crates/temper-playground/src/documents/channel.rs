@@ -207,10 +207,8 @@ pub(super) fn files(worker: bool) -> temper_service::settings::Files {
     }
     temper_service::settings::Files { entries }
 }
-pub(super) fn endpoints() -> smith_protocol_channel::Endpoints {
+pub(super) fn endpoints(name: &[u8]) -> smith_protocol_channel::Endpoints {
     let mut entries = List::with_capacity(1);
-    entries
-        .push(smith_protocol_channel::Endpoint { name: b"fake".as_slice().into(), number: 0, dialect: 3 })
-        .expect("one endpoint");
+    entries.push(smith_protocol_channel::Endpoint { name: name.into(), number: 0, dialect: 3 }).expect("one endpoint");
     smith_protocol_channel::Endpoints::new(entries)
 }

@@ -5,7 +5,7 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 96] = [
+const SHAPES: [Shape; 97] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
@@ -27,6 +27,7 @@ const SHAPES: [Shape; 96] = [
     Shape::WakeRule,
     Shape::WakeBatch,
     Shape::Template,
+    Shape::Cadence,
     Shape::Symbol,
     Shape::Text,
     Shape::Executor,
@@ -447,6 +448,12 @@ fn emit(kind: &[u8], edit: Edit, route: &[bool; SHAPES.len()], changed: &mut boo
                     out.string(b"owner/name");
                 } else if field.shape == Shape::ProjectLanding && field.name == b"copy_idle_ask_seconds" {
                     out.unsigned(3_600);
+                } else if field.shape == Shape::Cadence && field.name == b"period_ms" {
+                    out.unsigned(3_600_000);
+                } else if field.shape == Shape::Flags && field.name == b"ended_by" && target(edit) == Shape::Cadence {
+                    out.string(b"standing");
+                } else if field.shape == Shape::Template && field.name == b"cadence" && target(edit) != Shape::Cadence {
+                    out.null();
                 } else {
                     stack.push(Action::Value(&field.value)).expect("schema stack bound");
                 }
@@ -563,6 +570,7 @@ fn every_generated_file_decodes() {
         }
         if (field.shape == Shape::Overlay && field.name != b"charters")
             || (field.shape == Shape::Charter && field.name == b"parts")
+            || (field.shape == Shape::Template && field.name == b"cadence")
             || (field.shape == Shape::Llm && field.name == b"later")
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
             || optional_setting_name(field)
@@ -596,6 +604,7 @@ fn a_member_left_out_is_refused_naming_it() {
             || (field.shape == Shape::LandingRule && field.name == b"sets")
             || (field.shape == Shape::Charter
                 && [b"wake".as_slice(), b"tools", b"rest", b"parts"].contains(&field.name))
+            || (field.shape == Shape::Template && field.name == b"cadence")
             || (field.shape == Shape::Llm && field.name == b"later")
             || (field.shape == Shape::LlmLater && field.name == b"subagents")
             || (field.shape == Shape::Model && field.name == b"provider")

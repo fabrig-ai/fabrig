@@ -8207,6 +8207,7 @@ pub fn playground_state_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::PlaygroundState::Starting => crate::v25::PlaygroundState::Starting,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Running => crate::v25::PlaygroundState::Running,
         temper_engine_domain_forge_vocabulary::PlaygroundState::Resetting(held) => crate::v25::PlaygroundState::Resetting(crate::v25::Resetting { step: reset_step_to_record(held) }),
+        temper_engine_domain_forge_vocabulary::PlaygroundState::Laid => crate::v25::PlaygroundState::Laid,
     }
 }
 
@@ -8219,6 +8220,7 @@ pub fn playground_state_to_domain(record: crate::v25::PlaygroundState) -> temper
             let crate::v25::Resetting { step: held } = held;
             reset_step_to_domain(held)
         }),
+        crate::v25::PlaygroundState::Laid => temper_engine_domain_forge_vocabulary::PlaygroundState::Laid,
     }
 }
 
@@ -13170,7 +13172,7 @@ pub fn child_recipe_to_domain(record: crate::v25::ChildRecipe) -> temper_engine_
 }
 
 pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subscriber) -> Result<crate::v25::Subscriber, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = value;
+    let temper_engine_domain_forge_vocabulary::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005, named: field_000006 } = value;
     Ok(crate::v25::Subscriber {
         task: *field_000000,
         number: *field_000001,
@@ -13207,13 +13209,14 @@ pub fn subscriber_to_record(value: &temper_engine_domain_forge_vocabulary::Subsc
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        named: *field_000006
     })
 }
 
 #[must_use]
 pub fn subscriber_to_domain(record: crate::v25::Subscriber) -> temper_engine_domain_forge_vocabulary::Subscriber {
-    let crate::v25::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005 } = record;
+    let crate::v25::Subscriber { task: field_000000, number: field_000001, topic: field_000002, own_change: field_000003, goal_tasks: field_000004, paths: field_000005, named: field_000006 } = record;
     temper_engine_domain_forge_vocabulary::Subscriber {
         task: field_000000,
         number: field_000001,
@@ -13250,7 +13253,8 @@ pub fn subscriber_to_domain(record: crate::v25::Subscriber) -> temper_engine_dom
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
-        }
+        },
+        named: field_000006
     }
 }
 

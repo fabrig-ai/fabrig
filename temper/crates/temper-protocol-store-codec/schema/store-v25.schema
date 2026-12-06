@@ -490,7 +490,7 @@ record Forge { number: u16 kind: ForgeKind mode: ForgeMode state: ForgeState pla
 record ForgeNumber { last: u16 }
 enum ResetStep { project, forge, account }
 record Resetting { step: ResetStep }
-enum PlaygroundState { starting, running, resetting: Resetting }
+enum PlaygroundState { starting, running, resetting: Resetting, laid }
 record Playground { state: PlaygroundState forge: u16 project: option u32 account: option u32 }
 # Family 20: the forge's kinds (temper/docs/design/protocol/store.md, 2).
 enum PatternLast { exact: Segment, open: Segment }
@@ -714,7 +714,7 @@ record GoalBranchLanding { goal: u64 at: u64 }
 record ChildRecipe { task: u64 name: text 32 }
 record ChangeHot { source_head: option fixed 32 = none prepared_base: option fixed 32 = none behind_wait: option BehindWait = none runner_ci: option RunnerCi = none settling: bool = false close_at: option CloseAt = none close_failures: option CloseFailures = none room: option u64 = none delegate_head: option fixed 32 = none delegate_flake: bool = false delegate_no_test: bool = false delegate_words: option ResultText = none regate: option Regate = none kept: option fixed 32 = none task_release: option TaskRelease job: option HistoryJobRecord signed: list 8 SignOff ending: option ChangeEnding repair_tasks: list 1024 u64 resolution_tasks: list 1024 u64 result: ChangeResult task: u64 priority: u32 change: Change ci: option ChangeCi pull: option u64 pending: option u64 effect: EffectResult delegate: option DelegateRef delegate_status: ChangeStatus spec_revision: u64 = 0 gate_revision: u64 = 0 verdicts: list 1024 GateReport gate_remarks: list 1024 GateRemark drift: option ChangeHold queue_repair: option u64 queue_repairs: u32 effect_account: option EffectAccount producer_failure: option bytes 512 questions: Questions follow_check: option FollowCheckProgress merge_result: option bytes 512 history: option ChangeHistory asks: list 16 LandingHanded = [] handed: u32 = 0 ci_recheck: option CiRecheck = none temper_dir_fault: option bytes 65536 = none copy_update: option CopyUpdate = none goal_base_released: bool = false owner_ask: option OwnerAsk = none owner_signed: option SignOff = none owner_words: option bytes 4096 = none close_refresh: option CloseRefresh = none goal_branch_landing: option GoalBranchLanding = none child_recipes: list 2048 ChildRecipe = [] }
 
-record Subscriber { task: u64 number: u64 topic: Topic own_change: option u64 goal_tasks: option list 65536 u64 paths: list 1024 bytes 4096 }
+record Subscriber { task: u64 number: u64 topic: Topic own_change: option u64 goal_tasks: option list 65536 u64 paths: list 1024 bytes 4096 named: bool = false }
 
 record FindingCount { number: u32 }
 

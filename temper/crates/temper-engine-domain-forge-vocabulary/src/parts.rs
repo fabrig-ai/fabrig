@@ -131,6 +131,7 @@ pub fn change(
     attention: Option<w::Attention>,
     landing: Option<crate::GoalBranchLanding>,
     recipe: Option<&[u8]>,
+    step: Option<w::ChangeStep>,
 ) -> Option<Box<[u8]>> {
     let goal_branch_landing = match landing {
         Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
@@ -140,7 +141,7 @@ pub fn change(
         Some(name) => Some(skein_lib::bytes::copy_of(name)),
         None => None,
     };
-    w::ChangePart { attention, goal_branch_landing, recipe }.encode(&w::CEILINGS).ok()
+    w::ChangePart { attention, goal_branch_landing, recipe, step }.encode(&w::CEILINGS).ok()
 }
 
 /// Facts carried by a card's need (temper/docs/design/client/forge/parts.md, 3).
@@ -212,6 +213,39 @@ pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
         | change::State::Cleared { .. }
         | change::State::Uncleared { .. }
         | change::State::Judging { .. } => None,
+    }
+}
+
+/// What the change is doing, independently of its attention or panel step.
+#[must_use]
+pub fn display_step(state: &change::State) -> Option<w::ChangeStep> {
+    let state = if let change::State::Held { was, .. } = state { was.as_ref() } else { state };
+    match state {
+        change::State::Producing { .. } | change::State::WaitingProducer { .. } => Some(w::ChangeStep::Building),
+        change::State::Repairing { .. } => Some(w::ChangeStep::Repairing),
+        change::State::Resolving { .. } => Some(w::ChangeStep::Resolving),
+        change::State::Gating { .. } | change::State::Judging { .. } | change::State::CancellingGates { .. } => {
+            Some(w::ChangeStep::Reviewing)
+        }
+        change::State::Held { .. } => unreachable!("a change is held only once"),
+        change::State::Taking { .. }
+        | change::State::Opening { .. }
+        | change::State::Recreating { .. }
+        | change::State::Reopening { .. }
+        | change::State::Checking { .. }
+        | change::State::Ready { .. }
+        | change::State::Preparing { .. }
+        | change::State::Queued { .. }
+        | change::State::First { .. }
+        | change::State::Updating { .. }
+        | change::State::WaitingCopy { .. }
+        | change::State::Landing { .. }
+        | change::State::Landed { .. }
+        | change::State::NoChange { .. }
+        | change::State::Ended
+        | change::State::Red { .. }
+        | change::State::Cleared { .. }
+        | change::State::Uncleared { .. } => None,
     }
 }
 

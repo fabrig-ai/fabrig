@@ -940,17 +940,26 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
             if reader.is_empty()
                 && problem == v1::paths::CHANGE_PART_GOAL_BRANCH_LANDING.problem(skein_codec::Reason::Short) =>
         {
-            &[0; 2]
+            &[0; 3]
         }
         Err(problem)
             if reader.is_empty() && problem == v1::paths::CHANGE_PART_RECIPE.problem(skein_codec::Reason::Short) =>
+        {
+            &[0; 2]
+        }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::CHANGE_PART_STEP.problem(skein_codec::Reason::Short) =>
         {
             &[0]
         }
         Ok(_) | Err(_) => return None,
     };
     let bytes = with_part_defaults(bytes, defaults)?;
-    v1::ChangePart::decode(limits, &mut Reader::new(&bytes)).ok()
+    let mut reader = Reader::new(&bytes);
+    let part = v1::ChangePart::decode(limits, &mut reader).ok()?;
+    // The recipe's text shares its option tag's path. Padding must not
+    // complete a truncated recipe payload.
+    if reader.is_empty() && (defaults.len() == 1 || part.recipe.is_none()) { Some(part) } else { None }
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

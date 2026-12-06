@@ -173,8 +173,8 @@ fn paused_word_and_token() {
 }
 
 #[test]
-fn planning_word_and_token() {
-    assert_state(document(), 0, false, b"planning", look::GOALS_STATE_PLANNING);
+fn a_goal_without_tasks_has_the_running_word_and_token() {
+    assert_state(document(), 0, false, b"running", look::GOALS_STATE_RUNNING);
 }
 
 #[test]

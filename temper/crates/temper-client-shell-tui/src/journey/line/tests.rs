@@ -272,8 +272,12 @@ fn shell_editing_key_words_write_and_read() {
         (Key::AltBackspace, b"key alt-backspace none\n".as_slice()),
         (Key::ControlLeft, b"key control-left none\n"),
         (Key::ControlRight, b"key control-right none\n"),
+        (Key::ControlUnderscore, b"key control-underscore none\n"),
         (Key::AltLeft, b"key alt-left none\n"),
         (Key::AltRight, b"key alt-right none\n"),
+        (Key::AltPageUp, b"key alt-pageup none\n"),
+        (Key::AltPageDown, b"key alt-pagedown none\n"),
+        (Key::ControlAlt(b'v'), b"key control-alt \"v\" none\n"),
     ] {
         let line = key(variant);
         let mut out = Vec::new();
@@ -299,6 +303,7 @@ fn unreadable_rows_name_their_line() {
         ("background extra", b"background 0 0 0 0\n", "extra field"),
         ("box extra", b"box extra\n", "extra field"),
         ("unknown key", b"key other none\n", "unknown key"),
+        ("control-alt needs a letter", b"key control-alt \"5\" none\n", "expected ASCII letter"),
         ("unknown streamed", b"streamed other\n", "unknown streamed kind"),
         ("unknown full", b"streamed full other 0\n", "unknown full kind"),
         ("unknown outcome", b"kept other\n", "unknown outcome"),

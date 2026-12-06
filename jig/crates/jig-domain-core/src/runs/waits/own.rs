@@ -413,11 +413,8 @@ pub(super) fn task_question(
     row: &TaskRecord,
     credit: &tasks::QuestionCredit,
 ) -> Option<Wait> {
-    if credit.offer.is_none() && credit.addressed() != row.requester {
-        return None;
-    }
-    let (holder, at) = question_place(core, row, credit)?;
-    let Holder::Task(answerer) = holder else { return None };
+    let (answerer, at) = task_question_place(core, row, credit)?;
+    let holder = Holder::Task(answerer);
     let since = core.wait_since(WaitKind::Question, at);
     let (link, from) = question_timing(core, row.number, credit.number, since);
     let deadline = tasks::deadline(row, core.decision.wall());
@@ -453,6 +450,19 @@ pub(super) fn question_timing(
         Some(holding) => (holding.escalated, since.max(holding.recount.unwrap_or(since))),
         None => (None, since),
     }
+}
+
+pub(super) fn task_question_place(
+    core: &Core,
+    row: &TaskRecord,
+    credit: &tasks::QuestionCredit,
+) -> Option<(u64, Wall)> {
+    if credit.offer.is_none() && credit.addressed() != row.requester {
+        return None;
+    }
+    let (holder, at) = question_place(core, row, credit)?;
+    let Holder::Task(answerer) = holder else { return None };
+    Some((answerer, at))
 }
 
 fn question_deferral(core: &Core, asker: u64, question: u64) -> Option<WaitDeferral> {

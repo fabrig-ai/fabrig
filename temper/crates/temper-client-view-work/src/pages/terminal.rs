@@ -8,7 +8,7 @@ use crate::shared::{TerminalWord as T, say};
 use crate::{
     bindings::Bindings,
     look,
-    words::{Word, Words},
+    words::{Times, Word, Words},
 };
 use jig_client::contract as c;
 use skein_ui::{Builder, Modifier, Role, Run, Shortcut, State, phrases::Hole};
@@ -179,8 +179,8 @@ pub(crate) fn notes(b: &mut Builder, root: &Domain, _w: &Words) {
 pub(crate) fn prompt(b: &mut Builder, w: &Words) {
     text(b, &say(w, T::Prompt), look::TERMINAL_STAR);
 }
-pub(crate) fn chat_running(b: &mut Builder, root: &Domain, w: &Words) {
-    running(b, crate::shared::running(root, w).as_deref());
+pub(crate) fn chat_running(b: &mut Builder, root: &Domain, w: &Words, times: &mut Times) {
+    running(b, crate::common::terminal::running_words(root, w, times).as_deref());
 }
 pub(crate) fn confirms(root: &Domain) -> bool {
     commands::confirms(root) || crate::confirm::terminal_confirms(root)

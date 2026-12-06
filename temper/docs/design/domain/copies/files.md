@@ -302,10 +302,13 @@ forge connector as the others:
   is given; the chat's next turn wakes for either.
 - **Printed:** `sent file K: NAME, SIZE bytes` for each, then the words'
   lines as before.
-- **Refused:** a PATH that isn't a readable regular file, before
-  anything is sent; a file the engine refuses stops there, naming it and
-  why, and the words aren't sent. The files admitted before it stay
-  waiting.
+- **Refused,** before anything is sent: a PATH that isn't a readable
+  regular file; a file past 1,048,576 bytes; and a name breaking the
+  rule (2, *Names*), in the engine's words for it. A file the engine
+  refuses stops there, naming it and why, and the words aren't sent.
+  The files admitted before it stay waiting.
+- **Its protocol** is the client's one, shared with the root
+  (`../../client/forge/files.md`, 1 and 2).
 
 ### 5.3 `temper ctl task file`
 
@@ -316,6 +319,14 @@ forge connector as the others:
   before the read; written under a temporary name in PATH's directory,
   renamed to PATH once whole and its SHA-256 checked, and removed on any
   failure.
+- **Read** as the client's one protocol reads it
+  (`../../client/forge/files.md`, 3), with no bound of its own, so that
+  it takes what a deployment hands, a deployment's `chat_file_bytes`
+  allowing more than the stock's; nothing is written or printed until
+  the file is whole and its SHA-256 checked.
+- **Busy:** a busy answer is read again at the same offset a second
+  later, while the call's wait lasts, as `landing history`'s reads are;
+  past the wait, `busy`, exit 1. A local limit is printed at once.
 - **Refused:** the read's refusals; `handed file N of task T is no
   longer kept` for `dropped`; `task T handed no file N` for `unknown`;
   `handed file N's bytes don't match its SHA-256`, nothing written.
@@ -432,6 +443,11 @@ live tiers until the clients' parts.
   `task file` whole, to stdout and to `--out`, an existing PATH refused,
   a dropped file refused, a person who may not read the task refused;
   `task show`'s lists in text and JSON.
+- **`temper ctl`'s own,** in `temper-client-tools`: a name breaking
+  the rule refused before any request; a busy answer on a later piece
+  read again at the same offset, nothing written or printed before the
+  file checks, and `busy` once the wait runs out. The protocol's own
+  tests are `../../client/forge/files.md`, 5.
 - **Fuzzy,** in the engine's domain world and the worker's checkout
   world: pieces, assignments, prepares, tells, run ends, failures,
   restarts and closes in any order: a waiting file is erased only in the

@@ -15,7 +15,8 @@ pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
         MessageFamily::Hint(
             Hint::Notice { subscription, .. } | Hint::Timer { subscription } | Hint::News { subscription, .. },
         ) => Some(subscription),
-        MessageFamily::Spoken(_)
+        MessageFamily::Hint(Hint::Cadence)
+        | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)
         | MessageFamily::Result
@@ -24,7 +25,8 @@ pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
 }
 
 pub(crate) fn credit(task: &crate::TaskRecord, limits: &Limits) -> Option<(usize, usize)> {
-    credit_replacing(task, limits, None)
+    let (count, bytes) = credit_replacing(task, limits, None)?;
+    Some((count.checked_add(crate::cadence::credit(task.cadence(), &task.inbox))?, bytes))
 }
 
 pub(crate) fn credit_replacing(
@@ -375,7 +377,8 @@ fn matches_kind(kind: &MessageKind, subscription: &SubscriptionKind) -> bool {
             SubscriptionKind::Topic { .. } => class != NewsClass::Dropped,
             SubscriptionKind::Task { .. } | SubscriptionKind::Timer { .. } => false,
         },
-        MessageFamily::Spoken(_)
+        MessageFamily::Hint(Hint::Cadence)
+        | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)
         | MessageFamily::Result
@@ -414,24 +417,12 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     }
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)
         .expect("subscribed hint has a merged inbox slot");
-    let row = task_mut(domain, number).expect("subscriber live");
-    row.record.last_message = prepared.word.number;
-    row.record.inbox = prepared.inbox;
-    // The final notice uses the watch's reserved slot before releasing it.
-    match crate::message_family(&prepared.word.kind) {
-        MessageFamily::Hint(Hint::Notice { state: NoticeState::Unreadable, .. }) => {
-            forget(&mut row.record, subscription_number);
-        }
-        MessageFamily::Hint(_)
-        | MessageFamily::Spoken(_)
-        | MessageFamily::Slot(_)
-        | MessageFamily::Separate(_)
-        | MessageFamily::Result
-        | MessageFamily::Virtual => {}
-    }
-    crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
-    publish(domain, env, number, out);
-    crate::wake::received(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    let disarm = if let MessageKind::Notice { state: NoticeState::Unreadable, .. } = prepared.word.kind {
+        Some(subscription_number)
+    } else {
+        None
+    };
+    keep_hint(domain, env, number, prepared, disarm, out);
     match subscription.kind {
         SubscriptionKind::Timer { period: Some(period), .. } => {
             let at = Wall::from_nanos(env.wall.as_nanos().saturating_add(period.as_nanos()));
@@ -478,6 +469,27 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     crate::closer::ask(domain, number, out);
 }
 
+/// Keep a numbered merged hint in its reservation, then apply its normal wake rule.
+pub(crate) fn keep_hint(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    number: u64,
+    prepared: crate::inbox::Prepared,
+    disarm: Option<u64>,
+    out: &mut Queue<Request>,
+) {
+    let row = task_mut(domain, number).expect("hint recipient live");
+    row.record.last_message = prepared.word.number;
+    row.record.inbox = prepared.inbox;
+    // The final notice uses the watch’s reserved slot before releasing it.
+    if let Some(subscription) = disarm {
+        forget(&mut row.record, subscription);
+    }
+    crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
+    publish(domain, env, number, out);
+    crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
+}
+
 fn deferral_notice(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -495,7 +507,9 @@ fn deferral_notice(
             Hint::Timer { .. }
             | Hint::Notice { state: NoticeState::Done | NoticeState::Failed | NoticeState::Cancelled, .. },
         ) => conditions::subscription_met(domain, task, subscription, out),
-        MessageFamily::Hint(Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. })
+        MessageFamily::Hint(
+            Hint::Cadence | Hint::News { .. } | Hint::Notice { state: NoticeState::Held { .. }, .. },
+        )
         | MessageFamily::Spoken(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)

@@ -1693,6 +1693,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<()
         }
         Refusal::Executor => text.add(b"executor"),
         Refusal::Spec => text.add(b"specification"),
+        Refusal::Cadence => text.add(b"cadence"),
         Refusal::Contract => {
             text.add(b"result contract (words at most the result bound; a person's or a role's report at least ")?;
             text.number(u64::from(tasks::REPORT_FLOOR))?;

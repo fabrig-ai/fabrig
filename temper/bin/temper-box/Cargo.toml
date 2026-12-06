@@ -51,6 +51,7 @@ skein-fail-stop.workspace = true
 skein-shell.workspace = true
 
 [dev-dependencies]
+temper-client-bundle.workspace = true
 temper-engine-step-kit.workspace = true
 settings-form.workspace = true
 temper-config-shell.workspace = true

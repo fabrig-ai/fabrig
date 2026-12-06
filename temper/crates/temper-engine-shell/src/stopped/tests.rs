@@ -12,6 +12,7 @@ pub(crate) fn fixture() -> (Directories, Read, service::settings::Seeds, service
         installation: [8; 16],
         seed: 7,
         crypto: skein_lib::Secret::new(Box::new([9; 32])),
+        first_link: service::settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     };

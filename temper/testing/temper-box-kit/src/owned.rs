@@ -1125,6 +1125,7 @@ pub fn deployment_profile(directory: &Path, source: &Path) -> Bounded {
         forges,
         files: temper_service::settings::Files { entries },
         seeds: temper_service::settings::Seeds {
+            first_link: temper_service::settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
             deployment: [7; 16],
@@ -1233,6 +1234,7 @@ fn bounded_document(
             installation: [8; 16],
             seed: 7,
             crypto: Secret::new(Box::new([9; 32])),
+            first_link: temper_service::settings::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
         },

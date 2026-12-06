@@ -128,6 +128,7 @@ fn the_chat_and_goal_templates_parse_with_their_defaults() {
         engine.templates.as_ref(),
         &[
             jig_domain_core_vocabulary::Template {
+                cadence: None,
                 name: None,
                 resources: Box::new([]),
                 number: CHAT,
@@ -149,6 +150,7 @@ fn the_chat_and_goal_templates_parse_with_their_defaults() {
                 llm: None,
             },
             jig_domain_core_vocabulary::Template {
+                cadence: None,
                 name: None,
                 resources: Box::new([]),
                 number: GOAL,
@@ -681,5 +683,66 @@ fn standing_templates_require_untracked_agents_without_conversations() {
         (br#""tracked": null"#, br#""tracked": {"priority": 1}"#),
     ] {
         assert_closer_form(&fixtures::with(&bytes, from, to));
+    }
+}
+
+const CADENCE_JSON: &[u8] = br#"{"anchor_ms":1796623200000,"period_ms":604800000}"#;
+const CADENCE: jig_domain_tasks::Cadence = jig_domain_tasks::Cadence {
+    anchor: skein_lib::Wall::from_nanos(1_796_623_200_000_000_000),
+    period: Duration::from_secs(604_800),
+};
+
+fn with_cadence(ending: &[u8], cadence: &[u8]) -> Box<[u8]> {
+    let bytes = closer_template(ending, false);
+    let bytes = fixtures::with(&bytes, br#""name": "chat""#, br#""name": "chat", "cadence": CADENCE"#);
+    fixtures::with(&bytes, b"CADENCE", cadence)
+}
+
+fn render_cadence(value: Option<jig_domain_tasks::Cadence>) -> Box<[u8]> {
+    use skein_json::writer::{Encoder, Limits};
+    // Two members, even when both hold the longest u64 spelling.
+    let limits = Limits { depth: 2, length: 68 };
+    let mut measured = Encoder::measure(&limits);
+    crate::forms::write_cadence(value, &mut measured);
+    let mut writer = Encoder::write(measured.measured().unwrap(), &limits);
+    crate::forms::write_cadence(value, &mut writer);
+    writer.finish()
+}
+
+#[test]
+fn a_standing_template_cadence_reads_and_writes_in_milliseconds() {
+    let bytes = with_cadence(br#""standing""#, CADENCE_JSON);
+    let engine = fixtures::engine(&bytes).expect("standing template cadence");
+    let cadence = engine.templates[0].cadence;
+    assert_eq!(cadence, Some(CADENCE));
+    assert_eq!(render_cadence(cadence).as_ref(), CADENCE_JSON);
+}
+
+#[test]
+fn a_null_or_omitted_template_cadence_reads_none() {
+    let standing = br#""standing""#;
+    for bytes in [closer_template(standing, false), with_cadence(standing, b"null")] {
+        let engine = fixtures::engine(&bytes).expect("optional cadence");
+        assert_eq!(engine.templates[0].cadence, None);
+    }
+}
+
+#[test]
+fn a_malformed_template_cadence_names_its_member_and_template() {
+    for (ending, cadence) in [
+        (br#""result""#.as_slice(), CADENCE_JSON),
+        (br#""standing""#, br#"{"anchor_ms":0,"period_ms":3599999}"#),
+        (br#""standing""#, br#"{"anchor_ms":0,"period_ms":31622400001}"#),
+    ] {
+        let Err(problems) = fixtures::engine(&with_cadence(ending, cadence)) else {
+            panic!("expected malformed cadence");
+        };
+        assert_eq!(
+            problems.problems.as_slice(),
+            &[crate::Problem {
+                path: fixtures::path(&[b"templates"]).child(Segment::Index(0)).member(b"cadence"),
+                what: What::Cadence { template: CHAT },
+            }],
+        );
     }
 }

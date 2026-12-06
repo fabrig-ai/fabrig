@@ -2,9 +2,9 @@
 
 pub use jig_domain_tasks::{
     ANSWER_NOTICE_BYTES, AccountWhy, Active, ActivityLine, Added, AddressChange, AgentPart, Amendment,
-    AmendmentHistory, AnswerLine, AttemptRow, Authority, AuthorityExecutor, Bound, Budget, Cancel, Capacity,
-    CapacityAction, CapacityCause, CapacityRefusal, CardLink, Change, ChangeTitle, CharterRef, CharterScope, Circle,
-    Class, Closer, Closing, Concluded, ConnectorHolding, Contract, CutDescriptions, Deadline, DecidedLlm,
+    AmendmentHistory, AnswerLine, AttemptRow, Authority, AuthorityExecutor, Bound, Budget, Cadence, CadenceState,
+    Cancel, Capacity, CapacityAction, CapacityCause, CapacityRefusal, CardLink, Change, ChangeTitle, CharterRef, CharterScope,
+    Circle, Class, Closer, Closing, Concluded, ConnectorHolding, Contract, CutDescriptions, Deadline, DecidedLlm,
     DecidedLlmLater, DecidedModel, DecidedProposal, DeferUntil, Deferral, DeferralRefusal, DelegateState, Delegation,
     DelegationContext, Edge, End, EndKind, EndedBy, EndedByParty, EndedByProject, EndedTrackedByProject,
     EndedWorkByProject, Ending, Endings, Escalation, EscalationDecider, EscalationHolder, EscalationOutcome, Exceeded,

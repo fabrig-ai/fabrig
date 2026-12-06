@@ -146,6 +146,13 @@ impl Card {
         false
     }
     pub(crate) fn receive(&mut self, page: Readout, source: &Client) {
+        if let Some(origin) = &mut self.launchpad {
+            origin.failed = if let Readout::Jig(ReadResult::Value(_)) = &page {
+                false
+            } else {
+                !super::launchpad::interrupted(&page)
+            };
+        }
         self.withdraw_unread = false;
         match page {
             Readout::Jig(ReadResult::Value(value)) => self.page = Some(value),
@@ -206,6 +213,18 @@ impl Card {
             return read.number == source && read.answered();
         }
         false
+    }
+    pub(super) fn card_failed(&self) -> bool {
+        self.page.is_none() && if let Some(origin) = &self.launchpad { origin.failed } else { false }
+    }
+    pub(super) fn task_failed(&self) -> bool {
+        let Some(source) = self.source() else { return false };
+        if let Some(task) = self.document()
+            && task.chip.task == source
+        {
+            return false;
+        }
+        if let Some(read) = &self.task { read.number == source && read.failed() } else { false }
     }
     #[must_use]
     pub fn question_words(&self) -> Option<QuestionWords<'_>> {
@@ -964,7 +983,17 @@ impl Inbox {
                     return true;
                 }
             }
-            return self.pending.remove(handle);
+            if self.pending.remove(handle) {
+                for card in self.cards.iter_mut() {
+                    if card.handle == *handle
+                        && let Some(origin) = &mut card.launchpad
+                    {
+                        origin.failed = true;
+                    }
+                }
+                return true;
+            }
+            return false;
         }
         let Told::Page { handle, page } = told else { return false };
         for card in self.cards.iter_mut() {

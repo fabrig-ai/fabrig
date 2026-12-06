@@ -11,6 +11,20 @@ use temper_engine_domain_forge::{
 };
 use temper_engine_domain_forge_change as change;
 
+pub(super) fn adoption(lay: &mut Laying, site: &Site) {
+    let adoption = super::super::adoption_at(
+        site.project,
+        site.forge,
+        site.host.clone(),
+        site.owner.clone(),
+        site.name.clone(),
+        site.landing.clone(),
+    );
+    let facts = site.adoption_facts.clone().expect("the forge's part completes the adoption site");
+    let repository = forge::adopted_repository(adoption, site.repository, facts);
+    lay.forge(forge::Stored::Repository(repository));
+}
+
 pub(super) fn goal(lay: &mut Laying, site: &Site, row: &mut t::TaskRecord, head: Commit) {
     let goal = branch(row.root, b'g', row.number);
     let run = branch(row.root, b'r', row.number);
@@ -137,6 +151,7 @@ fn copy_topic(lay: &mut Laying, row: &mut t::TaskRecord, site: &Site, number: u6
         kind: t::SubscriptionKind::Topic { connector: site.connector, topic: number },
     }]);
     lay.forge(forge::Stored::Subscription(forge::Subscriber {
+        named: false,
         task: row.number,
         number,
         topic: forge::Topic::Copy { holder: row.number },

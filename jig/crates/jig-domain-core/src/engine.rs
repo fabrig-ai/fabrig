@@ -154,7 +154,7 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
             hosts::emit(&mut engine.core, env, requests, out);
         }
         Event::Party(party::In::ReadFacts { reply, read }) => {
-            let facts = crate::reads::application::facts(&engine.core, env.limits.tasks.tree_tasks, read);
+            let facts = crate::reads::application::facts(&engine.core, env.limits.tasks.tree_tasks, env.now, read);
             out.push(Request::Held(Peer::Application(application::Out::Facts { reply, facts })));
         }
         Event::Party(input) => {

@@ -82,6 +82,7 @@ pub struct ChangesQueue {
     pub in_flight: Option<TrainLanding>,
     pub waiting: u32,
     pub home: bool,
+    pub batch: Box<[ChangesQueued]>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TrainLanding {

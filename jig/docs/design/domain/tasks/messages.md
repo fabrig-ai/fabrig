@@ -480,8 +480,9 @@ application's topic as any other, its route saying so.
   task-made batch, amendment and watch, it tells the tasks child whether
   the creator's tree's root has a person requester holding a role in the
   creator's project, and the tasks child admits by that, at the edge's
-  admission; a tree a deployment requested reads nothing by it. A
-  dependency so made passes the circle check as any other (`holds.md`,
+  admission; a tree a deployment requested reads nothing by it.
+  The same reading admits `read_task` (../engine/executors-tools.md, 1).
+  A dependency so made passes the circle check as any other (`holds.md`,
   7). Reading gives no reference: such a task is not messaged, amended or
   introduced by it. A batch's dependency by reading names a live task
   (`README.md`, section 4); an amendment's may name an ended one, on its
@@ -645,8 +646,9 @@ those parts are for.
   its start carries what is waiting then, not what the failed attempt read.
 - **The kinds that choose parts:** `question`, `question_answered`,
   `question_ended`, `question_owed`, `escalation`, `proposal`,
-  `person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`
-  and `words`. The others choose none and are **always offered**, each a
+  `person_stalled`, `result`, `notice`, `nothing_awaited`, `news`, `timer`,
+  `words` and `cadence`, a standing task's turn (`cadence.md`, section 3).
+  The others choose none and are **always offered**, each a
   reply to the task's own act or a change to what its run does: `answer`,
   `proposal_decision`, `settings_decision`, `effect_not_made`, `met`,
   `amendment` and `finish_requested`. A person's `words`, which no batch
@@ -722,7 +724,7 @@ those parts are for.
   idle holder for an unheard entry, and arms its reminders from the
   heard ones' pace marks.
 - **The set,** as the store keeps it, is bits: bit 0 for `first`, then
-  bits 1 to 13 for the kinds that choose parts, in the order above; no
+  bits 1 to 14 for the kinds that choose parts, in the order above; no
   other bit is set (`../../protocol/store/records.md`).
 
 ## 7. Open questions

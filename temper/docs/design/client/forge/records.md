@@ -309,7 +309,7 @@
   document, `ChangesPanel`:
   - `project`;
   - `landing`, the branch to name while nothing is queued: the newest
-    landing's, else the landing branch of the project's home repository
+    landing's into a landing branch, else the landing branch of the project's home repository
     (`../../domain/forge/adoption.md`, 12), else of its first, else empty;
   - `queues`, at most 32, by repository then branch, one per landing branch
     with ready changes, a change owning its queue, or red (`README.md`, section 3), each a
@@ -320,15 +320,16 @@
     began, both nanoseconds since the epoch; `way`, `queue` or `turn`;
     `in_flight`, by turn, the train's live landing
     (`../../domain/landing-turn.md`, 2), a `TrainLanding`: its task, its
-    first `member` and that one's title, `round`, `step`, `members`, its
+    first `member` and its title, `round`, `step`, `members`, its
     members that haven't left (`../../domain/landing.md`, 4.3), and
-    `since`, when `step` began, 0 for a landing stored before that was
-    kept; `waiting`, the queue's changes whole, before the rows' cut: a
+    `since`, when `step` began, 0 for a landing stored before it was kept; `waiting`, the queue's changes whole, before the rows' cut: a
     train's waiting changes, none in flight, or a forge queue's every
     change, its first among them; and `home`, whether it is the train of
     the home repository's landing branch
     (`../../domain/forge/adoption.md`, 12), which `status`'s `branch`
-    and `red` name (11). Past 32 queues the home's takes the last place;
+    and `red` name (11); and `batch`, at most 32, its landing in flight's
+    other members that haven't left, in its order, as `ChangesQueued`
+    rows. Past 32 queues the home's takes the last place;
   - `more`, the rows past `forge.changes_rows` (32 in `small`), counted
     across the queues, which fill in order; the changes queued are the
     rows listed and `more`;
@@ -354,11 +355,11 @@
     first, at most `forge.changes_landed_default`. Use each repository's
     recent landing-branch history and any still-retained matching log
     entries missing from it, by repository, commit and member task
-    (`../../domain/after-landing-storage.md`, 1). The recent history
-    supplies the row when both lists have it. Goal-branch churn and a
-    commit's reuse across branches do not hide a landing into main.
-    A push from outside temper with no change has no row. The client's
-    decoder has this row bound on its own, not the general list-row limit.
+    (`../../domain/after-landing-storage.md`, 1); the history's row wins
+    where both have it. Goal-branch churn and a commit's reuse across
+    branches hide no landing into main; a push from outside temper with no
+    change has no row. The client decodes it under its own bound, not the
+    list rows'.
     Work and Home use these rows (`../pages/work.md`, 1; `../pages/home.md`, 1);
   - `landed_default_more`, the number of eligible retained rows cut by
     that document's row bound, not a count of rows outside its age window;
@@ -367,8 +368,8 @@
     rows before the age cut used for `landed_default`, up to the
     `forge.changes_landed` bound; and `more`, what it cut. Each row
     carries the change task, time and at most eight signer party
-    numbers, not review heads or names. On a document
-    from before it, Team reads `landed_default` and its `more` as before;
+    numbers, not review heads or names. Without it, Team reads
+    `landed_default` and its `more`;
   - `attending`, at most 32, each change of the project in its held or
     repairing step whose row names no goal and no chat (*Where each row
     came from*), the step begun first first, then the lower task, each a
@@ -386,22 +387,21 @@
     (`../../draft/home-at-a-glance.md`, 6 and 7). The forge lists every
     such change of the project; the engine's root, filling provenance,
     drops each whose row names a goal or a chat and cuts the rest to 32.
-    Every reader of the document has the same rows, a held change
-    whoever requested it: its hold's cause and `since` are the change
-    panel's, which every reader sees (section 4). Its held card on Needs
-    you reaches its requester alone, so this row is what shows it to
-    everyone else reading the project's Home and Work.
+    Every reader has the same rows, whoever requested the change: its
+    hold's cause and `since` are the change panel's, which every reader
+    sees (section 4). Its held card on Needs you reaches its requester
+    alone; this row shows it to everyone else on Home and Work.
     A change both queued and here is one card, its attention this row's;
   - `attending_more`, what `attending` cut.
 
-  On the wire, appended with their defaults, so the layout moves by its
-  fingerprint, no version moving and nothing stored:
+  On the wire, appended with their defaults (the layout moves by its
+  fingerprint; nothing stored):
   `record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }`,
   declared after `Attention`,
   and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
   `attending_more: u32 = 0`; `TrainLanding`'s `members: u16 = 0` and
-  `since: u64 = 0`; `ChangesQueue`'s `waiting: u32 = 0` and `home: bool
-  = false`.
+  `since: u64 = 0`; `ChangesQueue`'s `waiting: u32 = 0`, `home: bool
+  = false` and `batch: list 32 ChangesQueued = []`.
 
   *Where each row came from* (`../../draft/archive/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
@@ -410,16 +410,15 @@
   256 }`, the task's number and its chip's title: its goal, the change
   task's nearest tracked ancestor, as its task document's `goal` names it;
   the chat it came from, the root of its lineage where that root is on the
-  charter of the project's chat template (`pages.md`, *Changes*); and its
+  charter of the project's chat template; and its
   milestone, its goal's requester where that is a milestone
   (`../../domain/milestones.md`, section 7). The engine's root assembles
   this provenance in `temper-engine-domain-views/src/changes_from.rs`
-  from the core's live tasks, held memory-only by
-  change task, at most 4,096, the least recently used dropped first; for
-  a change whose task or an ancestor has ended and isn't held, it loads
-  their ended rows, as an ended task read loads, and marks the subject
-  when they arrive. Until then, and where a load fails, the row names
-  none. `ChangesSigned` ends with `name`, an option of at most 256 bytes:
+  from the core's live tasks, held in memory by change task, at most
+  4,096, least recently used dropped first; where a change's task or an
+  ancestor has ended and isn't held, it loads their ended rows as an
+  ended task read does and marks the subject when they arrive, the row
+  naming none until then or where a load fails. `ChangesSigned` ends with `name`, an option of at most 256 bytes:
   the party as the project's people name it, its member's name or, where
   that is empty, its login (`../pages/team.md`, 1); none where the
   project's document doesn't list the party. Names are made with the
@@ -463,9 +462,10 @@
     project's `changes`, and for every project at start once the forge's
     rows are restored; a count that moves marks `status`. So it always
     equals what `changes`, made then, counts, and `changes` is marked
-    wherever a queue's members can move. `red`, whether the
-    home repository's landing branch is red; and `branch`, its name, at
-    most 1024 bytes, empty with no home;
+    wherever a queue's members can move. Home's tile and foot instead add
+    `waiting` and in-flight `members` in the `changes` document's `home`
+    queue (9). `red`, whether the home repository's landing branch is red;
+    and `branch`, its name, at most 1024 bytes, empty with no home;
   - `main`, u64, the pieces of work landed into main, a goal once and a
     change of no goal once (`../../domain/forge/attention.md`, 2);
     `last_main`, the time of the latest, option; `seen_main`, u64, the

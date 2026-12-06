@@ -370,22 +370,6 @@ fn switcher_refusal(b: &mut Builder, words: &crate::words::Words, switcher: &swi
         crate::pages::chats::outcome_text(b, words, outcome, words.name_bytes);
     }
 }
-pub(crate) fn behind(root: &Domain) -> bool {
-    let pages = root.pages();
-    let me_behind = match root.client().document(temper_client_domain::pages::me_handle()) {
-        Some(document) => document.state == jig_client::State::Behind,
-        None => false,
-    };
-    let page_behind = match pages.inbox() {
-        Some(inbox) => match root.client().document(inbox.entries) {
-            Some(document) => document.state == jig_client::State::Behind,
-            None => false,
-        },
-        None => false,
-    };
-    me_behind || page_behind
-}
-
 /// The project a page's frame is the rail of (temper/docs/design/client/view.md, 1).
 pub(crate) fn rail_project(root: &Domain, words: &crate::words::Words, sign_in: &crate::sign_in::Ways) -> Option<u32> {
     if let Address::Welcome { .. } = root.pages().address() {
@@ -460,7 +444,7 @@ pub(crate) fn rail(
         }
     };
     text(b, Role::Status, &w.say(word, &[]), Some(style));
-    let behind = behind(root);
+    let behind = crate::shared::behind(root);
     if behind && w.shell == Shell::Terminal {
         text(b, Role::Status, &w.say(Word::Behind, &[]), Some(crate::look::BEHIND));
     }

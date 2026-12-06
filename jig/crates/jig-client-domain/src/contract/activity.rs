@@ -168,6 +168,9 @@ pub enum MessageKind {
     Timer {
         subscription: u64,
     },
+    Cadence {
+        turn: Wall,
+    },
     News {
         subscription: u64,
         class: NewsClass,

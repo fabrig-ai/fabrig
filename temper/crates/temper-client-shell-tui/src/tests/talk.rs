@@ -52,6 +52,12 @@ fn roles_fixture(me: w::Me) -> (Host, Duties) {
         let more = host.report(Report::Due);
         duties.asked.extend(admit(&mut host, more).asked);
     }
+    let arrived = delivery(&mut host, watched.expect("roles watch"), &w::DeliveryValue::Tasks(role_tasks()));
+    duties.asked.extend(admit(&mut host, arrived).asked);
+    (host, duties)
+}
+
+pub(super) fn role_tasks() -> w::Tasks {
     let mut line = records::task_line_record();
     line.project = 3;
     line.label = 3;
@@ -63,10 +69,7 @@ fn roles_fixture(me: w::Me) -> (Host, Duties) {
         usize::try_from(line.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
     );
     line.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-    let tasks = w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false };
-    let arrived = delivery(&mut host, watched.expect("roles watch"), &w::DeliveryValue::Tasks(tasks));
-    duties.asked.extend(admit(&mut host, arrived).asked);
-    (host, duties)
+    w::Tasks { live_tail: None, ended_mark: 0, rows: pieces(&[writer.finish()]), more: false }
 }
 fn activity(position: u64, line: w::Activity) -> w::DecodedActivityLine {
     let source = w::ActivityLine { task: ROLE, position, at: 0, line };
@@ -308,7 +311,7 @@ fn escape_sets_aside_a_talks_proposal_without_leaving() {
 #[test]
 fn a_talk_opens_on_the_web_and_quit_closes() {
     let mut host = talk_host(true, true);
-    give(&mut host, Event::Own { command: Own::Open });
+    give(&mut host, Event::Own { command: Own::Web });
     assert!(host.opens.iter().any(|opening| matches!(opening, crate::host::Opening::Page { address } if address.as_ref() == b"http://127.0.0.1:8367/Project/team?role=7")));
     typed(&mut host, b"/quit");
     assert!(give(&mut host, Event::Send).close);

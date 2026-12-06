@@ -216,6 +216,7 @@ fn site() -> Site {
     let project = 1;
     let person = 2;
     let ask = jig::Template {
+        cadence: None,
         number: 5,
         name: None,
         shown: Box::new([]),
@@ -237,6 +238,22 @@ fn site() -> Site {
         llm: None,
     };
     Site {
+        forge: 1,
+        account: 1,
+        host: b"forge.example".as_slice().into(),
+        owner: b"org".as_slice().into(),
+        name: b"repo".as_slice().into(),
+        adoption_facts: Some(forge::AdoptionFacts {
+            permission: skein_forge::api::Permission::Write,
+            protection: forge::Protection::Unknown,
+            workflows: Box::default(),
+            settings: skein_forge::api::Settings {
+                default_branch: b"main".as_slice().into(),
+                merge: true,
+                squash: true,
+                rebase: true,
+            },
+        }),
         repository: skein_forge::api::Repository { forge: 1, repository: 1 },
         project,
         landing: b"main".as_slice().into(),
@@ -257,6 +274,7 @@ fn site() -> Site {
         ask,
         triager: None,
         transcript_endpoint: 1,
+        transcript_source: None,
         limits: jig_tasks_kit::LIMITS,
         ways: Box::new([]),
         checking: None,
@@ -382,6 +400,9 @@ fn commit_rows_keep_the_moved_header_past_all_ids() {
             Record::Core(jig::Record::Tasks(t::Stored::Activity(activity))) => max_task = max_task.max(activity.task),
             Record::Core(jig::Record::Tasks(t::Stored::Ledger(_))) => {}
             Record::Forge { row } => {
+                if let forge::Stored::Repository(_) | forge::Stored::Playground(_) = row.as_ref() {
+                    continue;
+                }
                 let forge::Stored::Dismissed { party, what: forge::PersonFact::Ways { project: target } } =
                     row.as_ref()
                 else {

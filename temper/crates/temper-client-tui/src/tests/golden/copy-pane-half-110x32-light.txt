@@ -29,7 +29,7 @@ A chat with its own copy of vsr, from main at 7c1e2a0. │ Its copy of vsr      
 ────────────────────────────────────────────────────────────────────────────────────────────── What landed… ──
 ❯ Reply, or ← to leave.
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
- ● Live · vsr · the default model                                      pane: half · Ctrl-o widens · Esc folds
+ ● Live · vsr · the default model            pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens · Esc folds
 --
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.b.ccccccccccccccc..............................dddeeee.
 .......................................................b.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...............
@@ -62,7 +62,7 @@ fggggggggggggggggggggggggggggggggggggggggggggggggggggggb........................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbccccccccccccbbb
 eebbbbbbbbbbbbbbbbbbbbb.......................................................................................
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+.ddddddbbbaaabbbaaaaaaaaaaaaaaaaa............aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
 --
 a: fore #7A736A
 b: fore #B5AEA3

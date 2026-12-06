@@ -52,13 +52,14 @@ Card: ceilings encoded=1289 decoded=1368; at_most(3) encoded=68 decoded=123
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 ChangePanel: ceilings encoded=84401705 decoded=84699136; at_most(3) encoded=1201 decoded=1224
-ChangePart: ceilings encoded=20871 decoded=21832; at_most(3) encoded=63 decoded=100
+ChangePart: ceilings encoded=20873 decoded=21832; at_most(3) encoded=65 decoded=100
+ChangeStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ChangeWait: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangesAttending: ceilings encoded=21090 decoded=22056; at_most(3) encoded=58 decoded=100
 ChangesLanded: ceilings encoded=4130 decoded=4096; at_most(3) encoded=308 decoded=219
-ChangesPanel: ceilings encoded=3121648 decoded=3266816; at_most(3) encoded=3410 decoded=5331
-ChangesQueue: ceilings encoded=39173 decoded=40704; at_most(3) encoded=391 decoded=414
+ChangesPanel: ceilings encoded=4239984 decoded=4439296; at_most(3) encoded=4142 decoded=6615
+ChangesQueue: ceilings encoded=74121 decoded=77312; at_most(3) encoded=635 decoded=810
 ChangesQueued: ceilings encoded=1092 decoded=1024; at_most(3) encoded=80 decoded=12
 ChangesSignOff: ceilings encoded=84 decoded=64; at_most(3) encoded=44 decoded=24
 ChangesSignOffHistory: ceilings encoded=2696 decoded=3584; at_most(3) encoded=140 decoded=216
@@ -479,7 +480,6 @@ PlaygroundState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 PlaygroundTour: ceilings encoded=5481 decoded=5680; at_most(3) encoded=120 decoded=174
 PrefixGate: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
 PrefixJudgement: ceilings encoded=677 decoded=1024; at_most(3) encoded=67 decoded=48
-PreludeFailed: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 ProgramEnvironmentAnswer: ceilings encoded=49222 decoded=49216; at_most(3) encoded=9 decoded=3
 ProjectAreas: ceilings encoded=8916 decoded=9600; at_most(3) encoded=73 decoded=195
 ProjectClasses: ceilings encoded=6626 decoded=8032; at_most(3) encoded=164 decoded=510
@@ -682,4 +682,4 @@ WorkPart: ceilings encoded=21089 decoded=22056; at_most(3) encoded=57 decoded=10
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
 WriteWays: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WrittenDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
-family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=3410 decoded=8544
+family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4142 decoded=8544

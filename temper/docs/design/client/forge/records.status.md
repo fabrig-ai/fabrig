@@ -5,6 +5,7 @@
 
 
 
+
 - **Departs:** 4: a change at `queued` that waits out of its queue for a sign-off holds no place in it (`../../domain/forge/queues.md`), yet its panel's `queued` carries a place, counted as though the change were queued (`temper-engine-domain-forge`'s `panel.rs`, `queue_place`), and the web and terminal change pages print it. `change show` prints the change's own `sign-off` wait in its place instead (`../ctl/areas-forges.md`, 1). Why: the panel's `Queued` has no form for a change holding no place, and the pages have no words for one; the request of 2026-12-01 asked for ctl alone. The goal's design, 2026-12-01.
 
 - **Not yet:** *`OpenChange`* and *A project's changes*: `into` left
@@ -44,10 +45,6 @@
   activity, so an Ask temper chat not closed but past that window isn't
   seen and they open `Ask { project }`; before the chats' rows arrive, the rail's link opens the page before its first words; the landings of `configure-temper-name`
   and `ask-temper-place` accepted it, raising no bound for one link.
-  `../pages/README.md`, `records.md`, Changes: the queue's first says "checking" at whichever step of
-  its turn, and "checks started" gives when that step began
-  (`temper-engine-domain-forge`'s `views/changes.rs`, `Change.since`), where
-  the request of 2026-11-05 has when its checks began: nothing keeps that time.
   the whole document: `changes_view` reads every `ChangeRow`'s repository with `?`, and no
   step erases a closed change's row (`../../domain/after-landing.status.md`), so
   once a forge's removal erases a repository with a closed change, no project

@@ -274,7 +274,8 @@ enum ModelSet { all, names: ModelSetNames }
 record Authority { models: option ModelSet tools: u64 grants: bytes 16777216 delegation: Delegation spend: u64 deadline: option u64 notes: u8 note_resources: bytes 16777216 }
 record TrackingTracked { priority: u32 }
 enum Tracking { tracked: TrackingTracked, untracked }
-record Amendment { addressed: option AddressChange spec: option Specification wake: option WakePolicy dependencies: option list 32 u64 authority: option Authority instructions: option text 65536 tracked: option Tracking llm: option LlmChoice name: option text 256 = none }
+record Cadence { anchor: u64 period: duration }
+record Amendment { addressed: option AddressChange spec: option Specification wake: option WakePolicy dependencies: option list 32 u64 authority: option Authority instructions: option text 65536 tracked: option Tracking llm: option LlmChoice name: option text 256 = none cadence: option Cadence = none }
 record SeenResults { through: u64 }
 record SeenConversation { task: u64 through: u64 }
 record SeenWords { task: u64 through: u64 }
@@ -359,7 +360,7 @@ record TaskFlags { conversation: bool listed: bool retention: Retention ended_by
 record DeadlineSpan { value: duration }
 enum NewDeadline { named, span: DeadlineSpan }
 record Symbol { connector: u16 symbol: u16 }
-record NewTask { deadline: NewDeadline executor: Executor spec: Specification contract: NewContract authority: Authority budget: NewBudget wake: option WakePolicy dependencies: list 32 TaskRef named: bytes 16777216 tracked: option u32 label: u32 flags: TaskFlags llm: option LlmChoice symbols: list 32 Symbol }
+record NewTask { deadline: NewDeadline executor: Executor spec: Specification contract: NewContract authority: Authority budget: NewBudget wake: option WakePolicy dependencies: list 32 TaskRef named: bytes 16777216 tracked: option u32 label: u32 flags: TaskFlags llm: option LlmChoice symbols: list 32 Symbol cadence: option Cadence = none }
 record Create { project: u32 tasks: bytes 1048576 }
 record Delegate { project: u32 task: u64 tasks: bytes 1048576 }
 record ProposeBatch { tasks: bytes 1048576 }
@@ -530,11 +531,12 @@ record MessageKindEffectNotMade { entry: u64 }
 record MessageKindAmendment { revision: u64 }
 record MessageKindAnswer { question: u64 }
 record MessageKindNotice { subscription: u64 target: u64 state: NoticeState }
+record MessageKindCadence { turn: u64 }
 record MessageKindTimer { subscription: u64 }
 record MessageKindNews { subscription: u64 class: NewsClass }
 record MessageKindResult { value: WordResult }
 record MessageKindMet { dependency: u64 removed: bool }
-enum MessageKind { escalation: MessageKindEscalation, proposal: MessageKindProposal, person_stalled: MessageKindPersonStalled, proposal_decision: MessageKindProposalDecision, words, effect_not_made: MessageKindEffectNotMade, amendment: MessageKindAmendment, question, answer: MessageKindAnswer, notice: MessageKindNotice, timer: MessageKindTimer, news: MessageKindNews, result: MessageKindResult, met: MessageKindMet, settings_decision: MessageKindSettingsDecision, question_ended: MessageKindAnswer, question_answered: MessageKindAnswer, question_owed, nothing_awaited }
+enum MessageKind { escalation: MessageKindEscalation, proposal: MessageKindProposal, person_stalled: MessageKindPersonStalled, proposal_decision: MessageKindProposalDecision, words, effect_not_made: MessageKindEffectNotMade, amendment: MessageKindAmendment, question, answer: MessageKindAnswer, notice: MessageKindNotice, timer: MessageKindTimer, news: MessageKindNews, result: MessageKindResult, met: MessageKindMet, settings_decision: MessageKindSettingsDecision, question_ended: MessageKindAnswer, question_answered: MessageKindAnswer, question_owed, nothing_awaited, cadence: MessageKindCadence }
 record Word { number: u64 from: Requester kind: MessageKind words: text 262144 at: u64 hits: u32 eligible: bool }
 record RunWhyMessage { message: u64 }
 record RunWhyRetry { tries: FailureTries }
@@ -780,7 +782,7 @@ record InboxSelection { cursor: InboxCursor goals: list 64 u64 }
 record PoolLedger { source: Funder parent: option Funder numbers: Numbers left: u64 closed: bool began: option u64 next: option u64 }
 record MeParty { number: u64 kind: PartyKind login: DocumentText name: DocumentText }
 record Needs { questions: u32 proposals: u32 escalations: u32 person_tasks: u32 words: u32 = 0 }
-record Template { number: u32 shown: DocumentText executor: TemplateExecutor contract: TaskContractDocument shallower: u32 budget: TemplateBudget deadline: TemplateDeadline tracked: option u32 flags: TaskFlags label: u32 grace: option duration llm: option LlmChoice resources: list 32 Symbol name: option text 32 = none }
+record Template { number: u32 shown: DocumentText executor: TemplateExecutor contract: TaskContractDocument shallower: u32 budget: TemplateBudget deadline: TemplateDeadline tracked: option u32 flags: TaskFlags label: u32 grace: option duration llm: option LlmChoice resources: list 32 Symbol name: option text 32 = none cadence: option Cadence = none }
 record MePrices { input: u64 cached: u64 cache_write: option u64 output: u64 unit: u32 }
 enum ModelSource { stock, list, person }
 record SettingSpeed { name: text 32 also: list 2 text 32 input_price: u64 cached_price: u64 cache_write_price: option u64 output_price: u64 }
@@ -1133,7 +1135,7 @@ record ChangeSettings { against: u32 items: bytes 1114240 running: Running }
 record OutcomeSettingsChanged { revision: u32 }
 record RefusalStale { newest: u32 }
 record RefusalFull { revision: u32 tasks: list 32 u64 more: u32 }
-enum SettingFault { shape, count, reference, rules, budget, grace, owner, judged, linked, accounts, range, name }
+enum SettingFault { shape, count, reference, rules, budget, grace, owner, judged, linked, accounts, range, name, cadence }
 enum SettingMember { documents, name_segments, name_segment_bytes, path, heading, connector, stored_policy }
 enum SettingRule { maximum, minimum, registered }
 record SettingDetail { member: SettingMember document: u32 segment: u32 rule: SettingRule supplied: u32 bound: u32 }
@@ -1175,7 +1177,7 @@ record AccountReading { count: u32 }
 enum AccountAnswer { reading: AccountReading }
 record OutcomeAccount { answer: AccountAnswer }
 enum Outcome { document: OutcomeDocument, made: OutcomeMade, settings_changed: OutcomeSettingsChanged, moved_to_newest: OutcomeMovedToNewest, restored: OutcomeRestored, account: OutcomeAccount, worker_pause_asked: OutcomeWorkerPauseAsked, budgets_set: OutcomeBudgetsSet }
-enum Malformed { project_mismatch, two_as_allowed, conversation_not_agent, cycle, proposed_as_allowed, ended_by, name: MalformedName, settings: MalformedSettings, settings_unchanged, running }
+enum Malformed { project_mismatch, two_as_allowed, conversation_not_agent, cycle, proposed_as_allowed, ended_by, name: MalformedName, settings: MalformedSettings, settings_unchanged, running, cadence }
 record RefusalRecipe { words: text 256 }
 record RefusalJudged { at: u32 setting: Setting why: text 262144 }
 record RefusalMalformed { at: u32 why: Malformed }

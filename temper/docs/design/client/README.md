@@ -145,7 +145,7 @@ section 5.
 temper's client
 temper-client-domain            the client root: jig-client held, temper's pages, the forge's side (sections 3 and 4); its routes and every piece's items under today's paths (domain-crates.md)
 ├── temper-client-domain-pages  temper's pages: their state, facts and acts, reaching the root through pages::Root and pages::Routing
-├── temper-client-domain-forge  the forge's side and the client's vocabulary: addresses, limits, owners, words, the public reader
+├── temper-client-domain-forge  the forge's side and the client's vocabulary: addresses, limits, owners, words, the public reader, a chat's files' protocol (forge/files.md)
 ├── jig-client                  jig's client: the link, watches by handle, the request table, kept work, families; jig's helpers
 └── temper-client-protocol-wire the forge family's records, for both ends (4.6)
 temper-client-view              the view: temper's pages as skein-ui's tree, temper's words (section 5); its state, build and act, the frame, and every piece's items under today's paths (view-crates.md)

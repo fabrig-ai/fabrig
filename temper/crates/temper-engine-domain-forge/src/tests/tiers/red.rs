@@ -71,6 +71,7 @@ fn subscribe(d: &mut Domain, goal: u64, number: u64, branch: &[u8], changes: &[u
         d,
         Event::Subscribe {
             subscription: Subscriber {
+                named: false,
                 task: goal,
                 number,
                 topic: Topic::Landings { repository: REPO, branch: branch.into() },

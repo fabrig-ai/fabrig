@@ -301,7 +301,7 @@ fn row_web(host: &mut Host, row: Row, address: &[u8], slash: bool) {
     assert_eq!(host.view.picked(), Some((row, true)));
     assert!(host.frame().cursor().is_none());
     if slash {
-        key_words(host, "/open");
+        key_words(host, "/web");
         assert_eq!(host.view.picked(), Some((row, false)));
         assert_eq!(press(host, Key::Enter).open.as_deref(), Some(address));
     }

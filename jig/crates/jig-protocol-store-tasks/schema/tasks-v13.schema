@@ -125,6 +125,7 @@ record WorkRecipes { name: bytes 32 source: bytes 256 revision: u64 shown: text 
 # Keep the optional names out of the inline task-record carrier.
 enum KeptWorkRecipes { names: boxed WorkRecipes }
 record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount recipes: option KeptWorkRecipes = none }
+record Cadence { anchor: u64 period: duration }
 record Member { deadline: Deadline
     label: u32 flags: Flags
     number: u64 project: u32 executor: Executor llm: option LlmChoice spec: Spec contract: Contract
@@ -135,6 +136,7 @@ record Member { deadline: Deadline
     recipes: option Recipes = none
     symbols: list 32 RecipeSymbol = []
     charter: option CharterRef = none
+    cadence: option Cadence = none
 }
 record RecurringTemplate { key: u32 batch: bytes 67108864 pieces Member overlap: RecurringOverlap }
 record Creation { member: Member recurring: option RecurringTemplate }
@@ -189,6 +191,7 @@ record Amendment {
     addressed: option AddressChange instructions: option bytes 524288 release: option u64
     spec: option Spec wake: option WakePolicy dependencies: option list 64 Number
     authority: option Authority llm: option LlmChoice reason: bytes 524288
+    cadence: option Cadence = none
 }
 record ProposedBatch { members: bytes 67108864 pieces Creation }
 record ProposedEffect { connector: u16 authority: Authority attempt: u64 completion: u32 position: u32 purpose: u64 }
@@ -243,10 +246,11 @@ record EffectMessage { entry: u64 }
 record AmendmentMessage { revision: u64 }
 record NoticeMessage { subscription: u64 target: u64 state: NoticeState }
 record TimerMessage { subscription: u64 }
+record CadenceMessage { turn: u64 }
 record NewsMessage { subscription: u64 class: NewsClass }
 record ResultMessage { kind: ResultKind }
 record MetMessage { dependency: u64 removed: bool }
-enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage }
+enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage, cadence: CadenceMessage }
 record Passed { task: u64 requester: bool }
 record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false droppable holding: option HoldingState = none }
 enum InvalidResult { form, verdict, words, change, followups }
@@ -459,8 +463,9 @@ record TaskOutcome {
 }
 record Talk { party: u64 opened: u64 last: u64 }
 record Session { first: u64 reasons: u32 last: u64 }
+record CadenceState { cadence: Cadence last_turn: u64 }
 record SummaryEndings { done: u32 failed: u32 }
-record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none }
+record BeforeTalk { activation_open: bool session: option Session closer: option u64 history: TaskHistory run: TaskRun definition: TaskDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 words_woken: u64 = 0 held_since: option u64 = none generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none }
 record Concluded { by: u64 at: u64 }
 record CardLink { asker: u64 question: u64 }
 record TaskRecord { record: BeforeTalk talk: option Talk concluded: option Concluded = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] droppable card: option CardLink = none }
@@ -508,7 +513,7 @@ record HotDefinition {
     name: option text 256 = none
     effort_names: option list 130 SavedEffort = none
 }
-record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none droppable card: option CardLink = none }
+record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] generated_closer: bool = false ordinary_endings: option SummaryEndings = none cadence: option CadenceState = none droppable card: option CardLink = none }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
 record EndedByParty { party: u64 label: u32 ended_at: u64 task: u64 }
 record EndedByProject { project: u32 label: u32 ended_at: u64 task: u64 }
@@ -589,7 +594,7 @@ record TalkOpen { party: u64 }
 record RefusalConcluded { at: u64 }
 record RefusalQuestionAnswered { question: u64 by: QuestionAnswerer }
 record RefusalUnread { question: bool }
-enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered, unread: RefusalUnread }
+enum Refusal { goals, grace, unproposable, person_revision: RefusalPersonRevision, resource_unavailable, not_ready, unknown, busy, duplicate, empty, batch, live, project, tree, depth, delegates, reference, subscription, dependencies, circle: RefusalCircle, executor, spec, contract, authority_shape, inputs, state, attempt, live_delegates, restore, read, turn, funding, hold_kind, hold_taken, holds, llm: RefusalLlm, account: RefusalAccount, dependency_ended: RefusalDependencyEnded, kept, placed: RefusalPlaced, hold_owner: RefusalHoldOwner, hold_revision: RefusalHoldRevision, kept_question: AnswerMessage, person_answers: AnswerMessage, not_standing, talk_open: TalkOpen, no_talk, concluded: RefusalConcluded, unreported, question_answered: RefusalQuestionAnswered, unread: RefusalUnread, cadence }
 record DeferralQuestion { question: u64 }
 record DeferralTask { task: u64 }
 record DeferralAtBound { question: u64 bound: u64 }

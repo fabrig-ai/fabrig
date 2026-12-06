@@ -6,7 +6,14 @@
   skein-kv numbers its own from one, across restarts. Every root commit
   is one skein-kv commit, and nothing else writes the store but
   the upgrade, before the root starts, whose last commit writes the header
-  with its own number (`opening.md`, 2), so the numbers are equal whenever the
+  with its own number (`opening.md`, 2), and a host's last commit, after
+  the root has stopped: once the root has drained its commits and before
+  the store closes, the host that holds the store may submit one commit,
+  numbered next after the root's last, whose writes save the header with
+  that number, its counters moved past what it numbered, and the
+  records it lays, each its owner's, which the next start loads as any
+  (`../../domain/engine/restart.md`, 3); an application lays a state so
+  rather than playing it. So the numbers are equal whenever the
   root runs. The component checks this as it submits, and stops on a
   mismatch. At start, skein-kv's recovered last commit must equal
   the commit the deployment's header names, which every writing decision

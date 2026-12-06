@@ -1,7 +1,7 @@
 //! Tour work on the opened Whiteboard (temper/docs/design/protocol/setup/playground-laying.md, 6).
 //!
-//! The laid world has no playground row. These walks drive the ordinary work
-//! behind the tour steps; the played-start tests check binding and progress.
+//! These walks arm the tours on the opened playground and read each step
+//! as its ordinary work reaches it.
 use super::*;
 use crate::playground::{arrival, history, laid, whiteboard};
 use jig_domain_tasks as tasks;
@@ -21,6 +21,7 @@ const CENTRE: &[u8] =
 const CORNER: &[u8] = b"export const dragX = (pointer, offset) => snap(pointer - offset);\n";
 const GRID: &[u8] = b"Snap dragged shapes to the grid";
 const REVIEW: &[u8] = b"Snap the shape's corner, not its centre, so aligned shapes line up.";
+const MILESTONE: &[u8] = b"milestone";
 const COMMENTS: &[u8] = b"Add comments to boards";
 const THREADS: &[u8] = b"Keep comment threads in the board's document";
 const PINS: &[u8] = b"Pin comments on the canvas";
@@ -40,6 +41,8 @@ struct Walk {
     driver: Driver,
     demo: Demo,
     chat: u64,
+    tour: &'static [u8],
+    armed: u32,
     repository: api::Repository,
     cursor: u64,
     translations: u64,
@@ -47,13 +50,16 @@ struct Walk {
 }
 
 impl Walk {
-    fn ask(request: &[u8]) -> (Self, temper_fake::whiteboard::Screenplay) {
+    fn ask(tour: &'static [u8], request: &[u8]) -> (Self, temper_fake::whiteboard::Screenplay) {
         let (mut driver, numbers, screenplay) = whiteboard::lay_whiteboard();
         let repository = driver.root.project_home(laid::PROJECT).expect("laid Whiteboard home").provider;
         let demo = demo(screenplay.story().clone());
-        assert!(row(&driver).is_none(), "opening does not play the playground's start");
+        assert_eq!(row(&driver).expect("opened playground").state, forge::PlaygroundState::Running);
         let started = driver.env.now;
         let sign_in = driver.session();
+        let answer = apply(&mut driver, &demo, sign_in, laid::PROJECT, 109, 109, arm(laid::PROJECT, tour));
+        assert_eq!(answer, engine::ApplicationAnswer::StartTour(TourStart::Started));
+        let armed = driver.root.playground_revision();
         let chat = chat_task(apply(
             &mut driver,
             &demo,
@@ -74,7 +80,18 @@ impl Walk {
         // The forge account remains available across the arrival's serial CI.
         driver.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::from_secs(3600) });
         driver.settle();
-        (Self { driver, demo, chat, repository, cursor, translations, started }, screenplay)
+        let mut walk = Self { driver, demo, chat, tour, armed, repository, cursor, translations, started };
+        walk.reached(1, None);
+        (walk, screenplay)
+    }
+
+    #[track_caller]
+    fn reached(&mut self, step: u8, focus: Option<client::TourFocus>) {
+        let sign_in = self.driver.session();
+        let page = read(&mut self.driver, &self.demo, sign_in).expect("running playground");
+        let tour = page.tours.iter().find(|row| row.name.as_ref() == self.tour).expect("armed tour");
+        assert!(tour.started);
+        assert_eq!(tour.reached, Some(client::TourReached { step, revision: self.armed + u32::from(step), focus }));
     }
 
     fn make_and_accept_offer(&mut self, way: &[u8], title: &[u8], goals: worker::DeliveryGoals) -> (u64, Box<[u64]>) {
@@ -96,6 +113,7 @@ impl Walk {
         assert_eq!(offer.state, forge::CopyOfferState::Standing);
         assert_eq!(offer.title.as_ref(), title);
         let number = offer.number;
+        self.reached(2, Some(client::TourFocus::Offer { chat, offer: number }));
         // Accept after Japanese labels finish their turn on main. The cursor
         // fix's CI and landing still run beside the accepted work.
         self.main_landing(self.translations);
@@ -332,9 +350,10 @@ fn review(d: &mut Driver, run: &engine::Assignment, code: u32, words: &[u8]) {
 
 #[test]
 fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
-    let (mut walk, _) = Walk::ask(ASK);
+    let (mut walk, _) = Walk::ask(PAIR, ASK);
     let (task, goals) = walk.make_and_accept_offer(b"change", GRID, worker::DeliveryGoals::None);
     assert!(goals.is_empty());
+    walk.reached(3, Some(client::TourFocus::ChatWork { task }));
 
     let producer = walk.assignment(task, PRODUCER);
     let first = walk.patch(&producer, GRID, &[(DRAG, CENTRE)]);
@@ -353,6 +372,7 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
     assert_ne!(second.task, reviewer.task);
     review(&mut walk.driver, &second, 1, b"The shape's corner snaps in board coordinates.");
     let landed = walk.main_landing(task);
+    walk.reached(4, Some(client::TourFocus::ChatWork { task }));
     let row = walk.driver.store.change(task).expect("landed change");
     assert!(row.verdicts.iter().any(|report| report.head == fixed && report.status == Status::Passed));
     walk.file(landed, DRAG, CORNER);
@@ -411,9 +431,11 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     let card = arrival::ask_by_card(&mut walk.driver, walk.chat, resolve, question);
     let row = walk.driver.task(card).expect("the person can answer the chat's card");
     assert_eq!(row.card, Some(tasks::CardLink { asker: resolve, question }));
+    assert!(row.spec.words.windows(COMMENT_QUESTION.len()).any(|words| words == COMMENT_QUESTION.as_bytes()));
     let chat_run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
     walk.driver.answer(history::CHANNEL, walk.chat, chat_run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
+    walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
     arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
@@ -424,16 +446,21 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         .number
 }
 
+fn work(tasks: &[u64]) -> client::TourFocus {
+    client::TourFocus::Work { tasks: tasks.into() }
+}
+
 fn running(d: &Driver, task: u64) -> bool {
     d.task(task).is_some_and(|row| matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })))
 }
 
 #[test]
 fn milestone_work_lands_four_goals_from_laid_whiteboard() {
-    let (mut walk, screenplay) = Walk::ask(COMMENTS);
+    let (mut walk, screenplay) = Walk::ask(MILESTONE, COMMENTS);
     let (milestone, goals) =
         walk.make_and_accept_offer(b"milestone", b"Comments on boards", comments_plan(&screenplay));
     let [threads, pins, mentions, resolve] = *goals else { panic!("four offered goals: {goals:?}") };
+    walk.reached(3, Some(work(&[milestone])));
     let d = &walk.driver;
     for (goal, after) in [(threads, &[][..]), (pins, &[threads]), (mentions, &[threads]), (resolve, &[pins])] {
         let row = d.task(goal).expect("accepted milestone goal");
@@ -450,17 +477,20 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     walk.land_goal(threads, change, None);
     walk.until("pins and mentions run side by side", |d| (running(d, pins) && running(d, mentions)).then_some(()));
     assert!(!running(&walk.driver, resolve));
+    walk.reached(4, Some(work(&[pins, mentions])));
 
     let title = b"Draw comment pins";
     let (change, run) = walk.start_goal_change(pins, 1, title);
     let failed = walk.patch(&run, title, &[(PIN_SOURCE, PIN_WRONG), RED]);
     walk.ci(change, failed, Status::Failed);
+    walk.reached(5, Some(client::TourFocus::FailedCheck { task: change }));
     let repair = walk.assignment(change, PRODUCER);
     assert!(walk.driver.root.forge().change(change).expect("red pins change").repair_tasks.contains(&repair.task));
     assert!(!running(&walk.driver, resolve));
     let fixed = walk.patch(&repair, title, &[(PIN_SOURCE, PIN_FIXED), (RED.0, b"pass\n")]);
     assert_ne!(fixed, failed);
     walk.ci(change, fixed, Status::Passed);
+    walk.reached(6, Some(work(&[pins])));
     walk.land_goal(pins, change, None);
 
     walk.until("resolve goal starts after pins land", |d| running(d, resolve).then_some(()));
@@ -477,6 +507,7 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
 
     let ended = walk.until("milestone ended", |d| d.root.forge().milestone(milestone)?.ended.clone());
     assert_eq!((ended.outcome, ended.done, ended.failed, ended.closed), (forge::MilestoneOutcome::Complete, 4, 0, 0));
+    walk.reached(8, Some(work(&[milestone])));
     let main = laid::main_tip(&mut walk.driver, walk.repository);
     walk.file(main, PIN_SOURCE, PIN_FIXED);
     walk.file(main, RESOLVE_SOURCE, RESOLVE_PATCH);

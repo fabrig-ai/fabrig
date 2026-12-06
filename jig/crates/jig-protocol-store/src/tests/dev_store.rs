@@ -1017,17 +1017,18 @@ fn old_task_rows_default_names_and_closer_facts_and_current_rows_keep_them() {
             };
             let (tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = restored.unwrap() else { panic!("task row") };
             let closer = row.is_closer();
-            (row.name, closer, row.ordinary_endings)
+            let cadence = row.cadence();
+            (row.name, closer, row.ordinary_endings, cadence)
         };
         let restored = through_dev_task_layout(&old, &current, variant, &encode(row.clone()));
-        assert_eq!(decode(&restored), (None, false, None));
+        assert_eq!(decode(&restored), (None, false, None, None));
 
         let name = Some(Box::from(b"Away mode".as_slice()));
         let ordinary = Some(tasks::SummaryEndings { done: 1, failed: 2 });
         row.name = name.clone();
         row.purpose = tasks::TaskPurpose::Closer;
         row.ordinary_endings = ordinary;
-        assert_eq!(decode(&encode(row)), (name, true, ordinary));
+        assert_eq!(decode(&encode(row)), (name, true, ordinary, None));
     }
 }
 

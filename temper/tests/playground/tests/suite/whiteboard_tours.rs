@@ -1,5 +1,5 @@
 //! The two Whiteboard tours through the web host (temper/docs/design/playground.md, 9).
-use super::{BOUND, BRIEF, OWNER, PROJECT, QUESTION, REPOSITORY, engine, go, see, task};
+use super::{BOUND, BRIEF, OWNER, QUESTION, REPOSITORY, engine, go, see, task};
 use jig_domain_core::{
     tasks::{Active, Party, Phase},
     test_access,
@@ -54,6 +54,8 @@ const COMMENTS_QUESTION: &[u8] = b"Resolved comments: hide them for everyone, or
 const RESOLVE: &[u8] = b"Hide them for everyone";
 const COMMENTS_BRIEF: &[u8] = b"Comments on boards is complete: all four goals landed on main.";
 const GUIDE_TAG: &[u8] = "Playground · scripted model, in-memory forge".as_bytes();
+const PROJECT: u32 = 1; // First project in this fresh deployment.
+
 const NEEDS_FILTER: Filter = Filter { project: Some(PROJECT), ..Filter::ALL };
 const NEEDS: Address = Address::Inbox { filter: NEEDS_FILTER };
 const HOME: Address = Address::Home { project: PROJECT };
@@ -143,6 +145,7 @@ fn copy_offer(domain: &Domain, chat: u64, tour: &Tour) -> CopyOffer {
 
 fn start(page: &mut Page<()>, tour: &Tour) -> u64 {
     press(page, format!("Start {}", tour.title).as_bytes());
+    page.wait_for_playground_ways(BOUND).expect("the service has read the laid project's ways");
     let send = find(page, &Find::exactly_named(Role::Button, b"Send"));
     assert!(
         matches!(

@@ -412,6 +412,7 @@ fn amend_delegate(
             revision: record.revisions.spec,
             change: Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,
@@ -520,6 +521,7 @@ pub fn take<'a>(
             | tasks::MessageKind::QuestionOwed
             | tasks::MessageKind::NothingAwaited
             | tasks::MessageKind::QuestionEnded { .. }
+            | tasks::MessageKind::Cadence { .. }
             | tasks::MessageKind::Timer { .. }
             | tasks::MessageKind::PersonStalled { .. }
             | tasks::MessageKind::EffectNotMade { .. }

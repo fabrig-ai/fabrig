@@ -1093,7 +1093,9 @@ pub(crate) fn gather(
         } else {
             BriefRead::Failed(bounds())
         }),
-        BriefSource::Exits { project } => Some(exits::read(domain, project, parts, bytes)),
+        BriefSource::Exits { project, documents, budgets } => {
+            Some(exits::read(domain, project, documents, budgets, parts, bytes))
+        }
         BriefSource::Ways { project, ref grant } => Some(start::ways(domain, project, grant, parts, bytes)),
         BriefSource::Recipes { ref delegates } => Some(start::recipes(delegates, parts, bytes)),
         BriefSource::Ci { item, head } => brief_ci(domain, owner, item, head, parts, bytes, max_job_bytes, out),

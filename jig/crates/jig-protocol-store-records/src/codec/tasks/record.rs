@@ -293,6 +293,7 @@ fn inbox(
             | MessageKind::Question
             | MessageKind::Notice { .. }
             | MessageKind::Timer { .. }
+            | MessageKind::Cadence { .. }
             | MessageKind::News { .. }
             | MessageKind::Result(_)
             | MessageKind::Met { .. }
@@ -396,16 +397,26 @@ fn read_saved(
     Ok(members.into_boxed())
 }
 
+// Non-hosted tasks have no run. Keep their flat row's offered-reasons
+// placeholder fixed, independent of which reasons hosted runs can offer.
+fn absent_hosted_run() -> domain::HostedRun {
+    domain::HostedRun { offered: domain::Reasons(0x3fff), ..domain::HostedRun::initial() }
+}
+
 /// Translate every retained task field.
 // The live and ended tags without a talk keep this payload.
 fn before_talk(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result<wire::BeforeTalk, wire::Problem> {
     let limits = context.limits;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     Ok(wire::BeforeTalk {
         activation_open: hosted.activation_open,
         session: match source.session() {
             Some(session) => Some(mapped::session_to_record(&session)),
+            None => None,
+        },
+        cadence: match source.cadence() {
+            Some(cadence) => Some(mapped::cadence_state_to_record(&cadence)),
             None => None,
         },
         closer: source.closer,
@@ -642,6 +653,7 @@ fn read_before_talk_at(
     let wire::BeforeTalk {
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,
@@ -671,6 +683,10 @@ fn read_before_talk_at(
         agent.run_reserved = run.run_reserved;
         agent.session = match session {
             Some(session) => Some(mapped::session_to_domain(session)?),
+            None => None,
+        };
+        agent.cadence = match cadence {
+            Some(cadence) => Some(mapped::cadence_state_to_domain(cadence)),
             None => None,
         };
         agent.words_woken = words_woken;
@@ -1023,8 +1039,8 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         phase,
         asked_requester,
     } = source;
-    let initial = domain::HostedRun::initial();
-    let hosted = source.run().unwrap_or(&initial);
+    let absent = absent_hosted_run();
+    let hosted = source.run().unwrap_or(&absent);
     let (scope, composed_scope) = write_scope(source.scope());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
@@ -1129,6 +1145,10 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
             Some(session) => Some(mapped::session_to_record(&session)),
             None => None,
         },
+        cadence: match source.cadence() {
+            Some(cadence) => Some(mapped::cadence_state_to_record(&cadence)),
+            None => None,
+        },
         closer: *closer,
         generated_closer: purpose.is_closer(),
         ordinary_endings: super::summary::encode_endings(*ordinary_endings),
@@ -1204,6 +1224,7 @@ pub(super) fn read_live(
         connector_holdings,
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,
@@ -1317,6 +1338,7 @@ pub(super) fn read_live(
     let record = wire::BeforeTalk {
         activation_open,
         session,
+        cadence,
         closer,
         generated_closer,
         ordinary_endings,

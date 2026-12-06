@@ -90,6 +90,8 @@ impl Host {
     pub(super) fn apply_edit_key(&mut self, edit: EditKey, duties: &mut Duties) {
         match edit {
             EditKey::Input { node, event, caret, paste } => {
+                let before = self.focus;
+                self.remember_edit(node, &event, &before);
                 self.focus.node = Some(node);
                 self.focus.caret = caret;
                 if let Some(paste) = paste {

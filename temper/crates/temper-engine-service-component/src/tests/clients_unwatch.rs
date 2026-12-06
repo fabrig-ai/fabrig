@@ -53,6 +53,7 @@ impl Stand {
             redirect_bytes: config.limits.driver.client.uri_bytes,
             deployment_provider: 2,
             link: None,
+            first_link: kit::FirstLink::Drawn,
             link_secret: None,
             local_secret: None,
             approval: false,

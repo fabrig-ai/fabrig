@@ -175,6 +175,7 @@ fn member(conversation: &crate::TaskRecord, person: u64, number: u64, words: Box
         holdings: Box::new([]),
         wake: WakePolicy::DEFAULT,
         recurring: None,
+        cadence: None,
         tracked: None,
     }
 }

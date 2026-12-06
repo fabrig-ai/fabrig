@@ -8,6 +8,9 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Map};
 use temper_engine_domain_forge as forge;
 
+#[cfg(test)]
+mod tests;
+
 const ATTENDING: u32 = 32;
 
 struct From {
@@ -89,7 +92,7 @@ fn chat_charter(templates: &[Template]) -> Option<u32> {
 pub fn tasks(view: &forge::ChangesView) -> List<u64> {
     let mut tasks = List::uncapped();
     for queue in &view.queues {
-        for row in &queue.changes {
+        for row in queue.changes.iter().chain(&queue.batch) {
             tasks.push(row.task).expect("one task per queued row");
         }
         if let Some(row) = &queue.in_flight {
@@ -126,7 +129,7 @@ pub fn fill(
 ) {
     let chat = chat_charter(templates);
     for queue in &mut view.queues {
-        for row in &mut queue.changes {
+        for row in queue.changes.iter_mut().chain(&mut queue.batch) {
             let from = provenance(rows, view.project, row.task, chat, depth);
             row.goal = from.goal;
             row.chat = from.chat;

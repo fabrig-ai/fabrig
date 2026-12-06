@@ -1575,6 +1575,7 @@ fn constrain_change(driver: &mut Driver, change: u64, tasks: Option<u32>, omit_k
                 revision,
                 change: Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

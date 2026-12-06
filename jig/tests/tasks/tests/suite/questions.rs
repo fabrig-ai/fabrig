@@ -683,6 +683,7 @@ fn asks_cannot_be_amended() {
         let mut spec = world.record(ASKER).spec.clone();
         spec.asks = replacement;
         let amendment = Amendment {
+            cadence: None,
             name: None,
             tracked: None,
             addressed: None,
@@ -1080,6 +1081,7 @@ fn keep_requester(world: &mut World) {
     const DEPENDENCY: u64 = 4;
     assert_eq!(world.make(PERSON_PARTY, vec![task(DEPENDENCY, &[])]), Reply::Made(vec![DEPENDENCY]));
     let amendment = Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

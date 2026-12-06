@@ -1076,6 +1076,24 @@ pub fn llm_choice_to_domain(record: crate::people_v17::LlmChoice) -> Result<jig_
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_domain_core_vocabulary::tasks::Cadence) -> crate::people_v17::Cadence {
+    let jig_domain_core_vocabulary::tasks::Cadence { anchor: field_000000, period: field_000001 } = value;
+    crate::people_v17::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: crate::people_v17::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let crate::people_v17::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn task_executor_to_record(value: &jig_domain_core_vocabulary::people::TaskExecutor) -> crate::people_v17::TaskExecutor {
     match value {
         jig_domain_core_vocabulary::people::TaskExecutor::Agent { charter: field_000000 } => crate::people_v17::TaskExecutor::Agent(crate::people_v17::TaskExecutorAgent {
@@ -1448,6 +1466,7 @@ pub fn setting_fault_to_record(value: &jig_domain_core_vocabulary::people::Setti
         jig_domain_core_vocabulary::people::SettingFault::Accounts => crate::people_v17::SettingFault::Accounts,
         jig_domain_core_vocabulary::people::SettingFault::Range => crate::people_v17::SettingFault::Range,
         jig_domain_core_vocabulary::people::SettingFault::Name => crate::people_v17::SettingFault::Name,
+        jig_domain_core_vocabulary::people::SettingFault::Cadence => crate::people_v17::SettingFault::Cadence,
     }
 }
 
@@ -1466,6 +1485,7 @@ pub fn setting_fault_to_domain(record: crate::people_v17::SettingFault) -> jig_d
         crate::people_v17::SettingFault::Accounts => jig_domain_core_vocabulary::people::SettingFault::Accounts,
         crate::people_v17::SettingFault::Range => jig_domain_core_vocabulary::people::SettingFault::Range,
         crate::people_v17::SettingFault::Name => jig_domain_core_vocabulary::people::SettingFault::Name,
+        crate::people_v17::SettingFault::Cadence => jig_domain_core_vocabulary::people::SettingFault::Cadence,
     }
 }
 
@@ -2597,6 +2617,7 @@ pub fn malformed_to_record(value: &jig_domain_core_vocabulary::people::Malformed
         }),
         jig_domain_core_vocabulary::people::Malformed::SettingsUnchanged => crate::people_v17::Malformed::SettingsUnchanged,
         jig_domain_core_vocabulary::people::Malformed::Running => crate::people_v17::Malformed::Running,
+        jig_domain_core_vocabulary::people::Malformed::Cadence => crate::people_v17::Malformed::Cadence,
     }
 }
 
@@ -2628,6 +2649,7 @@ pub fn malformed_to_domain(record: crate::people_v17::Malformed) -> jig_domain_c
         },
         crate::people_v17::Malformed::SettingsUnchanged => jig_domain_core_vocabulary::people::Malformed::SettingsUnchanged,
         crate::people_v17::Malformed::Running => jig_domain_core_vocabulary::people::Malformed::Running,
+        crate::people_v17::Malformed::Cadence => jig_domain_core_vocabulary::people::Malformed::Cadence,
     }
 }
 

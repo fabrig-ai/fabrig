@@ -251,7 +251,7 @@
     in.
   - 11.1: the brief is not framed: it stands in the launchpad's first
     section, under a two-line header with no frame
-    (`../client/tui/pages/README.md`, 3), where 11.1 frames it: the
+    (`../client/tui/pages/header.md`), where 11.1 frames it: the
     user's request `tui-14` of 2026-11-15 (`tui.status.md`).
   - 11.1 and 13: `../client/tui/pages/launchpad.md`, 4, lists no talk
     with a role under Where you left off, where 11.1 has one among the

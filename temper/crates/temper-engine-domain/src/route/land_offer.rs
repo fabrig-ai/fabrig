@@ -80,18 +80,7 @@ pub(super) fn admitted(
         ExitCheck::Ready(CapturedStart::Delegate(exit)) => {
             if let Some(step) = landing {
                 milestone::land_first(
-                    domain,
-                    env,
-                    decision,
-                    admission,
-                    person,
-                    caller,
-                    call,
-                    offer,
-                    step,
-                    gathering(&exit),
-                    holder,
-                    creating,
+                    domain, env, decision, admission, person, caller, call, offer, step, &exit, holder, creating,
                 );
                 return;
             }

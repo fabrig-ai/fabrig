@@ -97,6 +97,7 @@ fn refunding_changes_the_payer_of_financial_descendants() {
             message: 1,
             stop_run: false,
             amendment: Box::new(crate::Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

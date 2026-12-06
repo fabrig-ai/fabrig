@@ -1,4 +1,5 @@
-//! The chat's ordered conversation (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
+//! The chat's ordered conversation (temper/docs/design/client/tui/pages/chat.md, 1;
+//! temper/docs/design/client/tui/pages/loading.md, 1 and 2).
 use super::{
     copy, foot, pane,
     printed::{self, Printed},
@@ -11,7 +12,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::contract as c;
+use jig_client::{Handle, contract as c};
 use skein_lib::{List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{
@@ -35,11 +36,25 @@ pub(super) struct WritingSeen {
 }
 
 #[derive(Debug)]
+pub(super) struct OpeningSeen {
+    document: Handle,
+    at: Wall,
+}
+
+#[derive(Debug)]
+pub(crate) enum OpeningLine {
+    Reading { since: Option<Wall> },
+    Failed,
+}
+
+#[derive(Debug)]
 pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
     pub intro: Option<Box<[u8]>>,
     pub earlier: Option<Box<[u8]>>,
+    pub opening: Option<OpeningLine>,
+    pub padding: u16,
     pub entries: Box<[TranscriptEntry]>,
     /// Whether a summary stands with no person's words after it.
     pub recent_changes: bool,
@@ -154,9 +169,41 @@ impl Chat {
         }
     }
 
+    pub(super) fn time_opening(
+        &mut self,
+        chat: Option<&temper_client_domain::pages::chat::Chat>,
+        seen: &mut Option<OpeningSeen>,
+    ) {
+        let Some(chat) = chat else {
+            *seen = None;
+            return;
+        };
+        match &mut self.opening {
+            Some(OpeningLine::Reading { since }) => {
+                if let Some(first) = seen.as_ref()
+                    && first.document != chat.document
+                {
+                    *seen = None;
+                }
+                if let Some(pane) = &self.pane
+                    && pane.mode == Mode::Draft
+                {
+                    return;
+                }
+                let first = seen.get_or_insert(OpeningSeen { document: chat.document, at: self.wall });
+                *since = Some(first.at);
+            }
+            Some(OpeningLine::Failed) | None => *seen = None,
+        }
+    }
+
     pub(super) fn tick(&self) -> Option<Wall> {
         if self.all().is_some() {
             return None;
+        }
+        match self.opening {
+            Some(OpeningLine::Reading { since: Some(since) }) => return working::next_second(since, self.wall),
+            Some(OpeningLine::Reading { since: None } | OpeningLine::Failed) | None => {}
         }
         for entry in &self.entries {
             let blinking = match &entry.entry {
@@ -220,6 +267,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
         to_end: 0,
         intro: None,
         earlier: None,
+        opening: None,
+        padding: tui.history_padding(),
         entries: Box::default(),
         recent_changes: false,
         accepted: Box::default(),
@@ -229,15 +278,20 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     };
     if let Some(chat) = root.pages().chat() {
         part.pane = pane::read(chat, tui.columns());
-        if chat.opening_history() || tui.history_hidden() {
+        if chat.opening_history() {
+            part.opening = Some(OpeningLine::Reading { since: None });
+            return part;
+        }
+        if chat.opening_history_failed() {
+            part.opening = Some(OpeningLine::Failed);
             return part;
         }
         part.to_end = chat.to_end();
         part.intro = read::copy_intro(root, chat, words);
         let columns = part.conversation_columns(tui.columns());
         part.earlier = match chat.earlier() {
-            Earlier::More => Some(earlier_hint(words, Word::LoadingEarlierTurns, columns)),
-            Earlier::Failed => Some(earlier_hint(words, Word::EarlierTurnsFailed, columns)),
+            Earlier::More => Some(hint(&words.say(Word::LoadingEarlierTurns, &[]), columns)),
+            Earlier::Failed => Some(hint(&words.say(Word::EarlierTurnsFailed, &[]), columns)),
             Earlier::Start | Earlier::Bounded => None,
         };
         let (entries, recent_changes) = read::entries(root, chat, tui, words, columns);
@@ -254,8 +308,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     part
 }
 #[expect(clippy::disallowed_methods, reason = "the hint is clipped at validated UTF-8 word boundaries")]
-fn earlier_hint(words: &Words, word: Word, columns: u32) -> Box<[u8]> {
-    let label = super::one_line(&words.say(word, &[]));
+fn hint(label: &[u8], columns: u32) -> Box<[u8]> {
+    let label = super::one_line(label);
     if foot::width(&label) <= columns {
         return label;
     }
@@ -538,6 +592,20 @@ fn entry(
     b.close();
     growing_end
 }
+fn opening_label(opening: &OpeningLine, words: &Words, wall: Wall) -> Box<[u8]> {
+    match opening {
+        OpeningLine::Reading { since } => {
+            let seconds = if let Some(since) = since { working::seconds(*since, wall) } else { 0 };
+            if seconds == 0 {
+                words.say(Word::LoadingConversation, &[])
+            } else {
+                words.say(Word::LoadingConversationTime, &[Hole::Name(working::time(seconds, words))])
+            }
+        }
+        OpeningLine::Failed => words.say(Word::ConversationFailed, &[]),
+    }
+}
+
 pub(super) fn draw(
     b: &mut Builder,
     part: &Chat,
@@ -556,6 +624,9 @@ pub(super) fn draw(
         return row.tick();
     }
     let split = part.split();
+    for _ in 0..part.padding {
+        text(b, Role::Paragraph, b"", None);
+    }
     b.open(Role::Log);
     b.end_request(part.to_end);
     if let Some(hint) = &part.earlier {
@@ -576,6 +647,10 @@ pub(super) fn draw(
         growing_end = entry(b, item, chat, words, part.wall, body_columns);
     }
     b.close();
+    if let Some(opening) = &part.opening {
+        let label = opening_label(opening, words, part.wall);
+        text(b, Role::Paragraph, &hint(&label, body_columns), Some(look::HINT));
+    }
     for line in &part.accepted {
         text(b, Role::Paragraph, line, Some(look::NOTE));
     }

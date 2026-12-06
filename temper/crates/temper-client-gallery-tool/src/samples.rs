@@ -2707,9 +2707,8 @@ fn home_domain(name: &str) -> Domain {
                         full: List::with_capacity(0),
                         linked: false,
                     }),
-                    w::Watch::Changes(subject) if with_goals => {
-                        let mut panel = crate::worlds::changes_panel("changes-empty");
-                        panel.project = subject.project;
+                    w::Watch::Changes(subject) => {
+                        let Some(panel) = home_changes(subject.project, status_name) else { continue };
                         wire::changes_panel(&panel)
                     }
                     w::Watch::Status(_) => match if with_decisions {
@@ -2796,8 +2795,7 @@ fn home_domain(name: &str) -> Domain {
                     | w::Watch::Offers
                     | w::Watch::Chats(_)
                     | w::Watch::Copy(_)
-                    | w::Watch::Findings(_)
-                    | w::Watch::Changes(_) => {
+                    | w::Watch::Findings(_) => {
                         continue;
                     }
                 };
@@ -3052,6 +3050,24 @@ fn home_since(name: &str, minutes: u64) -> skein_lib::Wall {
             .expect("Home time follows epoch"),
     )
 }
+fn home_changes(project: u32, name: &str) -> Option<temper_client_protocol_wire::v1::ChangesPanel> {
+    let waiting = match name {
+        "home-morning" | "home-computed" | "home-last-looked-none" => true,
+        "home-last-landed" | "home-landing-none" | "home-landing-red" | "home-with-goals" => false,
+        _ => return None,
+    };
+    let mut panel = crate::worlds::changes_panel("changes-empty");
+    panel.project = project;
+    if waiting {
+        panel.queues = crate::worlds::changes_panel("changes").queues;
+        let queue = panel.queues.get_mut(0).expect("the sample queue has three changes");
+        queue.repository = b"jeremy/hello".as_slice().into();
+        queue.home = true;
+        queue.waiting = queue.changes.len();
+    }
+    Some(panel)
+}
+
 fn home_summary(name: &str) -> c::ProjectSummary {
     use skein_lib::List;
     if name != "home-at-work" {

@@ -8,7 +8,7 @@ use temper_client_protocol_wire::v1 as f;
 const PATH: &[u8] = b"/data/a.txt";
 const NAME: &[u8] = b"a.txt";
 const CONTENTS: &[u8] = b"hello";
-const SIZE: u32 = 5; // CONTENTS' five bytes.
+pub(super) const SIZE: u32 = 5; // CONTENTS' five bytes.
 const WORDS: &[u8] = b"Look at this file";
 const FILE: u64 = 3;
 
@@ -23,11 +23,15 @@ fn read(host: &mut Host) -> Duties {
     enter(host)
 }
 
-fn attached() -> Host {
-    let mut host = copy::composing_copy_host();
+pub(super) fn attached() -> Host {
+    attached_with_task().0
+}
+
+pub(super) fn attached_with_task() -> (Host, u64) {
+    let (mut host, task_watch) = copy::composing_copy_with_task(&[]);
     read(&mut host);
     host.report(Report::Read(root::Given::Whole { name: NAME.into(), bytes: CONTENTS.into() }));
-    host
+    (host, task_watch)
 }
 
 #[test]
@@ -58,7 +62,7 @@ fn a_read_past_the_bound_names_the_unattached_file() {
     assert_eq!(chat.attachment_notices(), [AttachmentNotice::Past { name: NAME.into(), size }]);
 }
 
-fn start(duties: &Duties) -> Token {
+pub(super) fn start(duties: &Duties) -> Token {
     let writes = copy_start::forge_writes(duties);
     let [(exchange, w::Scope::Deployment, f::Request::SendFile(file))] = writes.as_slice() else {
         panic!("one file start: {writes:?}");
@@ -69,8 +73,23 @@ fn start(duties: &Duties) -> Token {
 }
 
 #[test]
-fn enter_without_words_starts_the_attached_file() {
-    start(&enter(&mut attached()));
+fn undo_cannot_restore_words_into_an_in_flight_file_send() {
+    let mut host = attached();
+    host.frame();
+    empty(&host.report(Report::Key(Key::Char('x'))));
+    empty(&host.report(Report::Key(Key::Backspace)));
+    assert_eq!(host.event_of(&Key::ControlUnderscore), Some(Event::Typed { value: b"x".as_slice().into() }));
+
+    let exchange = start(&enter(&mut host));
+    host.frame();
+    assert_eq!(host.event_of(&Key::ControlUnderscore), None);
+    empty(&host.report(Report::Key(Key::ControlUnderscore)));
+    assert_eq!(host.words(), b"");
+
+    let piece = acknowledge(&mut host, exchange, 0, false);
+    let writes = copy_start::forge_writes(&piece);
+    let [(exchange, _, f::Request::FilePiece(_))] = writes.as_slice() else { panic!("one file piece") };
+    assert!(sent_ask(&acknowledge(&mut host, *exchange, SIZE, true)).is_empty(), "the file sends without words");
 }
 
 #[test]
@@ -94,9 +113,13 @@ fn enter_with_words_sends_them_after_the_file() {
 }
 
 fn acknowledge(host: &mut Host, exchange: Token, received: u32, admitted: bool) -> Duties {
-    let answer = f::FileSent { task: copy::CHAT, number: FILE, received, admitted };
-    let duties = copy_start::answer(host, exchange, f::Outcome::FileSent(answer));
+    let duties = file_sent(host, exchange, received, admitted);
     stored(host, duties)
+}
+
+pub(super) fn file_sent(host: &mut Host, exchange: Token, received: u32, admitted: bool) -> Duties {
+    let answer = f::FileSent { task: copy::CHAT, number: FILE, received, admitted };
+    copy_start::answer(host, exchange, f::Outcome::FileSent(answer))
 }
 
 #[test]

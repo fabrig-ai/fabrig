@@ -44,6 +44,7 @@ fn scripted_hold_moves_return_exact_category_for_release_and_atomic_amend_releas
                     revision: Some(spec_revision),
 
                     change: Box::new(Amendment {
+                        cadence: None,
                         name: None,
                         llm: None,
                         addressed: None,

@@ -18,6 +18,7 @@ fn fixture() -> (Core, Limits) {
         charters: 0,
     }]);
     configured.defaults.templates = Box::new([Template {
+        cadence: None,
         name: None,
         number: 2,
         shown: b"work".as_slice().into(),

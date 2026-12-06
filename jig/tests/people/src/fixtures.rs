@@ -12,6 +12,7 @@ pub const OWNER_RELOGIN: u64 = 11;
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        cadence: None,
         name: None,
         llm: None,
         tracked: None,
@@ -43,6 +44,7 @@ pub fn member(world: &mut crate::World) -> u64 {
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

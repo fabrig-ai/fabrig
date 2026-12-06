@@ -2,7 +2,8 @@
 use super::{
     Progress,
     history::{self, History},
-    is_piece,
+    is_change, is_piece,
+    row::{self, Doing},
     state::WorkState,
 };
 use crate::pages::{Limits, Request, Root, attention, changes, handle, live_tasks::LiveList, project_ways, unwatch};
@@ -11,15 +12,21 @@ use core::cmp::Reverse;
 use jig_client::{Client, Event, Handle, State, Told, TooLarge, Watchable, contract as c};
 use skein_lib::{List, Map, Queue, bytes::copy_of};
 use temper_client_domain_forge::parts;
-use temper_client_protocol_wire::{WORK_PART, v1 as w};
+use temper_client_protocol_wire::{CHANGE_PART, WORK_PART, v1 as w};
 
 #[derive(Debug)]
 pub(in crate::pages) struct Roots {
     project: u32,
     handle: Handle,
     pub(in crate::pages) list: LiveList,
-    parts: Map<u64, w::WorkPart>,
+    parts: Map<u64, RootParts>,
     ended: Option<history::Read>,
+}
+
+#[derive(Debug)]
+struct RootParts {
+    work: Option<w::WorkPart>,
+    change: Option<w::ChangePart>,
 }
 
 /// The same project work-roots group on the live watch and ended read.
@@ -42,7 +49,10 @@ pub(super) fn query(project: u32) -> c::TaskQuery {
 impl Roots {
     pub(in crate::pages) fn open(project: u32, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
         let handle = handle(next);
-        let query = c::TaskQuery { parts: List::from_boxed(Box::new([parts::asks(WORK_PART)])), ..query(project) };
+        let query = c::TaskQuery {
+            parts: List::from_boxed(Box::new([parts::asks(WORK_PART), parts::asks(CHANGE_PART)])),
+            ..query(project)
+        };
         out.push(Request::Client(Event::Watch {
             handle,
             subject: Watchable::Jig(c::Subject::Tasks { query: query.clone(), window: limits.client.domain.rows }),
@@ -116,11 +126,15 @@ impl Roots {
         let Some(rows) = self.list.held() else { return };
         let mut kept = Map::with_capacity(rows.len());
         for row in rows {
-            if self.is_root(row) {
-                let task = row.chip.task;
-                if let Some(part) = parts::work(row).or(self.parts.remove(&task)) {
-                    kept.insert(task, part).expect("one part per live piece");
-                }
+            if !self.is_root(row) {
+                continue;
+            }
+            let task = row.chip.task;
+            let previous = self.parts.remove(&task).unwrap_or(RootParts { work: None, change: None });
+            let work = parts::work(row).or(previous.work);
+            let change = if is_change(&row.chip) { parts::work_change(row).or(previous.change) } else { None };
+            if work.is_some() || change.is_some() {
+                kept.insert(task, RootParts { work, change }).expect("one pair of parts per live piece");
             }
         }
         self.parts = kept;
@@ -128,6 +142,10 @@ impl Roots {
 
     pub(in crate::pages) fn lines(&self, client: &Client) -> &[c::TaskLine] {
         if self.list.ended() { &[] } else { self.list.lines(client, self.handle) }
+    }
+
+    pub(in crate::pages) const fn project(&self) -> u32 {
+        self.project
     }
 
     pub(in crate::pages) fn usable(&self, client: &Client) -> bool {
@@ -155,7 +173,12 @@ pub struct Piece {
     pub title: Box<[u8]>,
     pub source_chat: Option<Box<[u8]>>,
     pub state: WorkState,
+    /// A step only replaces the moving word, not the Work tile's classification.
+    pub doing: Option<Doing>,
     pub reds_owed: u32,
+    pub is_change: bool,
+    /// Whether the way tag can open its direct tasks, even without a bar.
+    pub has_direct_tasks: bool,
     pub progress: Option<Progress>,
 }
 
@@ -260,38 +283,46 @@ fn pieces(
     let rows = roots.lines(root.client());
     let needs = attention::needs(root, project);
     let mut ranked = Map::with_capacity(u32::try_from(rows.len()).expect("live rows fit"));
-    for row in rows {
-        if !roots.is_root(row) {
+    for line in rows {
+        if !roots.is_root(line) {
             continue;
         }
-        let Some(recipes) = &row.recipes else { continue };
-        let task = row.chip.task;
-        let part = roots.parts.get(&task);
+        let Some(recipes) = &line.recipes else { continue };
+        let task = line.chip.task;
+        let (part, change) = match roots.parts.get(&task) {
+            Some(parts) => (parts.work.as_ref(), parts.change.as_ref()),
+            None => (None, None),
+        };
         let source_chat = match part {
             Some(part) => part.source_chat.as_ref(),
             None => None,
         };
         if let Some(person) = person
-            && row.requester != c::Requester::Person(person)
+            && line.requester != c::Requester::Person(person)
             && source_chat.is_none()
         {
             continue;
         }
         let (queued, attending) = queue(panel, task);
-        let (state, rank) = super::state::piece(row, part, attention::waits(&needs, task), queued, attending);
+        let (state, rank) = super::state::piece(line, part, attention::waits(&needs, task), queued, attending);
+        let doing = if state == WorkState::Moving { row::doing(&line.chip, change) } else { None };
         let reds_owed = match part {
             Some(part) => part.reds_owed,
             None => 0,
         };
+        let is_change = is_change(&line.chip);
         let piece = Piece {
             task,
             way: recipes.name.clone(),
             place: project_ways::place(offered, &recipes.name),
-            title: copy_of(row.chip.title.bytes()),
+            title: copy_of(line.chip.title.bytes()),
             source_chat: source_chat.cloned(),
             state,
+            doing,
             reds_owed,
-            progress: progress(row, part),
+            is_change,
+            has_direct_tasks: line.delegates_total > 0,
+            progress: if is_change { None } else { progress(line.ordinary_delegates) },
         };
         ranked.insert((rank, Reverse(task)), piece).expect("one rank per piece");
     }
@@ -324,17 +355,13 @@ fn queue(panel: Option<&w::ChangesPanel>, task: u64) -> (bool, Option<&w::Attent
     (queued, None)
 }
 
-fn progress(row: &c::TaskLine, part: Option<&w::WorkPart>) -> Option<Progress> {
-    let total = row.delegates_total;
+fn progress(tally: c::OrdinaryDelegates) -> Option<Progress> {
+    let c::OrdinaryDelegates { total, done, running, waiting } = tally;
     if total == 0 {
         return None;
     }
-    let done = row.delegates_done.min(total);
-    let direct_live = row.chip.details.details.live_delegates.min(total.saturating_sub(done));
-    // A cached part may describe more waiters than the new whole summary has live delegates.
-    let waiting = match part {
-        Some(part) => part.waiting_tasks.min(direct_live),
-        None => 0,
-    };
-    Some(Progress { total, done, live: direct_live.saturating_sub(waiting), waiting })
+    let done = done.min(total);
+    let live = running.min(total.saturating_sub(done));
+    let waiting = waiting.min(total.saturating_sub(done).saturating_sub(live));
+    Some(Progress { total, done, live, waiting })
 }

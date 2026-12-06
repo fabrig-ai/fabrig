@@ -66,47 +66,7 @@ struct EndedNumbers {
     result_position: u64,
 }
 
-/// The ordinary project and active settings the composition lays the seed into.
-/// None of these depend on the screenplay.
-#[derive(Debug)]
-pub struct Site {
-    pub repository: skein_forge::api::Repository,
-    pub project: u32,
-    pub landing: Box<[u8]>,
-    pub person: u64,
-    pub connector: u16,
-    pub settings: u32,
-    pub charters: u64,
-    pub authority: jig::tasks::Authority,
-    pub funding: jig::tasks::FundingRecord,
-    pub last_decision: u32,
-    pub ask: jig::Template,
-    /// Deployment template, charter wake policy and person's funding pool for a standing Triager.
-    pub triager: Option<Standing>,
-    /// Deployment endpoint used to render the seed's conversation windows.
-    pub transcript_endpoint: u32,
-    pub limits: jig::tasks::Limits,
-    pub ways: Box<[temper_engine_domain_ways::Resolved]>,
-    pub checking: Option<Box<forge::change_way::ChangeWay>>,
-    /// Deployment reviewer for the landing floor, as on ordinary change rows.
-    pub review_charter: u32,
-}
-
-#[derive(Debug)]
-pub struct Standing {
-    pub template: jig::Template,
-    pub wake: jig::tasks::WakePolicy,
-    pub funding: PersonPool,
-}
-
-#[derive(Debug)]
-pub enum PersonPool {
-    Kept(jig::tasks::FundingRecord),
-    /// The deployment's allotment for the person's pool if this is its first task.
-    Unopened {
-        budget: u64,
-    },
-}
+pub use temper_engine_domain_boundary::{PersonPool, Site, Standing};
 
 /// The commits and pull identities returned by the forge.
 #[derive(Debug)]
@@ -359,11 +319,23 @@ fn branch(root: u64, marker: u8, task: u64) -> Box<[u8]> {
 }
 
 /// Build the records of one commit, including the moved deployment header.
-/// The project, person and adoption already exist in `site`.
+/// The project and person already exist; the adoption and playground do not.
 #[must_use]
 pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
+    build(seed, numbers, forged, now, true)
+}
+
+/// The laid records alone, for a host that saves the header at its submit boundary.
+#[must_use]
+pub fn seed_rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
+    build(seed, numbers, forged, now, false)
+}
+
+fn build(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall, header: bool) -> Box<[Record]> {
     let mut laying = Laying { now, records: List::uncapped(), reserved: 0, landings: Map::uncapped() };
-    laying.core(jig::CoreRecord::Deployment(numbers.deployment));
+    if header {
+        laying.core(jig::CoreRecord::Deployment(numbers.deployment));
+    }
     for chat in &seed.chats {
         tasks::chat(&mut laying, seed, numbers, chat, forged);
     }
@@ -385,11 +357,33 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
     let site = numbers.site();
+    connector::adoption(&mut laying, site);
+    laying.forge(forge::Stored::Playground(forge::Playground {
+        state: forge::PlaygroundState::Laid,
+        forge: site.forge,
+        project: Some(site.project),
+        account: Some(site.account),
+    }));
     let (landed, main) = history::write(&mut laying, site);
     if let Some(brief) = &seed.brief {
         // The seed lays no findings, so the open findings have no mark.
         let brief = forge::brief_from_report(&brief.points, laying.before(brief.at), landed, main, None)
             .expect("the seed's brief has points");
+        // The visitor's first sitting has not seen these landings. An ordinary
+        // first look on an existing project would take its current counts.
+        laying.forge(forge::Stored::Looked(forge::Looked {
+            party: site.person,
+            project: site.project,
+            previous: None,
+            latest: now,
+            seen: 0,
+            next_seen: landed,
+            seen_main: 0,
+            next_seen_main: main,
+            read: None,
+            read_main: 0,
+            brief_deferred: Some(false),
+        }));
         laying.forge(forge::Stored::PersonBrief(forge::PersonBrief {
             party: site.person,
             project: site.project,

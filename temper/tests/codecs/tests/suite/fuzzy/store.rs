@@ -949,6 +949,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
     let row = forge::Stored::Finding(finding);
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::Subscription(forge::Subscriber {
+        named: false,
         task: rng.next_u64(),
         number: rng.next_u64(),
         topic: forge::Topic::Findings { project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits") },

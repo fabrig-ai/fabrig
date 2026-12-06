@@ -530,6 +530,7 @@ fn wait_on(world: &mut World, task: u64, latch: u64, key: u8) {
                 revision,
                 change: Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

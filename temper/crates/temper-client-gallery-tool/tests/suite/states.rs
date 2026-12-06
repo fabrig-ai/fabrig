@@ -773,10 +773,10 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "work-changes",
-        heading: "Three changes are on the way to main.",
+        heading: "3 on the way.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
-            Part::Named { role: Role::Navigation, name: "Work's filters" },
+            Part::Named { role: Role::Navigation, name: "Other lists" },
+            Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Named { role: Role::Link, name: "Witness rejoin test" },
             Part::Named { role: Role::Text, name: "checking" },
             Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
@@ -1931,6 +1931,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "goal-planning",
         heading: "Planning from forge-cards.md: reading it and the designs it cites.",
         parts: &[
+            Part::Text { text: "running" },
             Part::Text { text: "Proposing tasks from the draft…" },
             Part::Named { role: Role::Figure, name: "Planning" },
         ],
@@ -2481,33 +2482,37 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "changes",
-        heading: "Three changes are on the way to main.",
+        heading: "3 on the way.",
         parts: &[
-            Part::Text { text: "3 queued" },
-            Part::Text { text: "last landed 6 min ago" },
-            Part::Text { text: "first-run-projects" },
-            Part::Text { text: "queued 2nd" },
-            Part::Named { role: Role::Heading { level: 2 }, name: "Landed recently" },
+            Part::Text { text: "main last moved 6 min ago" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "On the way · 3" },
+            Part::Text { text: " in first-run-projects" },
+            Part::Text { text: "queued" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Landed, last 24 h · 3" },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Landed inside goals" },
         ],
     },
     Holds {
         name: "changes-empty",
-        heading: "Nothing is on the way to main.",
-        parts: &[Part::Text { text: "nothing has landed yet" }, Part::Text { text: "Empty." }],
+        heading: "Nothing on the way.",
+        parts: &[
+            Part::Text { text: "nothing has landed yet" },
+            Part::Absent { role: Role::Region, name: "On the way" },
+        ],
     },
     Holds {
         name: "changes-one",
-        heading: "One change is on the way to main.",
-        parts: &[Part::Text { text: "1 queued" }, Part::Text { text: "checking" }],
+        heading: "1 on the way.",
+        parts: &[Part::Text { text: "in landing order" }, Part::Text { text: "checking" }],
     },
     Holds {
         name: "changes-landed-only",
-        heading: "Nothing is on the way to main.",
+        heading: "Nothing on the way.",
         parts: &[
             Part::Text { text: "main last moved 1 h ago" },
-            Part::Text { text: "nothing queued" },
+            Part::Text { text: "into main, newest first" },
             Part::Text { text: "Hello in Rust" },
-            Part::Text { text: "07:02" },
+            Part::Text { text: " 07:02" },
         ],
     },
     Holds {
@@ -2676,7 +2681,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 2 }, name: "Progress" },
             Part::Named { role: Role::Heading { level: 2 }, name: "Chats" },
             Part::Text { text: "Landing: " },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Text { text: "last landed 6 min ago" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
@@ -2695,7 +2700,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19 · your last sitting ended 9 hours ago" },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Text { text: "last landed 6 min ago" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
@@ -2705,7 +2710,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Thursday, 21:19" },
-            Part::Text { text: "3 queued" },
+            Part::Text { text: "3 on the way" },
             Part::Named { role: Role::Link, name: "Changes" },
         ],
     },
@@ -2719,7 +2724,7 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Text { text: "main last moved 1 h ago" },
-            Part::Text { text: "nothing queued" },
+            Part::Text { text: "nothing on the way" },
             Part::Text { text: "main red" },
         ],
     },
@@ -3017,7 +3022,7 @@ static HOLDS: [Holds; samples::N] = [
                 "CSV import · 1 / 3 · needs funds",
                 "JSON output for tally report · 0 / 2 · needs you",
                 "Make tally sum stream its input · 1 / 2 · running",
-                "CSV export · planning",
+                "CSV export · running",
                 "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                 "CSV import: the quoted-field parser · 2 / 2 · landed ",
                 "The process documents, read aloud · 0 / 1 · closed",
@@ -3062,7 +3067,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Goals {
                 rows: &[
                     "Make tally sum stream its input · 1 / 2 · running",
-                    "CSV export · planning",
+                    "CSV export · running",
                     "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                 ],
             },
@@ -3099,7 +3104,7 @@ static HOLDS: [Holds; samples::N] = [
                     "CSV import · 1 / 3 · needs funds",
                     "JSON output for tally report · 0 / 2 · needs you",
                     "Make tally sum stream its input · 1 / 2 · running",
-                    "CSV export · planning",
+                    "CSV export · running",
                     "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                     "CSV import: the quoted-field parser · 2 / 2 · landed ",
                 ],
@@ -5275,14 +5280,7 @@ fn states(project_home: bool) {
                 sample.name
             );
         }
-        let level = if matches!(
-            root.pages().address(),
-            temper_client_domain::Address::Goals { .. } | temper_client_domain::Address::Changes { .. }
-        ) {
-            2
-        } else {
-            1
-        };
+        let level = if matches!(root.pages().address(), temper_client_domain::Address::Goals { .. }) { 2 } else { 1 };
         let h1 = in_main(Role::Heading { level }, row.heading);
         if row.heading.is_empty() {
             assert_eq!(main.find(&h1), Found::Absent, "{} has no main heading", sample.name);

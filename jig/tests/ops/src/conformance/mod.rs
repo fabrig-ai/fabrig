@@ -213,6 +213,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<p
                 recipes: None,
                 symbols: Box::new([]),
                 charter: None,
+                cadence: None,
                 charter_scope: tasks::CharterScope::Project,
                 deadline: jig_domain_tasks::Deadline::Named,
                 label: 0,

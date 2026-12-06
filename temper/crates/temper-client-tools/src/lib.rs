@@ -11,7 +11,6 @@ mod generated {
 }
 
 pub mod adopt;
-mod amend;
 mod change;
 mod charter;
 pub mod chat_files;

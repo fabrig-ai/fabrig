@@ -343,13 +343,14 @@ pub trait Parts: core::fmt::Debug {
     /// What a hold for failed runs asks first.
     fn failures_recovery(&self) -> &'static [u8];
     fn phrasebook(&self, text: u32) -> skein_ui::phrases::Phrasebook;
-    /// Read the role's grant and apply the flag lists before submitting the act.
-    fn role_grant_words(
+    /// Read the role's grant and topics and apply the flag lists before submitting the act.
+    fn role_words(
         &self,
         text: contract::Text,
         ways: &[crate::jig::call::Value],
         may_set: &[crate::jig::call::Value],
         may_tighten: &[crate::jig::call::Value],
+        hears: &[crate::jig::call::Value],
         words_limit: u32,
     ) -> Result<contract::Text, crate::jig::runner::acts::Failed>;
     /// An application procedure may refuse a repeat choice before the act is submitted.

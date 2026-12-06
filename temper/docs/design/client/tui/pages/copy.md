@@ -363,6 +363,12 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     (`design-session.md`, 1), so every chat opens folded; what the
     conversation offers instead is a turn's row (*A turn's changes in
     the conversation*, below).
+  - *Its keys and its place* are the pane's (`design-session.md`, 1,
+    *The pane's keys* and *Its place*): at half Ctrl-Alt-v, Alt-PgDn
+    and Alt-PgUp page the copy's changes, the last turn's diff among
+    them, while PgUp and PgDn page the conversation; the scroll stays
+    as the turn's diff arrives in place of *Loading the diff* or grows
+    while the turn works.
 - **Its reads,** the root's, `Chat::copy_changes` (2), each the client
   wire's `Read::CopyChanges(CopyChangesRead { task, since, path: none,
   diff })`, family FORGE, in the deployment's scope, as the copy's
@@ -494,8 +500,8 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   its place, after the files' blank row, or after the head's where no
   answer is held. The body scrolls as at all for a draft
   (`design-session.md`, 1, *The body as the state changes*): from its
-  first row on entering, PgUp and PgDn paging it while the box keeps
-  the focus.
+  first row on entering, PgUp and PgDn, and the pane's keys alike,
+  paging it while the box keeps the focus.
 - **A diff,** a span's `diff`, skein's unified text
   (`skein/docs/design/runtime/lib-bytes.md`, 1.4):
   - *not drawn:* each file's "---" and "+++" lines, each "@@" line, and
@@ -599,8 +605,8 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
     once the person has written again, it is not; with no row at all,
     not in view. With no file listed, "pane: folded · Ctrl-o opens",
     as for a document;
-  - *half,* "pane: half · Ctrl-o widens · Esc folds", as for a
-    document;
+  - *half,* "pane: half · Alt-PgUp PgDn scroll it · Ctrl-o widens ·
+    Esc folds", as for a document;
   - *all,* "since BRANCH · PgUp PgDn scroll · Ctrl-o or Esc folds",
     BASE where no row names the branch;
   - the words of a state in `tui-hint`; narrow, the key's words go
@@ -621,7 +627,11 @@ Its copy of vsr · from main at 7c1e2a0 · 3 files changed          +96 −21
   the answer comes and the diff's first row on it, its time from a
   second on, moving as the clock does, and no diff read while folded
   until Ctrl-o; a busy end asked again, its words never drawn, in
-  `temper-client-shell-tui`'s tests of the copy.
+  `temper-client-shell-tui`'s tests of the copy, and there too the
+  pane's keys on a long last turn's diff, at half paging the pane and
+  leaving the conversation, PgDn still the conversation's, at all
+  paging the pane as PgDn does, and the pane's scroll kept as the diff
+  arrives and grows.
 
 ## 11. Open questions
 

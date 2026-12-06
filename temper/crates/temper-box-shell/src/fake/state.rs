@@ -1,9 +1,10 @@
-//! Retained forge state (temper/docs/design/testing/fakes.md, section 2).
+//! Named forge images (temper/docs/design/testing/fakes.md, section 2;
+//! temper/docs/design/protocol/setup/playground.md, section 6).
 use super::disk::{Disk, UNSAFE_OUTPUT, opened};
 use skein_fake_peers::forge::Peer;
 use std::{io, path::Path};
 
-fn read(disk: &mut impl Disk, path: &Path) -> Result<Option<Box<[u8]>>, String> {
+pub(super) fn read(disk: &mut impl Disk, path: &Path) -> Result<Option<Box<[u8]>>, String> {
     let metadata = match disk.metadata(path) {
         Ok(metadata) => metadata,
         Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),

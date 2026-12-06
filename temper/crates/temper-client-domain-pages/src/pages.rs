@@ -55,6 +55,7 @@ pub use kept::read_ahead;
 pub mod launchpad;
 pub mod limit_settings;
 mod live_tasks;
+mod lone_delegates;
 pub mod milestone;
 pub mod milestones;
 pub mod models;
@@ -137,6 +138,7 @@ pub struct Pages {
     project_ways: Option<project_ways::ProjectWays>,
     how: Option<how::Open>,
     chats: Option<chats::Chats>,
+    lone_delegates: Option<lone_delegates::LoneDelegates>,
     rail_handles: RailHandles,
     goals: Option<goals::Goals>,
     milestones: Option<milestones::Milestones>,
@@ -309,6 +311,8 @@ pub enum Act {
     },
     AddDraft,
     Send,
+    /// Upload the attachments without submitting the words the person is editing.
+    UploadFiles,
     /// Open the task page's amendment editor (client/pages/task.md, 4).
     Amend,
     /// Edit the amendment's specification (client/pages/task.md, 4).
@@ -529,6 +533,7 @@ impl Pages {
             project_ways: None,
             how: None,
             chats: None,
+            lone_delegates: None,
             rail_handles: RailHandles::None,
             goals: None,
             milestones: None,
@@ -1135,6 +1140,7 @@ fn step_inner(
             }
         }
         Event::Left => {
+            lone_delegates::leave(pages, out);
             let row = kept::leaving(pages, client, env.limits.kept);
             pages.reaches_focus_for = None;
             work::expand::leave(pages, out);
@@ -1392,7 +1398,7 @@ fn step_inner(
                 chat.act(env, client, Act::Mode { mode }, &mut pages.serial, out);
             }
         }
-        Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft) } => {
+        Event::Act { act: act @ (Act::ShowSection { .. } | Act::AddDraft | Act::UploadFiles) } => {
             if let Some(chat) = &mut pages.chat {
                 chat.act(env, client, act, &mut pages.serial, out);
             }
@@ -1909,7 +1915,7 @@ fn step_inner(
             (Some(me), Some(project)) => jig_client::shapes::template(me, project, chats::ASKING_TEMPLATE).is_some(),
             (Some(_), None) | (None, Some(_) | None) => false,
         };
-    if let Address::Goals { project, .. } | Address::Changes { project } | Address::Home { project } = pages.address
+    if let Address::Goals { project, .. } | Address::Home { project } = pages.address
         && let Some(goals) = &mut pages.goals
     {
         goals.configure(work_me, project, client, &env.limits, out);
@@ -1956,7 +1962,7 @@ fn step_inner(
         changes.configure(&mut pages.next, env.limits.forge, out);
     }
     pages.has_goals.configure(
-        me,
+        if let Address::Changes { .. } = pages.address { None } else { me },
         pages.project,
         pages.goals.as_ref(),
         pages.milestones.as_ref(),
@@ -1969,7 +1975,7 @@ fn step_inner(
         inbox.configure(client, &env.limits, out);
         pages.next = pages.next.max(inbox.next);
     }
-    launchpad::configure_lone_delegates(pages, env, client, signed_in, chats_changed, out);
+    lone_delegates::configure_lists(pages, env, client, signed_in, chats_changed, out);
     if let Some(roots) = &mut pages.work_roots {
         roots.retain_parts();
     }
@@ -2185,7 +2191,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if pages.needs.told(&told, client, env.now, env.limits.forge) {
         return true;
     }
-    if launchpad::lone_delegate_told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
+    if lone_delegates::told(pages, &told) || pages.projects.told(&told, client, env.limits.forge, out) {
         return true;
     }
     if pages.decided.told(&told, client, env.limits.forge, out) {
@@ -2824,6 +2830,7 @@ fn went(
     let was_launchpad = pages.on_launchpad();
     let launchpad = if !returned && address == pages.address { was_launchpad } else { pages.launchpad };
     let changing = returned || pages.address != address;
+    lone_delegates::went(pages, &address, returned, out);
     if changing
         && let Some(held) = &pages.chat_prefill
         && (returned || !held.matches(&address, pages.project))
@@ -2876,7 +2883,7 @@ fn went(
     }
     let lists = work_lists_project(&address, launchpad);
     let keep_work_lists = !returned && lists.is_some() && lists == work_lists_project(&pages.address, was_launchpad);
-    let changes_project = if let Address::WorkOverview { project } = address { Some(project) } else { lists };
+    let changes_project = piece_project(&address, launchpad).or(lists);
     let keep_changes = !returned
         && match &pages.changes {
             Some(changes) => changes_project == Some(changes.project),
@@ -3755,6 +3762,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ChangeProposal { .. }
         | Act::MessageWords { .. }
         | Act::AddDraft
+        | Act::UploadFiles
         | Act::Send
         | Act::Older
         | Act::Newer
@@ -3805,7 +3813,7 @@ fn task_confirmation(pages: &mut Pages, client: &Client, act: jig_client::contra
 
 // The separate filters and browser Home Progress still use goal, milestone and chat facts.
 fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::Goals { project, .. } | Address::Changes { project } = address {
+    if let Address::Goals { project, .. } = address {
         Some(*project)
     } else if let Address::Home { project } = address
         && !launchpad
@@ -3817,7 +3825,7 @@ fn work_lists_project(address: &Address, launchpad: bool) -> Option<u32> {
 }
 
 fn piece_project(address: &Address, launchpad: bool) -> Option<u32> {
-    if let Address::WorkOverview { project } = address {
+    if let Address::WorkOverview { project } | Address::Changes { project } = address {
         Some(*project)
     } else if let Address::Home { project } = address
         && !launchpad
@@ -3845,11 +3853,7 @@ fn leave_work_ways(pages: &mut Pages, out: &mut Queue<Request>) {
 }
 
 fn milestones_project(address: &Address) -> Option<u32> {
-    if let Address::Home { project }
-    | Address::WorkOverview { project }
-    | Address::Goals { project, .. }
-    | Address::Changes { project } = address
-    {
+    if let Address::Home { project } | Address::WorkOverview { project } | Address::Goals { project, .. } = address {
         Some(*project)
     } else {
         None
@@ -4013,6 +4017,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
     }
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            lone_delegates::leave(pages, out);
             pages.kept_chats.clear();
             if let Some(chat) = &mut pages.chat {
                 chat.discard_on_leave();

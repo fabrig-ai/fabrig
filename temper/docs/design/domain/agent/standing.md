@@ -36,8 +36,13 @@ the triager first, are charters 14 to 16
   becomes a rule by a proposal of settings an owner accepts; `role talk`
   in `temper ctl`.
 - **Its reports** (section 8): its Now at all times, each session's line
-  of what it did, a weekly report at its timer, and its Now read by
-  Home's brief.
+  of what it did, a weekly report at each turn of its cadence, and its
+  Now read by Home's brief.
+- **Its cadence and its topics** (sections 2 and 6): template 7 carries
+  its cadence, the stock's every Monday at 06:00 UTC, and `role start`
+  may name another and the topics it hears, which the core keeps
+  (`../forge/topics.md`, 1.4); `task amend --cadence` changes a live
+  role's.
 
 ## 2. Its charter and its template
 
@@ -54,15 +59,29 @@ the triager first, are charters 14 to 16
   spec, subscribe to what concerns its work and set its timers; and a part
   on every other kind that chooses parts covers its work, so that after
   its first session every session is offered whatever wakes it. Its wake
-  policy wakes it at once on words and notices, on questions, answers and
-  timers, and on each delegate's result (`each`), since every goal or
+  policy wakes it at once on words and notices, on questions, answers,
+  timers and its cadence's turns, and on each delegate's result (`each`), since every goal or
   change it started ending is its business, and on news paced to 30
   minutes; its runs park as soon as they wait.
 - **Template 7, a standing role,** run by the charter its creator names:
   `ended_by` `standing` (jig's `protocol/configuration-templates.md`, 2), not a
   conversation, listed, kept, untracked, labelled 3, its contract a
   report as template 1's, its budget the creator's, a period's amount,
-  and no deadline. Its spec's words say how it works; what it owns is
+  and no deadline; its cadence the stock's, anchored at Monday
+  2026-12-07 06:00 UTC with a period of 7 days, so every Monday at 06:00
+  UTC is a turn (jig's `domain/tasks/cadence.md`), which `role start` may
+  replace, and which an owner changes for roles started after by
+  accepting an Ask temper proposal of template 7 whole, its cadence among
+  its members in the configuration's form (`ask-temper.md`, 2; jig's
+  `protocol/configuration.md`, 9). A live role's cadence its person, or
+  whoever holds its `amend` act, changes by an amendment, `temper ctl
+  task amend --cadence`, counted from the amendment's decision
+  (`../../client/ctl/areas-goals.md`, 1; jig's `domain/tasks/cadence.md`,
+  2); no Ask temper proposal changes it, since jig lets no task propose
+  amending a task outside its tree (jig's `domain/tasks/proposals.md`,
+  1); and no topics, which `role start`
+  names (`../forge/topics.md`, 1.4). Its spec's words say how it works;
+  what it owns is
   the areas naming it as their owner, or as the project's triager
   (`../areas.md`, sections 2 and 6), which its runs read with the
   `finding` tool (`tools.md`).
@@ -170,7 +189,13 @@ the triager first, are charters 14 to 16
 - **`role start`** fills template 7 for a project: its words, its
   budget, and its charter, 13 unless named; and its grant, the ways it
   may start and the values it may set, as lines its words end with
-  (`../../protocol/way-file.md`, 7.2; `../ways/README.md`, 10); a person
+  (`../../protocol/way-file.md`, 7.2; `../ways/README.md`, 10); its
+  cadence, `--cadence TIME/PERIOD`, TIME the first turn in `--deadline`'s
+  form, UTC to the minute, and PERIOD a span in `m`, `h` or `d`, from 1h
+  to 366d, as `2026-12-07T06:00Z/7d`, template 7's when absent (jig's
+  `domain/tasks/cadence.md`, 2); and the topics it hears, one `--hears
+  TOPIC` each, at most 4, written as `Hears:` lines after its grant
+  (`../forge/topics.md`, 1.4); a person
   whose role may not make it proposes it, as any batch beyond their
   role (`../../client/ctl/tools-acts.md`, 1).
 - **`role list`** lists a project's live standing roles, label 3, a line
@@ -256,20 +281,22 @@ From `../../draft/standing-roles.md`, section 7.
   session's times and its runs' spend, which the activity holds, Team
   draws its sessions this week a line each (`../../draft/surfaces.md`,
   6).
-- **A weekly report** at its timer: its first session sets a timer for
-  Mondays at 06:00 UTC, repeating each week, and a role that finds none
-  in its Now sets it at its next session. At that timer it writes the
-  note described `report` in its own scope, whole, replacing last week's:
+- **A weekly report** at each turn of its cadence: the core wakes it with
+  the reason `cadence` (jig's `domain/tasks/cadence.md`, 3), and charter
+  13's part on `cadence` has it write the note described `report` in its
+  own scope, whole, replacing last week's:
   the week it covers; what landed in its work, from its goals' and
   changes' results; what it decided, and for whom; what waits, and on
   whom; and what it spent, from its brief's period line (jig's
   `domain/tasks/standing.md`, section 6). A page at most, as its Now.
   Team links it, and `role show --report` prints it
   (`../../client/ctl/tools-reads.md`, 1).
-- **Its timers need the subscribe family:** the stock's policy gives it
-  to a project's people (`../../protocol/configuration/stock.md`), so
-  that a role started by a stock project's member sets its timers and
-  subscribes, as section 2 has its first part do.
+- **Its cadence needs no tool:** it is data its template and `role
+  start` set, and its person's `task amend --cadence` changes (section
+  2). The timers and subscriptions it makes itself still need the
+  subscribe family, which the stock's policy gives to a project's people
+  (`../../protocol/configuration/stock.md`), as section 2 has its first
+  part do.
 - **What Home's brief reads:** the status agent's words carry each live
   standing role's Now (`../forge/attention.md`, 3), which is all it reads
   of a role's area; its instructions and Home's page are unchanged.
@@ -294,10 +321,20 @@ From `../../draft/standing-roles.md`, section 7.
   the reply printed; the person accepting it with `proposal decide`,
   running work moved, and their next words met by a fresh run under the
   new instructions with the Now in its brief; `role talk --leave` ending
-  the talk and its session; a stock member's role setting its weekly
-  timer and, at it, writing its `report`, which `role show --report`
-  prints; and in the engine's world, a status run's words holding each
-  live role's Now.
+  the talk and its session; a stock member's role woken by its
+  cadence's turn and, at it, writing its `report`, which `role show
+  --report` prints; and in the engine's world, a status run's words
+  holding each live role's Now.
+- **Focused, its cadence and topics:** in temper's engine world, a role
+  started from template 7 woken at its cadence's turn with the reason
+  `cadence`, holding no timer of its own; its next turn kept across a
+  restart, a turn neither repeated nor skipped; a role started with a
+  named topic hearing its news, and an amendment dropping the topic
+  unsubscribing it; `role start --cadence` and `--hears` parsed, written
+  and refused as section 6 and `../forge/topics.md`, 1.4 say; `task
+  amend --cadence` sent as the amendment's cadence and refused as
+  `../../client/ctl/areas-goals.md`, 1 says; the stock's charters 13 to
+  16 naming `cadence` in a part's `on`.
 - **Its story on a box** is `../../draft/standing-roles.md`, section 11's,
   once its areas and talking with it have landed.
 

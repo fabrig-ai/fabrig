@@ -1,7 +1,6 @@
 //! Tests staged for the work (temper/docs/design/client/view-crates.md, 4.3).
 mod all_home;
 mod change;
-mod changes;
 mod chat;
 mod chat_line;
 mod chats;

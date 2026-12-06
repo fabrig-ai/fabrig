@@ -1,7 +1,7 @@
 //! Commit the preliminary landing, then resolve and start the delegate exit (temper/docs/design/domain/copies/offers.md, 3.4).
 use super::{
-    Admission, Caller, Decision, Domain, Env, Limits, admit, advance, again, finish, forge, forge_route, part, people,
-    plan, refused, tasks, work,
+    Admission, Caller, Decision, DelegateExit, Domain, Env, Limits, admit, advance, again, finish, forge, forge_route,
+    part, people, plan, refused, tasks, work,
 };
 use crate::route::{
     land_offer::{ExitCheck, LandingExit, check_exit, delegate, prepare},
@@ -26,12 +26,12 @@ pub(in crate::route::land_offer) fn land_first(
     call: forge::AcceptOffer,
     offer: forge::HandedOffer,
     step: LandingStep,
-    gathered: bool,
+    exit: &DelegateExit,
     holder: Option<&tasks::RunContext>,
     creating: Option<&work::CreatingOffer>,
 ) {
     let mut out = Queue::uncapped();
-    if !admit(domain, env, admission, call, &offer, gathered, &mut out) {
+    if !admit(domain, env, admission, call, &offer, exit, &mut out) {
         forge_route::outputs(domain, env, decision, &mut out);
         return;
     }

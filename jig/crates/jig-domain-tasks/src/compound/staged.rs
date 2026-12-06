@@ -39,6 +39,7 @@ pub struct CompoundTask<'a> {
     pub effort_names: Option<&'a [crate::SavedEffort]>,
     pub kept_account: Option<u32>,
     pub grace: Option<Grace>,
+    pub cadence: Option<crate::CadenceState>,
     pub question: Option<u64>,
 }
 
@@ -558,6 +559,9 @@ fn project_cancel<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Canc
 
 fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::AmendPlan) {
     let amendment = &plan.amendment;
+    if plan.cadence.is_some() {
+        row.cadence = plan.cadence;
+    }
     if let Some(name) = &amendment.name {
         row.name = Some(name);
     }
@@ -682,6 +686,7 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         effort_names: base.effort_names(),
         kept_account: base.kept_account(),
         grace: base.grace.clone(),
+        cadence: base.cadence(),
         question,
     }
 }

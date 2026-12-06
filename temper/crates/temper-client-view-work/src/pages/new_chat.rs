@@ -268,20 +268,17 @@ fn failure(
 ) {
     if let Some(failure) = root.forge().playground_failure() {
         use temper_client_domain::forge::playground::StartFailure;
-        let message =
-            match failure {
-                StartFailure::Group(why) => words
-                    .say(Word::PlaygroundGroupFailed, &[Hole::Name(temper_client_domain::forge::words::lossy(why))]),
-                StartFailure::Account => words.say(Word::PlaygroundAccountFailed, &[]),
-                StartFailure::Adoption => words.say(
-                    Word::PlaygroundAdoptionFailed,
-                    &[Hole::Name(playground.owner.clone()), Hole::Name(playground.name.clone())],
-                ),
-                StartFailure::NotConnected => words.say(Word::PlaygroundNotConnected, &[]),
-                StartFailure::Prelude { act } => words
-                    .say(Word::PlaygroundPreludeFailed, &[Hole::Name(temper_client_domain::forge::words::lossy(act))]),
-                StartFailure::History => words.say(Word::PlaygroundHistoryFailed, &[]),
-            };
+        let message = match failure {
+            StartFailure::Group(why) => {
+                words.say(Word::PlaygroundGroupFailed, &[Hole::Name(temper_client_domain::forge::words::lossy(why))])
+            }
+            StartFailure::Account => words.say(Word::PlaygroundAccountFailed, &[]),
+            StartFailure::Adoption => words.say(
+                Word::PlaygroundAdoptionFailed,
+                &[Hole::Name(playground.owner.clone()), Hole::Name(playground.name.clone())],
+            ),
+            StartFailure::NotConnected => words.say(Word::PlaygroundNotConnected, &[]),
+        };
         b.open(Role::Alert);
         b.name(&message);
         b.text(Run::Plain, &message);

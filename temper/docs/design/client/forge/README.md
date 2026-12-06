@@ -237,29 +237,30 @@ outbox and the deployment's part (`deployment.md`).
 
 ## 3. Changes and landing queues
 
-temper's `Changes { project }` page (`../pages/README.md`): what is on the
-way to a project's landing branches and what last landed there, from
-the subject `changes` (`records.md`):
+temper's `Changes { project }` page (`pages.md`, *Changes*): what is on
+the way to a project's branches, the landing branches and goals'
+branches, and what landed into them, from the subject `changes`
+(`records.md`):
 
-- **The queue,** per landing branch with ready changes: those changes
-  in order (`../../domain/forge/queues.md`), each with its title and
-  where it came from. The change that owns the queue leads, at whichever
-  step of its turn; the first says it is checking, and since when, and
-  the others their place.
-- **Landed recently:** the project's last landings, newest first, across
-  its repositories, from the landing log
-  (`../../domain/after-landing-storage.md`, section 1), which keeps each change's
-  title past its close.
-- **A branch's red,** in the page's line: while a retained verdict blames
-  a landing on the branch, unrepaired (`../../domain/after-landing.md`,
-  5.2), or a live repair of the branch runs (`../../domain/forge/queues.md`
-  ).
-- **A project that lands by turn** has no queue (`../../domain/landing-turn.md`,
-  sections 1 and 2): its page's queue is empty, and what it lands is
-  listed as landed.
+- **On the way:** the changes of each branch's queue or train in order
+  (`../../domain/forge/queues.md`; `../../domain/landing-turn.md`,
+  sections 1 and 2), the home train first: a train's landing in flight,
+  each of its members, then the changes waiting behind it; a forge
+  queue's changes, its first being checked. Each says its state in a
+  word and since when, with its way's tag.
+- **Landed:** the landings into main of the last 24 hours, by piece, as
+  Home shows them, and apart from them the landings into goals' branches,
+  newest first, from the landing log
+  (`../../domain/after-landing-storage.md`, section 1), which keeps each
+  change's title past its close.
+- **A branch's red,** in the page's facts line: while a retained verdict
+  blames a landing on the branch, unrepaired
+  (`../../domain/after-landing.md`, 5.2), or a live repair of the branch
+  runs (`../../domain/forge/queues.md`).
 
-Each row opens its change's `Task { task }`: a change has no page of
-its own. What else the page could draw is section 8's.
+Each row opens its change's page, as a part's row on a piece's page
+does (`../pages/piece.md`, 1). What else the page could draw is section
+8's.
 
 ## 4. Approvals
 

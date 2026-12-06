@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x37, 0xe7, 0xfa, 0xb4, 0x4a, 0x82, 0x53, 0x0f, 0x6c, 0xf0, 0x24, 0xda, 0x14, 0xfa, 0x8d, 0x01, 0x6c, 0x03, 0x32,
-    0x63, 0x27, 0x9d, 0xcd, 0x2b, 0x51, 0x7b, 0x1a, 0x81, 0x30, 0x55, 0x2c, 0xb1,
+    0x21, 0x0b, 0x15, 0xae, 0x9e, 0x83, 0x1a, 0xed, 0xe2, 0x5d, 0xd7, 0x34, 0xa6, 0x5e, 0x1d, 0xf9, 0x4b, 0x29, 0x24,
+    0x32, 0xb3, 0x25, 0xa9, 0xdc, 0xba, 0x05, 0xcc, 0xd2, 0x6f, 0xc4, 0x43, 0xae,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1424,6 +1424,9 @@ pub mod paths {
     pub const WORK_STAMP_COUNTS: Path = Path::new("WorkStamp.counts");
     pub const WORK_STAMP_RECIPES: Path = Path::new("WorkStamp.recipes");
     pub const WORK_STAMP_TAIL: Path = Path::new("WorkStamp (tail)");
+    pub const CADENCE_ANCHOR: Path = Path::new("Cadence.anchor");
+    pub const CADENCE_PERIOD: Path = Path::new("Cadence.period");
+    pub const CADENCE_TAIL: Path = Path::new("Cadence (tail)");
     pub const MEMBER_DEADLINE: Path = Path::new("Member.deadline");
     pub const MEMBER_LABEL: Path = Path::new("Member.label");
     pub const MEMBER_FLAGS: Path = Path::new("Member.flags");
@@ -1445,6 +1448,7 @@ pub mod paths {
     pub const MEMBER_RECIPES: Path = Path::new("Member.recipes");
     pub const MEMBER_SYMBOLS: Path = Path::new("Member.symbols");
     pub const MEMBER_CHARTER: Path = Path::new("Member.charter");
+    pub const MEMBER_CADENCE: Path = Path::new("Member.cadence");
     pub const MEMBER_TAIL: Path = Path::new("Member (tail)");
     pub const RECURRING_TEMPLATE_KEY: Path = Path::new("RecurringTemplate.key");
     pub const RECURRING_TEMPLATE_BATCH: Path = Path::new("RecurringTemplate.batch");
@@ -1577,6 +1581,7 @@ pub mod paths {
     pub const AMENDMENT_AUTHORITY: Path = Path::new("Amendment.authority");
     pub const AMENDMENT_LLM: Path = Path::new("Amendment.llm");
     pub const AMENDMENT_REASON: Path = Path::new("Amendment.reason");
+    pub const AMENDMENT_CADENCE: Path = Path::new("Amendment.cadence");
     pub const AMENDMENT_TAIL: Path = Path::new("Amendment (tail)");
     pub const PROPOSED_BATCH_MEMBERS: Path = Path::new("ProposedBatch.members");
     pub const PROPOSED_BATCH_TAIL: Path = Path::new("ProposedBatch (tail)");
@@ -1740,6 +1745,8 @@ pub mod paths {
     pub const NOTICE_MESSAGE_TAIL: Path = Path::new("NoticeMessage (tail)");
     pub const TIMER_MESSAGE_SUBSCRIPTION: Path = Path::new("TimerMessage.subscription");
     pub const TIMER_MESSAGE_TAIL: Path = Path::new("TimerMessage (tail)");
+    pub const CADENCE_MESSAGE_TURN: Path = Path::new("CadenceMessage.turn");
+    pub const CADENCE_MESSAGE_TAIL: Path = Path::new("CadenceMessage (tail)");
     pub const NEWS_MESSAGE_SUBSCRIPTION: Path = Path::new("NewsMessage.subscription");
     pub const NEWS_MESSAGE_CLASS: Path = Path::new("NewsMessage.class");
     pub const NEWS_MESSAGE_TAIL: Path = Path::new("NewsMessage (tail)");
@@ -2216,6 +2223,9 @@ pub mod paths {
     pub const SESSION_REASONS: Path = Path::new("Session.reasons");
     pub const SESSION_LAST: Path = Path::new("Session.last");
     pub const SESSION_TAIL: Path = Path::new("Session (tail)");
+    pub const CADENCE_STATE_CADENCE: Path = Path::new("CadenceState.cadence");
+    pub const CADENCE_STATE_LAST_TURN: Path = Path::new("CadenceState.last_turn");
+    pub const CADENCE_STATE_TAIL: Path = Path::new("CadenceState (tail)");
     pub const SUMMARY_ENDINGS_DONE: Path = Path::new("SummaryEndings.done");
     pub const SUMMARY_ENDINGS_FAILED: Path = Path::new("SummaryEndings.failed");
     pub const SUMMARY_ENDINGS_TAIL: Path = Path::new("SummaryEndings (tail)");
@@ -2233,6 +2243,7 @@ pub mod paths {
     pub const BEFORE_TALK_HELD_SINCE: Path = Path::new("BeforeTalk.held_since");
     pub const BEFORE_TALK_GENERATED_CLOSER: Path = Path::new("BeforeTalk.generated_closer");
     pub const BEFORE_TALK_ORDINARY_ENDINGS: Path = Path::new("BeforeTalk.ordinary_endings");
+    pub const BEFORE_TALK_CADENCE: Path = Path::new("BeforeTalk.cadence");
     pub const BEFORE_TALK_TAIL: Path = Path::new("BeforeTalk (tail)");
     pub const CONCLUDED_BY: Path = Path::new("Concluded.by");
     pub const CONCLUDED_AT: Path = Path::new("Concluded.at");
@@ -2311,6 +2322,7 @@ pub mod paths {
     pub const LIVE_HOT_CONNECTOR_HOLDINGS: Path = Path::new("LiveHot.connector_holdings");
     pub const LIVE_HOT_GENERATED_CLOSER: Path = Path::new("LiveHot.generated_closer");
     pub const LIVE_HOT_ORDINARY_ENDINGS: Path = Path::new("LiveHot.ordinary_endings");
+    pub const LIVE_HOT_CADENCE: Path = Path::new("LiveHot.cadence");
     pub const LIVE_HOT_CARD: Path = Path::new("LiveHot.card");
     pub const LIVE_HOT_TAIL: Path = Path::new("LiveHot (tail)");
     pub const LIVE_COLD_SPEC: Path = Path::new("LiveCold.spec");
@@ -8820,6 +8832,60 @@ impl Record for WorkStamp {
     }
 }
 
+// Type: Cadence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: u64,
+    pub period: skein_lib::Duration,
+}
+
+// Record: Cadence.
+impl Cadence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for Cadence {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.anchor, limits, out, paths::CADENCE_ANCHOR)?;
+        field::write(field::Span, &self.period, limits, out, paths::CADENCE_PERIOD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            anchor: field::read(field::U64, limits, reader, paths::CADENCE_ANCHOR)?,
+            period: field::read(field::Span, limits, reader, paths::CADENCE_PERIOD)?,
+        })
+    }
+}
+
 // Type: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
@@ -8844,6 +8910,7 @@ pub struct Member {
     pub recipes: Option<Recipes>,
     pub symbols: List<RecipeSymbol>,
     pub charter: Option<CharterRef>,
+    pub cadence: Option<Cadence>,
 }
 
 // Record: Member.
@@ -8878,11 +8945,13 @@ impl Member {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, member_symbols), item: 25, size: size_of::<RecipeSymbol>() },
         skein_codec::bounds::Node::Named("CharterRef"),
         skein_codec::bounds::Node::Option { item: 27 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19, 20, 22, 24, 26, 28] },
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 19, 20, 22, 24, 26, 28, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 356;
+    pub const ENCODED_AT_ZERO: u64 = 373;
 }
 
 impl Record for Member {
@@ -8928,6 +8997,7 @@ impl Record for Member {
         field::write(field::Optional { item: field::Nested }, &self.recipes, limits, out, paths::MEMBER_RECIPES)?;
         field::write(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, &self.symbols, limits, out, paths::MEMBER_SYMBOLS)?;
         field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::MEMBER_CHARTER)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::MEMBER_CADENCE)?;
         Ok(())
     }
 
@@ -8954,6 +9024,7 @@ impl Record for Member {
             recipes: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_RECIPES)?,
             symbols: field::read(field::Sequence { limit: limits.member_symbols.min(CEILINGS.member_symbols), minimum: 4, item: field::Nested }, limits, reader, paths::MEMBER_SYMBOLS)?,
             charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CHARTER)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::MEMBER_CADENCE)?,
         })
     }
 }
@@ -9033,7 +9104,7 @@ impl Creation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 366;
+    pub const ENCODED_AT_ZERO: u64 = 383;
 }
 
 impl Record for Creation {
@@ -11863,6 +11934,7 @@ pub struct Amendment {
     pub authority: Option<Authority>,
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    pub cadence: Option<Cadence>,
 }
 
 // Record: Amendment.
@@ -11888,11 +11960,13 @@ impl Amendment {
         skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 17 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_reason) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 14, 16, 18, 19] },
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Option { item: 20 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 14, 16, 18, 19, 21] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 208;
+    pub const ENCODED_AT_ZERO: u64 = 225;
 }
 
 impl Record for Amendment {
@@ -11927,6 +12001,7 @@ impl Record for Amendment {
         field::write(field::Optional { item: field::Nested }, &self.authority, limits, out, paths::AMENDMENT_AUTHORITY)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::AMENDMENT_LLM)?;
         field::write(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, &self.reason, limits, out, paths::AMENDMENT_REASON)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::AMENDMENT_CADENCE)?;
         Ok(())
     }
 
@@ -11942,6 +12017,7 @@ impl Record for Amendment {
             authority: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_AUTHORITY)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_LLM)?,
             reason: field::read(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, limits, reader, paths::AMENDMENT_REASON)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_CADENCE)?,
         })
     }
 }
@@ -12146,7 +12222,7 @@ impl ProposedAmendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 224;
+    pub const ENCODED_AT_ZERO: u64 = 241;
 }
 
 impl Record for ProposedAmendment {
@@ -12633,7 +12709,7 @@ impl ProposalAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 225;
+    pub const ENCODED_AT_ZERO: u64 = 242;
 }
 
 impl Record for ProposalAction {
@@ -12712,7 +12788,7 @@ impl Proposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 365;
+    pub const ENCODED_AT_ZERO: u64 = 382;
 }
 
 impl Record for Proposal {
@@ -13036,7 +13112,7 @@ impl History {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 807;
+    pub const ENCODED_AT_ZERO: u64 = 824;
 }
 
 impl Record for History {
@@ -13390,7 +13466,7 @@ impl PersonAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 225;
+    pub const ENCODED_AT_ZERO: u64 = 242;
 }
 
 impl Record for PersonAction {
@@ -13457,7 +13533,7 @@ impl PersonProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 279;
+    pub const ENCODED_AT_ZERO: u64 = 296;
 }
 
 impl Record for PersonProposal {
@@ -14981,6 +15057,56 @@ impl Record for TimerMessage {
     }
 }
 
+// Type: CadenceMessage.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CadenceMessage {
+    pub turn: u64,
+}
+
+// Record: CadenceMessage.
+impl CadenceMessage {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CadenceMessage {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_MESSAGE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CadenceMessage")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CadenceMessage")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.turn, limits, out, paths::CADENCE_MESSAGE_TURN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            turn: field::read(field::U64, limits, reader, paths::CADENCE_MESSAGE_TURN)?,
+        })
+    }
+}
+
 // Type: NewsMessage.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct NewsMessage {
@@ -15166,6 +15292,7 @@ pub enum MessageKind {
     PassedAnswer(AnswerMessage),
     DeferralMet(AnswerMessage),
     QuestionReminder(AnswerMessage),
+    Cadence(CadenceMessage),
 }
 
 // Record: MessageKind.
@@ -15195,7 +15322,8 @@ impl MessageKind {
         skein_codec::bounds::Node::Named("AnswerMessage"),
         skein_codec::bounds::Node::Named("AnswerMessage"),
         skein_codec::bounds::Node::Named("AnswerMessage"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23] },
+        skein_codec::bounds::Node::Named("CadenceMessage"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -15249,6 +15377,7 @@ impl Record for MessageKind {
             Self::PassedAnswer(value) => { field::put(out, &[21], paths::MESSAGE_KIND_TAG)?; value.write(limits, out) },
             Self::DeferralMet(value) => { field::put(out, &[22], paths::MESSAGE_KIND_TAG)?; value.write(limits, out) },
             Self::QuestionReminder(value) => { field::put(out, &[23], paths::MESSAGE_KIND_TAG)?; value.write(limits, out) },
+            Self::Cadence(value) => { field::put(out, &[24], paths::MESSAGE_KIND_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -15279,7 +15408,8 @@ impl Record for MessageKind {
             21 => Ok(Self::PassedAnswer(AnswerMessage::read(limits, reader)?)),
             22 => Ok(Self::DeferralMet(AnswerMessage::read(limits, reader)?)),
             23 => Ok(Self::QuestionReminder(AnswerMessage::read(limits, reader)?)),
-            24..=u8::MAX => Err(Problem { path: paths::MESSAGE_KIND_TAG, reason: skein_codec::Reason::Tag }),
+            24 => Ok(Self::Cadence(CadenceMessage::read(limits, reader)?)),
+            25..=u8::MAX => Err(Problem { path: paths::MESSAGE_KIND_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -21662,7 +21792,7 @@ impl TaskRun {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 728;
+    pub const ENCODED_AT_ZERO: u64 = 745;
 }
 
 impl Record for TaskRun {
@@ -22493,6 +22623,60 @@ impl Record for Session {
     }
 }
 
+// Type: CadenceState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CadenceState {
+    pub cadence: Cadence,
+    pub last_turn: u64,
+}
+
+// Record: CadenceState.
+impl CadenceState {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 24;
+}
+
+impl Record for CadenceState {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_STATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CadenceState")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CadenceState")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.cadence, limits, out, paths::CADENCE_STATE_CADENCE)?;
+        field::write(field::U64, &self.last_turn, limits, out, paths::CADENCE_STATE_LAST_TURN)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            cadence: field::read(field::Nested, limits, reader, paths::CADENCE_STATE_CADENCE)?,
+            last_turn: field::read(field::U64, limits, reader, paths::CADENCE_STATE_LAST_TURN)?,
+        })
+    }
+}
+
 // Type: SummaryEndings.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SummaryEndings {
@@ -22564,6 +22748,7 @@ pub struct BeforeTalk {
     pub held_since: Option<u64>,
     pub generated_closer: bool,
     pub ordinary_endings: Option<SummaryEndings>,
+    pub cadence: Option<CadenceState>,
 }
 
 // Record: BeforeTalk.
@@ -22588,11 +22773,13 @@ impl BeforeTalk {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("SummaryEndings"),
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 18] },
+        skein_codec::bounds::Node::Named("CadenceState"),
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1669;
+    pub const ENCODED_AT_ZERO: u64 = 1711;
 }
 
 impl Record for BeforeTalk {
@@ -22631,6 +22818,7 @@ impl Record for BeforeTalk {
         field::write(field::Optional { item: field::U64 }, &self.held_since, limits, out, paths::BEFORE_TALK_HELD_SINCE)?;
         field::write(field::Boolean, &self.generated_closer, limits, out, paths::BEFORE_TALK_GENERATED_CLOSER)?;
         field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::BEFORE_TALK_ORDINARY_ENDINGS)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::BEFORE_TALK_CADENCE)?;
         Ok(())
     }
 
@@ -22650,6 +22838,7 @@ impl Record for BeforeTalk {
             held_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::BEFORE_TALK_HELD_SINCE)?,
             generated_closer: field::read(field::Boolean, limits, reader, paths::BEFORE_TALK_GENERATED_CLOSER)?,
             ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::BEFORE_TALK_ORDINARY_ENDINGS)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::BEFORE_TALK_CADENCE)?,
         })
     }
 }
@@ -22793,7 +22982,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1773;
+    pub const ENCODED_AT_ZERO: u64 = 1815;
 }
 
 impl Record for TaskRecord {
@@ -23145,6 +23334,7 @@ pub struct LiveHot {
     pub connector_holdings: List<ConnectorHolding>,
     pub generated_closer: bool,
     pub ordinary_endings: Option<SummaryEndings>,
+    pub cadence: Option<CadenceState>,
     pub card: Option<CardLink>,
 }
 
@@ -23181,13 +23371,15 @@ impl LiveHot {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("SummaryEndings"),
         skein_codec::bounds::Node::Option { item: 28 },
-        skein_codec::bounds::Node::Named("CardLink"),
+        skein_codec::bounds::Node::Named("CadenceState"),
         skein_codec::bounds::Node::Option { item: 30 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 27, 29, 31] },
+        skein_codec::bounds::Node::Named("CardLink"),
+        skein_codec::bounds::Node::Option { item: 32 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26, 27, 29, 31, 33] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1689;
+    pub const ENCODED_AT_ZERO: u64 = 1731;
 }
 
 impl Record for LiveHot {
@@ -23232,6 +23424,7 @@ impl Record for LiveHot {
         field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
         field::write(field::Boolean, &self.generated_closer, limits, out, paths::LIVE_HOT_GENERATED_CLOSER)?;
         field::write(field::Optional { item: field::Nested }, &self.ordinary_endings, limits, out, paths::LIVE_HOT_ORDINARY_ENDINGS)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::LIVE_HOT_CADENCE)?;
         field::write(field::Optional { item: field::Nested }, &self.card, limits, out, paths::LIVE_HOT_CARD)?;
         Ok(())
     }
@@ -23258,6 +23451,7 @@ impl Record for LiveHot {
             connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 36, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
             generated_closer: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_GENERATED_CLOSER)?,
             ordinary_endings: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_ORDINARY_ENDINGS)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_CADENCE)?,
             card: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_CARD)?,
         })
     }
@@ -24608,7 +24802,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1774;
+    pub const ENCODED_AT_ZERO: u64 = 1816;
 }
 
 impl Record for Value {
@@ -24768,7 +24962,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1780;
+    pub const ENCODED_AT_ZERO: u64 = 1822;
 }
 
 impl Record for Row {
@@ -27318,6 +27512,7 @@ pub enum Refusal {
     Unreported,
     QuestionAnswered(RefusalQuestionAnswered),
     Unread(RefusalUnread),
+    Cadence,
 }
 
 // Record: Refusal.
@@ -27374,7 +27569,8 @@ impl Refusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("RefusalQuestionAnswered"),
         skein_codec::bounds::Node::Named("RefusalUnread"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -27455,6 +27651,7 @@ impl Record for Refusal {
             Self::Unreported => field::put(out, &[48], paths::REFUSAL_TAG),
             Self::QuestionAnswered(value) => { field::put(out, &[49], paths::REFUSAL_TAG)?; value.write(limits, out) },
             Self::Unread(value) => { field::put(out, &[50], paths::REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Cadence => field::put(out, &[51], paths::REFUSAL_TAG),
         }
     }
 
@@ -27512,7 +27709,8 @@ impl Record for Refusal {
             48 => Ok(Self::Unreported),
             49 => Ok(Self::QuestionAnswered(RefusalQuestionAnswered::read(limits, reader)?)),
             50 => Ok(Self::Unread(RefusalUnread::read(limits, reader)?)),
-            51..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            51 => Ok(Self::Cadence),
+            52..=u8::MAX => Err(Problem { path: paths::REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -27913,7 +28111,7 @@ impl ResultFollowupsProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 365;
+    pub const ENCODED_AT_ZERO: u64 = 382;
 }
 
 impl Record for ResultFollowupsProposal {
@@ -27966,7 +28164,7 @@ impl ResultFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 366;
+    pub const ENCODED_AT_ZERO: u64 = 383;
 }
 
 impl Record for ResultFollowups {
@@ -28077,7 +28275,7 @@ impl EndFinishedWithFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 387;
+    pub const ENCODED_AT_ZERO: u64 = 404;
 }
 
 impl Record for EndFinishedWithFollowups {
@@ -28360,7 +28558,7 @@ impl End {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 388;
+    pub const ENCODED_AT_ZERO: u64 = 405;
 }
 
 impl Record for End {
@@ -28431,7 +28629,7 @@ impl EndRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 390;
+    pub const ENCODED_AT_ZERO: u64 = 407;
 }
 
 impl Record for EndRecord {
@@ -28603,6 +28801,9 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
     skein_codec::bounds::Declaration { name: "Budget", nodes: Budget::SHAPE },
     skein_codec::bounds::Declaration { name: "BytesParameter", nodes: BytesParameter::SHAPE },
+    skein_codec::bounds::Declaration { name: "Cadence", nodes: Cadence::SHAPE },
+    skein_codec::bounds::Declaration { name: "CadenceMessage", nodes: CadenceMessage::SHAPE },
+    skein_codec::bounds::Declaration { name: "CadenceState", nodes: CadenceState::SHAPE },
     skein_codec::bounds::Declaration { name: "Cancelled", nodes: Cancelled::SHAPE },
     skein_codec::bounds::Declaration { name: "Capacity", nodes: Capacity::SHAPE },
     skein_codec::bounds::Declaration { name: "CapacityAction", nodes: CapacityAction::SHAPE },

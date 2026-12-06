@@ -168,6 +168,7 @@ record WorkRecord = d::WorkRecord { recipes boxed }
 record WorkRecipes = d::WorkRecipes
 enum KeptWorkRecipes by hand
 record WorkStamp by hand
+record Cadence = d::Cadence { anchor via s::wall }
 record Member by hand # one creation without its optional recurring template
 record RecurringTemplate by hand # framed members must not recur
 record Creation by hand # joins a member and its optional recurring template
@@ -396,6 +397,7 @@ record RoomWait = d::RoomWait
 record TaskOutcome by hand # part of the flat TaskRecord
 record Talk = d::Talk { opened via s::wall, last via s::wall }
 record Session = d::Session { reasons via h::reasons, last via s::wall }
+record CadenceState = d::CadenceState { last_turn via s::wall }
 record SummaryEndings = d::SummaryEndings
 record BeforeTalk by hand # flat TaskRecord without talk or conclusion
 record Concluded = d::Concluded { at via s::wall }

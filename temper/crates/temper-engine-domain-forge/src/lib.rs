@@ -30,7 +30,9 @@ pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
 use temper_engine_domain_forge_vocabulary::address;
 pub use temper_engine_domain_forge_vocabulary::*;
 mod adoption;
-pub use adoption::{DelegateOpening, MilestoneOpening, MilestoneWork, WaysRefusal, WorkDescription};
+pub use adoption::{
+    AdoptionFacts, DelegateOpening, MilestoneOpening, MilestoneWork, WaysRefusal, WorkDescription, adopted_repository,
+};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
 mod change_history;
@@ -70,7 +72,7 @@ mod temper_revision;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod workflows;
 pub use copy_tree::CopyTree;
-pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
+pub use workflows::{WORKFLOW_BYTES, WORKFLOWS, workflow_names};
 mod ci;
 mod ci_checks;
 pub(crate) use ci_checks::ci_checks;

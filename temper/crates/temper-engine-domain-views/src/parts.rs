@@ -297,9 +297,9 @@ fn make(
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
         wire::CHANGE_PART => {
-            let landing = match attention::change_in(forge, task, row.project) {
-                Some(change) => change.goal_branch_landing,
-                None => None,
+            let (landing, step) = match attention::change_in(forge, task, row.project) {
+                Some(change) => (change.goal_branch_landing, encode::display_step(&change.change.state)),
+                None => (None, None),
             };
             let recipe = match row.requester {
                 tasks::Party::Task(parent) => match attention::change_in(forge, parent, row.project) {
@@ -308,7 +308,7 @@ fn make(
                 },
                 tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
             };
-            encoded(encode::change(attention::change(forge, row, facts), landing, recipe))
+            encoded(encode::change(attention::change(forge, row, facts), landing, recipe, step))
         }
         wire::NEED_PART => match need::of(forge, row, facts, card_path) {
             Some(part) => encoded(encode::need(&part)),

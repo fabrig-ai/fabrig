@@ -125,7 +125,7 @@ pub enum SetupEnd {
 /// The input union, with one variant for each typed peer.
 #[derive(Hash, Debug)]
 #[cfg_attr(
-    target_pointer_width = "64",
+    any(target_pointer_width = "64", target_arch = "wasm32"),
     expect(
         clippy::large_enum_variant,
         reason = "worker inputs carry decoded calls inline; released workspaces need not pad the union"
@@ -447,6 +447,10 @@ pub enum Fact {
 }
 
 #[derive(Hash, Debug)]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(clippy::large_enum_variant, reason = "the bounded worker input carries the decoded host call inline")
+)]
 pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },
@@ -965,6 +969,8 @@ pub enum Request {
     Restarting {
         wait: skein_lib::Duration,
     },
+    /// Lay the playground after draining this root.
+    LayPlayground(Box<crate::Site>),
     /// Every commit before the drain is durable (jig's `domain/engine/restart.md`, 5).
     Drained,
     Stop,

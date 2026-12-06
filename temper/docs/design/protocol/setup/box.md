@@ -214,7 +214,11 @@ temper-box
   environment entry carries it, and no log holds it. Every later start
   has no such pipe, its standard input is the null device, and its
   component draws its own first secret, so a restart never replays a
-  spent one. The box gives the secret at serve's first spawn whatever
+  spent one; but the start after a planned restart (`box-supervision.md`,
+  1, *Starts a long step again at once*) is spawned with `--no-first-link`
+  after `--box`, and serve starts its sign-in component with no printed
+  link live (jig's `protocol/client/sign-in.md`, *None at start*), so it
+  prints none. The box gives the secret at serve's first spawn whatever
   becomes of that start. Serve refuses any length but none, 32 or 64 bytes,
   `--box: stdin: expected the first link's secret`. Linux and macOS read it
   alike, as the pipe's own descriptors are made alike: skein's `Spawn` makes

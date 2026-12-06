@@ -234,6 +234,49 @@ impl Forge {
             .iter()
             .find_map(|(branch, head)| branch.ends_with(suffix.as_bytes()).then_some(*head))
     }
+    /// Judge the laid history by the forge's retained pull and commit facts,
+    /// not by push and merge events that never happened in this visit.
+    pub(crate) fn laid_whiteboard(&self, log: &temper_engine_domain_forge::LandingLog) -> Result<(), String> {
+        let forge = self.transport.forge.borrow();
+        let repository = b"playground/whiteboard";
+        let main = forge.domain.branch(repository, b"main").ok_or("Whiteboard has no main")?;
+        let on_main = log.landings.iter().filter(|row| row.branch.as_ref() == b"main");
+        if on_main.clone().max_by_key(|row| row.at).and_then(|row| skein_fake_forge_domain::commit_count(&row.commit))
+            != Some(main)
+        {
+            return Err("main is not at the last laid landing".into());
+        }
+        let mut pulls = std::collections::BTreeSet::new();
+        for landing in on_main {
+            let commit = skein_fake_forge_domain::commit_count(&landing.commit).ok_or("laid commit id")?;
+            if !forge.domain.is_ancestor(commit, main) {
+                return Err(format!("laid landing {commit} is not in main"));
+            }
+            for change in &landing.changes {
+                let number = change.pull.ok_or("laid landing has no pull request")?;
+                if !pulls.insert(number) {
+                    return Err(format!("pull {number} is listed twice"));
+                }
+                let Ok(api::Answer::Pull(pull)) =
+                    forge.domain.inspect(&forge.config, repository, &api::Read::Pull { number })
+                else {
+                    return Err(format!("laid pull {number} is missing from the forge"));
+                };
+                if pull.base.as_ref() != b"main"
+                    || pull.merged != Some(commit)
+                    || pull.statuses.is_empty()
+                    || pull.statuses.iter().any(|status| status.state != api::Check::Passed)
+                {
+                    return Err(format!("pull {number} did not land green on main at {commit}"));
+                }
+            }
+        }
+        if pulls.len() != 7 {
+            return Err(format!("expected seven laid landings on main, found {}", pulls.len()));
+        }
+        Ok(())
+    }
+
     pub(crate) fn complete(&self) -> bool {
         if matches!(self.subject, Subject::World(Story::PlaygroundA)) && crate::world::playground_answers() != 3 {
             return false;
@@ -242,22 +285,6 @@ impl Forge {
     }
     /// Completion judged from the forge alone; the terminal person's replies belong to `complete`.
     pub(crate) fn forge_complete(&self) -> bool {
-        if matches!(self.subject, Subject::WhiteboardArrival) {
-            let forge = self.transport.forge.borrow();
-            let repository = b"playground/whiteboard";
-            let Ok(api::Answer::Commit(main)) = forge.domain.inspect(
-                &forge.config,
-                repository,
-                &api::Read::Branch { branch: b"main".as_slice().into() },
-            ) else {
-                return false;
-            };
-            return self
-                .merged
-                .iter()
-                .any(|&(head, commit)| commit == main && self.pushed.iter().any(|push| push.commit == head))
-                || self.pushed.iter().any(|push| push.commit == main);
-        }
         if self.is_playground() {
             let outcome = crate::stories::playground::outcome(&self.transport);
             let landed = self.pushed.iter().any(|push| {

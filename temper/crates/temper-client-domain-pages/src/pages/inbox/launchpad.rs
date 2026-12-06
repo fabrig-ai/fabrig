@@ -10,6 +10,7 @@ pub struct LaunchpadCard {
     cursor: contract::InboxCursor,
     requester: Option<u64>,
     requested: bool,
+    pub(super) failed: bool,
 }
 impl LaunchpadCard {
     pub(in crate::pages) const fn cursor(&self) -> contract::InboxCursor {
@@ -69,9 +70,9 @@ impl Inbox {
                     Card::empty(row.card_key(), row.group(), row.project, position(row.object), None, self.allocate())
                 }
             };
-            let mut requested = match &card.launchpad {
-                Some(origin) => origin.requested,
-                None => false,
+            let (mut requested, mut failed) = match &card.launchpad {
+                Some(origin) => (origin.requested, origin.failed),
+                None => (false, false),
             };
             if let Some(value) = card_value(row.card.as_ref()) {
                 if self.pending.remove(&card.handle) {
@@ -79,6 +80,7 @@ impl Inbox {
                 }
                 card.page = Some(value);
                 card.withdraw_unread = false;
+                failed = false;
             } else if row.card == Some(contract::Card::LeftOff)
                 && !requested
                 && let Some(read) = object_read(card.object)
@@ -94,7 +96,7 @@ impl Inbox {
             } else {
                 None
             };
-            card.launchpad = Some(LaunchpadCard { cursor: row.cursor, requester: source, requested });
+            card.launchpad = Some(LaunchpadCard { cursor: row.cursor, requester: source, requested, failed });
             self.cards.push(card).expect("launchpad cards fit the watch window");
             self.read_whole(self.cards.len().checked_sub(1).expect("one card added"), out);
         }

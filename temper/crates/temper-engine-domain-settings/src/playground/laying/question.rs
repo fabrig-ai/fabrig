@@ -44,16 +44,6 @@ const REACH: reach::Reach = reach::Reach {
     words: None,
 };
 
-fn question_words(question: &[u8], choices: &[Box<[u8]>]) -> Box<[u8]> {
-    let mut parts = List::uncapped();
-    parts.push(question).expect("a question's heading");
-    for choice in choices {
-        parts.push(b"\nChoice: ").expect("choice prefix");
-        parts.push(choice).expect("choice words");
-    }
-    concat(parts.as_slice())
-}
-
 pub(super) fn ask(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, piece: &SeedPiece) {
     let PieceState::Asking { question, choices, .. } = &piece.state else { unreachable!("asking piece") };
     let entry = numbers.get(&piece.name);
@@ -69,7 +59,7 @@ pub(super) fn ask(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, number
             message: number,
             by: from,
             kind: t::MessageKind::Question,
-            words: question_words(question, choices),
+            words: choice_words(question, choices),
         },
     );
     let (asked, passed) = match through(seed, numbers, piece) {
@@ -108,6 +98,23 @@ fn decided(lay: &mut Laying, numbers: &Numbers, piece: &SeedPiece, task: u64, wo
     }));
 }
 
+// The asker's activity and the holder's inbox carry the ordinary `Choice:` lines.
+fn choice_words(words: &[u8], choices: &[Box<[u8]>]) -> Box<[u8]> {
+    const PREFIX: &[u8] = b"\nChoice: ";
+    let mut length = words.len();
+    for choice in choices {
+        length = length.checked_add(PREFIX.len()).expect("checked choice prefix");
+        length = length.checked_add(choice.len()).expect("checked choice text");
+    }
+    let mut out = skein_lib::Writer::new(length);
+    out.put(words).expect("measured words");
+    for choice in choices {
+        out.put(PREFIX).expect("measured prefix");
+        out.put(choice).expect("measured choice");
+    }
+    out.finish()
+}
+
 pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers) {
     let mut inbox = List::uncapped();
     let mut lines = List::uncapped();
@@ -132,7 +139,7 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
             number,
             from: t::Party::Task(entry.task),
             kind: t::MessageKind::Question,
-            words: question_words(question, choices),
+            words: choice_words(question, choices),
             at,
             hits: 1,
             eligible: false,

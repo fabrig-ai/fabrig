@@ -431,6 +431,20 @@ impl Driver {
         result.and(kept)
     }
 
+    fn reopen_laid_home(&mut self, project: u32) {
+        use temper_engine_domain_forge as forge;
+        let key = Key::Forge(forge::Key::Playground);
+        if let Some(Record::Forge { row }) = self.store.rows.get(&key)
+            && let forge::Stored::Playground(mut playground) = **row
+            && playground.state == forge::PlaygroundState::Running
+            && playground.project == Some(project)
+        {
+            playground.state = forge::PlaygroundState::Laid;
+            let row = Box::new(forge::Stored::Playground(playground));
+            self.store.seed(Box::new([Record::Forge { row }]), Box::new([]));
+        }
+    }
+
     fn restart_oracle(&mut self, erase: Option<Key>) -> Result<(), String> {
         let mut observation = self.close_observation.take();
         self.oracle_settle();
@@ -453,6 +467,9 @@ impl Driver {
         self.store.crash(0);
         // Check the crashed inventory before startup can mask a missing writer row.
         snapshot.compare_rows(&self.store.rows)?;
+        if let Some(crate::direct::WorkHome::Laid(project)) = self.work_home {
+            self.reopen_laid_home(project);
+        }
         self.root =
             engine::Domain::new(config::copy(&self.restart_config), &self.env.limits).expect("restart configuration");
         self.out.clear();

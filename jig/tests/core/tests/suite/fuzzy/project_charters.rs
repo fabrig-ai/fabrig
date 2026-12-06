@@ -53,6 +53,7 @@ fn make(world: &mut World, template: &tasks::TaskRecord, standing: bool) -> u64 
                 recipes: None,
                 symbols: Box::new([]),
                 charter: None,
+                cadence: None,
                 charter_scope: tasks::CharterScope::Project,
                 deadline: tasks::Deadline::Named,
                 label: 0,

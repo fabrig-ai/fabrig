@@ -1,3 +1,4 @@
+mod rows;
 mod timeline;
 
 use super::welcome::{deliver, event, up};
@@ -432,6 +433,63 @@ fn a_milestone_piece_joins_ordinary_parts_and_subtree_needs() {
     }
 }
 
+fn change_row(number: u64, step: Option<w::ChangeStep>, live_delegates: u32) -> c::TaskLine {
+    let mut row = line(number, ROOT, b"Change part", Some(1), false, NO_PARTS);
+    row.chip.executor = rows::FORGE_CHANGE;
+    row.chip.phase = c::Phase::Idle;
+    row.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+    row.chip.details.details.live_delegates = live_delegates;
+    let bytes = rows::change(step, None).encode(&w::CEILINGS).unwrap();
+    row.parts =
+        list(&[c::RowPart::Value(jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes })]);
+    row
+}
+
+fn piece_with_parts(living: &[c::TaskLine], finished: &[c::TaskLine]) -> World {
+    let mut world = World::open(ROOT);
+    let opened = world.document(root_task(b"goal"));
+    let watched = parts_watch(&opened, ROOT);
+    deliver(&mut world.root, watched, live(living, false));
+    world.value(parts_read(&opened, ROOT, Some(c::PhaseClass::Ended), None), ended(finished, None));
+    world
+}
+
+#[test]
+fn the_piece_bar_counts_building_changes_as_live() {
+    const LANDED: [u64; 4] = [20, 21, 22, 23];
+    const BUILDING: [u64; 2] = [24, 25];
+    const WAITING: [u64; 4] = [26, 27, 28, 29];
+    const SHARES: work::Progress = work::Progress { total: 10, done: 4, live: 2, waiting: 4 };
+    let finished = LANDED.map(|task| landed(change_row(task, None, rows::NO_DELEGATES)));
+    let building = BUILDING.map(|task| change_row(task, Some(w::ChangeStep::Building), rows::ONE_DELEGATE));
+    let waiting = WAITING.map(|task| {
+        let mut row = change_row(task, None, rows::NO_DELEGATES);
+        row.waits_on = c::WaitsOn::Dependencies { pending: list(&BUILDING), count: 2 };
+        row
+    });
+    let mut living = List::with_capacity(SHARES.total);
+    for row in building.into_iter().chain(waiting) {
+        living.push(row).unwrap();
+    }
+    let world = piece_with_parts(living.as_slice(), &finished);
+    assert_eq!(world.piece().progress(), Progress { shares: SHARES, landed: SHARES.done });
+}
+
+#[test]
+fn paused_and_waiting_on_you_parts_count_as_waiting() {
+    const SHARES: work::Progress = work::Progress { total: 2, done: 0, live: 0, waiting: 2 };
+    const FIRST_ATTEMPT: u64 = 1;
+    let mut paused = change_row(PART_A, None, rows::NO_DELEGATES);
+    rows::stopped(&mut paused);
+    let mut on_you = change_row(PART_B, Some(w::ChangeStep::Building), rows::ONE_DELEGATE);
+    on_you.chip.phase = c::Phase::Running;
+    on_you.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: FIRST_ATTEMPT });
+    on_you.waits_on =
+        c::WaitsOn::Party { whom: c::Whom::Person(f::PARTY), entries: 1, task: PART_B, kind: c::WaitedFor::Question };
+    let world = piece_with_parts(&[paused, on_you], &[]);
+    assert_eq!(world.piece().progress().shares, SHARES);
+}
+
 #[test]
 fn a_persons_close_is_an_ordinary_part_but_the_requesters_cancellation_is_not() {
     let mut world = World::open(ROOT);
@@ -593,7 +651,7 @@ fn a_custom_piece_refreshes_on_activity_and_keeps_its_known_sets_on_refusal() {
             after: None,
         })),
     );
-    assert_eq!(world.piece().state(), Some(State::Live(goals::State::Planning)));
+    assert_eq!(world.piece().state(), Some(State::Live(goals::State::Running)));
     assert!(world.piece().headline().is_none());
     assert_eq!(world.piece().way().unwrap().headline.as_ref(), b"Changes checked by area");
     assert_eq!(world.piece().ways().len(), 1);

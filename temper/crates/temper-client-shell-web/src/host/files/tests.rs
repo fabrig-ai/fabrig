@@ -23,25 +23,28 @@ fn given_files_keep_order_read_outcomes_and_more() {
             File { name: b"c".as_slice().into(), kind: Box::default(), size: 9, read: Read::Unread },
         ])
     }
-    for (report, expected_more) in [
-        (files::Report::Picked { token: 7, files: batch(), more: 3 }, 3),
-        (files::Report::Dropped { files: batch(), more: 0 }, 0),
-        (files::Report::Pasted { files: batch(), more: 1 }, 1),
-    ] {
-        let Some(Event::Files { files, more }) = FileReport::Given(report).event() else {
-            panic!("a part's file batch must become Files");
-        };
-        assert_eq!(more, expected_more);
-        let [Given::Whole { name: whole, bytes }, Given::Past { name: past, size }, Given::Unread { name: unread }] =
-            files.as_slice()
-        else {
-            panic!("the three read outcomes must be kept in the order reported");
-        };
-        assert_eq!(whole.as_ref(), b"a.png");
-        assert_eq!(bytes.as_ref(), &[0, 1, 255]);
-        assert_eq!(past.as_ref(), b"b");
-        assert_eq!(*size, PAST_SIZE);
-        assert_eq!(unread.as_ref(), b"c");
+    let report = files::Report::Picked { token: 7, files: batch(), more: 3 };
+    let Some(Event::Files { files, more }) = FileReport::Given(report).event() else {
+        panic!("a picked batch must become Files");
+    };
+    assert_eq!(more, 3);
+    let [Given::Whole { name: whole, bytes }, Given::Past { name: past, size }, Given::Unread { name: unread }] =
+        files.as_slice()
+    else {
+        panic!("the three read outcomes must be kept in the order reported");
+    };
+    assert_eq!(whole.as_ref(), b"a.png");
+    assert_eq!(bytes.as_ref(), &[0, 1, 255]);
+    assert_eq!(past.as_ref(), b"b");
+    assert_eq!(*size, PAST_SIZE);
+    assert_eq!(unread.as_ref(), b"c");
+    for report in
+        [files::Report::Dropped { files: batch(), more: 0 }, files::Report::Pasted { files: batch(), more: 1 }]
+    {
+        assert!(
+            FileReport::Given(report).event().is_none(),
+            "a file dropped or pasted on the page must not reach the root while no page draws the composer's files"
+        );
     }
 }
 

@@ -74,6 +74,10 @@ pub(super) fn template(
         resources.push(mapped::symbol_to_record(item)).expect("one row per symbol");
     }
     Ok(w::Template {
+        cadence: match &value.cadence {
+            Some(value) => Some(mapped::cadence_to_record(value)),
+            None => None,
+        },
         name: value.name.clone(),
         resources,
         number: value.number,

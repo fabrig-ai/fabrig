@@ -16,7 +16,7 @@ pub const fn asks(kind: u32) -> c::PartAsk {
     c::PartAsk { owner: wire::FORGE, kind, version: wire::CLIENT_VERSION }
 }
 
-// A row carries the query's order. Only chats ask for a second part.
+// A row carries the query's order.
 fn value(parts: &List<RowPart>, slot: u32) -> Option<&[u8]> {
     match parts.get(slot)? {
         RowPart::Value(family) => {
@@ -60,6 +60,12 @@ pub fn work(line: &c::TaskLine) -> Option<WorkPart> {
 
 #[must_use]
 pub fn chat_change(line: &c::TaskLine) -> Option<ChangePart> {
+    change_at(line, 1)
+}
+
+/// The `ChangePart` asked for after `WorkPart` in a work-roots query.
+#[must_use]
+pub fn work_change(line: &c::TaskLine) -> Option<ChangePart> {
     change_at(line, 1)
 }
 

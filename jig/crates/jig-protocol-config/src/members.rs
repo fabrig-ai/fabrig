@@ -26,7 +26,7 @@ pub struct Member {
 }
 
 /// Every object shape the engine and worker decoders read.
-pub static SHAPES: [Shape; 66] = [
+pub static SHAPES: [Shape; 67] = [
     Shape { name: "engine", paths: &["engine"], line: "The engine's configuration, read before startup." },
     Shape {
         name: "limits",
@@ -136,6 +136,7 @@ pub static SHAPES: [Shape; 66] = [
         line: "The interval of a paced wake.",
     },
     Shape { name: "template", paths: &["engine.templates[]"], line: "The application's recipe for one shape of work." },
+    Shape { name: "cadence", paths: &["engine.templates[].cadence"], line: "A standing task’s schedule." },
     Shape { name: "ended_by", paths: &["engine.templates[].ended_by"], line: "A task's ending procedure." },
     Shape {
         name: "closer",
@@ -359,7 +360,7 @@ pub static SHAPES: [Shape; 66] = [
 ];
 
 /// Every named member, including settings read only by the document-defaults bridge.
-pub static MEMBERS: [Member; 291] = [
+pub static MEMBERS: [Member; 294] = [
     Member {
         shape: "engine",
         name: "limits",
@@ -1897,6 +1898,33 @@ pub static MEMBERS: [Member; 291] = [
         bound: "tasks.holdings",
         required: false,
         line: "Names the task's resource symbols, with none when absent.",
+        gone: None,
+    },
+    Member {
+        shape: "template",
+        name: "cadence",
+        kind: "object or null",
+        bound: "period of one hour to 366 days",
+        required: false,
+        line: "Gives a standing task its anchor and period in milliseconds, or none.",
+        gone: None,
+    },
+    Member {
+        shape: "cadence",
+        name: "anchor_ms",
+        kind: "integer",
+        bound: "Unix milliseconds",
+        required: true,
+        line: "Fixes the schedule’s phase.",
+        gone: None,
+    },
+    Member {
+        shape: "cadence",
+        name: "period_ms",
+        kind: "integer",
+        bound: "3600000 to 31622400000 milliseconds",
+        required: true,
+        line: "Gives the interval between consecutive turns.",
         gone: None,
     },
     Member {

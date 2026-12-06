@@ -1284,6 +1284,7 @@ impl World {
                     self.absence.told = Some(wait);
                 }
             }
+            engine::Request::LayPlayground(_) => panic!("this world does not lay playgrounds"),
             engine::Request::Drained => self.absence.drained = true,
             engine::Request::Busy(event) => {
                 // The drain returns an undecided forge reply to its owner. This
@@ -1499,6 +1500,7 @@ impl World {
             | engine::Request::Restarting { .. }
             | engine::Request::Start { .. }
             | engine::Request::StartRefused { .. }
+            | engine::Request::LayPlayground(_)
             | engine::Request::Drained
             | engine::Request::Stop) => return self.protocol.play(other),
         };

@@ -441,6 +441,7 @@ pub(super) fn completed_store_for(settings: settings::Engine) -> crate::store::S
                 | root::Request::Account(_)
                 | root::Request::Busy(_)
                 | root::Request::Restarting { .. }
+                | root::Request::LayPlayground(_)
                 | root::Request::Drained
                 | root::Request::LimitSettingsCommitted { .. }
                 | root::Request::Stop) => panic!("first-start fixture output: {request:?}"),
@@ -704,6 +705,7 @@ pub fn seeds() -> settings::Seeds {
         installation: [9; 16],
         seed: 7,
         crypto: Secret::new(Box::new([7; 32])),
+        first_link: settings::FirstLink::Drawn,
         link_secret: None,
         local_secret: None,
     }
@@ -1177,6 +1179,7 @@ pub fn settle_root_with_party(
                 | root::Request::Busy(_)
                 | root::Request::Unsettled(_)
                 | root::Request::Restarting { .. }
+                | root::Request::LayPlayground(_)
                 | root::Request::Drained
                 | root::Request::Stop => {
                     panic!("unexpected chat request")
@@ -1395,6 +1398,7 @@ pub use forge::{ForgeFace, hook};
 pub fn people_member(words: &[u8], spend: u64) -> jig_domain_people::Member {
     use jig_domain_people as people;
     people::Member {
+        cadence: None,
         charter: None,
         recipe: None,
         recipes: None,

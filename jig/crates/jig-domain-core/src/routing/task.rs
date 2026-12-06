@@ -261,6 +261,7 @@ pub(crate) fn route_connector_repair(
             recipes: None,
             symbols: Box::new([]),
             charter: None,
+            cadence: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: jig_domain_tasks::Deadline::Named,
             label: 0,
@@ -314,6 +315,7 @@ pub(crate) fn route_person_task(
             recipes: None,
             symbols: Box::new([]),
             charter: None,
+            cadence: None,
             charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             label: 0,
@@ -775,6 +777,7 @@ fn tag_tasks(
             append_generated(child, pending);
         }
         tasks::Request::Timer { task, subscription } => notices::timer(core, env, task, subscription, pending),
+        tasks::Request::CadenceDue { task, turn } => notices::cadence(core, env, task, turn, pending),
         tasks::Request::Close { task, ending } => lifecycle::close(core, env, task, ending, pending, out),
         tasks::Request::Release { task, ending } => lifecycle::release(core, env, task, ending, pending, out),
         tasks::Request::Activate { context } => lifecycle::activate(core, context.task),

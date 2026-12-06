@@ -25,6 +25,7 @@ pub fn line() -> c::TaskLine {
 #[must_use]
 pub fn template(number: u32, shown: &[u8], tracked: bool) -> c::Template {
     c::Template {
+        cadence: None,
         name: None,
         resources: List::uncapped(),
         number,
