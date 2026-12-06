@@ -52,9 +52,10 @@ fn drafted_row() -> (Host, u64) {
     (host, watched)
 }
 
-fn row_words(host: &mut Host, words: &[u8]) {
-    key(host, Key::Control(b'u'));
-    key(host, Key::Paste(words.into()));
+fn replace_name(host: &mut Host, words: &[u8]) {
+    no_send(&key(host, Key::Control(b'e')));
+    no_send(&key(host, Key::Control(b'u')));
+    no_send(&key(host, Key::Paste(words.into())));
 }
 
 fn field_value(host: &Host, node: Option<skein_ui::NodeId>) -> &[u8] {
@@ -66,7 +67,7 @@ fn launched_rename(host: &mut Host, box_words: &[u8]) {
     assert!(frame.lines().any(|line| line.trim_end() == " ❯ Rename the billing tables"), "{frame}");
     assert!(frame.contains(ROW_HINT), "{frame}");
     assert_eq!(host.focus.node, host.view.row_name_node());
-    assert_eq!(host.focus.caret, u32::try_from(ROW_TITLE.len()).unwrap());
+    assert_eq!(host.focus.caret, 0);
     assert_eq!(field_value(host, host.view.box_node()), box_words);
     assert_eq!(host.view.picked(), Some((ROW, true)));
 }
@@ -84,19 +85,17 @@ fn chat() -> (Host, u64) {
     (host, watched)
 }
 
-fn rename_box(host: &mut Host, words: &[u8]) {
+fn rename_box(host: &mut Host, words: &[u8], caret: usize) {
     assert_eq!(host.root.pages().chat_name().expect("editing a chat name").words(), words);
     host.frame();
     assert_eq!(host.focus.node, host.view.box_node());
-    assert_eq!(host.focus.caret, u32::try_from(words.len()).unwrap());
-    let field = host.tree().find(host.view.box_node().expect("the box")).expect("the field");
-    assert_eq!(field.value.as_ref().unwrap().text.as_ref(), words);
+    assert_eq!(usize::try_from(host.focus.caret).unwrap(), caret);
+    assert_eq!(field_value(host, host.view.box_node()), words);
 }
 
 fn edit(host: &mut Host, words: &[u8]) {
-    no_send(&key(host, Key::Control(b'u')));
-    no_send(&key(host, Key::Paste(words.into())));
-    rename_box(host, words);
+    replace_name(host, words);
+    rename_box(host, words, words.len());
     assert!(!has_option(host, b"/new"), "a name is not a command prefix");
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Send));
 }
@@ -173,9 +172,30 @@ fn a_rename_event_opens_the_row_without_replacing_the_draft() {
 }
 
 #[test]
+fn ctrl_k_clears_the_prefilled_row_name_in_one_key() {
+    let (mut host, _) = launchpad();
+    key(&mut host, Key::Down);
+    key(&mut host, Key::Char('r'));
+    no_send(&key(&mut host, Key::Control(b'k')));
+    assert_eq!(field_value(&host, host.view.row_name_node()), b"");
+    no_send(&key(&mut host, Key::Paste(LEDGER.into())));
+    save(&mut host, NEWEST, LEDGER);
+}
+
+#[test]
+fn ctrl_k_clears_the_prefilled_chat_name_in_one_key() {
+    let (mut host, _) = chat();
+    give(&mut host, RENAME);
+    no_send(&key(&mut host, Key::Control(b'k')));
+    rename_box(&mut host, b"", 0);
+    no_send(&key(&mut host, Key::Paste(LEDGER.into())));
+    save(&mut host, CHAT, LEDGER);
+}
+
+#[test]
 fn a_launchpad_rename_keeps_the_row_picked_and_draws_the_answered_name() {
     let (mut host, watched) = drafted_row();
-    row_words(&mut host, LEDGER);
+    replace_name(&mut host, LEDGER);
     assert_eq!(field_value(&host, host.view.row_name_node()), LEDGER);
     assert_eq!(field_value(&host, host.view.box_node()), ROW_DRAFT);
     let exchange = save(&mut host, NEWEST, LEDGER);
@@ -200,16 +220,17 @@ fn escape_from_a_chat_rename_restores_the_message_without_stopping_the_turn() {
     host.frame();
     assert_eq!(host.event_of(&Key::Escape), Some(Event::Command { command: Command::Pause }));
     no_send(&give(&mut host, RENAME));
-    rename_box(&mut host, NAME);
-    no_send(&key(&mut host, Key::Control(b'u')));
+    rename_box(&mut host, NAME, 0);
+    no_send(&key(&mut host, Key::Control(b'k')));
     assert!(text(&mut host).contains("New name for T4 · Enter renames · Esc keeps it"));
     edit(&mut host, b"Discard this name");
     assert_eq!(host.event_of(&Key::Escape), Some(CANCEL));
     no_send(&key(&mut host, Key::Escape));
     assert!(host.root.pages().chat_name().is_none());
     assert_eq!(host.words(), DRAFT);
-    assert_eq!(host.focus.node, host.view.box_node());
     let shown = text(&mut host);
+    assert_eq!(host.focus.node, host.view.box_node());
+    assert_eq!(usize::try_from(host.focus.caret).unwrap(), DRAFT.len());
     assert!(shown.contains(" A name. All of it ──"), "{shown}");
 }
 
@@ -218,14 +239,14 @@ fn a_refused_chat_rename_keeps_the_edit_and_notices_each_answer_once() {
     let (mut host, _) = chat();
     typed(&mut host, b"/rename");
     no_send(&give(&mut host, Event::Send)); // Whole, without pressing a menu item.
-    rename_box(&mut host, NAME);
+    rename_box(&mut host, NAME, 0);
     edit(&mut host, b"/x");
     for _ in [0, 1] {
         let exchange = save(&mut host, CHAT, b"/x");
         let refused = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
         let duties = reply(&mut host, exchange, final_bytes(&refused));
         stored(&mut host, duties);
-        rename_box(&mut host, b"/x");
+        rename_box(&mut host, b"/x", b"/x".len());
         assert!(text(&mut host).contains("This act is not offered"));
         let end = host.notice_end.expect("notice expires");
         host.clocks(end, host.env.wall);
@@ -253,7 +274,7 @@ fn leaving_a_chat_drops_the_rename_without_sending_the_name() {
 #[test]
 fn escape_from_a_launchpad_rename_returns_to_the_row_and_keeps_the_draft() {
     let (mut host, _) = drafted_row();
-    row_words(&mut host, b"Discard this name");
+    replace_name(&mut host, b"Discard this name");
     no_send(&key(&mut host, Key::Escape));
     assert!(host.root.pages().chat_name().is_none());
     assert!(text(&mut host).contains("❯ Rename the billing tables  "));
@@ -266,7 +287,7 @@ fn escape_from_a_launchpad_rename_returns_to_the_row_and_keeps_the_draft() {
 fn an_empty_or_unchanged_row_name_sends_nothing() {
     for words in [b"".as_slice(), ROW_TITLE] {
         let (mut host, _) = drafted_row();
-        row_words(&mut host, words);
+        replace_name(&mut host, words);
         no_send(&key(&mut host, Key::Enter));
         assert!(host.root.pages().chat_name().is_none());
         assert_eq!(host.view.picked(), Some((ROW, true)));
@@ -278,7 +299,7 @@ fn an_empty_or_unchanged_row_name_sends_nothing() {
 #[test]
 fn a_refused_row_rename_keeps_the_edit_and_shows_why() {
     let (mut host, _) = drafted_row();
-    row_words(&mut host, LEDGER);
+    replace_name(&mut host, LEDGER);
     let exchange = save(&mut host, NEWEST, LEDGER);
     let refused = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
     let duties = reply(&mut host, exchange, final_bytes(&refused));
@@ -288,6 +309,7 @@ fn a_refused_row_rename_keeps_the_edit_and_shows_why() {
     assert!(!frame.contains(ROW_HINT), "the notice replaces the hint: {frame}");
     assert_eq!(field_value(&host, host.focus.node), LEDGER);
     assert_eq!(host.focus.node, host.view.row_name_node());
+    assert_eq!(usize::try_from(host.focus.caret).unwrap(), LEDGER.len());
     assert_eq!(host.words(), ROW_DRAFT);
 }
 
@@ -295,7 +317,7 @@ fn a_refused_row_rename_keeps_the_edit_and_shows_why() {
 fn a_chat_ending_elsewhere_returns_focus_to_the_box() {
     let (mut host, watched) = drafted_row();
     host.tell(Told::ClosedChats { shown: true });
-    row_words(&mut host, LEDGER);
+    replace_name(&mut host, LEDGER);
     no_send(&delivery(&mut host, watched, &w::DeliveryValue::Tasks(row_tasks(None, true))));
     assert!(host.root.pages().chat_name().is_none());
     assert_eq!(host.view.picked(), None);
@@ -321,7 +343,7 @@ fn list_navigation_leaves_the_row_name_field_focused() {
 #[test]
 fn row_name_edits_at_the_caret_without_opening_commands() {
     let (mut host, _) = drafted_row();
-    row_words(&mut host, b"/neX");
+    replace_name(&mut host, b"/neX");
     no_send(&key(&mut host, Key::Control(b'b')));
     no_send(&key(&mut host, Key::Delete));
     no_send(&key(&mut host, Key::Char('w')));
