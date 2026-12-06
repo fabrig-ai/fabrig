@@ -93,6 +93,7 @@ pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
     laid::commit_shared(&mut driver.store, header, result);
     let config = driver.restart_configuration();
     let limits = driver.env.limits;
+    laid::rehearse_laying(&driver.store, &config, &limits, START);
     let mut driver = laid::restart_disconnected(driver.take_store(), config, &limits, peer, START);
     assert_eq!(super::row(&driver).expect("laid row at open").state, forge::PlaygroundState::Laid);
     super::connect(&mut driver);

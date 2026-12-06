@@ -548,7 +548,16 @@ fn lay_with(
     let rows_at = measure(clock, forged_at, "rows");
     commit(&mut store, &numbers, rows);
     let _committed = measure(clock, rows_at, "commit");
+    if clock.is_none() {
+        rehearse_laying(&store, &config, &limits, START);
+    }
     Laid { store, config, limits, forge, numbers }
+}
+
+// Laying writes straight to the store, outside the Driver's commit checks.
+pub(super) fn rehearse_laying(store: &Store, config: &engine::Config, limits: &engine::Limits, wall: Wall) {
+    temper_engine_domain_world::check::store(store, config, limits, wall, store.applied)
+        .unwrap_or_else(|finding| panic!("laid seed: {finding}"));
 }
 
 pub(super) fn commit(store: &mut Store, numbers: &Numbers, rows: Box<[engine::Record]>) {
