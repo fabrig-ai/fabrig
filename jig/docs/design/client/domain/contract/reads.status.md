@@ -31,5 +31,4 @@ times reach the accounts watch without marking an unchanged offer.
   reads such a turn.
 
 - **Not yet:** 1: a turn read past its transcript's horizon: the client reads `Gone`, and no engine path answers it.
-- **Not yet:** 1.1: serve the project work-roots ended group with its own order, cursor and mark, including roots without kept names. [in flight: change 36117]
 
