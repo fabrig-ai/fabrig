@@ -196,7 +196,8 @@ fn work_start_passes_work_values_and_ordered_dependencies() {
         Some(w::WorkLlm {
             model: Some(b"special".as_slice().into()),
             effort: Some(b"high".as_slice().into()),
-            speed: Some(b"fast".as_slice().into())
+            speed: Some(b"fast".as_slice().into()),
+            account: None,
         })
     );
     assert_eq!((work.ci, work.up_to_date), (Some(true), Some(false)));

@@ -115,7 +115,8 @@ fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
         Some(f::WorkLlm {
             model: Some(b"model".as_slice().into()),
             effort: Some(b"high".as_slice().into()),
-            speed: None
+            speed: None,
+            account: None,
         })
     );
 }

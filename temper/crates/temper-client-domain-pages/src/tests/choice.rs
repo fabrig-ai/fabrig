@@ -210,7 +210,10 @@ fn home_ask_uses_a_pick_even_on_the_default_row() {
 #[test]
 fn a_copy_start_uses_homes_explicit_default_row_pick() {
     let start = copy_start(home_start(me_with_previews(), Some(0), crate::pages::Act::StartCopyChat));
-    assert_eq!(start.llm, Some(w::WorkLlm { model: Some(SOL.into()), effort: Some(HIGH.into()), speed: None }));
+    assert_eq!(
+        start.llm,
+        Some(w::WorkLlm { model: Some(SOL.into()), effort: Some(HIGH.into()), speed: None, account: None })
+    );
 }
 
 #[test]
@@ -358,7 +361,12 @@ fn a_suggested_request_carries_the_drafted_model() {
             words: b"Suggested".as_slice().into(),
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
             deadline: None,
-            llm: Some(w::WorkLlm { model: Some(b"second".as_slice().into()), effort: None, speed: None }),
+            llm: Some(w::WorkLlm {
+                model: Some(b"second".as_slice().into()),
+                effort: None,
+                speed: None,
+                account: None
+            }),
             after: List::with_capacity(0),
         }
     );

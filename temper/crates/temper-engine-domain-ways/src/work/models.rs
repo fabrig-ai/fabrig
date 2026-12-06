@@ -2,9 +2,9 @@
 use super::WorkLlm;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{List, Name, bytes};
+use jig_domain_core_vocabulary::{documents::Offered, people};
+use skein_lib::{Decimal, List, Name, bytes};
 
 mod offered;
 mod recipe;
@@ -77,6 +77,46 @@ pub fn choice(
         None
     };
     (llm, ignored.into_boxed())
+}
+
+/// Check a named account after the start's model and effort have been resolved.
+/// The project offer is the same one the person sees in `me` (domain/copies/README.md, 6).
+#[must_use]
+pub fn start_account(
+    (mut choice, ignored): (Option<tasks::LlmChoice>, Ignored),
+    charter: Option<Offer<'_>>,
+    catalogue: &[core::Model],
+    models: tasks::Models,
+    offer: &[Offered],
+    account: u32,
+) -> (Option<tasks::LlmChoice>, Ignored) {
+    if let Some(selected) = &mut choice {
+        if account_offered(offer, selected.main.model, account) {
+            selected.account = Some(account);
+            return (choice, ignored);
+        }
+    } else if let Some(charter) = charter
+        && let Some(main) = recipe::first_offered_main(catalogue, charter, models, offer)
+        && account_offered(offer, main.model, account)
+    {
+        let choice = tasks::LlmChoice { account: Some(account), main, subagents: Box::new([]), later: None };
+        return (Some(choice), ignored);
+    }
+    let mut ignored = List::from_boxed(ignored);
+    ignored.raise(4);
+    let account = Decimal::of(u64::from(account));
+    let line = bytes::concat(&[b"account ", account.as_bytes(), b": not offered for the starting model"]);
+    ignored.push(line).expect("one account notice beside the three model flags");
+    (choice, ignored.into_boxed())
+}
+
+fn account_offered(offer: &[Offered], model: u8, account: u32) -> bool {
+    for row in offer {
+        if row.model == model {
+            return row.accounts.as_slice().contains(&account);
+        }
+    }
+    false
 }
 
 fn flags(value: &WorkLlm) -> [(&'static [u8], Option<&[u8]>); 3] {
@@ -156,7 +196,7 @@ pub fn filter_change_choice(
 ) {
     let Some(named) = choice.as_ref() else { return };
     let Some((model, why)) = check_change_choice(charter, catalogue, models, named) else { return };
-    let number = skein_lib::Decimal::of(u64::from(model));
+    let number = Decimal::of(u64::from(model));
     let name = match catalogue.get(usize::from(model)) {
         Some(configured) if !configured.is_hole() => configured.name.as_ref(),
         Some(_) | None => number.as_bytes(),

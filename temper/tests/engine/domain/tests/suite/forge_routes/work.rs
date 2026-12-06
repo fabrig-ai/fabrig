@@ -228,8 +228,12 @@ fn work_starts_take_the_named_recipe_the_default_or_the_first_non_landing_way() 
             request.values.budget = Some(tasks::TemplateBudget::Amount(400));
         }
         if executor == b"agent" {
-            request.llm =
-                Some(engine::WorkLlm { model: Some(b"not-offered".as_slice().into()), effort: None, speed: None });
+            request.llm = Some(engine::WorkLlm {
+                model: Some(b"not-offered".as_slice().into()),
+                effort: None,
+                speed: None,
+                account: None,
+            });
         }
         let (task, at, ignored) = started(start(&mut world, key, request), name);
         let row = live_task(&world, task);
@@ -386,6 +390,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
                 model: model.map(|name| Box::from(name.as_bytes())),
                 effort: effort.map(|name| Box::from(name.as_bytes())),
                 speed: speed.map(|name| Box::from(name.as_bytes())),
+                account: None,
             });
         }
         let (task, _, ignored) = started(start(&mut world, key, request), b"modeled");

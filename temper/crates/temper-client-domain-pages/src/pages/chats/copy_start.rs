@@ -73,6 +73,7 @@ impl Chats {
                     Some(speed) => Some(speed.bytes().into()),
                     None => None,
                 },
+                account: None,
             }),
             None => None,
         };

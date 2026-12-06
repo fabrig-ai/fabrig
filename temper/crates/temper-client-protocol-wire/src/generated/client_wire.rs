@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x8f, 0xa9, 0x4a, 0x89, 0x38, 0x36, 0xa8, 0x81, 0x7b, 0x36, 0x32, 0x10, 0xca, 0x75, 0xfe, 0xa7, 0x0c, 0x0c, 0xdb,
-    0x2c, 0xb9, 0x74, 0xa5, 0x6b, 0xb2, 0x31, 0x3b, 0x8f, 0x79, 0xf7, 0x9f, 0x83,
+    0x5f, 0x66, 0x81, 0xa9, 0xf7, 0xb2, 0x97, 0x4b, 0x91, 0xda, 0xa4, 0xd9, 0xf7, 0x61, 0x6d, 0xcb, 0x99, 0x9c, 0x08,
+    0xf9, 0x41, 0x70, 0xaf, 0x6e, 0xed, 0x7e, 0x9e, 0xdf, 0x89, 0xed, 0x33, 0x13,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3579,6 +3579,7 @@ pub mod paths {
     pub const WORK_LLM_MODEL: Path = Path::new("WorkLlm.model");
     pub const WORK_LLM_EFFORT: Path = Path::new("WorkLlm.effort");
     pub const WORK_LLM_SPEED: Path = Path::new("WorkLlm.speed");
+    pub const WORK_LLM_ACCOUNT: Path = Path::new("WorkLlm.account");
     pub const WORK_LLM_TAIL: Path = Path::new("WorkLlm (tail)");
     pub const WORK_FRESHNESS_TAG: Path = Path::new("WorkFreshness (tag)");
     pub const WORK_APPROVAL_ROLE: Path = Path::new("WorkApproval.role");
@@ -15042,6 +15043,7 @@ pub struct WorkLlm {
     pub model: Option<Box<[u8]>>,
     pub effort: Option<Box<[u8]>>,
     pub speed: Option<Box<[u8]>>,
+    pub account: Option<u32>,
 }
 
 // Record: WorkLlm.
@@ -15053,11 +15055,13 @@ impl WorkLlm {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, work_llm_speed_some) },
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for WorkLlm {
@@ -15085,6 +15089,7 @@ impl Record for WorkLlm {
         field::write(field::Optional { item: field::Text { limit: limits.work_llm_model_some.min(CEILINGS.work_llm_model_some) } }, &self.model, limits, out, paths::WORK_LLM_MODEL)?;
         field::write(field::Optional { item: field::Text { limit: limits.work_llm_effort_some.min(CEILINGS.work_llm_effort_some) } }, &self.effort, limits, out, paths::WORK_LLM_EFFORT)?;
         field::write(field::Optional { item: field::Text { limit: limits.work_llm_speed_some.min(CEILINGS.work_llm_speed_some) } }, &self.speed, limits, out, paths::WORK_LLM_SPEED)?;
+        field::write(field::Optional { item: field::U32 }, &self.account, limits, out, paths::WORK_LLM_ACCOUNT)?;
         Ok(())
     }
 
@@ -15093,6 +15098,7 @@ impl Record for WorkLlm {
             model: field::read(field::Optional { item: field::Text { limit: limits.work_llm_model_some.min(CEILINGS.work_llm_model_some) } }, limits, reader, paths::WORK_LLM_MODEL)?,
             effort: field::read(field::Optional { item: field::Text { limit: limits.work_llm_effort_some.min(CEILINGS.work_llm_effort_some) } }, limits, reader, paths::WORK_LLM_EFFORT)?,
             speed: field::read(field::Optional { item: field::Text { limit: limits.work_llm_speed_some.min(CEILINGS.work_llm_speed_some) } }, limits, reader, paths::WORK_LLM_SPEED)?,
+            account: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WORK_LLM_ACCOUNT)?,
         })
     }
 }
@@ -15320,7 +15326,7 @@ impl StartWork {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 96;
+    pub const ENCODED_AT_ZERO: u64 = 101;
 }
 
 impl Record for StartWork {
@@ -15460,7 +15466,7 @@ impl StartChat {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 49;
+    pub const ENCODED_AT_ZERO: u64 = 54;
 }
 
 impl Record for StartChat {
@@ -16864,7 +16870,7 @@ impl Request {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 97;
+    pub const ENCODED_AT_ZERO: u64 = 102;
 }
 
 impl Record for Request {
@@ -16989,7 +16995,7 @@ impl Requesting {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 99;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for Requesting {

@@ -3,7 +3,7 @@ use super::{Ignored, Offer, WorkLlm, effort_index, ignore, model_index, speed_of
 use crate::RECIPE_LLM;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_core_vocabulary::tasks;
+use jig_domain_core_vocabulary::{documents::Offered, tasks};
 use skein_lib::{List, Name, bytes};
 use temper_protocol_temper_dir::{WayLlm, read_llm};
 
@@ -285,6 +285,43 @@ fn overrides(
         }
     }
     (kept, used)
+}
+
+/// An account-only work start follows the charter's first usable model, not the account's provider.
+pub(super) fn first_offered_main(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    offer: &[Offered],
+) -> Option<tasks::ModelEffort> {
+    if let Some(main) = offered_main(catalogue, charter, models, offer, &charter.model().name) {
+        return Some(main);
+    }
+    let mut at = 0;
+    while let Some(alternative) = charter.alternative(at) {
+        if let Some(main) = offered_main(catalogue, charter, models, offer, &alternative.name) {
+            return Some(main);
+        }
+        at = at.checked_add(1).expect("bounded charter alternatives");
+    }
+    None
+}
+
+fn offered_main(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    offer: &[Offered],
+    name: &[u8],
+) -> Option<tasks::ModelEffort> {
+    let index = resolve(catalogue, charter, models, name).ok()?;
+    for row in offer {
+        if row.model == index {
+            let model = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
+            return Some(with_defaults(charter, index, model));
+        }
+    }
+    None
 }
 
 fn with_defaults(charter: Offer<'_>, index: u8, model: &core::Model) -> tasks::ModelEffort {
