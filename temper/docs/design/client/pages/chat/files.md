@@ -146,8 +146,8 @@ part; the terminal's draws on the same state.
 
 ## 6. Testing
 
-Focused, with fuzzy where it says; the browser tier's stories written
-and compiled, run after landing.
+Focused, with fuzzy where it says; temper's browser stories of a chat's
+files wait for the page's drawing (7).
 
 - **The root's,** in `temper-client-domain-pages`'s tests of the copy:
   files given, attached in order, replaced by name, each kind not
@@ -162,6 +162,14 @@ and compiled, run after landing.
 
 ## 7. Later
 
+- **What the pages draw** of these files, the browser's and the
+  terminal's: the composer's files and their notices, Attach and each
+  file's removal, a send under way, the handed files' lines and their
+  Download, and the names never reached. This document is the mechanics
+  beneath them; their looks are the user's to design, after this
+  foundation (the user, 2026-12-06). Until then the browser's page draws
+  none of them, and temper's browser stories of a chat's files wait for
+  that drawing.
 - **The deployment's figures** for the composer's bound, read from the
   engine, where a deployment raises them past the stock's.
 
