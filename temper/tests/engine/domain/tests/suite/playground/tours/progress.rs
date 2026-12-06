@@ -60,20 +60,7 @@ impl Tour {
     }
 
     fn accept(&mut self, key: u8, task: u64) -> (u64, Box<[u64]>) {
-        let answer = self.apply(
-            key,
-            w::Request::AcceptOffer(w::AcceptOffer {
-                project: self.project,
-                task,
-                offer: OFFER,
-                budget: w::OpenBudget::AsAllowed,
-            }),
-        );
-        let engine::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OfferStarted { task, goals, .. }) = answer
-        else {
-            panic!("the ordinary accept did not succeed: {answer:?}");
-        };
-        (task, goals)
+        accept_offer(&mut self.driver, &self.demo, self.person, key, self.project, task, OFFER)
     }
 
     #[track_caller]
@@ -218,29 +205,8 @@ fn repair_pins(d: &mut Driver, task: u64) -> api::Commit {
     let repository = repo.provider.repository;
     let (expected, head) = d.forge.as_mut().expect("fake peer").prepare_checked_push(repository, branch, true);
     let commit = temper_engine_forge_world::translate::commit(head);
-    let (number, event) = d.protocol.admit(
-        (history::CHANNEL, run.task, run.attempt),
-        worker::Admit {
-            documents: None,
-            documents_parent: None,
-            offer: None,
-            rewind: false,
-            tag: repo.tag,
-            branch: branch.clone(),
-            expected: expected.map(temper_engine_forge_world::translate::commit),
-            commit,
-        },
-    );
-    d.send(event);
-    d.settle();
-    let admitted = temper_protocol_worker_wire::answer(&worker::Answer::Admitted);
-    assert!(d.delivered.iter().any(|out| matches!(
-        out,
-        Delivery::Link {
-            down: jig_domain_link::LinkDown::Asked { number: answered, answer: jig_domain_link::AskAnswer::Bytes(bytes), .. },
-            ..
-        } if *answered == number && *bytes == admitted
-    )), "repair's push was admitted");
+    let lease = expected.map(temper_engine_forge_world::translate::commit);
+    admit_patch(d, (history::CHANNEL, run.task, run.attempt), repo, lease, commit);
     d.forge.as_mut().expect("fake peer").push_prepared(repository, branch, expected, head, true);
     arrival::finish_patch(d, &run, REPAIR_PINS);
     commit

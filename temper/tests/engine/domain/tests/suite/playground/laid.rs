@@ -930,7 +930,7 @@ fn review_goal_changes(driver: &mut Driver) {
     assert_eq!(kinds::revision(&driver.store.rows), against + 1, "project review rule");
 }
 
-fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
+pub(super) fn person_act(driver: &mut Driver, key: u8, op: jig_domain_contract::ops::Op) {
     use jig_domain_contract::ops::{Act, Actor};
     use jig_domain_contract::requests::ApplicationScope;
 
