@@ -103,6 +103,14 @@ holding words:
   type. The list takes from it only Esc while no list stands, Ctrl-g,
   and Left and `?` on an empty box (6), besides Up, Down, Ctrl-p and
   Ctrl-n into the list, as before.
+- **Ctrl-b on a chat's empty box,** or a talk's, goes back as Left does
+  there (`README.md`, 1, *← at its start*): to the launchpad, the box's
+  words kept, `Back` on a chat and `Leave` on a talk, with the same
+  lists standing or not (the user's word of 2026-12-05). With words in
+  the box Ctrl-b is the caret's, a character back, at their start too,
+  so holding it while editing never leaves the chat. In a place not yet
+  started, on the launchpad's box and in its list Ctrl-b stays as it is
+  (2, *Any other key*).
 
 ## 2. The list's keys
 

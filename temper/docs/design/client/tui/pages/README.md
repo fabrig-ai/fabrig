@@ -159,8 +159,9 @@ chat and a talk, the working row over them.
   - *← at its start* (the user's word of 2026-11-27, as Claude Code
     and Codex go back): Left with the caret at the box's start, so on
     an empty box any Left, goes back, the box's words kept (*Its words
-    kept*); with words, Home or Ctrl-a first, then Left; never Ctrl-b,
-    which moves the caret alone. On a chat, an
+    kept*); with words, Home or Ctrl-a first, then Left. Ctrl-b goes
+    back too on a chat's or a talk's empty box alone (`keys.md`, 1,
+    *Ctrl-b on a chat's empty box*). On a chat, an
     ended chat among them, it goes to the
     launchpad as `/new` does, the list's focus on that chat's row
     (`launchpad.md`, 7, *Back from a chat*), the TUI's event `Back`;

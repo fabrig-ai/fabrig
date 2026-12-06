@@ -4,6 +4,8 @@
 
 - **Not yet:** 1, *Up on a chat's empty box*: Up and Ctrl-p as
   Ctrl-g's alias while the waiting row stands [in flight: change 35903].
+- **Not yet:** 1, *Ctrl-b on a chat's empty box*: Ctrl-b on a chat's or
+  a talk's empty box moves no caret and stays [in flight: change 35903].
 
 
 - **Design departs:** 1 and 3: `/` in the list and `n` on a chat's row
