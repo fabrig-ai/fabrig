@@ -59,6 +59,14 @@ fn open(task: &c::Task) -> Fixture {
     page
 }
 
+// The header and timeline clock examples use different making times.
+fn timeline_document(page: &mut Fixture, made: Wall) {
+    let mut task = page.root.pages().piece().unwrap().document().unwrap().clone();
+    task.made = made;
+    let watch = requested_watch(page, &Watchable::Jig(c::Subject::Task { task: task.chip.task }));
+    page.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
+}
+
 fn table(page: &mut Fixture, task: u64, live: &[c::TaskLine], ended: &[c::TaskLine]) {
     let mut kids = None;
     let mut endings = None;
@@ -167,6 +175,10 @@ fn ways(page: &mut Fixture, names: &[&[u8]], position: u32, headline: &[u8], lin
 }
 
 fn reds(page: &mut Fixture, task: u64) {
+    finding_rows(page, task, &[], 1);
+}
+
+fn finding_rows(page: &mut Fixture, task: u64, rows: &[w::FindingRow], count: u32) {
     let wanted = w::Watch::Findings(w::FindingsSubject {
         project: f::PROJECT,
         filter: w::FindingsFilter::Piece(w::FindingsPiece { task }),
@@ -185,8 +197,8 @@ fn reds(page: &mut Fixture, task: u64) {
         }
     }
     let watch = found.expect("piece reds watch");
-    let mut panel = f::goal::reds(f::PROJECT, &[], false);
-    panel.reds_owed = 1;
+    let mut panel = f::goal::reds(f::PROJECT, rows, false);
+    panel.reds_owed = count;
     family(page, watch, wire::findings(&panel));
 }
 
@@ -396,10 +408,16 @@ fn parts<'a>(tree: &'a Tree, heading: &[u8]) -> Box<[&'a Node]> {
     rows
 }
 
-fn waiting_milestone() -> Fixture {
+fn waiting_milestone(made: Wall) -> Fixture {
     let mut task = document(MILESTONE, MILESTONE_TITLE, b"milestone");
     task.spec.specification.words = text(b"PRIVATE WORK BRIEF");
+    task.made = made;
+    task.requester = c::Requester::Task(timeline::CHAT);
     let mut page = open(&task);
+    let mut chat = document(timeline::CHAT, b"Hand files back from a chat", b"chat");
+    chat.flags.conversation = true;
+    let source = read(&page, &c::Read::Task { task: timeline::CHAT });
+    page.answer(source, c::ReadValue::Task(Box::new(chat)));
     let mut engine = part(timeline::ENGINE, MILESTONE, b"Files on the engine", b"goal");
     engine.tracked = Some(1);
     end(&mut engine, landed());
@@ -430,7 +448,7 @@ fn waiting_milestone() -> Fixture {
 
 #[test]
 fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
-    let page = waiting_milestone();
+    let mut page = waiting_milestone(AT);
     let (tree, bindings) = tree(&page);
     head(&tree, true);
     let main = one(&tree, look::PIECE, Role::Main);
@@ -498,7 +516,6 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
             assert_eq!(classes(state).as_ref(), ["temper-flight-state".as_bytes(), "temper-piece-signal".as_bytes()]);
         }
     }
-    timeline::milestone_lines(&page, &tree, &bindings);
     assert_eq!(styled(&tree, look::FLIGHT_REDS).len(), 2);
     let foot = one(&tree, look::PIECE_FOOT, Role::Paragraph);
     assert_eq!(subtree_text(&tree, foot).as_ref(), b"A milestone: each part is a goal that lands on its own. Details");
@@ -514,6 +531,9 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
     ] {
         assert!(!has(&tree, absent), "unexpected {absent}");
     }
+    timeline_document(&mut page, timeline::ago(36_000));
+    let (shown, bindings) = self::tree(&page);
+    timeline::milestone_lines(&page, &shown, &bindings);
 }
 
 #[test]
@@ -521,6 +541,7 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
     let mut task = document(GOAL, GOAL_TITLE, b"goal");
     task.work = MILESTONE;
     task.requester = c::Requester::Task(MILESTONE);
+    task.made = timeline::ago(660);
     task.recipes = None;
     task.recipe = Some(b"goal".as_slice().into());
     let mut page = open(&task);
@@ -580,6 +601,7 @@ fn a_part_uses_the_same_head_with_its_own_need_and_leaves_linked_to_task() {
 #[test]
 fn an_ended_land_keeps_the_commit_but_not_its_live_controls() {
     let mut task = document(timeline::LAND, b"Hand over the files", b"land");
+    task.made = timeline::ago(840);
     f::task::phase(&mut task, c::ChipPhase::Ended);
     task.chip.phase = c::Phase::Done;
     task.chip.details.details.ending = Some(landed());
@@ -623,7 +645,6 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
     ways(&mut page, &[b"land", WAY], 1, b"Check by area.", None);
     timeline::new_piece(&mut page);
     let (shown, bindings) = tree(&page);
-    timeline::new_lines(&page, &shown, &bindings);
     assert_eq!(
         classes(one(&shown, look::FLIGHT_TAG, Role::Text)).as_ref(),
         ["temper-flight-tag".as_bytes(), "temper-flight-way-2".as_bytes()]
@@ -650,6 +671,9 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
     let words = b"Check the other area too".as_slice();
     let input = bound(&bindings, field, skein_ui::Act::Input { value: words.into() });
     assert_eq!(input, Action::Pages(Act::MessageWords { words: words.into() }));
+    timeline_document(&mut page, timeline::ago(480));
+    let (timeline, timeline_bindings) = tree(&page);
+    timeline::new_lines(&page, &timeline, &timeline_bindings);
     act(&mut page, input);
     let (typed, bindings) = tree(&page);
     let composer = children(&typed, one(&typed, look::PIECE_TELL, Role::Slot));

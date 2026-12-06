@@ -151,7 +151,7 @@ record FindingDeferred { until: FindingDeferUntil words: text 200 }
 enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
 record FindingHeld { task: u64 generation: u64 since: u64 state: FindingHoldingState raised: bool }
 enum FindingDelivery { unknown, held: FindingHeld }
-record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none tests: option u32 = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedMember { change: u64 piece: option u64 }

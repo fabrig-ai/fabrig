@@ -218,6 +218,14 @@ pub(super) fn task_end(task: &c::Task, retained_at: Option<Wall>) -> Option<End>
         None => chip_end(chip, at),
     }
 }
+pub(super) fn closed_by(chip: &c::Chip) -> Option<u64> {
+    if let Some(c::ChipEnding::Cancelled { by: c::Requester::Person(person), .. }) = &chip.details.details.ending {
+        Some(*person)
+    } else {
+        None
+    }
+}
+
 fn line_end(line: &c::TaskLine) -> Option<End> {
     chip_end(&line.chip, line.ended_at.or(line.chip.details.details.ended_at))
 }
@@ -354,6 +362,7 @@ pub(super) struct Parts {
     reds: Map<u64, Red>,
     pub(super) rows: List<Part>,
     pub(super) history: Map<u64, timeline::Subject>,
+    pub(super) history_reds: List<timeline::Red>,
 }
 impl Parts {
     pub(super) fn open(task: &c::Task, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
@@ -376,6 +385,7 @@ impl Parts {
             reds: Map::with_capacity(limits.client.domain.handles.min(limits.client.domain.watches)),
             rows: List::uncapped(),
             history: Map::uncapped(),
+            history_reds: List::uncapped(),
         };
         parts.ended.start(&parts.query, true, out);
         parts.watch_reds(parts.head, limits, next, out);
@@ -396,14 +406,7 @@ impl Parts {
     pub(super) const fn history_ready(&self) -> bool {
         self.ended.complete && self.received_live && (!self.live_more || self.live.complete)
     }
-    pub(super) fn history_mark(&self, client: &Client, limits: &Limits, handle: Handle) -> bool {
-        if let Some(head_reds) = self.reds.get(&self.head)
-            && handle == head_reds.handle
-            && let Some(record) = family(client, handle)
-            && let Some(document) = forge::findings::document(record, &limits.forge)
-        {
-            return document.project == self.project();
-        }
+    pub(super) fn history_mark(&self, client: &Client, handle: Handle) -> bool {
         if handle == self.watch
             && let Some(document) = client.document(handle)
             && document.too_large.is_none()
@@ -512,6 +515,25 @@ impl Parts {
                 && document.project == project
             {
                 let count = Some(document.reds_owed);
+                if task == self.head {
+                    self.history_reds.clear();
+                    for row in &document.rows {
+                        if row.kind == w::FindingKind::Red {
+                            let cleared = match &row.cleared {
+                                Some(clearing) => Some(Wall::from_nanos(clearing.at)),
+                                None => None,
+                            };
+                            self.history_reds
+                                .push(timeline::Red {
+                                    number: row.number,
+                                    at: Wall::from_nanos(row.at),
+                                    tests: row.tests,
+                                    cleared,
+                                })
+                                .expect("subset of the filtered findings");
+                        }
+                    }
+                }
                 self.reds.get_mut(&task).expect("owned red watch").count = count;
                 for row in self.rows.iter_mut() {
                     if row.line.chip.task == task {
@@ -547,7 +569,9 @@ impl Parts {
             let end = base_end(line, change.as_ref());
             let title = timeline::Title { title: copy_of(line.chip.title.bytes()), address: Some(address(line)) };
             let forge = forge_part(line, change.as_ref());
-            history.insert(*task, timeline::Subject { title, forge, end }).expect("ordinary direct subjects fit");
+            history
+                .insert(*task, timeline::Subject { title, forge, end, closed_by: closed_by(&line.chip) })
+                .expect("ordinary direct subjects fit");
             if line.chip.phase == c::Phase::Cancelled {
                 continue;
             }

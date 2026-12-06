@@ -1,12 +1,11 @@
 //! Public sentence facts, without wording or diagnostic payloads (client/pages/piece.md, 4).
 
-use super::stream::{Event, Fact};
-use super::{Context, End, Ending, Kind, Landing, Outcome, Title};
-use crate::Address;
+use super::stream::Fact;
+use super::{Context, Ending, Kind, Landing, Outcome, Title};
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Map, Wall};
-use temper_client_domain_forge::{forge::findings::RedEventKind, readout};
+use temper_client_domain_forge::readout;
 use temper_client_protocol_wire::v1 as w;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,30 +27,25 @@ pub(super) enum Projected {
     Skip,
     Line(Kind),
     Start(Title),
-    End { kind: Kind, state: Ending, commit: Option<[u8; 7]> },
+    End { kind: Kind, commit: Option<[u8; 7]> },
     Check { operation: Operation, kind: Kind },
 }
 
-pub(super) fn line(event: Event, context: &Context, outcomes: &Map<u64, Outcome>) -> Projected {
-    let task = event.key.task;
-    match event.fact {
-        Fact::Jig(event) => jig_line(event, context, outcomes),
+pub(super) fn line(task: u64, fact: &Fact, context: &Context, outcomes: &Map<u64, Outcome>) -> Projected {
+    match fact {
+        Fact::Jig(event) => jig_line(event, context),
+        Fact::Made(kind) => Projected::Line(kind.clone()),
         Fact::Forge(event) => forge(event, context),
-        Fact::Red(event) => {
-            let piece = Some(context.head.title.clone());
-            Projected::Line(match event {
-                RedEventKind::Filed { tests } => Kind::RedFiled { piece, tests },
-                RedEventKind::Cleared => Kind::RedCleared { piece },
-            })
+        Fact::RedFiled(tests) => {
+            Projected::Line(Kind::RedFiled { piece: Some(context.head.title.clone()), tests: *tests })
         }
-        Fact::Fallback(end) => {
-            if let Ending::Done | Ending::Landed | Ending::Ended | Ending::SetAside = end.state
-                && outcomes.contains_key(&task)
-            {
+        Fact::RedCleared => Projected::Line(Kind::RedCleared { piece: Some(context.head.title.clone()) }),
+        Fact::End { end, closed_by } => {
+            if outcomes.contains_key(&task) {
                 return Projected::Skip;
             }
-            let part = part(context, task);
-            ending(part, end.state, false, None, end.commit)
+            let by_you = closed_by.is_some() && *closed_by == context.party;
+            ending(part(context, task), end.state, by_you, None, end.commit)
         }
     }
 }
@@ -96,88 +90,53 @@ fn ending(
     branch: Option<Box<[u8]>>,
     commit: Option<[u8; 7]>,
 ) -> Projected {
-    Projected::End { kind: Kind::Ended { part, state, by_you, branch }, state, commit }
+    Projected::End { kind: Kind::Ended { part, state, by_you, branch }, commit }
 }
 
-fn jig_line(event: c::TimelineEvent, context: &Context, outcomes: &Map<u64, Outcome>) -> Projected {
+fn jig_line(event: &c::TimelineEvent, context: &Context) -> Projected {
     let task = event.task.task;
     let own = task == context.task;
-    let kind = match event.kind {
-        c::TimelineKind::Made { actor, requester: _, source } => {
-            let by_you = yours(context.party, actor);
-            if let Some(chat) = source
-                && chat.task != 0
-                && !chat.title.is_empty()
-            {
-                // Jig only supplies the conversation after checking its owner and visibility.
-                Kind::Started {
-                    by_you,
-                    chat: Some(Title { title: chat.title, address: Some(Address::Chat { task: chat.task }) }),
-                }
-            } else if let Some(author @ c::Actor::Task(_)) = actor {
-                Kind::PlannedBy { requester: actor_title(author, context) }
-            } else {
-                Kind::Started { by_you, chat: None }
-            }
-        }
+    let kind = match &event.kind {
+        c::TimelineKind::Made { .. } | c::TimelineKind::Ended { .. } => return Projected::Skip,
         c::TimelineKind::Delegated { first, members } => {
             let count = u32::try_from(members.len()).expect("bounded delegation batch");
             if count == 0 {
                 return Projected::Skip;
             }
-            let titles = if first && !(2..=3).contains(&count) {
+            let titles = if *first && !(2..=3).contains(&count) {
                 List::with_capacity(0)
             } else {
                 let mut titles = List::with_capacity(count);
-                for member in members {
+                for member in members.iter().cloned() {
                     if member.task != 0 && member.task != task {
                         titles.push(title(member, context)).expect("subset of the batch titles");
                     }
                 }
                 titles
             };
-            if first { Kind::PartsPlanned { count, titles } } else { Kind::PartsAdded { parts: titles } }
+            if *first { Kind::PartsPlanned { count, titles } } else { Kind::PartsAdded { parts: titles } }
         }
         c::TimelineKind::FirstStart => {
             if !own {
-                return Projected::Start(title(event.task, context));
+                return Projected::Start(title(event.task.clone(), context));
             }
             Kind::PlanningStarted
         }
-        c::TimelineKind::Ended { ending: ended } => {
-            if ended == c::TimelineEnding::Done && outcomes.contains_key(&task) {
-                return Projected::Skip;
-            }
-            let old = match context.subject(task) {
-                Some(subject) => subject.end,
-                None => None,
-            };
-            let (state, by_you, commit) = match ended {
-                c::TimelineEnding::Done => match old {
-                    Some(End { state: Ending::Landed, commit, .. }) => (Ending::Landed, false, commit),
-                    Some(_) | None => (Ending::Done, false, None),
-                },
-                c::TimelineEnding::Failed => (Ending::Failed, false, None),
-                c::TimelineEnding::Cancelled { by } => (Ending::Closed, yours(context.party, Some(by)), None),
-            };
-            let part = if own { None } else { Some(title(event.task, context)) };
-            return ending(part, state, by_you, None, commit);
-        }
         c::TimelineKind::Words { sender, snippet } => {
-            let by_you = context.party == Some(sender);
-            Kind::Words { by_you, snippet: if by_you { snippet } else { None } }
+            let by_you = context.party == Some(*sender);
+            Kind::Words { by_you, snippet: if by_you { snippet.clone() } else { None } }
         }
         c::TimelineKind::Amended { actor } => {
-            Kind::Amended { by_you: yours(context.party, Some(actor)), by: actor_title(actor, context) }
+            Kind::Amended { by_you: yours(context.party, Some(*actor)), by: actor_title(*actor, context) }
         }
-        c::TimelineKind::Held { actor, why } => Kind::Held { by_you: yours(context.party, actor), why },
-        c::TimelineKind::Released { actor } => Kind::Released { by_you: yours(context.party, Some(actor)) },
+        c::TimelineKind::Held { actor, why } => Kind::Held { by_you: yours(context.party, *actor), why: *why },
+        c::TimelineKind::Released { actor } => Kind::Released { by_you: yours(context.party, Some(*actor)) },
         c::TimelineKind::NeedAsked { question, .. } => {
-            let asker = if own { None } else { Some(title(event.task, context)) };
-            Kind::NeedAsked { asker, question }
+            let asker = if own { None } else { Some(title(event.task.clone(), context)) };
+            Kind::NeedAsked { asker, question: question.clone() }
         }
         c::TimelineKind::NeedAnswered { actor, choice, .. } => {
-            Kind::NeedAnswered { by_you: yours(context.party, Some(actor)), choice }
+            Kind::NeedAnswered { by_you: yours(context.party, Some(*actor)), choice: choice.clone() }
         }
     };
     Projected::Line(kind)
@@ -198,8 +157,7 @@ fn commit(event: &w::HistoryEvent, context: &Context) -> Option<[u8; 7]> {
     context.subject(event.change)?.end?.commit
 }
 
-pub(super) fn outcome(event: &Event, context: &Context) -> Option<Outcome> {
-    let Fact::Forge(event) = &event.fact else { return None };
+pub(super) fn outcome(event: &w::HistoryEvent, context: &Context) -> Option<Outcome> {
     let at = Wall::from_nanos(event.at);
     if let w::HistoryWhat::Landed = event.what {
         let landing = Landing {
@@ -261,25 +219,25 @@ pub(super) fn forge_line(what: &w::HistoryWhat, own: bool) -> bool {
     }
 }
 
-fn forge(event: w::HistoryEvent, context: &Context) -> Projected {
+fn forge(event: &w::HistoryEvent, context: &Context) -> Projected {
     let part = part(context, event.change);
     let kind = match &event.what {
         w::HistoryWhat::Ready => Kind::Ready { part },
         w::HistoryWhat::Conflict(conflict) => {
-            Kind::Conflict { part, branch: branch(&event), earlier: conflict.with == w::HistoryWith::Earlier }
+            Kind::Conflict { part, branch: branch(event), earlier: conflict.with == w::HistoryWith::Earlier }
         }
         w::HistoryWhat::Settled(settled) => {
-            Kind::Resolved { part, branch: branch(&event), earlier: settled.with == w::HistoryWith::Earlier }
+            Kind::Resolved { part, branch: branch(event), earlier: settled.with == w::HistoryWith::Earlier }
         }
         w::HistoryWhat::Answered(w::HistoryAnswered {
             ask: w::HistoryAsk::Resolution,
             outcome: w::HistoryDelegateOutcome::Pushed,
-        }) => Kind::Resolved { part, branch: branch(&event), earlier: false },
-        w::HistoryWhat::Formed(_) => return check(&event, CheckStep::Formed, Kind::ChecksStarted { part }),
-        w::HistoryWhat::Probe => return check(&event, CheckStep::Probe, Kind::ChecksStarted { part }),
-        w::HistoryWhat::Proved(_) => return check(&event, CheckStep::Proved, Kind::ChecksPassed { part }),
+        }) => Kind::Resolved { part, branch: branch(event), earlier: false },
+        w::HistoryWhat::Formed(_) => return check(event, CheckStep::Formed, Kind::ChecksStarted { part }),
+        w::HistoryWhat::Probe => return check(event, CheckStep::Probe, Kind::ChecksStarted { part }),
+        w::HistoryWhat::Proved(_) => return check(event, CheckStep::Proved, Kind::ChecksPassed { part }),
         w::HistoryWhat::Landed => {
-            return ending(part, Ending::Landed, false, branch(&event), commit(&event, context));
+            return ending(part, Ending::Landed, false, branch(event), commit(event, context));
         }
         w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }) => {
             return ending(part, Ending::SetAside, false, None, None);
@@ -317,6 +275,10 @@ fn forge(event: w::HistoryEvent, context: &Context) -> Projected {
 
 fn check(event: &w::HistoryEvent, step: CheckStep, kind: Kind) -> Projected {
     let Some(landing) = &event.landing else { return Projected::Skip };
-    let operation = Operation { task: landing.task, round: landing.round, head: event.head, step };
+    let head = match step {
+        CheckStep::Formed => None, // Formation is a round, not a prefix.
+        CheckStep::Probe | CheckStep::Proved => event.head,
+    };
+    let operation = Operation { task: landing.task, round: landing.round, head, step };
     Projected::Check { operation, kind }
 }

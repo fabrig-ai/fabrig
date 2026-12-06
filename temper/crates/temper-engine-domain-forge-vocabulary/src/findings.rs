@@ -632,6 +632,7 @@ pub struct FindingRow {
     pub cleared: Option<FindingClearing>,
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<Delivery>,
+    pub tests: Option<u32>,
 }
 /// The receipt and delivery state on a holder's reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -802,6 +803,7 @@ impl Finding {
             },
             no_longer_run: None,
             delivery: self.delivery(holder),
+            tests: self.filed_tests,
         }
     }
 

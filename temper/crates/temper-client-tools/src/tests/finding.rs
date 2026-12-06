@@ -53,6 +53,7 @@ fn row() -> w::FindingRow {
         cleared: None,
         no_longer_run: None,
         delivery: None,
+        tests: None,
     }
 }
 fn document() -> w::Findings {

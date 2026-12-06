@@ -5216,6 +5216,7 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             }),
             no_longer_run: None,
             delivery: None,
+            tests: None,
         },
         w::FindingRow {
             goal: Some(820),
@@ -5223,6 +5224,7 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
             no_longer_run: None,
             delivery: None,
+            tests: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,

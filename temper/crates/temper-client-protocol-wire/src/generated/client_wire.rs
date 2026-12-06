@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xee, 0xe8, 0x26, 0x29, 0x34, 0xca, 0x40, 0x55, 0x56, 0x2d, 0x0f, 0x26, 0x3a, 0x6a, 0x92, 0xa6, 0x21, 0xbd, 0x5e,
-    0x8c, 0x08, 0x73, 0xf7, 0xe3, 0xe5, 0xc3, 0x88, 0x5c, 0xe1, 0x0a, 0x75, 0xc7,
+    0x2e, 0xd7, 0x1c, 0x6d, 0xcd, 0xff, 0xb4, 0xbd, 0xf3, 0xe1, 0xc9, 0x95, 0xe2, 0xd9, 0x3c, 0x9a, 0x7d, 0x03, 0x74,
+    0x29, 0x08, 0x48, 0x87, 0x37, 0xd0, 0xb3, 0xa1, 0x91, 0x4f, 0x75, 0x94, 0xad,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3503,6 +3503,7 @@ pub mod paths {
     pub const FINDING_ROW_CLEARED: Path = Path::new("FindingRow.cleared");
     pub const FINDING_ROW_NO_LONGER_RUN: Path = Path::new("FindingRow.no_longer_run");
     pub const FINDING_ROW_DELIVERY: Path = Path::new("FindingRow.delivery");
+    pub const FINDING_ROW_TESTS: Path = Path::new("FindingRow.tests");
     pub const FINDING_ROW_TAIL: Path = Path::new("FindingRow (tail)");
     pub const BLAME_STRENGTH_TAG: Path = Path::new("BlameStrength (tag)");
     pub const BLAMED_GOAL_GOAL: Path = Path::new("BlamedGoal.goal");
@@ -12902,6 +12903,7 @@ pub struct FindingRow {
     pub cleared: Option<FindingClearing>,
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<FindingDelivery>,
+    pub tests: Option<u32>,
 }
 
 // Record: FindingRow.
@@ -12930,11 +12932,13 @@ impl FindingRow {
         skein_codec::bounds::Node::Option { item: 19 },
         skein_codec::bounds::Node::Named("FindingDelivery"),
         skein_codec::bounds::Node::Option { item: 21 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 129;
+    pub const ENCODED_AT_ZERO: u64 = 134;
 }
 
 impl Record for FindingRow {
@@ -12974,6 +12978,7 @@ impl Record for FindingRow {
         field::write(field::Optional { item: field::Nested }, &self.cleared, limits, out, paths::FINDING_ROW_CLEARED)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.finding_row_no_longer_run_some.min(CEILINGS.finding_row_no_longer_run_some) } }, &self.no_longer_run, limits, out, paths::FINDING_ROW_NO_LONGER_RUN)?;
         field::write(field::Optional { item: field::Nested }, &self.delivery, limits, out, paths::FINDING_ROW_DELIVERY)?;
+        field::write(field::Optional { item: field::U32 }, &self.tests, limits, out, paths::FINDING_ROW_TESTS)?;
         Ok(())
     }
 
@@ -12994,6 +12999,7 @@ impl Record for FindingRow {
             cleared: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_ROW_CLEARED)?,
             no_longer_run: field::read(field::Optional { item: field::Bytes { limit: limits.finding_row_no_longer_run_some.min(CEILINGS.finding_row_no_longer_run_some) } }, limits, reader, paths::FINDING_ROW_NO_LONGER_RUN)?,
             delivery: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_ROW_DELIVERY)?,
+            tests: field::read(field::Optional { item: field::U32 }, limits, reader, paths::FINDING_ROW_TESTS)?,
         })
     }
 }
@@ -13316,7 +13322,7 @@ impl FindingDetail {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 152;
+    pub const ENCODED_AT_ZERO: u64 = 157;
 }
 
 impl Record for FindingDetail {
@@ -13949,7 +13955,7 @@ impl FindingResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 153;
+    pub const ENCODED_AT_ZERO: u64 = 158;
 }
 
 impl Record for FindingResult {
@@ -14004,7 +14010,7 @@ impl FindingAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 155;
+    pub const ENCODED_AT_ZERO: u64 = 160;
 }
 
 impl Record for FindingAnswer {
@@ -47500,7 +47506,7 @@ impl Record for Findings {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::FINDINGS_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::FINDINGS_PROJECT)?;
-        field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 32, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
+        field::write(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 33, item: field::Nested }, &self.rows, limits, out, paths::FINDINGS_ROWS)?;
         field::write(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, &self.areas, limits, out, paths::FINDINGS_AREAS)?;
         field::write(field::Optional { item: field::Nested }, &self.triager, limits, out, paths::FINDINGS_TRIAGER)?;
         field::write(field::Nested, &self.holder, limits, out, paths::FINDINGS_HOLDER)?;
@@ -47514,7 +47520,7 @@ impl Record for Findings {
         field::version(reader, VERSION, paths::FINDINGS_VERSION)?;
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::FINDINGS_PROJECT)?,
-            rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 32, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
+            rows: field::read(field::Sequence { limit: limits.findings_rows.min(CEILINGS.findings_rows), minimum: 33, item: field::Nested }, limits, reader, paths::FINDINGS_ROWS)?,
             areas: field::read(field::Sequence { limit: limits.findings_areas.min(CEILINGS.findings_areas), minimum: 10, item: field::Nested }, limits, reader, paths::FINDINGS_AREAS)?,
             triager: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDINGS_TRIAGER)?,
             holder: field::read(field::Nested, limits, reader, paths::FINDINGS_HOLDER)?,

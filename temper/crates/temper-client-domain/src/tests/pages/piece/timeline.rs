@@ -3,7 +3,6 @@ use crate::pages::work::piece::timeline::{Dot, Kind, Landing, Line};
 use skein_lib::{Duration, Time};
 
 const FORGE_CUT: [u8; 17] = [8; 17];
-const RED_CUT: [u8; 41] = [7; 41];
 const CUT: &[u8] = &[6; 24];
 const PART_TITLE: &[u8] = b"Files on the engine";
 const LEAF_TITLE: &[u8] = b"Record attention";
@@ -28,16 +27,12 @@ fn assert_walls(lines: &[Line], seconds: &[u64]) {
 fn history_read(out: &Queue<Request>, task: u64, cursor: Option<[u8; 17]>) -> Token {
     let want = w::Read::History(w::HistoryRead {
         project: f::PROJECT,
-        of: w::HistoryOf::ChangeWall(w::HistoryTask { task }),
+        of: w::HistoryOf::Change(w::HistoryTask { task }),
         since: None,
         until: None,
         after: cursor,
     });
     family_read(out, &want)
-}
-
-fn reds_read(out: &Queue<Request>, cursor: Option<[u8; 41]>) -> Token {
-    family_read(out, &w::Read::RedHistory(w::RedHistoryRead { project: f::PROJECT, task: ROOT, cursor }))
 }
 
 fn timeline_read(out: &Queue<Request>, cursor: Option<&[u8]>) -> Token {
@@ -94,12 +89,41 @@ fn history(world: &mut World, read: Token, events: &[w::HistoryEvent], after: Op
     family_reply(world, read, wire::history_answer(&w::HistoryAnswer { result }))
 }
 
-fn reds(world: &mut World, read: Token, result: w::RedHistoryResult) -> Queue<Request> {
-    family_reply(world, read, w::RedHistoryAnswer { result }.encode(&w::CEILINGS).unwrap())
+fn reds(world: &mut World, watch: Token, rows: &[w::FindingRow]) -> Queue<Request> {
+    world.family(
+        watch,
+        wire::findings(&w::Findings {
+            project: f::PROJECT,
+            rows: list(rows),
+            areas: List::with_capacity(0),
+            triager: None,
+            holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
+            cut: true,
+            areas_from: None,
+            reds_owed: 1,
+        }),
+    )
 }
 
-fn red_page(events: &[w::RedEvent], next: Option<[u8; 41]>) -> w::RedHistoryResult {
-    w::RedHistoryResult::Page(w::RedHistory { events: list(events), next })
+fn red(number: u32, at: Wall, tests: Option<u32>) -> w::FindingRow {
+    w::FindingRow {
+        number,
+        at: at.as_nanos(),
+        tests,
+        kind: w::FindingKind::Red,
+        severity: w::Severity::High,
+        state: w::FindingState::New,
+        title: b"PRIVATE FINDING TITLE".as_slice().into(),
+        holder: w::Holder::Party(w::HolderParty { number: f::PARTY }),
+        area: None,
+        why: None,
+        hander: None,
+        goal: None,
+        reason: None,
+        cleared: None,
+        no_longer_run: None,
+        delivery: None,
+    }
 }
 
 fn forge_event(task: u64, wall: u64, number: u64, what: w::HistoryWhat) -> w::HistoryEvent {
@@ -191,17 +215,95 @@ fn open_history(
 ) -> (Queue<Request>, Token) {
     let out = world.document(task);
     let reds = red_watch(&out, ROOT);
-    let watched = parts_watch(&out, ROOT);
+    (parts_ready(world, &out, live_parts, ended_parts), reds)
+}
+
+fn parts_ready(
+    world: &mut World,
+    open: &Queue<Request>,
+    live_parts: &[c::TaskLine],
+    ended_parts: &[c::TaskLine],
+) -> Queue<Request> {
+    let watched = parts_watch(open, ROOT);
     deliver(&mut world.root, watched, live(live_parts, false));
-    let out = world.value(parts_read(&out, ROOT, Some(c::PhaseClass::Ended), None), ended(ended_parts, None));
-    (out, reds)
+    world.value(parts_read(open, ROOT, Some(c::PhaseClass::Ended), None), ended(ended_parts, None))
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one joined window checks the three ordered owners and their first earlier demand"
-)]
+fn the_documents_supply_making_and_cancellation_without_jigs_lifecycle_events() {
+    const CHAT: u64 = 41;
+    const CHAT_TITLE: &[u8] = b"Files from a chat";
+    let mut world = World::open(ROOT);
+    let mut document = root_task(CUSTOM);
+    document.requester = c::Requester::Task(CHAT);
+    document.made = at(100);
+    let open = world.document(document);
+    let chat_read = reading(&open, &c::Read::Task { task: CHAT });
+    let mut chat = task(CHAT, c::Requester::Person(f::PARTY), CHAT_TITLE);
+    chat.flags.conversation = true;
+    chat.work = CHAT;
+    assert!(world.value(chat_read, c::ReadValue::Task(Box::new(chat))).is_empty());
+
+    let cancelled = cancelled_part(PART_A, PART_TITLE, false);
+    let closer = cancelled_part(CLOSER, b"Hidden closer", true);
+    let out = parts_ready(&mut world, &open, &[], &[cancelled, closer]);
+    let watch = red_watch(&open, ROOT);
+    reds(&mut world, watch, &[red(1, at(100), Some(3))]);
+    let first_start = own(100, 400, j::TimelineKind::FirstStart);
+    let conflicting_made = own(
+        110,
+        3,
+        j::TimelineKind::Made(j::TimelineMade {
+            actor: Some(actor(OTHER)),
+            requester: Some(actor(OTHER)),
+            source: None,
+        }),
+    );
+    let conflicting_end = jig_event(
+        named(PART_A, PART_TITLE),
+        130,
+        9,
+        j::TimelineKind::Ended(j::TimelineEnded { ending: j::TimelineEnding::Failed }),
+    );
+    jpage(&mut world, timeline_read(&out, None), &[conflicting_end, conflicting_made, first_start], None);
+    let result =
+        history(&mut world, history_read(&out, ROOT, None), &[forge_event(ROOT, 100, 1, w::HistoryWhat::Ready)], None);
+    assert!(result.is_empty(), "the read chat is not opened again");
+    assert!(world.piece().parts().is_empty());
+    let lines = world.piece().timeline().lines();
+    assert_walls(lines, &[120, 100, 100, 100, 100]);
+    let Kind::Ended { part: Some(part), state: Ending::Closed, .. } = &line_at(lines, 0).kind else {
+        panic!("the cancelled direct part stays in the timeline")
+    };
+    assert_eq!(part.title.as_ref(), PART_TITLE);
+    assert_eq!(part.address, Some(Address::Task { task: PART_A }));
+    assert_eq!(line_at(lines, 1).kind, Kind::PlanningStarted);
+    let Kind::Started { by_you: true, chat: Some(chat) } = &line_at(lines, 2).kind else {
+        panic!("the making comes from the viewer's readable chat")
+    };
+    assert_eq!(chat.title.as_ref(), CHAT_TITLE);
+    assert_eq!(chat.address, Some(Address::Chat { task: CHAT }));
+    assert_eq!(line_at(lines, 3).kind, Kind::Ready { part: None });
+    let Kind::RedFiled { tests: Some(3), .. } = line_at(lines, 4).kind else { panic!("the finding follows the forge") };
+}
+
+fn cancelled_part(number: u64, words: &[u8], closer: bool) -> c::TaskLine {
+    let mut row = line(number, ROOT, words, None, closer, NO_PARTS);
+    row.parts = list(&[c::RowPart::Nothing]);
+    row.chip.phase = c::Phase::Cancelled;
+    row.chip.details.phase = c::ChipPhase::Ended;
+    row.ended_at = Some(at(120));
+    row.chip.details.details.ending = Some(c::ChipEnding::Cancelled {
+        by: c::Requester::Person(f::PARTY),
+        at: at(120),
+        reason: title(b"Private"),
+        result: None,
+    });
+    row
+}
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "one joined window checks all four sources and first earlier demand")]
 fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
     let mut world = World::open(ROOT);
     let mut a = line(PART_A, ROOT, PART_TITLE, Some(1), false, NO_PARTS);
@@ -210,11 +312,15 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
     // comes through the one authorized Jig timeline (not a read on its relay).
     a.parts = list(&[c::RowPart::Nothing]);
     b.parts = list(&[c::RowPart::Nothing]);
-    let (open, _) = open_history(&mut world, root_task(CUSTOM), &[a, b], &[]);
+    let mut document = root_task(CUSTOM);
+    document.made = at(80);
+    let (open, findings) = open_history(&mut world, document, &[a, b], &[]);
+    let mut row = red(1, at(240), Some(3));
+    row.cleared = Some(w::FindingClearing { tier: Box::default(), run: 1, at: at(450).as_nanos() });
+    reds(&mut world, findings, &[row]);
     let jig = timeline_read(&open, None);
-    let red = reds_read(&open, None);
     let forge = history_read(&open, ROOT, None);
-    let first = jpage(
+    jpage(
         &mut world,
         jig,
         &[
@@ -235,27 +341,15 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
         ],
         Some(CUT),
     );
-    assert!(first.is_empty(), "the other owners have not sent a head");
     let cut = history(&mut world, forge, &[], Some(FORGE_CUT));
     let forge = history_read(&cut, ROOT, Some(FORGE_CUT));
     let out = history(&mut world, forge, &[forge_event(ROOT, 360, 12, w::HistoryWhat::Ready)], None);
     assert!(out.is_empty(), "no history is read for a non-change part or the deeper asker");
-    assert_eq!(world.piece().timeline().lines(), []);
-    let out = reds(
-        &mut world,
-        red,
-        red_page(
-            &[
-                w::RedEvent { finding: 18, at: at(450).as_nanos(), kind: w::RedEventKind::Cleared },
-                w::RedEvent {
-                    finding: 18,
-                    at: at(240).as_nanos(),
-                    kind: w::RedEventKind::Filed(w::RedFiled { tests: Some(3) }),
-                },
-            ],
-            None,
-        ),
-    );
+    assert_eq!(world.piece().timeline().lines().len(), 12);
+    assert!(world.piece().timeline().more());
+    world.act(Act::ShowEarlierWork { task: PART_B });
+    assert_eq!(world.piece().timeline().lines().len(), 12);
+    let out = world.act(Act::ShowEarlierWork { task: ROOT });
     let jig = timeline_read(&out, Some(CUT));
     jpage(
         &mut world,
@@ -279,12 +373,12 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
                 }),
             ),
             own(
-                80,
+                85,
                 1,
                 j::TimelineKind::Made(j::TimelineMade {
-                    actor: Some(actor(f::PARTY)),
-                    requester: Some(actor(f::PARTY)),
-                    source: Some(named(41, b"Files from a chat")),
+                    actor: Some(actor(OTHER)),
+                    requester: Some(actor(OTHER)),
+                    source: None,
                 }),
             ),
         ],
@@ -292,7 +386,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
     );
     let timeline = world.piece().timeline();
     let lines = timeline.lines();
-    assert_walls(lines, &[450, 440, 420, 410, 400, 390, 380, 370, 360, 240, 240, 240]);
+    assert_walls(lines, &[450, 440, 420, 410, 400, 390, 380, 370, 360, 240, 240, 240, 140, 110, 100, 80]);
     let Kind::RedCleared { .. } = &line_at(lines, 0).kind else {
         panic!("expected timeline kind: {:?}", line_at(lines, 0).kind)
     };
@@ -327,12 +421,6 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
     let Kind::RedFiled { tests: Some(3), .. } = &line_at(lines, 11).kind else {
         panic!("expected timeline kind: {:?}", line_at(lines, 11).kind)
     };
-    assert!(timeline.more());
-
-    world.act(Act::ShowEarlierWork { task: PART_B });
-    assert_eq!(world.piece().timeline().lines().len(), 12);
-    world.act(Act::ShowEarlierWork { task: ROOT });
-    let lines = world.piece().timeline().lines();
     let Kind::PartsStarted { parts } = &line_at(lines, 12).kind else {
         panic!("one combined start: {:?}", line_at(lines, 12))
     };
@@ -348,10 +436,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
         panic!("expected timeline kind: {:?}", line_at(lines, 14).kind)
     };
     assert!(titles.get(1).unwrap().address.is_none());
-    let Kind::Started { by_you: true, chat: Some(chat) } = &line_at(lines, 15).kind else {
-        panic!("expected timeline kind: {:?}", line_at(lines, 15).kind)
-    };
-    assert_eq!(chat.address, Some(Address::Chat { task: 41 }));
+    assert_eq!(line_at(lines, 15).kind, Kind::Started { by_you: true, chat: None });
     assert_eq!(lines.len(), 16, "once per sentence, not once per record");
     assert!(!world.piece().timeline().more());
 }
@@ -360,6 +445,7 @@ fn a_timeline_joins_ordered_heads_and_groups_first_starts_across_a_cut() {
 fn terminal_forge_evidence_refines_jig_endings_without_copying_gate_proofs() {
     let mut world = World::open(ROOT);
     let mut head = root_task(CUSTOM);
+    head.made = at(400);
     head.chip.phase = c::Phase::Done;
     head.chip.details.phase = c::ChipPhase::Ended;
     head.chip.details.details.ending = Some(landing(MERGE));
@@ -369,7 +455,6 @@ fn terminal_forge_evidence_refines_jig_endings_without_copying_gate_proofs() {
     aside.ended_at = Some(at(504));
     let (open, _) = open_history(&mut world, head, &[], &[aside]);
     let root_forge = history_read(&open, ROOT, None);
-    let red = reds_read(&open, None);
     let jig = timeline_read(&open, None);
     let mut passed_gate = forge_event(
         ROOT,
@@ -395,26 +480,34 @@ fn terminal_forge_evidence_refines_jig_endings_without_copying_gate_proofs() {
         }),
     );
     formed.landing = passed_gate.landing.clone();
-    let out = history(&mut world, root_forge, &[passed_gate, proved, formed], Some(FORGE_CUT));
-    // Only one change history is admitted at a time; the direct child takes
-    // the slot while the head's ordered buffer has records.
-    let aside_forge = history_read(&out, PART_A, None);
-    let no_change =
-        forge_event(PART_A, 460, 45, w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }));
-    let child_ready = forge_event(PART_A, 465, 44, w::HistoryWhat::Ready);
-    history(&mut world, aside_forge, &[child_ready, no_change], None);
-    jpage(&mut world, jig, &[jig_event(named(PART_A, PART_TITLE), 504, 3, done()), own(502, 7, done())], None);
-    assert_eq!(world.piece().timeline().lines(), []);
-    let out = reds(&mut world, red, red_page(&[], None));
+    let mut repeated_start = formed.clone();
+    repeated_start.number = 35;
+    repeated_start.at = at(469).as_nanos();
+    repeated_start.head = Some([0x01; 32]);
+    let mut repeated_proof = proved.clone();
+    repeated_proof.number = 36;
+    repeated_proof.at = at(479).as_nanos();
+    let out = history(
+        &mut world,
+        root_forge,
+        &[formed, proved, passed_gate, repeated_start, repeated_proof],
+        Some(FORGE_CUT),
+    );
     let forge = history_read(&out, ROOT, Some(FORGE_CUT));
     let mut landed = forge_event(ROOT, 450, 42, w::HistoryWhat::Landed);
     landed.head = Some([0xab; 32]);
     landed.destination =
         Some(w::HistoryDestination { branch: b"releases/next".as_slice().into(), landing_branch: Some(true) });
-    history(&mut world, forge, &[landed], None);
+    let out = history(&mut world, forge, &[landed], None);
+    let aside_forge = history_read(&out, PART_A, None);
+    let no_change =
+        forge_event(PART_A, 460, 45, w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange }));
+    let child_ready = forge_event(PART_A, 465, 44, w::HistoryWhat::Ready);
+    history(&mut world, aside_forge, &[child_ready, no_change], None);
+    jpage(&mut world, jig, &[jig_event(named(PART_A, PART_TITLE), 509, 3, done()), own(510, 7, done())], None);
     let piece = world.piece();
     let lines = piece.timeline().lines();
-    assert_walls(lines, &[480, 470, 460, 450]);
+    assert_walls(lines, &[480, 470, 460, 450, 400]);
     let Kind::ChecksPassed { .. } = &line_at(lines, 0).kind else {
         panic!("expected timeline kind: {:?}", line_at(lines, 0).kind)
     };
@@ -448,71 +541,54 @@ fn terminal_forge_evidence_refines_jig_endings_without_copying_gate_proofs() {
 }
 
 #[test]
-fn show_earlier_reopens_instead_of_appending_a_stale_cut_and_refreshes_in_wall_order() {
+fn show_earlier_reads_the_second_jig_page_on_demand_and_keeps_demand_on_refresh() {
     let mut world = World::open(ROOT);
-    let document = root_task(CUSTOM);
-    let (open, red_watch) = open_history(&mut world, document, &[], &[]);
-    let mut newest = List::with_capacity(15);
-    for id in 0_u64..15 {
-        newest
-            .push(own(500_u64.saturating_sub(id.saturating_mul(3)), 10_u64.saturating_add(id), words(f::PARTY)))
-            .expect("fifteen visible words");
+    let mut document = root_task(CUSTOM);
+    document.made = at(400);
+    let (open, watch) = open_history(&mut world, document, &[], &[]);
+    let mut newest = List::with_capacity(12);
+    for id in 0_u64..12 {
+        newest.push(own(600 - id, id + 3, words(f::PARTY))).unwrap();
     }
-    jpage(&mut world, timeline_read(&open, None), newest.as_slice(), None);
-    history(&mut world, history_read(&open, ROOT, None), &[], None);
-    let first =
-        w::RedEvent { finding: 2, at: at(300).as_nanos(), kind: w::RedEventKind::Filed(w::RedFiled { tests: None }) };
-    reds(&mut world, reds_read(&open, None), red_page(core::slice::from_ref(&first), Some(RED_CUT)));
+    jpage(&mut world, timeline_read(&open, None), newest.as_slice(), Some(CUT));
+    let out = history(&mut world, history_read(&open, ROOT, None), &[], None);
+    assert!(out.is_empty(), "the second page waits for a press");
     let opening = list(world.piece().timeline().lines());
     assert_eq!(opening.len(), 12);
     assert!(world.piece().timeline().more());
     let out = world.act(Act::ShowEarlierWork { task: ROOT });
-    let page = reds_read(&out, Some(RED_CUT));
+    let page = timeline_read(&out, Some(CUT));
     assert_eq!(world.piece().timeline().lines(), opening.as_slice());
     assert!(world.act(Act::ShowEarlierWork { task: ROOT }).is_empty(), "one earlier demand in flight");
-    let reopen = reds(&mut world, page, w::RedHistoryResult::Stale);
-    assert_eq!(world.piece().timeline().lines(), opening.as_slice(), "the already displayed window stays up");
-    jpage(&mut world, timeline_read(&reopen, None), newest.as_slice(), None);
-    let backdated = forge_event(ROOT, 495, 63, w::HistoryWhat::Ready);
-    history(&mut world, history_read(&reopen, ROOT, None), &[backdated], None);
-    assert_eq!(world.piece().timeline().lines(), opening.as_slice(), "wait for the missing head");
-    let changed = w::RedEvent {
-        finding: 3,
-        at: at(496).as_nanos(),
-        kind: w::RedEventKind::Filed(w::RedFiled { tests: Some(1) }),
-    };
-    reds(&mut world, reds_read(&reopen, None), red_page(&[changed, first], None));
-    let lines = world.piece().timeline().lines();
-    assert_eq!(lines.len(), 18);
-    assert_eq!(
-        [line_at(lines, 0).wall, line_at(lines, 1).wall, line_at(lines, 2).wall, line_at(lines, 3).wall],
-        [at(500), at(497), at(496), at(495)]
-    );
-    let Kind::Words { .. } = &line_at(lines, 1).kind else {
-        panic!("expected timeline kind: {:?}", line_at(lines, 1).kind)
-    };
-    let Kind::RedFiled { tests: Some(1), .. } = &line_at(lines, 2).kind else {
-        panic!("expected timeline kind: {:?}", line_at(lines, 2).kind)
-    };
-    let Kind::Ready { .. } = &line_at(lines, 3).kind else {
-        panic!("expected timeline kind: {:?}", line_at(lines, 3).kind)
-    };
-    let Kind::RedFiled { tests: None, .. } = &line_at(lines, 17).kind else {
-        panic!("expected timeline kind: {:?}", line_at(lines, 17).kind)
-    };
+    jpage(&mut world, page, &[own(500, 2, words(OTHER))], None);
+    assert_eq!(world.piece().timeline().lines().len(), 14);
     assert!(!world.piece().timeline().more());
+    let out = reds(&mut world, watch, &[red(5, at(595), None)]);
+    assert!(out.is_empty(), "the filtered rows already contain the filing");
+    let lines = world.piece().timeline().lines();
+    assert_eq!(lines.len(), 15, "refresh preserves the expanded demand");
+    assert_eq!(line_at(lines, 5).wall, at(595));
+    let Kind::RedFiled { tests: None, .. } = line_at(lines, 6).kind else { panic!("a filing from the watch") };
+    assert!(!world.piece().timeline().more());
+}
 
-    let refresh = world.family(red_watch, red_count(2));
-    let pending = reds_read(&refresh, None);
-    assert_eq!(world.piece().timeline().lines().len(), 18, "a forge mark refreshes independently of task activity");
-    jpage(&mut world, timeline_read(&refresh, None), newest.as_slice(), None);
-    history(&mut world, history_read(&refresh, ROOT, None), &[], None);
-    reds(&mut world, pending, red_page(&[], None));
-    assert_eq!(
-        world.piece().timeline().lines().len(),
-        15,
-        "refresh preserves the expanded demand, not the stale records"
+#[test]
+fn a_jig_page_that_steps_back_is_sorted_not_refused() {
+    let mut world = World::open(ROOT);
+    let mut document = root_task(CUSTOM);
+    document.made = at(100);
+    let (open, _) = open_history(&mut world, document, &[], &[]);
+    jpage(
+        &mut world,
+        timeline_read(&open, None),
+        &[own(199, 1, words(OTHER)), own(201, 2, words(f::PARTY)), own(200, 3, words(OTHER))],
+        None,
     );
+    history(&mut world, history_read(&open, ROOT, None), &[], None);
+    let lines = world.piece().timeline().lines();
+    assert_walls(lines, &[201, 200, 199, 100]);
+    let Kind::Words { by_you: true, .. } = line_at(lines, 0).kind else { panic!("latest wall first") };
+    let Kind::Words { by_you: false, .. } = line_at(lines, 1).kind else { panic!("backdated event retained") };
 }
 
 #[test]
@@ -520,7 +596,6 @@ fn a_busy_history_retries_in_place_and_leaving_discards_the_reply() {
     let mut world = World::open(ROOT);
     let (open, _) = open_history(&mut world, root_task(CUSTOM), &[], &[]);
     jpage(&mut world, timeline_read(&open, None), &[own(20, 1, words(f::PARTY))], None);
-    reds(&mut world, reds_read(&open, None), red_page(&[], None));
     let result = w::HistoryReply::Busy;
     let out =
         family_reply(&mut world, history_read(&open, ROOT, None), wire::history_answer(&w::HistoryAnswer { result }));

@@ -17,13 +17,13 @@ pub(super) const WEB: u64 = 103;
 pub(super) const LAND: u64 = 109;
 pub(super) const NEW: u64 = 110;
 pub(super) const LEAF_ASIDE: u64 = 105;
-const CHAT: u64 = 12;
+pub(super) const CHAT: u64 = 12;
 const FINDING: u32 = 19;
 const OWN: c::Actor = c::Actor::Party(f::chat::PARTY);
 const OTHER: u64 = 38;
 const NANOS: u64 = 1_000_000_000;
 
-const fn ago(seconds: u64) -> Wall {
+pub(super) const fn ago(seconds: u64) -> Wall {
     Wall::from_nanos(NOW.as_nanos().saturating_sub(seconds.saturating_mul(NANOS)))
 }
 
@@ -35,19 +35,11 @@ fn event(task: u64, title: &[u8], at: Wall, number: u64, kind: c::TimelineKind) 
     c::TimelineEvent { task: owner(task, title), at, number, kind }
 }
 
-fn made(actor: Option<c::Actor>, source: Option<c::TimelineTask>) -> c::TimelineKind {
-    c::TimelineKind::Made { actor, requester: actor, source }
-}
-
 fn question(task: u64, words: &[u8]) -> c::TimelineKind {
     c::TimelineKind::NeedAsked {
         need: c::InboxIdentity::Owner { task, object: c::InboxObject::Question { message: super::ASK } },
         question: c::TimelineQuestion::Question { words: text(words) },
     }
-}
-
-const fn done() -> c::TimelineKind {
-    c::TimelineKind::Ended { ending: c::TimelineEnding::Done }
 }
 
 fn cursor(bytes: Option<&[u8]>) -> Option<Box<[u8]>> {
@@ -84,7 +76,7 @@ fn family_answer(page: &mut Fixture, read: Token, record: Box<[u8]>) {
 fn forge(page: &mut Fixture, task: u64, events: &[w::HistoryEvent]) {
     let wanted = w::Read::History(w::HistoryRead {
         project: f::PROJECT,
-        of: w::HistoryOf::ChangeWall(w::HistoryTask { task }),
+        of: w::HistoryOf::Change(w::HistoryTask { task }),
         since: None,
         until: None,
         after: None,
@@ -99,11 +91,14 @@ fn forge(page: &mut Fixture, task: u64, events: &[w::HistoryEvent]) {
     family_answer(page, read, wire::history_answer(&w::HistoryAnswer { result }));
 }
 
-fn red_history(page: &mut Fixture, task: u64, events: &[w::RedEvent]) {
-    let read = family_read(page, &w::Read::RedHistory(w::RedHistoryRead { project: f::PROJECT, task, cursor: None }))
-        .expect("red history read");
-    let result = w::RedHistoryResult::Page(w::RedHistory { events: list(events), next: None });
-    family_answer(page, read, w::RedHistoryAnswer { result }.encode(&w::CEILINGS).unwrap());
+fn red_row(number: u32, at: Wall, tests: Option<u32>, cleared: Option<Wall>) -> w::FindingRow {
+    let mut row = f::goal::red(number, b"PRIVATE FINDING TITLE", w::FindingState::New);
+    row.at = at.as_nanos();
+    row.tests = tests;
+    if let Some(at) = cleared {
+        row.cleared = Some(w::FindingClearing { tier: Box::default(), run: 1, at: at.as_nanos() });
+    }
+    row
 }
 
 fn history(task: u64, at: Wall, number: u64, what: w::HistoryWhat) -> w::HistoryEvent {
@@ -132,15 +127,12 @@ fn on_branch(event: &mut w::HistoryEvent) {
 pub(super) fn milestone(page: &mut Fixture) {
     let engine = b"Files on the engine";
     let web = b"Files on the web";
-    let last_night = ago(36_000);
     let start = ago(35_400);
     jig(
         page,
         MILESTONE,
         None,
         &[
-            event(ENGINE, engine, AT, 4, done()),
-            event(WEB, web, AT, 4, done()),
             event(GOAL, GOAL_TITLE, ago(600), 3, question(GOAL, super::QUESTION)),
             event(ENGINE, engine, start, 2, c::TimelineKind::FirstStart),
             event(WEB, web, start, 2, c::TimelineKind::FirstStart),
@@ -154,13 +146,6 @@ pub(super) fn milestone(page: &mut Fixture) {
                     members: Box::new([owner(ENGINE, engine), owner(WEB, web), owner(GOAL, GOAL_TITLE)]),
                 },
             ),
-            event(
-                MILESTONE,
-                MILESTONE_TITLE,
-                last_night,
-                1,
-                made(Some(OWN), Some(owner(CHAT, b"Hand files back from a chat"))),
-            ),
         ],
         None,
     );
@@ -171,18 +156,11 @@ pub(super) fn milestone(page: &mut Fixture) {
     on_branch(&mut landed);
     forge(page, WEB, &[landed]);
     forge(page, GOAL, &[]);
-    red_history(page, MILESTONE, &[]);
 }
 
 pub(super) fn nested(page: &mut Fixture, leaves: &[c::TaskLine]) {
     let aside = leaves.first().unwrap();
-    let mut events = List::uncapped();
-    for leaf in leaves {
-        events.push(event(leaf.chip.task, leaf.chip.title.bytes(), AT, 2, done())).unwrap();
-    }
-    events.push(event(GOAL, GOAL_TITLE, ago(600), 2, question(GOAL, super::QUESTION))).unwrap();
-    events.push(event(GOAL, GOAL_TITLE, ago(660), 1, made(Some(c::Actor::Task(MILESTONE)), None))).unwrap();
-    jig(page, GOAL, None, events.as_slice(), None);
+    jig(page, GOAL, None, &[event(GOAL, GOAL_TITLE, ago(600), 2, question(GOAL, super::QUESTION))], None);
     forge(page, GOAL, &[]);
     forge(
         page,
@@ -197,18 +175,10 @@ pub(super) fn nested(page: &mut Fixture, leaves: &[c::TaskLine]) {
     for leaf in leaves.iter().skip(1) {
         forge(page, leaf.chip.task, &[]);
     }
-    red_history(page, GOAL, &[]);
 }
 
 pub(super) fn land(page: &mut Fixture) {
-    let title = b"Hand over the files";
-    jig(
-        page,
-        LAND,
-        None,
-        &[event(LAND, title, AT, 2, done()), event(LAND, title, ago(840), 1, made(Some(OWN), None))],
-        None,
-    );
+    jig(page, LAND, None, &[], None);
     let mut landed = history(LAND, ago(420), 6, w::HistoryWhat::Landed);
     landed.head = Some([0xab; 32]);
     on_branch(&mut landed);
@@ -250,19 +220,8 @@ pub(super) fn land(page: &mut Fixture) {
     );
     on_branch(&mut conflict);
     let ready = history(LAND, ago(780), 7, w::HistoryWhat::Ready);
-    forge(page, LAND, &[landed, proof, gate, formed, resolved, conflict, ready]);
-    red_history(
-        page,
-        LAND,
-        &[
-            w::RedEvent { finding: FINDING, at: ago(120).as_nanos(), kind: w::RedEventKind::Cleared },
-            w::RedEvent {
-                finding: FINDING,
-                at: ago(240).as_nanos(),
-                kind: w::RedEventKind::Filed(w::RedFiled { tests: Some(1) }),
-            },
-        ],
-    );
+    forge(page, LAND, &[conflict, resolved, formed, gate, proof, landed, ready]);
+    super::finding_rows(page, LAND, &[red_row(FINDING, ago(240), Some(1), Some(ago(120)))], 1);
 }
 
 pub(super) fn new_piece(page: &mut Fixture) {
@@ -275,12 +234,10 @@ pub(super) fn new_piece(page: &mut Fixture) {
         &[
             event(NEW, title, AT, 3, question(NEW, b"Review the plan?")),
             event(NEW, title, ago(420), 2, c::TimelineKind::FirstStart),
-            event(NEW, title, ago(480), 1, made(Some(OWN), None)),
         ],
         None,
     );
     forge(page, NEW, &[]);
-    red_history(page, NEW, &[]);
 }
 
 pub(super) fn section(tree: &Tree) -> &Node {
@@ -372,10 +329,12 @@ fn show_earlier_reveals_one_dozen_lines_per_press() {
     const EARLIER: usize = 24;
     const TOTAL: usize = 25;
     const CURSOR: &[u8] = b"the earlier Jig cursor";
-    let mut page = super::open(&super::document(NEW, b"Write down the work", b"goal"));
+    let mut document = super::document(NEW, b"Write down the work", b"goal");
+    document.made = ago(24 * 60);
+    let mut page = super::open(&document);
     super::table(&mut page, NEW, &[], &[]);
     let mut events = List::uncapped();
-    for index in 0..TOTAL {
+    for index in 0..TOTAL - 1 {
         let age = u64::try_from(index).unwrap().checked_mul(60).unwrap();
         events
             .push(event(
@@ -390,7 +349,6 @@ fn show_earlier_reveals_one_dozen_lines_per_press() {
     let (front, tail) = events.as_slice().split_at_checked(FIRST + 1).unwrap();
     jig(&mut page, NEW, None, front, Some(CURSOR));
     forge(&mut page, NEW, &[]);
-    red_history(&mut page, NEW, &[]);
     for (count, reply) in [(FIRST, Some(tail)), (EARLIER, None)] {
         let (tree, bindings) = tree(&page);
         days(&tree, &[("Today", count)]);
@@ -503,7 +461,7 @@ pub(super) fn new_lines(page: &Fixture, tree: &Tree, bindings: &super::Bindings)
 #[test]
 fn day_labels_roll_over_without_an_event() {
     const MIDNIGHT: Wall = Wall::from_nanos(NOW.as_nanos() + 57_600 * NANOS);
-    let page = super::waiting_milestone();
+    let page = super::waiting_milestone(ago(36_000));
     let mut time = crate::words::Times::new(NOW);
     let (before, _) = super::tree_at(&page, &mut time);
     days(&before, &[("Today", 3), ("Yesterday", 3)]);
@@ -518,6 +476,7 @@ fn timeline_words_own_acts_but_not_private_reasons() {
     const ADDED: u64 = 113;
     const ADDED_TITLE: &[u8] = b"Verify the headers";
     let mut task = super::document(NEW, TITLE, b"goal");
+    task.made = ago(720);
     task.work = MILESTONE;
     task.requester = c::Requester::Task(MILESTONE);
     let mut page = super::open(&task);
@@ -568,7 +527,6 @@ fn timeline_words_own_acts_but_not_private_reasons() {
     }
     jig(&mut page, NEW, None, events.as_slice(), None);
     forge(&mut page, NEW, &[]);
-    red_history(&mut page, NEW, &[]);
     let (tree, bindings) = tree(&page);
     lines(
         &page,
@@ -598,19 +556,15 @@ fn timeline_words_own_acts_but_not_private_reasons() {
 fn the_timeline_does_not_invent_branch_count_or_actor() {
     const TITLE: &[u8] = b"Keep the old route";
     let mut task = super::document(LAND, TITLE, b"land");
+    task.requester = c::Requester::Deployment { project: f::PROJECT };
+    task.made = ago(600);
     f::task::phase(&mut task, c::ChipPhase::Ended);
     task.chip.phase = c::Phase::Done;
     task.chip.details.details.ending = Some(super::landed());
     task.chip.details.details.ended_at = Some(AT);
     let mut page = super::open(&task);
     super::table(&mut page, LAND, &[], &[]);
-    jig(
-        &mut page,
-        LAND,
-        None,
-        &[event(LAND, TITLE, AT, 2, done()), event(LAND, TITLE, ago(600), 1, made(None, None))],
-        None,
-    );
+    jig(&mut page, LAND, None, &[], None);
     forge(
         &mut page,
         LAND,
@@ -621,15 +575,7 @@ fn the_timeline_does_not_invent_branch_count_or_actor() {
             w::HistoryWhat::Conflict(w::HistoryConflict { with: w::HistoryWith::Branch, files: 1, left: None }),
         )],
     );
-    red_history(
-        &mut page,
-        LAND,
-        &[w::RedEvent {
-            finding: FINDING,
-            at: NOW.as_nanos(),
-            kind: w::RedEventKind::Filed(w::RedFiled { tests: None }),
-        }],
-    );
+    super::finding_rows(&mut page, LAND, &[red_row(FINDING, NOW, None, None)], 1);
     let (tree, bindings) = tree(&page);
     lines(
         &page,
@@ -658,7 +604,6 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
         (
             c::Phase::Done,
             c::ChipEnding::Done(c::ResultValue::Report(text(b"PRIVATE REPORT"))),
-            c::TimelineEnding::Done,
             None,
             "done at 07:54",
             row("07:54", GOOD, "Done.", &[]),
@@ -666,30 +611,22 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
         (
             c::Phase::Failed,
             c::ChipEnding::Failed(text(b"PRIVATE FAIL REASON")),
-            c::TimelineEnding::Failed,
             None,
             "failed at 07:54",
             row("07:54", RED, "Failed.", &[]),
         ),
-        (
-            c::Phase::Cancelled,
-            closed,
-            c::TimelineEnding::Cancelled { by: OWN },
-            None,
-            "closed by you at 07:54",
-            row("07:54", ASIDE, "Closed by you.", &[]),
-        ),
+        (c::Phase::Cancelled, closed, None, "closed by you at 07:54", row("07:54", ASIDE, "Closed by you.", &[])),
         (
             c::Phase::Done,
             c::ChipEnding::Done(c::ResultValue::Report(text(b"PRIVATE REPORT"))),
-            c::TimelineEnding::Done,
             Some(w::HistoryWhat::Ended(w::HistoryEnded { ending: w::HistoryEnding::NoChange })),
             "set aside at 07:54",
             row("07:54", ASIDE, "Set aside.", &[]),
         ),
     ];
-    for (phase, end, ending, history_kind, facts, expected) in case {
+    for (phase, end, history_kind, facts, expected) in case {
         let mut task = super::document(LAND, TITLE, b"land");
+        task.made = ago(420);
         f::task::phase(&mut task, c::ChipPhase::Ended);
         task.chip.phase = phase;
         task.chip.details.details.ending = Some(end);
@@ -697,17 +634,16 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
         task.result_contract = c::TaskContractDocument::Change { connector: wire::FORGE, kind: 1, words: 128 };
         let mut page = super::open(&task);
         super::table(&mut page, LAND, &[], &[]);
-        jig(&mut page, LAND, None, &[event(LAND, TITLE, AT, 1, c::TimelineKind::Ended { ending })], None);
+        jig(&mut page, LAND, None, &[], None);
         let mut history_events = List::with_capacity(1);
         if let Some(kind) = history_kind {
             history_events.push(history(LAND, AT, 1, kind)).unwrap();
         }
         forge(&mut page, LAND, history_events.as_slice());
-        red_history(&mut page, LAND, &[]);
         let (tree, bindings) = tree(&page);
         let shown = children(&tree, one(&tree, look::PIECE_FACTS, Role::Paragraph));
         assert_eq!(subtree_text(&tree, shown[1]).as_ref(), facts.as_bytes());
-        lines(&page, &tree, &bindings, &[expected]);
+        lines(&page, &tree, &bindings, &[expected, row("07:53", START, "Started by you.", &[])]);
         assert!(!super::has(&tree, "PRIVATE"));
     }
 }
@@ -718,7 +654,9 @@ fn failed_and_closed_parts_link_back_to_their_tasks() {
     const CLOSED: u64 = 115;
     const FAILED_TITLE: &[u8] = b"Read the records";
     const CLOSED_TITLE: &[u8] = b"Try another route";
-    let mut page = super::open(&super::document(NEW, b"Route the files", b"goal"));
+    let mut document = super::document(NEW, b"Route the files", b"goal");
+    document.made = ago(420);
+    let mut page = super::open(&document);
     let mut failed = super::part(FAILED, NEW, FAILED_TITLE, b"check");
     failed.parts = list(&[c::RowPart::Nothing]);
     super::end(&mut failed, c::ChipEnding::Failed(text(b"PRIVATE FAIL REASON")));
@@ -734,24 +672,8 @@ fn failed_and_closed_parts_link_back_to_their_tasks() {
         },
     );
     super::table(&mut page, NEW, &[], &[failed, closed]);
-    jig(
-        &mut page,
-        NEW,
-        None,
-        &[
-            event(FAILED, FAILED_TITLE, AT, 2, c::TimelineKind::Ended { ending: c::TimelineEnding::Failed }),
-            event(
-                CLOSED,
-                CLOSED_TITLE,
-                AT,
-                2,
-                c::TimelineKind::Ended { ending: c::TimelineEnding::Cancelled { by: OWN } },
-            ),
-        ],
-        None,
-    );
+    jig(&mut page, NEW, None, &[], None);
     forge(&mut page, NEW, &[]);
-    red_history(&mut page, NEW, &[]);
     let (tree, bindings) = tree(&page);
     lines(
         &page,
@@ -760,7 +682,29 @@ fn failed_and_closed_parts_link_back_to_their_tasks() {
         &[
             row("07:54", RED, "Read the records failed.", &["/tasks/114"]),
             row("07:54", ASIDE, "Try another route closed.", &["/tasks/115"]),
+            row("07:53", START, "Started by you.", &[]),
         ],
     );
     assert!(!super::has(&tree, "PRIVATE"));
+}
+
+#[test]
+fn a_finding_row_words_the_filing_count_without_its_title() {
+    let mut task = super::document(LAND, b"Keep the old route", b"land");
+    task.made = ago(600);
+    let mut page = super::open(&task);
+    super::table(&mut page, LAND, &[], &[]);
+    jig(&mut page, LAND, None, &[], None);
+    forge(&mut page, LAND, &[]);
+    super::finding_rows(&mut page, LAND, &[red_row(FINDING, NOW, Some(3), None)], 1);
+    let (tree, bindings) = tree(&page);
+    lines(
+        &page,
+        &tree,
+        &bindings,
+        &[
+            row("08:00", RED, "3 tests failed after Keep the old route landed.", &["/work/109"]),
+            row("07:50", START, "Started by you.", &[]),
+        ],
+    );
 }

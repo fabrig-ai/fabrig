@@ -127,6 +127,7 @@ fn filtered_findings_keep_owned_and_suspected_reds_in_every_state_and_their_deta
         let piece = document(&mut world, FindingsFilter::Piece(change));
         assert_eq!(numbers(&piece), [number]);
         assert_eq!(piece.reds_owed, 1);
+        assert_eq!(piece.rows[0].tests, if change == owned_change { Some(1) } else { None });
     }
     assert!(!numbers(&document(&mut world, FindingsFilter::Piece(other_goal.task))).contains(&owned));
     let filed_many = red_page(&mut world, suspected_change, None).unwrap();
@@ -287,7 +288,7 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
     tiers::baseline(&mut world);
     let piece =
         start_change_owner(&mut world, 171, b"Coordinate the fix", tasks::TemplateBudget::AsAllowed { cap: Some(300) });
-    let change = tiers::produce(&mut world, &piece, 94, b"failures", b"suite.alpha\n");
+    let change = tiers::produce(&mut world, &piece, 94, b"failures", b"suite.alpha\nsuite.delta\nsuite.gamma\n");
     until(&mut world, RUN_TICKS * 3, "custom piece filed", |world| {
         !findings(world).is_empty() && tier(world).posting.is_none()
     });
@@ -301,13 +302,14 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
     for (watch, task) in [(541, piece.task), (542, change)] {
         let answer = watched_piece(&mut world, watch);
         assert_eq!((answer.reds_owed, answer.rows.len(), answer.rows.get(0).unwrap().number), (1, 1, red.number));
+        assert_eq!(answer.rows.get(0).unwrap().tests, Some(3));
         let page = red_page(&mut world, task, None).unwrap();
         assert_eq!(
             page.events.as_ref(),
             [client::RedEvent {
                 finding: red.number,
                 at: red.at,
-                kind: client::RedEventKind::Filed { tests: Some(1) },
+                kind: client::RedEventKind::Filed { tests: Some(3) },
             }]
         );
     }
@@ -318,7 +320,8 @@ fn a_custom_pieces_reds_move_to_exact_landing_members_and_clear_after_log_evicti
         b"Coordinate the next fix",
         tasks::TemplateBudget::AsAllowed { cap: Some(300) },
     );
-    let next_change = tiers::produce(&mut world, &other, 95, b"failures", b"suite.alpha\nsuite.beta\n");
+    let next_change =
+        tiers::produce(&mut world, &other, 95, b"failures", b"suite.alpha\nsuite.beta\nsuite.delta\nsuite.gamma\n");
     until(&mut world, RUN_TICKS * 3, "second red filed", |world| {
         findings(world).len() == 2 && tier(world).posting.is_none()
     });
