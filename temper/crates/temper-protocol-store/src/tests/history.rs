@@ -86,7 +86,6 @@ fn kinds() -> Box<[What]> {
     ])
 }
 #[test]
-#[expect(clippy::too_many_lines, reason = "checks kinds and the complete set of indexed history rows")]
 fn history_records_round_trip_every_kind_and_interval() {
     for what in kinds() {
         check(Stored::HistoryEvent(event(what)));
@@ -177,17 +176,10 @@ fn history_records_round_trip_every_kind_and_interval() {
         removing: false,
     }));
     for landing in [None, Some(29)] {
-        check(Stored::HistoryChange(ChangeIndex {
-            project: 3,
-            change: 9,
-            number: 7,
-            landing,
-            at: Some(Wall::from_nanos(31)),
-        }));
+        check(Stored::HistoryChange(ChangeIndex { project: 3, change: 9, number: 7, landing }));
     }
     check(Stored::HistoryLanding(LandingIndex { project: 3, landing: 29, number: 7, change: 9 }));
     check(Stored::HistoryLast(Last { project: 3, number: 7, change: 9, at: Wall::from_nanos(31) }));
-    check(Stored::HistoryWall(WallIndex { project: 3, change: 9, number: 7, at: Wall::from_nanos(31) }));
     check_change_history_rows();
     assert_eq!(v25::CEILINGS.history_project_marks, MARKS);
     assert_eq!(v25::CEILINGS.history_hold_reason, REASON_BYTES);

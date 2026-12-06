@@ -1,7 +1,5 @@
 //! Byte-for-byte history, with registry, job and startup differences named.
 //! Live task puts use the current layout (`jig/docs/design/protocol/store/layouts.md`, 4).
-mod chronology;
-
 use super::{Maps, Wall};
 use crate::referee::durable::MapReader;
 use jig_domain_authority::Executor;
@@ -24,7 +22,6 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
     let mut source = MapReader::new(&before.store);
     let mut target = MapReader::new(&after.store);
     let ended_work = ended_work_index(before, &mut source, &mut target, &delegation.limits);
-    let mut chronological = chronology::wall(before, after, &mut source, &mut target);
     let mut release = stock_release(before, &mut source, &mut target, upgrade_started);
     let mut allowed = Vec::new();
     for key in keys {
@@ -44,10 +41,6 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
         if ended_work.contains(key) {
             assert!(old.is_none(), "backfill does not change a previously indexed work root");
             allowed.push("ended-work-by-project indexed a retained work root at its original end time");
-            continue;
-        }
-        if chronological.remove(key) {
-            allowed.push("chronological jobs indexed facts proved by the source generation");
             continue;
         }
         let named = keys::decode(key);
@@ -129,7 +122,6 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             }
         }
     }
-    assert!(chronological.is_empty(), "every backfilled chronology row is compared");
     assert!(release.is_empty(), "every expected release row changed");
     assert_eq!(registry_seen, registry, "only the named current layouts, their texts and jobs' done rows change");
     eprintln!("upgrade history allowed: {allowed:?}");

@@ -68,7 +68,6 @@ fn registered_value_type_numbers_are_pinned() {
         (43, "Row", Some("history_change"), &[129]),
         (44, "Row", Some("history_landing"), &[130]),
         (45, "Row", Some("history_last"), &[131]),
-        (66, "Row", Some("history_wall"), &[133]),
     ];
     let mut registered = false;
     for family in crate::OWNER_SET.families {

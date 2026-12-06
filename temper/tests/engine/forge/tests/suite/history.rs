@@ -2,7 +2,7 @@
 use skein_lib::Wall;
 use temper_engine_domain_forge::{
     self as forge,
-    history::{Cursor, HOUR_NS, HistoryRange, Mode, Of, Query, Reply},
+    history::{Cursor, HOUR_NS, HistoryRange, Of, Query, Reply},
 };
 use temper_engine_forge_world::{World, changes, landings};
 
@@ -84,7 +84,7 @@ fn forty_events_page_as_thirty_two_then_eight_at_the_first_upper_bound() {
     let (numbers, after, upper) = page(world.history_reply(1, query(Of::Project)));
     assert_eq!(numbers, (1..=32).collect::<Vec<_>>());
     assert_eq!(upper, 40);
-    assert_eq!(after, Some(Cursor { mode: Mode::Forward, upper: 40, after: 32 }));
+    assert_eq!(after, Some(Cursor { upper: 40, after: 32 }));
     world.write_history(51, wall(11), Some(61));
     let mut query = query(Of::Project);
     query.after = after;
@@ -117,14 +117,14 @@ fn a_page_cuts_after_two_hundred_fifty_six_examined_rows() {
     let (events, after, upper) = page(world.history_reply(1, q));
     assert_eq!(events, Vec::<u64>::new());
     assert_eq!(upper, 270);
-    assert_eq!(after, Some(Cursor { mode: Mode::Forward, upper: 270, after: 256 }));
+    assert_eq!(after, Some(Cursor { upper: 270, after: 256 }));
     assert_eq!(world.history_loads().iter().map(|(_, _, most)| most).sum::<u32>(), 256);
     q.after = after;
     assert_eq!(page(world.history_reply(2, q)), (vec![], None, 270));
     // Both the index and the Numbers rows count toward the same bound.
     q.after = None;
     q.of = Of::Change(51);
-    assert_eq!(page(world.history_reply(3, q)).1, Some(Cursor { mode: Mode::Forward, upper: 270, after: 128 }));
+    assert_eq!(page(world.history_reply(3, q)).1, Some(Cursor { upper: 270, after: 128 }));
 }
 #[test]
 fn a_gone_cursor_names_the_first_survivor_or_none() {
@@ -139,12 +139,12 @@ fn a_gone_cursor_names_the_first_survivor_or_none() {
     }
     for (read, of) in [(1, Of::Project), (2, Of::Change(51)), (3, Of::Landing(61))] {
         let mut q = query(of);
-        q.after = Some(Cursor { mode: Mode::Forward, upper: 4, after: 2 });
+        q.after = Some(Cursor { upper: 4, after: 2 });
         assert_eq!(world.history_reply(read, q), Reply::Gone { from: 2, first: Some(4) });
     }
     world.erase_history_row(&forge::Key::HistoryEvent { project: 5, number: 4 });
     let mut q = query(Of::Project);
-    q.after = Some(Cursor { mode: Mode::Forward, upper: 4, after: 4 });
+    q.after = Some(Cursor { upper: 4, after: 4 });
     assert_eq!(world.history_reply(4, q), Reply::Gone { from: 4, first: None });
 }
 #[test]
@@ -174,7 +174,7 @@ fn sweeping_change_is_empty_project_skips_it_and_its_cursor_is_gone() {
     assert_eq!(page(project), (vec![2], None, 2));
     assert_eq!(page(world.history_reply(3, query(Of::Landing(61)))), (vec![2], None, 2));
     let mut q = query(Of::Project);
-    q.after = Some(Cursor { mode: Mode::Forward, upper: 2, after: 1 });
+    q.after = Some(Cursor { upper: 2, after: 1 });
     assert_eq!(world.history_reply(4, q), Reply::Gone { from: 1, first: Some(2) });
 }
 #[test]
@@ -201,71 +201,4 @@ fn eight_reads_are_admitted_failed_loads_answer_busy_and_late_answers_are_droppe
     }
     assert!(world.take_seen().is_empty());
     assert_eq!(page(world.history_reply(10, query(Of::Project))).0, vec![1]);
-}
-
-#[test]
-fn change_wall_pages_keep_the_recorded_order_and_pin_the_first_upper() {
-    let mut world = world();
-    // The correction puts two later writes behind the first 32; ties keep event-number order.
-    for hour in [30, 30, 8, 8] {
-        world.write_history(51, wall(hour), None);
-    }
-    for _ in 5..=40 {
-        world.write_history(51, wall(20), None);
-    }
-    world.write_history(52, wall(40), None);
-    world.history_rows(4);
-    world.restart();
-    let mut q = query(Of::ChangeWall(51));
-    let (events, after, upper) = page(world.history_reply(1, q));
-    assert_eq!(events, vec![1, 2].into_iter().chain(5..=34).collect::<Vec<_>>());
-    assert_eq!(upper, 41);
-    assert_eq!(after, Some(Cursor { mode: Mode::Wall, upper: 41, after: 34 }));
-    world.write_history(51, wall(9), None); // Its wall is inside the continued interval.
-    q.after = after;
-    let before = world.history_loads().len();
-    assert_eq!(page(world.history_reply(2, q)), (vec![35, 36, 37, 38, 39, 40, 3, 4], None, 41));
-    assert_eq!(world.history_loads()[before].0, HistoryRange::Numbers { project: 5, numbers: Box::new([34]) });
-    assert_eq!(
-        world.history_loads()[before + 1].1,
-        Some(forge::Key::HistoryWall { project: 5, change: 51, wall_order: !wall(20).as_nanos(), number: 34 })
-    );
-
-    q.of = Of::ChangeWall(52);
-    assert_eq!(world.history_reply(3, q), Reply::Gone { from: 34, first: Some(41) });
-    q.project = 6;
-    assert_eq!(world.history_reply(4, q), Reply::Gone { from: 34, first: None });
-}
-
-#[test]
-fn change_wall_empty_cuts_advance_and_swept_cursors_answer_gone() {
-    let mut world = world();
-    for hour in [20; 32].into_iter().chain([8]) {
-        world.write_history(51, wall(hour), None);
-    }
-    let mut q = query(Of::ChangeWall(51));
-    q.after = page(world.history_reply(1, q)).1;
-    assert_eq!(q.after, Some(Cursor { mode: Mode::Wall, upper: 33, after: 32 }));
-    for _ in 0..256 {
-        world.write_history(51, wall(10), None);
-    }
-    world.hold_history();
-    world.event(forge::Event::ReadHistory { read: 2, query: q });
-    world.answer_history(); // The anchor is still there; the index load is refused.
-    world.refuse_history();
-    assert_eq!(world.finish_history(2), Reply::Busy);
-    world.release_history();
-    let before = world.history_loads().len();
-    let (events, cut, upper) = page(world.history_reply(3, q));
-    assert_eq!(events, []);
-    assert_eq!(upper, 33);
-    let cut = cut.expect("continue even without an eligible event");
-    assert!(cut.after > cut.upper, "continuation uses the last examined row");
-    assert!(world.history_loads()[before..].iter().map(|(_, _, most)| most).sum::<u32>() <= 256);
-    q.after = Some(cut);
-    assert_eq!(page(world.history_reply(4, q)), (vec![33], None, 33));
-    world.history_hour(wall(16 * 24));
-    world.run_for(0);
-    assert_eq!(world.history_reply(5, q), Reply::Gone { from: cut.after, first: None });
-    assert_eq!(page(world.history_reply(6, query(Of::ChangeWall(51)))), (vec![], None, 289));
 }

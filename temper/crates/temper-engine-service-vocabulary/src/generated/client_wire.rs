@@ -2126,10 +2126,6 @@ pub fn history_of_to_domain(record: temper_client_protocol_wire::v1::HistoryOf) 
             let temper_client_protocol_wire::v1::HistoryTask { task: held } = held;
             held
         }),
-        temper_client_protocol_wire::v1::HistoryOf::ChangeWall(held) => temper_engine_domain_forge::history::Of::ChangeWall({
-            let temper_client_protocol_wire::v1::HistoryTask { task: held } = held;
-            held
-        }),
     }
 }
 

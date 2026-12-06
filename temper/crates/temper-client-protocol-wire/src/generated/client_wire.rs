@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x9a, 0x05, 0xc1, 0x65, 0x54, 0xf3, 0x4d, 0xb4, 0x38, 0x10, 0xad, 0xd1, 0xbc, 0xd7, 0xf0, 0xd2, 0x9d, 0xfa, 0x2e,
-    0xb5, 0x10, 0x8f, 0x7c, 0x41, 0xcf, 0x2d, 0x4e, 0x91, 0xd2, 0xd2, 0xd4, 0x70,
+    0x32, 0xcf, 0xd4, 0x6b, 0x7e, 0xef, 0x7d, 0xf2, 0x16, 0x25, 0xa0, 0xe4, 0x33, 0x53, 0x99, 0x64, 0x33, 0xd3, 0x84,
+    0x6f, 0x1e, 0x4e, 0xe3, 0xe1, 0x8f, 0xf2, 0x4e, 0x2a, 0x2a, 0xa0, 0x17, 0x78,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -24079,7 +24079,6 @@ pub enum HistoryOf {
     Project,
     Change(HistoryTask),
     Landing(HistoryTask),
-    ChangeWall(HistoryTask),
 }
 
 // Record: HistoryOf.
@@ -24088,8 +24087,7 @@ impl HistoryOf {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("HistoryTask"),
         skein_codec::bounds::Node::Named("HistoryTask"),
-        skein_codec::bounds::Node::Named("HistoryTask"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -24122,7 +24120,6 @@ impl Record for HistoryOf {
             Self::Project => field::put(out, &[0], paths::HISTORY_OF_TAG),
             Self::Change(value) => { field::put(out, &[1], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
             Self::Landing(value) => { field::put(out, &[2], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
-            Self::ChangeWall(value) => { field::put(out, &[3], paths::HISTORY_OF_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -24132,8 +24129,7 @@ impl Record for HistoryOf {
             0 => Ok(Self::Project),
             1 => Ok(Self::Change(HistoryTask::read(limits, reader)?)),
             2 => Ok(Self::Landing(HistoryTask::read(limits, reader)?)),
-            3 => Ok(Self::ChangeWall(HistoryTask::read(limits, reader)?)),
-            4..=u8::MAX => Err(Problem { path: paths::HISTORY_OF_TAG, reason: skein_codec::Reason::Tag }),
+            3..=u8::MAX => Err(Problem { path: paths::HISTORY_OF_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

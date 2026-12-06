@@ -448,7 +448,6 @@ fn declared_job_names_are_pinned() {
             "deleted-repository-forge-rows",
             LANDED_DRAFTS,
             "away-dial",
-            "history-wall",
         ]
     );
 }

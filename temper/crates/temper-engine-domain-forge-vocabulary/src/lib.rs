@@ -389,7 +389,6 @@ pub fn stored_key(row: &Stored) -> Key {
             Key::HistoryLanding { project: row.project, landing: row.landing, number: row.number }
         }
         Stored::HistoryLast(row) => Key::HistoryLast { project: row.project, number: row.number, change: row.change },
-        Stored::HistoryWall(row) => row.key(),
         Stored::Forge(row) => Key::Forge(row.number),
         Stored::PersonLink(row) => Key::PersonLink { forge: row.forge, person: row.person },
         Stored::WaitingFile(row) => Key::WaitingFile { task: row.task, number: row.number },
@@ -1023,7 +1022,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        | Stored::HistoryWall(_)
         | Stored::RedNumber { .. }
         | Stored::RefusedSetting(_)
         | Stored::Dial(_)

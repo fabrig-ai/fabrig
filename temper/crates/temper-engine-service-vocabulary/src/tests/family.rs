@@ -5609,7 +5609,7 @@ fn a_batch_panel_keeps_its_members_when_round_diagnostics_pass_the_wire_bound() 
 fn history_reads_and_replies_keep_the_project_query_events_and_refusals() {
     use forge::history as h;
     use skein_lib::Wall;
-    let cursor = h::Cursor { mode: h::Mode::Forward, upper: 40, after: 32 };
+    let cursor = h::Cursor { upper: 40, after: 32 };
     let bytes: [u8; 17] = cursor.encode().as_ref().try_into().unwrap();
     for (of, expected) in [
         (w::HistoryOf::Project, h::Of::Project),
@@ -5787,82 +5787,6 @@ fn history_reads_and_replies_keep_the_project_query_events_and_refusals() {
         let bytes = family::forge_read(root::ForgeReadAnswer::History(reply), b"", &w::CEILINGS).unwrap();
         assert_eq!(temper_client_domain_forge::forge::history::decode(&bytes), Some(expected));
     }
-}
-
-#[test]
-fn a_wall_history_read_and_reply_cross_the_forge_family() {
-    use forge::history as h;
-    use skein_lib::Wall;
-    use temper_client_domain_forge::forge::history as client;
-    const PROJECT: u32 = 7;
-    const TASK: u64 = 51;
-    const CURSOR: [u8; 17] = [2, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 32];
-    let encoded = client::change_wall_read(PROJECT, TASK, Some(CURSOR)).unwrap();
-    // Version 47, History tag 8, project, ChangeWall tag 3, task, no times, some cursor.
-    let prefix = [0, 47, 8, 0, 0, 0, 7, 3, 0, 0, 0, 0, 0, 0, 0, 51, 0, 0, 1];
-    assert_eq!(encoded, skein_lib::bytes::concat(&[&prefix, &CURSOR]));
-    let root::Event::Party(root::PartyInput::ForgeRead { query, .. }) = away_family(kit::ToApplication::Read {
-        reply: REPLY,
-        sign_in: 3,
-        family: wire::FORGE,
-        version: wire::CLIENT_VERSION,
-        record: encoded,
-        window: jig_domain_core::documents::Window { rows: 0, after: None },
-        scope: people::ApplicationScope::Project(PROJECT),
-    }) else {
-        panic!("wall history read")
-    };
-    let cursor = Some(h::Cursor { mode: h::Mode::Wall, upper: 40, after: 32 });
-    assert_eq!(
-        query,
-        root::ForgeRead::History(h::Query {
-            project: PROJECT,
-            of: h::Of::ChangeWall(TASK),
-            since: None,
-            until: None,
-            after: cursor,
-        })
-    );
-    let event = h::Event {
-        project: PROJECT,
-        number: 32,
-        at: Wall::from_nanos(42),
-        source_at: None,
-        change: TASK,
-        repository: skein_forge::api::Repository { forge: 2, repository: 3 },
-        landing: None,
-        head: None,
-        base: None,
-        operation: 32,
-        attempt: 0,
-        what: h::What::Landed,
-        destination: Some(h::Destination { branch: b"work/5".as_slice().into(), landing_branch: Some(false) }),
-    };
-    let encoded = family::forge_read(
-        root::ForgeReadAnswer::History(h::Reply::Page {
-            events: Box::new([event]),
-            after: cursor,
-            upper: 40,
-            whole_since: None,
-        }),
-        b"",
-        &w::CEILINGS,
-    )
-    .unwrap();
-    // Version 47, page tag 0, one event. The reply is the ordinary HistoryAnswer.
-    assert_eq!(encoded.get(..7), Some([0, 47, 0, 0, 0, 0, 1].as_slice()));
-    // Destination present, a six-byte branch, classification false, cursor present, upper, no whole_since.
-    let suffix =
-        skein_lib::bytes::concat(&[&[1, 0, 0, 0, 6], b"work/5", &[1, 0, 1], &CURSOR, &[0, 0, 0, 0, 0, 0, 0, 40, 0]]);
-    assert!(encoded.ends_with(&suffix), "destination and cursor wire tail: {encoded:?}");
-    let Some(w::HistoryReply::Page(page)) = client::decode(&encoded) else { panic!("wall history page") };
-    let event = page.events.get(0).expect("landing event");
-    assert_eq!((event.number, event.at, &event.what), (32, 42, &w::HistoryWhat::Landed));
-    assert_eq!(
-        event.destination,
-        Some(w::HistoryDestination { branch: b"work/5".as_slice().into(), landing_branch: Some(false) })
-    );
-    assert_eq!((page.after, page.upper), (Some(CURSOR), 40));
 }
 
 #[test]

@@ -12182,7 +12182,6 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
-        | Stored::HistoryWall(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.

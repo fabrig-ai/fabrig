@@ -14,19 +14,6 @@ pub fn change_read(project: u32, task: u64, after: Option<[u8; 17]>) -> Option<B
     (w::Reading { read: w::Read::History(read) }).encode(&w::CEILINGS).ok()
 }
 
-/// Encode a forge-family `Reading` for one change, newest recorded wall first.
-#[must_use]
-pub fn change_wall_read(project: u32, task: u64, cursor: Option<[u8; 17]>) -> Option<Box<[u8]>> {
-    let read = w::HistoryRead {
-        project,
-        of: w::HistoryOf::ChangeWall(w::HistoryTask { task }),
-        since: None,
-        until: None,
-        after: cursor,
-    };
-    (w::Reading { read: w::Read::History(read) }).encode(&w::CEILINGS).ok()
-}
-
 /// A keyed change watch supplies forge changes independently of Jig activity.
 #[must_use]
 pub fn change_watching(project: u32, task: u64) -> Option<Watchable> {

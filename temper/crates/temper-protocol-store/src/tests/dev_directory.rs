@@ -19,8 +19,7 @@ use temper_engine_domain_forge_vocabulary as d;
 
 // Dev holds both change parts, but no person briefs, limit holds, branch writes, repository revisions,
 // copies, documents, pending documents rows, escalations, person links or the four chat-file types.
-// It also predates the demand-loaded history wall index.
-const NEW_TYPES: usize = 16;
+const NEW_TYPES: usize = 15;
 const fn after_dev(from: &[u8]) -> bool {
     from.len() == 1
         && (from[0] == crate::keys::PERSON_BRIEF
@@ -38,8 +37,7 @@ const fn after_dev(from: &[u8]) -> bool {
             || from[0] == crate::keys::WAITING_FILE
             || from[0] == crate::keys::WAITING_PIECE
             || from[0] == crate::keys::HANDED_FILE
-            || from[0] == crate::keys::HANDED_PIECE
-            || from[0] == crate::keys::HISTORY_WALL)
+            || from[0] == crate::keys::HANDED_PIECE)
 }
 const fn dev_types() -> [store::ValueType; crate::OWNER_SET.families[0].types.len() - NEW_TYPES] {
     let types = crate::OWNER_SET.families[0].types;
@@ -160,8 +158,7 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     let mut last = None;
     while let Some(event) = events.pop_front() {
         match event {
-            Event::Job { owner, of: store::Owner::Application, job, mut page } => {
-                cut_wall_job_page(&job, &mut page);
+            Event::Job { owner, of: store::Owner::Application, job, page } => {
                 let present = if job.as_ref() == JOB {
                     crate::jobs::read_present(&mut current, &bounds).unwrap()
                 } else {
@@ -203,7 +200,6 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
             JOB,
             LANDED_DRAFTS,
             AWAY_DIAL,
-            "history-wall",
         ]
     );
     let events = disk.request(&mut current, Request::Switch { owner: Token::new(1) });
@@ -216,9 +212,9 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
         .into_iter()
         .map(|(_, expected)| expected)
         .chain(dials.map(|(party, project, _, position)| d::Stored::Dial(d::Dial { party, project, position })))
+        .chain(history)
         .collect();
     read_rows(&mut disk, &mut current, &expected);
-    check_wall_history(&mut disk, &mut current, &history);
     let opened = disk.snapshot(b"generations");
     drop(current);
     disk.restart();
@@ -235,14 +231,7 @@ fn dev_rows_open_in_a_new_generation_and_reopen_without_writing() {
     read_rows(&mut disk, &mut again, &expected);
 }
 
-fn cut_wall_job_page(job: &str, page: &mut store::JobPage) {
-    // One event's two indexes fit; a second pair must wait for the next page.
-    if job == "history-wall" {
-        page.room.writes = page.room.writes.min(3);
-    }
-}
-
-fn dev_history(dev: &mut Dev, rows: &mut Vec<store::JobRow>) -> [d::history::Event; 3] {
+fn dev_history(dev: &mut Dev, rows: &mut Vec<store::JobRow>) -> Vec<d::Stored> {
     let history = [(1, 200), (2, 400), (3, 200)].map(|(number, wall)| d::history::Event {
         project: 5,
         number,
@@ -258,48 +247,13 @@ fn dev_history(dev: &mut Dev, rows: &mut Vec<store::JobRow>) -> [d::history::Eve
         what: d::history::What::Ready,
         destination: None,
     });
-    for event in &history {
-        rows.push(dev.row(&d::Stored::HistoryEvent(event.clone()), "history_event"));
-        rows.push(dev.row(&change_index(event, None), "history_change"));
-    }
-    history
-}
-
-fn change_index(event: &d::history::Event, at: Option<skein_lib::Wall>) -> d::Stored {
-    d::Stored::HistoryChange(d::history::ChangeIndex {
-        project: event.project,
-        change: event.change,
-        number: event.number,
-        landing: None,
-        at,
-    })
-}
-
-fn check_wall_history(disk: &mut Disk, store: &mut Store, history: &[d::history::Event; 3]) {
-    let events = disk.request(
-        store,
-        Request::Load {
-            owner: Token::new(1),
-            range: store::Load::Application(Box::new([skein_kv::Range::prefix(&[133])])),
-            after: None,
-            rows: 4,
-            bytes: 4096,
-        },
-    );
-    let [Event::Loaded { rows, next: None, .. }] = events.as_slice() else { panic!("loaded wall index: {events:?}") };
-    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
-    let decoded: Vec<_> = rows
-        .iter()
-        .map(|row| {
-            let Row::Application { key, value } = row else { panic!("wall index row") };
-            let d::Stored::HistoryWall(index) = crate::records::row(key, value, &bounds).unwrap() else {
-                panic!("wall index")
-            };
-            (index.number, index.at.as_nanos())
-        })
-        .collect();
-    assert_eq!(decoded, [(2, 400), (1, 200), (3, 200)]);
+    let mut kept = Vec::new();
     for event in history {
-        read_rows(disk, store, &[d::Stored::HistoryEvent(event.clone()), change_index(event, Some(event.at))]);
+        let index = d::Stored::HistoryChange(event.change_index());
+        let event = d::Stored::HistoryEvent(event);
+        rows.push(dev.row(&event, "history_event"));
+        rows.push(dev.row(&index, "history_change"));
+        kept.extend([event, index]);
     }
+    kept
 }

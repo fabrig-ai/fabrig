@@ -175,8 +175,7 @@ fn admits(range: &HistoryRange, key: &top::Key) -> bool {
     match (range, key) {
         (HistoryRange::Events { project }, top::Key::HistoryEvent { project: found, .. })
         | (HistoryRange::Last { project }, top::Key::HistoryLast { project: found, .. }) => project == found,
-        (HistoryRange::Change { project, change }, top::Key::HistoryChange { project: found, change: task, .. })
-        | (HistoryRange::ChangeWall { project, change }, top::Key::HistoryWall { project: found, change: task, .. }) => {
+        (HistoryRange::Change { project, change }, top::Key::HistoryChange { project: found, change: task, .. }) => {
             project == found && change == task
         }
         (

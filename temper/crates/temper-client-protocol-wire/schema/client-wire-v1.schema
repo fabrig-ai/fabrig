@@ -355,7 +355,7 @@ record HistoryLeftChange { change: u64 }
 record HistoryBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
 enum HistoryLeave { conflict, head_moved: HistoryCommit, cancelled, held, refused: HistoryGateRefused, failed: HistoryGateFailed, earlier_conflict, unit: HistoryLeftChange, dependency: HistoryLeftChange, blamed: HistoryBlamed }
 record HistoryTask { task: u64 }
-enum HistoryOf { project, change: HistoryTask, landing: HistoryTask, change_wall: HistoryTask }
+enum HistoryOf { project, change: HistoryTask, landing: HistoryTask }
 record HistoryRead { project: u32 of: HistoryOf since: option u64 until: option u64 after: option fixed 17 }
 record HistoryInLanding { task: u64 round: u16 unit: u16 }
 enum HistoryUnready { held, head_moved, refused, dependency, approval, conflict, closed }
