@@ -5,6 +5,8 @@ use crate::{Converts, Job, JobAnswer, JobPage, JobRefusal, JobWrite, KeyRange, O
 use alloc::collections::VecDeque;
 use skein_codec::Record as _;
 
+mod ended_work;
+
 const UPSTREAM_JOB: Job = Job {
     counts: &[],
     name: "notes-to-labels",
@@ -658,7 +660,7 @@ fn job_admission_checks_names_ranges_map_and_written_family_on_both_owners() {
 
 #[test]
 fn jig_declares_the_escalation_deciders_job() {
-    let [job] = crate::JIG_STORE_SET.jobs else { panic!("one jig job") };
+    let [job, ..] = crate::JIG_STORE_SET.jobs else { panic!("decider job") };
     assert_eq!(job.name, "escalation-deciders");
     assert_eq!(job.counts, ["tasks"]);
     assert!(job.converts.is_none());

@@ -71,6 +71,7 @@ pub(crate) fn save(core: &Core, record: &tasks::Stored, at: skein_lib::Wall, out
         tasks::Stored::Result(_)
         | tasks::Stored::EndedByParty(_)
         | tasks::Stored::EndedByProject(_)
+        | tasks::Stored::EndedWorkByProject(_)
         | tasks::Stored::EndedDelegate(_)
         | tasks::Stored::Delegate(_)
         | tasks::Stored::Update(_)

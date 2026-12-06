@@ -1325,6 +1325,7 @@ impl World {
                 | Stored::Result(_)
                 | Stored::EndedByParty(_)
                 | Stored::EndedByProject(_)
+                | Stored::EndedWorkByProject(_)
                 | Stored::EndedDelegate(_)
                 | Stored::Delegate(_)
                 | Stored::Activity(_)
@@ -1379,6 +1380,7 @@ impl World {
                 | Stored::Result(_)
                 | Stored::EndedByParty(_)
                 | Stored::EndedByProject(_)
+                | Stored::EndedWorkByProject(_)
                 | Stored::EndedDelegate(_)
                 | Stored::Delegate(_)
                 | Stored::Update(_)
@@ -1441,6 +1443,7 @@ impl World {
             | Stored::Result(_)
             | Stored::EndedByParty(_)
             | Stored::EndedByProject(_)
+            | Stored::EndedWorkByProject(_)
             | Stored::EndedDelegate(_)
             | Stored::Delegate(_)
             | Stored::Update(_)
@@ -1524,6 +1527,7 @@ impl World {
                 | Key::Result { .. }
                 | Key::EndedByParty { .. }
                 | Key::EndedByProject { .. }
+                | Key::EndedWorkByProject { .. }
                 | Key::EndedDelegate { .. }
                 | Key::Delegate { .. }
                 | Key::Update { .. }
@@ -1634,6 +1638,7 @@ impl World {
                 | Stored::Result(_)
                 | Stored::EndedByParty(_)
                 | Stored::EndedByProject(_)
+                | Stored::EndedWorkByProject(_)
                 | Stored::EndedDelegate(_)
                 | Stored::Delegate(_)
                 | Stored::Update(_)
@@ -2015,6 +2020,7 @@ fn live_row(record: &Stored) -> Option<&jig_domain_tasks::TaskRecord> {
         | Stored::Result(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
+        | Stored::EndedWorkByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Update(_)

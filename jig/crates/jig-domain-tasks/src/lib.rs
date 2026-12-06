@@ -114,7 +114,9 @@ mod index;
 mod inspect;
 mod questions;
 mod reasons;
-pub use index::{Edge, EndedByParty, EndedByProject, Endings, Newest, ResultRow, Update, UpdateObject};
+pub use index::{
+    Edge, EndedByParty, EndedByProject, EndedWorkByProject, Endings, Newest, ResultRow, Update, UpdateObject,
+};
 pub use reasons::{ALWAYS_OFFERED_NAMES, REASON_NAMES, Reasons, offered};
 mod limits;
 mod llm;

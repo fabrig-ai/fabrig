@@ -90,6 +90,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::Result(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
+        | Stored::EndedWorkByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Update(_)

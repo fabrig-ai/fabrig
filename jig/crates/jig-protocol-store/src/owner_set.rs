@@ -3,12 +3,23 @@ use crate::{Job, KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, ValueType
 
 /// The store's part of jig's owner set; accounts adds its kept family.
 pub const JIG_STORE_SET: OwnerSet = OwnerSet {
-    jobs: &[Job {
-        name: "escalation-deciders",
-        keys: &[KeyRange { from: &[1, 1, 0], to: &[1, 1, 1] }],
-        converts: None,
-        counts: &["tasks"],
-    }],
+    jobs: &[
+        Job {
+            name: "escalation-deciders",
+            keys: &[KeyRange { from: &[1, 1, 0], to: &[1, 1, 1] }],
+            converts: None,
+            counts: &["tasks"],
+        },
+        Job {
+            name: crate::jobs::ENDED_WORK_BY_PROJECT,
+            keys: &[
+                KeyRange { from: &[1, 1, 30], to: &[1, 1, 31] },
+                KeyRange { from: &[1, 1, 31, 3], to: &[1, 1, 31, 4] },
+            ],
+            converts: None,
+            counts: &[],
+        },
+    ],
     owner: Owner::Jig,
     name: "jig",
     level: Some(6),
@@ -19,6 +30,7 @@ pub(crate) const CHANGED_SETTINGS: u16 = 1;
 pub(crate) const TASKS_FAMILY: &str = "jig-store-tasks";
 pub(crate) const RETENTION_TYPE: u16 = 23;
 pub(crate) const WORK_TYPE: u16 = 24;
+pub(crate) const ENDED_WORK_BY_PROJECT_TYPE: u16 = 25;
 
 /// Every store-owned family, in owner-set order.
 pub const STORE_FAMILIES: [KeptFamily; 10] = [
@@ -271,7 +283,13 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
                 number: WORK_TYPE,
                 root: "Row",
                 variant: Some("work"),
-                keys: &[KeyRange { from: &[1, 1, 32], to: &[1, 2] }],
+                keys: &[KeyRange { from: &[1, 1, 32], to: &[1, 1, 33] }],
+            },
+            ValueType {
+                number: ENDED_WORK_BY_PROJECT_TYPE,
+                root: "Row",
+                variant: Some("ended_work_by_project"),
+                keys: &[KeyRange { from: &[1, 1, 33], to: &[1, 2] }],
             },
         ],
         name: TASKS_FAMILY,

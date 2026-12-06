@@ -135,19 +135,18 @@ a page, and each turn's line its turn (below).
 | a task query's live tasks | not the store's: the tasks child's live tasks, scanned in memory |
 | a task query's ended tasks, naming a requester party | the index of ended tasks by requester, from the party, and the label where the query names one |
 | a task query's ended tasks, naming a requester task or a parent | the index of ended delegates by requester |
-| a task query's ended tasks, naming a project and none of the above | the index of ended tasks by project, from the project, and the label where the query names one: listed tasks only |
+| a task query's ended tasks, naming a project and none of the above, with work roots only | the index of ended work by project, from the project alone |
+| a task query's other ended tasks, naming a project and none of the above | the index of ended tasks by project, from the project, and the label where the query names one: listed tasks only |
 | a project's notes, a scope's notes | the notes' lines of the project's scopes, or of the one scope, filtered by description, each with its entry: by scope, then by name within it, as the lines are keyed |
 | a project's spend | the funders' periods of the project |
 
 - **A task query's ended part** (`../../client/domain/contract/reads.md`, 1.1)
   is served from one index, chosen by the query's keys in the table's
-  order: a requester party; a requester task or a parent; a project. A
-  query naming none of these has no ended part, and its page says so.
-  The keys beyond the index's prefix (the label, where it is not in it;
-  the root; the phase class; the executor kind; tracked) filter its
-  rows. Its rows come in the index's order: within a label, newest
-  ended first from the two ended indexes; by task from the ended
-  delegates', whatever order the query asks of its live part.
+  order in a query whose phase allows ended tasks. A query naming no
+  applicable prefix has no ended part. Keys beyond the index's prefix
+  filter its rows, without changing their order: newest ended first
+  within a label for the two label-keyed indexes, newest ended first
+  across labels for ended work, and by task for ended delegates.
 - **A task query's row joins** its task's record, by key: the ended
   record, or its summary once retention has shrunk it (`growth.md`, 1.1); and, for
   a task flagged conversation, its requester's ended read position, by
@@ -215,11 +214,19 @@ that ends a task (`../../domain/tasks/README.md`, section 3):
 - *ended by project:* key `(project, label, ended at reversed, task)`, a
   row only for an ended task flagged *listed*. The flag is the task's,
   set from its template when it was made, so the engine reads no
-  template to index.
+  template to index;
+- *ended work by project:* key `(project, ended at reversed, task)`, a
+  row when the ending record names itself as its work (`work == task
+  number`). The task's executor, requester, label, flags and recipe
+  names do not decide membership. A nested work or a work moved to a
+  party is indexed in its project. The row is put when the root task
+  ends, even if a detached member still runs. At equal end times, task
+  numbers ascend.
 
-Each serves a task query's ended part from its prefix, the party or the
-project, then the label (3). A filter beyond the prefix scans the
-index's pages, which may come back cut. A task moved to a party
+Each serves a task query's ended part from its prefix: the party or
+project, then the label for the two label-keyed indexes; only the
+project for ended work. A filter beyond the prefix scans the index's
+pages, which may come back cut (3). A task moved to a party
 (`../../domain/tasks/changes.md`) is indexed by the requester it has
 when it ends.
 
@@ -243,7 +250,9 @@ party (`../../domain/people/README.md`, section 5):
 records its index rows name, as a task forgotten once read is
 (`../../domain/people/README.md`, section 5; `growth.md`, 1.1), its decision erases the rows
 its record names whole: its result's update, its rows in the ended
-indexes, and its ended read position. Its replies' updates stay, since a
+indexes, and its ended read position. For ended work it erases by
+project, original end time and task, whether the row exists or not
+(`retention.md`, 6.4). Its replies' updates stay, since a
 conversation's replies are unbounded, a decision is bounded, and the
 task's record names only its newest; they go when retention erases the
 reply lines they name (`growth.md`, 1.1). Until then a page skips a row whose owner

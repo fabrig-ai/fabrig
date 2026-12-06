@@ -48,12 +48,12 @@ pub fn registered_store_limits() -> crate::Limits {
 
 #[expect(clippy::disallowed_methods, reason = "test owner sets live for the duration of the process")]
 pub fn types_before_work(family: &crate::KeptFamily) -> &'static [crate::ValueType] {
-    use crate::owner_set::{RETENTION_TYPE, WORK_TYPE};
+    use crate::owner_set::{ENDED_WORK_BY_PROJECT_TYPE, RETENTION_TYPE, WORK_TYPE};
     Box::leak(
         family
             .types
             .iter()
-            .filter(|ty| ty.number != WORK_TYPE)
+            .filter(|ty| ty.number != WORK_TYPE && ty.number != ENDED_WORK_BY_PROJECT_TYPE)
             .map(|ty| {
                 if ty.number == RETENTION_TYPE {
                     crate::ValueType { keys: &[crate::KeyRange { from: &[1, 1, 31], to: &[1, 2] }], ..*ty }

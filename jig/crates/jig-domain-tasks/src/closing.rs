@@ -402,6 +402,15 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }),
         });
     }
+    if ended.work == number {
+        out.push(Request::Save {
+            record: Stored::EndedWorkByProject(crate::EndedWorkByProject {
+                project: ended.project,
+                ended_at: env.wall,
+                task: number,
+            }),
+        });
+    }
     let ended_project = ended.project;
     let summary = crate::TaskSummary::of(&ended);
     let retention = crate::RetentionRow::of(&ended);

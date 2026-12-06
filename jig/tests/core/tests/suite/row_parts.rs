@@ -823,6 +823,112 @@ fn forgetting_and_retention_advance_the_ended_mark_when_the_index_rows_go() {
     }
 }
 
+fn ended_work_query() -> d::TaskQuery {
+    d::TaskQuery { phase: Some(d::PhaseClass::Ended), ..crate::ended_indexes::work_query() }
+}
+
+#[test]
+fn project_work_marks_follow_unlisted_puts_and_erases() {
+    const WATCH: u64 = 600;
+    const READ: u64 = 500;
+    for (indexed, forgotten) in [(true, true), (true, false), (false, true)] {
+        let mut w = if indexed {
+            crate::retention::work_world(1228, forgotten)
+        } else {
+            crate::retention::world(1228, forgotten)
+        };
+        w.client_peer = Some(ClientPeer::default());
+        let query = ended_work_query();
+        let listed = d::TaskQuery { work_roots: false, ..query.clone() };
+        read(&mut w, READ, listed.clone());
+        let listed_before = page(&w, READ).ended_mark;
+        open(&mut w, WATCH, query.clone());
+        let before = lines(&w, WATCH).ended_mark;
+
+        let record = crate::retention::finish(&mut w);
+        assert!(!record.flags.listed);
+        let index = crate::retention::work_index(&record);
+        assert_eq!(w.store.rows.contains_key(&index), indexed);
+        read(&mut w, READ, query.clone());
+        let after_put = page(&w, READ).ended_mark;
+        assert_eq!(count(&w, WATCH), 1, "changes wait behind the first delivery");
+        ack(&mut w, WATCH);
+        assert_eq!(after_put, lines(&w, WATCH).ended_mark);
+        assert_eq!(after_put > before, indexed);
+        assert_eq!(all_rows(page(&w, READ)).len(), usize::from(indexed));
+        read(&mut w, READ, listed.clone());
+        assert_eq!(page(&w, READ).ended_mark, listed_before);
+
+        crate::retention::read(&mut w, &record);
+        if !forgotten {
+            crate::retention::at(&mut w, &record, 31);
+            crate::retention::pass(&mut w);
+            assert!(w.store.rows.contains_key(&index), "the summary is still indexed");
+            read(&mut w, READ, query.clone());
+            assert_eq!(all_rows(page(&w, READ))[0].chip.number, record.number);
+            crate::retention::at(&mut w, &record, 366);
+            crate::retention::pass(&mut w);
+        }
+        assert!(!w.store.rows.contains_key(&index));
+        read(&mut w, READ, query);
+        let after_erase = page(&w, READ).ended_mark;
+        ack(&mut w, WATCH);
+        assert!(after_erase > after_put, "erase advances the work mark, even for an absent key");
+        assert_eq!(after_erase, lines(&w, WATCH).ended_mark);
+        let no_rows: [&d::TaskLine; 0] = [];
+        assert_eq!(all_rows(page(&w, READ)), no_rows);
+        if indexed {
+            read(&mut w, READ, listed);
+            assert_eq!(page(&w, READ).ended_mark, listed_before);
+        }
+        close(&mut w, WATCH);
+    }
+}
+
+#[test]
+fn a_shown_recipe_name_change_advances_the_ended_work_mark() {
+    const WATCH: u64 = 600;
+    const READ: u64 = 500;
+    let mut w = crate::retention::work_world(1229, false);
+    let task = w.task();
+    w.hold_procedures = true;
+    w.delegate();
+    let child = w.procedure.expect("a live work member");
+    let scope = jig::requests::ApplicationScope::Project(1);
+    request(
+        &mut w,
+        75,
+        jig_domain_people::PartyIntent::one(scope, jig::ops::Op::Move { task: child, reason: Box::new([]) }),
+    );
+    let moved = fixtures::live_row(&w, child);
+    assert_eq!((moved.requester, moved.work), (tasks::Party::Person(1), task));
+    crate::retention::finish(&mut w);
+    let mut recipes = w.domain.core().work(task).expect("detached member keeps the recipes live").clone();
+    w.client_peer = Some(ClientPeer::default());
+    let query = ended_work_query();
+    open(&mut w, WATCH, query.clone());
+    let before = lines(&w, WATCH).ended_mark;
+    ack(&mut w, WATCH);
+    read(&mut w, READ, query.clone());
+    let initial = all_rows(page(&w, READ));
+    assert_eq!(initial[0].recipes.as_ref().expect("shown names").shown, recipes.shown);
+    assert_eq!(page(&w, READ).ended_mark, before);
+
+    recipes.revision += 1;
+    recipes.shown = b"New work name".as_slice().into();
+    w.send(root::Event::Engine(core::Event::Application(core::engine::application::In::MoveRecipes {
+        root: task,
+        recipes: Box::new(recipes),
+    })));
+    read(&mut w, READ, query);
+    let after = page(&w, READ);
+    let rows = all_rows(after);
+    assert_eq!(rows[0].recipes.as_ref().expect("moved names").shown.as_ref(), b"New work name");
+    assert!(after.ended_mark > before);
+    assert_eq!(after.ended_mark, lines(&w, WATCH).ended_mark);
+    close(&mut w, WATCH);
+}
+
 #[test]
 fn ended_marks_cover_endings_between_deliveries_ended_inputs_and_restart() {
     let mut w = world(1224);

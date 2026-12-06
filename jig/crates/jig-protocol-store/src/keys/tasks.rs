@@ -9,6 +9,12 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
             writer.tag(32);
             writer.u64(*root);
         }
+        Key::EndedWorkByProject { project, ended_at, task } => {
+            writer.tag(33);
+            writer.u64(u64::from(*project));
+            writer.u64(ended_at.raw());
+            writer.u64(*task);
+        }
         Key::Attempt { task, attempt } => {
             writer.tag(22);
             writer.u64(*task);
@@ -122,6 +128,11 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
 pub(super) fn read(reader: &mut KeyReader<'_>) -> Option<Key> {
     Some(match reader.tag()? {
         32 => Key::Work(reader.u64()?),
+        33 => Key::EndedWorkByProject {
+            project: u32::try_from(reader.u64()?).ok()?,
+            ended_at: Newest::from_raw(reader.u64()?),
+            task: reader.u64()?,
+        },
         30 => Key::Summary(reader.u64()?),
         31 => Key::Retention {
             stage: match reader.tag()? {

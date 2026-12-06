@@ -412,7 +412,8 @@ fn forgotten_remains(key: &[u8], forgotten: &BTreeSet<u64>, records: &BTreeMap<r
                 | tasks::Key::Delegate { task, .. }
                 | tasks::Key::EndedDelegate { task, .. }
                 | tasks::Key::EndedByParty { task, .. }
-                | tasks::Key::EndedByProject { task, .. },
+                | tasks::Key::EndedByProject { task, .. }
+                | tasks::Key::EndedWorkByProject { task, .. },
             )
             | core::Key::People(people::Key::EndedRead { task, .. } | people::Key::ReadConversation { task, .. })
             | core::Key::Core(

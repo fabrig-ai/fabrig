@@ -139,6 +139,7 @@ pub fn is_update(key: &Key) -> bool {
             | tasks::Key::Result { .. }
             | tasks::Key::EndedByParty { .. }
             | tasks::Key::EndedByProject { .. }
+            | tasks::Key::EndedWorkByProject { .. }
             | tasks::Key::EndedDelegate { .. }
             | tasks::Key::Delegate { .. },
         )
@@ -162,6 +163,7 @@ pub fn ended_delegate_row(
             | tasks::Stored::Retention(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
             | tasks::Stored::Result(_)

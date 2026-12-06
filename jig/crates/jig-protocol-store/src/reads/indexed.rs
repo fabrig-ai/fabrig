@@ -13,7 +13,8 @@ fn owner_number(key: &core::Key) -> Result<u64, Failure> {
         core::Key::Tasks(
             tasks::Key::EndedDelegate { task, .. }
             | tasks::Key::EndedByParty { task, .. }
-            | tasks::Key::EndedByProject { task, .. },
+            | tasks::Key::EndedByProject { task, .. }
+            | tasks::Key::EndedWorkByProject { task, .. },
         ) => Ok(*task),
         core::Key::Tasks(tasks::Key::Update { task, .. }) => Ok(task.value()),
         core::Key::Tasks(
@@ -131,6 +132,7 @@ fn update(value: &core::Record) -> Option<tasks::Update> {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_),
         )
@@ -166,6 +168,7 @@ fn delegate(value: &core::Record) -> Option<tasks::Edge> {
             | tasks::Stored::Result(_)
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Update(_),
         )

@@ -338,6 +338,7 @@ fn ended_tasks(query: &core::documents::TaskQuery) -> Box<[Range]> {
         EndedPart::ByParty { party, label } => (19, party, label),
         EndedPart::Delegates { requester } => return Box::new([numbered_prefix(&[keys::JIG, 1, 17], requester)]),
         EndedPart::ByProject { project, label } => (20, u64::from(project), label),
+        EndedPart::WorkByProject { project } => (33, u64::from(project), None),
         EndedPart::None => return Box::new([]),
     };
     let mut writer = KeyWriter::new(u32::MAX);

@@ -5147,6 +5147,26 @@ pub fn retention_row_to_domain(record: crate::tasks_v13::RetentionRow) -> jig_do
 }
 
 #[must_use]
+pub fn ended_work_by_project_to_record(value: &jig_domain_core_vocabulary::tasks::EndedWorkByProject) -> crate::tasks_v13::EndedWorkByProject {
+    let jig_domain_core_vocabulary::tasks::EndedWorkByProject { project: field_000000, ended_at: field_000001, task: field_000002 } = value;
+    crate::tasks_v13::EndedWorkByProject {
+        project: *field_000000,
+        ended_at: skein_codec::convert::wall_to_record(field_000001),
+        task: *field_000002
+    }
+}
+
+#[must_use]
+pub fn ended_work_by_project_to_domain(record: crate::tasks_v13::EndedWorkByProject) -> jig_domain_core_vocabulary::tasks::EndedWorkByProject {
+    let crate::tasks_v13::EndedWorkByProject { project: field_000000, ended_at: field_000001, task: field_000002 } = record;
+    jig_domain_core_vocabulary::tasks::EndedWorkByProject {
+        project: field_000000,
+        ended_at: skein_codec::convert::wall_to_domain(field_000001),
+        task: field_000002
+    }
+}
+
+#[must_use]
 pub fn capacity_action_to_record(value: &jig_domain_core_vocabulary::tasks::CapacityAction) -> crate::tasks_v13::CapacityAction {
     match value {
         jig_domain_core_vocabulary::tasks::CapacityAction::Batch { first: field_000000, members: field_000001 } => crate::tasks_v13::CapacityAction::Batch(crate::tasks_v13::CapacityActionBatch {

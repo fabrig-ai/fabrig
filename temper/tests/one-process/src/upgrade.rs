@@ -15,8 +15,10 @@ use std::{
 
 /// Pending production jobs upgrade the second build without moving any owner's level.
 pub(super) const JOB: &str = "deleted-repository-forge-rows";
-pub(super) const JOBS: [&str; 8] = [
+const ENDED_WORK: &str = "ended-work-by-project";
+pub(super) const JOBS: [&str; 9] = [
     "escalation-deciders",
+    ENDED_WORK,
     "test-ids-landing",
     "test-ids-receipt",
     "test-ids-tier",
@@ -26,7 +28,7 @@ pub(super) const JOBS: [&str; 8] = [
     "away-dial",
 ];
 pub(super) fn job_owner(name: &str) -> Owner {
-    if name == "escalation-deciders" { Owner::Jig } else { Owner::Application }
+    if matches!(name, "escalation-deciders" | ENDED_WORK) { Owner::Jig } else { Owner::Application }
 }
 pub(super) const CURRENT_SETS: OwnerSets = temper_engine_service::store::OWNER_SETS;
 
@@ -485,6 +487,7 @@ fn registry_orders(before: &maps::Maps, after: &maps::Maps, layouts: &BTreeSet<V
                 matches!(
                     (family.as_ref(), number),
                     ("jig-store-core", 10)
+                        | ("jig-store-tasks", 25) // EndedWorkByProject.
                         | ("jig-store-settings", 7)
                         | ("temper-store", 54 | 56..=59 | 62..=65)
                         | ("temper-worker-wire", 0)
