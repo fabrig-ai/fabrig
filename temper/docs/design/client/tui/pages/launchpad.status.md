@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [launchpad.md](launchpad.md).
 
-- **Not yet:** 1, 2, *Other projects' needs*, and 5: Needs you's tab count, other projects' line and the `/project` list count with `Session::count`, and the empty list's sentence with the launchpad's inbox's count, not `rail::count` [in flight: change 37360].
 
 
 

@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [view-navigation.md](view-navigation.md).
 
-- **Not yet:** 1, *The rail's parts*: "Needs you"'s count is worked out in `rail::facts`, with no `rail::count` [in flight: change 37360].
-- **Not yet:** 1, the rail's foot: `behind` is the browser's view crate's (`frame::behind`), not the shared surface's [in flight: change 37361].
 
 - **Not yet:** 1: the rename's form asks the focus, and so does an open reply:
   `temper-client-view`'s `pages/ask.rs`, `reply_form`, calls `b.focus(0)` with no

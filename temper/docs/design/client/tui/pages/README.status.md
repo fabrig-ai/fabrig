@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 1, *The quiet line*: its count of the project is `Session::count`'s, not `rail::count`'s [in flight: change 37360].
-- **Not yet:** *The link's state*: it never says "Live · Behind" [in flight: change 37361].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].

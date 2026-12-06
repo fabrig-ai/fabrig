@@ -2,7 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
 
-- **Not yet:** 9, *With live work*: the confirmation's words are English written in the view (`view/foot/lists.rs`), not phrases of the TUI's phrasebook (`README.md`, *Its words*) [in flight: change 37362].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end
