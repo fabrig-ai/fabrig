@@ -1,7 +1,7 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
 use super::{
-    Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, needs, needs::Need, project_ways,
-    team, work,
+    Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, kept, needs, needs::Need,
+    project_ways, team, work,
 };
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
@@ -113,6 +113,7 @@ impl Kept {
         }
         if let Some(chats) = &mut kept.chats {
             chats.configure(me, Some(kept.project), &env.limits, out);
+            kept::published(&mut pages.kept_chats, chats, kept.project, client);
             chats.reconcile(client);
         }
         if client.link().state == Link::Live
@@ -220,6 +221,13 @@ fn clears(address: &Address, kept: Option<u32>) -> bool {
 
 pub(super) fn start_address(address: &Address) -> bool {
     *address == (Address::Inbox { filter: crate::address::Filter::ALL })
+}
+
+pub(super) fn home_chats(pages: &Pages) -> Option<&chats::Chats> {
+    if let Address::Home { .. } = pages.address {
+        return pages.chats.as_ref();
+    }
+    pages.kept_launchpad.as_ref()?.chats.as_ref()
 }
 
 impl Pages {

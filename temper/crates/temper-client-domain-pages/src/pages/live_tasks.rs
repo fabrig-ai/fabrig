@@ -30,6 +30,7 @@ pub(super) struct LiveList {
     online: bool,
     status: LiveStatus,
     reproject: bool,
+    published: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LiveStatus {
@@ -48,6 +49,7 @@ impl LiveList {
             online: false,
             status: LiveStatus::Open,
             reproject: false,
+            published: false,
         }
     }
 
@@ -72,9 +74,7 @@ impl LiveList {
                 self.read.schedule();
             } else {
                 self.read.cancel(out);
-                self.rows = Some(window.rows.clone());
-                self.status = LiveStatus::Open;
-                self.reproject = true;
+                self.publish(window.rows.clone());
             }
         }
     }
@@ -85,6 +85,7 @@ impl LiveList {
 
     pub(super) fn end(&mut self, out: &mut Queue<Request>) {
         self.status = LiveStatus::Ended;
+        self.published = false;
         self.reproject = true;
         self.window = None;
         self.read.cancel(out);
@@ -112,6 +113,18 @@ impl LiveList {
 
     pub(super) const fn take_reprojection(&mut self) -> bool {
         core::mem::replace(&mut self.reproject, false)
+    }
+
+    /// Only a whole live delivery can retire a kept chat, not a closed page or a failed walk.
+    pub(super) const fn take_publication(&mut self) -> bool {
+        core::mem::replace(&mut self.published, false)
+    }
+
+    fn publish(&mut self, rows: List<c::TaskLine>) {
+        self.rows = Some(rows);
+        self.status = LiveStatus::Open;
+        self.reproject = true;
+        self.published = true;
     }
 
     pub(super) const fn answered(&self) -> bool {
@@ -148,9 +161,8 @@ impl LiveList {
         let clock = RowClock::new(env.wall, env.now);
         match self.read.accept(*handle, page, query, clock, next, out) {
             Some(Progress::Whole(rows)) => {
-                self.rows = Some(ordered(rows, query.order));
-                self.status = LiveStatus::Open;
-                self.reproject = true;
+                let rows = ordered(rows, query.order);
+                self.publish(rows);
             }
             Some(Progress::Pending) => {}
             Some(Progress::Unavailable) => self.status = LiveStatus::Failed,
