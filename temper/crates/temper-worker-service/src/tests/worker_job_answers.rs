@@ -39,6 +39,7 @@ fn merge_assignment() -> root::Event {
         spec: Ok(root::wire::JobSpec {
             finish: None,
             write: None,
+            trial: None,
             command: b"app/.temper/hooks/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
             refusal: false,

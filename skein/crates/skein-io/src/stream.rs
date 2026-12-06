@@ -669,6 +669,7 @@ fn decode(landed: Landed) -> Happened {
                 | Done::Stat(_)
                 | Done::Spawned { .. }
                 | Done::Exit(_)
+                | Done::ChildUsage(_)
                 | Done::Usage(_)
                 | Done::Signalled(_)
                 | Done::Window(_),
@@ -701,6 +702,7 @@ fn decode(landed: Landed) -> Happened {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -734,6 +736,7 @@ fn decode(landed: Landed) -> Happened {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }
@@ -775,6 +778,7 @@ fn nothing(result: Result<Done, kernel::Error>) -> Result<(), kernel::Error> {
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),
@@ -797,6 +801,7 @@ fn counted(result: Result<Done, kernel::Error>) -> Result<u32, kernel::Error> {
             | Done::Stat(_)
             | Done::Spawned { .. }
             | Done::Exit(_)
+            | Done::ChildUsage(_)
             | Done::Usage(_)
             | Done::Signalled(_)
             | Done::Window(_),

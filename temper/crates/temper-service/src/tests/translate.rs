@@ -622,6 +622,50 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
 }
 
 #[test]
+fn a_trial_request_and_each_ending_cross_the_worker_wire() {
+    use temper_worker_domain::wire as worker;
+
+    let limits = fixtures::wire_limits();
+    let source: Box<[u8]> = b"source with spaces".as_slice().into();
+    let ids = Box::<[Box<[u8]>]>::from([b"-id".as_slice().into(), b"\xff another".as_slice().into()]);
+    let request = root::wire::TrialRequest {
+        project: 7,
+        number: 39,
+        claim: 3,
+        source: source.clone(),
+        ids: ids.clone(),
+        trials: 5,
+    };
+    let spec = temper_engine_service::translate::trial_spec(&request, &limits).expect("engine writes trial spec");
+    let spec = temper_worker_service::worker_route::job_spec(temper_worker_domain::tooling::TRIAL_KIND, &spec, &limits)
+        .expect("worker reads trial spec");
+    assert!(spec.command.is_empty());
+    assert_eq!(
+        spec.trial.as_deref(),
+        Some(&worker::TrialRequest { project: 7, number: 39, claim: 3, source, ids, trials: 5 })
+    );
+
+    let log = Box::<[u8]>::from([b'x'; 2048]);
+    let words = Box::<[u8]>::from([b'y'; 512]);
+    for (on_worker, on_engine) in [
+        (worker::TrialEnd::Done, root::wire::TrialEnd::Done),
+        (worker::TrialEnd::Time, root::wire::TrialEnd::Time),
+        (worker::TrialEnd::Failed { trial: 3, log: log.clone() }, root::wire::TrialEnd::Failed { trial: 3, log }),
+        (worker::TrialEnd::Unrun { words: words.clone() }, root::wire::TrialEnd::Unrun { words }),
+    ] {
+        let bytes = temper_worker_service::worker_route::trial_result(
+            &worker::TrialResult { passed: 2, cpu_ms: u64::from(u32::MAX) + 32, end: on_worker },
+            &limits,
+        )
+        .expect("worker writes trial result");
+        assert_eq!(
+            temper_engine_service::translate::trial_result(&bytes, &limits),
+            Some(root::wire::TrialResult { passed: 2, cpu_ms: u64::from(u32::MAX) + 32, end: on_engine })
+        );
+    }
+}
+
+#[test]
 fn push_admission_carries_claim_lines_and_reverts_from_worker_to_engine() {
     use temper_worker_domain::wire as worker;
 

@@ -67,6 +67,7 @@ pub(super) struct World {
     out: Queue<Request>,
     owed: VecDeque<Event>,
     pub(super) operations: VecDeque<(Token, tooling::Request)>,
+    pub(super) trials: VecDeque<(Token, temper_worker_domain::trial::Request)>,
     pub(super) disk: Checkout,
     pub(super) forge: Forge,
     pub(super) message_reads: Vec<git::Commit>,
@@ -88,7 +89,7 @@ pub(super) struct World {
 
 fn kind(delivers: bool) -> tooling::Kind {
     tooling::Kind {
-        bound: JobBound { kind: JobKind(9), spec: 128, result: 128, deadline: Duration::from_secs(10) },
+        bound: JobBound { kind: JobKind(100), spec: 128, result: 128, deadline: Duration::from_secs(10) },
         verb: Box::from(b"check".as_slice()),
         delivers,
     }
@@ -120,6 +121,7 @@ impl World {
             out: Queue::uncapped(),
             owed: VecDeque::new(),
             operations: VecDeque::new(),
+            trials: VecDeque::new(),
             disk: Checkout::new(),
             forge,
             message_reads: Vec::new(),
@@ -295,6 +297,7 @@ impl World {
     #[expect(clippy::too_many_lines, reason = "the fake job driver checks each checkout request before answering")]
     fn take(&mut self, request: Request) {
         match request {
+            Request::Trial { owner, op } => self.trials.push_back((owner, op)),
             Request::Hello(hello) => self.report.kinds = hello.jobs,
             Request::Link(host::LinkUp::Output { run, attempt, output }) => {
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
@@ -506,6 +509,7 @@ impl World {
             Ok(wire::JobSpec {
                 finish: None,
                 write: None,
+                trial: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),
                 refusal: false,
@@ -519,7 +523,7 @@ impl World {
             job: host::JobAssignment {
                 run: RUN,
                 attempt: ATTEMPT,
-                kind: JobKind(9),
+                kind: JobKind(100),
                 spec: b"encoded spec".as_slice().into(),
                 deadline: Duration::from_secs(5),
                 grants: Box::new([]),

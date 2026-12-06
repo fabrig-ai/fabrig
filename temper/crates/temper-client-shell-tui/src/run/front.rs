@@ -281,6 +281,7 @@ impl Child {
             | io::Event::Accepted { .. }
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Window { .. } => false,
         }

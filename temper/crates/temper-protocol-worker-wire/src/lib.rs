@@ -28,6 +28,9 @@ pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
 /// The write job's whole spec envelope (temper/docs/design/domain/worker/jobs.md, 2).
 pub const WRITE_SPEC_BYTES: u32 = 131_072;
+/// The trial job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, 2).
+pub const TRIAL_SPEC_BYTES: u32 = 65_536;
+pub const TRIAL_RESULT_BYTES: u32 = 4_096;
 
 /// Domain bounds shared by both sides of the channel (protocol/channel.md,
 /// section 8).
@@ -80,6 +83,11 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         write_file_text: v1::CEILINGS.write_file_text,
         write_request_message: v1::CEILINGS.write_request_message,
         write_request_files: v1::CEILINGS.write_request_files,
+        trial_request_source: v1::CEILINGS.trial_request_source,
+        trial_request_ids: v1::CEILINGS.trial_request_ids,
+        trial_request_ids_item: v1::CEILINGS.trial_request_ids_item,
+        trial_failed_log: v1::CEILINGS.trial_failed_log,
+        trial_unrun_words: v1::CEILINGS.trial_unrun_words,
         guide_repository: v1::CEILINGS.guide_repository,
         guide_commit: v1::CEILINGS.guide_commit,
         guide_path: v1::CEILINGS.guide_path,

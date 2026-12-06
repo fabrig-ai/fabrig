@@ -379,3 +379,55 @@ pub fn red_to_record(value: &temper_engine_domain::RunRed) -> Result<temper_prot
     })
 }
 
+pub fn trial_request_to_record(value: &temper_engine_domain::wire::TrialRequest) -> Result<temper_protocol_worker_wire::v1::TrialRequest, temper_protocol_worker_wire::v1::Problem> {
+    let temper_engine_domain::wire::TrialRequest { project: field_000000, number: field_000001, claim: field_000002, source: field_000003, ids: field_000004, trials: field_000005 } = value;
+    Ok(temper_protocol_worker_wire::v1::TrialRequest {
+        project: *field_000000,
+        number: *field_000001,
+        claim: *field_000002,
+        source: field_000003.clone(),
+        ids: {
+            let source = field_000004;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_protocol_worker_wire::v1::paths::TRIAL_REQUEST_IDS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = item.clone();
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        trials: *field_000005
+    })
+}
+
+#[must_use]
+pub fn trial_end_to_domain(record: temper_protocol_worker_wire::v1::TrialEnd) -> temper_engine_domain::wire::TrialEnd {
+    match record {
+        temper_protocol_worker_wire::v1::TrialEnd::Done => temper_engine_domain::wire::TrialEnd::Done,
+        temper_protocol_worker_wire::v1::TrialEnd::Failed(held) => {
+            let temper_protocol_worker_wire::v1::TrialFailed { trial: field_000000, log: field_000001 } = held;
+            temper_engine_domain::wire::TrialEnd::Failed {
+                trial: field_000000,
+                log: field_000001
+            }
+        },
+        temper_protocol_worker_wire::v1::TrialEnd::Unrun(held) => {
+            let temper_protocol_worker_wire::v1::TrialUnrun { words: field_000000 } = held;
+            temper_engine_domain::wire::TrialEnd::Unrun {
+                words: field_000000
+            }
+        },
+        temper_protocol_worker_wire::v1::TrialEnd::Time => temper_engine_domain::wire::TrialEnd::Time,
+    }
+}
+
+#[must_use]
+pub fn trial_result_to_domain(record: temper_protocol_worker_wire::v1::TrialResult) -> temper_engine_domain::wire::TrialResult {
+    let temper_protocol_worker_wire::v1::TrialResult { passed: field_000000, cpu_ms: field_000001, end: field_000002 } = record;
+    temper_engine_domain::wire::TrialResult {
+        passed: field_000000,
+        cpu_ms: field_000001,
+        end: trial_end_to_domain(field_000002)
+    }
+}
+

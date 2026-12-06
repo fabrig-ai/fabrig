@@ -673,6 +673,7 @@ impl Frame {
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

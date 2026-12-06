@@ -389,6 +389,7 @@ fn read(op: Op, count: u32) -> Box<[u8]> {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }

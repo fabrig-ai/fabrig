@@ -261,6 +261,7 @@ impl Disk {
                 | Op::Rename { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::Usage
                 | Op::Window { .. }
@@ -345,6 +346,7 @@ impl Disk {
             | Op::Rename { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
+            | Op::ReapWithUsage { .. }
             | Op::Signal { .. }
             | Op::Usage
             | Op::Window { .. }

@@ -118,6 +118,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
             agent::Input::Parent(agent::parent::Event::Answer { agent, call, reply: agent::Reply::Model(reply) }),
         ),
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
+        Event::Trial { owner, event } => jobs::trial::event(domain, env, owner, event, out),
         Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
         Event::Activity { owner, activity } => reported(domain, env, owner, activity),
@@ -429,7 +430,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             jobs::run(domain, env, owner, kind, deadline, workspace, out);
         }
         host::Request::Job(host::ToJob::Stop { owner }) => {
-            if !jobs::finish::stop(domain, env, owner, out) {
+            if !jobs::finish::stop(domain, env, owner, out) && !jobs::trial::stop(domain, owner, out) {
                 jobs::step(domain, env, tooling::Event::Stop { owner });
             }
         }

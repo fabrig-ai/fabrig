@@ -2161,6 +2161,7 @@ impl World {
             worker::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
+            worker::Request::Trial { .. } => panic!("the composed story scripts no trial job"),
             worker::Request::EncodeFinish { owner, answer } => {
                 let own = temper_service_core::limits::stock();
                 let limits = temper_worker_service::worker_settings::payload_limits(

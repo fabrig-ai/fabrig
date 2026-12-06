@@ -164,6 +164,8 @@ pub struct JobSpec {
     pub finish: Option<FinishRequest>,
     /// Decoded only for kind 7; replaces the opaque request bytes there.
     pub write: Option<Box<crate::checkout::write::Request>>,
+    /// Decoded only for kind 9; replaces the opaque request bytes there.
+    pub trial: Option<Box<TrialRequest>>,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
@@ -171,6 +173,33 @@ pub struct JobSpec {
 pub struct FinishRequest {
     pub hook: bool,
     pub push: bool,
+}
+
+/// The trial job's finding and claim, exact hook arguments, and remaining count.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialRequest {
+    pub project: u32,
+    pub number: u32,
+    pub claim: u32,
+    pub source: Box<[u8]>,
+    pub ids: Box<[Box<[u8]>]>,
+    pub trials: u32,
+}
+
+/// The trials completed in this assignment, including CPU spent on the last trial.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialResult {
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub end: TrialEnd,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum TrialEnd {
+    Done,
+    Failed { trial: u32, log: Box<[u8]> },
+    Unrun { words: Box<[u8]> },
+    Time,
 }
 
 /// The publish ways job's typed receipt, encoded by the worker service.

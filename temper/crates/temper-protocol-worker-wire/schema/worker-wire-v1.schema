@@ -105,3 +105,10 @@ enum Publication { pushed: Commit, exists }
 versioned record PublishWaysResult { outcome: Publication }
 record Pushed { commit: option fixed 32 }
 enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed: Files, stale }
+
+# The trial job's request and result (temper/docs/design/domain/worker/jobs.md, 2).
+record TrialRequest { project: u32 number: u32 claim: u32 source: bytes 64 ids: list 64 bytes 512 trials: u32 }
+record TrialFailed { trial: u32 log: bytes 2048 }
+record TrialUnrun { words: bytes 512 }
+enum TrialEnd { done, failed: TrialFailed, unrun: TrialUnrun, time }
+record TrialResult { passed: u32 cpu_ms: u64 end: TrialEnd }

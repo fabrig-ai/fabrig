@@ -791,6 +791,7 @@ impl OneShot {
                 | io::Event::Accepted { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Resized
                 | io::Event::Window { .. }
@@ -832,6 +833,7 @@ impl OneShot {
                 | io::Event::Connected { .. }
                 | io::Event::Spawned { .. }
                 | io::Event::Exited { .. }
+                | io::Event::ChildUsage { .. }
                 | io::Event::Usage { .. }
                 | io::Event::Window { .. } => panic!("host owns only pipes and signals"),
             }

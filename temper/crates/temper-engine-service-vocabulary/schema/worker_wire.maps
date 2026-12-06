@@ -83,3 +83,8 @@ record Offered by hand
 record Piece by hand
 record Handed by hand
 enum Answer by hand
+record TrialRequest = e::wire::TrialRequest to record { ids slice }
+record TrialFailed
+record TrialUnrun
+enum TrialEnd = e::wire::TrialEnd to domain
+record TrialResult = e::wire::TrialResult to domain

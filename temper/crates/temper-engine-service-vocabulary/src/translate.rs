@@ -10,6 +10,39 @@ use temper_protocol_worker_wire::{
     v1::{self, Record},
 };
 
+/// Encode the commandless spec of a kind-9 job. Its pinned checkout travels in Items.
+#[must_use]
+pub fn trial_spec(request: &engine::wire::TrialRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
+    let request = worker_wire::trial_request_to_record(request).ok()?.encode(limits).ok()?;
+    let bytes = v1::JobSpec {
+        command: Box::new([]),
+        request,
+        refusal: false,
+        result: wire::TRIAL_RESULT_BYTES,
+        outdated: false,
+    }
+    .encode(limits)
+    .ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(wire::TRIAL_SPEC_BYTES) {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Decode a worker's kind-9 result, rejecting bytes after the record.
+#[must_use]
+pub fn trial_result(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::TrialResult> {
+    if skein_lib::len_u64(bytes.len()) > u64::from(wire::TRIAL_RESULT_BYTES) {
+        return None;
+    }
+    let mut reader = Reader::new(bytes);
+    let record = v1::TrialResult::decode(limits, &mut reader).ok()?;
+    if !reader.is_empty() {
+        return None;
+    }
+    Some(worker_wire::trial_result_to_domain(record))
+}
+
 /// Application limits from the engine's forge and checkout bounds.
 #[must_use]
 pub fn limits(own: &crate::limits::Limits) -> Option<v1::Limits> {

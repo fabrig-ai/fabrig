@@ -337,7 +337,8 @@ impl World {
                 let done = self.git(op);
                 self.owed.push_back(Event::Done { owner, done });
             }
-            Request::EncodeFinish { .. }
+            Request::Trial { .. }
+            | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }

@@ -38,7 +38,7 @@ fn complete(kind: Op, result: Result<Done, Error>) -> Complete {
 
 /// One of every operation, valid. A new operation makes the match in
 /// `documented` fail to build until it is added there, and here.
-fn every_op() -> [Op; 30] {
+fn every_op() -> [Op; 31] {
     [
         Op::Socket { family: Family::Ipv4 },
         Op::Bind { fd: FD, addr: v4() },
@@ -63,6 +63,7 @@ fn every_op() -> [Op; 30] {
         list(2),
         Op::Wait { pidfd: FD, reap: false },
         Op::Wait { pidfd: FD, reap: true },
+        Op::ReapWithUsage { pidfd: FD },
         Op::Signal {
             pidfd: FD,
             signal: crate::kernel::Signal::Kill,
@@ -101,6 +102,7 @@ fn documented(op: &Op) -> Done {
         Op::Stat { .. } => Done::Stat(STAT),
         Op::Spawn { .. } => Done::Spawned { pidfd: NEW, sender: crate::kernel::Sender::new(1) },
         Op::Wait { .. } => Done::Exit(crate::kernel::Exit::Code(0)),
+        Op::ReapWithUsage { .. } => Done::ChildUsage(crate::kernel::Resources::ZERO),
         Op::Window { .. } => Done::Window(crate::kernel::Size { rows: 24, columns: 80 }),
         Op::Usage => Done::Usage(crate::kernel::Usage::ZERO),
         Op::ReadSignal { .. } => Done::Signalled(crate::kernel::Signalled::Termination {
@@ -135,6 +137,7 @@ fn every_operation_succeeds_with_its_documented_shape_and_no_other() {
         Done::Usage(crate::kernel::Usage::ZERO),
         Done::Window(crate::kernel::Size { rows: 24, columns: 80 }),
         Done::Exit(crate::kernel::Exit::Code(0)),
+        Done::ChildUsage(crate::kernel::Resources::ZERO),
         Done::Signalled(crate::kernel::Signalled::Termination {
             signal: crate::kernel::ServiceSignal::Terminate,
             sender: None,
@@ -183,6 +186,7 @@ fn the_shapes_are_as_the_table_on_op_says() {
         list,
         observing,
         reaping,
+        measured,
         child_signal,
         group_signal,
         usage,
@@ -199,6 +203,7 @@ fn the_shapes_are_as_the_table_on_op_says() {
     assert_eq!(window.shape(), Shape::Window);
     assert_eq!(observing.shape(), Shape::Exit);
     assert_eq!(reaping.shape(), Shape::Exit);
+    assert_eq!(measured.shape(), Shape::ChildUsage);
     assert_eq!(usage.shape(), Shape::Usage);
     assert_eq!(child_signal.shape(), Shape::Nothing);
     assert_eq!(group_signal.shape(), Shape::Nothing);
@@ -406,6 +411,7 @@ fn named(op: &Op) -> &'static [Error] {
         | Op::Stat { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -459,6 +465,7 @@ fn cancellable(op: &Op) -> bool {
         | Op::Shutdown { .. }
         | Op::Close { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::PipeRead { .. }
         | Op::PipeWrite { .. } => true,
     }

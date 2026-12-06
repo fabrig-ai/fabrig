@@ -710,6 +710,7 @@ fn prepare(
         )
         .offset(u64::MAX)
         .build(),
+        Op::ReapWithUsage { pidfd } => return Prepared::Done(process::reap_with_usage(*pidfd).map(Done::ChildUsage)),
         Op::Wait { pidfd, reap } => opcode::WaitId::new(
             libc::P_PIDFD,
             u32::try_from(pidfd.raw()).expect("a pidfd is positive"),
@@ -802,7 +803,13 @@ fn decode(flight: &mut Flight, res: i32, cancelled: bool) -> Result<Done, Error>
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::Cancel { .. } => Ok(Done::Nothing),
-        Op::Lock { .. } | Op::Window { .. } | Op::Usage | Op::List { .. } | Op::Spawn { .. } | Op::Signal { .. } => {
+        Op::Lock { .. }
+        | Op::Window { .. }
+        | Op::Usage
+        | Op::List { .. }
+        | Op::Spawn { .. }
+        | Op::Signal { .. }
+        | Op::ReapWithUsage { .. } => {
             unreachable!("a synchronous operation completes at its submit")
         }
     }

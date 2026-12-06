@@ -45,6 +45,7 @@ fn assignment(hook: bool, push: bool) -> Event {
             outdated: false,
             finish: Some(wire::FinishRequest { hook, push }),
             write: None,
+            trial: None,
         }),
     }
 }

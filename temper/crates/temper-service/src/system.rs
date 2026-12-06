@@ -677,6 +677,7 @@ fn route_events(service: &mut Service) {
             | io::Event::Output { owner, .. }
             | io::Event::Spawned { owner, .. }
             | io::Event::Exited { owner, .. }
+            | io::Event::ChildUsage { owner, .. }
             | io::Event::Usage { owner, .. }
             | io::Event::Window { owner, .. }
             | io::Event::Failed { owner, .. }
@@ -736,6 +737,7 @@ fn box_owner(event: &io::Event, pipe: &BoxPipe) -> bool {
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Window { .. }
         | io::Event::Resized
@@ -776,6 +778,7 @@ fn box_event(service: &mut Service, event: io::Event) {
         | io::Event::Output { .. }
         | io::Event::Spawned { .. }
         | io::Event::Exited { .. }
+        | io::Event::ChildUsage { .. }
         | io::Event::Usage { .. }
         | io::Event::Window { .. }
         | io::Event::Resized

@@ -267,6 +267,7 @@ fn the_stop_bound_aborts_a_save_push_that_never_answers_and_ends_the_worker() {
                 | io::Request::Output { .. }
                 | io::Request::Spawn { .. }
                 | io::Request::SpawnAlone { .. }
+                | io::Request::SpawnMeasured { .. }
                 | io::Request::Signal { .. }
                 | io::Request::Usage { .. }
                 | io::Request::Window { .. }) => stand.below.out.io.push(other),

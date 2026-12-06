@@ -95,6 +95,7 @@ fn observe(event: &Event) -> Event {
         Event::Spawned { .. }
         | Event::Exited { .. }
         | Event::Usage { .. }
+        | Event::ChildUsage { .. }
         | Event::Resized
         | Event::Window { .. }
         | Event::Shutdown { .. } => {
@@ -203,6 +204,7 @@ impl Driver {
             Event::Spawned { .. }
             | Event::Exited { .. }
             | Event::Usage { .. }
+            | Event::ChildUsage { .. }
             | Event::Resized
             | Event::Window { .. }
             | Event::Shutdown { .. } => {

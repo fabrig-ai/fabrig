@@ -81,3 +81,8 @@ record Offered
 record Piece
 record Handed
 enum Answer = w::Answer
+record TrialRequest = w::TrialRequest to domain { ids slice }
+record TrialFailed
+record TrialUnrun
+enum TrialEnd = w::TrialEnd to record
+record TrialResult = w::TrialResult to record

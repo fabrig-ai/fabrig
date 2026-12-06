@@ -535,6 +535,7 @@ impl Rig {
             | io::Event::Connecting { .. }
             | io::Event::Connected { .. }
             | io::Event::Exited { .. }
+            | io::Event::ChildUsage { .. }
             | io::Event::Usage { .. }
             | io::Event::Resized
             | io::Event::Window { .. }

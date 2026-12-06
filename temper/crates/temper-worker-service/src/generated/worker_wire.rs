@@ -759,3 +759,50 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
     })
 }
 
+#[must_use]
+pub fn trial_request_to_domain(record: temper_protocol_worker_wire::v1::TrialRequest) -> temper_worker_domain::wire::TrialRequest {
+    let temper_protocol_worker_wire::v1::TrialRequest { project: field_000000, number: field_000001, claim: field_000002, source: field_000003, ids: field_000004, trials: field_000005 } = record;
+    temper_worker_domain::wire::TrialRequest {
+        project: field_000000,
+        number: field_000001,
+        claim: field_000002,
+        source: field_000003,
+        ids: {
+            let source = field_000004;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        trials: field_000005
+    }
+}
+
+#[must_use]
+pub fn trial_end_to_record(value: &temper_worker_domain::wire::TrialEnd) -> temper_protocol_worker_wire::v1::TrialEnd {
+    match value {
+        temper_worker_domain::wire::TrialEnd::Done => temper_protocol_worker_wire::v1::TrialEnd::Done,
+        temper_worker_domain::wire::TrialEnd::Failed { trial: field_000000, log: field_000001 } => temper_protocol_worker_wire::v1::TrialEnd::Failed(temper_protocol_worker_wire::v1::TrialFailed {
+            trial: *field_000000,
+            log: field_000001.clone()
+        }),
+        temper_worker_domain::wire::TrialEnd::Unrun { words: field_000000 } => temper_protocol_worker_wire::v1::TrialEnd::Unrun(temper_protocol_worker_wire::v1::TrialUnrun {
+            words: field_000000.clone()
+        }),
+        temper_worker_domain::wire::TrialEnd::Time => temper_protocol_worker_wire::v1::TrialEnd::Time,
+    }
+}
+
+#[must_use]
+pub fn trial_result_to_record(value: &temper_worker_domain::wire::TrialResult) -> temper_protocol_worker_wire::v1::TrialResult {
+    let temper_worker_domain::wire::TrialResult { passed: field_000000, cpu_ms: field_000001, end: field_000002 } = value;
+    temper_protocol_worker_wire::v1::TrialResult {
+        passed: *field_000000,
+        cpu_ms: *field_000001,
+        end: trial_end_to_record(field_000002)
+    }
+}
+

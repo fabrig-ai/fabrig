@@ -108,3 +108,30 @@ pub enum Answer {
     Handed { number: u64 },
     NotWaiting,
 }
+
+/// The trial job's finding and claim, exact hook arguments, and remaining count.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialRequest {
+    pub project: u32,
+    pub number: u32,
+    pub claim: u32,
+    pub source: Box<[u8]>,
+    pub ids: Box<[Box<[u8]>]>,
+    pub trials: u32,
+}
+
+/// The trials completed in this assignment, including CPU spent on the last trial.
+#[derive(PartialEq, Eq, Debug)]
+pub struct TrialResult {
+    pub passed: u32,
+    pub cpu_ms: u64,
+    pub end: TrialEnd,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum TrialEnd {
+    Done,
+    Failed { trial: u32, log: Box<[u8]> },
+    Unrun { words: Box<[u8]> },
+    Time,
+}

@@ -847,6 +847,7 @@ pub fn untag(mut event: io::Event) -> io::Event {
         | io::Event::Output { owner, .. }
         | io::Event::Spawned { owner, .. }
         | io::Event::Exited { owner, .. }
+        | io::Event::ChildUsage { owner, .. }
         | io::Event::Usage { owner, .. }
         | io::Event::Window { owner, .. }
         | io::Event::Failed { owner, .. }
@@ -1006,6 +1007,7 @@ fn event_owner(event: &io::Event) -> Option<Token> {
         | io::Event::Output { owner, .. }
         | io::Event::Spawned { owner, .. }
         | io::Event::Exited { owner, .. }
+        | io::Event::ChildUsage { owner, .. }
         | io::Event::Usage { owner, .. }
         | io::Event::Window { owner, .. }
         | io::Event::Failed { owner, .. }

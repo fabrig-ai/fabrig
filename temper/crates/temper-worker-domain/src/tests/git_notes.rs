@@ -8,7 +8,7 @@ use jig_domain_link::{JobBound, JobKind};
 use skein_lib::{Duration, List, Queue, Time, Token};
 
 const COMMIT: Commit = Commit::new([0xab; 32]);
-const KIND: JobKind = JobKind(9);
+const KIND: JobKind = JobKind(100);
 
 fn note(job: Option<JobKind>, repository: &[u8], what: Git) -> Request {
     let job = match job {
@@ -79,6 +79,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             spec: Ok(wire::JobSpec {
                 finish: None,
                 write: None,
+                trial: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
                 refusal: false,
@@ -126,6 +127,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::SourceFault
             | Request::Hello(_)
             | Request::Answer { .. }
+            | Request::Trial { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::CancelRelay { .. }

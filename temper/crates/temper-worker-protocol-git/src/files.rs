@@ -389,6 +389,7 @@ impl Task {
                 | Op::List { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
+                | Op::ReapWithUsage { .. }
                 | Op::Signal { .. }
                 | Op::Usage
                 | Op::Window { .. }
@@ -640,6 +641,7 @@ fn read_buffer(op: Op) -> Box<[u8]> {
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
@@ -682,6 +684,7 @@ fn page(complete: kernel::Complete) -> Result<Box<[u8]>, Error> {
         | Op::MakeDirectory { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
+        | Op::ReapWithUsage { .. }
         | Op::Signal { .. }
         | Op::Usage
         | Op::Window { .. }
