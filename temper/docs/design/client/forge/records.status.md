@@ -19,6 +19,7 @@
 - **Not yet:** *`SetDraft`* and *A project's landed drafts, the subject
   `drafts`*: no such request, outcome, subject or panel on the wire
   [in flight: change 662].
+- **Not yet:** 11, `StatusBrief`'s `tones` [in flight: change 37657].
 - **Not yet:** 
   the Board address and reordering remains `../engine.status.md` (Not yet).
    the project-only settings-role gap remains `../pages/settings.status.md`, 2.
