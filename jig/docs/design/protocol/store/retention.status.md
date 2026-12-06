@@ -1,5 +1,5 @@
 # retention: status
 
-2026-12-04. Where jig's code lags or departs from [retention.md](retention.md).
+2026-12-06. Where jig's code lags or departs from [retention.md](retention.md).
 
-No gap.
+- **Not yet:** 3: a read of a summary names the task by its kept first line, the name beside it [in flight: change 36854].

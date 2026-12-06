@@ -2,6 +2,8 @@
 
 2026-12-06. Where the tree's code lags or departs from [needs-you.md](needs-you.md).
 
+- **Not yet:** 1, *Its title once*: a card keeps or drops its words' first line by whether the task has a name, not by whether that line is the title named [in flight: change 36856].
+
 
 
 

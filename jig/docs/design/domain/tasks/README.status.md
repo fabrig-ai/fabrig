@@ -1,6 +1,10 @@
 # tasks: status
 
-2026-12-03. Where jig's code lags or departs from [README.md](README.md).
+2026-12-06. Where jig's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 3, *Its title*: jig's reads name a task by its spec's first line, the name beside it on chips and related tasks, and a public line, a work root's context and an event's kept copy by the first line alone [in flight: change 36854].
+- **Not yet:** 3, *Its title*: a chip and a related task carry the name as a field beside the title [in flight: change 36859].
+- **Not yet:** 3, *Its title*: a timeline's reference reads the title its event kept, not the title at the read [in flight: change 36858].
 
 
 

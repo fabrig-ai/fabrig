@@ -2,6 +2,9 @@
 
 2026-12-06. Where the tree's code lags or departs from [documents.md](documents.md).
 
+- **Not yet:** 1, *a chip*: its title is the spec's first line, the name a field beside it [in flight: change 36854].
+- **Not yet:** 1, *a chip*: the client's wire and domain carry the name beside the title [in flight: change 36859].
+
 
 
 - **Design departs:** 1, *Its waits*: a client at the layout before the `deferral` member doesn't show the wait without it, where `temper/docs/design/draft/deferred-questions.md`, 8 has "an older client shows the wait without it": clients are not bridged, so it is refused at its hello and reloads (`../../../protocol/client/versions.md`, 1 and 2). The member's default reads a record kept at that layout as the wait without it, and ctl's JSON leaves the key out where a wait has none (temper's `client/ctl/results.md`, 2), so a script reads such a wait's JSON as before. Why: bridging clients is the protocol's Later, and every layout change costs a client a reload alike. The goal's design, 2026-11-30.

@@ -1,6 +1,8 @@
 # contract: status
 
-2026-11-27. Where jig's code lags or departs from [README.md](README.md).
+2026-12-06. Where jig's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 10: `PublicLine`'s title is the spec's first line, never the name [in flight: change 36854].
 
 
 
