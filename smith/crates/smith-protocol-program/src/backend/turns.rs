@@ -1,5 +1,6 @@
 //! API message assembly (protocol/programs-claude-code.md, section 1.5). Keeps one
-//! message and four waiting completions; never derives usage from a result.
+//! message and four waiting completions; the result can seal the open
+//! message behind them. Never derives usage from a result.
 //! `StructuredOutput` waits for its outcome and becomes finish in the same slot;
 //! it is never a workspace built-in (protocol/programs-claude-code.md, section 1.5).
 
@@ -12,6 +13,9 @@ use smith_domain::llm;
 
 // Marks adapter-owned finish feedback, which is never an MCP reply.
 pub(super) const STRUCTURED_FINISH: &[u8] = b"smith-structured-finish";
+
+const WAITING_COMPLETIONS: u32 = 4;
+const SEALED_COMPLETIONS: u32 = WAITING_COMPLETIONS + 1;
 
 pub(super) struct Message {
     id: Box<[u8]>,
@@ -195,7 +199,7 @@ impl Turns {
     pub fn new(bounds: &smith_protocol_llm::Receiving, maximum_raw: u32) -> Self {
         Self {
             message: None,
-            ready: Queue::with_capacity(4),
+            ready: Queue::with_capacity(SEALED_COMPLETIONS),
             result: false,
             assistant_events: 0,
             closed: 0,
@@ -312,6 +316,15 @@ impl Turns {
     }
 
     pub fn close(&mut self, boundary: bool) -> Result<(), Rejection> {
+        self.close_message(boundary, WAITING_COMPLETIONS)
+    }
+
+    pub fn close_at_result(&mut self) -> Result<(), Rejection> {
+        // The result seals the open message without admitting another one.
+        self.close_message(true, SEALED_COMPLETIONS)
+    }
+
+    fn close_message(&mut self, boundary: bool, bound: u32) -> Result<(), Rejection> {
         let Some(message) = &self.message else {
             return Ok(());
         };
@@ -337,7 +350,7 @@ impl Turns {
         if !calls && !boundary {
             return Ok(());
         }
-        self.completion_room()?;
+        self.completion_room(bound)?;
         let message = self.message.take().ok_or(Rejection::Malformed)?;
         self.closed = self.closed.checked_add(1).ok_or(Rejection::Overflow)?;
         self.ready.push(llm::Completion {
@@ -351,10 +364,12 @@ impl Turns {
         Ok(())
     }
 
-    fn completion_room(&self) -> Result<(), Rejection> {
-        if self.ready.room() == 0 {
-            let bound = u64::from(self.ready.len());
-            return Err(Rejection::Backlog { value: bound.saturating_add(1), bound });
+    fn completion_room(&self, bound: u32) -> Result<(), Rejection> {
+        if self.ready.len() >= bound {
+            return Err(Rejection::Backlog {
+                value: u64::from(self.ready.len()).saturating_add(1),
+                bound: u64::from(bound),
+            });
         }
         Ok(())
     }
@@ -363,7 +378,7 @@ impl Turns {
     // the no-tool turn to the domain, which owns its nudge allowance.
     pub fn end_empty(&mut self) -> Result<(), Rejection> {
         if self.assistant_events == 0 && self.ready.is_empty() {
-            self.completion_room()?;
+            self.completion_room(WAITING_COMPLETIONS)?;
             self.closed = self.closed.checked_add(1).ok_or(Rejection::Overflow)?;
             self.ready.push(llm::Completion {
                 reasoning_dropped: Box::default(),
@@ -432,11 +447,11 @@ impl Turns {
 
     pub fn structured(&mut self, input: Box<[u8]>) -> Result<(), Rejection> {
         if self.finish {
-            return self.close(true);
+            return self.close_at_result();
         }
         // Closing at the result puts any trailing message behind the held slot.
         let attach = self.message.is_some();
-        self.close(true)?;
+        self.close_at_result()?;
         let mut count = 0_u32;
         for completion in &self.ready {
             for block in &completion.content {
@@ -482,7 +497,7 @@ impl Turns {
                 self.ready.push(completion);
             }
         } else {
-            self.completion_room()?;
+            self.completion_room(WAITING_COMPLETIONS)?;
             let completion = llm::Completion {
                 reasoning_dropped: Box::default(),
                 display_replay: Box::default(),

@@ -283,7 +283,7 @@ impl Backend {
                 self.turns.structured(input)?;
             }
             Some(_) | None => {
-                self.turns.close(true)?;
+                self.turns.close_at_result()?;
                 if !self.turns.deliverable() && !self.turns.ready.is_empty() {
                     return Err(Rejection::StructuredBoundary);
                 }
