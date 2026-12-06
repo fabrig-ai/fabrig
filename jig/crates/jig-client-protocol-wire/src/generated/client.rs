@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x2e, 0xba, 0xa8, 0x90, 0x95, 0x5a, 0x38, 0xaa, 0xfa, 0x17, 0x06, 0x3b, 0xee, 0x28, 0x9d, 0xd4, 0x06, 0x4e, 0xee,
-    0x30, 0x00, 0xed, 0x3d, 0xcd, 0xe6, 0x38, 0x0f, 0x28, 0xf3, 0x56, 0x82, 0xcf,
+    0x5e, 0xc3, 0xea, 0xba, 0x3c, 0xe1, 0xcf, 0x74, 0x5f, 0xe9, 0x86, 0xcc, 0xa8, 0xba, 0xcd, 0x62, 0xa6, 0xc8, 0x46,
+    0x6a, 0x61, 0x7b, 0xaa, 0x75, 0x11, 0x04, 0x46, 0xbf, 0xe3, 0x1c, 0x0c, 0x46,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -50,7 +50,6 @@ pub struct Limits {
     pub chip_work_tool_tool: u32,
     pub result_field_name: u32,
     pub result_field_value: u32,
-    pub chip_fields_name_some: u32,
     pub closing_fields_connectors_some: u32,
     pub ending_failed_fields_reason_some: u32,
     pub ending_cancelled_fields_reason_some: u32,
@@ -500,7 +499,6 @@ pub const CEILINGS: Limits = Limits {
     chip_work_tool_tool: 65_536,
     result_field_name: 65_536,
     result_field_value: 65_536,
-    chip_fields_name_some: 256,
     closing_fields_connectors_some: 32,
     ending_failed_fields_reason_some: 262_144,
     ending_cancelled_fields_reason_some: 262_144,
@@ -950,7 +948,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "chip_work_tool_tool",
     "result_field_name",
     "result_field_value",
-    "chip_fields_name_some",
     "closing_fields_connectors_some",
     "ending_failed_fields_reason_some",
     "ending_cancelled_fields_reason_some",
@@ -1404,7 +1401,6 @@ impl Limits {
             self.chip_work_tool_tool,
             self.result_field_name,
             self.result_field_value,
-            self.chip_fields_name_some,
             self.closing_fields_connectors_some,
             self.ending_failed_fields_reason_some,
             self.ending_cancelled_fields_reason_some,
@@ -1859,7 +1855,6 @@ impl Limits {
             chip_work_tool_tool: self.chip_work_tool_tool.min(most),
             result_field_name: self.result_field_name.min(most),
             result_field_value: self.result_field_value.min(most),
-            chip_fields_name_some: self.chip_fields_name_some.min(most),
             closing_fields_connectors_some: self.closing_fields_connectors_some.min(most),
             ending_failed_fields_reason_some: self.ending_failed_fields_reason_some.min(most),
             ending_cancelled_fields_reason_some: self.ending_cancelled_fields_reason_some.min(most),
@@ -2322,7 +2317,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHIP_WORK_TOOL_TOOL,
     paths::RESULT_FIELD_NAME,
     paths::RESULT_FIELD_VALUE,
-    paths::CHIP_FIELDS_NAME,
     paths::CLOSING_FIELDS_CONNECTORS,
     paths::ENDING_FAILED_FIELDS_REASON,
     paths::ENDING_CANCELLED_FIELDS_REASON,
@@ -3158,7 +3152,6 @@ pub mod paths {
     pub const CHIP_FIELDS_EXECUTOR: Path = Path::new("ChipFields.executor");
     pub const CHIP_FIELDS_PHASE: Path = Path::new("ChipFields.phase");
     pub const CHIP_FIELDS_DETAILS: Path = Path::new("ChipFields.details");
-    pub const CHIP_FIELDS_NAME: Path = Path::new("ChipFields.name");
     pub const CHIP_FIELDS_TAIL: Path = Path::new("ChipFields (tail)");
     pub const CHIP_ROW_PARENT: Path = Path::new("ChipRow.parent");
     pub const CHIP_ROW_VALUE: Path = Path::new("ChipRow.value");
@@ -15781,7 +15774,6 @@ pub struct ChipFields {
     pub executor: ChipExecutor,
     pub phase: Phase,
     pub details: u32,
-    pub name: Option<Box<[u8]>>,
 }
 
 // Record: ChipFields.
@@ -15792,13 +15784,11 @@ impl ChipFields {
         skein_codec::bounds::Node::Named("ChipExecutor"),
         skein_codec::bounds::Node::Named("Phase"),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, chip_fields_name_some) },
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 33;
+    pub const ENCODED_AT_ZERO: u64 = 28;
 }
 
 impl Record for ChipFields {
@@ -15828,7 +15818,6 @@ impl Record for ChipFields {
         field::write(field::Nested, &self.executor, limits, out, paths::CHIP_FIELDS_EXECUTOR)?;
         field::write(field::Nested, &self.phase, limits, out, paths::CHIP_FIELDS_PHASE)?;
         field::write(field::U32, &self.details, limits, out, paths::CHIP_FIELDS_DETAILS)?;
-        field::write(field::Optional { item: field::Text { limit: limits.chip_fields_name_some.min(CEILINGS.chip_fields_name_some) } }, &self.name, limits, out, paths::CHIP_FIELDS_NAME)?;
         Ok(())
     }
 
@@ -15839,7 +15828,6 @@ impl Record for ChipFields {
             executor: field::read(field::Nested, limits, reader, paths::CHIP_FIELDS_EXECUTOR)?,
             phase: field::read(field::Nested, limits, reader, paths::CHIP_FIELDS_PHASE)?,
             details: field::read(field::U32, limits, reader, paths::CHIP_FIELDS_DETAILS)?,
-            name: field::read(field::Optional { item: field::Text { limit: limits.chip_fields_name_some.min(CEILINGS.chip_fields_name_some) } }, limits, reader, paths::CHIP_FIELDS_NAME)?,
         })
     }
 }
@@ -15861,7 +15849,7 @@ impl ChipRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 38;
+    pub const ENCODED_AT_ZERO: u64 = 33;
 }
 
 impl Record for ChipRow {
@@ -80346,7 +80334,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.chip_work_tool_tool,
     CEILINGS.result_field_name,
     CEILINGS.result_field_value,
-    CEILINGS.chip_fields_name_some,
     CEILINGS.closing_fields_connectors_some,
     CEILINGS.ending_failed_fields_reason_some,
     CEILINGS.ending_cancelled_fields_reason_some,

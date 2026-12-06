@@ -71,7 +71,6 @@ pub fn line() -> TaskLine {
         recipe: None,
         recipes: None,
         chip: Chip {
-            name: None,
             task: TASK,
             title: DocumentText::complete(Text::new(Box::from(*b"Hello"), TEXT).expect("title")),
             executor: ChipExecutor::Party { party: 73 },

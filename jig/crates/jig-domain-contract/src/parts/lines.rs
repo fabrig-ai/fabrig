@@ -66,8 +66,6 @@ pub struct Chip {
     pub phase: PhaseLine,
     /// Nonrecursive owner facts and optional fenced live observations.
     pub details: Box<ChipDetails>,
-    /// The requester-given name, also reflected in the title.
-    pub name: Option<Box<[u8]>>,
 }
 
 /// Latest whole activity name, without transport or provisional content.

@@ -264,7 +264,6 @@ fn document(number: u64) -> contract::Task {
 
 fn document_chip(number: u64) -> contract::Chip {
     contract::Chip {
-        name: None,
         task: number,
         title: contract::DocumentText::complete(text()),
         executor: contract::ChipExecutor::Agent { charter: 1, scope: None },

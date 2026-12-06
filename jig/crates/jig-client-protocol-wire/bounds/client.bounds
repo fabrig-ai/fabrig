@@ -202,7 +202,7 @@ ChipExecutor: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
 ChipExecutorAgent: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
 ChipExecutorJob: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ChipExecutorProcedure: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-ChipFields: ceilings encoded=262465 decoded=262432; at_most(3) encoded=42 decoded=9
+ChipFields: ceilings encoded=262204 decoded=262176; at_most(3) encoded=34 decoded=6
 ChipHold: ceilings encoded=4784800 decoded=4785408; at_most(3) encoded=244 decoded=147
 ChipObservation: ceilings encoded=131114 decoded=131072; at_most(3) encoded=48 decoded=6
 ChipPhase: ceilings encoded=263 decoded=256; at_most(3) encoded=31 decoded=24
@@ -214,7 +214,7 @@ ChipPhaseOwnerFields: ceilings encoded=267 decoded=256; at_most(3) encoded=35 de
 ChipPhasePerson: ceilings encoded=27 decoded=0; at_most(3) encoded=27 decoded=0
 ChipPhaseRow: ceilings encoded=272 decoded=256; at_most(3) encoded=40 decoded=24
 ChipPhaseWaiting: ceilings encoded=262 decoded=256; at_most(3) encoded=30 decoded=24
-ChipRow: ceilings encoded=262470 decoded=262432; at_most(3) encoded=47 decoded=9
+ChipRow: ceilings encoded=262209 decoded=262176; at_most(3) encoded=39 decoded=6
 ChipWork: ceilings encoded=131081 decoded=131072; at_most(3) encoded=15 decoded=6
 ChipWorkTool: ceilings encoded=131080 decoded=131072; at_most(3) encoded=14 decoded=6
 Chips: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 decoded=3

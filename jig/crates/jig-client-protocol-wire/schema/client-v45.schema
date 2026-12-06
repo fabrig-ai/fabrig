@@ -191,7 +191,7 @@ record ChipWorkTool { call: bytes 65536 tool: bytes 65536 }
 enum ChipWork { preparing, starting, active, writing, tool: ChipWorkTool, waiting, ending }
 record ChipObservation { channel: u64 work: ChipWork since: u64 reported_at: u64 started: option u64 }
 record ResultField { name: bytes 65536 value: bytes 65536 }
-record ChipFields { task: u64 title: DocumentText executor: ChipExecutor phase: Phase details: u32 name: option text 256 = none }
+record ChipFields { task: u64 title: DocumentText executor: ChipExecutor phase: Phase details: u32 dropped name: option text 256 = none }
 record ChipRow { parent: option u32 value: ChipFields }
 record ChipPhaseOwnerFields { phase: ChipPhase details: u32 }
 record ChipPhaseRow { parent: option u32 value: ChipPhaseOwnerFields }

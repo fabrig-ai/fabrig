@@ -415,7 +415,6 @@ pub fn chip_facts(limits: &Limits, phase: ChipPhaseOwnerFields) -> List<Fact> {
     rows.push(Fact::Chip(ChipRow {
         parent: None,
         value: ChipFields {
-            name: None,
             task: u64::MAX,
             title: document_text(limits),
             executor: ChipExecutor::Agent(chip_executor_agent(None)),

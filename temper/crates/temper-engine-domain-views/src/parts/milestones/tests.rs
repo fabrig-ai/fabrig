@@ -93,7 +93,6 @@ pub(in crate::parts) fn facts(
             .push(RelatedTask {
                 number,
                 title: template.chip.title.clone(),
-                name: None,
                 executor: AGENT,
                 tracked: Some(u32::try_from(offset).unwrap()),
                 waiting,

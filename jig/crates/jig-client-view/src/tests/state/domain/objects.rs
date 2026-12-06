@@ -10,7 +10,6 @@ use skein_lib::{List, Time, Wall};
 
 pub(in crate::tests) fn chip(task: u64) -> Chip {
     Chip {
-        name: None,
         task,
         title: DocumentText::complete(text(b"title")),
         executor: ChipExecutor::Party { party: 7 },

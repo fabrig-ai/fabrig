@@ -27,8 +27,6 @@ pub struct Chip {
     pub phase: Phase,
     /// Whole live phase facts; compact `phase` remains the document's filter value.
     pub details: Box<ChipPhaseFacts>,
-    /// The requester-given name, also reflected in the title.
-    pub name: Option<Text>,
 }
 
 /// Exact producer phase with its mandatory owner metadata.

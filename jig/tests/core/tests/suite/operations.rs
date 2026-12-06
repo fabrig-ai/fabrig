@@ -626,14 +626,12 @@ fn a_rename_changes_the_title_on_watches_and_lines() {
         for (watch, chip) in [(2, assert_named_task as fn(&Document) -> &core::documents::Chip), (3, assert_named_tree)]
         {
             let (_, _, doc) = parties.deliveries.iter().rev().find(|(id, _, _)| *id == watch).expect("updated watch");
-            assert_eq!(chip(doc).name.as_deref(), Some(name));
             assert_eq!(chip(doc).title.bytes.as_ref(), name);
         }
         let query = jig_test_profile::fixtures::own_tasks();
         reads::ask(&mut world, u64::from(key), core::reads::Read::Tasks { query, live: None, ended: None });
         let core::reads::Answer::Tasks(page) = reads::latest(&world) else { panic!("tasks page") };
         let line = page.live.iter().find(|row| row.chip.number == task).expect("live chat line");
-        assert_eq!(line.chip.name.as_deref(), Some(name));
         assert_eq!(line.chip.title.bytes.as_ref(), name);
         let other = page.live.iter().find(|row| row.chip.number == sibling).expect("unnamed chat line");
         assert_eq!(other.chip.title.bytes.as_ref(), FIRST_LINE);

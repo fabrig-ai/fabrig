@@ -212,7 +212,6 @@ fn task() -> Task {
         received_count: 0,
         output: None,
         chip: Chip {
-            name: None,
             task: 9,
             title: DocumentText::complete(text(&[b't'; 32])),
             executor: ChipExecutor::Procedure { connector: jig_client_test_domain::FIRST, kind: 1 },

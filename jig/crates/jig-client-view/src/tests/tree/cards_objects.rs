@@ -24,7 +24,6 @@ use skein_lib::{Duration, Id, List, Wall};
 
 fn chip() -> Chip {
     Chip {
-        name: None,
         task: 8,
         title: DocumentText::complete(text(b"Review")),
         executor: ChipExecutor::Party { party: 1 },

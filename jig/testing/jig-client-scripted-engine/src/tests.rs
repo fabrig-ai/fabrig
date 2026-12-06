@@ -275,7 +275,6 @@ fn task() -> Task {
         received_count: 0,
         output: None,
         chip: Chip {
-            name: None,
             task: 8,
             title: DocumentText::complete(text(b"chat")),
             executor: ChipExecutor::Agent { charter: 1, scope: None },

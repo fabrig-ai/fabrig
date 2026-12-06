@@ -159,7 +159,6 @@ pub struct LiveGoal {
 pub struct RelatedTask {
     pub number: u64,
     pub title: Text,
-    pub name: Option<Box<[u8]>>,
     pub executor: ops::Executor,
     pub tracked: Option<u32>,
     /// Whether the task is in the Waiting phase.

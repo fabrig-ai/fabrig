@@ -14,7 +14,6 @@ use skein_ui::{Builder, Tree};
 
 fn chip(phase: ChipPhase, details: ChipDetails) -> Chip {
     Chip {
-        name: None,
         task: 8,
         title: DocumentText { bytes: text(b"partial title"), cut: true },
         executor: ChipExecutor::Agent { charter: 1, scope: None },

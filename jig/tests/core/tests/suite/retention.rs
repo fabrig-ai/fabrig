@@ -599,7 +599,6 @@ fn a_renamed_chat_keeps_its_title_after_summary_compaction() {
     let core::reads::EndedGroup::Rows { rows, .. } = &page.ended else { panic!("ended lines") };
     let row = rows.iter().find(|line| line.chip.number == task).expect("summary line");
     for chip in [&ended_chip, &row.chip] {
-        assert_eq!(chip.name.as_deref(), Some(name.as_slice()));
         assert_eq!(chip.title, core::documents::Text { bytes: name.as_slice().into(), cut: false });
     }
 }

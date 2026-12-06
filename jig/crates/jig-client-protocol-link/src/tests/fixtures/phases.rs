@@ -8,8 +8,19 @@ pub fn phases() -> [(w::Chip, c::Chip); 1] {
 }
 
 pub fn phase_owner() -> (w::Chip, c::Chip) {
+    let mut expected = chip();
+    expected.details = Box::new(c::ChipPhaseFacts {
+        phase: c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false },
+        details: Box::new(chip_details()),
+    });
+    (chip_with_title(b""), expected)
+}
+
+pub fn chip_with_title(title: &[u8]) -> w::Chip {
+    let w::Fact::Chip(mut root) = chip_root_fact() else { panic!("chip root fixture") };
+    root.value.title.bytes = title.into();
     let rows = [
-        chip_root_fact(),
+        w::Fact::Chip(root),
         w::Fact::ChipPhase(w::ChipPhaseRow {
             parent: Some(0),
             value: w::ChipPhaseOwnerFields {
@@ -23,13 +34,7 @@ pub fn phase_owner() -> (w::Chip, c::Chip) {
         }),
         w::Fact::ChipDetails(Box::new(wire_owner_chip_details_row())),
     ];
-    let record = chip_from_rows(&rows);
-    let mut expected = chip();
-    expected.details = Box::new(c::ChipPhaseFacts {
-        phase: c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false },
-        details: Box::new(chip_details()),
-    });
-    (record, expected)
+    chip_from_rows(&rows)
 }
 pub fn chip_root_fact() -> w::Fact {
     jig_client_test_records::chip_root_fact()
