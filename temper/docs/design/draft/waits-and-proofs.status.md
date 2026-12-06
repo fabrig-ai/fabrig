@@ -12,4 +12,4 @@
   - 9: the stock charters and `.temper/charters/goal.md` say what 9 lists.
   - 10: `jig/docs/design/protocol/store/records.md`, 1 keeps no delegate's `wake` mark or result's forced flag; `temper/docs/design/domain/agent/standing.md`, 8 and template 7's shape in `temper/docs/design/protocol/configuration/stock-settings.md`, 1 keep no cadence, last cadence wake or named topics; `temper/docs/design/domain/findings.md`, 2 keeps no proof, claim, `claimed` state, flake rate, trials or evidence.
 - **Design departs:** none.
-- **Open:** 13, 1.
+- **Open:** none.

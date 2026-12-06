@@ -9,7 +9,9 @@ an instant, any task it reads, any topic. And the design closes a
 finding by an agent's act or by a claim nothing checks, but a red. This draft makes time,
 attention and proof mechanics, and leaves agents the judgement alone.
 Where it narrows another draft, that draft says so where it is
-narrowed (12). Its reasons are in
+narrowed (12). It keeps no path for an upgrade: the one deployment is
+the user's own, and what its redeploy needs is listed for its operators
+(13) (the user, 2026-12-06). Its reasons are in
 [waits-and-proofs.notes.md](waits-and-proofs.notes.md).
 
 ## 1. In one page
@@ -40,7 +42,8 @@ narrowed (12). Its reasons are in
    finding routed to it is claimed or returned, and the goal never
    waits for the proof.
 7. **Charters** (9), **the store and the wires** (10), **how it's
-   tested** (11), **the other drafts** (12).
+   tested** (11), **the other drafts** (12), **what the redeploy
+   needs** (13).
 
 ## 2. Where it starts
 
@@ -113,8 +116,8 @@ document:
 ## 5. A standing role's cadence and topics
 
 Built before 6 withdraws the tools a role sets them with today, so no
-role goes a week without its report's wake (the drafter, from the
-review).
+build between the two leaves a role without its report's wake (the
+drafter, from the review).
 
 - **Its cadence is data.** Template 7 carries a role's cadence, the
   stock's Mondays at 06:00 UTC, weekly; `role start` may name another,
@@ -131,20 +134,6 @@ review).
 - **Its next turn** is the first instant its cadence names after its
   last cadence wake, which its record keeps, so a restart near the
   turn neither skips nor repeats it.
-- **A live role at the cutover:** the build that installs cadences gives
-  each live standing role its template's cadence, or the stock's, and
-  removes each repeating timer the role holds in the same decision,
-  since those timers are the weekly report's that the cadence now
-  wakes: its last cadence wake is that timer's last firing, and a wake
-  of it already queued is that turn's, so no role is woken twice. A
-  one-shot timer ends at its instant. The topics a live role
-  subscribed to itself stay as its named topics.
-- **A role pinned to old words** (`jig/docs/design/domain/model.md`, 13): a
-  cadence wake reaches a role whose charter revision has no part on
-  `cadence` under the `timer` reason, which its parts know; and from
-  this build a standing role's repeating timer is refused, `Refused:
-  your weekly wake is your cadence; set no timer for it`, so a role
-  told by its old words to set its report's timer can't wake twice.
 - **A role's other timers go with 6:** "the subscriptions and timers for
   what comes next" are replaced by its cadence, its named topics, its
   holdings and the backstop's reminders.
@@ -213,42 +202,16 @@ standing role is 5's.
   procedure subscribed to a topic among them
   (`jig/docs/design/domain/model.md`, 7.3), and declares them to no agent of
   any application, since 3 is jig's rule (the user, 2026-12-06).
-- **The cutover,** in the build that lands 6:
-  - *The host tools' contract* takes its next version, 27 on this
-    draft's base, or the next after any landed meanwhile
-    (`temper/docs/design/protocol/wires.md`, 7): `message`'s and
-    `finding`'s `until` lose `at`; `start`, `change`, `delegate` and
-    `amend` gain `wake`; no charter declares the subscribe family; each
-    kept declaration that changes gets its adapter, as every version's
-    does. A goal that adds an act, as 8's `finding return`, takes a
-    version of its own. An attempt on an older contract that calls
-    `subscribe`, `unsubscribe` or `subscribe_forge`, or defers until
-    `at`, is answered with the act that replaces it: `Refused: no agent
-    subscribes or names a time. A delegate's result you must hear: mark
-    it wake with amend. A question you can't answer yet: defer it until
-    an answer you asked for or a task of your work. What else your work
-    brings reaches you by itself`.
-  - *Pinned charters:* a live task keeps the charter revision it was
-    made in until it moves (`jig/docs/design/domain/model.md`, 13), so a run
-    told by its old words to subscribe learns from that refusal at its
-    first call.
-  - *What live tasks hold:* a work agent's task watches end with their
-    targets, its timers at their instant or six hours, as before. Its
-    topic subscriptions are reconciled in the cutover's first decision:
-    the store keeps no mark of who made one, so each a work agent holds
-    is kept where its live work requires it (a goal's branch landings,
-    the findings topic of a finding's holder, a work item's topic) and
-    removed otherwise; a row the core would make is kept, whoever made
-    it. A standing role's were settled by 5.
-  - *The `at` variant* of a stored deferral is an enum variant, which
-    the tombstone rule doesn't cover
-    (`skein/docs/design/data/codec/README.md`, 3): it stays in jig's tasks
-    store and temper's client layout, admission refusing a new one.
-    Every `at` deferral has ended six hours after the cutover; a later
-    change, once dev.fabrig.ai has run that long past it, removes the
-    variant with a written store job
-    (`jig/docs/design/protocol/store/layouts.md`, 6) and the client layout's
-    converter.
+- **The host tools' contract** takes its next version, as every change
+  to its tools does (`temper/docs/design/protocol/wires.md`, 7):
+  `message`'s and `finding`'s `until` lose `at`; `start`, `change`,
+  `delegate` and `amend` gain `wake`; no charter declares the subscribe
+  family. A goal that adds an act, as 8's `finding return`, takes a
+  version of its own.
+- **A stored deferral's `at`** stays in jig's tasks store and temper's
+  client layout, an enum variant whose removal no plan derives
+  (`skein/docs/design/data/codec/README.md`, 3); admission refuses a new
+  one.
 
 ## 7. Findings closed by proof
 
@@ -324,10 +287,14 @@ standing role is 5's.
     5.8) a run of that check's job, in which every one of its ids ran;
     it failed where any of them failed. With no opportunity counted, its
     rate is unknown and its proof becomes a person's acceptance.
-  - *Its count:* the fewest clean trials a flake of that rate passes by
-    luck less than 5% of the time, 29 for one failing one run in ten, 8
-    for one in three. A fixed count would prove little: a one-in-ten
-    flake passes three in a row by luck 73% of the time.
+  - *Its count:* the fewest clean trials that a flake failing at its
+    rate's lower bound passes by luck less than 5% of the time, the
+    bound Wilson's interval at 95% confidence (the user, 2026-12-06):
+    so a short or rare history asks for more trials, with no figure of
+    its own. One failure in 2 runs asks for 31 trials, 10 in 100 for
+    53, 33 in 100 for 11. A fixed count would prove little: a flake
+    failing one run in ten passes three in a row by luck 73% of the
+    time.
   - *Its job:* pinned to the first cleared revision of the base holding
     the claim's integration, it runs the flake's ids alone, a fresh
     process each trial, within the wall limit of the tier its tests
@@ -451,8 +418,7 @@ What changes:
   weekly timer and "Set the subscriptions and timers for what comes
   next" go; a person task's result reaches the role by itself; the
   weekly report is woken by the role's cadence (5), and each part's
-  `on:` line names `cadence`, a check of its words allowing the legacy
-  `timer` reason while a restored timer can still wake a role.
+  `on:` line names `cadence` in place of `timer`.
 - **The triager's,** besides: a finding is settled by one act, or
   deferred until an answer the triager asked for; the instant and the
   grouping deferral go (7).
@@ -473,8 +439,7 @@ Each member is added with a default
   needs one; a flake's frozen rate and its loop's trials passed; its
   proof's evidence (the run, the trials, or the person and the
   instant); the `claimed` state, an added variant of its state.
-- **The host tools' contract,** as 6's cutover says.
-- **A deferral's `at`,** as 6's cutover says.
+- **The host tools' contract** and **a deferral's `at`,** as 6 says.
 
 ## 11. How it's tested
 
@@ -487,10 +452,7 @@ Each member is added with a default
   routed finding deferred until an instant closes and lands.
 - **5:** temper's engine world: a role started from template 7 woken
   by its cadence with no timer of its own; a role started with a named
-  topic hearing its news; a role live at the cutover holding a weekly
-  timer woken once, by its cadence alone; a role pinned to a charter
-  revision with no `cadence` part, whose Now names no timer, woken under
-  `timer` by its cadence and refused a new weekly timer.
+  topic hearing its news; its next turn kept across a restart.
 - **6:** jig's tasks world: a deferral `until` an instant, or a task
   outside the holder's work, refused with its words; one until a
   delegate's end, the holder's own end or an `after` task admitted; a
@@ -502,11 +464,7 @@ Each member is added with a default
   requester's park, and the same across a restore, offered before any
   closer is made; a marked non-last delegate under `never` waking its
   requester; a finish's cancelled marked delegate waking nothing; the
-  stuck walk following a marked delegate. temper's: an old contract's
-  `subscribe` refused with the cutover's words; a restored goal holding
-  its branch's landings topic, made by the core, and a topic it
-  subscribed to itself, keeping the first and losing the second at the
-  cutover.
+  stuck walk following a marked delegate.
 - **7:** temper's forge world: a `qa` finding claimed with a test,
   `claimed` at its integration and closed by the first enumerated run
   reporting that test passed; the same failing, and the same with the
@@ -515,7 +473,8 @@ Each member is added with a default
   revert of the claim's change sending a `claimed` finding back; a
   person's acceptance closing a `person` finding, and its silence
   raised after six hours; a flake claimed, its rate frozen at the
-  integration, its loop run to its count and closing it, a failed trial
+  integration, its count from Wilson's lower bound, its loop run to
+  that count and closing it, a failed trial
   sending it back, and its trials resumed across a restore.
 - **8:** temper's forge world: a goal's closer held with a routed
   finding unclaimed, the escalation naming it; landing once a change
@@ -527,8 +486,7 @@ Each member is added with a default
   land step taking a new head checking again.
 - **9, after the milestone:** temper's stock tests: no stock charter, and
   not `.temper/charters/`, declares the subscribe family or tells an
-  agent to subscribe or set a timer, a part's `on:` line allowed the
-  legacy `timer` reason.
+  agent to subscribe or set a timer.
 
 ## 12. The other drafts
 
@@ -550,13 +508,25 @@ here:
 - `temper/docs/design/draft/fuzzy-campaigns.md`, 7: a finding a campaign
   files is closed by its proof, not by a landing that names it.
 
-## 13. Open questions
+## 13. At the redeploy
 
-1. **A short history overstates a flake's rate.** A flake seen once in
-   its first two runs reads as one in two, and asks for 5 clean trials
-   where its long-run rate might ask for 29. Recommendation: count from
-   the rate's lower bound at 95% confidence (Wilson's interval), which
-   asks for more trials the shorter the history, with no new figure.
-   Alternative: a least number of opportunities before a rate counts,
-   a person's acceptance until then, that number a figure the user
-   sets.
+What the deployment's operators do when each goal reaches it; nothing
+else is needed:
+
+- **`roles`:** each live standing role still holds the weekly timer it
+  set itself, and would wake twice, by it and by its cadence. Cancel
+  those timers or restart the roles.
+- **`waits`:** live tasks keep their charter revision, and the timers and
+  topic subscriptions they made themselves, until they end; a run told
+  by its old words to `subscribe` is refused the undeclared tool.
+  Restart a live goal or role to give it the new words, or let it
+  finish.
+- **`acceptance`:** a goal live when it lands has its routed findings
+  checked at its close; its brief's "Findings you fix" tells it how.
+  `.temper/charters/goal.md` changes in this goal and in `waits`, each
+  with the owners' sign-off (`temper/docs/design/domain/forge/temper-dir.md`,
+  5).
+
+## 14. Open questions
+
+None: the user settled them on 2026-12-06.
