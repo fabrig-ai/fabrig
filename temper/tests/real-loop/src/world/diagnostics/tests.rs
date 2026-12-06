@@ -108,7 +108,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         91,
         1,
         Box::new(charters),
-        Box::new([EffortLevels::empty()]),
+        Box::new([CatalogueModel { name: b"model-0".as_slice().into(), efforts: EffortLevels::empty() }]),
     );
     let reply_to = || ReplyTo::new(Token::new(1));
     let mut out = Queue::uncapped();

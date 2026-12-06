@@ -612,10 +612,18 @@ fn slash_model_applies_from_the_next_activation() {
     world.settle();
     world.assert_ended(Ending::Report(b"First answer".to_vec()));
     let queries = world.queries();
-    assert_eq!(queries.len(), 3);
-    assert_eq!(queries[0].model.as_ref(), b"fake");
-    assert_eq!(queries[1].model.as_ref(), b"fake");
-    assert_eq!(queries[2].model.as_ref(), b"alternate");
+    let [first, resumed] = queries.as_slice() else { panic!("expected two queries with no summary in between") };
+    assert_eq!(first.model.as_ref(), b"fake");
+    assert_eq!(resumed.model.as_ref(), b"alternate");
+    assert!(resumed.messages.starts_with(&first.messages), "the alternate model sees the original prompt");
+    previous_finish_position(resumed);
+    let appended = &resumed.messages[first.messages.len()..];
+    assert!(
+        appended.iter().filter(|message| message.role == api::Role::User).any(|message| {
+            message.parts.iter().any(|part| matches!(part, api::Part::Text { text } if contains(text, b"next")))
+        }),
+        "the follow-up reaches the alternate model: {appended:?}"
+    );
     assert_eq!(world.exit(), Some(kernel::Exit::Code(0)));
 }
 
