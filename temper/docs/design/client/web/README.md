@@ -125,8 +125,8 @@ The documents:
   the switch in the
   folded rail open and closed and at a phone's chat bar, and the night's
   shadows against their day values (`look.md`, *Shadows keep their colour*). Check
-  the faint top-right glow without rings and readability on every other
-  page; refine the first night palette with the user. Run the history
+  readability on every other page in the graphite night, the look request
+  `brief-graphite`'s refinement of the first palette. Run the history
   story's phone Ask row (`testing.md`, 6, story 11) and night reload row after landing.
   Default: tokens, focused tables and gallery prints establish no
   rendered equality or browser runtime result.

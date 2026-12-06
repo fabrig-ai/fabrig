@@ -19,7 +19,7 @@ above, with no CPU figure on record. Their render check against
 `team/team.html` follows landing (`../README.md`, section 5, *Team after
 landing*).
 
-`look.md` and `gallery.md`, sections 1 and 2 have the day and night tokens, glow, moon/sun
+`look.md` and `gallery.md`, sections 1 and 2 have the day and night tokens, moon/sun
 switch and `night-home`, `night-ask` and `night-chat-split` gallery states;
 their prints derive `data-night` from the kept look. The scoped day
 palettes preserve Accounts and connection fallbacks; the stronger night
