@@ -76,6 +76,10 @@ pub enum ReportedFact {
 
 /// protocol -> domain
 #[derive(PartialEq, Eq, Debug)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(clippy::large_enum_variant, reason = "checkout terminals move their fixed-capacity diagnostics inline")
+)]
 pub enum Event {
     /// Terminal for `EncodeFinish`.
     FinishEncoded {
