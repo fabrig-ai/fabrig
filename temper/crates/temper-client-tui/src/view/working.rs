@@ -204,7 +204,7 @@ fn request_time(root: &Domain, chat: &Chat) -> Option<Wall> {
     Some(task.made)
 }
 
-// Only these waits turn into the shared running line's count of delegates.
+// Only these waits turn into the shared running line's delegate wait.
 fn delegate_wait(chat: &Chat, root: &Domain) -> bool {
     let client = root.client();
     let Some(task) = chat.task(client) else { return false };
@@ -305,7 +305,7 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, show_thinking: b
     } else {
         *seen = None;
         if !delegate_wait(chat, root)
-            && let Some(wait) = shared::running(root, words.view())
+            && let Some(wait) = shared::running(root, words.view(), wall)
         {
             Row::Waiting(wait)
         } else {

@@ -680,7 +680,7 @@ impl Tui {
     pub const fn box_written(&self) -> u64 {
         self.box_written
     }
-    /// The terminal and build facts of the two-line header (client/tui/pages/README.md, 3).
+    /// The terminal and build facts of the two-line header (client/tui/pages/header.md).
     pub fn header(&mut self, plain: bool, version: Box<[u8]>) {
         self.plain = plain;
         self.version = version;

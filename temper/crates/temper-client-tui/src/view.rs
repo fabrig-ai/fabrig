@@ -822,7 +822,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.list = None;
                     foot.reply = Box::default();
                 } else {
-                    foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
+                    foot.waiting = waiting::read(root, foot.columns, wall, view.waiting_first.is_some(), &view.words);
                 }
             }
             Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => {

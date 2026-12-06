@@ -63,8 +63,8 @@ pub fn joined_brief(_w: &Words, brief: &all_home::Brief) -> Box<[u8]> {
 }
 /// A Home chat row's state (temper/docs/design/client/pages/README.md, Home, Chats).
 #[must_use]
-pub fn chat_state(line: &c::TaskLine, me: &c::Me, w: &Words) -> Box<[u8]> {
-    crate::common::chats::row_state(line, me, w).1
+pub fn chat_state(root: &Domain, line: &c::TaskLine, me: &c::Me, w: &Words) -> Box<[u8]> {
+    crate::common::chats::row_state(Some(root), line, me, w).1
 }
 /// A launchpad chat's state class (temper/docs/design/client/tui/pages/launchpad.md, 4).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -76,8 +76,17 @@ pub enum ChatState {
 
 /// The same words as `chat_state`, with their class for the launchpad's paints.
 #[must_use]
-pub fn chat_state_with_class(line: &c::TaskLine, me: &c::Me, w: &Words) -> (Box<[u8]>, ChatState) {
-    let (style, words) = crate::common::chats::row_state(line, me, w);
+pub fn chat_state_with_class(root: &Domain, line: &c::TaskLine, me: &c::Me, w: &Words) -> (Box<[u8]>, ChatState) {
+    classified(crate::common::chats::row_state(Some(root), line, me, w))
+}
+
+/// The launchpad's work rows keep the task's status, not a chat row's delegate tag.
+#[must_use]
+pub fn work_state_with_class(line: &c::TaskLine, me: &c::Me, w: &Words) -> (Box<[u8]>, ChatState) {
+    classified(crate::common::chats::row_state(None, line, me, w))
+}
+
+fn classified((style, words): (skein_ui::Style, Box<[u8]>)) -> (Box<[u8]>, ChatState) {
     let class = if style == crate::look::STATUS_YOURS {
         ChatState::Waiting
     } else if style == crate::look::STATUS_ACTIVE {
@@ -136,8 +145,8 @@ pub struct RunCount {
 }
 /// The running line's words (temper/docs/design/client/pages/README.md, The running line).
 #[must_use]
-pub fn running(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
-    crate::common::terminal::running_words(root, w)
+pub fn running(root: &Domain, w: &Words, now: Wall) -> Option<Box<[u8]>> {
+    crate::common::terminal::running_words(root, w, &mut Times::new(now))
 }
 /// The picker's closed line (temper/docs/design/client/pages/README.md, the quiet line).
 #[must_use]

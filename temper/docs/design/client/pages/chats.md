@@ -37,7 +37,12 @@
     one state in both places, and "Closed" for every ended chat, as the
     filter says it; the user's pick, 10-23), in lower case by the look
     alone (the terminal keeps its words), `.state-needs` while it waits on
-    the person: the tokens `STATUS_YOURS` and `STATUS_WAITING`. Its age is
+    the person: the tokens `STATUS_YOURS` and `STATUS_WAITING`. A chat
+    waiting on its delegates says a row's state, "waiting on a goal",
+    "waiting on 3", "waiting on 1" until its lone delegate's read answers,
+    the page holding that read for each live line under its filter, none
+    under "Closed" (`../tui/pages/waiting.md`, 3, *A row's state* and
+    *The lone delegates' reads*). Its age is
     Home's short form (`../view.md`, 6, *span*): when it ended or was last active.
     Under it `.line`, its title, `.goal-row.ended .line` on an ended chat.
     A row names no project: the page is one project's. Its own spend, "N

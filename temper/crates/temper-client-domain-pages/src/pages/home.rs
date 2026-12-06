@@ -4,11 +4,7 @@ pub mod dashboard;
 mod progress;
 pub use progress::{PROGRESS_ROWS, Progress, ProgressPiece, ProgressPurpose, ProgressShares, progress};
 
-use super::{
-    Request,
-    launchpad::{LoneDelegates, StatusTab},
-    welcome,
-};
+use super::{Request, launchpad::StatusTab, welcome};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
@@ -41,7 +37,6 @@ pub struct Home {
     pub(super) launchpad: bool,
     pub(super) status_tab: Option<StatusTab>,
     pub(super) dial: Option<super::how::DialWatch>,
-    pub(super) lone_delegates: Option<LoneDelegates>,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
@@ -98,7 +93,6 @@ impl Home {
             launchpad,
             status_tab: None,
             dial: None,
-            lone_delegates: None,
             status: StatusWatch::Waiting,
             dashboard: None,
             document: None,
@@ -178,14 +172,7 @@ impl Home {
             self.dashboard = Some(dashboard::Reads::open(self.project, next, out));
         }
     }
-    pub(super) fn leave_lone_delegates(&mut self, out: &mut Queue<Request>) {
-        if let Some(reads) = self.lone_delegates.take() {
-            reads.leave(out);
-        }
-    }
-
     pub(super) fn leave(&mut self, out: &mut Queue<Request>) {
-        self.leave_lone_delegates(out);
         if let Some(tab) = self.status_tab.take() {
             tab.leave(out);
         }
@@ -819,11 +806,31 @@ pub(super) fn entry_project(pages: &super::Pages) -> Option<u32> {
 /// Whether To begin shows for the rail: on Home and on Ask temper's page alone
 /// (temper/docs/design/client/view-navigation.md, 1, *While To begin shows*).
 #[must_use]
-pub fn beginning(root: &dyn Root, project: u32, wall: Wall) -> bool {
-    entry_project(root.pages()) == Some(project) && facts(root, project, wall).to_begin()
+pub fn beginning(root: &dyn Root, project: u32, _wall: Wall) -> bool {
+    entry_project(root.pages()) == Some(project) && entry_facts(root, project).to_begin()
 }
 #[must_use]
 pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
+    let mut facts = entry_facts(root, project);
+    let home = if root.pages().address() == &(crate::Address::Home { project }) { root.pages().home() } else { None };
+    if !facts.to_begin()
+        && let Some(home) = home
+    {
+        facts.status = match home.status_too_large(root.client()) {
+            Some(refused) => Status::TooLarge(refused),
+            None => home.shown_status(),
+        };
+        facts.landing_queue = dashboard::read_landing_queue(root, project);
+        facts.mode = home.mode();
+        if home.document.is_some() {
+            facts.refreshing_from = home.refreshing_from;
+        }
+        facts.decided = root.pages().decided(Some(project), wall);
+    }
+    facts
+}
+
+fn entry_facts(root: &dyn Root, project: u32) -> Facts {
     let home = if root.pages().address() == &(crate::Address::Home { project }) { root.pages().home() } else { None };
     let me = root.pages().me(root.client());
     let chats = root.pages().chats();
@@ -867,7 +874,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         }
         skip_refused = home.skip_refused;
     }
-    let mut facts = Facts {
+    Facts {
         chat,
         ways,
         offered,
@@ -880,22 +887,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         status: Status::Unknown,
         landing_queue: Ok(None),
         decided: None,
-    };
-    if !facts.to_begin()
-        && let Some(home) = home
-    {
-        facts.status = match home.status_too_large(root.client()) {
-            Some(refused) => Status::TooLarge(refused),
-            None => home.shown_status(),
-        };
-        facts.landing_queue = dashboard::read_landing_queue(root, project);
-        facts.mode = home.mode();
-        if home.document.is_some() {
-            facts.refreshing_from = home.refreshing_from;
-        }
-        facts.decided = root.pages().decided(Some(project), wall);
     }
-    facts
 }
 
 /// To begin's ways step, independent of whether Home is held or was skipped.
@@ -1177,8 +1169,9 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
     }
 }
 
-/// Reconcile the current Home's look, including the launchpad's visible Status tab.
+/// Reconcile the current Home after its page or forge facts change, including the launchpad's visible Status tab.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
+    super::lone_delegates::configure_home(root, env);
     super::all_home::look(root, env);
     if let crate::Address::Home { project } = *root.pages().address()
         && !root.pages().work_rows.is_empty()

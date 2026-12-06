@@ -3565,6 +3565,79 @@ fn chats_keep_live_then_ended_status_age_names_and_events() {
 }
 
 #[test]
+fn home_chat_rows_name_the_delegate_count() {
+    const CHATS: usize = 1; // One live chat and no closed chats.
+    let mut chats = chat_fixture(CHATS, 0, false, false);
+    let row = chats.live.rows.get_mut(0).unwrap();
+    row.waits_on = c::WaitsOn::Delegates;
+    row.chip.details.details.live_delegates = f::chats::DELEGATES;
+    let view = timed_view(&home_chats(chats), true);
+    assert!(f::find(view.tree(), Role::Link, b"README, waiting on 3, 4 min").is_some());
+}
+
+#[test]
+fn a_home_chat_names_a_lone_goal_after_its_watch_answers() {
+    use jig_client::{Down, UnlinkedRequest, Watchable};
+    let mut chats = chat_fixture(1, 0, false, false);
+    let chat = chats.live.rows.get_mut(0).unwrap();
+    chat.waits_on = c::WaitsOn::Delegates;
+    chat.chip.details.details.live_delegates = 1;
+    let mut child = super::chats::line();
+    child.chip.task = f::delegation::CHANGE;
+    child.requester = c::Requester::Task(chat.chip.task);
+    child.recipes = Some(c::WorkRecipes {
+        name: b"goal".as_slice().into(),
+        source: Box::default(),
+        revision: 1,
+        shown: b"goal".as_slice().into(),
+    });
+    let (mut root, _) = home_documents(
+        forge_rows(true),
+        false,
+        true,
+        Some(NeedsFixture { objects: &[], delivered: true, decided: true }),
+        Some(chats),
+    );
+    // To begin hides the rows and their delegate reads until skipped.
+    let out = drive(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::SkipToBegin) });
+    let mut delegate_watch = None;
+    for request in &out {
+        if let d::Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
+                },
+        } = request
+            && query.requester == Some(child.requester)
+        {
+            delegate_watch = Some(*watch);
+            break;
+        }
+    }
+    let watch = delegate_watch.expect("Home lone delegate watch");
+    for (answered, name, line) in [
+        (false, "README, waiting on 1, 4 min", "waiting on 1 · 4 min"),
+        (true, "README, waiting on a goal, 4 min", "waiting on a goal · 4 min"),
+    ] {
+        if answered {
+            deliver(
+                &mut root,
+                watch,
+                c::Delivery::Tasks(Box::new(c::Tasks {
+                    rows: List::from_boxed(Box::new([child.clone()])),
+                    more: false,
+                    ended_mark: 0,
+                    live_tail: None,
+                })),
+            );
+        }
+        let view = timed_view(&root, true);
+        let link = main_find(view.tree(), Role::Link, name.as_bytes());
+        contains(&f::nodes_text(subtree(view.tree(), link)), line);
+    }
+}
+
+#[test]
 fn home_does_not_count_an_unfinished_live_chat_window() {
     let root = home_chats(chat_fixture(2, 0, true, false));
     for browser in [false, true] {

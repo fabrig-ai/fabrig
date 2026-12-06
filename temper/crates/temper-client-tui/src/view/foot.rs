@@ -268,7 +268,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         if rename.is_some() || place.is_some() || signing_in || list.is_some() || !(pane || talking.is_some()) {
             None
         } else {
-            lists::reply(root, tui, words)
+            lists::reply(root, tui, words, wall)
         };
     let mut reply = List::uncapped();
     if let Some(standing) = standing {
