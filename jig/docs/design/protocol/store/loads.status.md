@@ -5,3 +5,4 @@
 
 - **Not yet:** 1: a page whose first row passes the asker's decoded bytes trips the progress assertion rather than refusing as `Cause::RowPastPage`. [in flight: change 3113]
   the reference-binary crash and fake-store gaps remain `testing.status.md`, 1.
+- **Not yet:** 4: keep the ended-work index with the decision that ends a work root. [in flight: change 36114]

@@ -157,7 +157,7 @@ pub enum Layouts {
   is out, the owner may read other ranges of the map through
   `Store::job_read`, its ranges named as the running job's keys
   are: relative to the application's tag for the application's job,
-  whole for jig's, whose job reads the tasks child's rows.
+  whole for jig's.
 - **The answer:** the writes, puts and erases of whole keys (the
   application's relative to its tag), each within skein-kv's bounds,
   together within the store's commit edge (`records.md`, 4) less the
@@ -211,11 +211,22 @@ pub fn page(job: &str, page: &JobPage, store: &mut Store) -> Result<JobAnswer, J
 ```
 
 `OpenRefusal::Job { owner: Owner, job: Box<str>, key: Option<Box<[u8]>>, why: Box<str> }`.
-jig's dispatch names `escalation-deciders`, reading the live tasks'
-hot rows it needs through the store while its page is out (1), and
-temper's names `deleted-repository-forge-rows`: a landing that brings a
-job adds its arm, and a name a dispatch does not know is its refusal,
-`why` saying so.
+Jig's dispatch names `escalation-deciders`, reading live tasks' hot
+rows through the store while its page is out (1); temper's names
+`deleted-repository-forge-rows` among its jobs. A name the owner's
+dispatch does not know is a refusal.
+
+**`ended-work-by-project`,** the tasks child's job, fills the new index
+(`loads.md`, 4) without converting any layout. It walks the summaries
+(first), not the full ended records in history logs, which jobs do not
+read. For each summary whose work is its task number, it puts the
+index row if the project's policy exists and the project has no deletion
+in progress. A summary with no work gets no row. It then walks the
+`Forgotten` stage of retention (`retention.md`, 6.4); for each row whose
+summary remains, it erases the index key by project, original end time
+and task. A missing summary has supplied no row to erase. Each walk is
+bounded by the job's page and write room, and runs once per store. A
+fresh store has nothing to backfill.
 
 ## 4. Written jobs
 
@@ -285,6 +296,11 @@ settling.
 
 ## 6. Tests
 
+- **Ended work:** open a store from before the index, with a root whose
+  full record is in history, a summary-only root, a forgotten root whose
+  summary remains, a root with no recipe names kept and a task of no work.
+  Only the first, second and fourth appear in the index if their projects
+  are open; reopening runs no job again.
 - **Step tests,** in `jig-protocol-store`, the tests the shell: the
   test owners' sets (`opening-owners.md`, 1) each declare a job over their
   fixture ranges, answered by the test with puts and erases: a job runs

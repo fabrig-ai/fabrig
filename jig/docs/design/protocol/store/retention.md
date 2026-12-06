@@ -286,10 +286,11 @@ also puts a `Proposal` row, `since` the decision's time.
 
 ## 8. At the upgrade
 
-No backfill job runs at open: every store at the floor keeps each
-ended task's summary and retention row and each decided proposal's row
-(temper's `draft/archive/store-floor.md`, section 3). Retention's timers keep
-running as section 6 says.
+Every store at the floor already keeps each ended task's summary and
+retention row and each decided proposal's row (temper's
+`draft/archive/store-floor.md`, section 3). The ended-work backfill
+uses those summaries and the `Forgotten` range before retention starts
+(`jobs.md`, 3). Retention's timers keep running as section 6 says.
 
 ## 9. Connectors
 
