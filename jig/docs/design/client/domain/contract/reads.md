@@ -207,8 +207,8 @@ party reads is therefore never lost by a crash.
 - **Live first, then ended,** in two groups, each with its own cursor.
 - **Parts and the ended mark:** a query may name an application's parts,
   which each row carries, and its answers carry its ended group's mark
-  (`parts.md`). For the project's ended-work index, that mark moves on
-  puts and erases of its rows (unlisted roots included), when a full
+  (`parts.md`). For the project's ended-work and tracked indexes, that
+  mark moves on puts and erases of their rows (unlisted tasks included), when a full
   record shrinks to its summary, and when an ended row's shown recipe
   names change.
 - **Live tasks are scanned,** in the order asked: the tasks child keeps
@@ -224,17 +224,29 @@ party reads is therefore never lost by a crash.
   - *by requester task or parent:* a task's ended delegates, by task;
   - *by project with work roots only:* ended work roots, latest ended
     first, ties by ascending task number;
+  - *by project, tracked:* ended tracked tasks, those whose ending kept
+    a priority, whatever their label or flags, latest ended first, ties
+    by ascending task number;
   - *otherwise by project:* only ended tasks flagged *listed*, by project
     and label, latest ended first within a label.
 
   A phase excluding ended tasks has no ended group. Otherwise the first
   applicable index above serves it. If none applies the query has no
-  ended group. Other keys filter the scanned pages, including label
-  for the ended-work index; a page so filtered may come back cut, even
-  empty, with its cursor after the last key examined.
+  ended group. Other keys filter the index's rows as a page walks them,
+  label among them for the ended-work and tracked indexes: a row they
+  leave out is not one of the page's rows, and the page walks on past it
+  until it holds its rows, the index ends, or it reaches its bound
+  (`../../../protocol/store/loads.md`, 3). A page that reached its bound
+  holding none comes back cut, empty, with its cursor after the last key
+  examined; every page that goes on carries its cursor. So a list a key
+  thins pages over the tasks it keeps, and a tracked list over the
+  tracked tasks alone: a project's ended goals no longer come many empty
+  pages down, behind every listed label's untracked tasks (Free
+  Ekanayaka's finding, 2026-12-06).
 - **A cursor belongs to its index and prefix.** The query's wire keys and
-  cursor envelope are unchanged. A cursor from the listed project index
-  cannot continue an ended-work page; the engine refuses it as unknown.
+  cursor envelope are unchanged. A cursor of one of a project's indexes,
+  listed, ended work or tracked, cannot continue another's page; the
+  engine refuses it as unknown.
   On that refusal, the reader discards the cursor and starts at the first
   page, replacing rather than appending to the old list.
 - **What it does not serve:** full-text search

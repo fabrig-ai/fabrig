@@ -38,6 +38,8 @@ pub enum SeeAnswer {
 pub enum SeeNotRead {
     /// Answered unknown: "nothing you may read in this project is there."
     Unknown,
+    /// The first read of a continuation answered unknown.
+    PageGone,
     /// Answered busy: "temper is busy; read it again."
     Busy,
     /// The chat's requester is a task or the deployment: "this chat has no person to read as."

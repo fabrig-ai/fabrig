@@ -40,6 +40,74 @@ pub struct TaskQuery {
     /// At most four parts, in row-answer order.
     pub parts: List<super::PartAsk>,
 }
+/// The keys a joined ended record or summary can answer without ancestry.
+/// The store selects with these and the engine rechecks before making a line
+/// (jig/docs/design/protocol/store/loads.md, 3).
+#[derive(Debug)]
+pub struct EndedKeys {
+    project: u32,
+    label: u32,
+    requester: tasks::Party,
+    executor: tasks::Executor,
+    tracked: bool,
+    number: u64,
+    work: u64,
+}
+
+impl EndedKeys {
+    #[must_use]
+    pub fn record(owner: &tasks::TaskRecord) -> Option<Self> {
+        let tasks::Phase::Ended(_) = owner.phase else { return None };
+        Some(Self {
+            project: owner.project,
+            label: owner.label,
+            requester: owner.requester,
+            executor: owner.executor(),
+            tracked: owner.tracked.is_some(),
+            number: owner.number,
+            work: owner.work,
+        })
+    }
+
+    #[must_use]
+    pub const fn summary(owner: &tasks::TaskSummary) -> Self {
+        Self {
+            project: owner.project,
+            label: owner.label,
+            requester: owner.requester,
+            executor: owner.executor,
+            tracked: owner.tracked.is_some(),
+            number: owner.number,
+            work: owner.work,
+        }
+    }
+
+    #[must_use]
+    pub fn keeps(&self, query: &TaskQuery) -> bool {
+        (query.phase.is_none() || query.phase == Some(PhaseClass::Ended))
+            && (query.project.is_none() || query.project == Some(self.project))
+            && (query.label.is_none() || query.label == Some(self.label))
+            && (query.requester.is_none() || query.requester == Some(self.requester))
+            && (query.executor.is_none() || query.executor == Some(super::small::executor_kind(self.executor)))
+            && (query.tracked.is_none() || query.tracked == Some(self.tracked))
+            && (match query.parent {
+                Some(parent) => self.requester == tasks::Party::Task(parent),
+                None => true,
+            })
+            && matches_work(query, self.number, self.work)
+    }
+}
+
+#[must_use]
+pub const fn matches_work(query: &TaskQuery, number: u64, work: u64) -> bool {
+    !query.work_roots || (work != 0 && work == number)
+}
+
+#[must_use]
+pub fn matches_root(query: &TaskQuery, root: u64) -> bool {
+    query.root.is_none() || query.root == Some(root)
+}
+
 /// A bounded window over a query's live group.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Lines {

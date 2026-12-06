@@ -15,6 +15,7 @@ skein-lib.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-store.workspace = true
+temper-engine-domain-translate.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 

@@ -890,7 +890,7 @@ fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String
         run.task,
         run.attempt,
         u64::from(completion),
-        engine::Call { completion, position: 0, tool: engine::Tool::See { line: line.into(), from: 0 } },
+        engine::Call { completion, position: 0, tool: engine::Tool::See { line: line.into(), from: 0, page: None } },
     );
     driver.pump();
     let at = driver
@@ -905,7 +905,7 @@ fn see(driver: &mut Driver, completion: u32, line: &[u8], error: bool) -> String
     let Delivery::Host(delivery) = driver.delivered.remove(at) else { unreachable!() };
     let engine::HostDelivery::See { to, answer, .. } = *delivery else { unreachable!() };
     let rendered =
-        temper_engine_smith::see_answer(line, 0, &answer, &[], 8192, temper_engine_smith::ForgeReadBounds::STOCK);
+        temper_engine_smith::see_answer(line, 0, None, &answer, &[], 8192, temper_engine_smith::ForgeReadBounds::STOCK);
     let text = std::str::from_utf8(rendered.text()).expect("see text").to_owned();
     assert_eq!(rendered.error(), error, "{text}");
     driver.send(Event::Worker(engine::WorkerInput::RenderedHostCall {

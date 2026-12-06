@@ -413,6 +413,15 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }),
         });
     }
+    if ended.tracked.is_some() {
+        out.push(Request::Save {
+            record: Stored::EndedTrackedByProject(crate::EndedTrackedByProject {
+                project: ended.project,
+                ended_at: env.wall,
+                task: number,
+            }),
+        });
+    }
     let ended_project = ended.project;
     let summary = crate::TaskSummary::of(&ended);
     let retention = crate::RetentionRow::of(&ended);

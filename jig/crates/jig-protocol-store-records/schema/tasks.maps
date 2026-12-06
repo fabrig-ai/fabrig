@@ -421,6 +421,7 @@ record TaskSummary by hand # cuts packs three domain booleans
 enum RetentionStage = d::RetentionStage
 record RetentionRow = d::RetentionRow { since via s::wall }
 record EndedWorkByProject = d::EndedWorkByProject { ended_at via s::wall }
+record EndedTrackedByProject = d::EndedTrackedByProject { ended_at via s::wall }
 enum Value by hand # row routing includes split records and model-name context
 record ModelName stands for value
 record Row by hand # routing, model vocabulary and key identity

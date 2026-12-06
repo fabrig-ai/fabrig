@@ -102,6 +102,12 @@ mod tests {
                 None,
             ),
             (T::EndedWorkByProject { project, ended_at: tasks::Newest::of(1), task }, Some(project), Some(task), None),
+            (
+                T::EndedTrackedByProject { project, ended_at: tasks::Newest::of(1), task },
+                Some(project),
+                Some(task),
+                None,
+            ),
             (T::PlacedHold(1), None, None, None),
         ] {
             cases.push((root::Key::Core(K::Tasks(key)), owner, task, outlives));
@@ -164,7 +170,7 @@ mod tests {
         ] {
             cases.push((root::Key::Connector { number: 1, key }, owner, task, None));
         }
-        assert_eq!(cases.len(), 71, "all store key kinds, including both application scopes");
+        assert_eq!(cases.len(), 72, "all store key kinds, including both application scopes");
         for (key, project, task, outlives) in cases {
             let expected = (project.is_some() || task.is_some()).then(|| r::Naming {
                 row: match &key {

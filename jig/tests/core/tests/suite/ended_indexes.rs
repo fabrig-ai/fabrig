@@ -85,6 +85,202 @@ fn an_ended_goal_is_indexed_by_its_project_and_label() {
     assert!(ended_rows(&world).contains(&tasks::Key::EndedByParty { party: REQUESTER, label, ended_at, task }));
 }
 
+const TRACKED_PROJECT: u32 = 7;
+
+fn tracking_world(seed: u64, rows: u32) -> jig_core_world::world::World {
+    use jig_core_world::world::{Setup, World};
+    use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+    use jig_domain_people as people;
+    use skein_lib::{Time, Wall};
+
+    let (mut configuration, mut limits) = jig_core_world::fixtures::two_projects(seed);
+    configuration.core.seed_projects[1].number = TRACKED_PROJECT;
+    configuration.core.owners[1].project = TRACKED_PROJECT;
+    limits.engine.documents.rows = rows;
+    let initial =
+        people::PartyIntent::one(ApplicationScope::Own, Op::Seen { seen: people::Seen::Results { through: 0 } });
+    let mut world = World::new(Setup {
+        seed,
+        configuration: Some(configuration),
+        limits,
+        initial: Some(initial),
+        clock: Some((Time::ZERO, Wall::EPOCH)),
+        require_assignment: false,
+        ..Setup::default()
+    });
+    world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
+    world
+}
+
+fn end_project_member(
+    world: &mut jig_core_world::world::World,
+    request: u8,
+    label: u32,
+    tracked: bool,
+    listed: bool,
+) -> u64 {
+    use jig_domain_contract::{
+        ops::{Batch, Op},
+        requests::ApplicationScope,
+    };
+    use jig_domain_people as people;
+
+    let mut member = jig_test_profile::fixtures::people_member(b"indexed task", 100);
+    member.tracked = tracked.then_some(1);
+    member.label = label;
+    member.flags.listed = listed;
+    crate::read_support::request(
+        world,
+        request,
+        people::PartyIntent::one(
+            ApplicationScope::Project(TRACKED_PROJECT),
+            Op::Create { batch: Batch::People(Box::new([member])) },
+        ),
+    );
+    let task = world.task();
+    jig_core_world::fixtures::finish_chat(world, 0, b"ended");
+    task
+}
+
+#[test]
+fn ended_tracking_ignores_labels_and_listing() {
+    use jig_client_test_records::{CHAT, GOAL};
+    use skein_lib::Wall;
+
+    const FIRST: u64 = 41;
+    const GOAL_END: Wall = Wall::from_nanos(10);
+    const UNTRACKED_END: Wall = Wall::from_nanos(20);
+    const MILESTONE_END: Wall = Wall::from_nanos(30);
+    let mut world = tracking_world(826, 4);
+    world.seed_task_high_water(FIRST - 1);
+    world.set_clock(world.clocks().0, GOAL_END);
+    let first = end_project_member(&mut world, 61, GOAL, true, true);
+    world.set_clock(world.clocks().0, UNTRACKED_END);
+    let untracked = end_project_member(&mut world, 62, GOAL, false, true);
+    world.set_clock(world.clocks().0, MILESTONE_END);
+    let latest = end_project_member(&mut world, 63, CHAT, true, false);
+    assert_eq!([first, untracked, latest], [FIRST, FIRST + 1, FIRST + 2]);
+    let indexed: Vec<_> = world
+        .store
+        .rows
+        .values()
+        .filter_map(|row| {
+            if let root::Record::Core(core::Record::Tasks(tasks::Stored::EndedTrackedByProject(row))) = row {
+                Some(*row)
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(
+        indexed,
+        [
+            tasks::EndedTrackedByProject { project: TRACKED_PROJECT, ended_at: MILESTONE_END, task: latest },
+            tasks::EndedTrackedByProject { project: TRACKED_PROJECT, ended_at: GOAL_END, task: first },
+        ]
+    );
+}
+
+pub(super) fn tracked_query(project: u32) -> core::documents::TaskQuery {
+    core::documents::TaskQuery {
+        project: Some(project),
+        requester: None,
+        phase: Some(core::documents::PhaseClass::Ended),
+        tracked: Some(true),
+        ..jig_test_profile::fixtures::own_tasks()
+    }
+}
+
+#[test]
+fn a_projects_tracked_page_leaves_out_newer_listed_tasks() {
+    use jig_client_test_records::{CHAT, GOAL};
+    use skein_lib::Duration;
+
+    const ROWS: u8 = 4;
+    let mut world = tracking_world(827, u32::from(ROWS));
+    let old = end_project_member(&mut world, 61, GOAL, true, true);
+    world.advance(Duration::from_secs(1));
+    let other = end_project_member(&mut world, 62, CHAT, true, false);
+    world.advance(Duration::from_secs(1));
+    let new = end_project_member(&mut world, 63, GOAL, true, true);
+    for i in 0..=3 * ROWS {
+        world.advance(Duration::from_secs(1));
+        end_project_member(&mut world, 64 + i, if i % 2 == 0 { GOAL } else { CHAT }, false, true);
+    }
+    let query = tracked_query(TRACKED_PROJECT);
+    let page = query_page(&mut world, query.clone(), None);
+    assert_eq!(page_numbers(&page), [new, other, old]);
+    assert_eq!(page.next, None);
+    assert!(!page.cut);
+    let goals = query_page(&mut world, core::documents::TaskQuery { label: Some(GOAL), ..query }, None);
+    assert_eq!(page_numbers(&goals), [new, old]);
+    assert_eq!(goals.next, None);
+    assert!(!goals.cut);
+}
+
+#[test]
+fn a_projects_tracked_pages_resume_once_per_task() {
+    use jig_client_test_records::{CHAT, GOAL};
+    use skein_lib::Duration;
+
+    let mut world = tracking_world(828, 1);
+    let first = end_project_member(&mut world, 61, GOAL, true, true);
+    let second = end_project_member(&mut world, 62, CHAT, true, false);
+    world.advance(Duration::from_secs(1));
+    let latest = end_project_member(&mut world, 63, GOAL, true, true);
+    let query = tracked_query(TRACKED_PROJECT);
+    let mut from = None;
+    for task in [latest, first, second] {
+        let page = query_page(&mut world, query.clone(), from.take());
+        assert_eq!(page_numbers(&page), [task]);
+        assert!(!page.cut);
+        if task != second {
+            assert!(matches!(
+                &page.next,
+                Some(core::reads::Cursor::Store { after: Some(core::reads::Position::Owner(core::Key::Tasks(
+                    tasks::Key::EndedTrackedByProject { project: TRACKED_PROJECT, task: position, .. }
+                ))), .. }) if *position == task
+            ));
+        }
+        from = page.next;
+    }
+    assert_eq!(from, None);
+}
+
+#[test]
+fn listed_and_tracked_ended_pages_refuse_each_others_positions() {
+    use core::reads::{Answer, Cursor, Position, Read, Why};
+    use jig_client_test_records::GOAL;
+    use skein_lib::Duration;
+
+    let mut world = tracking_world(829, 1);
+    end_project_member(&mut world, 61, GOAL, true, true);
+    world.advance(Duration::from_secs(1));
+    let listed_task = end_project_member(&mut world, 62, GOAL, false, true);
+    world.advance(Duration::from_secs(1));
+    let tracked_task = end_project_member(&mut world, 63, GOAL, true, false);
+    let tracked = tracked_query(TRACKED_PROJECT);
+    let listed = core::documents::TaskQuery { tracked: None, ..tracked.clone() };
+    let tracked_first = query_page(&mut world, tracked.clone(), None);
+    let listed_first = query_page(&mut world, listed.clone(), None);
+    for (query, foreign, task) in [(tracked, listed_first, tracked_task), (listed, tracked_first, listed_task)] {
+        let Some(Cursor::Store { after: Some(Position::Owner(core::Key::Tasks(key))), .. }) = foreign.next else {
+            panic!("a foreign ended index position")
+        };
+        let loads = world.reads.as_ref().expect("read peer").loads.len();
+        // Keep the new scope: it is the foreign key, not the query, that must be refused.
+        jig_core_world::reads::ask(
+            &mut world,
+            901,
+            Read::Tasks { query: query.clone(), live: None, ended: Some(ended_cursor(&query, key)) },
+        );
+        assert_eq!(jig_core_world::reads::latest(&world), &Answer::None(Why::Unknown), "{key:?}");
+        assert_eq!(world.reads.as_ref().expect("read peer").loads.len(), loads);
+        let fresh = query_page(&mut world, query, None);
+        assert_eq!(page_numbers(&fresh), [task]);
+    }
+}
+
 #[test]
 fn an_ended_chat_saves_no_project_row() {
     let mut world = world(825);
@@ -112,7 +308,11 @@ fn query_page(
     from: Option<core::reads::Cursor>,
 ) -> core::reads::Page {
     jig_core_world::reads::ask(world, 900, core::reads::Read::Tasks { query, live: None, ended: from });
-    let core::reads::Answer::Tasks(page) = jig_core_world::reads::latest(world) else { panic!("query page") };
+    task_page(jig_core_world::reads::latest(world))
+}
+
+fn task_page(answer: &core::reads::Answer) -> core::reads::Page {
+    let core::reads::Answer::Tasks(page) = answer else { panic!("query page: {answer:?}") };
     match &page.ended {
         core::reads::EndedGroup::Rows { rows, next, cut } => {
             let mut values = skein_lib::List::with_capacity(rows.len());
@@ -217,26 +417,76 @@ fn a_parents_ended_delegates_page_by_task() {
 #[test]
 fn a_filter_past_the_prefix_comes_back_cut_and_goes_on() {
     let mut world = world(833);
-    chats(&mut world);
-    let query = core::documents::TaskQuery { tracked: Some(true), ..jig_test_profile::fixtures::own_tasks() };
-    let page = query_page(
+    let chats = chats(&mut world);
+    let query = core::documents::TaskQuery { root: chats.last().copied(), ..jig_test_profile::fixtures::own_tasks() };
+    let scope = core::reads::Scope::Tasks { query: query.clone() };
+    world.reads.as_mut().expect("parties").hold_loads = true;
+    jig_core_world::reads::ask(
         &mut world,
-        query.clone(),
-        Some(core::reads::Cursor::Store { scope: core::reads::Scope::Tasks { query: query.clone() }, after: None }),
+        900,
+        core::reads::Read::Tasks { query: query.clone(), live: None, ended: None },
     );
+    let parties = world.reads.as_mut().expect("parties");
+    let (load, mut range) = parties.loads.pop().expect("the ended read");
+    parties.hold_loads = false;
+    // The store hits its byte bound at the first matching owner, after two skipped keys.
+    range.bytes = 1;
+    world.store.ask(jig_test_store::StoreOut::Engine(core::engine::store::Out::Load {
+        load,
+        range: core::engine::store::Range::Read(Box::new(range)),
+    }));
+    world.drain();
+    let page = task_page(jig_core_world::reads::latest(&world));
     assert!(page.rows.is_empty());
     assert!(page.cut);
-    let Some(core::reads::Cursor::Store { scope, after: Some(position) }) = page.next else {
+    let Some(core::reads::Cursor::Store { scope: continued, after: Some(position) }) = page.next else {
         panic!("examined continuation")
     };
-    assert_eq!(scope, core::reads::Scope::Tasks { query: query.clone() });
-    let core::reads::Position::Owner(core::Key::Tasks(tasks::Key::EndedByParty { .. })) = position else {
+    assert_eq!(continued, scope);
+    let core::reads::Position::Owner(core::Key::Tasks(tasks::Key::EndedByParty { task, .. })) = position else {
         panic!("party index")
     };
+    assert_eq!(task, chats[1]);
     let last = query_page(&mut world, query, Some(core::reads::Cursor::Store { scope, after: Some(position) }));
-    assert!(last.rows.is_empty());
+    assert_eq!(page_numbers(&last), [chats[2]]);
     assert_eq!(last.next, None);
     assert!(!last.cut);
+}
+
+#[test]
+fn a_partys_ended_tasks_in_one_project_fill_the_first_page() {
+    use crate::person_reads::{end_project_task, projects_with_rows};
+
+    let (mut world, signed) = projects_with_rows(869, Some(1));
+    let oldest = end_project_task(&mut world, signed, 1, 110, false);
+    let latest = end_project_task(&mut world, signed, 1, 111, false);
+    end_project_task(&mut world, signed, 2, 112, false);
+    let query = core::documents::TaskQuery { project: Some(1), ..jig_test_profile::fixtures::own_tasks() };
+    let first = party_ended_page(&mut world, signed, &query, None);
+    assert_eq!(page_numbers(&first), [latest]);
+    assert!(!first.cut);
+    assert!(matches!(
+        first.next,
+        Some(core::reads::Cursor::Store { after: Some(core::reads::Position::Owner(core::Key::Tasks(
+            tasks::Key::EndedByParty { task, .. }
+        ))), .. }) if task == latest
+    ));
+    let last = party_ended_page(&mut world, signed, &query, first.next);
+    assert_eq!(page_numbers(&last), [oldest]);
+    assert_eq!(last.next, None);
+}
+
+pub(super) fn party_ended_page(
+    world: &mut jig_core_world::world::World,
+    signed: u64,
+    query: &core::documents::TaskQuery,
+    ended: Option<core::reads::Cursor>,
+) -> core::reads::Page {
+    task_page(&crate::settings_support::read(
+        world,
+        signed,
+        core::reads::Read::Tasks { query: query.clone(), live: None, ended },
+    ))
 }
 
 #[test]
@@ -320,27 +570,24 @@ fn a_projects_ended_work_pages_across_labels_in_end_order() {
     assert_eq!(numbers(query_ended(&mut world, &work_query())), [newest.task, first.task, second.task]);
 
     let query = core::documents::TaskQuery { label: Some(CHAT), ..work_query() };
-    let cut = query_page(&mut world, query.clone(), None);
-    assert!(cut.cut);
-    assert!(cut.rows.is_empty());
-    assert_eq!(cut.next, Some(work_cursor(&query, newest.key())));
-    let first_match = query_page(&mut world, query.clone(), cut.next);
+    let first_match = query_page(&mut world, query.clone(), None);
+    assert!(!first_match.cut);
     assert_eq!(page_numbers(&first_match), [first.task]);
-    assert_eq!(first_match.next, Some(work_cursor(&query, first.key())));
+    assert_eq!(first_match.next, Some(ended_cursor(&query, first.key())));
     let last = query_page(&mut world, query, first_match.next);
     assert_eq!(page_numbers(&last), [second.task]);
     assert!(!last.cut);
     assert_eq!(last.next, None);
 }
 
-fn work_cursor(query: &core::documents::TaskQuery, key: tasks::Key) -> core::reads::Cursor {
+fn ended_cursor(query: &core::documents::TaskQuery, key: tasks::Key) -> core::reads::Cursor {
     core::reads::Cursor::Store {
         scope: core::reads::Scope::Tasks { query: query.clone() },
         after: Some(core::reads::Position::Owner(core::Key::Tasks(key))),
     }
 }
 
-fn page_numbers(page: &core::reads::Page) -> Vec<u64> {
+pub(super) fn page_numbers(page: &core::reads::Page) -> Vec<u64> {
     page.rows
         .iter()
         .map(|row| {
@@ -378,7 +625,7 @@ fn a_foreign_ended_work_position_is_refused_before_a_fresh_first_page() {
     ];
     let loads = world.reads.as_ref().expect("read peer").loads.len();
     for key in keys {
-        let read = Read::Tasks { query: query.clone(), live: None, ended: Some(work_cursor(&query, key)) };
+        let read = Read::Tasks { query: query.clone(), live: None, ended: Some(ended_cursor(&query, key)) };
         jig_core_world::reads::ask(&mut world, 901, read);
         assert_eq!(jig_core_world::reads::latest(&world), &Answer::None(Why::Unknown), "{key:?}");
     }
@@ -386,7 +633,7 @@ fn a_foreign_ended_work_position_is_refused_before_a_fresh_first_page() {
     assert_eq!(page_numbers(&group), [listed.task], "refusal supplies no continuation rows");
     group = query_page(&mut world, query, None);
     assert_eq!(page_numbers(&group), [unlisted.task], "the fresh read replaces the old group");
-    assert_eq!(group.next, Some(work_cursor(&work_query(), unlisted.key())));
+    assert_eq!(group.next, Some(ended_cursor(&work_query(), unlisted.key())));
 }
 
 // Nine successful endings exceed the standard document page of eight rows.

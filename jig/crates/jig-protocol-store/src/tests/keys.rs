@@ -226,6 +226,32 @@ fn ended_work_keys_sort_by_project_then_newest_then_task() {
 }
 
 #[test]
+fn ended_tracked_keys_sort_by_project_then_newest_then_task() {
+    use jig_domain_tasks::EndedTrackedByProject;
+    use skein_lib::Wall;
+
+    const TAG: &[u8] = &[1, 1, 0x22];
+    const ORDERED: [(u32, u64, u64); 4] = [(7, 30, 43), (7, 30, 44), (7, 10, 41), (8, 40, 45)];
+    let mut previous = None;
+    for (project, at, task) in ORDERED {
+        let key = Key::Tasks(EndedTrackedByProject { project, ended_at: Wall::from_nanos(at), task }.key());
+        let bytes = keys::encode(&key, fixtures::KEY_LIMIT).expect("tracked index key fits");
+        assert!(bytes.starts_with(TAG));
+        assert_eq!(keys::decode(&bytes), Some(key));
+        if let Some(prior) = previous {
+            assert!(prior < bytes, "project {project}, time {at}, task {task}");
+        }
+        previous = Some(bytes);
+    }
+}
+
+#[test]
+fn the_census_names_the_ended_tracked_index() {
+    const TAG: &[u8] = &[1, 1, 0x22];
+    assert_eq!(crate::census::name(TAG, crate::Keyspaces::NONE), "tasks.ended-tracked-by-project");
+}
+
+#[test]
 fn tasks_keys_sort_as_bytes_as_they_derive() {
     let mut rng = Rng::new(0x5701_e014);
     for _ in samples() {

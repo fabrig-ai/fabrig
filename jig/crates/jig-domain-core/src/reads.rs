@@ -944,8 +944,8 @@ fn start_jig(
         && let Some(subject) = subject(&read, party)
     {
         let window = Window { rows: env.limits.documents.rows, after: after_live };
-        let document = if let Subject::Inbox { .. } = subject {
-            documents::inbox_read(core, &env.limits, party, &window)
+        let document = if let Read::Inbox { group, filter, .. } = &read {
+            documents::inbox_read(core, &env.limits, party, &window, *group, *filter)
         } else {
             documents::make_with_clock(
                 core,
@@ -964,7 +964,7 @@ fn start_jig(
                     } else {
                         None
                     };
-                    let answer = rows::live_page(core, &env.limits, party, &read, document);
+                    let answer = rows::live_page(&env.limits, party, &read, document);
                     return answer_with(destination, answer, facts);
                 }
             }
@@ -1133,6 +1133,7 @@ pub(crate) fn loaded(
                     return timeline::start(core, env, name, *value);
                 }
             }
+            engine_store::Answer::Rows(engine_store::Rows::ReadStart) => rows::cut_start(&pending.range),
             engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => {
                 retained = retained_facts(core, &env.limits, pending, &rows, next.as_ref());
                 if let Some(project) = person_project {
@@ -1243,6 +1244,7 @@ fn task_live(
         ended::EndedPart::ByParty { .. }
         | ended::EndedPart::ByProject { .. }
         | ended::EndedPart::WorkByProject { .. }
+        | ended::EndedPart::TrackedByProject { .. }
         | ended::EndedPart::Delegates { .. } => {
             EndedGroup::Rows { rows: List::with_capacity(0), next: None, cut: false }
         }

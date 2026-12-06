@@ -48,7 +48,8 @@ proposal of settings an owner accepts (`agents.md`, 1).
   a chat in its own copy, since no act of its writes them
   (`../../draft/describe-a-way.md`, 7). M3b's
   views and the actors' marks join with M3b, since a view or a mark not
-  built yet shows as code. They name every address of `see`'s (1), and are at most 10,240
+  built yet shows as code. They name every address of `see`'s (1), and
+  a line on lists not read to their end (`see-pages.md`, 4), and are at most 10,240
   bytes, `../../draft/ask-temper.md`, 4.1's 10 KB, which the stock's test holds.
 - **Its authority** is its chat's, policy 1's for its role: the rules and policy
   1 hold the asking family beside the others, and the delegation names charter
@@ -156,7 +157,7 @@ chat's person, of the chat's project alone, through jig's run read as its person
 | `change N` | the change: its repository and branch, the landing branch it goes into, its pull request by number, its step now, its checks and gates with their verdicts, the approvals it has and those it needs, its repairs, its questions and holds, and its place in the queue or the turn | the forge's panel of the change, for the person (`../../client/forge/README.md`, a change's panel) | `task N · task N activity · changes · settings gates OWNER/NAME` |
 | `changes` | each landing branch's queue in order, the change that owns it first, a line each: the change by number and title, its step and what it waits on; then the landings by turn under way; then the latest landed, a line each | the forge's `changes` and its landings (`../forge/queues.md`; `../../client/forge/records.md`), for the person | `change N · settings landing · ways` |
 | `inbox` | what waits on the person in the project, oldest first, a line each: its kind (a question, a proposal, an escalation, a person task), its task by number and title, its words' first line; then that more wait, where more do; each answered on Needs you | the inbox's needs filtered by the project, as the person | `task N · me` |
-| `more TOKEN` | the next part of an answer | its address's | its address's |
+| `more TOKEN` | the next part of an answer, or a list's next page (`see-pages.md`) | its address's | its address's |
 
 - **Bounded:** an answer's body is at most 6,144 bytes of its address's whole
   text, read from its offset and cut at the end of the last line that fits, or,
@@ -172,7 +173,8 @@ chat's person, of the chat's project alone, through jig's run read as its person
   as it stands at its call: a setting changed between parts goes on from the same
   offset of its new text. An offset inside a character starts at the next one;
   one at or past the text's end answers `see ADDRESS: nothing from byte N; see
-  ADDRESS reads it from its start.`, an error.
+  ADDRESS reads it from its start.`, an error. A list's page adds to the
+  token (`see-pages.md`, 2).
 - **Then what to read next:** a last line, `see: ` and the addresses one level
   down, as the table gives them, joined by ` · `, on every part of an answer but
   a refusal and an unknown address. Its words are the address forms,

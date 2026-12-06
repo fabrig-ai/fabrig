@@ -786,6 +786,7 @@ pub(crate) fn proposal_saved(core: &mut Core, record: &jig_domain_tasks::Stored,
         | jig_domain_tasks::Stored::EndedByParty(_)
         | jig_domain_tasks::Stored::EndedByProject(_)
         | jig_domain_tasks::Stored::EndedWorkByProject(_)
+        | jig_domain_tasks::Stored::EndedTrackedByProject(_)
         | jig_domain_tasks::Stored::EndedDelegate(_)
         | jig_domain_tasks::Stored::Delegate(_)
         | jig_domain_tasks::Stored::Update(_) => return,

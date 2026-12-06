@@ -42,8 +42,9 @@ pub fn registered_store_limits() -> crate::Limits {
     let mut limits = store_limits();
     limits.store.budget = 2_097_152;
     // The first commit includes the map and frame registries, plus the root's writes.
-    // Timeline adds its layout and order rows.
-    limits.store.ops = 144 + 2;
+    // Timeline and EndedTrackedByProject each need a layout and order row.
+    // The first commit also marks the ended-tracked-by-project job done.
+    limits.store.ops = 144 + 2 + 2 + 1;
     limits
 }
 
@@ -54,13 +55,18 @@ pub const TASK_KEYS_BEFORE_WORK: &[crate::Keys] = &[
 
 #[expect(clippy::disallowed_methods, reason = "test owner sets live for the duration of the process")]
 pub fn types_before_work(family: &crate::KeptFamily) -> &'static [crate::ValueType] {
-    use crate::owner_set::{ENDED_WORK_BY_PROJECT_TYPE, RETENTION_TYPE, TIMELINE_TYPE, WORK_TYPE};
+    use crate::owner_set::{
+        ENDED_TRACKED_BY_PROJECT_TYPE, ENDED_WORK_BY_PROJECT_TYPE, RETENTION_TYPE, TIMELINE_TYPE, WORK_TYPE,
+    };
     Box::leak(
         family
             .types
             .iter()
             .filter(|ty| {
-                ty.number != WORK_TYPE && ty.number != ENDED_WORK_BY_PROJECT_TYPE && ty.number != TIMELINE_TYPE
+                ty.number != WORK_TYPE
+                    && ty.number != ENDED_WORK_BY_PROJECT_TYPE
+                    && ty.number != TIMELINE_TYPE
+                    && ty.number != ENDED_TRACKED_BY_PROJECT_TYPE
             })
             .map(|ty| {
                 if ty.number == RETENTION_TYPE {

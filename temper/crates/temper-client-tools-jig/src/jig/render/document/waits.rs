@@ -37,12 +37,11 @@ pub(super) fn page_text(
         deferred(&row.wait, out);
         out.put(b"\n");
     }
-    if page.rows.is_empty() {
+    if page.after.is_some() {
+        lists::next(call, 4, page.after.as_ref(), page.rows.is_empty(), out);
+    } else if page.rows.is_empty() {
         let filtered = value(call, 1).is_some() || value(call, 2).is_some() || value(call, 3).is_some();
         out.put(if filtered { b"no waits match\n" } else { b"no waits\n" });
-    }
-    if page.after.is_some() {
-        lists::next(call, 4, page.after.as_ref(), out);
     }
 }
 

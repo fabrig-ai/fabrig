@@ -63,8 +63,8 @@ pub enum Layouts {
   that value type's; no two written jobs of the binary's sets naming one
   value type's `Unplanned`, nor one fingerprint of it twice; a job's count names at most 16, each given once
   within the job, 1 to 32 bytes of ASCII letters, digits and `-`.
-- **jig's set declares two jobs, in this order: `escalation-deciders`
-  and `ended-work-by-project` (3).** Every store at
+- **jig's set declares three jobs, in this order: `escalation-deciders`,
+  `ended-work-by-project` and `ended-tracked-by-project` (3).** Every store at
   the floor (temper's `draft/archive/store-floor.md`, section 3) needs none of
   its retired jobs. Their done rows stay, inert, and their names stay
   reserved: `milestones`, `live-task-parts`, `projection-parts`,
@@ -227,6 +227,15 @@ in progress. A summary with no work gets no row. It then walks the
 summary remains, it erases the index key by project, original end time
 and task. A missing summary has supplied no row to erase. Each walk is
 bounded by the job's page and write room, and runs once per store. A
+fresh store has nothing to backfill.
+
+**`ended-tracked-by-project`,** the tasks child's job, fills the tracked
+index (`loads.md`, 4) as `ended-work-by-project` fills its own, without
+converting any layout: it walks the summaries, putting the row for each
+summary that keeps a priority, where the project's policy exists and
+the project has no deletion in progress; then the `Forgotten` stage,
+erasing the index key of each row whose summary remains. Each walk is
+bounded by the job's page and write room, and runs once per store; a
 fresh store has nothing to backfill.
 
 ## 4. Written jobs

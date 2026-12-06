@@ -224,9 +224,10 @@ fields and nothing more.
 - **Loads** the task's summary. With none, the row is erased alone.
 - **Otherwise,** in one decision: the summary, its rows in the ended
   indexes, and the retention row. This includes the project's ended-work
-  row if the summary names the task as its work. Project erasure also
-  erases that row, in the task's index cleanup. The indexed root stays
-  listed when only its full record shrinks (6.2).
+  row if the summary names the task as its work, and its tracked row if
+  the summary keeps a priority. Project erasure also erases those rows,
+  in the task's index cleanup. The indexed task stays listed when only
+  its full record shrinks (6.2).
 
 ### 6.4 Forgotten
 
@@ -234,9 +235,10 @@ The forget of a task forgotten once read (`../../domain/people/README.md`,
 section 5) erases its record, its result's update, its rows in the ended
 indexes and its read position in one decision, and puts a `Forgotten`
 row with `since` the forget's time. The cached result provides the
-project, original end time and task, but not the work: the decision
-always erases the ended-work key, whether it exists or not, with no
-lookup. Count the extra index write in the ending and erasure decisions'
+project, original end time and task, but not the work or whether it
+was tracked: the decision always erases the ended-work key and the
+tracked key, whether each exists or not, with no lookup. Count the
+extra index writes in the ending and erasure decisions'
 write and byte bounds (`records.md`, 4). Its remains go at the next pass:
 
 - **Loads** the task's summary, for its requester. With none, the row is
@@ -294,8 +296,8 @@ also puts a `Proposal` row, `since` the decision's time.
 
 Every store at the floor already keeps each ended task's summary and
 retention row and each decided proposal's row (temper's
-`draft/archive/store-floor.md`, section 3). The ended-work backfill
-uses those summaries and the `Forgotten` range before retention starts
+`draft/archive/store-floor.md`, section 3). The ended-work and tracked
+backfills use those summaries and the `Forgotten` range before retention starts
 (`jobs.md`, 3). Retention's timers keep running as section 6 says.
 
 ## 9. Connectors
@@ -325,9 +327,9 @@ uses those summaries and the `Forgotten` range before retention starts
   or read; a forgotten task's remains go at the next pass; a decided
   person proposal goes past its horizon; a restart runs a pass at once;
   a deleted project's tasks go whole while a pass waits behind it. The
-  ended-work row stays through ordinary shrink and goes on final expiry,
-  forget once read or project erasure; an absent ended-work row does not
-  prevent forgetting.
+  ended-work and tracked rows stay through ordinary shrink and go on
+  final expiry, forget once read or project erasure; an absent one does
+  not prevent forgetting.
   Focused cases name each stage; a fuzzy sweep interleaves ends, reads,
   forgets, deletions and passes and checks that nothing of a task
   outlives its last stage and nothing goes before its horizon.

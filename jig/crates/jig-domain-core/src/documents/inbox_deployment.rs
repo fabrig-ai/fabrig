@@ -7,6 +7,7 @@
 use crate::{
     Core, Limits,
     documents::{Count, Cursor, Missing, Proposer, TaskLine, TaskLink, Window},
+    reads::{Filter, Group},
     runs::waits,
 };
 use alloc::boxed::Box;
@@ -189,6 +190,23 @@ fn projects(core: &Core, party: u64, task: u64, object: InboxObject) -> List<u32
     }
 }
 
+fn subtree(core: &Core, task: u64, root: u64, depth: u32) -> bool {
+    let mut number = task;
+    for _ in 0..=depth {
+        if number == root {
+            return true;
+        }
+        let Some(row) = core.tasks.task(number) else {
+            return false;
+        };
+        match row.requester {
+            jig_domain_tasks::Party::Task(parent) => number = parent,
+            jig_domain_tasks::Party::Person(_) | jig_domain_tasks::Party::Deployment { .. } => return false,
+        }
+    }
+    false
+}
+
 #[expect(clippy::too_many_lines, reason = "one bounded projection preserves both groups and their parallel contexts")]
 pub(super) fn inbox(
     core: &Core,
@@ -196,6 +214,7 @@ pub(super) fn inbox(
     party: u64,
     window: &Window,
     watch: Option<Watch>,
+    choose: Option<(Group, Filter)>,
 ) -> Result<Inbox, Missing> {
     let scope = match watch {
         Some(watch) => watch.project,
@@ -348,6 +367,22 @@ pub(super) fn inbox(
             && *position <= after
         {
             continue;
+        }
+        if let Some((group, filter)) = choose {
+            if group.updates() != updates(*object) || !group.includes(*object) {
+                continue;
+            }
+            if let Some(wanted) = filter.project
+                && wanted != *project
+                && !projects.as_slice().contains(&wanted)
+            {
+                continue;
+            }
+            if let Some(goal) = filter.goal
+                && !subtree(core, *task, goal, limits.tasks.depth)
+            {
+                continue;
+            }
         }
         if more || used == window.rows {
             more = true;

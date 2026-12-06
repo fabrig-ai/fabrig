@@ -12,10 +12,13 @@ pub const JIG_STORE_SET: OwnerSet = OwnerSet {
         },
         Job {
             name: crate::jobs::ENDED_WORK_BY_PROJECT,
-            keys: &[
-                KeyRange { from: &[1, 1, 30], to: &[1, 1, 31] },
-                KeyRange { from: &[1, 1, 31, 3], to: &[1, 1, 31, 4] },
-            ],
+            keys: crate::jobs::ENDED_BY_PROJECT_RANGES,
+            converts: None,
+            counts: &[],
+        },
+        Job {
+            name: crate::jobs::ENDED_TRACKED_BY_PROJECT,
+            keys: crate::jobs::ENDED_BY_PROJECT_RANGES,
             converts: None,
             counts: &[],
         },
@@ -32,6 +35,7 @@ pub(crate) const RETENTION_TYPE: u16 = 23;
 pub(crate) const WORK_TYPE: u16 = 24;
 pub(crate) const ENDED_WORK_BY_PROJECT_TYPE: u16 = 25;
 pub(crate) const TIMELINE_TYPE: u16 = 26;
+pub(crate) const ENDED_TRACKED_BY_PROJECT_TYPE: u16 = 27;
 
 /// Every store-owned family, in owner-set order.
 pub const STORE_FAMILIES: [KeptFamily; 10] = [
@@ -294,6 +298,12 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
                 keys: &[KeyRange { from: &[1, 1, 33], to: &[1, 1, 34] }],
             },
             ValueType {
+                number: ENDED_TRACKED_BY_PROJECT_TYPE,
+                root: "Row",
+                variant: Some("ended_tracked_by_project"),
+                keys: &[KeyRange { from: &[1, 1, 34], to: &[1, 1, 35] }],
+            },
+            ValueType {
                 number: TIMELINE_TYPE,
                 root: "Row",
                 variant: Some("timeline"),
@@ -304,7 +314,7 @@ pub const STORE_FAMILIES: [KeptFamily; 10] = [
         map: KeptMap::Store,
         keys: &[
             Keys { from: &[1, 1], to: &[1, 1, 10], root: "Row" },
-            Keys { from: &[1, 1, 11], to: &[1, 1, 34], root: "Row" },
+            Keys { from: &[1, 1, 11], to: &[1, 1, 35], root: "Row" },
             Keys { from: &[1, 1, 35], to: &[1, 1, 36], root: "Row" },
         ],
         frames: None,

@@ -144,3 +144,88 @@ fn mixed_readers_wait_in_order_under_shuffled_store_completions() {
     })
     .unwrap_or_else(|case| panic!("{case}"));
 }
+
+#[test]
+fn seeded_ended_queries_fill_pages_in_index_order() {
+    use crate::ended_indexes::tracked_query;
+    use crate::person_reads::{end_project_task, projects_with_rows};
+
+    cases(this_test!("seeded_ended_queries_fill_pages_in_index_order"), 820..=827, |seed| {
+        const TASKS: u8 = 6;
+        let mut rng = Rng::new(seed);
+        let rows = u32::try_from(rng.below(3) + 1).expect("tiny window");
+        let project = match rng.below(3) {
+            0 => None,
+            number => Some(u32::try_from(number).expect("one of two projects")),
+        };
+        let tracked = match rng.below(3) {
+            0 => None,
+            value => Some(value == 1),
+        };
+        let (mut world, signed) = projects_with_rows(seed, Some(rows));
+        let mut expected = Vec::new();
+        let tracked_project = project.unwrap_or(1);
+        let mut tracked_expected = Vec::new();
+        // Same label, one task in each project per pair, and strictly increasing end times.
+        for pair in 0..TASKS / 2 {
+            let first_project = u32::try_from(rng.below(2) + 1).expect("one of two projects");
+            for (offset, candidate) in [first_project, 3 - first_project].into_iter().enumerate() {
+                let selected = rng.below(2) == 1;
+                let key = 110 + 2 * pair + u8::try_from(offset).expect("two projects");
+                let task = end_project_task(&mut world, signed, candidate, key, selected);
+                if project.is_none_or(|project| candidate == project)
+                    && tracked.is_none_or(|tracked| selected == tracked)
+                {
+                    expected.push(task);
+                }
+                if selected && candidate == tracked_project {
+                    tracked_expected.push(task);
+                }
+            }
+        }
+        expected.reverse();
+        tracked_expected.reverse();
+
+        let party = core::documents::TaskQuery { project, tracked, ..jig_test_profile::fixtures::own_tasks() };
+        assert_ended_query(&mut world, signed, rows, &party, &expected);
+        assert_ended_query(&mut world, signed, rows, &tracked_query(tracked_project), &tracked_expected);
+        Ok::<(), Infallible>(())
+    })
+    .unwrap_or_else(|case| panic!("{case}"));
+}
+
+fn assert_ended_query(
+    world: &mut jig_core_world::world::World,
+    signed: u64,
+    rows: u32,
+    query: &core::documents::TaskQuery,
+    expected: &[u64],
+) {
+    use crate::ended_indexes::{page_numbers, party_ended_page};
+    use core::reads::{Cursor, Position};
+
+    let mut actual = Vec::new();
+    let mut from = None;
+    for _ in 0..=expected.len() {
+        let page = party_ended_page(world, signed, query, from.take());
+        assert!(page.rows.len() <= rows);
+        actual.extend(page_numbers(&page));
+        from = page.next;
+        if from.is_none() {
+            break;
+        }
+        // Six small, unlinked owners cannot hit this world's byte, join or key bound.
+        assert_eq!(page.rows.len(), rows, "a continuing page with budget left must fill");
+        assert!(!page.cut);
+        if query.requester.is_none() {
+            assert!(matches!(
+                &from,
+                Some(Cursor::Store { after: Some(Position::Owner(core::Key::Tasks(
+                    jig_domain_tasks::Key::EndedTrackedByProject { project, .. }
+                ))), .. }) if Some(*project) == query.project
+            ));
+        }
+    }
+    assert_eq!(from, None);
+    assert_eq!(actual, expected);
+}

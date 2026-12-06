@@ -33,6 +33,7 @@ still open is listed in `README.md`, section 8.
   - `tools-change.md`: a change in the run's words.
   - `tools-goal.md`: a goal in the run's words.
   - `tools-start.md`: a start in the run's words, a standing role's and running work's, and what their briefs list.
+  - `see-pages.md`: Ask temper's `see` lists, page by page (`ask-temper.md`, 1).
 - **Which tools a run is declared** (`declarations.md`): its charter's
   families' tools, each in a short declared form within 1,024 bytes, its
   whole form on the `host-tools` page, and the contract the declarations

@@ -1,6 +1,6 @@
 # reads: status
 
-2026-12-01. Where the tree's code lags or departs from [reads.md](reads.md).
+2026-12-06. Where the tree's code lags or departs from [reads.md](reads.md).
 
 `requests.md`, section 2, and `documents.md`, section 1 have no known gap in `ChangeModel`, numbered model
 settings, source and estimated-price facts, the project's omitted count

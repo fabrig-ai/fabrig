@@ -116,6 +116,7 @@ fn delivered(
     env: &skein_lib::Env<crate::Limits>,
     mut decision: crate::Decision,
     line: &[u8],
+    expected_page: Option<crate::SeePage>,
 ) -> crate::SeeAnswer {
     let mut out = skein_lib::Queue::uncapped();
     crate::route::route_into(domain, env, &mut decision);
@@ -126,10 +127,13 @@ fn delivered(
     for _ in 0..out.len() {
         let request = out.pop().unwrap();
         if let crate::Request::Worker(crate::WorkerRequest::Deliver(crate::Delivery::Host(host))) = request {
-            let crate::HostDelivery::See { to, line: actual, from, answer } = *host else { panic!("see delivery") };
+            let crate::HostDelivery::See { to, line: actual, from, page, answer } = *host else {
+                panic!("see delivery")
+            };
             assert_eq!(to, skein_lib::ReplyTo::new(Token::new(90)));
             assert_eq!(actual.as_ref(), line);
             assert_eq!(from, 17);
+            assert_eq!(page, expected_page);
             assert!(delivered.is_none(), "one terminal delivery");
             delivered = Some(*answer);
         }
@@ -163,16 +167,16 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
             &env,
             &mut decision,
             ReplyTo::new(Token::new(90)),
-            key,
             line.as_bytes().into(),
             17,
+            None,
         );
         let read = take_read(&mut domain, key);
         if let Some(why) = why {
             person_now(&mut domain, &env, &mut decision, key, Answer::None(why));
             assert!(domain.work.is_empty(), "a refused first read stops");
             assert_eq!(
-                delivered(&mut domain, &env, decision, line.as_bytes()),
+                delivered(&mut domain, &env, decision, line.as_bytes(), None),
                 SeeAnswer::NotRead(if why == Why::Busy {
                     SeeNotRead::Busy
                 } else {
@@ -295,7 +299,111 @@ fn person_flights_route_core_and_forge_answers_with_names_and_refusals() {
                 }))
             }
         };
-        assert_eq!(delivered(&mut domain, &env, decision, line.as_bytes()), expected, "{line}");
+        assert_eq!(delivered(&mut domain, &env, decision, line.as_bytes(), None), expected, "{line}");
         assert!(domain.work.is_empty(), "the final read makes no further work");
+    }
+}
+
+#[test]
+fn an_ended_goal_page_keeps_its_query_and_reports_a_gone_page() {
+    use crate::{SeeAnswer, SeeGroup, SeeNotRead, SeePage};
+    use jig_domain_core::reads::{Cursor, Scope};
+    use skein_lib::ReplyTo;
+    let (mut domain, env, key) = chat(jig_domain_tasks::Party::Person(1));
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let query = d::TaskQuery {
+        project: Some(1),
+        requester: None,
+        root: None,
+        parent: None,
+        label: None,
+        phase: Some(d::PhaseClass::Ended),
+        executor: None,
+        tracked: Some(true),
+        work_roots: false,
+        order: d::QueryOrder::Ended,
+        parts: List::uncapped(),
+    };
+    let line = b"goals ended";
+    let cursor = Cursor::Store { scope: Scope::Tasks { query: query.clone() }, after: None };
+    let page = SeePage { group: SeeGroup::Ended, cursor: cursor.clone() };
+    crate::route::see::call(
+        &mut domain,
+        &env,
+        &mut decision,
+        ReplyTo::new(Token::new(90)),
+        line.as_slice().into(),
+        17,
+        Some(page.clone()),
+    );
+    assert_eq!(take_read(&mut domain, key), Read::Tasks { query, live: None, ended: Some(cursor) });
+    person_now(&mut domain, &env, &mut decision, key, Answer::None(Why::Unknown));
+    assert!(domain.work.is_empty(), "a gone page does not read notes or names");
+    assert_eq!(delivered(&mut domain, &env, decision, line, Some(page)), SeeAnswer::NotRead(SeeNotRead::PageGone));
+}
+
+#[test]
+fn inbox_and_activity_pages_reach_only_their_own_requester_read() {
+    use crate::{SeeAnswer, SeeGroup, SeeNotRead, SeePage};
+    use jig_domain_core::reads::{Cursor, Filter, Group, Position, Scope};
+    use skein_lib::ReplyTo;
+    let needs = |project, group| Cursor::Live {
+        scope: Scope::Inbox { group, filter: Filter { project: Some(project), goal: None } },
+        after: d::Cursor::Inbox { at: None, task: 41, object: d::InboxObject::Question { message: 9 } },
+        store_after: None,
+    };
+    let activity = |task| Cursor::Store {
+        scope: Scope::Activity { task },
+        after: Some(Position::Owner(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Activity {
+            task,
+            position: 13,
+        }))),
+    };
+    let project_needs = needs(1, Group::Needs);
+    let task_activity = activity(41);
+    for (line, group, cursor, expected) in [
+        (
+            b"inbox".as_slice(),
+            SeeGroup::Needs,
+            project_needs.clone(),
+            Some(Read::Inbox {
+                group: Group::Needs,
+                filter: Filter { project: Some(1), goal: None },
+                from: Some(project_needs.clone()),
+            }),
+        ),
+        (b"inbox", SeeGroup::Needs, needs(2, Group::Needs), None),
+        (b"inbox", SeeGroup::Needs, needs(1, Group::Questions), None),
+        (b"me", SeeGroup::Needs, project_needs, None),
+        (
+            b"task 41 activity",
+            SeeGroup::Activity,
+            task_activity.clone(),
+            Some(Read::Activity { task: 41, before: Some(task_activity.clone()) }),
+        ),
+        (b"task 41 activity", SeeGroup::Activity, activity(42), None),
+        (b"task 41 tree", SeeGroup::Activity, task_activity, None),
+    ] {
+        let (mut domain, env, key) = chat(jig_domain_tasks::Party::Person(1));
+        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+        let page = SeePage { group, cursor };
+        crate::route::see::call(
+            &mut domain,
+            &env,
+            &mut decision,
+            ReplyTo::new(Token::new(90)),
+            line.into(),
+            17,
+            Some(page.clone()),
+        );
+        let (page, answer) = if let Some(expected) = expected {
+            assert_eq!(take_read(&mut domain, key), expected);
+            person_now(&mut domain, &env, &mut decision, key, Answer::None(Why::Unknown));
+            (Some(page), SeeAnswer::NotRead(SeeNotRead::PageGone))
+        } else {
+            (None, SeeAnswer::Unknown)
+        };
+        assert!(domain.work.is_empty(), "a refused page must not read further");
+        assert_eq!(delivered(&mut domain, &env, decision, line, page), answer);
     }
 }

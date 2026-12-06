@@ -130,6 +130,18 @@ pub(crate) use temper_fixtures::tool_documents::provisional;
 pub(crate) fn ended_page() -> c::ReadResult {
     documents::ended_page(task_line())
 }
+pub(crate) fn empty_ended_page(more: bool) -> c::ReadResult {
+    c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+        ended_mark: 0,
+        live: List::with_capacity(0),
+        live_after: None,
+        ended: c::EndedGroup::Rows {
+            rows: List::with_capacity(0),
+            after: if more { Some(cursor()) } else { None },
+            cut: more,
+        },
+    })))
+}
 
 /// A single request needs one queue entry; zero would lose its call attribution.
 pub(crate) const SINGLE_READ: u32 = 1;

@@ -187,11 +187,11 @@ fn person_addresses_choose_each_read_in_order_and_keep_later_refusals() {
         let address = address(line.as_bytes(), 7);
         let mut gathered = Gathered::new(3);
         for (index, read) in reads.iter().enumerate() {
-            assert_eq!(person::next(&address, 7, &gathered), Step::Read(read.clone()), "{line}, read {index}");
+            assert_eq!(person::next(&address, 7, &gathered, None), Step::Read(read.clone()), "{line}, read {index}");
             let answer = read_answer(read, tracked);
             gathered.push(&address, answer);
         }
-        assert_eq!(person::next(&address, 7, &gathered), Step::Deliver(None), "{line}");
+        assert_eq!(person::next(&address, 7, &gathered, None), Step::Deliver(None), "{line}");
         for (why, expected) in [(Why::Unknown, SeeNotRead::Unknown), (Why::Busy, SeeNotRead::Busy)] {
             let refused = Gathered {
                 connector: 3,
@@ -199,10 +199,10 @@ fn person_addresses_choose_each_read_in_order_and_keep_later_refusals() {
                 second: None,
                 words: List::uncapped(),
             };
-            assert_eq!(person::next(&address, 7, &refused), Step::Deliver(Some(expected)), "{line}");
+            assert_eq!(person::next(&address, 7, &refused, None), Step::Deliver(Some(expected)), "{line}");
             if gathered.second.is_some() {
                 gathered.second = Some(Part::Jig(Answer::None(why)));
-                assert_eq!(person::next(&address, 7, &gathered), Step::Deliver(None), "{line}, later {why:?}");
+                assert_eq!(person::next(&address, 7, &gathered, None), Step::Deliver(None), "{line}, later {why:?}");
             }
         }
         if line == "task 41 turn 2.3" {
@@ -212,12 +212,12 @@ fn person_addresses_choose_each_read_in_order_and_keep_later_refusals() {
                 second: None,
                 words: List::uncapped(),
             };
-            assert_eq!(person::next(&address, 7, &sized), Step::Deliver(None), "a turn keeps its size refusal");
+            assert_eq!(person::next(&address, 7, &sized, None), Step::Deliver(None), "a turn keeps its size refusal");
         }
         if let Some(Read::Application { .. }) = reads.first() {
             let missing =
                 Gathered { connector: 3, first: Some(Part::Forge(None)), second: None, words: List::uncapped() };
-            assert_eq!(person::next(&address, 7, &missing), Step::Deliver(Some(SeeNotRead::Unknown)), "{line}");
+            assert_eq!(person::next(&address, 7, &missing, None), Step::Deliver(Some(SeeNotRead::Unknown)), "{line}");
         }
     }
 }
@@ -255,5 +255,140 @@ fn goals_leave_milestones_out_of_live_and_ended_rows() {
             assert_eq!(page.live.get(0), Some(&goal));
             assert_eq!(rows.get(0), Some(&goal));
         }
+    }
+}
+
+fn page_forge() -> temper_engine_domain_forge::Domain {
+    temper_engine_domain_forge::Domain::new(
+        &temper_engine_step_kit::start::limits().forge,
+        7,
+        temper_engine_domain_forge::Config {
+            namespace: b"see-pages".as_slice().into(),
+            writers: Box::new([]),
+            push: None,
+        },
+        &[],
+        &temper_limits_fixtures::start_forge::configured_forges(),
+        false,
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_tasks_page_must_name_this_address_and_its_exact_query() {
+    use super::{Access, Flight, FlightRender, SeeAnswer, Start, start};
+    use jig_domain_core::reads::{Cursor, Filter, Group, Scope, Standing};
+    use jig_domain_tasks::Party;
+    use temper_engine_domain_boundary::{SeeGroup, SeePage};
+    let forge = page_forge();
+    let Read::Tasks { query, .. } = task_query(d::QueryOrder::Activity, None, None, None) else {
+        panic!("a task query")
+    };
+    let current = Cursor::Live {
+        scope: Scope::Tasks { query: query.clone() },
+        after: d::Cursor::Number { number: 41 },
+        store_after: None,
+    };
+    let inbox = Scope::Inbox { group: Group::Needs, filter: Filter { project: Some(7), goal: None } };
+    for (line, group, cursor, valid) in [
+        (b"tasks".as_slice(), SeeGroup::Live, current.clone(), true),
+        (b"settings", SeeGroup::Live, current.clone(), false),
+        (b"tasks", SeeGroup::Ended, current, false),
+        (b"tasks", SeeGroup::Live, Cursor::Store { scope: inbox, after: None }, false),
+        (
+            b"tasks",
+            SeeGroup::Live,
+            Cursor::Live {
+                scope: Scope::Tasks { query: d::TaskQuery { project: Some(8), ..query.clone() } },
+                after: d::Cursor::Number { number: 41 },
+                store_after: None,
+            },
+            false,
+        ),
+        (
+            b"tasks",
+            SeeGroup::Live,
+            Cursor::Live {
+                scope: Scope::Tasks { query: d::TaskQuery { tracked: Some(true), ..query.clone() } },
+                after: d::Cursor::Number { number: 41 },
+                store_after: None,
+            },
+            false,
+        ),
+    ] {
+        let mut flight = Flight::new(
+            temper_engine_domain_store::CallKey { task: 30, attempt: 1, completion: 2, position: 0 },
+            b"page".as_slice().into(),
+            b"see".as_slice().into(),
+            FlightRender::Plain,
+        );
+        flight.project = Some(7);
+        flight.requester = Some(Party::Person(1));
+        flight.see_access = Access::ProjectTasks;
+        let page = SeePage { group, cursor: cursor.clone() };
+        let start = start(&forge, 3, &mut flight, line.into(), 0, Some(page));
+        if valid {
+            let Start::Core { standing, read } = start else { panic!("expected a requester read: {start:?}") };
+            assert_eq!(standing, Standing::Requester);
+            assert_eq!(read, Read::Tasks { query: query.clone(), live: Some(cursor), ended: None });
+        } else {
+            let Start::Answer { answer, .. } = start else { panic!("refuse before a read: {start:?}") };
+            assert_eq!(answer, SeeAnswer::Unknown);
+        }
+    }
+}
+
+#[test]
+fn a_tree_page_reads_its_group_first_and_the_other_group_afresh() {
+    use super::{Flight, FlightRender, PersonStep, SeeAnswer, Start, person_answer, person_named, start};
+    use jig_domain_core::reads::{Cursor, EndedGroup, Position, Scope, Standing, TaskPage};
+    use jig_domain_tasks::{Key, Party};
+    use temper_engine_domain_boundary::{HostDelivery, SeeGroup, SeePage};
+    use temper_engine_domain_see::SeeRead;
+    let forge = page_forge();
+    let live_first = task_query(d::QueryOrder::Number, None, Some(5), None);
+    let ended_first = task_query(d::QueryOrder::Number, Some(d::PhaseClass::Ended), Some(5), None);
+    let task_page = |mark| {
+        Answer::Tasks(Box::new(TaskPage {
+            ended_mark: mark,
+            live: List::uncapped(),
+            live_next: None,
+            ended: EndedGroup::None,
+        }))
+    };
+    for (group, selected, fresh) in
+        [(SeeGroup::Live, &live_first, &ended_first), (SeeGroup::Ended, &ended_first, &live_first)]
+    {
+        let Read::Tasks { query, .. } = selected else { panic!("a tree query") };
+        let scope = Scope::Tasks { query: query.clone() };
+        let (cursor, live, ended) = if group == SeeGroup::Live {
+            let cursor = Cursor::Live { scope, after: d::Cursor::Number { number: 12 }, store_after: None };
+            (cursor.clone(), Some(cursor), None)
+        } else {
+            let cursor = Cursor::Store { scope, after: Some(Position::Owner(core::Key::Tasks(Key::Summary(22)))) };
+            (cursor.clone(), None, Some(cursor))
+        };
+        let key = temper_engine_domain_store::CallKey { task: 30, attempt: 1, completion: 2, position: 0 };
+        let mut flight = Flight::new(key, b"page".as_slice().into(), b"see".as_slice().into(), FlightRender::Plain);
+        flight.project = Some(7);
+        flight.requester = Some(Party::Person(1));
+        let page = SeePage { group, cursor };
+        let next = start(&forge, 3, &mut flight, b"task 5 tree".as_slice().into(), 0, Some(page.clone()));
+        let Start::Core { standing, read } = next else { panic!("expected a requester read: {next:?}") };
+        assert_eq!(standing, Standing::Requester);
+        assert_eq!(read, Read::Tasks { query: query.clone(), live, ended });
+        let reply = || ReplyTo::new(Token::new(1));
+        let (first_mark, second_mark) = if group == SeeGroup::Live { (1, 2) } else { (2, 1) };
+        let next = person_answer(&mut flight, reply(), Part::Jig(task_page(first_mark)));
+        let PersonStep::Read { key: actual, read } = next else { panic!("expected the other group: {next:?}") };
+        assert_eq!(actual, key);
+        assert_eq!(&read, fresh);
+        let next = person_answer(&mut flight, reply(), Part::Jig(task_page(second_mark)));
+        let PersonStep::Names { party: 1, project: 7 } = next else { panic!("expected a names read: {next:?}") };
+        let delivery = person_named(&forge, 3, &mut flight, reply(), Answer::None(Why::Unknown), None);
+        let HostDelivery::See { answer, page: actual, .. } = *delivery else { panic!("expected a see answer") };
+        assert_eq!(actual, Some(page));
+        let SeeAnswer::Person(value) = *answer else { panic!("expected a person answer") };
+        assert_eq!(value.read, SeeRead::Tree { number: 5, live: task_page(1), ended: task_page(2) });
     }
 }

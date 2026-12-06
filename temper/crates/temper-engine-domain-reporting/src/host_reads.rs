@@ -19,6 +19,7 @@ pub fn render(forge: &forge::Domain, flight: &Flight, to: ReplyTo, answer: CallA
                     to,
                     line: see.line.clone(),
                     from: *from,
+                    page: see.page.clone(),
                     answer: Box::new(SeeAnswer::Call { tool: b"settings", answer: Box::new(answer) }),
                 };
             }
@@ -178,7 +179,13 @@ pub fn settings(
                     project_landing_rule,
                 }))
             };
-            HostDelivery::See { to, line: see.line.clone(), from: *from, answer: Box::new(answer) }
+            HostDelivery::See {
+                to,
+                line: see.line.clone(),
+                from: *from,
+                page: see.page.clone(),
+                answer: Box::new(answer),
+            }
         }
         None => HostDelivery::Settings {
             to,

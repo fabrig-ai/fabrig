@@ -48,6 +48,7 @@ fn registered_value_type_numbers_are_pinned() {
                 (23, "Row", Some("retention"), &[1, 1, 31]),
                 (24, "Row", Some("work"), &[1, 1, 32]),
                 (25, "Row", Some("ended_work_by_project"), &[1, 1, 33]),
+                (27, "Row", Some("ended_tracked_by_project"), &[1, 1, 34]),
                 (26, "Row", Some("timeline"), &[1, 1, 35]),
             ],
         ),

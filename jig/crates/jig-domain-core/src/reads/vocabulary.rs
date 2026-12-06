@@ -29,6 +29,7 @@ pub(crate) fn row_owner(row: &Row) -> Option<&tasks::TaskRecord> {
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)
@@ -115,6 +116,7 @@ pub(crate) fn row_visible(core: &Core, party: u64, row: &Row) -> bool {
             tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_),
         ) if row_owner(row).is_none() => match &row.summary {
             Some(summary) => core.people.role(party, summary.project).is_some(),
@@ -140,6 +142,7 @@ pub(crate) fn row_visible(core: &Core, party: u64, row: &Row) -> bool {
             | tasks::Stored::EndedByParty(_)
             | tasks::Stored::EndedByProject(_)
             | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedTrackedByProject(_)
             | tasks::Stored::EndedDelegate(_)
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Update(_)

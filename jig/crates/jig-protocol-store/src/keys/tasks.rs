@@ -22,6 +22,12 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
             writer.u64(ended_at.raw());
             writer.u64(*task);
         }
+        Key::EndedTrackedByProject { project, ended_at, task } => {
+            writer.tag(34);
+            writer.u64(u64::from(*project));
+            writer.u64(ended_at.raw());
+            writer.u64(*task);
+        }
         Key::Attempt { task, attempt } => {
             writer.tag(22);
             writer.u64(*task);
@@ -142,6 +148,11 @@ pub(super) fn read(reader: &mut KeyReader<'_>) -> Option<Key> {
         },
         32 => Key::Work(reader.u64()?),
         33 => Key::EndedWorkByProject {
+            project: u32::try_from(reader.u64()?).ok()?,
+            ended_at: Newest::from_raw(reader.u64()?),
+            task: reader.u64()?,
+        },
+        34 => Key::EndedTrackedByProject {
             project: u32::try_from(reader.u64()?).ok()?,
             ended_at: Newest::from_raw(reader.u64()?),
             task: reader.u64()?,

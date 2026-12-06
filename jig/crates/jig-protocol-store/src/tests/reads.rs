@@ -865,6 +865,11 @@ fn a_filtered_notes_page_goes_on_past_the_lines_it_skipped() {
     let mut range = filtered_notes();
     range.rows = 1;
     let (rows, next) = page(load(&mut store, range.clone()));
+    assert_eq!(values(&rows).as_ref(), [note_entry(&goal_scope(), 3, b"match goal")]);
+    assert_eq!(next, None);
+
+    store.limits.joins = 1;
+    let (rows, next) = page(load(&mut store, range.clone()));
     assert!(rows.is_empty());
     assert_eq!(next, Some(note_position(&goal_scope(), 1)));
     range.after = next;
@@ -964,17 +969,19 @@ fn a_note_past_its_joins_names_the_bound() {
 }
 
 #[test]
-fn a_filtered_note_counts_as_examined_before_a_join_cut() {
-    const NO_JOINS: u32 = 0;
+fn a_filtered_note_counts_as_examined_before_a_byte_cut() {
     let mut store = notes_store();
-    store.limits.joins = NO_JOINS;
     let mut range = filtered_notes();
+    let bytes = range.bytes;
+    range.bytes = 1;
     let (rows, next) = page(load(&mut store, range.clone()));
     assert!(rows.is_empty());
     assert_eq!(next, Some(note_position(&goal_scope(), 1)));
     range.after = next;
-    let result = load(&mut store, range);
-    assert_too_linked(&result, NO_JOINS);
+    range.bytes = bytes;
+    let (rows, next) = page(load(&mut store, range));
+    assert_eq!(values(&rows).as_ref(), [note_entry(&goal_scope(), 3, b"match goal")]);
+    assert_eq!(next, None);
 }
 
 #[test]

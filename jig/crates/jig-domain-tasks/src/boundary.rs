@@ -1085,6 +1085,7 @@ pub enum Stored {
     /// Last reported pool capacity, restored before hold readiness runs.
     Pool(PoolSlots),
     EndedWorkByProject(crate::EndedWorkByProject),
+    EndedTrackedByProject(crate::EndedTrackedByProject),
 }
 
 impl Stored {
@@ -1100,6 +1101,7 @@ impl Stored {
             Stored::EndedByParty(row) => row.key(),
             Stored::EndedByProject(row) => row.key(),
             Stored::EndedWorkByProject(row) => row.key(),
+            Stored::EndedTrackedByProject(row) => row.key(),
             Stored::EndedDelegate(row) => Key::EndedDelegate { requester: row.requester, task: row.task },
             Stored::Delegate(row) => Key::Delegate { requester: row.requester, task: row.task },
             Stored::Result(row) => Key::Result { party: row.party, position: row.position },

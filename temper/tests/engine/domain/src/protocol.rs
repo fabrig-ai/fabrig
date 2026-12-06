@@ -639,10 +639,11 @@ impl Protocol {
                             Ok(vec![rendered(to, name)])
                         }
                     }
-                    engine::HostDelivery::See { to, line, from, answer } if self.host_calls => {
+                    engine::HostDelivery::See { to, line, from, page, answer } if self.host_calls => {
                         let rendered = temper_engine_smith::see_answer(
                             &line,
                             from,
+                            page.as_ref(),
                             &answer,
                             &self.catalogue,
                             4096,

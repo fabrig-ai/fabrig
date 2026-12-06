@@ -65,6 +65,7 @@ impl Census {
                 | tasks::Key::EndedByParty { .. }
                 | tasks::Key::EndedByProject { .. }
                 | tasks::Key::EndedWorkByProject { .. }
+                | tasks::Key::EndedTrackedByProject { .. }
                 | tasks::Key::EndedDelegate { .. }
                 | tasks::Key::Delegate { .. },
             )

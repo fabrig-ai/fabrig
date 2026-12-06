@@ -102,6 +102,11 @@ fn an_inbox_reads_on_in_needs_while_needs_has_more() {
     fixtures::check_golden("inbox_needs_next", &printed.stdout);
 }
 #[test]
+fn an_empty_inbox_page_says_to_read_on() {
+    let answer = fixtures::inbox_answer(0, 0, true);
+    assert!(answer.stdout.ends_with(b"none on this page; read on with: inbox --after 011122\n"), "{answer:?}");
+}
+#[test]
 fn an_inbox_cursor_selects_its_group() {
     let (root, call) = fixtures::read_call(fixtures::NEEDS_NEXT_CALL);
     assert_eq!(
@@ -156,6 +161,28 @@ fn a_limited_task_activity_names_its_whole_page() {
 fn ended_tasks_keep_their_flag_in_the_continuation() {
     let printed = fixtures::read_answer(fixtures::ENDED_CALL, fixtures::ended_page());
     fixtures::check_golden("tasks_ended_next", &printed.stdout);
+}
+
+const TRACKED_ENDED: &[&str] = &["task", "list", "--project", "shop", "--tracked", "--ended"];
+
+#[test]
+fn an_empty_ended_task_page_says_to_read_on() {
+    let answer = fixtures::read_answer(TRACKED_ENDED, fixtures::empty_ended_page(true));
+    let last = fixtures::read_answer(TRACKED_ENDED, fixtures::empty_ended_page(false));
+    assert_eq!(last.stdout.as_ref(), b"no more\n");
+    assert_eq!(answer.status, 0);
+    fixtures::check_golden("tasks_ended_empty_next", &answer.stdout);
+}
+
+#[test]
+fn an_empty_ended_task_page_keeps_its_cursor_and_cut_in_json() {
+    let argv = fixtures::extended(TRACKED_ENDED, &["--json"]);
+    let answer = fixtures::read_answer(argv.as_slice(), fixtures::empty_ended_page(true));
+    assert_eq!(answer.status, 0);
+    assert_eq!(
+        answer.stdout.as_ref(),
+        br#"{"live":[],"live_after":null,"ended":{"rows":{"rows":[],"after":{"value":"1122"},"cut":true}},"read_on":"task list --project shop --tracked --ended --after 1122"}"#,
+    );
 }
 
 #[test]
@@ -266,9 +293,10 @@ fn help_tasks_describes_parent() {
     let bytes = fixtures::help(Some(2));
     assert!(skein_lib::bytes::find(&bytes, b"[--parent TASK]").is_some());
     assert!(skein_lib::bytes::find(&bytes, b"Only this task's delegates").is_some());
+    assert!(skein_lib::bytes::find(&bytes, b"none on this page; read on with: task list ... --after CURSOR").is_some());
 }
 
-fn tree_answer(folded: bool, json: bool) -> crate::jig::Printed {
+fn tree_answer(delegates: bool, folded: bool, json: bool) -> crate::jig::Printed {
     use jig_client::{Latest, Watchable};
     use skein_lib::List;
     let argv = ["task", "show", "41", "--tree", "--json"];
@@ -279,7 +307,7 @@ fn tree_answer(folded: bool, json: bool) -> crate::jig::Printed {
         panic!("owner tree")
     };
     tree.rows = List::with_capacity(2);
-    for number in [42, 43] {
+    for &number in if delegates { &[42, 43][..] } else { &[] } {
         tree.rows
             .push(c::TreeRow {
                 chip: {
@@ -299,7 +327,8 @@ fn tree_answer(folded: bool, json: bool) -> crate::jig::Printed {
     tree.folded = List::with_capacity(3);
     // Independent parents contribute to the total; a repeated parent gets one read-on call.
     let folds = [(41, 1, 1), (42, 0, 1), (42, 0, 0)];
-    for &(parent, waiting, running) in if json { &[] } else { folds.as_slice() } {
+    let folds = if delegates { folds.as_slice() } else { &folds[..1] };
+    for &(parent, waiting, running) in if json { &[] } else { folds } {
         tree.folded
             .push(c::TreeFold {
                 parent,
@@ -322,7 +351,7 @@ fn tree_answer(folded: bool, json: bool) -> crate::jig::Printed {
 
 #[test]
 fn a_tree_says_what_is_folded_and_how_to_read_on() {
-    let answer = tree_answer(true, false);
+    let answer = tree_answer(true, true, false);
     let start = skein_lib::bytes::find(&answer.stdout, b"tree:\n").expect("tree").checked_add(6).expect("tree start");
     let tree = answer.stdout.get(start..).expect("tree text");
     let end = skein_lib::bytes::find(tree, b"digest:").expect("digest");
@@ -330,13 +359,19 @@ fn a_tree_says_what_is_folded_and_how_to_read_on() {
 }
 
 #[test]
+fn a_tree_with_only_folded_delegates_says_to_read_on() {
+    let answer = tree_answer(false, true, false);
+    assert!(fixtures::has(&answer, b"\nnone on this page; read on with: task list --project 1 --parent 41\n"));
+}
+
+#[test]
 fn a_tree_with_nothing_folded_has_no_cut_line() {
-    assert!(skein_lib::bytes::find(&tree_answer(false, false).stdout, b"cut:").is_none());
+    assert!(skein_lib::bytes::find(&tree_answer(true, false, false).stdout, b"cut:").is_none());
 }
 
 #[test]
 fn task_tree_json_names_a_complete_unfolded_page() {
-    let printed = tree_answer(false, true);
+    let printed = tree_answer(true, false, true);
     assert_eq!(printed.status, 0);
     assert!(skein_lib::bytes::find(&printed.stdout, br#""folded":[]"#).is_some());
     assert!(skein_lib::bytes::find(&printed.stdout, br#""more":false"#).is_some());
@@ -350,6 +385,7 @@ fn an_activity_page_cut_before_its_first_row_reads_on() {
     page.before = Some(fixtures::cursor());
     let printed =
         fixtures::read_answer(&["task", "activity", "41"], c::ReadResult::Value(c::ReadValue::Activity(page.clone())));
+    assert!(printed.stdout.ends_with(b"none on this page; read on with: task activity 41 --before 1122\n"));
     fixtures::check_golden("activity_empty_cut", &printed.stdout);
     let printed = fixtures::read_answer(
         &["task", "activity", "41", "--json"],

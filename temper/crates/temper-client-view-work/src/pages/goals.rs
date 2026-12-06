@@ -269,7 +269,8 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
             }
         }
         if shown.is_empty() {
-            if goals_refused.is_none() {
+            let more_for_filter = page.more() && (page.filter == GoalsFilter::All || page.filter == GoalsFilter::Ended);
+            if goals_refused.is_none() && !more_for_filter {
                 text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
             }
         } else {

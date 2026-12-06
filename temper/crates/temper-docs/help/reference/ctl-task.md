@@ -20,7 +20,7 @@ task list --project PROJECT [--label chat|goal] [--tracked] [--mine] [--ended] [
   --until CONDITION: a condition; optional. Wait until it holds: changed
   --timeout DURATION: a duration: seconds, or a number with s, m or h, at most 3600 seconds; optional. How long a wait lasts; 300 seconds when absent, at most 3600
 Read a project's tasks, a line each
-Prints: A line per task, its number, kind and phase, then `read on with: task list ... --after CURSOR` or `no more`; the first page of live tasks ends with a digest
+Prints: A line per task, its number, kind and phase, then `read on with: task list ... --after CURSOR` or `no more`. An empty page that goes on prints `none on this page; read on with: task list ... --after CURSOR`. The first page of live tasks also has a digest
 --json: the record tasks.
 Key: none.
 A page holds at most 32 tasks. Live and ended tasks are read apart.

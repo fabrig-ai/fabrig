@@ -28,7 +28,7 @@ fn retention(stage: tasks::RetentionStage, number: u64) -> Record {
     Record::Tasks(tasks::Stored::Retention(tasks::RetentionRow { stage, since: FORGOTTEN, number }))
 }
 
-fn commit(disk: &mut Disk, store: &mut Store, number: u64, writes: Box<[Write]>) {
+pub(super) fn commit(disk: &mut Disk, store: &mut Store, number: u64, writes: Box<[Write]>) {
     let events = disk.request(store, fixtures::commit(number, writes));
     let [Event::Committed { number: found, .. }] = events.as_ref() else { panic!("{events:?}") };
     assert_eq!(*found, number);

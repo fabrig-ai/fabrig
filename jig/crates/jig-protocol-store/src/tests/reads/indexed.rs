@@ -240,23 +240,27 @@ fn live_inbox_groups_have_no_durable_index_page() {
 }
 
 #[test]
-fn an_inbox_page_that_skipped_rows_goes_on_from_the_last_examined() {
+fn an_inbox_page_keeps_walking_past_other_groups() {
     let mut store = inbox_store();
     let mut range = inbox_range(reads::Group::Results);
     range.rows = 1;
     range.after = Some(position(fixtures::update(ALICE, 50, GRANDCHILD, tasks::UpdateObject::Result)));
     let (rows, next) = page(load(&mut store, range.clone()));
-    assert!(rows.is_empty());
-    assert_eq!(next, Some(position(fixtures::update(ALICE, 40, GOAL, reply_object(2)))));
-    range.after = next;
-    let (rows, next) = page(load(&mut store, range));
     assert_eq!(owner_numbers(&rows).as_ref(), [CHILD]);
     assert_eq!(next, Some(position(fixtures::update(ALICE, 30, CHILD, tasks::UpdateObject::Result))));
+    range.after = next;
+    let (rows, next) = page(load(&mut store, range));
+    assert_eq!(owner_numbers(&rows).as_ref(), [GOAL]);
+    assert_eq!(next, None);
 }
 
 #[test]
 fn a_page_that_returned_none_within_its_bound_is_cut_not_ended() {
-    let mut store = ended_store();
+    let mut store = fixtures::opened();
+    for task in [GOAL, CHILD, GRANDCHILD] {
+        keep(&mut store, &[indexed_owner(task, false), ended_party(task)]);
+    }
+    store.limits.joins = 1;
     let number = store.stores.store.last().checked_add(1).expect("next fixture commit");
     fixtures::committed(
         &mut store,
@@ -356,6 +360,8 @@ fn ended(phase: &tasks::Phase) -> bool {
 #[test]
 fn a_subtree_cursor_advances_past_rows_whose_owner_is_gone() {
     let mut store = subtree_store();
+    store.limits.core.tasks.tree_tasks = 3;
+    keep(&mut store, &[fixtures::delegate(GOAL, GRANDCHILD), fixtures::ended_of(GRANDCHILD, tasks::Party::Task(GOAL))]);
     let number = store.stores.store.last().checked_add(1).unwrap();
     fixtures::committed(
         &mut store,
@@ -364,16 +370,9 @@ fn a_subtree_cursor_advances_past_rows_whose_owner_is_gone() {
     let mut range = subtree_range();
     range.rows = 1;
     range.after = Some(position(fixtures::hold_row(GOAL, 1)));
-    let (rows, next) = page(load(&mut store, range.clone()));
-    assert!(rows.is_empty());
-    assert_eq!(next, Some(position(fixtures::history(CHILD, 2))));
-    range.after = next;
-    let (rows, next) = page(load(&mut store, range.clone()));
-    assert!(rows.is_empty());
-    assert_eq!(next, Some(position(fixtures::attempt_row(CHILD, 2))));
-    range.after = next;
     let (rows, next) = page(load(&mut store, range));
-    assert!(rows.is_empty());
+    assert_eq!(owner_numbers(&rows).as_ref(), [GRANDCHILD]);
+    assert_eq!(values(&rows).as_ref(), [fixtures::history(GRANDCHILD, 3)]);
     assert_eq!(next, None);
 }
 
@@ -447,6 +446,91 @@ fn a_projects_ended_part_holds_listed_tasks_only() {
     assert_eq!(next, None);
 }
 
+fn indexed_owner(task: u64, tracked: bool) -> core::Record {
+    let core::Record::Tasks(tasks::Stored::Ended(mut owner)) = owner_at(task, task, PROJECT) else {
+        panic!("ended owner")
+    };
+    owner.label = 2;
+    owner.flags.conversation = false;
+    if tracked {
+        owner.tracked = Some(0);
+    } else {
+        owner.tracked = None;
+    }
+    core::Record::Tasks(tasks::Stored::Ended(owner))
+}
+
+fn tracked_store() -> Store {
+    let mut store = fixtures::opened();
+    for (task, tracked) in [(7, false), (6, false), (5, false), (4, true), (3, false), (2, true), (1, true)] {
+        keep(&mut store, &[indexed_owner(task, tracked), ended_party(task)]);
+    }
+    store
+}
+
+#[test]
+fn a_projects_tracked_index_joins_its_task() {
+    let mut store = fixtures::opened();
+    let index = core::Record::Tasks(tasks::Stored::EndedTrackedByProject(tasks::EndedTrackedByProject {
+        project: PROJECT,
+        ended_at: skein_lib::Wall::from_nanos(GOAL),
+        task: GOAL,
+    }));
+    keep(&mut store, &[indexed_owner(GOAL, true), index.clone()]);
+    let query = documents::TaskQuery { project: Some(PROJECT), requester: None, tracked: Some(true), ..task_query() };
+    let (rows, next) = page(load(&mut store, fixtures::read(ALICE, reads::Scope::Tasks { query })));
+    assert_eq!(values(&rows).as_ref(), [index]);
+    assert_eq!(owner_numbers(&rows).as_ref(), [GOAL]);
+    assert_eq!(next, None);
+}
+
+fn tracked_range() -> reads::Range {
+    let query = documents::TaskQuery { tracked: Some(true), ..task_query() };
+    let mut range = fixtures::read(ALICE, reads::Scope::Tasks { query });
+    range.rows = 2;
+    range
+}
+
+#[test]
+fn a_tracked_page_fills_from_the_party_index_in_end_order() {
+    let mut store = tracked_store();
+    let mut range = tracked_range();
+    let (rows, next) = page(load(&mut store, range.clone()));
+    assert_eq!(owner_numbers(&rows).as_ref(), [4, 2]);
+    assert_eq!(next, Some(position(ended_party(2))));
+    range.after = next;
+    let (rows, next) = page(load(&mut store, range));
+    assert_eq!(owner_numbers(&rows).as_ref(), [1]);
+    assert_eq!(next, None);
+}
+
+#[test]
+fn a_tracked_page_without_a_match_cuts_after_the_last_key_within_its_bound() {
+    let mut store = tracked_store();
+    store.limits.joins = 2;
+    let mut range = tracked_range();
+    let (rows, next) = page(load(&mut store, range.clone()));
+    assert!(rows.is_empty());
+    assert_eq!(next, Some(position(ended_party(6))));
+    range.after = next;
+    let (rows, next) = page(load(&mut store, range));
+    assert_eq!(owner_numbers(&rows).as_ref(), [4]);
+    assert_eq!(next, Some(position(ended_party(4))));
+}
+
+#[test]
+fn an_unfiltered_page_does_not_examine_the_key_past_its_row_bound() {
+    let mut store = tracked_store();
+    let key = crate::keys::encode(&ended_party(6).key(), store.limits.store.key).expect("index key");
+    // The following key is a lookahead, not a row to decode in this page.
+    fixtures::plant(&mut store.stores, &[skein_kv::Op::Put { key, value: Box::new([]) }]);
+    let mut range = ended_range();
+    range.rows = 1;
+    let (rows, next) = page(load(&mut store, range));
+    assert_eq!(owner_numbers(&rows).as_ref(), [7]);
+    assert_eq!(next, Some(position(ended_party(7))));
+}
+
 #[test]
 fn an_ended_query_joins_its_requesters_position_for_another_reader() {
     let mut store = ended_index_store();
@@ -473,7 +557,11 @@ fn an_ended_query_joins_its_requesters_position_for_another_reader() {
 fn ended_store() -> Store {
     let mut store = fixtures::opened();
     for task in [GOAL, CHILD, GRANDCHILD] {
-        keep(&mut store, &[owner_at(task, task, PROJECT), ended_party(task)]);
+        let core::Record::Tasks(tasks::Stored::Ended(mut owner)) = owner_at(task, task, PROJECT) else {
+            panic!("ended owner")
+        };
+        owner.label = 2;
+        keep(&mut store, &[core::Record::Tasks(tasks::Stored::Ended(owner)), ended_party(task)]);
     }
     store
 }

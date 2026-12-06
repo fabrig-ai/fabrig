@@ -5,6 +5,7 @@ use crate::{Converts, Job, JobAnswer, JobPage, JobRefusal, JobWrite, KeyRange, O
 use alloc::collections::VecDeque;
 use skein_codec::Record as _;
 
+mod ended_tracked;
 mod ended_work;
 
 const UPSTREAM_JOB: Job = Job {

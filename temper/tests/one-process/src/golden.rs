@@ -698,7 +698,7 @@ pub fn read(directory: &Path) {
     );
     let upgraded = std::fs::read_to_string(directory.join("upgraded.txt")).expect("kept upgrade events");
     // The floor has three summaries, no Forgotten rows, and predates work.
-    let jobs = "jig escalation-deciders 4 2 tasks=0\njig ended-work-by-project 3 2\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\n";
+    let jobs = "jig escalation-deciders 4 2 tasks=0\njig ended-work-by-project 3 2\njig ended-tracked-by-project 3 2\ntemper test-ids-landing 0 1\ntemper test-ids-receipt 0 1 many=0\ntemper test-ids-tier 0 1 many=0 flakes=0 posted=0\ntemper test-ids-verification 0 1 many=0\n";
     assert_eq!(
         UPGRADED.with(|lines| lines.borrow().concat()),
         format!("{jobs}{upgraded}temper landed-drafts 0 1 dropped=0\ntemper away-dial 0 1 hands-off=0\n")

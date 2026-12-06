@@ -227,8 +227,8 @@ pub(super) const CORE: core::Limits = core::Limits {
     },
     public: core::PublicIndexLimits::OFF,
     // The sum of child route bounds when this configured hand-off bound was set.
-    // Room for eight ending index saves, or nine erases from a read mark.
-    routes: 20_792,
+    // Room for two index saves per ending (eight tasks), or two erases per cached result (nine results).
+    routes: 20_801,
     settings: core::settings::Limits {
         revisions: 4,
         // A release can replace all nine stock-sized defaults while revision 1 is held:
@@ -324,9 +324,9 @@ pub(super) const IO: skein_io::Limits = skein_io::Limits {
 // Close cancels each of Small's two pending sign-ins (protocol/llm.md, 5.2).
 // Account moves count 18 core route positions for their emitted outputs.
 // Retained-revision release adds 2 * 4 heads + 16 versions + one extent = 25.
-// Core routes plus 18 connector slots. The extra nine also cover a one-task cleanup.
+// Core routes plus 18 connector slots. The extra index writes also cover a one-task cleanup.
 pub(super) const JOURNAL: jig_protocol_config::JournalSizes =
-    jig_protocol_config::JournalSizes { commits: 3, writes: 20_810, door: 256, release: 256 };
+    jig_protocol_config::JournalSizes { commits: 3, writes: 20_819, door: 256, release: 256 };
 pub(super) const LIMITS: Limits = Limits {
     core: CORE,
     store: STORE,
@@ -463,16 +463,16 @@ pub(super) const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     // at CORE's effective capacities
     // (jig/docs/design/protocol/store/records.md, 4).
     value: 40_009_028,
-    // A log append and two places per journal write, four creation rows and an orphan erase: 3 * 20,810 + 5.
-    ops: 62_435,
-    // 256 MiB values + 62,435 operations * (2,079 key + 9 framing) + 26 frame bytes.
-    commit: 398_799_762,
+    // A log append and two places per journal write, four creation rows and an orphan erase: 3 * 20,819 + 5.
+    ops: 62_462,
+    // 256 MiB values + 62,462 operations * (2,079 key + 9 framing) + 26 frame bytes.
+    commit: 398_856_138,
     queued: 3,
     // Three queued commits; segment holds two, snapshot follows one.
-    queued_bytes: 1_196_399_286,
+    queued_bytes: 1_196_568_414,
     budget: 268_435_456,
-    segment: 797_599_524,
-    snapshot_after: 398_799_762,
+    segment: 797_712_276,
+    snapshot_after: 398_856_138,
     chunk: 40_011_127,
     // The revision envelope, including what its items replaced, fits with its key.
     page: skein_kv::Page { rows: 2, bytes: 40_011_107 },

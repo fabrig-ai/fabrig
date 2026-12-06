@@ -1417,10 +1417,11 @@ impl World {
                 engine::HostDelivery::Ways { to, from, room, answer } => {
                     return Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)]);
                 }
-                engine::HostDelivery::See { to, line, from, answer } => {
+                engine::HostDelivery::See { to, line, from, page, answer } => {
                     let (body, error) = temper_engine_smith::see_answer(
                         &line,
                         from,
+                        page.as_ref(),
                         &answer,
                         &self.root.catalogue(),
                         self.env.limits.call_answer_bytes.saturating_sub(3),

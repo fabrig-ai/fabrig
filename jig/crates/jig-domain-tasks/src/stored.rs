@@ -24,6 +24,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, stored: Stored, ou
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "each durable row is classified for the live restore")]
 fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crate::RestoreCause> {
     let key = stored.key();
     match stored {
@@ -110,6 +111,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
         | Stored::EndedWorkByProject(_)
+        | Stored::EndedTrackedByProject(_)
         | Stored::EndedDelegate(_)
         | Stored::Delegate(_)
         | Stored::Result(_)
@@ -151,6 +153,7 @@ fn failed(domain: &mut Domain, failure: crate::RestoreFailure, out: &mut Queue<R
         | crate::Key::EndedByParty { .. }
         | crate::Key::EndedByProject { .. }
         | crate::Key::EndedWorkByProject { .. }
+        | crate::Key::EndedTrackedByProject { .. }
         | crate::Key::EndedDelegate { .. }
         | crate::Key::Delegate { .. } => {
             assert!(failure.key.live(), "fit failures belong to live rows");

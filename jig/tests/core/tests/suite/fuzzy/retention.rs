@@ -79,7 +79,13 @@ impl Model {
         assert_eq!(f::has(w, task), self.full(), "record horizon {context:?}");
         assert_eq!(f::summary(w, task), self.next != Next::Gone, "summary horizon {context:?}");
         assert_eq!(f::places(w, task), self.turns, "turns horizon {context:?}");
-        assert_eq!(f::indexes(w, task) > 0, self.full() || self.next == Next::Summary, "indexes horizon {context:?}");
+        let indexed = self.full() || self.next == Next::Summary;
+        assert_eq!(f::indexes(w, task) > 0, indexed, "indexes horizon {context:?}");
+        assert_eq!(
+            w.store.rows.contains_key(&f::tracked_index(&self.record)),
+            indexed && self.record.tracked.is_some(),
+            "tracked index horizon {context:?}"
+        );
         let own = self.full() || self.next == Next::Forgotten;
         for key in &self.own {
             let retained = if matches!(key, root::Key::Core(core::Key::People(people::Key::EndedRead { .. }))) {
@@ -116,7 +122,7 @@ fn seeded_retention_never_erases_early_or_leaves_rows_past_their_last_stage() {
     let lifetime = Duration::from_nanos((STEPS * (JUMP_DAYS - 1) + LONG_JUMP_DAYS + 1) * f::DAY);
     cases(this_test!("seeded_retention_never_erases_early_or_leaves_rows_past_their_last_stage"), 4100..4112, |seed| {
         let mut rng = Rng::new(seed);
-        let mut w = f::world_with_sign_in(seed, rng.below(2) == 0, lifetime);
+        let mut w = f::tracked_work_world(seed, rng.below(2) == 0, lifetime);
         let mut models = vec![Model::new(&mut w)];
         let mut seen = 0;
         let mut removed = false;

@@ -148,6 +148,32 @@ fn the_listed_work_cursor_still_decodes_but_only_the_work_key_can_resume() {
 }
 
 #[test]
+fn a_tracked_index_position_round_trips_in_a_task_cursor() {
+    use crate::translate::cursor;
+    use jig_domain_core_vocabulary::{Key, reads};
+
+    let query = d::TaskQuery {
+        parts: skein_lib::List::with_capacity(0),
+        project: Some(QUERY_PROJECT),
+        requester: None,
+        root: None,
+        parent: None,
+        label: Some(5),
+        phase: Some(d::PhaseClass::Ended),
+        executor: None,
+        tracked: Some(true),
+        work_roots: false,
+        order: d::QueryOrder::Ended,
+    };
+    let key =
+        Key::Tasks(t::Key::EndedTrackedByProject { project: QUERY_PROJECT, ended_at: t::Newest::of(30), task: 8 });
+    let tracked =
+        reads::Cursor::Store { scope: reads::Scope::Tasks { query }, after: Some(reads::Position::Owner(key)) };
+    let encoded = cursor::encode(&tracked, w::CEILINGS.cursor_value).expect("encode tracked cursor");
+    assert_eq!(cursor::decode(&encoded), Some(tracked));
+}
+
+#[test]
 fn a_task_query_without_the_key_converts_to_default_off() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},

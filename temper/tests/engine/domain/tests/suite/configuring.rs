@@ -5,6 +5,7 @@ pub(crate) mod asking_person;
 mod asking_proposal;
 #[path = "drafter_notes.rs"]
 mod drafter_notes;
+mod ended_goals;
 mod fixture;
 mod remembering;
 use fixture::*;

@@ -59,11 +59,11 @@ fn previous() -> OwnerSets {
     }
 }
 
-fn ending(task: u64) -> Wall {
+pub(super) fn ending(task: u64) -> Wall {
     Wall::from_nanos(task * 10)
 }
 
-fn ended(task: u64, project: u32, work: u64, named: bool) -> Box<tasks::TaskRecord> {
+pub(super) fn ended(task: u64, project: u32, work: u64, named: bool) -> Box<tasks::TaskRecord> {
     let Record::Tasks(tasks::Stored::Live(mut row)) = root::live_task(task) else { panic!("task fixture") };
     row.project = project;
     row.work = work;
@@ -87,7 +87,7 @@ fn ended(task: u64, project: u32, work: u64, named: bool) -> Box<tasks::TaskReco
     row
 }
 
-fn policy(project: u32, name: &str) -> Write {
+pub(super) fn policy(project: u32, name: &str) -> Write {
     Write::Save(Record::People(people::Stored::Policy {
         project,
         name: name.into(),
@@ -172,8 +172,10 @@ fn a_pre_index_store_backfills_only_open_project_roots_once() {
     let mut world = committed_before_index();
     let last = world.open().unwrap_or_else(|| panic!("backfill opens a copy: {:?}", world.refusal()));
     assert!(world.pending);
-    let [(of, job, rows, _)] = world.ran() else { panic!("jobs ran: {:?}", world.ran()) };
-    assert_eq!((*of, job.as_ref(), *rows), (Owner::Jig, JOB, 9)); // Eight summaries and one Forgotten row.
+    // Both jobs walk the eight summaries and one Forgotten row, in declaration order.
+    let [work, tracked] = world.ran() else { panic!("jobs ran: {:?}", world.ran()) };
+    assert_eq!((work.0, work.1.as_ref(), work.2), (Owner::Jig, JOB, 9));
+    assert_eq!((tracked.0, tracked.1.as_ref(), tracked.2), (Owner::Jig, "ended-tracked-by-project", 9));
     world.switch().expect("activate backfilled store");
     let contents = world.contents();
     let manifest = contents.get(b"generations/2/manifest".as_slice()).and_then(Option::as_deref).expect("manifest");

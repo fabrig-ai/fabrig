@@ -98,6 +98,14 @@ watch's subject, its digest (4). It needs no key.
   `--after CURSOR` takes that group's cursor, printed unchanged from jig.
   Reading on keeps `--ended`, whose help reads "Only ended tasks".
   To read both groups, an agent makes two calls.
+- **A page with no rows that goes on says so:** jig may answer a page
+  that walked to its bound and kept none, empty with a cursor (jig's
+  `client/domain/contract/reads.md`, 1.1). `task list` prints it `none on
+  this page; read on with: task list ... --after CURSOR`, never a bare
+  `read on with:` that reads as the end of what it found; a page with no
+  rows and no cursor prints `no more`. The inbox's pages, `task tree`'s
+  and every other paged read print the same. The Goals page reads such a
+  page of ended goals as more to read, never as no ended goals.
 - **`task list`'s order:** by number, ascending, without `--order`, with
   `--ended` or without; by activity or priority with it. The tools never
   send jig's other orders, `Changed` and `Ended`: no command line makes

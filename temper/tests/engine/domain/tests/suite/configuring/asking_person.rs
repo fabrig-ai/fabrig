@@ -46,6 +46,26 @@ pub(crate) struct PersonWorld {
     pub turn_text: String,
 }
 
+impl PersonWorld {
+    /// Put one more ended goal in this project than the fuzzy world's page holds.
+    pub(crate) fn seed_ended_goals(&mut self) {
+        use jig_domain_contract::requests::ApplicationScope;
+        let goal = self.world.template(GOAL_TEMPLATE);
+        let (label, tracked) = (goal.label, goal.tracked);
+        for n in 0..=self.world.driver.env.limits.documents.rows {
+            let key = 48 + 2 * u8::try_from(n).expect("bounded page");
+            let ask = self.world.driver.chat_ask(PROJECT, format!("Ended goal {n}").as_bytes());
+            self.world.ask(self.world.owner, key, super::ended_goals::listed_task(ask, label, tracked));
+            let people::Reply::Outcome(people::Outcome::Created { first: task, .. }) = *self.world.reply(key) else {
+                panic!("create ended goal: {:?}", self.world.reply(key));
+            };
+            let end = people::PartyIntent::one(ApplicationScope::Project(PROJECT), super::ended_goals::cancel(task));
+            self.world.ask(self.world.owner, key + 1, end);
+            assert_eq!(self.world.reply(key + 1), &people::Reply::Outcome(people::Outcome::Cancelled { task }));
+        }
+    }
+}
+
 fn call(world: &mut World, run: &engine::Assignment, number: u64, tool: engine::Tool) -> engine::CallAnswer {
     world.driver.protocol.defer_render = false;
     world.driver.call(
@@ -101,7 +121,7 @@ fn wait_assignment(
 }
 
 #[expect(clippy::too_many_lines, reason = "one joined fixture seeds both projects and their real work")]
-pub(crate) fn world() -> PersonWorld {
+pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
     let mut config = config();
     let mut projects = config.core.seed_projects.into_vec();
     projects.push(core::SeedProject { number: 2, name: "Other-project".into(), policy: projects[0].policy.clone() });
@@ -112,6 +132,7 @@ pub(crate) fn world() -> PersonWorld {
     owners.push(other_owner);
     config.core.owners = owners.into();
     let mut bounds = limits();
+    bounds.loads.rows = load_rows;
     bounds.authority.projects = 2;
     bounds.authority.segments = 8;
     bounds.authority.batch = 2;
@@ -141,7 +162,7 @@ pub(crate) fn world() -> PersonWorld {
     bounds.tasks.run_inbox = 8;
     bounds.waits.question = skein_lib::Duration::from_secs(1);
     bounds.tasks.depth = 4;
-    bounds.documents.rows = 12;
+    bounds.documents.rows = document_rows;
     bounds.documents.chips = 12;
     bounds.fleet.slots = 6;
     bounds.fleet.attempts = 6;
@@ -376,7 +397,7 @@ fn transcript(text: &[u8]) -> Box<[u8]> {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table joins the person's addresses, refusals and continuations")]
 fn an_asking_chat_reads_its_project_as_its_person() {
-    let mut person = world();
+    let mut person = world(12, limits().loads.rows);
     let goal = person.goal.task;
     let change = person.change;
     let producer = person.producer.task;
@@ -411,8 +432,8 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "goals ended".to_owned(),
-            "ended goals of project 1, project-1: 0, the latest ended first".to_owned(),
-            "0",
+            "ended goals of project 1, project-1: none, the latest ended first".to_owned(),
+            "none",
             Some("task N · goals"),
         ),
         (
@@ -467,8 +488,8 @@ fn an_asking_chat_reads_its_project_as_its_person() {
         (
             &person.owner,
             "changes".to_owned(),
-            "changes of project 1, project-1: 0 queued, 0 landing by turn".to_owned(),
-            "landing by turn: 0",
+            "changes of project 1, project-1: none queued, none landing by turn".to_owned(),
+            "landing by turn: none",
             Some("change N · settings landing · ways"),
         ),
         (
