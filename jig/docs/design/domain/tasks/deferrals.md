@@ -336,8 +336,16 @@ on beside it, so a person is never asked both.
   executor is a party or a role).
 - **Set** in the commit of the holder's `defer` (3) whose `until` names
   the answer to Q, always the holder's own question, or the end of P, a
-  person task the holder made; and by a card's act
-  (`../people/cards.md`, 3). A `defer` until another task's end or an
+  person task the holder made; by a card's act
+  (`../people/cards.md`, 3); and by a procedure's question asked about
+  it, the step's `AskAbove` operation, which sends the procedure's
+  question to `task` as a `message` in the question form does and, in
+  the same commit, sets `question Q` on the holding of `asker`'s
+  question `question`, Q the number that question takes. A procedure
+  that relays a question it holds asks above so, and its relayed
+  question is never offered on beside its own. The link is set only on
+  a holding the procedure's task holds as the step commits; for any
+  other the question is sent without one. A `defer` until another task's end or an
   instant sets none and leaves a standing link as it is; one that sets
   a link replaces the one before.
 - **Held while it stands:** neither of the core's alarms offers the
