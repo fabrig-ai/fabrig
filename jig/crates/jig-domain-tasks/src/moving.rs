@@ -19,7 +19,7 @@ pub(crate) fn mutable(phase: &Phase) -> bool {
 /// Current task ownership and phase, shared with the core's offer judgment.
 pub(crate) fn state(domain: &Domain, number: u64, person: u64) -> bool {
     let Some(row) = record(domain, number) else { return false };
-    person != 0 && row.requester != Party::Person(person) && mutable(&row.phase)
+    row.card.is_none() && person != 0 && row.requester != Party::Person(person) && mutable(&row.phase)
 }
 
 #[derive(Debug)]
@@ -110,6 +110,9 @@ pub(crate) fn check(
         return Err(crate::Problem::new(Some(number), Refusal::Unknown));
     }
     let old = staged.record(domain, number).expect("entrance named live task");
+    if old.card.is_some() {
+        return Err(crate::Problem::new(Some(number), Refusal::NotStanding));
+    }
     if person == 0 || old.requester == Party::Person(person) || !mutable(&old.phase) {
         return Err(crate::Problem::new(Some(number), Refusal::State));
     }

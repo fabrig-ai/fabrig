@@ -175,6 +175,10 @@ pub(crate) fn end_tree(
             {
                 closing.ending = ending.clone();
             }
+            match &closing.ending {
+                Ending::Cancelled { .. } => crate::questions::closing::begin(domain, *number),
+                Ending::Done(_) | Ending::Failed { .. } => {}
+            }
             commit_closing(domain, env, *number, closing, out);
         }
     }

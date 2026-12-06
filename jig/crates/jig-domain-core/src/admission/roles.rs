@@ -25,6 +25,9 @@ impl Core {
         if role.is_none() {
             return Err(people::Refusal::Role { held: None });
         }
+        if context.card.is_some() {
+            return Err(people::Refusal::NotOffered);
+        }
         let holding = role.expect("checked member");
         // Project 0 has no policy; its person's task is the application's
         // (jig/docs/design/domain/authority.md, 6.1).

@@ -118,6 +118,7 @@ pub(crate) fn apply_finish(domain: &mut Domain, env: &Env<Limits>, plan: FinishP
     crate::control::history(domain, number, env.wall, by, Change::Amended, &reason, out);
     publish(domain, env, number, out);
     crate::wake::received(domain, env, number, prepared.previous, prepared.word, out);
+    crate::questions::closing::begin(domain, number);
 }
 
 pub(crate) fn cancel_selected(

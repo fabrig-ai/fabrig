@@ -78,6 +78,10 @@ impl Configured {
         self.answering_charters.contains(&charter)
     }
 
+    pub(crate) fn answering_charters(&self) -> &[u32] {
+        &self.answering_charters
+    }
+
     pub(crate) const fn routes(&self) -> u32 {
         self.routes
     }

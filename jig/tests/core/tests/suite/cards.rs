@@ -1,10 +1,11 @@
-//! Conversations that answer their own questions and make cards (jig/docs/design/domain/people/cards.md, 2–4).
+//! Conversations that answer their own questions and make cards (jig/docs/design/domain/people/cards.md, 2–5).
 use super::procedure_steps::decide;
 use super::read_support::request;
 use super::reads::{
     APPLICATION_ANSWER, application_answer, chat_task, inbox_needs, question, question_conversation,
     question_world_with_obligation, run_key,
 };
+use jig_client::{contract as client, shapes};
 use jig_core_world::fixtures::{CONNECTOR, PARTY, PROJECT, delegate, live_row, member};
 use jig_core_world::reads::{ask, latest};
 use jig_core_world::world::World;
@@ -13,7 +14,7 @@ use jig_domain_core::{self as core, documents, engine::host, reads};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
-use skein_lib::{Duration, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Duration, List, Queue, ReplyTo, Token, Wall};
 use smith_channel::Record;
 
 const CHARTER: u32 = 1;
@@ -329,12 +330,17 @@ const CARD_INBOX_ROOM: u32 = 16_384;
 const QUESTION_WAIT: Duration = Duration::from_secs(2);
 const FIRST_CARD_CALL: u32 = 2;
 
-fn card_world(seed: u64, tree_tasks: u32, inbox_bytes: u32) -> (World, u64) {
+fn card_profile(seed: u64, tree_tasks: u32, inbox_bytes: u32) -> (root::Config, root::Limits) {
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     limits.engine.tasks.tree_tasks = tree_tasks;
     limits.engine.tasks.result_bytes = CARD_REPORT;
     limits.engine.tasks.inbox_bytes = inbox_bytes;
     limits.engine.waits.question = QUESTION_WAIT;
+    (configuration, limits)
+}
+
+fn card_world(seed: u64, tree_tasks: u32, inbox_bytes: u32) -> (World, u64) {
+    let (configuration, limits) = card_profile(seed, tree_tasks, inbox_bytes);
     question_conversation(seed, configuration, limits, true, LISTED.into())
 }
 
@@ -731,4 +737,423 @@ fn a_declined_card_fails_and_leaves_the_question_with_its_conversation() {
     let task = answer_and_hear_card(&mut story, DECLINE, people::PersonResult::Failure { reason: DECLINE.into() });
     let ended = super::jobs::ended(&story.world, task);
     assert_eq!(ended.phase, tasks::Phase::Ended(tasks::Ending::Failed { reason: DECLINE.into() }));
+}
+
+const CLOSE_REASON: &[u8] = b"Close this conversation";
+const REFERENCE_WORDS: &[u8] = b"May I use your result?";
+const PERSON_ANSWER: &[u8] = b"Yes, use the result";
+const CLOSE_GRACE: Duration = Duration::from_secs(5);
+
+fn closing_world(seed: u64) -> (World, u64) {
+    const CLOSE_TREE_ROOM: u32 = 5;
+    // Leave room for the card, its result watch, two questions and ordinary delegates.
+    const CLOSE_INBOX_ROOM: u32 = 32_768;
+    let (mut configuration, mut limits) = card_profile(seed, CLOSE_TREE_ROOM, CLOSE_INBOX_ROOM);
+    configuration.core.grants =
+        Box::new([people::ActGrant { connector: CONNECTOR, may: Box::new([people::ActKind::Close]) }]);
+    limits.engine.tasks.inbox_messages = 24;
+    limits.engine.people.operations = 4;
+    let policy = &mut configuration.core.seed_projects[0].policy.policy;
+    for delegation in [
+        &mut configuration.core.defaults.rules.ceiling.delegation,
+        &mut policy.ceiling.delegation,
+        &mut policy.roles[0].authority.delegation,
+    ] {
+        let mut kinds = delegation.kinds.to_vec();
+        kinds.push(jig_domain_authority::Executor::Procedure(core::GATHERING));
+        delegation.kinds = kinds.into_boxed_slice();
+    }
+    limits.engine.authority.executors = 3;
+    limits.engine.tasks.executor_kinds = 3;
+    limits.engine.documents.executors = 3;
+    question_conversation(seed, configuration, limits, true, LISTED.into())
+}
+
+fn shaped_close(world: &mut World, conversation: u64, delegates: &[shapes::Delegate]) -> people::PartyIntent {
+    ask(world, 640, reads::Read::Frame);
+    let reads::Answer::Document(doc) = latest(world) else { panic!("me") };
+    let documents::Document::Frame(frame) = doc.as_ref() else { panic!("me document") };
+    let limits = crate::amendment_funding::client_limits();
+    let core::settings::Value::Model(model) =
+        world.domain.settings().value(core::settings::Setting::Model(1)).expect("scripted model")
+    else {
+        panic!("model setting")
+    };
+    let models = jig_protocol_engine_clients::translate::llm::catalogue(std::slice::from_ref(model.as_ref()));
+    let wire =
+        jig_protocol_engine_clients::translate::owner::frame(frame, Wall::from_nanos(u64::MAX), &models, limits.wire())
+            .expect("frame translates");
+    let me = jig_client_protocol_link::translate::documents::frame(wire, &limits).expect("frame decodes");
+    let reason = client::Text::new(CLOSE_REASON.into(), me.words_bytes).expect("reason fits");
+    let client::Ask::Compound { project, operations } =
+        shapes::close_chat(&me, PROJECT, conversation, delegates, reason).expect("close offered")
+    else {
+        panic!("close compound")
+    };
+    let mut ops = List::with_capacity(operations.len());
+    for op in operations.into_boxed() {
+        let op = match op {
+            client::Operation::Cancel { task, reason, grace, .. } => {
+                Op::Cancel { task, grace, reason: reason.into_bytes() }
+            }
+            client::Operation::Move { task, reason, .. } => Op::Move { task, reason: reason.into_bytes() },
+            other => panic!("not a close operation: {other:?}"),
+        };
+        ops.push(op).expect("one operation per helper operation");
+    }
+    people::PartyIntent { scope: ApplicationScope::Project(project), ops, compound: true }
+}
+
+fn reference_asker(world: &mut World, conversation: u64) -> u64 {
+    // Moving a delegate leaves a reference to its former requester, but the
+    // delegate is no longer among the tasks that closing the conversation ends.
+    let mut member = jig_test_profile::fixtures::people_member(b"Work that knows the conversation", 20);
+    member.authority.tools = core::ToolFamilies::JIG.message.0;
+    let asker = party_delegate(world, 42, conversation, member);
+    request(
+        world,
+        43,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Move { task: asker, reason: b"Keep this work independently".as_slice().into() },
+        ),
+    );
+    let row = live_row(world, asker);
+    assert_eq!(row.requester, tasks::Party::Person(PARTY), "{:?}", world.people_answers.last());
+    assert!(row.references.contains(&conversation));
+    asker
+}
+
+fn party_delegate(world: &mut World, key: u8, requester: u64, member: people::Member) -> u64 {
+    request(
+        world,
+        key,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Delegate { task: requester, batch: Box::new([member]) },
+        ),
+    );
+    let Some(people::Reply::Outcome(people::Outcome::Created { first, .. })) = world.people_answers.last() else {
+        panic!("party delegates: {:?}", world.people_answers.last());
+    };
+    *first
+}
+
+fn ask_from(world: &mut World, asker: u64, target: u64, completion: u32, words: &[u8]) -> u64 {
+    world.send(world.run_act(
+        run_key(world, asker, completion),
+        ReplyTo::new(Token::new(54_012)),
+        Op::Message { task: target, kind: tasks::MessageKind::Question, words: words.into() },
+        None,
+    ));
+    super::passed_messages::sent(world)
+}
+
+fn questioned(mut world: World, conversation: u64, asker: u64) -> Story {
+    let question = ask_from(&mut world, asker, conversation, 1, b"original question?");
+    let (_, at) = world.clocks();
+    Story { world, conversation, asker, question, at }
+}
+
+fn assert_person_question(world: &mut World, asker: u64, question: u64, words: &[u8]) {
+    let entries = inbox_needs(world, 641, reads::Group::Questions);
+    let entry = entries
+        .iter()
+        .find(|entry| entry.object == documents::InboxObject::Question { message: question })
+        .expect("question in the person's inbox");
+    let documents::TaskLink::Live(chip) = &entry.task else { panic!("live question link") };
+    assert_eq!(chip.number, asker);
+    ask(world, 642, reads::Read::Question { task: asker, message: question });
+    let reads::Answer::Document(doc) = latest(world) else { panic!("question read: {:?}", latest(world)) };
+    let documents::Document::Question(doc) = doc.as_ref() else { panic!("question") };
+    assert_eq!(doc.words.bytes.as_ref(), words);
+}
+
+fn answer_closed_question(world: &mut World, asker: u64, question: u64) {
+    request(
+        world,
+        44,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Message { task: asker, kind: tasks::MessageKind::Answer { question }, words: PERSON_ANSWER.into() },
+        ),
+    );
+    let row = live_row(world, asker);
+    assert!(
+        !row.questions.iter().any(|credit| credit.number == question),
+        "person's answer: {:?}",
+        world.people_answers.last()
+    );
+    assert!(
+        row.inbox
+            .iter()
+            .any(|word| word.kind == tasks::MessageKind::Answer { question } && word.words.as_ref() == PERSON_ANSWER)
+    );
+}
+
+fn rehomed_in(decision: &[root::Write], asker: u64, question: u64) -> bool {
+    decision.iter().any(|write| {
+        live_written(write, asker).is_some_and(|row| {
+            row.questions
+                .iter()
+                .any(|credit| credit.number == question && credit.answerer == tasks::Party::Person(PARTY))
+        })
+    })
+}
+
+#[test]
+fn a_persons_close_rehomes_questions_of_survivors_and_leaves_no_card() {
+    for fate in [shapes::Fate::Cancel, shapes::Fate::Move] {
+        let (mut world, conversation) = closing_world(894);
+        let asker = reference_asker(&mut world, conversation);
+        let parent = run_key(&world, conversation, 1);
+        let child = member(&world, tasks::Executor::Agent { charter: CHARTER }, b"Ask the conversation");
+        let delegate = delegate(&mut world, (parent.task, parent.attempt), parent.completion, child);
+        let mut story = questioned(world, conversation, delegate);
+        let card = card(&mut story);
+        let question = ask_from(&mut story.world, asker, conversation, 1, REFERENCE_WORDS);
+        assert_eq!(story.needs(643), []);
+        let close = shaped_close(&mut story.world, conversation, &[shapes::Delegate { task: delegate, fate }]);
+        let before = story.world.commits.len();
+        request(&mut story.world, 45, close);
+        assert!(
+            matches!(
+                story.world.people_answers.last(),
+                Some(people::Reply::Outcome(people::Outcome::Compound { operations: 2, .. }))
+            ),
+            "{:?}",
+            story.world.people_answers.last()
+        );
+        let decision = &story.world.commits[before];
+        assert!(cancelled_in(decision, card));
+        assert!(rehomed_in(decision, asker, question));
+        assert_eq!(rehomed_in(decision, delegate, story.question), fate == shapes::Fate::Move);
+        if fate == shapes::Fate::Move {
+            assert_person_question(&mut story.world, delegate, story.question, b"original question?");
+        } else {
+            assert!(story.world.domain.core().tasks.open_question(story.question).is_none());
+        }
+        assert_person_question(&mut story.world, asker, question, REFERENCE_WORDS);
+        answer_closed_question(&mut story.world, asker, question);
+    }
+}
+
+#[test]
+fn a_card_move_is_not_offered_even_as_part_of_a_close() {
+    let mut story = start_card(895, CARD_TREE_ROOM, CARD_INBOX_ROOM);
+    let card = card(&mut story);
+    let single = people::PartyIntent::one(
+        ApplicationScope::Project(PROJECT),
+        Op::Move { task: card, reason: CLOSE_REASON.into() },
+    );
+    let compound = shaped_close(
+        &mut story.world,
+        story.conversation,
+        &[shapes::Delegate { task: card, fate: shapes::Fate::Move }],
+    );
+    let before = live_row(&story.world, story.conversation).clone();
+    for (key, intent, at) in [(45, single, None), (46, compound, Some(0))] {
+        request(&mut story.world, key, intent);
+        assert_eq!(
+            story.world.people_answers.last(),
+            Some(&people::Reply::Outcome(people::Outcome::refused_at(at, people::Refusal::NotOffered)))
+        );
+        assert_eq!(live_row(&story.world, story.conversation), &before);
+        assert_eq!(live_row(&story.world, card).requester, tasks::Party::Task(story.conversation));
+    }
+}
+
+fn person_funded(world: &mut World, conversation: u64, mut work: people::Member) -> u64 {
+    use super::application_delegates::{party_part, party_recipe, party_work};
+    let start = party_recipe(b"start", &work);
+    party_work(&mut work, b"keep-working", Box::new([start]));
+    let result = party_part(world, 93, 0, Op::Delegate { task: conversation, batch: Box::new([work]) });
+    let people::Outcome::Created { first, .. } = result else { panic!("person-funded work: {result:?}") };
+    assert!(matches!(live_row(world, first).funder, tasks::Funder::Pool { person: PARTY, .. }));
+    first
+}
+
+#[test]
+fn a_deployments_close_moves_person_funded_work_and_rehomes_the_questions() {
+    let (mut world, conversation) = closing_world(896);
+    let reference = reference_asker(&mut world, conversation);
+    let mut work = jig_test_profile::fixtures::people_member(b"save this work", 20);
+    work.authority.tools = core::ToolFamilies::JIG.message.0;
+    let asker = person_funded(&mut world, conversation, work);
+    let mut story = questioned(world, conversation, asker);
+    let card = card(&mut story);
+    let question = ask_from(&mut story.world, reference, conversation, 1, REFERENCE_WORDS);
+    let mut other = member(
+        &story.world,
+        tasks::Executor::Procedure { connector: CONNECTOR, code: PROCEDURE_CODE },
+        b"cancel this work",
+    );
+    other.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    let parent = run_key(&story.world, conversation, 3);
+    let ordinary = delegate(&mut story.world, (parent.task, parent.attempt), parent.completion, other);
+    let before = story.world.commits.len();
+    super::deployment_acts::act(&mut story.world, 95, super::deployment_acts::close(conversation, PROJECT, None));
+    assert!(
+        matches!(story.world.act_answers.last(), Some((_, people::Outcome::Compound { operations: 4, .. }))),
+        "{:?}",
+        story.world.act_answers.last()
+    );
+    let decision = &story.world.commits[before];
+    assert!(cancelled_in(decision, card));
+    assert!(
+        cancelled_in(decision, ordinary)
+            || decision.iter().any(|write| live_written(write, ordinary).is_some_and(|row| matches!(
+                row.phase,
+                tasks::Phase::Closing(tasks::Closing { ending: tasks::Ending::Cancelled { .. }, .. })
+            )))
+    );
+    assert!(rehomed_in(decision, reference, question));
+    assert!(rehomed_in(decision, asker, story.question));
+    assert_eq!(live_row(&story.world, asker).requester, tasks::Party::Person(PARTY));
+    assert_person_question(&mut story.world, reference, question, REFERENCE_WORDS);
+    assert_person_question(&mut story.world, asker, story.question, b"original question?");
+    answer_closed_question(&mut story.world, reference, question);
+}
+
+#[test]
+fn moving_a_gathering_alone_does_not_leave_its_delegates_question_at_the_closing_chat() {
+    let (mut world, conversation) = closing_world(897);
+    let mut work = jig_test_profile::fixtures::people_member(b"gather", 100);
+    work.executor = people::TaskExecutor::Procedure { connector: core::RECURRING, code: core::GATHERING };
+    work.flags.ended_by = people::EndedBy::Requester;
+    work.authority.delegation =
+        people::Delegation { kinds: Box::new([people::Executor::Charter(CHARTER)]), tasks: 2, depth: 1 };
+    work.authority.tools = core::ToolFamilies::JIG.message.0;
+    let gathering = person_funded(&mut world, conversation, work);
+    let mut child = jig_test_profile::fixtures::people_member(b"ask from within the gathering", 20);
+    child.authority.tools = core::ToolFamilies::JIG.message.0;
+    let asker = party_delegate(&mut world, 47, gathering, child);
+    let question = ask_from(&mut world, asker, gathering, 1, REFERENCE_WORDS);
+    let credit = &live_row(&world, asker).questions[0];
+    assert_eq!(credit.asked, tasks::Party::Task(conversation));
+    assert_eq!(credit.passed, Some(tasks::Passed { task: gathering, requester: false }));
+    assert!(inbox_needs(&mut world, 643, reads::Group::Questions).is_empty());
+    let close =
+        shaped_close(&mut world, conversation, &[shapes::Delegate { task: gathering, fate: shapes::Fate::Move }]);
+    let before = world.commits.len();
+    request(&mut world, 45, close);
+    assert!(rehomed_in(&world.commits[before], asker, question));
+    assert_eq!(live_row(&world, asker).requester, tasks::Party::Task(gathering));
+    assert_eq!(live_row(&world, gathering).requester, tasks::Party::Person(PARTY));
+    assert_person_question(&mut world, asker, question, REFERENCE_WORDS);
+    answer_closed_question(&mut world, asker, question);
+}
+
+#[test]
+fn grace_cancels_the_card_clears_its_holding_and_sends_new_questions_to_the_person() {
+    let (mut world, conversation) = closing_world(898);
+    let reference = reference_asker(&mut world, conversation);
+    let parent = run_key(&world, conversation, 1);
+    let child = member(&world, tasks::Executor::Agent { charter: CHARTER }, b"Ask the conversation");
+    let asker = delegate(&mut world, (parent.task, parent.attempt), parent.completion, child);
+    let mut story = questioned(world, conversation, asker);
+    let card = card(&mut story);
+    let watch = holding(&story).deferral.as_ref().and_then(|d| d.condition).expect("card watch armed");
+    let before = story.world.commits.len();
+    cancel(&mut story, conversation, Some(CLOSE_GRACE));
+    let decision = &story.world.commits[before];
+    assert!(cancelled_in(decision, card));
+    assert!(rehomed_in(decision, story.asker, story.question));
+    let row = live_row(&story.world, conversation);
+    assert!(row.grace.is_some());
+    assert!(!row.subscriptions.iter().any(|subscription| subscription.number == watch));
+    assert!(!row.question_lines.iter().any(|line| line.message == story.question));
+    assert!(story.world.domain.core().tasks.question_holding(story.asker, story.question).is_none());
+    refuse(&mut story, 3, core::CardRefusal::Closing);
+    let question = ask_from(&mut story.world, reference, conversation, 1, REFERENCE_WORDS);
+    assert_person_question(&mut story.world, reference, question, REFERENCE_WORDS);
+    answer_closed_question(&mut story.world, reference, question);
+}
+
+#[test]
+fn closing_a_listed_conversation_with_no_person_ends_its_questions() {
+    let (mut world, asker) = card_world(899, CARD_TREE_ROOM, CARD_INBOX_ROOM);
+    let key = run_key(&world, asker, 1);
+    let mut child = member(&world, tasks::Executor::Agent { charter: CHARTER }, b"A conversation without a person");
+    child.flags.conversation = true;
+    let conversation = delegate(&mut world, (key.task, key.attempt), key.completion, child);
+    let question = ask_from(&mut world, asker, conversation, 2, REFERENCE_WORDS);
+    let mut story = Story { world, conversation, asker, question, at: Wall::EPOCH };
+    story.assert_answerer(tasks::Party::Task(conversation));
+    cancel(&mut story, conversation, None);
+    assert!(live_row(&story.world, asker).questions.is_empty());
+    assert!(
+        live_row(&story.world, asker)
+            .inbox
+            .iter()
+            .any(|word| word.kind == tasks::MessageKind::QuestionEnded { question })
+    );
+    assert!(story.needs(643).is_empty());
+}
+
+#[test]
+fn a_conversation_held_past_its_tries_keeps_the_question_until_its_bound() {
+    let seed = 900;
+    let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
+    limits.engine.tasks.retries.permanent.retries = 0;
+    limits.engine.waits.question = QUESTION_WAIT;
+    let (mut world, conversation) = question_conversation(seed, configuration, limits, true, LISTED.into());
+    let parent = run_key(&world, conversation, 1);
+    let child = member(&world, tasks::Executor::Agent { charter: CHARTER }, b"Ask the conversation");
+    let asker = delegate(&mut world, (parent.task, parent.attempt), parent.completion, child);
+    let mut story = questioned(world, conversation, asker);
+    let attempt = run_key(&story.world, conversation, 0).attempt;
+    story.world.send(root::Event::Answer {
+        read: None,
+        refused: Box::new([]),
+        channel: Token::new(7),
+        task: conversation,
+        attempt,
+        cumulative: 0,
+        end: tasks::End::Failed(tasks::Class::Permanent),
+    });
+    assert!(matches!(
+        live_row(&story.world, conversation).phase,
+        tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), .. }
+    ));
+    story.assert_answerer(tasks::Party::Task(conversation));
+    assert!(story.needs(643).is_empty());
+    story.world.advance(QUESTION_WAIT);
+    assert!(!story.needs(644).is_empty(), "the normal question bound still offers it on");
+}
+
+#[test]
+fn a_question_offered_to_the_closing_conversation_is_rehomed_too() {
+    let (mut world, conversation) = closing_world(901);
+    let parent = run_key(&world, conversation, 1);
+    let mut middle = member(&world, tasks::Executor::Agent { charter: CHARTER }, b"First holder");
+    middle.authority.budget.spend = 40;
+    let holder = delegate(&mut world, (parent.task, parent.attempt), parent.completion, middle);
+    let mut child = jig_test_profile::fixtures::people_member(b"Ask the first holder", 10);
+    child.authority.tools = core::ToolFamilies::JIG.message.0;
+    let asker = party_delegate(&mut world, 47, holder, child);
+    let question = ask_from(&mut world, asker, holder, 1, REFERENCE_WORDS);
+    world.advance(QUESTION_WAIT);
+    let ticket = world.domain.core().tasks.open_question(question).expect("question open");
+    assert_eq!(ticket.first, tasks::QuestionAnswerer::Task(holder));
+    assert_eq!(ticket.holder, Some(tasks::EscalationHolder::Task(conversation)));
+    let close = shaped_close(&mut world, conversation, &[shapes::Delegate { task: holder, fate: shapes::Fate::Move }]);
+    let before = world.commits.len();
+    request(&mut world, 45, close);
+    assert!(rehomed_in(&world.commits[before], asker, question));
+    assert_eq!(live_row(&world, asker).requester, tasks::Party::Task(holder));
+    assert_person_question(&mut world, asker, question, REFERENCE_WORDS);
+    answer_closed_question(&mut world, asker, question);
+}
+
+#[test]
+fn a_grace_does_not_repoint_an_unlisted_conversations_questions() {
+    let (world, conversation) = conversation_world(902, &UNLISTED);
+    let mut story = ask_of_conversation(world, conversation);
+    story.assert_entry(643);
+    cancel(&mut story, conversation, Some(CLOSE_GRACE));
+    let row = live_row(&story.world, story.asker);
+    assert_eq!(row.questions[0].asked, tasks::Party::Task(conversation));
+    assert!(row.questions[0].offer.is_none());
+    story.assert_entry(644);
 }

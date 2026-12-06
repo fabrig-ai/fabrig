@@ -336,6 +336,7 @@ impl Core {
                 )
                 .with_project_charter_capacity(limits.authority.projects);
                 tasks.set_kept_starts(config.kept_starts);
+                tasks.set_answering_charters(Box::from(configured.answering_charters()));
                 tasks.set_procedure_takes(admission::messages::with_builtin_procedures(config.procedure_takes));
                 tasks
             },

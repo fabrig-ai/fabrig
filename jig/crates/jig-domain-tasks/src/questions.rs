@@ -7,6 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Map, Queue, ReplyTo, Writer};
 
+pub(crate) mod closing;
 pub(crate) mod holdings;
 pub use holdings::WaitingQuestion;
 
@@ -336,6 +337,7 @@ pub(crate) fn pass(
         Some(offer);
     publish(domain, env, asker, out);
     if let EscalationHolder::Task(task) = holder
+        && !closing::arrival(domain, task)
         && let Some(word) = word
     {
         crate::wake::received(domain, env, task, None, word, out);
@@ -519,14 +521,13 @@ fn party_answer(
     }
     let ticket = credit(row, question).ok_or(Refusal::Reference)?;
     let mut word = word;
-    if let Some(passed) = ticket.passed {
+    word.eligible = if let Some(passed) = ticket.passed {
         word.from = Party::Task(passed.task);
-    }
-    word.eligible = if ticket.asked == asker {
+        word.from == row.requester
+    } else if ticket.asked == asker {
         ticket.first.party() == row.requester
     } else {
-        let addressed = if let Some(passed) = ticket.passed { passed.task } else { ticket.asked };
-        Party::Task(addressed) == row.requester
+        Party::Task(ticket.asked) == row.requester
     };
     let prepared = crate::inbox::prepare(domain, &env.limits, asker, word, crate::inbox::Admission::RoomKept)
         .ok_or(Refusal::Read)?;

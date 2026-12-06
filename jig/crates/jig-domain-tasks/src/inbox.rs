@@ -736,7 +736,9 @@ pub(crate) fn apply_message(
         row.phase = kept.amended(row.executor(), row.phase.clone());
         publish(domain, env, source, out);
     }
-    crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    if asked_by.is_none() || !crate::questions::closing::arrival(domain, number) {
+        crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    }
     (number, prepared.word)
 }
 

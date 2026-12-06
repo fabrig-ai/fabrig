@@ -90,6 +90,8 @@ pub struct Domain {
     pub(crate) passed_questions: Map<(u64, u64), u64>, // (holder, question) -> asker
     pub(crate) stuck: crate::stuck::Index,
     pub(crate) question_ends: Map<u64, List<u64>>,
+    pub(crate) closing_conversations: skein_lib::Set<u64>,
+    pub(crate) answering_charters: Box<[u32]>,
     pub(crate) live_agents: u32,
     pub(crate) newest: u32,
     pub(crate) kept: crate::Kept,
@@ -326,6 +328,8 @@ impl Domain {
             passed_questions: Map::uncapped(),
             stuck: crate::stuck::Index::new(limits),
             question_ends: Map::uncapped(),
+            closing_conversations: skein_lib::Set::with_capacity(limits.tasks),
+            answering_charters: Box::new([]),
             live_agents: 0,
             newest,
             kept,
@@ -378,6 +382,11 @@ impl Domain {
     /// Configure procedures that start kept (jig/docs/design/domain/connectors-procedures.md, 1.1).
     pub fn set_procedure_takes(&mut self, takes: Box<[crate::ProcedureTakes]>) {
         self.procedure_takes = takes;
+    }
+
+    /// Configure the conversation charters that hold their own questions.
+    pub fn set_answering_charters(&mut self, charters: Box<[u32]>) {
+        self.answering_charters = charters;
     }
 
     /// An undeclared procedure reads both kinds.
@@ -1466,6 +1475,7 @@ fn step_with_facts(
     }
     if domain.ready() {
         crate::holds::expire(domain, env, out);
+        crate::questions::closing::apply(domain, env, out);
         crate::closing::progress(domain, env, out);
     }
     crate::questions::flush(domain, env, output_start, out);
@@ -1540,6 +1550,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             | Phase::Ended(_) => {}
         }
     }
+    crate::questions::closing::apply(domain, env, out);
     crate::closing::progress(domain, env, out);
     crate::questions::flush(domain, env, output_start, out);
     crate::questions::holdings::pace::refresh(domain, env);
