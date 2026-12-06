@@ -10,7 +10,7 @@ type Due = (Wall, HoldingOwner);
 pub(super) fn key(row: &Finding) -> Option<Due> {
     let when = match &row.holding {
         Some(holding) => holding.due?,
-        None if row.state != FindingState::Routed => Wall::EPOCH,
+        None if row.state != FindingState::Routed && row.state != FindingState::Claimed => Wall::EPOCH,
         None => return None,
     };
     Some((when, HoldingOwner::Finding { project: row.project, number: row.number }))

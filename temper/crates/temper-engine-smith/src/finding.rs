@@ -126,8 +126,9 @@ pub(crate) fn decode(value: &Value) -> Result<FindingCall, Problem> {
                 Some(b"routed") => Some(forge::FindingState::Routed),
                 Some(b"backlog") => Some(forge::FindingState::Backlog),
                 Some(b"dropped") => Some(forge::FindingState::Dropped),
+                Some(b"claimed") => Some(forge::FindingState::Claimed),
                 None => None,
-                Some(_) => return Err(Problem::Range(b"state: new, routed, backlog or dropped")),
+                Some(_) => return Err(Problem::Range(b"state: new, routed, backlog, dropped or claimed")),
             };
             let mine = match value.field(b"mine")? {
                 Some(value) => value.boolean(b"mine")?,

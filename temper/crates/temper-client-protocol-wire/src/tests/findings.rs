@@ -86,6 +86,7 @@ fn finding_requests_subjects_and_reads_round_trip_with_bounded_words() {
         Some(v1::FindingState::Routed),
         Some(v1::FindingState::Backlog),
         Some(v1::FindingState::Dropped),
+        Some(v1::FindingState::Claimed),
     ] {
         for mine in [false, true] {
             let watching = v1::Watching {

@@ -890,6 +890,13 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
     };
     let mut finding = forge::Finding {
         filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits"),
         number: u32::try_from(rng.below(4_294_967_295) + 1).expect("drawn field fits"),
         kind: match rng.below(5) {

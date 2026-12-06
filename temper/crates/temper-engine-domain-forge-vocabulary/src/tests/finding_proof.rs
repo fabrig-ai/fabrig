@@ -1,0 +1,85 @@
+use crate::{
+    Filer, Finding, FindingCleared, FindingKind, FindingProof, FindingProved, FindingState, ProofChoice, ProofEvidence,
+    ProvedPerson, Severity,
+};
+use alloc::boxed::Box;
+use skein_lib::Wall;
+
+const PARTY: u64 = 41;
+const PROJECT: u32 = 3;
+const FINDING: u32 = 1;
+const CLAIM: u32 = 1;
+const RUN: u64 = 19;
+
+fn finding() -> Finding {
+    Finding {
+        project: PROJECT,
+        number: FINDING,
+        kind: FindingKind::Qa,
+        severity: Severity::Low,
+        area: None,
+        state: FindingState::New,
+        title: Box::from(b"Closing a finding".as_slice()),
+        body: Box::from(b"A proof keeps its result".as_slice()),
+        filer: Filer::Party(PARTY),
+        at: Wall::EPOCH,
+        why: None,
+        hander: None,
+        goal: None,
+        reason: None,
+        signature: None,
+        filed_tests: None,
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
+        seen: None,
+        blame: None,
+        cleared: None,
+        repair: None,
+        escalation: None,
+        holding: None,
+    }
+}
+
+#[test]
+fn every_finding_kind_has_its_own_default_proof() {
+    for (kind, expected) in [
+        (FindingKind::Red, FindingProof::Runs),
+        (FindingKind::Flake, FindingProof::Runs),
+        (FindingKind::Qa, FindingProof::Test),
+        (FindingKind::Review, FindingProof::Test),
+        (FindingKind::Feedback, FindingProof::Person),
+    ] {
+        assert_eq!(FindingProof::default_for(kind), expected);
+    }
+}
+
+#[test]
+fn the_kept_proof_takes_precedence_over_the_default() {
+    for (proof, expected) in [
+        (Some(ProofChoice { proof: FindingProof::Person, why: None }), FindingProof::Person),
+        (None, FindingProof::Test),
+    ] {
+        assert_eq!(Finding { proof, ..finding() }.proof(), expected);
+    }
+}
+
+#[test]
+fn either_proof_evidence_or_a_clearing_closes_the_finding() {
+    let evidence =
+        FindingProved { claim: CLAIM, at: Wall::EPOCH, evidence: ProofEvidence::Person(ProvedPerson { party: PARTY }) };
+    let clearing = FindingCleared { run: RUN, at: Wall::EPOCH };
+    for (proved, cleared, expected) in [(Some(evidence), None, true), (None, Some(clearing), true), (None, None, false)]
+    {
+        assert_eq!(Finding { proved, cleared, ..finding() }.closed(), expected);
+    }
+}
+
+#[test]
+fn a_claimed_finding_has_ended_triage() {
+    assert!(FindingState::Claimed.ended());
+}

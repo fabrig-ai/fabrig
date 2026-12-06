@@ -1665,7 +1665,7 @@ pub const FINDING_LIST: Tool = Tool {
     result: b"findings",
     forms: &[&[
         flag(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project"),
-        flag(b"state", b"new|routed|backlog|dropped", Kind::Word { set: &[b"new", b"routed", b"backlog", b"dropped"] }, Optional, b"Only this state"),
+        flag(b"state", b"new|routed|backlog|dropped|claimed", Kind::Word { set: &[b"new", b"routed", b"backlog", b"dropped", b"claimed"] }, Optional, b"Only this state"),
         switch(b"mine", b"Only findings held by you or a role you hold"),
         flag(b"goal", b"TASK", Kind::Number, Optional, b"Blamed on this goal; not with --milestone, --state or --mine"),
         flag(b"milestone", b"TASK", Kind::Number, Optional, b"Blamed on this milestone's goals; not with --goal, --state or --mine"),

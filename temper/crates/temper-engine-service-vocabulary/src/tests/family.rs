@@ -5201,7 +5201,7 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             kind: forge::FindingKind::Red,
             severity: forge::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
-            state: forge::FindingState::New,
+            state: forge::FindingState::Claimed,
             title: b"Flaky boot".as_slice().into(),
             holder,
             at: skein_lib::Wall::from_nanos(91),
@@ -5229,7 +5229,7 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
-            state: w::FindingState::New,
+            state: w::FindingState::Claimed,
             title: b"Flaky boot".as_slice().into(),
             holder: wire_holder,
             at: 91,
@@ -5256,6 +5256,7 @@ fn findings_watches_are_project_scoped_and_documents_keep_the_rows() {
         (Some(w::FindingState::Routed), Some(forge::FindingState::Routed)),
         (Some(w::FindingState::Backlog), Some(forge::FindingState::Backlog)),
         (Some(w::FindingState::Dropped), Some(forge::FindingState::Dropped)),
+        (Some(w::FindingState::Claimed), Some(forge::FindingState::Claimed)),
     ] {
         for mine in [false, true] {
             let watching = w::Watching {

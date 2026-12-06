@@ -736,6 +736,20 @@ record SettingRow by hand
 enum FindingKind = d::FindingKind
 enum Severity = d::Severity
 enum FindingState = d::FindingState
+enum FindingProof = d::findings::FindingProof
+record FindingProofChoice = d::findings::ProofChoice
+record ClaimTest = d::findings::ClaimTest
+record ClaimIntegration = d::findings::ClaimIntegration { at via s::wall }
+record MissedSource = d::findings::MissedSource
+record FindingClaim = d::findings::FindingClaim { commits slice, sources slice, missed slice }
+record FlakeRate = d::findings::FlakeRate
+record FlakeTrials = d::findings::FlakeTrials
+record FindingAsk = d::findings::FindingAsk { since via s::wall, due via s::wall }
+record ProvedRun = d::findings::ProvedRun
+record ProvedTrials = d::findings::ProvedTrials
+record ProvedPerson = d::findings::ProvedPerson
+enum ProofEvidence = d::findings::ProofEvidence { run tuple, trials tuple, person tuple }
+record FindingProved = d::findings::FindingProved { at via s::wall }
 enum Filer = d::Filer { task tuple, party tuple }
 enum BlameStrength = d::BlameStrength { none = Unblamed }
 record BlamedGoal = d::BlamedGoal

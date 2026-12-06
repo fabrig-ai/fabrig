@@ -303,6 +303,7 @@ fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
             (Some(FindingState::Routed), 2),
             (Some(FindingState::Backlog), 3),
             (Some(FindingState::Dropped), 4),
+            (Some(FindingState::Claimed), 5),
         ] {
             for mine in [false, true] {
                 let filter = FindingsFilter::Triage { state, mine };

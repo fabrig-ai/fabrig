@@ -121,6 +121,7 @@ fn text(project: u32, rows: &[w::FindingRow], cut: bool, out: &mut Text) {
                 }
             }
             Stands::Backlog => out.put(b"in the backlog"),
+            Stands::Claimed => out.put(b"claimed"),
             Stands::Dropped(reason) => {
                 out.put(b"dropped: ");
                 out.put(&reason);
@@ -157,6 +158,7 @@ fn encode(project: u32, rows: &[w::FindingRow], out: &mut Encoder) {
                 }
             }
             Stands::Backlog => out.string(b"backlog"),
+            Stands::Claimed => out.string(b"claimed"),
             Stands::Dropped(reason) => {
                 out.string(b"dropped");
                 out.key(b"reason");

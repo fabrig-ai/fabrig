@@ -306,6 +306,13 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Finding => Stored::Finding(Finding {
             filed_tests: None,
+            proof: None,
+            claims: 0,
+            claim: None,
+            rate: None,
+            trials: None,
+            ask: None,
+            proved: None,
             escalation: None,
             holding: None,
             project: 1,

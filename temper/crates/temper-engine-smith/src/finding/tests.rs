@@ -187,6 +187,7 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
         (r#"{"act":"list"}"#, Call::List { state: None, mine: false }),
         (r#"{"act":"show","number":12}"#, Call::Show { number: 12 }),
         (r#"{"act":"list","state":"new","mine":true}"#, Call::List { state: Some(f::FindingState::New), mine: true }),
+        (r#"{"act":"list","state":"claimed"}"#, Call::List { state: Some(f::FindingState::Claimed), mine: false }),
     ] {
         assert_eq!(decided(b"finding", input.as_bytes()).unwrap().tool, engine::Tool::Finding(expected));
     }

@@ -774,6 +774,7 @@ fn finding_stands(words: &Words, stands: findings::Stands) -> Box<[u8]> {
         findings::Stands::Repairing(Some(goal)) => words.say(Word::GoalRedRepairingGoal, &[Hole::Number(goal)]),
         findings::Stands::Repairing(None) => words.say(Word::GoalRedRepairing, &[]),
         findings::Stands::Backlog => words.say(Word::GoalRedBacklog, &[]),
+        findings::Stands::Claimed => words.say(Word::GoalRedClaimed, &[]),
         findings::Stands::Dropped(reason) => words.say(Word::GoalRedDropped, &[Hole::Name(reason)]),
     }
 }

@@ -460,6 +460,7 @@ fn watch(state: &mut Findings, handle: Handle, pending: Pending, out: &mut Queue
                 Some(Value::Word(1)) => Some(w::FindingState::Routed),
                 Some(Value::Word(2)) => Some(w::FindingState::Backlog),
                 Some(Value::Word(3)) => Some(w::FindingState::Dropped),
+                Some(Value::Word(4)) => Some(w::FindingState::Claimed),
                 _ => None,
             };
             (filter, value(call, 2).is_some())

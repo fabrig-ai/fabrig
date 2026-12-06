@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x32, 0xcf, 0xd4, 0x6b, 0x7e, 0xef, 0x7d, 0xf2, 0x16, 0x25, 0xa0, 0xe4, 0x33, 0x53, 0x99, 0x64, 0x33, 0xd3, 0x84,
-    0x6f, 0x1e, 0x4e, 0xe3, 0xe1, 0x8f, 0xf2, 0x4e, 0x2a, 0x2a, 0xa0, 0x17, 0x78,
+    0x99, 0x0a, 0xab, 0x9f, 0xa0, 0x67, 0x6d, 0x03, 0xb1, 0x83, 0x32, 0x12, 0xbf, 0xdd, 0x6c, 0x93, 0xcb, 0x45, 0x07,
+    0x4d, 0xb7, 0x7d, 0x1d, 0xe0, 0xc3, 0xfc, 0x85, 0x99, 0x01, 0x85, 0x5f, 0x6b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -11742,6 +11742,7 @@ pub enum FindingState {
     Routed,
     Backlog,
     Dropped,
+    Claimed,
 }
 
 // Record: FindingState.
@@ -11751,7 +11752,8 @@ impl FindingState {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -11785,6 +11787,7 @@ impl Record for FindingState {
             Self::Routed => field::put(out, &[1], paths::FINDING_STATE_TAG),
             Self::Backlog => field::put(out, &[2], paths::FINDING_STATE_TAG),
             Self::Dropped => field::put(out, &[3], paths::FINDING_STATE_TAG),
+            Self::Claimed => field::put(out, &[4], paths::FINDING_STATE_TAG),
         }
     }
 
@@ -11795,7 +11798,8 @@ impl Record for FindingState {
             1 => Ok(Self::Routed),
             2 => Ok(Self::Backlog),
             3 => Ok(Self::Dropped),
-            4..=u8::MAX => Err(Problem { path: paths::FINDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
+            4 => Ok(Self::Claimed),
+            5..=u8::MAX => Err(Problem { path: paths::FINDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

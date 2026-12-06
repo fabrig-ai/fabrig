@@ -668,6 +668,7 @@ pub fn finding_state_to_record(value: &temper_engine_domain_forge::FindingState)
         temper_engine_domain_forge::FindingState::Routed => temper_client_protocol_wire::v1::FindingState::Routed,
         temper_engine_domain_forge::FindingState::Backlog => temper_client_protocol_wire::v1::FindingState::Backlog,
         temper_engine_domain_forge::FindingState::Dropped => temper_client_protocol_wire::v1::FindingState::Dropped,
+        temper_engine_domain_forge::FindingState::Claimed => temper_client_protocol_wire::v1::FindingState::Claimed,
     }
 }
 
@@ -678,6 +679,7 @@ pub fn finding_state_to_domain(record: temper_client_protocol_wire::v1::FindingS
         temper_client_protocol_wire::v1::FindingState::Routed => temper_engine_domain_forge::FindingState::Routed,
         temper_client_protocol_wire::v1::FindingState::Backlog => temper_engine_domain_forge::FindingState::Backlog,
         temper_client_protocol_wire::v1::FindingState::Dropped => temper_engine_domain_forge::FindingState::Dropped,
+        temper_client_protocol_wire::v1::FindingState::Claimed => temper_engine_domain_forge::FindingState::Claimed,
     }
 }
 

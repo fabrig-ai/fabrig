@@ -254,7 +254,10 @@ pub(super) fn commit(
             holdings::new_recipient(domain, row, roster.as_ref())
         }
         forge::FindingState::Routed if row.cleared.is_none() => row.goal,
-        forge::FindingState::Routed | forge::FindingState::Backlog | forge::FindingState::Dropped => None,
+        forge::FindingState::Routed
+        | forge::FindingState::Backlog
+        | forge::FindingState::Dropped
+        | forge::FindingState::Claimed => None,
     };
     if let Some(current) = domain.forge.finding(row.project, row.number) {
         row.holding.clone_from(&current.holding);

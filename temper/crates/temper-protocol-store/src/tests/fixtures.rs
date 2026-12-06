@@ -1451,6 +1451,13 @@ pub fn finding() -> top::Finding {
     }
     top::Finding {
         filed_tests: Some(64),
+        proof: None,
+        claims: 0,
+        claim: None,
+        rate: None,
+        trials: None,
+        ask: None,
+        proved: None,
         escalation: None,
         holding: None,
         project: u32::MAX,
