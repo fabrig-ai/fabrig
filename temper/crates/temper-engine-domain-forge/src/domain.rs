@@ -3301,6 +3301,11 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
 
 // An outage retry retains its exact read and its backoff in the outage table.
 fn client_step(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
+    submit_client(d, env, event, out);
+    drain(d, env, out);
+}
+
+fn submit_client(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
     use skein_forge_client::{Event as ClientEvent, Request as ClientRequest};
     if let ClientEvent::Read { owner, .. } = &event {
         let waiter = d.read_line.take_ask(*owner);
@@ -3327,7 +3332,6 @@ fn client_step(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Eve
     } else {
         skein_forge_client::step(&mut d.client, &child_env(env), event, &mut d.client_out);
     }
-    drain(d, env, out);
 }
 
 #[cfg(test)]
@@ -3351,7 +3355,12 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     full::update(d, env, out);
     loop {
         writes::kept::sync_heads(d, env, out);
-        let Some(request) = d.client_out.pop() else { break };
+        let Some(request) = d.client_out.pop() else {
+            let Some(event) = crate::landing::claim_proofs::next(d, env, out) else { break };
+            outage::track(d, env, &event, out);
+            submit_client(d, env, event, out);
+            continue;
+        };
         match request {
             skein_forge_client::Request::Settled { left } => {
                 let mut unfinished = List::with_capacity(env.limits.entries);
@@ -3565,6 +3574,8 @@ fn drain(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
                     crate::tiers::answered(d, env, owner, result, out);
                 } else if d.tree_walks.reading(owner) {
                     tree_reads::answered(d, env, owner, result, out);
+                } else if d.landing.claim_proofs.reading(owner) {
+                    crate::landing::claim_proofs::answered(d, owner, &result);
                 } else if d.landing.pending.contains_key(&owner) {
                     crate::landing::answered(d, env, owner, result, out);
                 } else if d.capabilities.contains_key(&owner) {

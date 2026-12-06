@@ -15,6 +15,7 @@ mod person;
 pub use person::ask_owners;
 mod proof;
 mod repairing;
+pub(crate) mod run_proofs;
 pub use proof::{check_triage_proof, check_unclaimed, proof_why_fits};
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
 impl Domain {

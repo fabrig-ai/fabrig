@@ -1,10 +1,8 @@
 //! A qualifying tier verdict judges the current integrated claim (temper/docs/design/domain/finding-proofs.md, 8).
 use super::{Box, Commit, Domain, Env, Limits, List, Map, Queue, Read, Repository, Request, TierRow, Token, api, p};
-use crate::findings::claims::{CLAIM_SOURCES, send_back};
-use crate::{
-    Finding, FindingClaim, FindingProof, FindingProved, FindingState, FindingWrite, MissedSource, ProofEvidence,
-    ProvedRun,
-};
+use crate::findings::claims::send_back;
+use crate::findings::run_proofs::{self, TestOutcome, compare_needed, current, integrated, waiting};
+use crate::{Finding, FindingProof};
 use skein_lib::{Decimal, bytes};
 
 #[derive(Hash, Debug)]
@@ -43,64 +41,6 @@ enum Outcome {
     Red,
 }
 
-#[derive(Clone, Copy, Hash, Debug)]
-enum TestOutcome {
-    Passed,
-    Failed,
-    Missed,
-}
-
-fn integrated(finding: &Finding) -> Option<&FindingClaim> {
-    if finding.state != FindingState::Claimed || finding.closed() {
-        return None;
-    }
-    let claim = finding.claim.as_ref()?;
-    claim.integrated?;
-    Some(claim)
-}
-
-fn waiting(claim: &FindingClaim, source: &[u8]) -> bool {
-    for missed in &claim.missed {
-        if missed.source.as_ref() == source {
-            return false;
-        }
-    }
-    for name in &claim.sources {
-        if name.as_ref() == source {
-            return true;
-        }
-    }
-    false
-}
-
-fn compare_needed(d: &Domain, row: &TierRow, claim: &FindingClaim, tip: Commit) -> Result<Option<Commit>, ()> {
-    let commit = claim.integrated.expect("integrated claim").commit;
-    if tip == commit {
-        return Ok(None);
-    }
-    if claim.repository == row.repository
-        && let Some(log) = d.landing_log(row.repository)
-    {
-        let mut start = None;
-        let mut end = None;
-        for (index, landing) in log.landings.iter().enumerate() {
-            if landing.branch != claim.branch {
-                continue;
-            }
-            if landing.commit == commit {
-                start = Some(index);
-            }
-            if landing.commit == tip {
-                end = Some(index);
-            }
-        }
-        if let (Some(start), Some(end)) = (start, end) {
-            return if start <= end { Ok(None) } else { Err(()) };
-        }
-    }
-    Ok(Some(commit))
-}
-
 fn candidates(d: &Domain, row: &TierRow, verdict: &p::Verdict, project: u32) -> Box<[Candidate]> {
     let Some((_, tier)) = super::setting(d, row.repository, &row.tier) else { return Box::new([]) };
     let mut candidates = List::uncapped();
@@ -134,7 +74,7 @@ fn candidates(d: &Domain, row: &TierRow, verdict: &p::Verdict, project: u32) -> 
             }
             FindingProof::Person => continue,
         };
-        let Ok(compare) = compare_needed(d, row, claim, verdict.tip) else { continue };
+        let Ok(compare) = compare_needed(d, row.repository, &claim.branch, claim, verdict.tip) else { continue };
         candidates
             .push(Candidate { number: finding.number, claim: claim.number, compare, test })
             .expect("admitted findings");
@@ -149,11 +89,6 @@ fn intersects(ids: &[p::TestId], failed: &[p::TestId]) -> bool {
         }
     }
     false
-}
-
-fn current(d: &Domain, project: u32, number: u32, claim: u32) -> Option<&Finding> {
-    let finding = d.finding(project, number)?;
-    if integrated(finding)?.number == claim { Some(finding) } else { None }
 }
 
 /// Fetch only what the verdict can use. None of these reads commits a finding.
@@ -266,11 +201,7 @@ pub(super) fn answered(
     }
     match search.pending.take().expect("pending proof read") {
         Pending::Compare { before, after } => {
-            let holds = if let Ok(api::Answer::Compare { before: b, after: a, behind, .. }) = answer {
-                b == before && a == after && behind == 0
-            } else {
-                false
-            };
+            let holds = run_proofs::comparison_holds(&answer, before, after);
             search.compared.insert(before, holds).expect("one comparison per integration");
         }
         Pending::Artifact => {
@@ -307,14 +238,10 @@ fn decisions(candidates: Box<[Candidate]>, enumeration: Option<p::Enumeration>) 
             (None, _) => Outcome::Red,
             (Some(_), None) => continue,
             (Some(_), Some(enumeration)) => {
-                let observed = enumeration.tests.get(at).expect("one observation per requested test");
+                let observed = TestOutcome::observed(enumeration, at);
                 at = at.checked_add(1).expect("bounded observations");
-                Outcome::Test(match observed {
-                    p::TestObservation::Passed => TestOutcome::Passed,
-                    p::TestObservation::Failed => TestOutcome::Failed,
-                    p::TestObservation::NotListed if enumeration.complete => TestOutcome::Missed,
-                    p::TestObservation::NotListed => continue,
-                })
+                let Some(observed) = observed else { continue };
+                Outcome::Test(observed)
             }
         };
         decisions
@@ -335,43 +262,15 @@ pub(super) fn judged(d: &mut Domain, env: &Env<Limits>, row: &TierRow, verdict: 
             Outcome::Red => red(d, env, row, finding.clone(), failed, &run, out),
             Outcome::Test(observed) => {
                 let claim = finding.claim.as_ref().expect("current claim");
-                if !waiting(claim, &row.tier) {
-                    continue;
-                }
-                let test = &claim.test.as_ref().expect("test claim").id;
-                match observed {
-                    TestOutcome::Passed if !failed.contains(test) => {
-                        let mut finding = finding.clone();
-                        finding.proved = Some(FindingProved {
-                            claim: decision.claim,
-                            at: env.wall,
-                            evidence: ProofEvidence::Run(ProvedRun {
-                                source: row.tier.clone(),
-                                run: verdict.number,
-                                test: test.clone(),
-                            }),
-                        });
-                        d.commit_finding(&env.limits, FindingWrite { row: finding, erase: None }, out);
-                    }
-                    TestOutcome::Passed | TestOutcome::Failed => {
-                        let why = test_words(test, b" failed in ", &row.tier, &run);
-                        send_back(d, &env.limits, finding.clone(), why, out);
-                    }
-                    TestOutcome::Missed => {
-                        let why = test_words(test, b" is not in ", &row.tier, &run);
-                        miss(d, env, finding.clone(), &row.tier, Some(verdict.number), why, out);
-                    }
-                }
+                let Some(test) = &claim.test else { continue };
+                let observed = match observed {
+                    TestOutcome::Passed if failed.contains(&test.id) => TestOutcome::Failed,
+                    TestOutcome::Passed | TestOutcome::Failed | TestOutcome::Missed => observed,
+                };
+                run_proofs::judge(d, env, finding.clone(), &row.tier, verdict.number, observed, out);
             }
         }
     }
-}
-
-fn test_words(test: &[u8], reason: &[u8], tier: &[u8], run: &Decimal) -> Box<[u8]> {
-    let tail = bytes::concat(&[reason, tier, b" run ", run.as_bytes()]);
-    let prefix = b"its test ";
-    let room = 200_usize.saturating_sub(prefix.len()).saturating_sub(tail.len());
-    bytes::concat(&[prefix, &crate::text::fit(test, room, b"..."), &tail])
 }
 
 fn red(
@@ -406,32 +305,6 @@ fn red(
     send_back(d, &env.limits, finding, why, out);
 }
 
-fn miss(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    mut finding: Finding,
-    source: &[u8],
-    run: Option<u64>,
-    why: Box<[u8]>,
-    out: &mut Queue<Request>,
-) {
-    let claim = finding.claim.as_mut().expect("missing source's claim");
-    if !waiting(claim, source) {
-        return;
-    }
-    let mut missed = List::from_boxed(core::mem::replace(&mut claim.missed, Box::new([])));
-    missed.raise(CLAIM_SOURCES);
-    missed.push(MissedSource { source: source.into(), run }).expect("at most one miss per source");
-    claim.missed = missed.into_boxed();
-    for remaining in &claim.sources {
-        if waiting(claim, remaining) {
-            d.commit_finding(&env.limits, FindingWrite { row: finding, erase: None }, out);
-            return;
-        }
-    }
-    send_back(d, &env.limits, finding, why, out);
-}
-
 pub(super) fn gone(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let mut gone = List::uncapped();
     for ((repository, source), _) in &d.tiers {
@@ -458,7 +331,7 @@ pub(super) fn gone(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         }
         for finding in waiting_rows.into_boxed() {
             let why = bytes::concat(&[b"its tier ", &source, b" is gone"]);
-            miss(d, env, finding, &source, None, why, out);
+            run_proofs::miss(d, env, finding, &source, None, why, out);
         }
     }
 }
