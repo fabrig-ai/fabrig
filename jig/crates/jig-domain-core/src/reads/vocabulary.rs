@@ -111,7 +111,10 @@ pub(crate) fn row_visible(core: &Core, party: u64, row: &Row) -> bool {
             | notes::Scope::Resources { project, .. } => core.people.role(party, *project).is_some(),
         },
         Record::Tasks(
-            tasks::Stored::EndedByParty(_) | tasks::Stored::EndedByProject(_) | tasks::Stored::EndedDelegate(_),
+            tasks::Stored::EndedByParty(_)
+            | tasks::Stored::EndedByProject(_)
+            | tasks::Stored::EndedWorkByProject(_)
+            | tasks::Stored::EndedDelegate(_),
         ) if row_owner(row).is_none() => match &row.summary {
             Some(summary) => core.people.role(party, summary.project).is_some(),
             None => false,

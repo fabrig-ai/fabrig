@@ -11,6 +11,7 @@ pub enum EndedPart {
     ByParty { party: u64, label: Option<u32> },
     Delegates { requester: u64 },
     ByProject { project: u32, label: Option<u32> },
+    WorkByProject { project: u32 },
     None,
 }
 /// Choose one ended index; a live-only query has no ended part.
@@ -26,6 +27,7 @@ pub fn ended_part(query: &TaskQuery) -> EndedPart {
         (Some(tasks::Party::Task(task)), _) | (None, Some(task)) => EndedPart::Delegates { requester: task },
         (Some(tasks::Party::Deployment { .. }), _) => EndedPart::None,
         (None, None) => match query.project {
+            Some(project) if query.work_roots => EndedPart::WorkByProject { project },
             Some(project) => EndedPart::ByProject { project, label: query.label },
             None => EndedPart::None,
         },
@@ -34,18 +36,43 @@ pub fn ended_part(query: &TaskQuery) -> EndedPart {
 /// Validate an examined position against the chosen prefix.
 #[must_use]
 pub fn position(query: &TaskQuery, key: &Key) -> bool {
-    match (ended_part(query), key) {
-        (
-            EndedPart::ByParty { party, label },
-            Key::Tasks(tasks::Key::EndedByParty { party: owner, label: value, .. }),
-        ) => party == *owner && (label.is_none() || label == Some(*value)),
-        (EndedPart::Delegates { requester }, Key::Tasks(tasks::Key::EndedDelegate { requester: owner, .. })) => {
-            requester == *owner
+    // A label-keyed range includes the label in its prefix only when requested.
+    let prefix = match key {
+        Key::Tasks(tasks::Key::EndedByParty { party, label, .. }) => {
+            EndedPart::ByParty { party: *party, label: query.label.and(Some(*label)) }
         }
-        (
-            EndedPart::ByProject { project, label },
-            Key::Tasks(tasks::Key::EndedByProject { project: owner, label: value, .. }),
-        ) => project == *owner && (label.is_none() || label == Some(*value)),
-        _ => false,
-    }
+        Key::Tasks(tasks::Key::EndedDelegate { requester, .. }) => EndedPart::Delegates { requester: *requester },
+        Key::Tasks(tasks::Key::EndedByProject { project, label, .. }) => {
+            EndedPart::ByProject { project: *project, label: query.label.and(Some(*label)) }
+        }
+        Key::Tasks(tasks::Key::EndedWorkByProject { project, .. }) => EndedPart::WorkByProject { project: *project },
+        Key::Tasks(
+            tasks::Key::Live(_)
+            | tasks::Key::Ended(_)
+            | tasks::Key::Summary(_)
+            | tasks::Key::Retention { .. }
+            | tasks::Key::Work(_)
+            | tasks::Key::LiveCold(_)
+            | tasks::Key::Stub(_)
+            | tasks::Key::Ledger(_)
+            | tasks::Key::ClosedLedger(_)
+            | tasks::Key::DecidedProposal(_)
+            | tasks::Key::Writer(_)
+            | tasks::Key::Pool(_)
+            | tasks::Key::PersonProposal(_)
+            | tasks::Key::PlacedHold(_)
+            | tasks::Key::History { .. }
+            | tasks::Key::Attempt { .. }
+            | tasks::Key::Hold { .. }
+            | tasks::Key::Activity { .. }
+            | tasks::Key::Update { .. }
+            | tasks::Key::Result { .. }
+            | tasks::Key::Delegate { .. },
+        )
+        | Key::Core(_)
+        | Key::People(_)
+        | Key::Notes(_)
+        | Key::Accounts(_) => return false,
+    };
+    prefix == ended_part(query)
 }

@@ -41,22 +41,21 @@ fn make_work_chat(world: &mut World, forgotten: bool, key: u8, revision: u64) {
     assert!(matches!(outcome, people::Outcome::Created { .. }), "work creation: {outcome:?}");
 }
 
-fn work_world(seed: u64, forgotten: bool) -> World {
+pub(super) fn work_world(seed: u64, forgotten: bool) -> World {
     // Sign in without the usual initial task. The application supplies the recipes in its keyed part.
     let initial = people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Own,
         jig_domain_contract::ops::Op::Seen { seen: people::Seen::Results { through: 0 } },
     );
-    let mut world = World::new(Setup {
-        initial: Some(initial),
-        require_assignment: false,
-        ..setup(seed, forgotten, Duration::from_nanos(800 * DAY))
-    });
+    let mut setup = setup(seed, forgotten, Duration::from_nanos(800 * DAY));
+    // Keep room for the work, both requester marks and the ended rows mark.
+    setup.limits.engine.tasks.tasks = 4;
+    let mut world = World::new(Setup { initial: Some(initial), require_assignment: false, ..setup });
     make_work_chat(&mut world, forgotten, 73, 0);
     world
 }
 
-fn work_index(record: &tasks::TaskRecord) -> root::Key {
+pub(super) fn work_index(record: &tasks::TaskRecord) -> root::Key {
     key(tasks::EndedWorkByProject {
         project: record.project,
         ended_at: record.ended_at.expect("ended work address"),

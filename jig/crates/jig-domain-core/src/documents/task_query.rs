@@ -64,13 +64,15 @@ pub fn may_touch(query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
     }
     true
 }
-// Match the names a task line can carry, without constructing the line.
-pub(crate) fn matches_work(query: &TaskQuery, core: &Core, number: u64, work: u64, kept: bool) -> bool {
-    !query.work_roots || (work != 0 && work == number && (kept || core.work(work).is_some()))
+pub(crate) fn matches_work(query: &TaskQuery, number: u64, work: u64) -> bool {
+    !query.work_roots || (work != 0 && work == number)
 }
 
 fn matches(core: &Core, query: &TaskQuery, row: &tasks::TaskRecord) -> bool {
-    if !may_touch(query, row) || !matches_work(query, core, row.number, row.work, row.kept_recipes.is_some()) {
+    if !may_touch(query, row)
+        || !matches_work(query, row.number, row.work)
+        || query.work_roots && row.kept_recipes.is_none() && core.work(row.work).is_none()
+    {
         return false;
     }
     if let Some(requester) = query.requester

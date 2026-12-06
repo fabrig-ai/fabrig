@@ -274,6 +274,7 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
             }
             touch_task(core, &env.limits, task);
         }
+        tasks::Stored::EndedWorkByProject(row) => core.ended_work_changed(row.project),
         tasks::Stored::PersonProposal(row) | tasks::Stored::DecidedProposal(row) => {
             core.touch_deployment();
             core.touch_project_objects(row.project);
@@ -293,7 +294,6 @@ fn touch_record(core: &mut Core, env: &Env<Limits>, record: &tasks::Stored) {
         | tasks::Stored::Result(_)
         | tasks::Stored::EndedByParty(_)
         | tasks::Stored::EndedByProject(_)
-        | tasks::Stored::EndedWorkByProject(_)
         | tasks::Stored::EndedDelegate(_)
         | tasks::Stored::Delegate(_)
         | tasks::Stored::Update(_)
