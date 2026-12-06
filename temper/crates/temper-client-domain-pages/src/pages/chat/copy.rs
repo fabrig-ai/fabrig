@@ -262,13 +262,14 @@ impl Chat {
         let copy = self.copy.as_mut().expect("copy watch held");
         match told {
             Told::Changed { handle } if *handle == copy.handle => {
-                if !copy.changed(client, env.limits.forge) {
+                if !copy.changed(client, env.limits.forge, &mut self.files) {
                     return false;
                 }
                 let head = match copy.read.held() {
                     Some(held) => Some(held.head),
                     None => None,
                 };
+                self.observe_file_close(client);
                 self.sync_copy_changes(client, out);
                 if let Some(head) = head {
                     self.views.copy_head(self.task, head, out);
@@ -279,7 +280,10 @@ impl Chat {
                 let Some(changes) = &mut copy.changes else { return false };
                 changes.page(env.now, client, *handle, page, copy.read.held(), ended)
             }
-            Told::Ended { handle, .. } if *handle == copy.handle => {
+            Told::Ended { handle, why } if *handle == copy.handle => {
+                if *why == jig_client::Why::SubjectEnded {
+                    self.files.remember_never_reached(copy.read.held());
+                }
                 copy.read = Read::Unknown;
                 true
             }
@@ -303,6 +307,10 @@ impl Chat {
 }
 
 impl Watching {
+    pub(super) fn held(&self) -> Option<&w::CopyAnswer> {
+        self.read.held()
+    }
+
     fn sync_changes(&mut self, mode: Mode, ended: Option<u64>, next: &mut u64, out: &mut Queue<Request>) {
         if let Some(changes) = &mut self.changes
             && let Some(copy) = self.read.held()
@@ -311,13 +319,16 @@ impl Watching {
         }
     }
 
-    fn changed(&mut self, client: &Client, limits: forge::Limits) -> bool {
+    fn changed(&mut self, client: &Client, limits: forge::Limits, files: &mut super::files::Files) -> bool {
         let Some(Latest::Family(record)) = super::latest(client, self.handle) else { return false };
         if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
             return false;
         }
         // A visible task holding no copy delivers an empty family record.
         if record.bytes.is_empty() {
+            if let Some(copy) = self.read.held() {
+                files.remember_never_reached(Some(copy));
+            }
             self.read = Read::None;
             return true;
         }

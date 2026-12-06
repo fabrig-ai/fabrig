@@ -58,6 +58,7 @@ pub struct Joint {
     pub leaves: Vec<Box<[u8]>>,
     pub tabs: Vec<client::Tab>,
     pub shows: Vec<(client::Address, bool)>,
+    pub saved_files: Vec<(ClientId, Request)>,
     set_ups: Vec<(u16, Token)>,
     pub admin_connects: Vec<(u16, Token)>,
     pub replacements: Vec<(u16, Token)>,
@@ -2037,6 +2038,7 @@ impl Joint {
             sign_in_identity: None,
             leaves: Vec::new(),
             tabs: Vec::new(),
+            saved_files: Vec::new(),
             shows: Vec::new(),
             set_ups: Vec::new(),
             admin_connects: Vec::new(),
@@ -3142,6 +3144,10 @@ impl Front<Temper> for Joint {
     }
     fn wire(&mut self, who: ClientId, now: Time, _wall: Wall, request: Request) {
         self.advance(now);
+        if matches!(request, Request::Save { .. }) {
+            self.saved_files.push((who, request));
+            return;
+        }
         self.count_dismissal(&request);
         self.count_status_look(who, &request);
         self.request(who, request);

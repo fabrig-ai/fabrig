@@ -691,6 +691,8 @@ fn new_chat_and_filter_moves_keep_the_draft_and_the_closed_page() {
                 other @ (Request::Push(_)
                 | Request::Screen { .. }
                 | Request::KeepLook { .. }
+                | Request::Pick { .. }
+                | Request::Save { .. }
                 | Request::Client(_)
                 | Request::Show { .. }
                 | Request::Replace { .. }

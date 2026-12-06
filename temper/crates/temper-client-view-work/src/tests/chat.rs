@@ -1872,6 +1872,8 @@ fn place_read_root(
             | Request::Dropped { .. }
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::KeepSignIn { .. }
             | Request::Tab { .. }
             | Request::Copy { .. }

@@ -50,6 +50,8 @@ fn pressed(welcome: bool) -> (Domain, crate::View, skein_lib::Token) {
             | d::Request::Dropped { .. }
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

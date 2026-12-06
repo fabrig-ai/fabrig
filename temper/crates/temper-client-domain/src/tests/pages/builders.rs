@@ -43,6 +43,8 @@ fn deployment_watch(out: &Queue<Request>) -> Option<Token> {
         | Request::Push(_)
         | Request::Screen { .. }
         | Request::KeepLook { .. }
+        | Request::Pick { .. }
+        | Request::Save { .. }
         | Request::KeepSignIn { .. }
         | Request::Tab { .. }
         | Request::Copy { .. }
@@ -197,6 +199,8 @@ fn read(out: &Queue<Request>) -> Token {
         Request::Push(_)
         | Request::Screen { .. }
         | Request::KeepLook { .. }
+        | Request::Pick { .. }
+        | Request::Save { .. }
         | Request::KeepSignIn { .. }
         | Request::Tab { .. }
         | Request::Copy { .. }
@@ -241,6 +245,8 @@ fn change(out: &Queue<Request>) -> c::ChangeSettings {
         Request::Push(_)
         | Request::Screen { .. }
         | Request::KeepLook { .. }
+        | Request::Pick { .. }
+        | Request::Save { .. }
         | Request::KeepSignIn { .. }
         | Request::Tab { .. }
         | Request::Copy { .. }

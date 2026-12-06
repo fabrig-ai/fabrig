@@ -2860,6 +2860,8 @@ fn latest_and_sending_go_to_the_end_and_read_it_where_it_went() {
                     other @ (Request::Push(_)
                     | Request::Screen { .. }
                     | Request::KeepLook { .. }
+                    | Request::Pick { .. }
+                    | Request::Save { .. }
                     | Request::Client(_)
                     | Request::Show { .. }
                     | Request::Replace { .. }
@@ -4028,5 +4030,123 @@ fn transient_view_reads_retry_with_the_settings_waits() {
         f.chat.told(now, &f.client, Told::Page { handle, page: view_page() }, &mut f.out);
         assert_eq!(f.chat.next_deadline(), None);
         assert_eq!(f.chat.view(VIEW_ADDRESS), Some(&Shown::Drawn(Box::new(view_value()))));
+    }
+}
+
+#[test]
+fn chat_file_events_and_requests_cross_the_root() {
+    use crate::pages::chat::files::{COMPOSER_FILES, DownloadNotice, FILE_BYTES};
+    use crate::tests::pages::all_home::Across;
+    use crate::{Action, Address, Event as RootEvent, Given, Request as RootRequest, Saved};
+    use jig_client::{Down, Family, Readout, UnlinkedRequest, Up};
+    use skein_lib::{List, sha256};
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    use w::Record;
+
+    const NAME: &[u8] = b"notes.txt";
+    const CONTENTS: &[u8] = b"contents\0";
+    const FILE: u64 = 1;
+    let mut fixture = Across::new(&[fixtures::PROJECT], Address::Told);
+    fixture.up(Up::FamilyServed { family: wire::FORGE, served: true });
+    fixture.go(Address::Chat { task: f::TASK });
+    let task_watch = fixture.watch(Watchable::Jig(c::Subject::Task { task: f::TASK }));
+    let mut task = f::task();
+    task.acts = List::from_boxed(Box::new([c::Offered {
+        act: c::ActKind::Message,
+        admission: c::Admission::Allowed,
+        effect: None,
+    }]));
+    fixture.up(Up::Watched { watch: task_watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
+    let copy_subject = w::Watching { watch: w::Watch::Copy(w::CopySubject { task: f::TASK }) };
+    let copy_watch = fixture.watch(Watchable::Family {
+        scope: c::Scope::Deployment,
+        window: c::Window { rows: 1, after: None },
+        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: wire::watching(&copy_subject) },
+    });
+    let size = u32::try_from(CONTENTS.len()).unwrap();
+    let sha256 = sha256::digest(CONTENTS);
+    let copy =
+        copy_with_handed_file(w::HandedFileLine { number: FILE, name: NAME.into(), size, sha256, run: 1, at: 0 });
+    fixture.up(Up::FamilyDelivered {
+        watch: copy_watch,
+        record: Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: copy.encode(&w::CEILINGS).unwrap(),
+        },
+        digest: [0; 32],
+    });
+
+    let mut out = fixture.event(RootEvent::Act { action: Action::Pages(Act::Attach) });
+    assert_eq!(out.pop(), Some(RootRequest::Pick { files: COMPOSER_FILES, bytes: FILE_BYTES }));
+    let out = fixture.event(RootEvent::Files {
+        files: List::from_boxed(Box::new([Given::Whole { name: NAME.into(), bytes: CONTENTS.into() }])),
+        more: 0,
+    });
+    assert!(out.is_empty());
+    let chat = fixture.root.pages().chat().unwrap();
+    assert_eq!(chat.attachments()[0].name(), NAME);
+
+    let out = fixture.event(RootEvent::Act { action: Action::Pages(Act::Download { number: FILE }) });
+    let mut reads = List::uncapped();
+    for request in &out {
+        if let RootRequest::Unlinked {
+            request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
+        } = request
+            && let Some(w::Reading { read: w::Read::HandedFile(_) }) = wire::decode_reading(&record.bytes, &w::CEILINGS)
+        {
+            reads.push(*read).unwrap();
+        }
+    }
+    let [read] = reads.as_slice() else { panic!("one handed file read: {reads:?}") };
+    let record = w::HandedFileAnswer {
+        result: w::HandedFileResult::Piece(w::HandedFilePiece {
+            name: NAME.into(),
+            size,
+            sha256,
+            from: 0,
+            bytes: CONTENTS.into(),
+        }),
+    }
+    .encode(&w::CEILINGS)
+    .unwrap();
+    let mut out =
+        fixture.up(Up::ReadDone { read: *read, result: Readout::Family { family: wire::FORGE, record: Some(record) } });
+    assert_eq!(
+        out.pop(),
+        Some(RootRequest::Save { task: f::TASK, number: FILE, name: NAME.into(), bytes: CONTENTS.into() })
+    );
+    let path = b"out/notes.txt".as_slice();
+    fixture.event(RootEvent::Saved { task: f::TASK, number: FILE, saved: Saved::Written { path: path.into() } });
+    let chat = fixture.root.pages().chat().unwrap();
+    assert!(chat.download_in_flight().is_none());
+    assert_eq!(
+        chat.download_notice(),
+        Some(&DownloadNotice::Saved { name: NAME.into(), saved: Saved::Written { path: path.into() } })
+    );
+}
+
+fn copy_with_handed_file(
+    file: temper_client_protocol_wire::v1::HandedFileLine,
+) -> temper_client_protocol_wire::v1::CopyAnswer {
+    use skein_lib::List;
+    use temper_client_protocol_wire::v1 as w;
+    w::CopyAnswer {
+        branch: b"copy".as_slice().into(),
+        head: [0; 32],
+        base: [0; 32],
+        saved: None,
+        conflicts: List::uncapped(),
+        offer: None,
+        change: None,
+        asks: List::uncapped(),
+        state: w::CopyState::Pairing,
+        exits: List::uncapped(),
+        offers: List::uncapped(),
+        started: List::uncapped(),
+        attended: false,
+        repair_holding: None,
+        sent_files: List::uncapped(),
+        handed_files: List::from_boxed(Box::new([file])),
     }
 }

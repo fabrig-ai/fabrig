@@ -550,7 +550,12 @@ impl Host {
                     }
                 }
                 Request::SignOut => self.client(jig_client::Event::SignOut),
-                Request::Unlinked { .. } | Request::Dropped { .. } | Request::Fact { .. } => {}
+                // The browser doesn't carry chat file requests yet.
+                Request::Pick { .. }
+                | Request::Save { .. }
+                | Request::Unlinked { .. }
+                | Request::Dropped { .. }
+                | Request::Fact { .. } => {}
             }
         }
         root::settle(&mut self.root, &self.env, &mut self.out);

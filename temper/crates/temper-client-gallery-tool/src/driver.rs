@@ -45,6 +45,8 @@ pub fn down(request: Request) -> Option<jig_client::Down> {
         | Request::Show { .. }
         | Request::Screen { .. }
         | Request::KeepLook { .. }
+        | Request::Pick { .. }
+        | Request::Save { .. }
         | Request::KeepSignIn { .. }
         | Request::Tab { .. }
         | Request::Leave { .. }

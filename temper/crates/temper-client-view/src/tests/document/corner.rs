@@ -165,6 +165,8 @@ fn live(body: Option<&[u8]>, mode: Mode) -> (d::Domain, Token, Token) {
             d::Request::Push(_)
             | d::Request::Screen { .. }
             | d::Request::KeepLook { .. }
+            | d::Request::Pick { .. }
+            | d::Request::Save { .. }
             | d::Request::KeepSignIn { .. }
             | d::Request::Tab { .. }
             | d::Request::Copy { .. }

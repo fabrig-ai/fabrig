@@ -1,5 +1,6 @@
 //! Temper's child actions and the shell's obligations.
 pub use crate::owner::Fact;
+pub use crate::pages::{Given, Saved};
 use crate::{Address, Place};
 use alloc::boxed::Box;
 use skein_lib::List;
@@ -69,6 +70,15 @@ pub enum Event {
         token: u32,
         written: crate::copy::Written,
     },
+    Files {
+        files: List<Given>,
+        more: u32,
+    },
+    Saved {
+        task: u64,
+        number: u64,
+        saved: Saved,
+    },
     Forge(crate::forge::Event),
     Start {
         address: Address,
@@ -126,6 +136,16 @@ pub enum Tab {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Request {
     Push(crate::pages::told::Duty),
+    Pick {
+        files: u32,
+        bytes: u32,
+    },
+    Save {
+        task: u64,
+        number: u64,
+        name: Box<[u8]>,
+        bytes: Box<[u8]>,
+    },
     /// Full screen in the turn of a person’s terminal act (client/pages/README.md).
     Screen {
         on: bool,

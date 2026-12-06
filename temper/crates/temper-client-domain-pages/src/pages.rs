@@ -7,7 +7,7 @@ use jig_client::{
     Client, Handle, Latest, Link, Readable, Told, Watchable,
     contract::{Delivery, Me, Read, Subject},
 };
-use skein_lib::{Env, Queue, Time};
+use skein_lib::{Env, List, Queue, Time};
 use temper_client_protocol_wire::v1::Record;
 mod root;
 pub use root::{Parts, Root, Routing};
@@ -17,6 +17,7 @@ pub mod builders;
 pub mod calls;
 pub mod changes;
 pub mod chat;
+pub use chat::files::{Given, Saved};
 pub mod chat_name;
 mod ended;
 pub mod members;
@@ -96,7 +97,7 @@ enum RailHandles {
 pub struct Pages {
     look: terminal::Look,
     listing: Option<terminal::Listing>,
-    notes: skein_lib::List<terminal::Note>,
+    notes: List<terminal::Note>,
     needs: needs::Session,
     limit_settings: Box<limit_settings::State>,
     hand_area: Option<team::hand::Open>,
@@ -292,6 +293,13 @@ pub enum Act {
     ChangeProposal {
         proposal: jig_client::contract::ProposalKey,
     },
+    Attach,
+    Detach {
+        name: Box<[u8]>,
+    },
+    Download {
+        number: u64,
+    },
     MessageWords {
         words: Box<[u8]>,
     },
@@ -402,6 +410,8 @@ enum Landing {
 #[derive(Debug)]
 pub enum Event {
     Push(told::Report),
+    Files { files: List<Given>, more: u32 },
+    Saved { task: u64, number: u64, saved: Saved },
     Started,
     Root,
     Named { name: Box<[u8]>, page: ProjectPage, returning: bool },
@@ -418,6 +428,8 @@ pub enum Event {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Request {
     Push(told::Duty),
+    Pick { files: u32, bytes: u32 },
+    Save { task: u64, number: u64, name: Box<[u8]>, bytes: Box<[u8]> },
     Screen { on: bool },
     KeepLook { look: terminal::Look },
     OpenTab { provider: u32 },
@@ -474,7 +486,7 @@ impl Pages {
         Self {
             look: terminal::Look::default(),
             listing: None,
-            notes: skein_lib::List::with_capacity(8),
+            notes: List::with_capacity(8),
             needs: needs::Session::default(),
             limit_settings: Box::new(limit_settings::State::new()),
             hand_area: None,
@@ -764,7 +776,7 @@ impl Pages {
         self.task.as_mut()
     }
     #[must_use]
-    pub fn cards(&self) -> Option<&skein_lib::List<inbox::Card>> {
+    pub fn cards(&self) -> Option<&List<inbox::Card>> {
         if let Some(task) = &self.task {
             if task.shape == task::Shape::Tracked || task.shape == task::Shape::Milestone {
                 return Some(&self.inbox.as_ref()?.cards);
@@ -773,7 +785,7 @@ impl Pages {
         }
         if let Some(chat) = &self.chat { Some(&chat.cards) } else { Some(&self.inbox.as_ref()?.cards) }
     }
-    pub fn cards_mut(&mut self) -> Option<&mut skein_lib::List<inbox::Card>> {
+    pub fn cards_mut(&mut self) -> Option<&mut List<inbox::Card>> {
         if let Some(task) = &mut self.task {
             if task.shape == task::Shape::Tracked || task.shape == task::Shape::Milestone {
                 return Some(&mut self.inbox.as_mut()?.cards);
@@ -936,6 +948,12 @@ pub fn routed_step(root: &mut dyn Routing, env: &Env<Limits>, event: Event, out:
     }
 }
 
+fn foreground_chat(pages: &mut Pages) -> Option<&mut chat::Chat> {
+    let Address::Chat { task } = pages.address else { return None };
+    let chat = pages.chat.as_mut()?;
+    if chat.task == task { Some(chat) } else { None }
+}
+
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
 fn step_inner(
     pages: &mut Pages,
@@ -964,6 +982,8 @@ fn step_inner(
         Event::Returned { .. } => true,
         Event::Push(_)
         | Event::Started
+        | Event::Files { .. }
+        | Event::Saved { .. }
         | Event::Root
         | Event::Named { .. }
         | Event::Left
@@ -977,6 +997,21 @@ fn step_inner(
     };
     let resolve_need = resolves_need(&event);
     match event {
+        Event::Files { files, more } => {
+            if let Some(chat) = foreground_chat(pages) {
+                if !chat.given_files(client, files, more) {
+                    return;
+                }
+            } else {
+                return;
+            }
+        }
+        Event::Saved { task, number, saved } => {
+            let Some(chat) = foreground_chat(pages) else { return };
+            if chat.task != task || !chat.file_saved(number, saved) {
+                return;
+            }
+        }
         Event::Act { act: Act::StepNeed { key } } => needs::step_need(pages, approvals, key, out),
         Event::Act { act: Act::Decided(_) } => {}
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
@@ -1216,6 +1251,18 @@ fn step_inner(
                 && chat.task == task
             {
                 chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: act @ (Act::Attach | Act::Detach { .. } | Act::Download { .. }) } => {
+            if let Address::Chat { task } = pages.address
+                && let Some(chat) = &mut pages.chat
+                && chat.task == task
+            {
+                chat.next = chat.next.max(pages.next);
+                if let Some(inbox) = &pages.inbox {
+                    chat.next = chat.next.max(inbox.next);
+                }
+                chat.act(env, client, act, &mut pages.serial, out);
             }
         }
         Event::Act { act: Act::Attend { chat, leave } } => {
@@ -2182,7 +2229,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         return false;
     }
     if let Some(chat) = &mut pages.chat
-        && chat.copy_told(client, &told, env, out)
+        && (chat.files_told(env, client, &told, &mut pages.serial, out) || chat.copy_told(client, &told, env, out))
     {
         return true;
     }
@@ -3550,6 +3597,9 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::StartChat
         | Act::StartCopyChat
         | Act::AcceptOffer { .. }
+        | Act::Attach
+        | Act::Detach { .. }
+        | Act::Download { .. }
         | Act::Attend { .. }
         | Act::WayStop { .. }
         | Act::WaysEdit { .. }

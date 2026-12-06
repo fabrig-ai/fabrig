@@ -452,6 +452,8 @@ fn a_milestone_pages_ended_goals_follow_marks_and_keep_four_merged_pages() {
             Request::Push(_)
             | Request::Screen { .. }
             | Request::KeepLook { .. }
+            | Request::Pick { .. }
+            | Request::Save { .. }
             | Request::OpenTab { .. }
             | Request::Client(_)
             | Request::Show { .. }
