@@ -79,18 +79,26 @@ sections 4, 6 and 7. The reasons are `external-agents.notes.md`.
 
 ## 3. The skill
 
-- **`temper ctl skill [--out DIR]`** writes the skill. With `--out`, it
-  makes DIR if it is missing and writes the file `SKILL.md` in it,
-  replacing one there by a rename, so that a reader never sees half a
-  file, and nothing else; with none, the same bytes on stdout. Like
-  `help`, it names no DIRECTORY, reads none and works before any
+- **`temper ctl skill --for PROGRAM | --out DIR`** writes the skill
+  (the user, 2026-12-06), one of the two, never both:
+  - **`--for claude` or `--for codex`** writes it into that program's
+    own folder of the person's skills, from a table in the code of each
+    program's folder and form. The table is checked against the
+    publishers' documentation, and a step test pins it.
+  - **`--out DIR`** writes it into any folder: another program's, a
+    project's own skills, or a program's folder that has moved before
+    temper's table follows.
+  - **Neither:** the same bytes on stdout.
+
+  Either way it makes the folder if it is missing and writes the file
+  `SKILL.md` in it, replacing one there by a rename, so that a reader
+  never sees half a file, and nothing else; it says the path it wrote.
+  Like `help`, it names no DIRECTORY, reads none and works before any
   sign-in (`temper/docs/design/client/ctl/command-line.md`, 1.1).
-- **Its form** is the one Claude Code reads: a directory named for the
-  skill holding a file `SKILL.md`, YAML front matter with `name` and
-  `description`, then Markdown. Codex's form, and where each program
-  looks, are checked against the publishers' documentation when the
-  goal starts (section 10); the page `ctl` then gives, for each program
-  checked, the one command that writes the skill where it looks.
+- **Its form** is the one each program reads: a directory named for the
+  skill holding a file `SKILL.md`, YAML front matter, then Markdown.
+  Where each program looks, its scopes and its front matter's rules are
+  10's first question, being looked up in the publishers' documentation.
 - **Its front matter:** `name: temper`; a `description` saying when it
   applies, as programs read it to decide: working in a temper
   deployment for the person, reading what it holds, asking, answering,
@@ -109,7 +117,7 @@ sections 4, 6 and 7. The reasons are `external-agents.notes.md`.
   applies, so the whole file, front matter and head included, is at most
   12,288 bytes of UTF-8, which a step test holds.
 - **Kept current by writing it again** after an upgrade: the head names
-  the release, and `temper ctl skill --out DIR` replaces the file.
+  the release, and the same command replaces the file.
 
 ## 4. The MCP layer: `skein-mcp`
 
@@ -525,7 +533,7 @@ closing its entries in the status file:
 
 | Goal | After | What | Checked by |
 |---|---|---|---|
-| The skill | none | section 3 | step tests: the front matter's fields, the whole file within 12,288 bytes, the body equal to the page `ctl`; the pages' parse test reaching the head's calls; a shell test of `--out` making DIR, writing and replacing |
+| The skill | none | section 3 | step tests: the front matter's fields, the whole file within 12,288 bytes, the body equal to the page `ctl`; the pages' parse test reaching the head's calls; `--for`'s table pinned, each program's folder and front matter as section 3 settles them; a shell test of `--out` and of `--for` under a scratch home, making the folder, writing and replacing |
 | `skein-mcp` | none | section 4 | step tests per message of each era and revision, after 4.2's table, 4.4's shapes and 4.5's refusals; the specification's examples and a 2025-03-26 batch as fixtures; cancels: unknown, twice, after the answer; the bounds and an oversized line read past; the decoder in the fuzzy suite |
 | smith on it | `skein-mcp` | section 5 | smith's MCP tests unchanged for legacy; the fake program's modern stories, with and without discover; a cancel freeing a slot; the live probe, after landing |
 | `temper ctl DIRECTORY mcp` | `skein-mcp` | section 6 and 7: the table's reach, the three tools and their schemas, a call run as a value, both renderings, next steps as calls, waits, cancels, the pin and admission | 6.2's tests; step tests of a message to a call and a result to an answer, at each revision; a ctl world's stories with a fake MCP client: list, help, read, act with its key, an act retried after a lost answer and after a cancel getting its first answer, kept requests in the answer, a wait not met then resumed by its digest, a cancel during a store write, the stream's end, the pin refusing after a sign-in, calls past each bound, both eras; a process story written, run after landing |
@@ -534,10 +542,11 @@ smith's goal and temper's may run side by side once `skein-mcp` lands.
 
 ## 10. Open questions
 
-- **Where the skill goes, and Codex's form.** Recommendation: `--out
-  DIR` alone, the page `ctl` naming each program's place with its
-  command, checked against the publishers' documentation when the goal
-  starts.
+- **Each program's folder and form,** for `--for`'s table (section 3):
+  where Claude Code and Codex read a person's skills, how their
+  configuration moves it, and what each requires of `SKILL.md`'s front
+  matter. Being looked up in the publishers' documentation; settled in
+  this draft from what they say, with their addresses.
 - **When the engine's `/mcp` comes** (section 8). Recommendation: once
   the local server has been used by an agent outside temper.
 - **Authorization flows for an agent with no shell** (6.2): with them
