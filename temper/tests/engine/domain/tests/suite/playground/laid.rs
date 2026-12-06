@@ -21,7 +21,7 @@ pub(super) const CURSOR: &[u8] = b"cursor";
 const CURSOR_PATH: &[u8] = b"board";
 const CURSOR_BYTES: &[u8] = b"stable cursor\n";
 const SLOW: &[u8] = b"slow";
-const MAIN: &[u8] = b"main";
+pub(super) const MAIN: &[u8] = b"main";
 pub(super) const PROJECT: u32 = 1; // The world's ordinary seeded project.
 pub(super) const PERSON: u64 = 1; // The first sign-in, by the configured owner.
 // Four outer allotments share the world's ordinary project period of 1,000.
@@ -30,7 +30,7 @@ const GOAL_SPEND: u64 = 20; // Each of the milestone's two goal allotments.
 // Main, two copy refs, an asking goal ref and a change ref; room for new work.
 const ARRIVAL_BRANCHES: u32 = 8;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
-const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
+pub(super) const START: Wall = Wall::from_nanos(Duration::from_secs(300).as_nanos());
 const QUESTION: &[u8] = b"Two people moved the same shape while offline: keep the last move, or keep both and flag it?";
 const CHOICES: [&[u8]; 2] = [b"Keep the last move", b"Keep both and flag it"];
 const SLOW_FIRST: &[u8] = b"A big board loads every shape before it can draw the first one.";
@@ -106,7 +106,7 @@ pub(super) fn past(created: u64, activity: u64) -> SeedTimes {
     SeedTimes { created: Duration::from_secs(created), activity: Duration::from_secs(activity) }
 }
 
-fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: PieceState) -> SeedPiece {
+pub(super) fn piece(name: &[u8], way: &[u8], title: &[u8], requester: Requester, state: PieceState) -> SeedPiece {
     SeedPiece {
         name: name.into(),
         way: way.into(),
@@ -153,7 +153,7 @@ pub(super) fn conversation(script: &llm::Script, opening: &[u8]) -> Conversation
     temper_fake::transcript::text_prefix(script, 1, opening, &wire).expect("first scripted text turn")
 }
 
-struct World {
+pub(super) struct World {
     store: Store,
     config: engine::Config,
     limits: engine::Limits,
@@ -162,6 +162,10 @@ struct World {
 }
 
 fn ordinary_world(seed: &Seed) -> World {
+    world_with_forge(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES), seed)
+}
+
+pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
     let source = starting::unadopted();
     let mut config = source.restart_configuration();
     let limits = source.env.limits;
@@ -193,7 +197,7 @@ fn ordinary_world(seed: &Seed) -> World {
         ],
         &limits,
     );
-    driver.forge = Some(ForgeStand::with_branch_room(&[(b"org", b"repo", 2)], ARRIVAL_BRANCHES));
+    driver.forge = Some(forge);
     driver.connect_forges();
     driver.settle();
     driver.sign_in();
@@ -230,7 +234,7 @@ fn site(driver: &Driver, config: &engine::Config, limits: &engine::Limits, triag
     };
     let copy = ways::resolve_chat(&input, &method::stock_chat()).expect("stock copy way");
     let mut ways = vec![copy];
-    for name in [b"milestone".as_slice(), b"goal", b"change"] {
+    for name in [b"milestone".as_slice(), b"goal", b"change", b"land"] {
         input.name = name.into();
         let way = ways::work::offers::named(b"project", &ways::work::offers::Catalog::Stock, name).expect("stock way");
         ways.push(ways::resolve(&input, &way).expect("resolve the stock way"));
@@ -400,7 +404,12 @@ fn create_branch(
     );
 }
 
-fn write(peer: &mut ForgeStand, repository: api::Repository, op: api::Write, limits: &engine::Limits) -> api::Answer {
+pub(super) fn write(
+    peer: &mut ForgeStand,
+    repository: api::Repository,
+    op: api::Write,
+    limits: &engine::Limits,
+) -> api::Answer {
     peer.call(Token::new(89), repository, api::Op::Write(op), &limits.forge.client);
     let [event]: [engine::Event; 1] = peer.replies().try_into().expect("one fake write terminal");
     let engine::Event::Forge(answer) = event else { panic!("a forge write answers through its connector") };
@@ -410,7 +419,7 @@ fn write(peer: &mut ForgeStand, repository: api::Repository, op: api::Write, lim
     answer
 }
 
-struct Laid {
+pub(super) struct Laid {
     store: Store,
     config: engine::Config,
     limits: engine::Limits,
@@ -423,16 +432,37 @@ fn lay(world: World, seed: &Seed) -> Laid {
     lay_numbered(world, seed, numbers)
 }
 
+pub(super) type ForgePart = fn(&mut ForgeStand, &Site, &Seed, &Numbers, &engine::Limits) -> Forged;
+
 fn lay_numbered(world: World, seed: &Seed, numbers: Numbers) -> Laid {
+    lay_with(world, seed, numbers, forge_part, None)
+}
+
+pub(super) fn lay_fixture(world: World, seed: &Seed, forge_part: ForgePart) -> (Driver, Numbers) {
+    let numbers = laying::number(seed, &world.store.header());
+    open(lay_with(world, seed, numbers, forge_part, None))
+}
+
+fn lay_with(
+    world: World,
+    seed: &Seed,
+    numbers: Numbers,
+    forge_part: ForgePart,
+    clock: Option<&skein_shell::Clock>,
+) -> Laid {
     let World { mut store, config, limits, mut forge, site } = world;
     let (deployment, _) = numbers.deployments();
+    let begin = clock.map(|clock| clock.now().now);
     let forged = forge_part(&mut forge, &site, seed, &numbers, &limits);
+    let forged_at = measure(clock, begin, "forge");
     let numbers = numbers.at_site(site);
     let rows = laying::rows(seed, &numbers, &forged, START);
+    let rows_at = measure(clock, forged_at, "rows");
     let next = deployment.commits + 1;
     store.submit(next, rows.into_vec().into_iter().map(engine::Write::Save).collect(), 0);
     assert_eq!(store.tick(false), Ok(Some(next)), "one ordinary commit lays the entire seed");
     assert_eq!(store.applied, deployment.commits + 1);
+    let _committed = measure(clock, rows_at, "commit");
     Laid { store, config, limits, forge, numbers }
 }
 
@@ -442,6 +472,14 @@ fn open(laid: Laid) -> (Driver, Numbers) {
     driver.env.wall = START;
     driver.period_sent = true;
     driver.forge = Some(forge);
+    // Page the cold store first, then drain the newly connected forge's catch-up.
+    for _ in 0..200 {
+        if driver.root.ready() || driver.stopped {
+            break;
+        }
+        driver.advance(true);
+    }
+    assert!(driver.root.ready(), "laid restart: {:?}", driver.root.start_stop());
     driver.connect_forges();
     driver.settle();
     (driver, numbers)
@@ -704,7 +742,7 @@ fn a_laid_change_lands_when_its_check_ends() {
     assert_eq!(bytes.as_ref(), CURSOR_BYTES);
 }
 
-fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
+pub(super) fn main_tip(driver: &mut Driver, repository: api::Repository) -> api::Commit {
     branch_tip(driver, repository, MAIN)
 }
 
@@ -1030,23 +1068,34 @@ pub(super) fn read(driver: &mut Driver, read: reads::Read) -> reads::Answer {
         .expect("answered person read")
 }
 
+fn measure(clock: Option<&skein_shell::Clock>, begin: Option<Time>, layer: &str) -> Option<Time> {
+    let finish = clock?.now().now;
+    eprintln!("timing {layer}: wall_ns={}", finish.as_nanos() - begin?.as_nanos());
+    Some(finish)
+}
+
 #[test]
 #[ignore = "host timing diagnostic; not a timing assertion"]
 fn laying_timing() {
+    use super::laid_landed as landed;
     let mut seed = small_seed();
     super::laid_triager::add_to(&mut seed);
-    let world = ordinary_world(&seed);
+    time_seed("live seed with Triager", &seed, ordinary_world(&seed), forge_part);
+    let seed = landed::timing_seed();
+    time_seed("landed seed", &seed, landed::world(&seed), landed::forge_part);
+}
+
+fn time_seed(name: &str, seed: &Seed, world: World, forge: ForgePart) {
+    eprintln!("{name}:");
     let deployment = world.store.header();
     let clock = skein_shell::Clock::new();
-    let begin = clock.now().now;
-    let numbers = laying::number(&seed, &deployment);
-    let numbered = clock.now().now;
-    let laid = lay_numbered(world, &seed, numbers);
-    let committed = clock.now().now;
+    let clock = Some(&clock);
+    let begin = clock.map(|clock| clock.now().now);
+    let numbers = laying::number(seed, &deployment);
+    let _numbered = measure(clock, begin, "numbering");
+    let laid = lay_with(world, seed, numbers, forge, clock);
+    let committed = clock.map(|clock| clock.now().now);
     let opened = open(laid);
-    let settled = clock.now().now;
-    eprintln!("timing numbering: wall_ns={}", numbered.as_nanos() - begin.as_nanos());
-    eprintln!("timing laying: wall_ns={}", committed.as_nanos() - begin.as_nanos());
-    eprintln!("timing open: wall_ns={}", settled.as_nanos() - committed.as_nanos());
+    let _opened_at = measure(clock, committed, "open");
     drop(opened);
 }

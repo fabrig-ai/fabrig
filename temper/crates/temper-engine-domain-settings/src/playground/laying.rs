@@ -1,5 +1,7 @@
 //! Lay a playground's base records before the engine opens (temper/docs/design/protocol/setup/playground-laying.md, 3).
 mod connector;
+mod ended;
+mod history;
 mod question;
 mod tasks;
 #[cfg(test)]
@@ -44,7 +46,6 @@ struct Numbered {
 }
 
 #[derive(Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the landed goal rows consume these reserved identities"))]
 struct CloserNumbers {
     closer: EndedNumbers,
     close: EndedNumbers,
@@ -52,7 +53,6 @@ struct CloserNumbers {
 }
 
 #[derive(Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "the landed goal rows consume these reserved identities"))]
 struct EndedNumbers {
     task: u64,
     result_position: u64,
@@ -335,18 +335,13 @@ fn branch(root: u64, marker: u8, task: u64) -> Box<[u8]> {
 /// The project, person and adoption already exist in `site`.
 #[must_use]
 pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
-    let mut laying = Laying { now, records: List::uncapped(), reserved: 0 };
+    let mut laying = Laying { now, records: List::uncapped(), reserved: 0, landings: Map::uncapped() };
     laying.core(jig::CoreRecord::Deployment(numbers.deployment));
     for chat in &seed.chats {
-        tasks::chat(&mut laying, seed, numbers, chat, forged.home);
+        tasks::chat(&mut laying, seed, numbers, chat, forged);
     }
     for piece in &seed.pieces {
-        match piece.state {
-            PieceState::Landed { .. } | PieceState::Ended { .. } => {}
-            PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => {
-                tasks::piece(&mut laying, seed, numbers, piece, forged);
-            }
-        }
+        tasks::piece(&mut laying, seed, numbers, piece, forged);
     }
     if let Some(triager) = &seed.triager {
         let entry = numbers.get(&triager.name);
@@ -362,6 +357,7 @@ pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[
             .expect("the kept source has room for the seed allotments");
         laying.task(jig::tasks::Stored::Ledger(funding));
     }
+    history::write(&mut laying, numbers.site());
     laying.records.into_boxed()
 }
 
@@ -369,6 +365,7 @@ struct Laying {
     now: Wall,
     records: List<Record>,
     reserved: u64,
+    landings: Map<(Wall, u64), forge::LoggedLanding>,
 }
 
 impl Laying {

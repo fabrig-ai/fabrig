@@ -125,6 +125,12 @@ impl ForgeStand {
     pub fn with_setup_and_branches(setups: Box<[raw::Setup]>, branches: u32) -> ForgeStand {
         let mut config = temper_engine_forge_world::fake_config();
         config.limits.branches = branches;
+        Self::with_setup_and_config(setups, config)
+    }
+
+    /// Use the fake's configuration for a fixture that keeps a whole history.
+    #[must_use]
+    pub fn with_setup_and_config(setups: Box<[raw::Setup]>, mut config: fake::Config) -> ForgeStand {
         config.limits.repositories = u32::try_from(setups.len()).expect("bounded repositories");
         // The fake holds owner/repository as one name; callers can supply long
         // names to exercise the real root's independent field admission limits.
@@ -169,6 +175,12 @@ impl ForgeStand {
             calls: 0,
             writes: 0,
         }
+    }
+
+    /// Lay a settled story directly on the fake, before opening its engine.
+    pub fn laying(&mut self) -> (&mut fake::Domain, &mut Env<fake::Config>) {
+        assert!(self.quiescent(), "lay between stand calls");
+        (&mut self.domain, &mut self.env)
     }
 
     /// Push one commit on a new branch, as `forge_routes.rs`'s `check_gate_landing` does.

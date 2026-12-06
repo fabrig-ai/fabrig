@@ -86,7 +86,7 @@ mod status;
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
     PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, status_subject,
+    StatusView, record_project_landing, status_subject,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod away;
@@ -154,7 +154,7 @@ mod landing_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing_log;
 pub mod preparation;
-pub use landing_log::LOGGED_TITLE_BYTES;
+pub use landing_log::{LOGGED_TITLE_BYTES, capture_main, logged_change};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::limits;
 mod link;

@@ -1,21 +1,21 @@
 //! Task parts, work recipes, edges and opaque turns left by a laid arrival.
 use super::{
-    Forged, Laying, Numbered, Numbers, Site, Tree, connector, jig, piece as named_piece, question, tree, triager,
+    EndedNumbers, Forged, Laying, Numbered, Numbers, Site, Tree, connector, ended, jig, piece as named_piece, question,
+    tree, triager,
 };
 use crate::playground::person;
 use alloc::boxed::Box;
 use jig::tasks as t;
-use skein_forge::api::Commit;
 use skein_lib::{List, Wall, bytes::concat};
 use temper_engine_domain_forge::{
     self as forge,
     playground_story::{
-        ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedPiece, SeedTimes, SeedTriager,
+        ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedPiece, SeedResult, SeedTimes, SeedTriager,
     },
 };
 use temper_engine_domain_ways::{Resolved, work::titled_change_parameters};
 
-pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &SeedChat, base: Commit) {
+pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &SeedChat, forged: &Forged) {
     let site = numbers.site();
     let entry = numbers.get(&chat.name);
     let shape = match chat.kind {
@@ -29,7 +29,7 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
     };
     let mut row = task(
         site,
-        entry,
+        entry.task,
         shape,
         Member {
             words: chat.words.clone(),
@@ -45,7 +45,7 @@ pub(super) fn chat(lay: &mut Laying, seed: &Seed, numbers: &Numbers, chat: &Seed
     turns(lay, &mut row, entry, &chat.conversation, site);
     question::inbox(lay, &mut row, seed, numbers, &chat.name);
     match chat.kind {
-        ChatKind::Copy => connector::copy(lay, &mut row, seed, numbers, chat, base),
+        ChatKind::Copy => connector::copy(lay, &mut row, seed, numbers, chat, forged),
         ChatKind::AskTemper => {}
     }
     live(lay, row);
@@ -64,7 +64,7 @@ pub(super) fn triager(lay: &mut Laying, seed: &Seed, numbers: &Numbers, role: &S
     .expect("a standing Triager uses the role template and grants change");
     let mut row = task(
         site,
-        entry,
+        entry.task,
         Shape {
             executor: member.executor,
             recipe: None,
@@ -112,11 +112,13 @@ pub(super) fn triager(lay: &mut Laying, seed: &Seed, numbers: &Numbers, role: &S
     live_rows(lay, row);
 }
 
+#[expect(clippy::too_many_lines, reason = "the seed entry selects the task record and its companion rows together")]
 pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &SeedPiece, forged: &Forged) {
     let site = numbers.site();
     let entry = numbers.get(&piece.name);
     let requester = match &piece.requester {
         Requester::Person => t::Party::Person(site.person),
+        Requester::Chat(_) if piece.way.as_ref() == b"land" => t::Party::Person(site.person),
         Requester::Chat(name) | Requester::Piece(name) => t::Party::Task(numbers.get(name).task),
         Requester::Triager => t::Party::Task(numbers.triager(seed)),
     };
@@ -130,16 +132,20 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     let recipe = way.recipes.named(&piece.way).expect("the kept way names the piece's recipe");
     let shape = recipe_shape(recipe);
     let parameters = match piece.state {
-        PieceState::Checking { .. } => titled_change_parameters(
+        PieceState::Checking { .. } | PieceState::Landed { .. } if is_change(piece) => titled_change_parameters(
             [
                 t::Parameter::Resource { name: 1, connector: site.connector, resource: tag(site) },
-                t::Parameter::Bytes { name: 2, value: site.landing.clone() },
+                t::Parameter::Bytes { name: 2, value: connector::destination(seed, numbers, piece).into() },
             ],
             Some(piece.title.clone()),
             recipe,
         ),
-        PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running => Box::new([]),
-        PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only live pieces are laid here"),
+        PieceState::Asking { .. }
+        | PieceState::Waiting
+        | PieceState::Running
+        | PieceState::Ended { .. }
+        | PieceState::Landed { .. } => Box::new([]),
+        PieceState::Checking { .. } => unreachable!("only changes check"),
     };
     let words = if piece.words.is_empty() || piece.words == piece.title {
         piece.title.clone()
@@ -148,7 +154,7 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     };
     let mut row = task(
         site,
-        entry,
+        entry.task,
         shape,
         Member {
             words,
@@ -162,13 +168,55 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
     );
     topology(&mut row, seed, numbers, &piece.name);
     piece_work(lay, &mut row, seed, numbers, piece, way);
-    turns(lay, &mut row, entry, &piece.conversation, site);
     let mut after = List::uncapped();
+    let mut waiting = List::uncapped();
     for name in &piece.after {
-        after.push(numbers.get(name).task).expect("one dependency per after name");
+        let task = numbers.get(name).task;
+        after.push(task).expect("one dependency per after name");
+        if !is_ended(named_piece(seed, name).expect("seed dependency")) {
+            waiting.push(task).expect("one wait per live dependency");
+        }
     }
     row.dependencies = after.into_boxed();
-    row.waiting_on.clone_from(&row.dependencies);
+    row.waiting_on = waiting.into_boxed();
+    match &piece.state {
+        PieceState::Ended { result } => {
+            let result = agent_result(site, &row, piece, result);
+            ended::save(
+                lay,
+                row,
+                entry.result_position.expect("ended result"),
+                result,
+                entry.attempt,
+                &piece.conversation,
+                site,
+            );
+            return;
+        }
+        PieceState::Landed { report, .. } => {
+            let result = if piece.way.as_ref() == b"goal" {
+                ended::goal(lay, seed, numbers, piece, &mut row, forged, report.as_deref().expect("landed goal report"))
+            } else {
+                connector::landed(lay, seed, numbers, piece, &row, forged)
+            };
+            ended::save(
+                lay,
+                row,
+                entry.result_position.expect("landed result"),
+                result,
+                entry.attempt,
+                &piece.conversation,
+                site,
+            );
+            return;
+        }
+        PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => {}
+    }
+    match requester {
+        t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: entry.task })),
+        t::Party::Person(_) | t::Party::Deployment { .. } => {}
+    }
+    turns(lay, &mut row, entry, &piece.conversation, site);
     match &piece.state {
         PieceState::Asking { question: words, choices } => {
             connector::goal(lay, site, &mut row, forged.home);
@@ -186,7 +234,10 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
             };
             let at = row.last_activity;
             row.procedure_mut().expect("a running milestone is a gathering").concluded = Some(t::Concluded { by, at });
-            let count = u32::try_from(row.delegates.len()).expect("bounded milestone goals");
+            let count = u32::try_from(row.delegates.len())
+                .expect("bounded milestone goals")
+                .checked_add(ended_goals(seed, &piece.name))
+                .expect("all milestone goals fit");
             let recipe = recipe.gathers.clone().expect("the milestone gathers a goal recipe");
             row.recipe_counts = Box::new([t::RecipeCount { recipe, made: count }]);
             row.numbers.reserved = reserved(seed, &piece.name);
@@ -194,11 +245,11 @@ pub(super) fn piece(lay: &mut Laying, seed: &Seed, numbers: &Numbers, piece: &Se
                 project: row.project,
                 task: row.number,
                 name: piece.title.clone(),
-                last_landing: None,
+                last_landing: ended::last_landing(lay, seed, numbers, &piece.name),
                 ended: None,
             }));
         }
-        PieceState::Checking { .. } => connector::checking(lay, &mut row, numbers, piece, forged),
+        PieceState::Checking { .. } => connector::checking(lay, &mut row, seed, numbers, piece, forged),
         PieceState::Landed { .. } | PieceState::Ended { .. } => unreachable!("only live pieces are laid here"),
     }
     live(lay, row);
@@ -212,21 +263,20 @@ fn piece_work(
     piece: &SeedPiece,
     way: &Resolved,
 ) {
-    let site = numbers.site();
     match &piece.requester {
         Requester::Piece(parent) => {
-            row.work = numbers.get(parent).task;
-            row.funder = t::Funder::Task(row.work);
+            row.work = work_root(seed, numbers, piece);
+            row.funder = t::Funder::Task(numbers.get(parent).task);
+            row.application_delegate = named_piece(seed, parent).expect("piece parent").way.as_ref() == b"milestone";
+            return;
         }
-        Requester::Triager => {
-            row.funder = t::Funder::Task(numbers.triager(seed));
-            work(lay, site, row.number, way);
-        }
-        Requester::Person | Requester::Chat(_) => work(lay, site, row.number, way),
+        Requester::Triager => row.funder = t::Funder::Task(numbers.triager(seed)),
+        Requester::Person | Requester::Chat(_) => {}
     }
-    match row.requester {
-        t::Party::Task(requester) => lay.task(t::Stored::Delegate(t::Edge { requester, task: row.number })),
-        t::Party::Person(_) | t::Party::Deployment { .. } => {}
+    if is_ended(piece) {
+        row.kept_recipes = Some(Box::new(way.recipes.names()));
+    } else {
+        work(lay, numbers.site(), row.number, way);
     }
 }
 
@@ -235,7 +285,7 @@ pub(super) fn tag(site: &Site) -> u64 {
     forge::tag(repository.forge, repository.repository)
 }
 
-fn resolved<'a>(site: &'a Site, name: &[u8]) -> &'a Resolved {
+pub(super) fn resolved<'a>(site: &'a Site, name: &[u8]) -> &'a Resolved {
     for way in &site.ways {
         if way.recipes.name.as_ref() == name {
             return way;
@@ -258,7 +308,7 @@ fn reserved(seed: &Seed, name: &[u8]) -> u64 {
     let mut reserved = 0_u64;
     for piece in &seed.pieces {
         match &piece.requester {
-            Requester::Piece(parent) if parent.as_ref() == name => {
+            Requester::Piece(parent) if parent.as_ref() == name && !is_ended(piece) => {
                 reserved = reserved
                     .checked_add(piece.spend.expect("the seeded goal's allotment is given"))
                     .expect("the milestone covers its given allotments");
@@ -269,30 +319,99 @@ fn reserved(seed: &Seed, name: &[u8]) -> u64 {
     reserved
 }
 
+pub(super) const fn is_ended(piece: &SeedPiece) -> bool {
+    match piece.state {
+        PieceState::Landed { .. } | PieceState::Ended { .. } => true,
+        PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => false,
+    }
+}
+
+fn is_change(piece: &SeedPiece) -> bool {
+    piece.way.as_ref() == b"change" || piece.way.as_ref() == b"land"
+}
+
+fn agent_result(site: &Site, row: &t::TaskRecord, piece: &SeedPiece, result: &SeedResult) -> t::TaskResult {
+    match result {
+        SeedResult::Change => {
+            let t::Contract::Change { connector, kind, .. } = row.contract else {
+                unreachable!("a seeded producer has a change contract");
+            };
+            t::TaskResult::Change {
+                connector,
+                kind,
+                resource: tag(site),
+                title: t::ChangeTitle::new(piece.title.clone()),
+                words: piece.words.clone(),
+            }
+        }
+        SeedResult::Approved { words } => t::TaskResult::Verdict {
+            code: 1, // The stock review verdict: approve.
+            fields: Box::new([]),
+            words: words.clone(),
+        },
+    }
+}
+
+fn work_root(seed: &Seed, numbers: &Numbers, piece: &SeedPiece) -> u64 {
+    let mut current = piece;
+    for _ in &seed.pieces {
+        let Requester::Piece(parent) = &current.requester else { return numbers.get(&current.name).task };
+        current = named_piece(seed, parent).expect("piece parent");
+    }
+    unreachable!("seed requesters form a tree")
+}
+
+fn ended_goals(seed: &Seed, name: &[u8]) -> u32 {
+    let mut count = 0_u32;
+    for piece in &seed.pieces {
+        if parent(seed, piece) == Some(name) && is_ended(piece) {
+            count = count.checked_add(1).expect("all milestone goals fit");
+        }
+    }
+    count
+}
+
 fn topology(row: &mut t::TaskRecord, seed: &Seed, numbers: &Numbers, name: &[u8]) {
     let mut children = List::uncapped();
     for piece in &seed.pieces {
-        if parent(seed, &piece.requester) == Some(name) {
-            children.push(numbers.get(&piece.name).task).expect("one edge per direct child");
+        let ended = is_ended(piece);
+        if parent(seed, piece) == Some(name) {
+            if ended {
+                if !t::gathering::executor(row.executor()) {
+                    row.ended_delegates.done = row.ended_delegates.done.saturating_add(1);
+                }
+            } else {
+                children.push(numbers.get(&piece.name).task).expect("one edge per direct child");
+            }
         }
-        let mut ancestor = parent(seed, &piece.requester);
+        let made = if numbers.get(&piece.name).closer.is_some() { 4 } else { 1 };
+        let mut ancestor = parent(seed, piece);
         for _ in &seed.pieces {
             let Some(found) = ancestor else { break };
             if found == name {
-                row.made = row.made.checked_add(1).expect("the seed's subtree size fits");
+                row.made = row.made.checked_add(made).expect("the seed's subtree size fits");
+                if ended {
+                    row.ended_below.done = row.ended_below.done.saturating_add(made);
+                }
                 break;
             }
             ancestor = match named_piece(seed, found) {
-                Some(found) => parent(seed, &found.requester),
+                Some(found) => parent(seed, found),
                 None => None,
             };
         }
     }
+    if numbers.get(name).closer.is_some() {
+        row.made = row.made.checked_add(3).expect("room for the closer chain");
+        row.ended_below.done = row.ended_below.done.saturating_add(3);
+        row.ended_delegates.done = row.ended_delegates.done.saturating_add(1);
+    }
     row.delegates = children.into_boxed();
 }
 
-fn parent<'a>(seed: &'a Seed, requester: &'a Requester) -> Option<&'a [u8]> {
-    match requester {
+fn parent<'a>(seed: &'a Seed, piece: &'a SeedPiece) -> Option<&'a [u8]> {
+    match &piece.requester {
+        Requester::Chat(_) if piece.way.as_ref() == b"land" => None,
         Requester::Person => None,
         Requester::Chat(name) | Requester::Piece(name) => Some(name),
         Requester::Triager => Some(&seed.triager.as_ref().expect("the seed names its Triager").name),
@@ -373,7 +492,48 @@ struct Member {
     tree: Tree,
 }
 
-fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Laying) -> t::TaskRecord {
+/// The closer and its changes inherit work but are not recipe members.
+pub(super) struct Procedure {
+    pub executor: t::Executor,
+    pub words: Box<[u8]>,
+    pub contract: t::Contract,
+    pub spend: u64,
+    pub times: SeedTimes,
+}
+
+pub(super) fn procedure(
+    lay: &Laying,
+    parent: &t::TaskRecord,
+    entry: &EndedNumbers,
+    procedure: Procedure,
+    site: &Site,
+) -> t::TaskRecord {
+    let shape = Shape {
+        executor: procedure.executor,
+        recipe: None,
+        label: 0,
+        flags: t::Flags::PLAIN,
+        tracked: None,
+        wake: t::WakePolicy::DEFAULT,
+        contract: procedure.contract,
+        llm: None,
+    };
+    let member = Member {
+        words: procedure.words,
+        times: procedure.times,
+        parameters: Box::new([]),
+        spend: Some(procedure.spend),
+        requester: t::Party::Task(parent.number),
+        tree: Tree { root: parent.root, depth: parent.depth.checked_add(1).expect("closer depth fits") },
+    };
+    let mut row = task(site, entry.task, shape, member, lay);
+    row.work = parent.work;
+    row.funder = t::Funder::Task(parent.number);
+    row.authority.delegation.depth = parent.authority.delegation.depth.saturating_sub(1);
+    row
+}
+
+fn task(site: &Site, number: u64, shape: Shape, member: Member, lay: &Laying) -> t::TaskRecord {
     let created = lay.before(member.times.created);
     let at = lay.before(member.times.activity);
     let mut authority = site.authority.clone();
@@ -386,7 +546,7 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
     }
     t::TaskRecord {
         name: None,
-        work: if shape.recipe.is_some() { entry.task } else { 0 },
+        work: if shape.recipe.is_some() { number } else { 0 },
         recipe: shape.recipe,
         kept_recipes: None,
         recipe_counts: Box::new([]),
@@ -417,7 +577,7 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
         result_position: 0,
         escalation: t::Escalation::Unheld { revision: 0 },
         proposal: None,
-        number: entry.task,
+        number,
         project: site.project,
         requester: member.requester,
         root: member.tree.root,
@@ -458,12 +618,22 @@ fn task(site: &Site, entry: &Numbered, shape: Shape, member: Member, lay: &Layin
 }
 
 fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversation: &Conversation, site: &Site) {
-    let inbox_messages = site.limits.inbox_messages;
-    // An empty conversation reserves an attempt number but has no run proof to restore.
-    if conversation.is_empty() {
-        return;
+    if !conversation.is_empty() {
+        let attempt = entry.attempt.expect("a seed conversation belongs to a numbered run");
+        write_run(lay, row, attempt, conversation, site, t::End::Parked);
     }
-    let attempt = entry.attempt.expect("a seed conversation belongs to a numbered run");
+}
+
+pub(super) fn write_run(
+    lay: &mut Laying,
+    row: &mut t::TaskRecord,
+    attempt: u64,
+    conversation: &Conversation,
+    site: &Site,
+    end: t::End,
+) {
+    let inbox_messages = site.limits.inbox_messages;
+    row.attempt = attempt;
     let mut turn = 0_u32;
     let task = row.number;
     let at = row.last_activity;
@@ -487,10 +657,34 @@ fn turns(lay: &mut Laying, row: &mut t::TaskRecord, entry: &Numbered, conversati
             replies.push(t::ReplyHint { number: reply, activity, attempt, turn, at }).expect("bounded recent replies");
         }
     }
-    parked_run(lay, row, attempt, Some(turn), site);
+    if end == t::End::Parked {
+        parked_run(lay, row, attempt, Some(turn), site);
+    } else {
+        lay.core(jig::CoreRecord::Terminal(jig::TerminalRecord { task, attempt, cumulative: 0, end }));
+        let end = t::EndKind::Finished;
+        activity(
+            lay,
+            row,
+            at,
+            t::Line::RunEnded { attempt, end: end.clone(), spent: 0, bound: None, cut: Box::new([]) },
+        );
+        lay.task(t::Stored::Attempt(t::AttemptRow {
+            task,
+            attempt,
+            claimed: Some(row.created_at),
+            started: Some(row.created_at),
+            ended: Some(at),
+            end: Some(end),
+            phases: Some(turn),
+            sources: None,
+        }));
+    }
     let agent = row.agent_mut().expect("a seed conversation belongs to an agent");
     agent.turn = turn;
-    agent.ever_turned = true;
+    agent.ever_turned = turn != 0;
+    if turn != 0 {
+        agent.run.last_answer = Some(attempt);
+    }
     agent.last_reply = u64::from(turn);
     agent.replies = replies.into_boxed();
 }
