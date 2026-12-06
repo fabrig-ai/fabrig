@@ -217,12 +217,13 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, words: &Words) -> 
     let live = waited(domain);
     let first = live.get(0)?;
     let tag = tag_words(first.tag, party(domain), Form::Row);
-    let (base, before, after, hint, status, time) = if live.len() == 1 {
+    let (base, before, after, short_hint, long_hint, status, time) = if live.len() == 1 {
         (
             words.say(Word::WaitOne, &[Hole::Name(tag)]),
             copy_of(b": "),
             Box::default(),
-            words.say(Word::WaitShowsIt, &[]),
+            Word::WaitShowsIt,
+            Word::WaitUpShowsIt,
             Some(state(first, words)),
             Some(since(first.task.made, wall, words)),
         )
@@ -231,20 +232,25 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, words: &Words) -> 
             words.say(Word::WaitMany, &[Hole::Number(u64::from(live.len()))]),
             concat(&[b": ", &tag, b", "]),
             words.say(Word::WaitMore, &[Hole::Number(u64::from(live.len().saturating_sub(1)))]),
-            words.say(Word::WaitListsThem, &[]),
+            Word::WaitListsThem,
+            Word::WaitUpListsThem,
             None,
             None,
         )
     };
     let columns = u32::from(columns);
-    let hint_width = width(&hint);
-    let room = columns.saturating_sub(hint_width).saturating_sub(2);
+    let short_hint = words.say(short_hint, &[]);
+    let short_width = width(&short_hint);
+    let room = columns.saturating_sub(short_width).saturating_sub(2);
     let mut row = Row { spans: List::with_capacity(8), tick: None };
     let base_width = width(&base);
     if base_width <= room {
         let title_width = base_width.saturating_add(width(&before)).saturating_add(width(&after));
         let separator = words.say(Word::Separator, &[]);
         let title = one_line(delegation::facts(first.task).title);
+        let long_hint = words.say(long_hint, &[]);
+        let long_width = width(&long_hint);
+        let long_room = columns.saturating_sub(long_width).saturating_sub(2);
         let levels = if status.is_some() { 2_u8 } else { 0 };
         for level in (0..=levels).rev() {
             let state = if level > 0 { status.as_ref() } else { None };
@@ -259,27 +265,32 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, words: &Words) -> 
             if used > room {
                 continue;
             }
-            if let Some(title) = fit_title(&title, room.saturating_sub(used), words) {
-                used = used.saturating_add(width(&title));
-                row.add(concat(&[&base, &before]), Some(look::HINT));
-                row.add(title, None);
-                row.add(after, Some(look::HINT));
-                if let Some((state, paint)) = state {
-                    row.add(copy_of(&separator), Some(look::FAINT));
-                    row.add(copy_of(state), Some(*paint));
-                }
-                if let Some((time, tick)) = time {
-                    row.add(separator, Some(look::FAINT));
-                    row.add(copy_of(time), Some(look::HINT));
-                    row.tick = (*tick > wall).then_some(*tick);
-                }
-                row.hint(hint, columns.saturating_sub(hint_width).saturating_sub(used));
-                return Some(row);
+            let (title, hint, hint_width) = if level == levels && used.saturating_add(width(&title)) <= long_room {
+                (title, long_hint, long_width)
+            } else if let Some(title) = fit_title(&title, room.saturating_sub(used), words) {
+                (title, short_hint, short_width)
+            } else {
+                continue;
+            };
+            used = used.saturating_add(width(&title));
+            row.add(concat(&[&base, &before]), Some(look::HINT));
+            row.add(title, None);
+            row.add(after, Some(look::HINT));
+            if let Some((state, paint)) = state {
+                row.add(copy_of(&separator), Some(look::FAINT));
+                row.add(copy_of(state), Some(*paint));
             }
+            if let Some((time, tick)) = time {
+                row.add(separator, Some(look::FAINT));
+                row.add(copy_of(time), Some(look::HINT));
+                row.tick = (*tick > wall).then_some(*tick);
+            }
+            row.hint(hint, columns.saturating_sub(hint_width).saturating_sub(used));
+            return Some(row);
         }
         row.add(base, Some(look::HINT));
-        let gap = columns.saturating_sub(hint_width).saturating_sub(base_width);
-        row.hint(hint, gap);
+        let gap = columns.saturating_sub(short_width).saturating_sub(base_width);
+        row.hint(short_hint, gap);
     } else {
         row.add(copy_of(working::fits(&base, columns)), Some(look::HINT));
     }

@@ -97,6 +97,7 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
         let field = f::find(view.tree(), Role::TextArea, b"Message");
         assert_eq!(field.placeholder.as_deref(), Some(placeholder.as_bytes()));
         assert_eq!(crate::back(&view, field.id, 0), Some(Event::Leave));
+        assert_eq!(view.ctrl_b_back(field.id), Some(Event::Leave));
         assert_eq!(crate::escape(&view), None);
         assert_eq!(
             crate::offered(&root, &f::words()).as_ref(),

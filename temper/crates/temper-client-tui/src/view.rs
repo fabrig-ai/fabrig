@@ -105,6 +105,7 @@ pub struct View {
     launchpad: Option<LaunchpadKeys>,
     waiting_keys: Option<waiting::list::Keys>,
     waiting_first: Option<crate::WaitingPick>,
+    waiting_up: bool,
     waiting_height: u16,
     // The shown state when `?` is a keys-screen act, absent when it types or does nothing.
     keys: Option<bool>,
@@ -138,6 +139,7 @@ impl View {
             launchpad: None,
             waiting_keys: None,
             waiting_first: None,
+            waiting_up: false,
             waiting_height: 0,
             keys: None,
             picked: None,
@@ -661,6 +663,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.launchpad = None;
         view.waiting_keys = None;
         view.waiting_first = None;
+        view.waiting_up = false;
         view.waiting_height = 0;
         view.picked = None;
         view.keys = None;
@@ -904,6 +907,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, root: &Domain, out: &mut 
         Some(composer) if composer.value.starts_with(b"/") => BoxWords::Slash,
         Some(_) | None => BoxWords::Other,
     };
+    view.waiting_up = signed.foot.waiting.is_some() && view.list_entry && view.box_words == BoxWords::Empty;
     view.keys = match &signed.body {
         Body::Launchpad(part) if part.keys_shown => Some(true),
         Body::Launchpad(_) if view.list_focused() || (view.list_entry && view.box_words == BoxWords::Empty) => {
@@ -1007,6 +1011,15 @@ pub fn escape(view: &View) -> Option<Event> {
     view.escape.clone()
 }
 impl View {
+    /// Ctrl-b goes back only from a chat's or talk's empty box.
+    #[must_use]
+    pub fn ctrl_b_back(&self, node: NodeId) -> Option<Event> {
+        if !self.conversation || self.box_words != BoxWords::Empty {
+            return None;
+        }
+        back(self, node, 0)
+    }
+
     /// Set aside the reply on the tree last built, even behind typed words.
     #[must_use]
     pub fn reply_aside(&self) -> Option<Event> {
@@ -1159,7 +1172,7 @@ fn turn_tab(tab: Tab, forward: bool) -> Tab {
     }
 }
 
-/// The event made on the launchpad or to bring back offers, or None for the key reader.
+/// The event made by a launchpad or chat list key, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
     if let Some(keys) = &view.waiting_keys {
@@ -1186,7 +1199,7 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
             | Arrow::ClosedChats => None,
         };
     }
-    if arrow == Arrow::EnterList
+    if (arrow == Arrow::EnterList || (arrow == Arrow::Up && view.waiting_up))
         && let Some(pick) = view.waiting_first
     {
         return Some(Event::Waiting { pick: Some(pick) });

@@ -2377,7 +2377,14 @@ impl Host {
     }
 
     fn back(&self, key: &Key) -> Option<tui::Event> {
-        if *key == Key::Left { tui::back(&self.view, self.focus.node?, self.focus.caret) } else { None }
+        let node = self.focus.node?;
+        if *key == Key::Left {
+            tui::back(&self.view, node, self.focus.caret)
+        } else if *key == Key::Control(b'b') {
+            self.view.ctrl_b_back(node)
+        } else {
+            None
+        }
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {

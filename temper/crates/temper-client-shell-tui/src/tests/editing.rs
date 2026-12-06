@@ -38,9 +38,14 @@ fn shell_edits_still_act_at_the_end_of_the_box_after_leaving_the_list() {
 }
 
 #[test]
-fn shell_caret_moves_neither_leave_the_list_nor_go_back_from_a_chat() {
+fn shell_caret_moves_neither_leave_the_list_nor_go_back_from_a_draft() {
+    const DRAFT: &[u8] = b"fix the bug";
     let mut host = left_off_host();
-    typed(&mut host, b"fix the bug");
+    host.frame();
+    assert_eq!(host.event_of(&Key::Control(b'b')), None);
+    empty(&host.report(Report::Key(Key::Control(b'b'))));
+    assert_eq!(host.view.picked(), None);
+    typed(&mut host, DRAFT);
     host.frame();
     empty(&host.report(Report::Key(Key::Down)));
     for key in [
@@ -57,10 +62,11 @@ fn shell_caret_moves_neither_leave_the_list_nor_go_back_from_a_chat() {
         assert_eq!(host.event_of(&key), None, "{key:?}");
         empty(&host.report(Report::Key(key.clone())));
         assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)), "{key:?}");
-        assert_eq!(host.words(), b"fix the bug", "{key:?}");
+        assert_eq!(host.words(), DRAFT, "{key:?}");
     }
 
     host.report(Report::Key(Key::Enter));
+    typed(&mut host, DRAFT);
     host.frame();
     assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
     empty(&host.report(Report::Key(Key::Home)));
