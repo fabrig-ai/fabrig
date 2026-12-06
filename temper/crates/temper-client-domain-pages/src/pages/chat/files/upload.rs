@@ -14,7 +14,6 @@ pub(super) struct Upload {
     index: u32,
     count: u32,
     stage: Stage,
-    words: Box<[u8]>,
 }
 
 #[derive(Debug)]
@@ -97,8 +96,7 @@ impl Chat {
         }
         self.files.notice.clear();
         if self.files.attached.is_empty() {
-            self.send(env, client, Sending::Message, None, serial, out);
-            self.composer_focus = self.composer_focus.checked_add(1).expect("focus count fits");
+            self.send_composer_words(env, client, serial, out);
             return;
         }
         if !self.takes_files(client) || self.sending(Sending::Message) {
@@ -124,7 +122,6 @@ impl Chat {
             index: 0,
             count: self.files.attached.len(),
             stage: Stage::Start,
-            words: self.words.clone(),
         };
         self.ask_upload(env.limits.forge, upload, out);
     }
@@ -175,7 +172,9 @@ impl Chat {
             upload.index = upload.index.checked_add(1).expect("bounded attachment count");
             if upload.index == upload.count {
                 self.files.sent();
-                self.send_uploaded_words(env, client, upload.words, serial, out);
+                if !self.words.is_empty() {
+                    self.send_composer_words(env, client, serial, out);
+                }
                 return;
             }
             upload.stage = Stage::Start;
@@ -192,27 +191,8 @@ impl Chat {
         self.files.sent();
     }
 
-    fn send_uploaded_words(
-        &mut self,
-        env: &Env<Limits>,
-        client: &Client,
-        words: Box<[u8]>,
-        serial: &mut u64,
-        out: &mut Queue<Request>,
-    ) {
-        if words.is_empty() {
-            return;
-        }
-        // Send the draft as it stood at Send, without clearing edits made meanwhile.
-        if self.words == words && self.beyond == 0 {
-            self.send(env, client, Sending::Message, None, serial, out);
-        } else {
-            let edited = core::mem::replace(&mut self.words, words);
-            let beyond = core::mem::replace(&mut self.beyond, 0);
-            self.send(env, client, Sending::Message, None, serial, out);
-            self.words = edited;
-            self.beyond = beyond;
-        }
+    fn send_composer_words(&mut self, env: &Env<Limits>, client: &Client, serial: &mut u64, out: &mut Queue<Request>) {
+        self.send(env, client, Sending::Message, None, serial, out);
         self.composer_focus = self.composer_focus.checked_add(1).expect("focus count fits");
     }
 }

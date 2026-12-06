@@ -1190,10 +1190,15 @@ fn sending_files_advances_only_on_answer_and_defers_new_attachments() {
     h.files(Box::new([whole(FIRST_FILE, &sample), whole(SECOND_FILE, b"")]), 0);
     h.compose(Act::Send);
     let (start, name1) = h.file_request(start_file(FIRST_FILE, &sample));
-    assert_eq!(h.chat().attachments()[0].state(), AttachmentState::Sending { received: 0 });
+    let sending = [
+        (FIRST_FILE, u32::try_from(SAMPLE_SIZE).unwrap(), AttachmentState::Sending { received: 0 }),
+        (SECOND_FILE, 0, AttachmentState::Standing),
+    ];
+    assert_eq!(attached(&h).as_ref(), sending);
     assert!(h.chat().sending_files());
     h.compose(Act::Send);
     assert!(h.out.is_empty());
+    assert_eq!(attached(&h).as_ref(), sending, "a second Send leaves the attachments alone");
     h.compose(Act::Detach { name: FIRST_FILE.into() });
     h.files(Box::new([whole(THIRD_FILE, b"next send")]), 0);
     assert_eq!(names(&h).as_ref(), [FIRST_FILE, SECOND_FILE, THIRD_FILE]);
@@ -1233,17 +1238,22 @@ fn files_finish_before_the_normal_message_is_sent() {
         assert_eq!(h.chat().words.as_ref(), FOLLOW_UP);
         h.file_received(first, 1, 0, true);
         let (second, _) = h.file_request(start_file(SECOND_FILE, b""));
-        if edit_during_send {
-            h.compose(Act::MessageWords { words: b"Another message".as_slice().into() });
-        }
+        let expected = if edit_during_send {
+            let edited = b"Another message".as_slice();
+            h.compose(Act::MessageWords { words: edited.into() });
+            assert!(h.out.is_empty(), "the edited words wait for the last admission");
+            edited
+        } else {
+            FOLLOW_UP
+        };
         h.file_received(second, 2, 0, true);
         let Some(Request::Client(jig_client::Event::Send { name: None, request: Ask::Jig(ask), .. })) = h.out.pop()
         else {
             panic!("the normal message after the last file");
         };
         let c::Ask::Message { project, task, words } = *ask else { panic!("chat message: {ask:?}") };
-        assert_eq!((project, task, words.bytes()), (PROJECT, f::TASK, FOLLOW_UP));
-        assert_eq!(h.chat().words.as_ref(), if edit_during_send { b"Another message".as_slice() } else { b"" });
+        assert_eq!((project, task, words.bytes()), (PROJECT, f::TASK, expected));
+        assert!(h.chat().words.is_empty());
         assert_eq!(attached(&h).as_ref(), []);
         assert!(h.out.is_empty());
     }
@@ -1384,6 +1394,49 @@ fn download_reads_retries_checks_and_saves_exactly_one_file() {
     assert_eq!(
         h.out.pop(),
         Some(Request::Save { task: f::TASK, number: 2, name: SECOND_FILE.into(), bytes: Box::default() })
+    );
+}
+
+#[test]
+fn leaving_the_chat_ignores_an_outstanding_handed_file_read() {
+    let long = skein_lib::bytes::zeroed(SAMPLE_SIZE);
+    for sample in [b"ok".as_slice(), &long] {
+        let (mut h, file) = file_to_download(sample);
+        h.compose(Act::Download { number: 1 });
+        let read = h.file_read(1, 0);
+
+        h.went(Address::AllHome);
+        let mut released = false;
+        for request in &h.out {
+            released |= *request == Request::Client(jig_client::Event::Unwatch { handle: read });
+        }
+        assert!(released, "the pending file read is released");
+        h.out.clear();
+
+        // The late answer would either finish the file or ask for another piece.
+        let piece = handed_piece(&file, 0, &sample[..sample.len().min(FULL_PIECE)]);
+        h.handed_answer(read, w::HandedFileResult::Piece(piece));
+        assert!(h.out.is_empty(), "no further piece or Save after leaving the chat");
+    }
+}
+
+#[test]
+fn a_handed_file_piece_at_the_wrong_offset_disagrees() {
+    let sample = skein_lib::bytes::zeroed(SAMPLE_SIZE);
+    let (mut h, file) = file_to_download(&sample);
+    h.compose(Act::Download { number: 1 });
+    let first = h.file_read(1, 0);
+    h.handed_answer(first, w::HandedFileResult::Piece(handed_piece(&file, 0, &sample[..FULL_PIECE])));
+    let offset = u32::try_from(FULL_PIECE).unwrap();
+    let read = h.file_read(1, offset);
+
+    // These are the correct bytes for the last piece, but it claims to start at zero.
+    h.handed_answer(read, w::HandedFileResult::Piece(handed_piece(&file, 0, &sample[FULL_PIECE..])));
+    assert!(h.out.is_empty(), "a piece at the wrong offset must not be saved");
+    assert_eq!(h.chat().download_in_flight(), None);
+    assert_eq!(
+        h.chat().download_notice(),
+        Some(&DownloadNotice::NotRead { name: FIRST_FILE.into(), why: DownloadFailure::Disagrees })
     );
 }
 
