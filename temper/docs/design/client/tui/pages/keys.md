@@ -273,10 +273,11 @@ The row's title the field, its caret at the end:
 - **Its start:** `r` on an open chat's row, or `/rename` pressed or
   sent whole while that row is the object in focus (3), renames the
   chat as a chat's `/rename` does (`chat.md`, 1, *Renaming*): the
-  root's rename opens on the chat's name to edit
-  (`shared::name_to_edit`). On the launchpad it stands on the row
+  root's rename opens on the chat's name to edit, the short form of its
+  title (`../../pages/chat/README.md`, 1, *Renaming a chat*). On the
+  launchpad it stands on the row
   itself: a text field (`tui-field`) takes the row's place in the
-  list, its value the name and its caret at the end, holding the
+  list, its value that name and its caret at the end, holding the
   focus, its own mark `❯`, the focus's, where the row's mark stood, so
   that the row's title reads as the field; no state, no time and no
   picked band are drawn while it stands, a field drawing its own mark
@@ -293,7 +294,7 @@ The row's title the field, its caret at the end:
   name, ending it and sending nothing. Up, Down, Tab and the list's
   keys do nothing while it stands.
 - **Its end:** answered renamed, it ends, and the row draws the new
-  name once the chat's row brings it; refused, it stays, the field
+  title once the chat's row brings it; refused, it stays, the field
   keeping the words, and the notice says why (`chat.md`, 1,
   *Renaming*). Ended any way, the row stays picked and the list holds
   the focus. A row no longer drawn, the chat ended or closed

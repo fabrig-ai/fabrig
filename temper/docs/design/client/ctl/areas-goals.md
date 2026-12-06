@@ -81,7 +81,7 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      | `--budget AMOUNT` | its authority's spend, AMOUNT in ctl's amount (`results.md`, 1), the rest of its authority restated as shown |
      | `--tasks N` | the tasks its subtree may make over its life, the rest of its authority restated as shown |
      | `--to-party PARTY` \| `--to-role ROLE` | a person task's address: party PARTY, or the project's role ROLE, at the person revision the tool's read shows |
-     | `--title WORDS` | its name, WORDS as given, shown in place of its title (*`--title WORDS` names it*, below) |
+     | `--title WORDS` | its name, WORDS as given, its title from then on (*`--title WORDS` names it*, below) |
 
      FILE is a path, or `-` for stdin, used once, as TEXT is. The form's
      positions keep their numbers: `--to-party` and `--to-role` follow
@@ -161,8 +161,10 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
        and the tool says `amendment not offered`, as for any act it is
        not offered.
    - **`--title WORDS` names it** (the user's request of 2026-12-02): jig's
-     `Amendment.name`, WORDS as given, which a chat shows in place of its
-     title (`../pages/chat/README.md`, 1, *A chat's name*): `task amend 41
+     `Amendment.name`, WORDS as given, which becomes the task's title
+     wherever it is named, ctl's own output included (jig's
+     `domain/tasks/README.md`, 3, *Its title*; `../pages/chat/README.md`,
+     1, *A chat's name*): `task amend 41
      --title "Away mode" "a shorter name"`, `done: task 41, amend`. It needs
      no `--rev`, as a priority alone doesn't, and the tool checks nothing
      of it: a name out of shape, and a title from anyone but the task's

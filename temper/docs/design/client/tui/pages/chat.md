@@ -43,7 +43,7 @@ which a frame's text doesn't show.
   refused, its number "TN" stands as the title. The quiet line names
   the project, and `/open` reaches the chat on the web with its number.
   - *The title:* the chat's short heading as the browser's bar shows it,
-    its name where it has one (`../../pages/chat/README.md`, 1, *A
+    of jig's one title, a renamed chat's name (`../../pages/chat/README.md`, 1, *A
     chat's heading is short*, *A chat's name*; `shared::heading`), cut to at
     most 20 characters: whole where it has 20 or fewer; else its words
     from the start, as many as fit with "…" after them in 20, its
@@ -531,7 +531,7 @@ which a frame's text doesn't show.
   bar offers Rename (`../../pages/chat/README.md`, 1, *Renaming a
   chat*), pressed or sent whole, opens the root's rename of the chat, as
   the browser's Rename does: the box holds the chat's name to edit, its
-  name where it has one, else its heading's short form, the caret at its
+  heading's short form of its title, the caret at its
   end, and while the box is empty its placeholder says "New name for TN
   · Enter renames · Esc keeps it", TN the chat's number. The words the
   box held are kept aside and come back after, as leaving a box keeps
@@ -543,7 +543,7 @@ which a frame's text doesn't show.
     keeps the name: the rename ends, nothing is sent, and no turn
     stops. Leaving the screen ends it, sending nothing.
   - *Answered renamed,* the rename ends, the box has its words back, and
-    the rule above the box draws the new name once the chat's chip
+    the rule above the box draws the new title once the chat's chip
     brings it. *Refused,* the rename stays, the box keeping the words,
     and the notice says why, the refusal in the view's words
     (`chats::outcome_text`).

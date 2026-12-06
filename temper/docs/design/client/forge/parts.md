@@ -110,8 +110,8 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   still names it and carries its whole direct count. A missing part
   doesn't remove the piece. `source_chat` carries jig's work origin
   words only for the party who accepted the start: the source chat's
-  supplied name when jig can establish it from a live or retained record,
-  else the opening title saved at acceptance (`../../domain/copies/offers.md`,
+  title, its name where renamed, when jig can establish it from a live or
+  retained record, else the opening title saved at acceptance (`../../domain/copies/offers.md`,
   3; `jig/docs/design/domain/engine/peers.md`, 5.2). Neither current
   requester ancestry nor the contents of the copy establish this origin.
   There is no client read for the chat and closing it doesn't remove the

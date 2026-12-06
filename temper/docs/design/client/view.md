@@ -414,7 +414,8 @@ the change's chip in a chat (`forge/README.md`, 2.4 and 2.5).
 - **Its parts,** in the mockup's order, a region named "Task N":
   - a line with its number and kind, "TN · CHANGE", and its state; the
     kind is its result contract's: CHANGE, REPORT, VERDICT, APPROVAL;
-  - its title, the chip's (the spec's first line), as a heading;
+  - its title, the chip's (jig's one title: its name where renamed, else
+    the spec's first line), as a heading;
   - its result's words, once it has ended;
   - for a change, its steps, a list named "Steps": "Branch pushed",
     "Pull request opened", "CI passed", "Landed";

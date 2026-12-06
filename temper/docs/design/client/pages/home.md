@@ -484,8 +484,8 @@
     `--gf-line`, as the goal bars are (`goal.md`, 2, `temper-goal-bar`);
     its name is its figure; with no unit, an empty bar.
     - *A piece's row:* its name the piece's title, a milestone's, a
-      goal's or a chat's its chip's, a change's its row's. Use a chat's
-      supplied name where it has one. Cut the label as every line naming
+      goal's or a chat's its chip's, a renamed chat's its name, a
+      change's its row's. Cut the label as every line naming
       a task cuts it (`shared-behaviour.md`, 1, *A task's title on a line*).
       - *Its units:* a goal's, its direct delegates as its row on Work
         counts them, done of total, one under way while it is live and
@@ -530,7 +530,7 @@
   - *Work sections,* Dashboard's list: In flight, then Landed, last 24 h
     (`work.md`, 1, *Work*). They keep their own headings and rows, not
     the former Work page's intro. In flight's private “from your chat”
-    hint uses the chat's supplied name when known, as on Work. The
+    hint uses the chat's title as jig gives it, as on Work. The
     Landed tile holds the only hour chart; the section holds the landing
     rows.
   - *Chats,* a region named "Chats", after the list, while the project
@@ -539,7 +539,7 @@
     "Chats" and, at its right with any chat, "All N", named "All N
     chats", "All N+" where the rows are cut, to `Chats`; a line per chat
     at most five, live by last activity and then ended, each a link to
-    its `Chat`: its supplied name or its title, then at the right its
+    its `Chat`: its title, a renamed chat's name, then at the right its
     state and age, "waiting on you · 4 min", "closed · 1 h", any other
     state as `Chats`
     words it, the age as `../view.md`, 6's span. Empty, once its reads have answered:
