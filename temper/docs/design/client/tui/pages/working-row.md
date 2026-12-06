@@ -125,8 +125,8 @@ not. The launchpad and a place not yet started (`README.md`, section
     does (`chat.md`, 1, *Leaving and stopping*); its hint goes with
     the row and stands nowhere else then: the row stood with it before
     the first words and comes back at the next call, and the quiet
-    line keeps its right for Ctrl-t's hint (`chat.md`, 1, *Every call
-    shown*). The request left that place to the builder.
+    line keeps its right for Ctrl-t's hint (`every-call.md`,
+    1). The request left that place to the builder.
   - *What Esc does* (the user's request of 2026-12-05): " · Esc folds
     the pane" while the chat's pane is open, at half or at all
     (`design-session.md`, 1, *Esc*), where Esc folds it first; " · Esc

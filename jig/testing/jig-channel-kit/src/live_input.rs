@@ -53,8 +53,10 @@ impl Input {
             return Ok(());
         }
         if !self.seen {
+            // The empty start names the tool; this story waits for its argument bytes.
             if let Some(text) = client.text(RUN)
                 && let Some(writing) = &text.writing
+                && writing.through > 0
             {
                 {
                     let (observed_value, wanted) = (&(writing.tool.bytes()), &(b"finish"));

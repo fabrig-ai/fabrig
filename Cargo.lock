@@ -5708,6 +5708,7 @@ dependencies = [
  "skein-tls",
  "smith-domain",
  "smith-events",
+ "smith-fake-claude",
  "smith-protocol-llm",
  "smith-protocol-llm-fixtures",
 ]
@@ -7954,6 +7955,9 @@ dependencies = [
  "skein-json",
  "skein-lib",
  "skein-world",
+ "smith-domain",
+ "smith-domain-tools-fixtures",
+ "smith-protocol-llm",
  "temper-charter-set",
  "temper-client-protocol-wire",
  "temper-client-tools",

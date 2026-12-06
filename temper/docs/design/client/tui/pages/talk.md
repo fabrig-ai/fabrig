@@ -96,7 +96,7 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
     `tui-hint`, with no "✦" (which marks what the role says to the
     person), cut at a word with "…" to the conversation's width, never
     wrapped; a line written before headlines, up to 512 bytes, is cut
-    the same. With every call shown (`chat.md`, 1, *Every call shown*,
+    the same. With every call shown (`every-call.md`, 1,
     Ctrl-t), the row stays and the run's `note` call that wrote the Now
     shows whole, its body among it.
 - **The role's choices,** as an Ask temper chat's (`design-session.md`,

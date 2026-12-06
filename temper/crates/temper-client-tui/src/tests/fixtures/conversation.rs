@@ -219,6 +219,7 @@ pub(in crate::tests) struct Input {
     /// An older page's rows, read after `rows` and reaching the history's start.
     pub(in crate::tests) earlier: Box<[c::DecodedActivityLine]>,
     pub(in crate::tests) writing: Option<&'static [u8]>,
+    pub(in crate::tests) writing_call: Option<jig_client_protocol_wire::WritingCall>,
     pub(in crate::tests) current: Option<jig_client_protocol_wire::CurrentCall>,
     pub(in crate::tests) background: List<jig_client_protocol_wire::Background>,
     /// A current call delivered on the run text after the run state.
@@ -254,6 +255,7 @@ impl Input {
             rows: Box::default(),
             earlier: Box::default(),
             writing: None,
+            writing_call: None,
             current: None,
             background: List::with_capacity(0),
             streamed: None,
@@ -474,13 +476,12 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
     run.task = TASK;
     run.attempt = Some(ATTEMPT);
     run.committed_turn = 0;
-    if let Some(bytes) = input.writing {
-        let mut writing = jig_client_test_records::run_text_record();
-        writing.attempt = ATTEMPT;
-        writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number: 2, retry: 0 };
-        writing.from = 0;
+    if input.writing.is_some() || input.writing_call.is_some() {
+        let bytes = input.writing.unwrap_or_default();
+        let mut writing = run_text(2);
         writing.through = u32::try_from(bytes.len()).unwrap();
         writing.text = bytes.into();
+        writing.writing.clone_from(&input.writing_call);
         run.writing = Some(writing);
     }
     run.call.clone_from(&input.current);
@@ -893,19 +894,49 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
         }
     }
     if let Some(call) = &input.streamed {
-        step(&mut root, streamed_call(watches.run.expect("run watch opened"), call));
+        let number = if input.writing.is_some() || input.writing_call.is_some() { 2 } else { 1 };
+        let mut writing = run_text(number);
+        let through = input.writing.map_or(0, |bytes| u32::try_from(bytes.len()).unwrap());
+        writing.from = through;
+        writing.through = through;
+        writing.call = Some(jig_client_protocol_wire::LiveCall::Raw(jig_client_protocol_wire::LiveCallRaw {
+            value: call.clone(),
+        }));
+        step(&mut root, streamed_text(watches.run.expect("run watch opened"), writing));
     }
     (root, watches)
 }
 
-fn streamed_call(watch: skein_lib::Token, call: &jig_client_protocol_wire::CurrentCall) -> Event {
+pub(in crate::tests) fn run_text(number: u32) -> jig_client_protocol_wire::RunText {
     let mut writing = jig_client_test_records::run_text_record();
     writing.attempt = ATTEMPT;
-    writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number: 1, retry: 0 };
+    writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number, retry: 0 };
     writing.from = 0;
     writing.through = 0;
-    writing.call =
-        Some(jig_client_protocol_wire::LiveCall::Raw(jig_client_protocol_wire::LiveCallRaw { value: call.clone() }));
+    writing
+}
+
+pub(in crate::tests) fn run_state_event(
+    watch: skein_lib::Token,
+    call: Option<jig_client_protocol_wire::CurrentCall>,
+) -> Event {
+    let mut run = jig_client_test_records::run_state_record();
+    run.task = TASK;
+    run.attempt = Some(ATTEMPT);
+    run.committed_turn = 0;
+    run.call = call;
+    let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
+    Event::Client {
+        event: jig_client::Event::Up {
+            up: jig_client::Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run))),
+            },
+        },
+    }
+}
+
+pub(in crate::tests) fn streamed_text(watch: skein_lib::Token, writing: jig_client_protocol_wire::RunText) -> Event {
     let text = jig_client_protocol_link::translate::live::run_text(writing, &link()).unwrap();
     Event::Client {
         event: jig_client::Event::Up {

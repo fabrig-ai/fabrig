@@ -307,7 +307,7 @@ fn the_chat_draws_each_entry() {
                 older: true,
                 ..Input::empty()
             },
-            &[(look::RUN, "note")],
+            &[(look::RUN, "Wrote a note")],
         ),
         row(
             "delegation lines and proposal card",
@@ -2035,7 +2035,7 @@ fn parking_mid_work_draws_the_end_after_calls() {
     let shown = run_frame(&mut view, &run_tui(), &root, wall_ms(ENDED_MS)).text();
     let (body, ..) = foot_rows(&shown);
     let (work, ending) = body.split_once(PARKED).unwrap();
-    assert!(work.ends_with("▸ Edited 1 file, wait  1 min\n\n"), "{body}");
+    assert!(work.ends_with("▸ Edited 1 file, waited  1 min\n\n"), "{body}");
     assert!(ending.trim_end().is_empty(), "{body}");
     assert!(!work.contains("Worked for"), "{body}");
     assert_eq!(f::find(view.tree(), Role::Paragraph, PARKED.as_bytes()).styles.as_slice(), &[look::HINT]);
@@ -2779,6 +2779,143 @@ fn a_streamed_call_draws_before_the_first_turn_commits() {
 
     let printed = run_frame(&mut view, &tui, &root, after_run_began(2000)).text();
     assert_eq!(frame_row(&printed, ARGUMENT).1, "  └  file work/hello held.txt qa-held · 2 s");
+}
+
+#[test]
+fn a_live_message_names_the_action_above_its_target() {
+    let input = br#"{"target":3,"form":"words","words":"The work is ready"}"#;
+    let root = root(&Input {
+        working: true,
+        current: Some(current_call(b"message", input, Some(RUN_BEGAN))),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN).text();
+    let (row, name) = frame_row(&printed, "Sending a message…");
+    assert_eq!(name, "▸ Sending a message…");
+    assert_eq!(frame_row(&printed, "target 3"), (row + 1, "  └  target 3"));
+}
+
+const OFFER: &[u8] =
+    br#"{"fields":{"title":"Cache the build keys","body":"Use the previous run's keys","way":"goal"}}"#;
+const DRAFT: &[u8] = br#"{"fields":{"title":"Cache the build keys","body":"Use the previous run's keys"}}"#;
+const DELIVERY_TITLE: &str = "  └  Cache the build keys";
+
+#[test]
+fn a_live_offer_follows_the_provisional_reply() {
+    const REPLY: &str = "You chose 1: a goal. I'll make the offer now. …";
+    const BEGAN_MS: u64 = (8 * 3600 + 56 * 60 + 16) * 1000;
+    const SAID_MS: u64 = BEGAN_MS - 17_000;
+    const BODY_BYTES: usize = 3072;
+    let input = skein_lib::bytes::concat(&[
+        br#"{"fields":{"title":"Cache the build keys","body":""#,
+        &[b'a'; BODY_BYTES],
+        br#"","way":"goal"}}"#,
+    ]);
+    let tui = run_tui();
+    for streamed in [false, true] {
+        let call = current_call(b"deliver", &input, Some(wall_ms(BEGAN_MS)));
+        let (current, streamed_call) = if streamed { (None, Some(call)) } else { (Some(call), None) };
+        let root = root(&Input {
+            working: true,
+            rows: Box::new([timed_words(1, SAID_MS, b"1")]),
+            writing: Some(REPLY.as_bytes()),
+            current,
+            streamed: streamed_call,
+            ..Input::empty()
+        });
+        let mut view = view();
+        for (elapsed, name, title) in [
+            (0, "▸ Making an offer…", DELIVERY_TITLE),
+            (2000, "▸ Making an offer…", "  └  Cache the build keys · 2 s"),
+            (15000, "  Making an offer…", "  └  Cache the build keys · 15 s"),
+        ] {
+            let printed = run_frame(&mut view, &tui, &root, wall_ms(BEGAN_MS + elapsed)).text();
+            let (reply_row, _) = frame_row(&printed, REPLY);
+            let (run_row, drawn_name) = frame_row(&printed, "Making an offer…");
+            assert!(reply_row < run_row, "streamed={streamed}, +{elapsed} ms");
+            assert_eq!(drawn_name, name);
+            assert_eq!(frame_row(&printed, DELIVERY_TITLE), (run_row + 1, title));
+        }
+    }
+}
+
+#[test]
+fn a_live_draft_has_a_title_even_without_a_supplied_start() {
+    let tui = run_tui();
+    for (began, title) in [(Some(RUN_BEGAN), "  └  Cache the build keys · 2 s"), (None, DELIVERY_TITLE)] {
+        let root =
+            root(&Input { working: true, current: Some(current_call(b"deliver", DRAFT, began)), ..Input::empty() });
+        let printed = run_frame(&mut view(), &tui, &root, after_run_began(2000)).text();
+        frame_rows(&printed, "Delivering the draft…", &["  Delivering the draft…", title]);
+    }
+}
+
+#[test]
+fn a_delivery_times_its_writing_then_its_work() {
+    use f::conversation::{chat_limits, root_watching, run_state_event, run_text, streamed_text};
+    const WRITING_ROW: &str = "  └  writing it";
+    const FIRST_SEEN_MS: u64 = 400;
+    const WRITTEN_MS: u64 = FIRST_SEEN_MS + 2000;
+    const MADE_MS: u64 = 3000;
+    let writing = jig_client_protocol_wire::WritingCall {
+        id: b"call_offer".as_slice().into(),
+        tool: b"deliver".as_slice().into(),
+        from: 0,
+        through: 0,
+        input: Box::default(),
+        cut: false,
+    };
+    let (mut root, watches) =
+        root_watching(&Input { working: true, writing_call: Some(writing.clone()), ..Input::empty() }, &chat_limits());
+    let watch = watches.run.expect("run watch opened");
+    let tui = run_tui();
+    let mut view = view();
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(FIRST_SEEN_MS)).text();
+    frame_rows(&printed, "Delivering…", &["▸ Delivering…", WRITING_ROW]);
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(WRITTEN_MS - 1)).text();
+    assert_eq!(frame_row(&printed, WRITING_ROW).1, WRITING_ROW);
+
+    let mut text = run_text(2);
+    text.writing = Some(jig_client_protocol_wire::WritingCall {
+        input: OFFER.into(),
+        through: u32::try_from(OFFER.len()).unwrap(),
+        ..writing
+    });
+    chat_event(&mut root, streamed_text(watch, text));
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(WRITTEN_MS)).text();
+    frame_rows(&printed, "Delivering…", &["▸ Delivering…", "  └  writing it · 2 s"]);
+
+    let call = current_call(b"deliver", OFFER, Some(after_run_began(MADE_MS)));
+    chat_event(&mut root, run_state_event(watch, Some(call)));
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(MADE_MS)).text();
+    frame_rows(&printed, "Making an offer…", &["  Making an offer…", DELIVERY_TITLE]);
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(MADE_MS + 2000)).text();
+    assert_eq!(frame_row(&printed, DELIVERY_TITLE).1, "  └  Cache the build keys · 2 s");
+}
+
+#[test]
+fn an_ended_delivery_times_the_run_not_the_call() {
+    const COMMITTED_MS: u64 = SAID_MS + 52_000;
+    const BEGAN_MS: u64 = COMMITTED_MS - 19_000;
+    let tui = run_tui();
+    let said = timed_words(1, SAID_MS, b"1");
+    let live = root(&Input {
+        working: true,
+        rows: Box::new([said.clone()]),
+        current: Some(current_call(b"deliver", OFFER, Some(wall_ms(BEGAN_MS)))),
+        ..Input::empty()
+    });
+    let printed = run_frame(&mut view(), &tui, &live, wall_ms(COMMITTED_MS)).text();
+    assert_eq!(frame_row(&printed, DELIVERY_TITLE).1, "  └  Cache the build keys · 19 s");
+    for (input, name, expected) in [
+        (OFFER, "Made an offer", "▸ Made an offer  52 s"),
+        (DRAFT, "Delivered the draft", "▸ Delivered the draft  52 s"),
+    ] {
+        let reply = timed_reply(2, COMMITTED_MS, 1, &[call(1, b"deliver", input, false)]);
+        let root = root(&Input { rows: Box::new([said.clone(), reply]), ..Input::empty() });
+        let printed = run_frame(&mut view(), &tui, &root, wall_ms(COMMITTED_MS)).text();
+        assert_eq!(frame_row(&printed, name).1, expected);
+    }
 }
 
 #[test]

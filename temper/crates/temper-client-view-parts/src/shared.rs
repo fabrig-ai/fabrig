@@ -23,10 +23,10 @@ pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words
 pub use refusal::{core_refusal_words, outcome_refusal, refusal};
 pub use words::name_to_edit;
 pub use words::{
-    ChatState, NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, TerminalWord, after_title, all_home_headline,
-    chat_heading, chat_heading_parts, chat_row_title, chat_state, chat_state_with_class, closed_line, description,
-    heading, hold_sentence, home_headline, joined_brief, need_line, note, offered, only_title, row_title, running, say,
-    too_large_details,
+    ChatState, NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, RunStatus, TerminalWord, after_title,
+    all_home_headline, chat_heading, chat_heading_parts, chat_row_title, chat_state, chat_state_with_class,
+    closed_line, description, heading, hold_sentence, home_headline, joined_brief, need_line, note, offered,
+    only_title, row_title, running, say, too_large_details,
 };
 
 /// Read the live switch; a reader without `me` sees no budget facts.

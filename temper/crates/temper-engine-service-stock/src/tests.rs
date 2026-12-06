@@ -5,3 +5,4 @@ pub(crate) mod fixtures;
 mod providers;
 mod references;
 mod stock;
+mod tool_phrases;

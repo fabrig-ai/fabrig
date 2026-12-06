@@ -179,7 +179,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   that makes an event there: Ctrl-o, the pane's
   (`temper_client_tui::pane_key`, `pages/design-session.md`, 1); Ctrl-t,
   every call's, on a chat or a talk (`temper_client_tui::calls_key`,
-  `pages/chat.md`, 1, *Every call shown*); on the
+  `pages/every-call.md`, 1); on the
   launchpad, the keys from the box into its list, Tab and Shift-Tab
   from the box while no list stands under it, `?` on its empty box, and
   every key while the list holds the focus or the keys stand
@@ -315,7 +315,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `Keys { shown }` | on the launchpad, `?` from its list or its empty box, `true`: the keys screen stands in the body's place; `?` or Esc while it stands, or the launchpad left, `false` (`pages/keys.md`, 6) |
   | `Walk { object, step }` | a choice on the walk's prompt for the need `object` (`pages/launchpad.md`, 6): `Choose { words }`, `needs::Act::Choose`; `Open { address }`, the page opened as by `Open`; `Next`; each then marks the need shown |
   | `EndWalk` | Esc on the walk's prompt: the walk ends |
-  | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/chat.md`, 1, *Every call shown*) |
+  | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/every-call.md`, 1) |
 
   `Send` on the launchpad also takes
   `/ask WORDS`, `/talk WORDS` and `/project WORDS` before the root's commands

@@ -636,6 +636,57 @@ fn a_chats_latest_run_delivery_sets_or_clears_the_call() {
 }
 
 #[test]
+fn a_chats_written_call_uses_the_provisional_identity_until_a_made_call_replaces_it() {
+    let mut f = f::opened();
+    let watch = open_run(&mut f);
+    let mut text = run_text(0, b"");
+    text.turn.retry = 2;
+    let mut writing = c::WritingCall {
+        id: fixtures::acts::text(b"call_offer"),
+        tool: fixtures::acts::text(b"deliver"),
+        from: 0,
+        through: 1,
+        input: fixtures::acts::text(b"{"),
+        cut: false,
+    };
+    text.writing = Some(writing.clone());
+    run_delivery(&mut f, watch, run_state(Some(text.clone())));
+    let mut expected = c::CurrentCall {
+        identity: c::CallIdentity {
+            owner: skein_lib::Token::new(f::ATTEMPT),
+            sequence: text.turn.number,
+            retry: 2,
+            id: writing.id.clone(),
+        },
+        tool: writing.tool.clone(),
+        input: writing.input.clone(),
+        cut: false,
+        began: None,
+    };
+    assert_eq!(f.chat.current_call(), Some(&expected));
+    assert_eq!(f.chat.writing_call(), Some(&expected));
+
+    writing.from = 1;
+    writing.through = 2;
+    writing.cut = true;
+    text.writing = Some(writing);
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text.clone())));
+    expected.input = fixtures::acts::text(b"");
+    expected.cut = true;
+    assert_eq!(f.chat.current_call(), Some(&expected));
+
+    let mut made = held_call();
+    made.began = None;
+    text.call = Some(c::LiveCall::Raw(made.clone()));
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text)));
+    assert_eq!(f.chat.current_call(), Some(&made));
+    assert_eq!(f.chat.writing_call(), None);
+
+    run_delivery(&mut f, watch, run_state(None));
+    assert_eq!(f.chat.current_call(), None);
+}
+
+#[test]
 fn a_chats_stream_suffix_extends_its_provisional_turn_until_committed() {
     let mut f = f::opened();
     let watch = open_run(&mut f);

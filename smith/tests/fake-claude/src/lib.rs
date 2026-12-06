@@ -25,6 +25,7 @@ pub use story::{
     Decision, End, Fault, Init, Login, Logout, Observation, Resume, Script, Seen, Selection, Status, Step, Story, Turn,
     Usage, UsageReply, observations, received, seen, selections,
 };
+pub use stream::message as assistant_records;
 
 /// The environment variable naming this invocation's configuration directory.
 pub const CONFIG_DIR: &str = "CLAUDE_CONFIG_DIR";

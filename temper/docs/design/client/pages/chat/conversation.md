@@ -63,14 +63,22 @@
       `Edit` "edited N files" and `remove` "removed N files", each its
       distinct arguments, a call whose input can't be read one; `search`
       and `Grep` are "searched the files N×", once "searched the files";
-      `shell` and `Bash` are "ran N commands", each call one; `see`, Ask
+      `shell` and `Bash` are "ran N commands", each call one; `deliver`,
+      which pushes the agent's work to its branch, is "delivered the
+      draft N×", once "delivered the draft", and with a `way` among its
+      fields, which makes an offer (`../../../domain/copies/offers.md`,
+      2), "made N offers", once "made an offer", each call one, the two
+      grouped apart in the order each first occurs; `see`, Ask
       temper's read (`../../../draft/ask-temper.md`, 5.1), is a phrase for each
       first word of its address, in the order first called, as the table
-      below has it. Any other
-      tool is its name, counted: "read_file ×2", once "read_file". A run of
+      below has it. Every other tool an agent of a stock charter can
+      call (`../../../domain/agent/declarations.md`, 1) has its phrases
+      as the second table below has them (the user's request of
+      2026-12-06). Any tool past both is its name, counted: "read_file ×2", once "read_file". A run of
       one call alone says what it touched: "Read the page hold", "Searched
       the docs for WORDS", "Checked template 2", "Read src/main.rs",
-      "Searched for WORDS", "Ran cargo test", its counted phrase where the
+      "Searched for WORDS", "Ran cargo test", "Delivered the draft",
+      "Made an offer", its counted phrase where the
       input can't be read ("Read 1 file"); any other tool still its name.
       `see`'s phrases, each first word of its address (the input's first
       text member) a phrase of its own, as if a tool of its own; "N×"
@@ -97,6 +105,56 @@
 
       So `see changes` then `see change 1`, `2` and `3` read "Listed
       changes, read 3 changes".
+      The other tools' phrases, each call counted one unless the row
+      says otherwise; a run of one call alone takes *One call alone*,
+      and under way each counts as when ended ("sending 2 messages",
+      "waiting 2×"):
+
+      | Tool | Counted | One call alone | Under way |
+      |---|---|---|---|
+      | `finish` | "finished", N× | "Finished" | "finishing" |
+      | `wait` | "waited", N× | "Waited" | "waiting" |
+      | `save` | "saved the work", N× | "Saved the work" | "saving the work" |
+      | `job` | "checked a command", N× | "Checked a command" | "checking a command" |
+      | `sub_agent` | "asked N sub-agents" | "Asked a sub-agent" | "asking a sub-agent" |
+      | `read_task` | "read N tasks", its distinct numbers | "Read task N" | "reading task N" |
+      | `read_forge` | "read the repository", N× | "Read the repository" | "reading the repository" |
+      | `read_issues` | "read issues", N× | "Read issues" | "reading issues" |
+      | `read_ci` | "checked CI", N× | "Checked CI" | "checking CI" |
+      | `read_ways` | "read the ways", N× | "Read the ways" | "reading the ways" |
+      | `read_models` | "read the models", N× | "Read the models" | "reading the models" |
+      | `message` | "sent N messages" | "Sent a message" | "sending a message" |
+      | `introduce` | "introduced tasks", N× | "Introduced two tasks" | "introducing two tasks" |
+      | `mark_read` | "marked words read", N× | "Marked words read" | "marking words read" |
+      | `delegate` | "delegated", N× | "Delegated" | "delegating" |
+      | `start` | "started work", N× | "Started work" | "starting work" |
+      | `goal` | "started N goals" | "Started a goal" | "starting a goal" |
+      | `change` | "started N changes" | "Started a change" | "starting a change" |
+      | `finding` | "kept findings", N× | "Kept findings" | "keeping findings" |
+      | `red` | "kept the reds", N× | "Kept the reds" | "keeping the reds" |
+      | `follow` | "kept follows", N× | "Kept follows" | "keeping follows" |
+      | `decided` | "asked who decides", N× | "Asked who decides" | "asking who decides" |
+      | `amend` | "amended N tasks" | "Amended a task" | "amending a task" |
+      | `cancel` | "cancelled N tasks" | "Cancelled a task" | "cancelling a task" |
+      | `release` | "released N tasks" | "Released a task" | "releasing a task" |
+      | `measure` | "asked for N checks" | "Asked for a check" | "asking for a check" |
+      | `decide` | "decided N proposals" | "Decided a proposal" | "deciding a proposal" |
+      | `decide_escalation` | "decided N escalations" | "Decided an escalation" | "deciding an escalation" |
+      | `propose` | "made N proposals" | "Made a proposal" | "making a proposal" |
+      | `withdraw` | "withdrew N proposals" | "Withdrew a proposal" | "withdrawing a proposal" |
+      | `subscribe` | "subscribed", N× | "Subscribed" | "subscribing" |
+      | `unsubscribe` | "unsubscribed", N× | "Unsubscribed" | "unsubscribing" |
+      | `subscribe_forge` | "subscribed to the repository", N× | "Subscribed to the repository" | "subscribing to the repository" |
+      | `note` | "wrote N notes" | "Wrote a note" | "writing a note" |
+      | `recall` | "recalled N notes" | "Recalled a note" | "recalling a note" |
+      | `document` | "wrote the document", N× | "Wrote the document" | "writing the document" |
+      | `remember` | "remembered", N× | "Remembered" | "remembering" |
+      | `effect_forge` | "wrote to the repository", N× | "Wrote to the repository" | "writing to the repository" |
+
+      A "N" row reads "a"/"an" once: "sent a message", "asked a
+      sub-agent". A row's phrase names no argument but `read_task`'s
+      number; its argument stays on the opened row and the TUI's "└"
+      line, as *opened* names it.
       Each counted phrase has a present form, the TUI's while its run
       runs, the call under way counted (`../../tui/pages/chat.md`, 1, *a run of calls*):
       "reading N docs"; "checking settings N×", once "checking
@@ -105,10 +163,13 @@
       failure is told once the run ends; "reading N files", "listing N
       folders", "writing N files", "editing N files", "removing N
       files"; "searching the files N×", once "searching the files";
-      "running N commands"; `see`'s, its counted phrase with "read" as
+      "running N commands"; "delivering the draft N×", once "delivering
+      the draft", and "making N offers", once "making an offer", and a
+      `deliver` still being written "delivering", since whether it
+      carries a `way` is known once its input is whole; `see`'s, its counted phrase with "read" as
       "reading", "listed" as "listing" and "checked" as "checking"
       ("listing changes", "reading 3 tasks", "checking the inbox 2×",
-      "reading on"); any other tool's, its name counted as when ended.
+      "reading on"); the second table's, its *Under way* counted; any other tool's, its name counted as when ended.
       A run of one call alone is that call's present form, the table's
       *Under way* and the tools' below: "Listing goals…" with one
       call, "Listing goals, reading 3 tasks…" with four;
@@ -133,7 +194,14 @@
       the call stands from its start, before its turn commits: the chat
       takes it from whichever of the two its run watch delivered last
       (`jig/docs/design/client/domain/client/watches.md`, 3, *The call
-      being written*). It reads as the phrase's present form in faint words: "checking
+      being written*). While no call is being made, the call under way
+      is the call being written, from the same document's `writing`
+      (`RunText.writing`, a `WritingCall`: its tool and what of its input
+      the model has written, jig's `domain/engine/views.md`, 6), from the
+      moment the model starts it, before its input is whole: the chat
+      names it as a call with no `began`, its input what is written from
+      its start, none where its start was cut away, and a call that
+      begins to run takes its place. It reads as the phrase's present form in faint words: "checking
       template 2", "reading index", "reading src/main.rs", "searching for
       WORDS", "running cargo test"; any other tool, and a call whose input
       can't be read, its name. The stylesheet adds the "…", and the
@@ -147,14 +215,15 @@
       way last: a paragraph named "TOOL ARGUMENT: OUTCOME", the tool in
       code, the argument in a few words (`read_docs`: "index", "change,
       from 1438", a search's words; `settings`: "the inventory", "charter
-      1", "history"; any other tool: its input's first text or number
+      1", "history"; `deliver`: its `title` field's first line, none
+      where its fields hold none; any other tool: its input's first text or number
       member, "task 3", a text's first line; a live call's input cut at its
       bound as far as its first member closes; nothing where the input
       can't be read), and, in
       `temper-work-out`, its outcome's first line, a failed call's
       "failed: LINE" in the signal's colour. Never a result's body: the
-      TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/chat.md`, 1, *Every call
-      shown*). A row
+      TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/every-call.md`,
+      1). A row
       is cut at 160 bytes, and a name at 256 at a phrase's end, with "…".
     A browser shows it folded until the person opens it. The terminal
     prints the name, then its description after a colon, and its rows
@@ -504,15 +573,23 @@ terminal draw the same path.
   that writes a way draw it in its reply.
 
 - **The line's words** (1, *its calls*; `../../../draft/chat-reading.md`, 7): the user
-  reads the table's verbs on a real chat. `read_file` and the forge's other reads
-  stay their names, as the draft's example has it, and so do `recall` and `message`,
-  whose first members are a number or a body, which read badly as an argument.
+  reads the table's verbs on a real chat. Read there on 2026-12-06, a bare
+  "deliver" said nothing, so every tool a stock charter's agent can call has
+  phrases, the user's request, and `read_file`, the draft's example, and a
+  deployment's own tools stay their names. `recall`, `message` and the forge's
+  reads name no argument in their phrases, since their first members are a
+  number or a body, which read badly as one.
   Default: the table as `../README.md` has it.
 - **A run's time** (1, *its calls*; `../../../draft/chat-reading.md`, 7): a committed
   turn says only when it ended. Storing when it began would change a stored format
   and a protocol, for a figure the line before it gives nearly as well: it holds the
   model's writing of any text that opened the turn, and at a window's head or for a
-  turn's second run is often no time at all. The user reads it on a real chat.
+  turn's second run is often no time at all. Read on a real chat on 2026-12-06, a
+  lone `deliver` read "52 s" where the call ran 19 s, after 16 s of its writing and
+  the text before it; the run's time stays the run's, as the TUI's line now says
+  (`../../tui/pages/chat.md`, 1, *a run of calls*), and a call's own time is the
+  live line's alone. A run saying its calls' own time takes each call's start and
+  end stored in its turn, a stored format and a protocol of smith's and jig's.
   Default: from the line before, as `../README.md` has it.
 - **Which decision closed a chat** (`../../root.md`, 1.6, *Closed ends on one line*):
   `Activity::Decided` carries a revision alone, so the view can't tell the closing's

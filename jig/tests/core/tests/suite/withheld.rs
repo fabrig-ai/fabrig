@@ -1,4 +1,4 @@
-//! Private turn and live call parts shown to their requester alone (`jig/docs/design/domain/engine/briefs.md`, 2.1).
+//! Live calls and private turn and call parts (`jig/docs/design/domain/engine/views.md`, 6; `jig/docs/design/domain/engine/briefs.md`, 2.1).
 use crate::settings_support as support;
 use jig_core_world::{
     client_peer::ClientPeer,
@@ -215,10 +215,10 @@ fn assert_call(call: &views::Call, tool: &[u8], input: &[u8]) {
     assert!(call.began.is_some());
 }
 
-fn assert_writing(call: &views::WritingCall, tool: &[u8], input: &[u8]) {
+fn assert_writing(call: &views::WritingCall, tool: &[u8], input: &[u8], through: usize) {
     assert_eq!(call.tool.as_ref(), tool);
     assert_eq!(call.input.as_ref(), input);
-    assert_eq!((call.from, call.through, call.cut), (0, u32::try_from(INPUT.len()).expect("short input"), false));
+    assert_eq!((call.from, call.through, call.cut), (0, u32::try_from(through).expect("short input"), false));
 }
 
 fn streams(world: &mut World, tool: &[u8], writing: bool) {
@@ -231,7 +231,7 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
         let input = if watcher.raw() == 10 || tool == PUBLIC { INPUT } else { b"" };
         if writing {
             assert!(call.is_none());
-            assert_writing(partial.as_ref().expect("writing call"), tool, input);
+            assert_writing(partial.as_ref().expect("writing call"), tool, input, INPUT.len());
         } else {
             assert!(partial.is_none());
             assert_call(call.as_ref().expect("made call"), tool, input);
@@ -241,6 +241,65 @@ fn streams(world: &mut World, tool: &[u8], writing: bool) {
     }
     followers.sort_unstable();
     assert_eq!(followers, [10, 11]);
+}
+
+fn take_stream(world: &mut World, watcher: u64) -> (Option<views::Call>, Option<views::WritingCall>) {
+    let mut output = std::mem::take(&mut world.client_peer.as_mut().expect("client peer").now);
+    let core::engine::party::Out::RunText { watcher: recipient, call, writing, .. } =
+        output.pop().expect("run text for the follower")
+    else {
+        panic!("run text")
+    };
+    assert!(output.is_empty(), "one update for one follower");
+    assert_eq!(recipient, Token::new(watcher));
+    world
+        .send(root::Event::Engine(core::Event::Party(core::engine::party::In::StreamDelivered { watcher: recipient })));
+    (call, writing)
+}
+
+#[test]
+fn a_calls_start_and_input_show_before_it_runs() {
+    const PROVIDER_ID: &[u8] = b"provider-call";
+    const FOLLOWER: u64 = 10;
+    let (mut world, requester, _, task) = chat();
+    let attempt = world.attempt();
+    watch(&mut world, requester, task, FOLLOWER);
+    for input in [b"".as_slice(), INPUT] {
+        world.send(jig_core_world::peers::piece(
+            Token::new(7),
+            task,
+            attempt,
+            jig_domain_link::Piece {
+                turn: 1,
+                retry: 0,
+                offset: 0,
+                kind: jig_domain_link::LiveKind::Input { call: PROVIDER_ID.into(), tool: PUBLIC.into() },
+                bytes: input.into(),
+            },
+        ));
+        let (call, writing) = take_stream(&mut world, FOLLOWER);
+        assert!(call.is_none());
+        let writing = writing.expect("writing from the first input piece, even when empty");
+        assert_eq!(writing.id.as_ref(), PROVIDER_ID);
+        assert_writing(&writing, PUBLIC, input, input.len());
+    }
+    let identity =
+        views::CallIdentity { owner: Token::new(attempt), sequence: 1, retry: 0, id: b"1".as_slice().into() };
+    world.send(jig_test_domain::test_support::live_text_with_call(
+        Token::new(task),
+        Token::new(attempt),
+        1,
+        0,
+        0,
+        Box::new([]),
+        views::Call { identity: identity.clone(), tool: PUBLIC.into(), input: INPUT.into(), cut: false, began: None },
+    ));
+    let (call, writing) = take_stream(&mut world, FOLLOWER);
+    assert!(writing.is_none());
+    let call = call.expect("running call replaced the writing");
+    assert_eq!(call.identity, identity);
+    assert_call(&call, PUBLIC, INPUT);
+    world.broken();
 }
 
 #[test]
@@ -270,6 +329,7 @@ fn a_private_live_calls_input_reaches_its_requester_alone() {
                 run.writing.expect("writing snapshot").writing.as_ref().expect("partial input"),
                 tool,
                 input,
+                INPUT.len(),
             );
             world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Unwatch {
                 watcher: Token::new(watcher),

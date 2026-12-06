@@ -14,6 +14,7 @@
 - `pages/config.md`: the launchpad's Config tab, the person's terminal preferences.
 - `pages/projects.md`: another project, `/project` and its list.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/every-call.md`: Ctrl-t's every call shown, each with its result whole.
 - `pages/working-row.md`: the row at a conversation's end: that the agent works and for how long, or why the chat waits.
 - `pages/kept-chats.md`: chats kept on leaving and read ahead from the launchpad, so that one opens with its conversation drawn.
 - `pages/run-end.md`: the line a conversation draws where a run ended without its words to the person.

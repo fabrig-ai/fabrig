@@ -95,6 +95,7 @@ pub struct View {
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
+    writing_seen: Option<chat::WritingSeen>,
     kept_work: working::KeptRow,
     diff_seen: Option<pane::changes::FirstSeen>,
     shown: u64,
@@ -131,6 +132,7 @@ impl View {
             built: None,
             tick: None,
             work_seen: None,
+            writing_seen: None,
             kept_work: working::KeptRow::new(),
             diff_seen: None,
             shown: 0,
@@ -682,6 +684,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
+        view.writing_seen = None;
         view.diff_seen = None;
         view.back = None;
         view.reply = Box::default();
@@ -773,9 +776,10 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let mut foot = foot::read(root, tui, &view.words, wall);
         view.waiting_first = None;
-        match &body {
+        match &mut body {
             Body::Launchpad(part) => {
                 view.work_seen = None;
+                view.writing_seen = None;
                 // Words kept in the box cannot open a command list while the rows hold focus.
                 if let Some((_, true)) = part.picked
                     && !foot.row_close
@@ -784,6 +788,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 }
             }
             Body::Chat(part) => {
+                part.time_writing(root.pages().chat(), &mut view.writing_seen);
                 foot.followed_changes(part, tui.follows_end());
                 let row = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
                 foot.working = view.kept_work.read(row, part, root, tui.body_rows());
@@ -811,7 +816,10 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                     foot.waiting = waiting::read(root, foot.columns, wall, &view.words);
                 }
             }
-            Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => view.work_seen = None,
+            Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => {
+                view.work_seen = None;
+                view.writing_seen = None;
+            }
         }
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;

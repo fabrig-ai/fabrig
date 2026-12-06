@@ -28,7 +28,11 @@ fn ask(text: bool, reasoning: bool, input: bool) -> smith_channel::LiveAsk {
     smith_channel::LiveAsk { text, reasoning, input }
 }
 fn stream(takes: bool) -> (Live, Room) {
-    let mut live = Live::new(Some(ask(true, false, false)), standard().policy.live_interval);
+    opened(takes, false)
+}
+
+fn opened(takes: bool, input: bool) -> (Live, Room) {
+    let mut live = Live::new(Some(ask(true, false, input)), standard().policy.live_interval);
     let mut room = Room::new(takes);
     room.act(&mut live, Action::Open { owner: OWNER, retry: 0 }, AT_ZERO);
     (live, room)
@@ -189,9 +193,63 @@ fn draining_a_piece_retains_the_next_bytes_arrival_time() {
     room.act(&mut live, Action::Delta { owner: OWNER, bytes: b"bc" }, later);
     assert_eq!(live.deadline(), Some(later.saturating_add(interval)));
 }
+const START: Action<'static> = Action::Call { owner: OWNER, index: 0, id: b"first", tool: b"tool" };
+
+#[test]
+fn a_calls_start_is_sent_before_its_arguments() {
+    let (mut live, mut room) = opened(true, true);
+    room.act(&mut live, START, AT_ZERO);
+    assert_eq!(room.offsets().as_slice(), [(0, 0)]);
+    let start = room.sent.last().expect("start before any arguments");
+    let call = start.call.clone().expect("input piece");
+    assert_eq!((call.id.as_ref(), call.tool.as_ref()), (b"first".as_slice(), b"tool".as_slice()));
+    assert_eq!((start.turn, start.retry), (1, 0));
+    assert_eq!(live.held_bytes, 0);
+    assert_eq!(live.deadline(), None);
+
+    let interval_end = AT_ZERO.saturating_add(standard().policy.live_interval);
+    room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: b"12" }, AT_ZERO);
+    room.act(&mut live, Action::Pump, interval_end);
+    room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: b"3" }, interval_end);
+    room.act(&mut live, Action::End { turn: 1 }, interval_end);
+    assert_eq!(room.offsets().as_slice(), [(0, 0), (0, 2), (2, 1)]);
+    assert_eq!(room.payloads().as_slice(), [b"".as_slice(), b"12", b"3"]);
+    for piece in &room.sent {
+        assert_eq!(piece.call.as_ref(), Some(&call), "every piece names the same tool call");
+    }
+    assert_eq!(room.lost, 0);
+}
+
+#[test]
+fn a_start_is_not_sent_without_an_input_ask() {
+    let (mut live, mut room) = stream(true);
+    room.act(&mut live, START, AT_ZERO);
+    assert!(room.sent.is_empty());
+}
+
+#[test]
+fn a_start_is_not_sent_after_its_turn_ends() {
+    let (mut live, mut room) = opened(true, true);
+    room.act(&mut live, Action::End { turn: 1 }, AT_ZERO);
+    room.act(&mut live, START, AT_ZERO);
+    assert!(room.sent.is_empty());
+}
+
+#[test]
+fn a_blocked_start_is_not_replayed_after_a_later_call() {
+    let (mut live, mut room) = opened(false, true);
+    room.act(&mut live, START, AT_ZERO);
+    room.takes = true;
+    room.act(&mut live, Action::Call { owner: OWNER, index: 1, id: b"later", tool: b"tool" }, AT_ZERO);
+    room.act(&mut live, Action::Pump, AT_ZERO.saturating_add(standard().policy.live_interval));
+    assert_eq!(room.offsets().as_slice(), [(0, 0)]);
+    assert_eq!(room.sent.last().expect("later start").call.as_ref().expect("input").id.as_ref(), b"later");
+    assert_eq!(room.lost, 0);
+}
+
 #[test]
 fn unnamed_refused_and_earlier_calls_arguments_are_counted() {
-    let (mut live, mut room) = stream(true);
+    let (mut live, mut room) = opened(true, true);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: b"unnamed" }, AT_ZERO);
     room.act(&mut live, Action::Call { owner: OWNER, index: 0, id: &[b'x'; 257], tool: b"tool" }, AT_ZERO);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: b"refused" }, AT_ZERO);
@@ -199,12 +257,12 @@ fn unnamed_refused_and_earlier_calls_arguments_are_counted() {
     room.act(&mut live, Action::Call { owner: OWNER, index: 2, id: b"second", tool: b"tool" }, AT_ZERO);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 1, bytes: b"earlier" }, AT_ZERO);
     assert_eq!(room.lost, 21);
-    assert!(room.sent.is_empty());
+    assert_eq!(room.offsets().as_slice(), [(0, 0), (0, 0)], "only valid starts reached the host");
 }
 
 #[test]
 fn interleaved_text_and_input_keep_separate_offsets_and_identities() {
-    let (mut live, mut room) = stream(true);
+    let (mut live, mut room) = opened(true, true);
     room.act(&mut live, Action::Delta { owner: OWNER, bytes: b"ab" }, AT_ZERO);
     room.act(&mut live, Action::Call { owner: OWNER, index: 0, id: b"first", tool: b"tool" }, AT_ZERO);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: b"12" }, AT_ZERO);
@@ -213,24 +271,24 @@ fn interleaved_text_and_input_keep_separate_offsets_and_identities() {
     room.act(&mut live, Action::Call { owner: OWNER, index: 1, id: b"second", tool: b"other" }, AT_ZERO);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 1, bytes: b"56" }, AT_ZERO);
     room.act(&mut live, Action::End { turn: 1 }, AT_ZERO);
-    assert_eq!(room.offsets().as_slice(), [(0, 2), (0, 2), (2, 2), (2, 2), (0, 2)]);
-    let mut calls = List::with_capacity(5);
+    assert_eq!(room.offsets().as_slice(), [(0, 2), (0, 0), (0, 2), (2, 2), (2, 2), (0, 0), (0, 2)]);
+    let mut calls = List::with_capacity(room.sent.len());
     for piece in &room.sent {
-        match &piece.call {
-            Some(call) => calls.push(Some(call.id.as_ref())).expect("five pieces"),
-            None => calls.push(None).expect("five pieces"),
-        }
+        let id = match &piece.call {
+            Some(call) => Some(call.id.as_ref()),
+            None => None,
+        };
+        calls.push(id).expect("one identity per piece");
     }
-    assert_eq!(
-        calls.as_slice(),
-        [None, Some(b"first".as_slice()), None, Some(b"first".as_slice()), Some(b"second".as_slice())]
-    );
+    let first = Some(b"first".as_slice());
+    let second = Some(b"second".as_slice());
+    assert_eq!(calls.as_slice(), [None, first, first, None, first, second, second]);
     assert_eq!(room.lost, 0);
 }
 
 #[test]
 fn text_and_calls_share_the_held_bound() {
-    let (mut live, mut room) = stream(false);
+    let (mut live, mut room) = opened(false, true);
     room.act(&mut live, Action::Delta { owner: OWNER, bytes: &[b't'; LARGE_DELTA] }, AT_ZERO);
     room.act(&mut live, Action::Call { owner: OWNER, index: 0, id: b"call", tool: b"tool" }, AT_ZERO);
     room.act(&mut live, Action::Arguments { owner: OWNER, index: 0, bytes: &[b'i'; LARGE_DELTA] }, AT_ZERO);

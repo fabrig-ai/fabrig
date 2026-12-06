@@ -1,6 +1,6 @@
 //! Words shared by the browser and TUI (temper/docs/design/client/tui/pages/launchpad.md, 2).
 /// A run of calls (temper/docs/design/client/pages/README.md, its calls).
-pub use crate::common::chat_line::Run;
+pub use crate::common::chat_line::{Run, RunStatus};
 /// The terminal's vocabulary (temper/docs/design/client/pages/README.md, A chat's terminal).
 pub use crate::words::terminal::TerminalWord;
 use crate::words::{Times, Words};

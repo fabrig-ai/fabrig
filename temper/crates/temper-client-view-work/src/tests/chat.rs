@@ -973,7 +973,7 @@ fn repeated_calls_fold_in_first_name_order_with_each_outcome_inside() {
     ]);
     assert_run_line(
         &tree,
-        "Read 2 files, wait".as_bytes(),
+        b"Read 2 files, waited",
         b"",
         &[b"read: Read the first file", b"wait", b"read: Read the second file"],
     );

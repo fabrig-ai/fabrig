@@ -11,6 +11,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
+use jig_client::contract as c;
 use skein_lib::{List, Wall, Writer};
 use skein_ui::{Builder, Key, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{
@@ -25,6 +26,13 @@ use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(crate) mod read;
 mod run_end;
+
+#[derive(Debug)]
+pub(super) struct WritingSeen {
+    task: u64,
+    call: c::CallIdentity,
+    at: Wall,
+}
 
 #[derive(Debug)]
 pub(crate) struct Chat {
@@ -90,6 +98,60 @@ impl Chat {
     fn conversation_columns(&self, columns: u16) -> u32 {
         let columns = if columns == 0 { 80 } else { u32::from(columns) };
         if self.split().is_some() { pane::conversation_columns(columns) } else { columns }
+    }
+
+    /// Time the writing branch from its first drawing, not from the last input piece.
+    pub(super) fn time_writing(
+        &mut self,
+        chat: Option<&temper_client_domain::pages::chat::Chat>,
+        seen: &mut Option<WritingSeen>,
+    ) {
+        let Some(chat) = chat else {
+            *seen = None;
+            return;
+        };
+        let Some(call) = chat.writing_call() else {
+            *seen = None;
+            return;
+        };
+        if let Some(first) = seen.as_ref()
+            && (first.task != chat.task || first.call != call.identity)
+        {
+            *seen = None;
+        }
+        if self.all().is_some() {
+            return;
+        }
+        for entry in &mut self.entries {
+            match &mut entry.entry {
+                Entry::Run(line) if line.running => {
+                    let at = match seen {
+                        Some(first) => first.at,
+                        None => {
+                            *seen = Some(WritingSeen { task: chat.task, call: call.identity.clone(), at: self.wall });
+                            self.wall
+                        }
+                    };
+                    line.began = Some(at);
+                    return;
+                }
+                Entry::Run(_)
+                | Entry::Said(_)
+                | Entry::Delegate { .. }
+                | Entry::Agent { .. }
+                | Entry::Viewed(_)
+                | Entry::Thinking { .. }
+                | Entry::Worked { .. }
+                | Entry::Changes(_)
+                | Entry::RunEnd(_)
+                | Entry::Status(_)
+                | Entry::Call(_)
+                | Entry::DelegateStarted { .. }
+                | Entry::DelegateEnded { .. }
+                | Entry::Proposal(_)
+                | Entry::LiveRefusal(_) => {}
+            }
+        }
     }
 
     pub(super) fn tick(&self) -> Option<Wall> {

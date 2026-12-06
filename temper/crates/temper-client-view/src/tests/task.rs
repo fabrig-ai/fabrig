@@ -1243,11 +1243,11 @@ fn an_agents_conversation_is_drawn_as_a_chats() {
     assert!(skein_lib::bytes::find(&fixtures::node_text(tree, log), b"Checking the credentials.").is_some());
     assert!(has_style(nodes, look::WORK));
     assert!(named(nodes, Role::Paragraph, b"delegate: Delegated tasks: 17"));
-    super::chat::assert_run_line(tree, b"delegate", b"", &[b"delegate: Delegated tasks: 17"]);
+    super::chat::assert_run_line(tree, b"Delegated", b"", &[b"delegate: Delegated tasks: 17"]);
     let content = children(tree, styled(tree, look::SAYS));
     let first = *content.as_slice().first().expect("message text");
     assert_eq!(fixtures::node_text(tree, first).as_ref(), b"Checking the credentials.");
-    assert!(first < index_of(tree, Role::Disclosure, b"delegate"));
+    assert!(first < index_of(tree, Role::Disclosure, b"Delegated"));
     assert!(!has_style(nodes, look::CARD));
     let mut thread = jig_client::thread::Thread::new(
         TASK,

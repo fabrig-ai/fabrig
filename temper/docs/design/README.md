@@ -388,6 +388,7 @@ forge, temper adds:
   - `client/tui/pages/launchpad.md`: the launchpad and its needs walk.
   - `client/tui/pages/keys.md`: the launchpad's keys: its list's single keys, renaming on a row, the keys screen.
   - `client/tui/pages/chat.md`: a chat's conversation and question.
+  - `client/tui/pages/every-call.md`: Ctrl-t's every call shown, each with its result whole.
   - `client/tui/pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
   - `client/tui/pages/design-session.md`: Ask temper’s document pane and reply choices; the old design session is retired.
 - **`cli/`:** temper's command lines: each binary's package, crate,

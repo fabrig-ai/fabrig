@@ -19,6 +19,7 @@ smith-domain.workspace = true
 workspace = true
 
 [dev-dependencies]
+smith-fake-claude.workspace = true
 smith-protocol-llm-fixtures.workspace = true
 skein-heap.workspace = true
 skein-llm-kit.workspace = true

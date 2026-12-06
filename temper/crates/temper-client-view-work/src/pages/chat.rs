@@ -1229,7 +1229,17 @@ pub(crate) fn conversation_lines(
         None
     };
     let running_run = running && (!run.is_empty() || current.is_some());
-    run.flush(b, current, running_run, words, terminal);
+    let status = if running_run
+        && !agent_run
+        && let Some(root) = proposals
+        && let Some(chat) = root.pages().chat()
+        && chat.writing_call().is_some()
+    {
+        super::chat_line::RunStatus::Writing
+    } else {
+        super::chat_line::RunStatus::running(running_run)
+    };
+    run.flush_status(b, current, status, words, terminal);
     // The accepted prefix stays in the log while the watch holds a refusal.
     if let Some(refused) = refused {
         b.open(Role::Slot);

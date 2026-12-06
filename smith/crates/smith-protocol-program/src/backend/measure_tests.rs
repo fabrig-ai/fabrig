@@ -45,6 +45,143 @@ fn a_partial_text_is_a_delta() {
     assert_eq!(text.as_ref(), b"piece");
 }
 
+const MESSAGE_START: &[u8] = br#"{"type":"stream_event","event":{"type":"message_start","message":{"id":"a"}}}"#;
+
+#[test]
+fn partial_text_and_input_are_selected_independently() {
+    for (text, input) in [(false, false), (true, false), (false, true), (true, true)] {
+        let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active(false));
+        backend.current.request_mut().unwrap().deltas = protocol::Deltas { text, input };
+        let now = env(0);
+        for line in [
+            MESSAGE_START,
+            br#"{"type":"stream_event","event":{"type":"content_block_start","index":0,"content_block":{"type":"thinking"}}}"#,
+            br#"{"type":"stream_event","event":{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}}"#,
+        ] {
+            backend.line(&now, line, &mut up, &mut below);
+            assert!(backend.pop_measure().is_none());
+            assert!(up.is_empty());
+        }
+        backend.line(&now, br#"{"type":"stream_event","event":{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"piece!"}}}"#, &mut up, &mut below);
+        if text {
+            let Some(Measure::Delta { owner, block: 1, text, .. }) = backend.pop_measure() else {
+                panic!("text delta")
+            };
+            assert_eq!(owner, COMPLETION);
+            assert_eq!(text.as_ref(), b"piece!");
+        }
+        assert!(backend.pop_measure().is_none());
+        backend.line(&now, br#"{"type":"stream_event","event":{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"mcp__smith__deliver","input":{}}}}"#, &mut up, &mut below);
+        if input {
+            let Some(Measure::Call { at, owner, index: 2, id, name }) = backend.pop_measure() else {
+                panic!("call start")
+            };
+            assert_eq!(at, now.now);
+            assert_eq!(owner, COMPLETION);
+            assert_eq!(id.as_ref(), b"toolu_1");
+            assert_eq!(name.as_ref(), b"deliver");
+        }
+        assert!(backend.pop_measure().is_none());
+        for partial_json in ["{\"title\":\"caf", "é\"}"] {
+            let line = serde_json::json!({"type":"stream_event","event":{
+                "type":"content_block_delta","index":2_u32,"delta":{"type":"input_json_delta","partial_json":partial_json}
+            }});
+            backend.line(&now, &serde_json::to_vec(&line).unwrap(), &mut up, &mut below);
+            if input {
+                let Some(Measure::Arguments { at, owner, index: 2, bytes }) = backend.pop_measure() else {
+                    panic!("call input")
+                };
+                assert_eq!(at, now.now);
+                assert_eq!(owner, COMPLETION);
+                assert_eq!(bytes.as_ref(), partial_json.as_bytes());
+            }
+            assert!(backend.pop_measure().is_none());
+            assert!(up.is_empty());
+        }
+    }
+}
+
+#[test]
+fn partial_input_obeys_the_stream_bounds() {
+    for (index, fragment, refused) in [
+        (7_u32, "{}", None),
+        (7, "{ }", Some(b"smith: program stream_event: partial text bytes: value 3, bound 2".as_slice())),
+        (8, "{}", Some(b"smith: program stream_event: completion blocks: value 9, bound 8".as_slice())),
+    ] {
+        let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active(false));
+        backend.current.request_mut().unwrap().deltas.input = true;
+        backend.settings.translation.client.answer = 2;
+        let now = env(0);
+        let start = serde_json::json!({"type":"stream_event","event":{
+            "type":"content_block_start","index":7_u32,"content_block":{"type":"tool_use","id":"t","name":"Read"}
+        }});
+        backend.line(&now, MESSAGE_START, &mut up, &mut below);
+        backend.line(&now, &serde_json::to_vec(&start).unwrap(), &mut up, &mut below);
+        let Some(Measure::Call { index: 7, .. }) = backend.pop_measure() else { panic!("start at block bound") };
+        let delta = serde_json::json!({"type":"stream_event","event":{
+            "type":"content_block_delta","index":index,"delta":{"type":"input_json_delta","partial_json":fragment}
+        }});
+        backend.line(&now, &serde_json::to_vec(&delta).unwrap(), &mut up, &mut below);
+        if let Some(refused) = refused {
+            let Some(ToDomain::Failed { detail, .. }) = up.pop() else { panic!("refusal at the stream bound") };
+            assert_eq!(detail.as_ref(), refused);
+            let Some(Measure::Terminal { .. }) = backend.pop_measure() else {
+                panic!("terminal without the oversized delta")
+            };
+        } else {
+            let Some(Measure::Arguments { index: 7, bytes, .. }) = backend.pop_measure() else {
+                panic!("delta at bounds")
+            };
+            assert_eq!(bytes.as_ref(), fragment.as_bytes());
+        }
+        assert!(backend.pop_measure().is_none());
+        assert!(up.is_empty());
+    }
+}
+
+#[test]
+fn fake_claude_names_the_call_before_input_and_completion() {
+    let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active(true));
+    backend.current.request_mut().unwrap().deltas.input = true;
+    let assistant = serde_json::from_slice(
+        br#"{"type":"assistant","message":{"id":"a","model":"fake","content":[
+        {"type":"tool_use","id":"t","name":"Read","input":{"file_path":"note.txt"}}
+    ],"usage":{"input_tokens":10,"output_tokens":5}},"parent_tool_use_id":null}"#,
+    )
+    .unwrap();
+    let records = smith_fake_claude::assistant_records(assistant, None, true);
+    let mut measures = alloc::vec::Vec::new();
+    for (index, record) in records.iter().enumerate() {
+        backend.line(&env(0), &serde_json::to_vec(record).unwrap(), &mut up, &mut below);
+        while let Some(measure) = backend.pop_measure() {
+            measures.push((index, measure));
+        }
+    }
+    let [
+        (_, Measure::Prompt { .. }),
+        (start, Measure::Call { index: 0, id, name, .. }),
+        (input, Measure::Arguments { index: 0, bytes, .. }),
+        (done, Measure::Completion { completion, .. }),
+        (_, Measure::Terminal { .. }),
+    ] = measures.as_slice()
+    else {
+        panic!("expected prompt, call, arguments, completion and terminal: {measures:?}");
+    };
+    let assistant = records.iter().position(|record| record["type"] == "assistant").unwrap();
+    assert!(start < input && *input < assistant && assistant < *done);
+    assert_eq!(records[*start]["event"]["type"], "content_block_start");
+    assert_eq!(records[*input]["event"]["type"], "content_block_delta");
+    assert_eq!(id.as_ref(), b"t");
+    assert_eq!(name.as_ref(), b"Read");
+    assert_eq!(bytes.as_ref(), br#"{"file_path":"note.txt"}"#);
+    assert_eq!(
+        completion.blocks.as_slice(),
+        &[Block::Call { call: id.clone(), tool: name.clone(), input: bytes.clone() }]
+    );
+    let Some(ToDomain::Completed { owner, .. }) = up.pop() else { panic!("completion") };
+    assert_eq!(owner, COMPLETION);
+}
+
 #[test]
 fn an_api_retry_is_a_retry_measure() {
     let fixtures::Harness { mut backend, mut up, mut below } = fixtures::Harness::new(active(true));

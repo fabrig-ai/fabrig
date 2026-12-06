@@ -341,7 +341,7 @@ fn a_note_call_isnt_counted() {
 fn a_failed_note_stays_in_the_disclosure() {
     let root = activity_root(Some(BODY), Mode::Chat, mixed_activity(b"note", true, LATER), ProposalState::NotProposed);
     let view = view(&root, Shell::Browser);
-    let disclosure = f::find(view.tree(), Role::Disclosure, b"note").unwrap();
+    let disclosure = f::find(view.tree(), Role::Disclosure, b"Wrote a note").unwrap();
     assert_eq!(view.tree().find(disclosure).unwrap().description.as_deref(), Some(b"1 failed".as_slice()));
     assert_eq!(styled(view.tree(), look::TOOL_FILE).len(), 1);
     assert!(String::from_utf8_lossy(&f::text(view.tree())).contains(LATER));
@@ -349,11 +349,14 @@ fn a_failed_note_stays_in_the_disclosure() {
 
 #[test]
 fn a_recall_stays_in_the_disclosure() {
-    for (tool, outcome) in [(b"recall".as_slice(), LATER), (b"note", "Unrecognized answer")] {
+    for (tool, name, outcome) in [
+        (b"recall".as_slice(), b"Recalled a note".as_slice(), LATER),
+        (b"note", b"Wrote a note", "Unrecognized answer"),
+    ] {
         let root =
             activity_root(Some(BODY), Mode::Chat, mixed_activity(tool, false, outcome), ProposalState::NotProposed);
         let view = view(&root, Shell::Browser);
-        let disclosure = f::find(view.tree(), Role::Disclosure, tool).unwrap();
+        let disclosure = f::find(view.tree(), Role::Disclosure, name).unwrap();
         assert_eq!(view.tree().find(disclosure).unwrap().description.as_deref(), None);
         assert!(String::from_utf8_lossy(&f::text(view.tree())).contains(outcome));
         assert_eq!(styled(view.tree(), look::TOOL_FILE).len(), 1);
