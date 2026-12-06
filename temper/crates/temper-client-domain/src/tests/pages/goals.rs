@@ -356,7 +356,7 @@ fn each_state_of_the_table_reads() {
         (funds, true, true, 1, State::Needs { funds: true }),
         (paused.clone(), true, false, 0, State::Needs { funds: false }),
         (paused.clone(), false, false, 0, State::Paused),
-        (base.clone(), false, false, 0, State::Planning),
+        (base.clone(), false, false, 0, State::Running),
         (base.clone(), false, true, 0, State::Running),
         (base.clone(), false, false, 1, State::Running),
     ] {
@@ -367,14 +367,12 @@ fn each_state_of_the_table_reads() {
         (&[12, 13, 14][..], false, true, State::Waits(Wait { first: 12, second: Some(13), count: 3, more: false })),
         (&[][..], true, true, State::Waits(Wait { first: 0, second: None, count: 0, more: true })),
         (&[][..], false, true, State::WaitsForRoom),
-        (&[][..], false, false, State::Planning),
+        (&[][..], false, false, State::Running),
     ] {
         let mut chip = base.clone();
         phase(&mut chip, c::ChipPhase::Waiting { dependencies: List::from_boxed(dependencies.into()), more, holds });
         cases.push((chip.clone(), false, false, 0, expected)).unwrap();
-        if expected != State::Planning {
-            cases.push((chip.clone(), false, true, 1, expected)).unwrap();
-        }
+        cases.push((chip.clone(), false, true, 1, expected)).unwrap();
         cases.push((chip, true, false, 0, State::Needs { funds: false })).unwrap();
     }
     for (ending, expected) in [
@@ -415,9 +413,7 @@ fn each_state_of_the_table_reads() {
         assert_eq!(state, *expected, "phase {:?}, needs {needs}", chip.details.phase);
         let filters = match expected {
             State::Needs { .. } => [true, true, false, false],
-            State::Planning | State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => {
-                [true, false, true, false]
-            }
+            State::Paused | State::Waits(_) | State::WaitsForRoom | State::Running => [true, false, true, false],
             State::Landed | State::Closed | State::Failed => [true, false, false, true],
         };
         for (filter, selected) in

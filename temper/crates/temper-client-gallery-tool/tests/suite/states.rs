@@ -1902,6 +1902,7 @@ static HOLDS: [Holds; samples::N] = [
         name: "goal-planning",
         heading: "Planning from forge-cards.md: reading it and the designs it cites.",
         parts: &[
+            Part::Text { text: "running" },
             Part::Text { text: "Proposing tasks from the draft…" },
             Part::Named { role: Role::Figure, name: "Planning" },
         ],
@@ -2984,7 +2985,7 @@ static HOLDS: [Holds; samples::N] = [
                 "CSV import · 1 / 3 · needs funds",
                 "JSON output for tally report · 0 / 2 · needs you",
                 "Make tally sum stream its input · 1 / 2 · running",
-                "CSV export · planning",
+                "CSV export · running",
                 "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                 "CSV import: the quoted-field parser · 2 / 2 · landed ",
                 "The process documents, read aloud · 0 / 1 · closed",
@@ -3029,7 +3030,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Goals {
                 rows: &[
                     "Make tally sum stream its input · 1 / 2 · running",
-                    "CSV export · planning",
+                    "CSV export · running",
                     "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                 ],
             },
@@ -3066,7 +3067,7 @@ static HOLDS: [Holds; samples::N] = [
                     "CSV import · 1 / 3 · needs funds",
                     "JSON output for tally report · 0 / 2 · needs you",
                     "Make tally sum stream its input · 1 / 2 · running",
-                    "CSV export · planning",
+                    "CSV export · running",
                     "Profile tally sum on a 2 GB file · 0 / 1 · paused by you",
                     "CSV import: the quoted-field parser · 2 / 2 · landed ",
                 ],

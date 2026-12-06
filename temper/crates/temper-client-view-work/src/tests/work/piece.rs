@@ -764,7 +764,7 @@ fn a_new_piece_uses_the_way_offer_and_task_bindings() {
         ["temper-flight-tag".as_bytes(), "temper-flight-way-2".as_bytes()]
     );
     assert!(has(&shown, "Getting started: reading what was asked."));
-    assert!(has(&shown, "planning·since 07:54"));
+    assert!(has(&shown, "running·since 07:54"));
     assert!(has(&shown, "Check by area. Details"));
     assert!(styled(&shown, look::PIECE_NEED).is_empty());
     let acts = children(&shown, one(&shown, look::PIECE_ACTS, Role::Slot));

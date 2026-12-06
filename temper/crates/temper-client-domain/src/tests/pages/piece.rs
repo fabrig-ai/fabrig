@@ -593,7 +593,7 @@ fn a_custom_piece_refreshes_on_activity_and_keeps_its_known_sets_on_refusal() {
             after: None,
         })),
     );
-    assert_eq!(world.piece().state(), Some(State::Live(goals::State::Planning)));
+    assert_eq!(world.piece().state(), Some(State::Live(goals::State::Running)));
     assert!(world.piece().headline().is_none());
     assert_eq!(world.piece().way().unwrap().headline.as_ref(), b"Changes checked by area");
     assert_eq!(world.piece().ways().len(), 1);

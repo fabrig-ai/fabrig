@@ -480,6 +480,9 @@ fn the_acts_in_order_by_offer() {
 #[test]
 fn ended_goals_fold_newest_first_and_live_goals_keep_their_order() {
     let mut rows = goals();
+    let live = rows.iter().position(|row| row.chip.phase != c::Phase::Ended).expect("the live goal");
+    rows[live].delegates_done = 0;
+    rows[live].delegates_total = 0;
     rows.push(ended(20, b"S9 failed", 500, c::ChipEnding::Failed(f::goal::text(b"No."))));
     rows.push(ended(
         21,
@@ -498,6 +501,7 @@ fn ended_goals_fold_newest_first_and_live_goals_keep_their_order() {
         c::ChipPhase::Waiting { dependencies: List::from_boxed(Box::new([16])), more: false, holds: false };
     rows.push(waits);
     let mut h = Harness::new(document(), rows);
+    h.rows[live].parts = List::from_boxed(Box::new([f::documents::goal_part(None, Some(TASK))]));
     h.more = true;
     h.settle();
     for words in [f::browser_words(), f::words()] {
@@ -513,6 +517,8 @@ fn ended_goals_fold_newest_first_and_live_goals_keep_their_order() {
             .map(|(i, _)| f::node_text(&tree, i))
             .collect();
         assert!(titles[0].starts_with(b"S7 history"));
+        assert!(skein_lib::bytes::find(&titles[0], b"running").is_some());
+        assert!(skein_lib::bytes::find(&titles[0], b"Planning from the draft.").is_some());
         assert!(titles[1].starts_with(b"S11 waiting"));
         assert!(titles[1].windows(b"waits on S6".len()).any(|w| w == b"waits on S6"));
         assert!(titles[2].starts_with(b"S8 store step"));

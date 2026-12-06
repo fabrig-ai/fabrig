@@ -332,7 +332,6 @@ impl View<'_> {
             State::Needs { .. } => Word::PieceNeeds,
             State::Paused => Word::HomeWorkPaused,
             State::Waits(_) | State::WaitsForRoom => Word::HomeWorkWaiting,
-            State::Planning => Word::GoalPlanning,
             State::Running => Word::Running,
             State::Landed => Word::GoalLandedAlone,
             State::Closed => Word::GoalClosed,

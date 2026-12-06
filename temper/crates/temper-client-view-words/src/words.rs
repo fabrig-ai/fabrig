@@ -975,7 +975,6 @@ pub enum Word {
     GoalWaitingPair,
     GoalWaitingMore,
     GoalWaitingSentence,
-    GoalPlanning,
     GoalLanded,
     GoalDoneAt,
     GoalLandedAlone,
@@ -3024,7 +3023,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Project name refusals add seven literal phrases (client/view-navigation.md, 1).
 // A decision's linked row and facts add fourteen phrases (client/pages/home-decisions.md, 1).
 // The Tasks scrollport's name and Latest add two literals (client/pages/tasks.md, 3).
-const PHRASES: u32 = 3632;
+const PHRASES: u32 = 3631;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3064,10 +3063,10 @@ const PHRASES: u32 = 3632;
 // Choosing ways adds 46 literal and hole segments.
 // The ways rail adds ten literal and hole segments.
 // Project name refusals add seven literal segments.
-const SEGMENTS: u32 = 6820;
+const SEGMENTS: u32 = 6819;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 82795;
-const ALL: [Word; 2830] = [
+const ENGLISH_BYTES: u32 = 82787;
+const ALL: [Word; 2829] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3980,7 +3979,6 @@ const ALL: [Word; 2830] = [
     Word::GoalWaitingPair,
     Word::GoalWaitingMore,
     Word::GoalWaitingSentence,
-    Word::GoalPlanning,
     Word::GoalLanded,
     Word::GoalDoneAt,
     Word::GoalLandedAlone,
@@ -6857,7 +6855,7 @@ impl Word {
             Self::GoalWaitingPair => 3292,
             Self::GoalWaitingMore => 3293,
             Self::GoalWaitingSentence => 3294,
-            Self::GoalPlanning => 3257,
+            // 3257 is reserved.
             Self::GoalLanded => 3258,
             Self::GoalDoneAt => 4115,
             Self::GoalLandedAlone => 3259,
@@ -10111,7 +10109,6 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::GoalWaitingPair => (&[b"waits on ", b" and ", b""], &[Name, Name]),
         Word::GoalWaitingMore => (&[b"waits on ", b"+ tasks"], &[Number]),
         Word::GoalWaitingSentence => (&[b"", b"."], &[Name]),
-        Word::GoalPlanning => (&[b"planning"], &[]),
         Word::GoalLanded => (&[b"landed ", b""], &[Name]),
         Word::GoalDoneAt => (&[b"done ", b""], &[Name]),
         Word::GoalLandedAlone => (&[b"landed"], &[]),

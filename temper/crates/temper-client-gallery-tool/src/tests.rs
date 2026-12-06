@@ -138,7 +138,7 @@ fn goal_pages_hold_reports_counts_and_only_their_needs() {
         ("goal-running", 108, 6, 9, State::Running, true),
         ("goal-needs-funds", 108, 6, 9, State::Needs { funds: true }, true),
         ("goal-needs-question", 118, 1, 3, State::Needs { funds: false }, true),
-        ("goal-planning", 122, 0, 0, State::Planning, false),
+        ("goal-planning", 122, 0, 0, State::Running, false),
         ("goal-paused", 108, 6, 9, State::Paused, true),
         ("goal-landed", 123, 2, 2, State::Landed, true),
         ("goal-landed-open", 123, 2, 2, State::Landed, true),

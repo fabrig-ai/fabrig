@@ -714,7 +714,7 @@ fn a_tenth_goal_beyond_the_head_updates_dashboard_and_work_without_reopening() {
             goals.report(tenth).is_some(),
             row.delegates_total
         ),
-        temper_client_domain::pages::goals::State::Planning,
+        temper_client_domain::pages::goals::State::Running,
         "the tenth goal is {:?}: {:?}",
         row.chip.details.phase,
         row.chip
