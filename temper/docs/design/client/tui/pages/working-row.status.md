@@ -14,4 +14,3 @@
   conversation as Codex's does in a terminal's normal screen, whose
   scrollback takes it away too. The goal's designer's choice,
   2026-12-04.
-- **Not yet:** 1, *While a kept chat catches up*: the row has no case for a kept chat catching up. [in flight: change 36583]
