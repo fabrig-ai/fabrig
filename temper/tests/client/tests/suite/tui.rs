@@ -405,7 +405,8 @@ fn reopening_an_idle_role_talk_does_not_repeat_seen_or_documents() {
     let opened = tui.traffic.take().expect("observed traffic while opening");
     let limits = temper_client_shell_tui::limits::tui().native.client.client.domain;
     let link = jig_client_protocol_link::Limits::new(limits, limits.requests.requests).expect("link limits");
-    let task_documents = opened.documents.iter().filter_map(|delivery| {
+    let task_documents = opened.documents.iter().filter_map(|record| {
+        let delivery = &record.delivery;
         if delivery.document.owner != wire::Owner::Jig {
             return None;
         }

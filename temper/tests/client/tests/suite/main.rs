@@ -42,6 +42,7 @@ mod project_delete;
 mod project_fund;
 mod project_visibility;
 mod push;
+mod quiet_chat;
 mod reading;
 mod recovery;
 mod remembered_page;

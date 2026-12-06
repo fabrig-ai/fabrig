@@ -3,7 +3,7 @@
 use crate::{app::Temper, front::Joint};
 use jig_client_kit::harness::{ClientId, Until, World};
 use jig_client_protocol_wire::{self as wire, Record as _};
-use skein_lib::{Duration, Reader, Secret};
+use skein_lib::{Duration, Reader, Secret, Time};
 use skein_ui_screen::Size;
 use skein_ui_screen_terminal::Key;
 use temper_client_shell_tui::{
@@ -22,12 +22,49 @@ pub enum File {
     Engine,
 }
 
-/// Observe the native host's keyed Seen requests and whole stream deliveries.
+/// Observe the native host's watch openings, Seen requests and whole stream deliveries.
 #[derive(Default)]
 pub struct Traffic {
     pub requests: usize,
     pub seen: Vec<wire::SeenThrough>,
-    pub documents: Vec<wire::Delivery>,
+    pub openings: Vec<wire::Open>,
+    pub documents: Vec<ReceivedDocument>,
+}
+
+/// The whole record as delivered to the host, with its size before decoding.
+pub struct ReceivedDocument {
+    pub at: Time,
+    pub bytes: usize,
+    pub delivery: wire::Delivery,
+}
+
+impl Traffic {
+    fn exchange(&mut self, message: &jig_client::Message) {
+        use jig_client::Message;
+        match message {
+            Message::Watch(bytes) => {
+                self.openings.push(wire::Open::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("watch opening"))
+            }
+            Message::Batch(bytes) => {
+                let batch = wire::Batch::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("batch");
+                for member in batch.members.into_boxed() {
+                    if let wire::Member::Open(open) = member {
+                        self.openings.push(open);
+                    }
+                }
+            }
+            Message::Request(bytes) => {
+                let keyed = wire::Keyed::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("keyed request");
+                if keyed.owner == wire::Owner::Jig
+                    && let wire::Ask::Seen(seen) =
+                        wire::Ask::decode(&wire::CEILINGS, &mut Reader::new(&keyed.request)).expect("jig request")
+                {
+                    self.seen.push(seen.through);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 pub struct Tui {
@@ -41,6 +78,8 @@ pub struct Tui {
     pub reads: usize,
     pub notes: Vec<Note>,
     pub frames: Vec<String>,
+    /// Keep a frame after every report if the story observes intermediate screens.
+    pub record_frames: bool,
     pub sign_in_sends: usize,
     pub lends: Vec<Lend>,
     pub unlends: usize,
@@ -158,6 +197,7 @@ impl Tui {
             reads: 0,
             notes: Vec::new(),
             frames: Vec::new(),
+            record_frames: true,
             sign_in_sends: 0,
             lends: Vec::new(),
             unlends: 0,
@@ -193,7 +233,11 @@ impl Tui {
     pub fn press(&mut self, world: &mut World<Temper, Joint>, keys: Vec<Key>) {
         for key in keys {
             self.clocks(world);
-            self.text();
+            if self.record_frames {
+                self.text();
+            } else {
+                self.host.frame();
+            }
             self.report(world, Report::Key(key));
         }
     }
@@ -226,7 +270,7 @@ impl Tui {
                         && let wire::StreamEvent::Delivery(delivery) =
                             wire::StreamEvent::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("stream record")
                     {
-                        traffic.documents.push(delivery);
+                        traffic.documents.push(ReceivedDocument { at: now, bytes: bytes.len(), delivery });
                     }
                     self.report(world, Report::Heard(event));
                 }
@@ -239,7 +283,9 @@ impl Tui {
 
     pub fn text(&mut self) -> String {
         let text = String::from_utf8(self.host.frame().text().into_vec()).expect("UTF-8 frame");
-        self.frames.push(text.clone());
+        if self.record_frames {
+            self.frames.push(text.clone());
+        }
         text
     }
 
@@ -259,7 +305,9 @@ impl Tui {
 
     fn report(&mut self, world: &mut World<Temper, Joint>, report: Report) {
         let duties = self.host.report(report);
-        self.text();
+        if self.record_frames {
+            self.text();
+        }
         self.carry(world, duties);
     }
 
@@ -270,15 +318,9 @@ impl Tui {
         }
         for request in duties.asked {
             if let Some(traffic) = &mut self.traffic
-                && let jig_client::Request::Exchange { message: jig_client::Message::Request(bytes), .. } = &request
+                && let jig_client::Request::Exchange { message, .. } = &request
             {
-                let keyed = wire::Keyed::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("keyed request");
-                if keyed.owner == wire::Owner::Jig
-                    && let wire::Ask::Seen(seen) =
-                        wire::Ask::decode(&wire::CEILINGS, &mut Reader::new(&keyed.request)).expect("jig request")
-                {
-                    traffic.seen.push(seen.through);
-                }
+                traffic.exchange(message);
             }
             if let jig_client::Request::Exchange { message: jig_client::Message::ApprovalAsk(_), .. } = &request {
                 self.approval_asks += 1;
