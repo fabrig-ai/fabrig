@@ -384,6 +384,7 @@ forge, temper adds:
   - `client/pages/accounts.md`: the accounts page and connecting an account.
   - `client/pages/accounts-words.md`: the accounts' phrasebook, waits and sign-in words.
   - `client/tui/pages/README.md`: the TUI's state, shared words, foot and commands.
+  - `client/tui/pages/header.md`: the two-line header on the launchpad, welcome and starting screens.
   - `client/tui/pages/sign-in.md`: signing in and renewing from the engine's link, and at a deployment by name.
   - `client/tui/pages/refused.md`: the screen for a build the engine refuses.
   - `client/tui/pages/launchpad.md`: the launchpad and its needs walk.

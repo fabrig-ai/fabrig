@@ -129,7 +129,7 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 | `clocks` | now and wall, in nanoseconds, at the host's making | (shared) |
 | `screen` | rows, columns, `dark`, `light` or `none` | the start's size and the scheme the terminal says, `none` where it says none (`theme.md`) |
 | `background` | red, green and blue, each a number | the terminal's answer to OSC 11, when the start has one (`host.md`, 1, `Start.background`) |
-| `plain` | none | when the start's terminal draws no mark (`host.md`, 1, `Start.plain`; `pages/README.md`, 3) |
+| `plain` | none | when the start's terminal draws no mark (`host.md`, 1, `Start.plain`; `pages/header.md`) |
 | `version` | the build as bytes | the start's `version`, when it is not empty (`host.md`, 1) |
 | `address` | the origin as `Origin::print` prints it, as bytes; a bare `HOST:PORT`, as a recording made before it holds, reads as `http://HOST:PORT` | the start's origin (`README.md`, 1) |
 | `local` | none | when the start has an engine's link file to read (`host.md`, 1, `Start.local`) |
@@ -700,7 +700,7 @@ As the browser's (`../web/journeys.md`, section 7), on the TUI's print:
   a key that swaps `tui-dark` for `tui-light` is a request's.
 - **The place "box" in a journey:** the world's TUI is not on a box and
   reads no engine's link file (`../journey-walks.md`, 3.3). The launchpad
-  header names the service's address, not a local box (`pages/README.md`,
-  3). A conversation's composer rule does not name either.
+  header names the service's address, not a local box (`pages/header.md`).
+  A conversation's composer rule does not name either.
 - **A resize in a walk:** a recording keeps it and replays it as a
   report; a walk has no line for it until a journey needs one.

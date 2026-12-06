@@ -7,6 +7,7 @@
 - `box-lending.md`: lending its terminal.
 - `box-web.md`: opening the browser.
 - `pages/README.md`: the TUI's state, shared words, foot and commands.
+- `pages/header.md`: the two-line header on the launchpad, welcome and starting screens.
 - `pages/sign-in.md`: signing in and renewing from the engine's link.
 - `pages/refused.md`: the screen for a build the engine refuses.
 - `pages/launchpad.md`: the launchpad, its tabs and their list, and walking what needs you.

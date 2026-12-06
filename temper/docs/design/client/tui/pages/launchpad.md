@@ -41,7 +41,7 @@ its Chats tab open, the box holding the focus:
  ● Live · Hello · Claude Opus 5.5 · high                       3 need you · Tab
 ```
 
-- **Its parts, in order:** the header (`README.md`, 3); the tab row
+- **Its parts, in order:** the header (`header.md`); the tab row
   (below); the open tab, one at a time: Chats (4), Needs you (5), Team
   (7), Status (3) or Config (`config.md`); then the notes (7); then the foot (`README.md`,
   *The foot*). The user's request of 2026-12-05, agreed with its mocks:
@@ -50,7 +50,7 @@ its Chats tab open, the box holding the focus:
   panel are, and Start goes, `/ask`, `/talk` and `/web` staying
   commands (`README.md`, 2).
 - **The tab row,** the region `tui-tabs` under the header and the blank
-  row the header keeps under it (`README.md`, 3), on every tab, which
+  row the header keeps under it (`header.md`), on every tab, which
   stays in view whatever the open tab holds (`../theme.md`, *Its regions*):
   the tabs' names in this order, "Chats", "Needs you", "Team", "Status",
   "Config" (the user's request of 2026-12-05, `config.md`),
@@ -103,7 +103,7 @@ its Chats tab open, the box holding the focus:
   word of 2026-11-27): the list's keys reach them and Enter opens one
   (`keys.md`).
 - **Before a project:** before `me`, "Connecting to PLACE", PLACE as
-  the header's second line names it (`README.md`, 3), the state
+  the header's second line names it (`header.md`), the state
   "Connecting"; *out of date,* in front of a box: the view's "This
   temper is out of date: run the temper the engine runs.", the state
   "Out of date"; out of front, the screen of a build refused stands in
@@ -123,8 +123,8 @@ its Chats tab open, the box holding the focus:
   projects' needs are one line under Needs you (5), `/project` goes to
   another (`projects.md`, 1), and the TUI opens on the project last
   visited (`../host.md`, 1, *Its pages*); the header is two lines,
-  the mark, the build and the place, and names no project (`README.md`,
-  3), where the mockups frame the project and the deployment, the
+  the mark, the build and the place, and names no project (`header.md`),
+  where the mockups frame the project and the deployment, the
   project named on the quiet line: the user's request `tui-14` of
   2026-11-15; the sections are tabs (above), Where you left off is
   Chats, chats alone, and the headline and the brief are the Status tab's, read

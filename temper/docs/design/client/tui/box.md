@@ -197,7 +197,7 @@ start and stop are this section's own.
   setting up in the browser, without listing tour commands. Other tabs,
   work in flight, Connecting, out of date and a sign-in not kept are
   drawn as on any launchpad. The header names no playground
-  (`pages/README.md`, 3): the quiet line does.
+  (`pages/header.md`): the quiet line does.
 - **`/tour NAME`** is sent from the launchpad box in the running
   playground's project. It uses the same keyed `StartTour` as the
   browser (`../forge/family.md`, 7.1). On success, the still-current
@@ -355,7 +355,7 @@ Stop the box? csv-export's running task stops with it.
 "box" at the default port, 8367, and "box:PORT" at another,
 `temper_client_tui::place(address, true)`, as the look request
 `tui-chat-title-below` names a box's, in the rule above a chat's box.
-The header says "temper box" in its stead (`pages/README.md`, 3).
+The header says "temper box" in its stead (`pages/header.md`).
 
 ## 11. State, events, words and tokens
 

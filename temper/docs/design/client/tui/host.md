@@ -28,7 +28,7 @@ The TUI's host and seam are split from [the TUI](README.md).
       pub credential: Option<skein_lib::Secret>,      // DIRECTORY/token's
       pub note: Option<temper_client_tui::Note>,      // DIRECTORY/sign-in's, for this address
       pub project: Option<u32>,                       // DIRECTORY/project's, the project last visited
-      pub plain: bool,                                // a terminal that draws no mark (`pages/README.md`, 3)
+      pub plain: bool,                                // a terminal that draws no mark (`pages/header.md`)
       pub version: Box<[u8]>,                         // the build, as `temper --version` prints it after "temper "
   }
   pub enum Report { Start(Start), Due, Key(skein_ui_screen_terminal::Key), Resize(skein_ui_screen::Size),
@@ -79,7 +79,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   `Apple_Terminal`, and the build the header names, `temper-version`'s
   version and commit as `temper --version` prints them after "temper ",
   "0.0.0 (b948f40d6df1)", which the binary hands down, since no library
-  links `temper-version` (`pages/README.md`, 3); `Local`,
+  links `temper-version` (`pages/header.md`); `Local`,
   the engine's link file read for the duty `local`, its bytes or none;
   `Due`, the root's
   deadline reached; `Key`, one key as skein's decoder made it (skein's

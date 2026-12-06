@@ -124,7 +124,7 @@ It covers:
 - **The place named:** where a box names its place "box", a deployment
   by name names it by NAME, `dev.fabrig.ai`, with `:PORT` where the port
   isn't 443. That is the header's second line
-  (`../client/tui/pages/README.md`, 3), not the rule above the box
+  (`../client/tui/pages/header.md`), not the rule above the box
   (`../client/tui/pages/chat.md`, 1). A loopback engine keeps `HOST:PORT`
   where the TUI doesn't name it as a box.
 - **Every address the TUI opens is the origin's:** the approval's tab
