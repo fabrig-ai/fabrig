@@ -89,8 +89,8 @@ lives. The playground's start, its acts and its reset are
 2. The forge's part is built at the names the numbers give, by the
    composition that holds the fake forge; it answers each head's
    commit and each pull request's number, which the rows name.
-3. The rows are built from the seed, the numbers, the forge's answers
-   and the start's time.
+3. The rows are built from the seed, the numbers, the forge's answers,
+   the deployment's facts (section 3.3) and the start's time.
 4. One commit, through the store's ordinary commit, saves the moved
    deployment row and every row.
 5. The engine opens on the store by its restart (section 4).
@@ -111,6 +111,13 @@ or not at all, so a refused commit leaves the store as it was.
   whole, projection plans, the landing's state rebuilt at catch-up,
   status queues, and the connector's outbox (jig's
   `domain/engine/restart.md`, 1 and 3).
+- **The deployment's facts as registration writes them:** where an
+  ordinary row carries a fact of the deployment, the laid row carries
+  the same, from the composition's deployment and never from the seed:
+  the project's settings, adoption and funding; a change's reviewer, or
+  its landing finds none to review it; a parked run's proof names the
+  deployment's model endpoint, or the run starts afresh and its laid
+  conversation is not continued.
 - **No run at arrival:** every agent task is parked or ended, and no
   attempt is claimed or running, so the restart adopts none.
 - **Store and forge agree:** each branch, head, pull request and check
