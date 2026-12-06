@@ -643,6 +643,13 @@ fn the_standing_role_resumes_in_parts_and_keeps_its_period_budget() {
     assert_eq!(template.executor, TemplateExecutor::Chosen);
     assert_eq!(template.budget, TemplateBudget::Given);
     assert_eq!(template.deadline, TemplateDeadline::None);
+    assert_eq!(
+        template.cadence,
+        Some(jig_domain_tasks::Cadence {
+            anchor: skein_lib::Wall::from_nanos(1_796_623_200_000_000_000), // 2026-12-07 06:00 UTC
+            period: skein_lib::Duration::from_secs(604_800),                // 7 days
+        }),
+    );
     assert_eq!(template.tracked, None);
     assert_eq!(template.label, 3);
     assert_eq!(
@@ -659,7 +666,7 @@ fn the_milestone_is_a_tracked_requester_ended_gathering_template() {
     use jig_domain_people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
     use jig_domain_tasks::{Contract, EndedBy, Flags, Retention};
     let engine = single_engine();
-    let mut defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let template = defaults.templates.iter().find(|template| template.number == 8).expect("milestone template");
     assert_eq!(
         *template,
@@ -691,13 +698,7 @@ fn the_milestone_is_a_tracked_requester_ended_gathering_template() {
             assert!(role.authority.delegation.kinds.contains(&jig_domain_authority::Executor::Procedure(2)));
         }
     }
-    defaults.providers = config::llm::provider_values(&engine.llm);
-    let current = jig_domain_core::settings::Current::new(defaults, &engine.limits.core, &[]);
-    let core = config::core(&engine, [1; 16], 7);
-    assert_eq!(
-        jig_domain_core::settings::check(&current, &core.settings, &core.connectors, &engine.limits.core),
-        Ok(())
-    );
+    jig_accepts_stock_settings(defaults, &engine);
 }
 
 #[test]
@@ -852,7 +853,7 @@ fn the_specialized_roles_keep_the_standing_policy_and_load_their_parts() {
 }
 
 #[test]
-fn the_standing_role_talks_keeps_a_session_line_and_sets_its_weekly_report() {
+fn the_standing_role_talks_keeps_a_session_line_and_reports_at_its_cadence() {
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let charter = defaults.charters.iter().find(|charter| charter.number == 13).expect("standing role charter");
@@ -870,10 +871,34 @@ fn the_standing_role_talks_keeps_a_session_line_and_sets_its_weekly_report() {
     assert!(shared.contains("write the note described `report` in your own task scope, whole, replacing last week's"));
     assert!(shared.contains("what you spent, from your brief's period line"));
     let first = core::str::from_utf8(&charter.parts[0].instructions).unwrap();
-    assert!(first.contains("Set a timer for Mondays at 06:00 UTC, repeating every week, for your weekly report"));
-    assert!(first.contains("say in your Now that it is set"));
+    assert!(shared.contains("At each turn of your cadence (`cadence`), you wake to write your weekly report"));
+    assert!(!shared.contains("your timer wakes you"));
+    assert!(!first.contains("weekly report"));
     let work = core::str::from_utf8(&charter.parts[1].instructions).unwrap();
-    assert!(work.contains("If your Now doesn't say that your weekly report's timer is set, set it"));
+    assert!(!work.contains("weekly report"));
+}
+
+#[test]
+fn jig_accepts_every_stock_standing_charter_with_a_cadence_part() {
+    use jig_domain_tasks::Reasons;
+    let engine = single_engine();
+    let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
+    for number in [13, 14, 15, 16] {
+        let charter =
+            defaults.charters.iter().find(|charter| charter.number == number).expect("stock standing charter");
+        assert!(charter.parts.iter().any(|part| part.on.0 & Reasons::CADENCE.0 != 0), "charter {number}");
+    }
+    jig_accepts_stock_settings(defaults, &engine);
+}
+
+fn jig_accepts_stock_settings(mut defaults: jig_domain_core::settings::Defaults, engine: &config::Engine) {
+    defaults.providers = config::llm::provider_values(&engine.llm);
+    let current = jig_domain_core::settings::Current::new(defaults, &engine.limits.core, &[]);
+    let core = config::core(engine, [1; 16], 7);
+    assert_eq!(
+        jig_domain_core::settings::check(&current, &core.settings, &core.connectors, &engine.limits.core),
+        Ok(())
+    );
 }
 
 #[test]

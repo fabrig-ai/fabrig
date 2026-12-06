@@ -7,7 +7,7 @@ Standing roles: start, list, read their status or report, and talk.
 ## role start
 
 ```
-role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAME]... [--may-set VALUE]... [--may-tighten VALUE]... [--hears TOPIC]... --key KEY
+role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAME]... [--may-set VALUE]... [--may-tighten VALUE]... [--hears TOPIC]... [--cadence TIME/PERIOD] --key KEY
   --project PROJECT: a project's name or number; required. The project
   --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; required. The budget each period, as task show prints budgets
   TEXT (text): text, at most 1048576 bytes, or - to read stdin; required. What the role owns and how
@@ -16,6 +16,7 @@ role start --project PROJECT --budget AMOUNT TEXT [--charter CHARTER] [--way NAM
   --may-set VALUE: text, at most 1048576 bytes; repeated, at most 8. A value the role may set; requires --way
   --may-tighten VALUE: text, at most 1048576 bytes; repeated, at most 8. A value the role may only tighten; requires --way
   --hears TOPIC: text, at most 1048576 bytes; repeated, at most 4. One forge topic the role hears; at most four
+  --cadence TIME/PERIOD: text, at most 1048576 bytes; optional. First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence
 Start a standing role from template 7
 Prints: `done: task N, role`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record role_create.

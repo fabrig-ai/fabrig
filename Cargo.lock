@@ -6710,6 +6710,7 @@ version = "0.0.0"
 dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
+ "jig-domain-contract",
  "skein-json",
  "skein-lib",
  "skein-ui",

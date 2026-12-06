@@ -1419,6 +1419,7 @@ pub const ROLE_START_AT: u8 = 72;
 pub const ROLE_LIST_AT: u8 = 73;
 pub const ROLE_SHOW_AT: u8 = 74;
 pub const ROLE_TALK_AT: u8 = 75;
+pub(crate) const ROLE_START_CADENCE: u8 = 8;
 /// Standing roles (client/ctl/tools-reads.md, 1, and client/ctl/tools-acts.md, 1).
 pub const ROLE_START: Tool = Tool {
     name: b"role start",
@@ -1434,6 +1435,7 @@ pub const ROLE_START: Tool = Tool {
         super::table::repeated(b"may-set", b"VALUE", Kind::Literal, 8, b"A value the role may set; requires --way"),
         super::table::repeated(b"may-tighten", b"VALUE", Kind::Literal, 8, b"A value the role may only tighten; requires --way"),
         super::table::repeated(b"hears", b"TOPIC", Kind::Literal, temper_protocol_ways::HEARS_LIMIT, b"One forge topic the role hears; at most four"),
+        flag(b"cadence", b"TIME/PERIOD", Kind::Literal, Optional, b"First turn and period, as 2026-12-07T06:00Z/7d; whole m, h or d from 1h to 366d. Defaults to template 7's cadence"),
     ]],
     keyed: Keyed::Required,
     area: 2,

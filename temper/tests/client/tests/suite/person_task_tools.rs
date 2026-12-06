@@ -1,6 +1,7 @@
 //! Revisioned ctl answers wake the real requesting goal (temper/docs/design/client/ctl/areas.md;
 //! jig/docs/design/client/domain/contract/requests.md, 2).
 use jig_domain_tasks as tasks;
+use skein_lib::{Time, Wall};
 use temper_client_tools::jig::{
     Printed,
     call::{Parsed, Value, Values},
@@ -276,7 +277,9 @@ fn role_configuration() -> engine::Config {
 
 pub(super) const ROLE_NOW: &str = "Tests are green.\nWaiting for a change, then check its tests.";
 fn start_standing_role() -> (Ctl, u64) {
-    let mut ctl = standing_ctl(false);
+    start_standing_role_in(standing_ctl(false, None))
+}
+fn start_standing_role_in(mut ctl: Ctl) -> (Ctl, u64) {
     let started = ctl.call(
         &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
         None,
@@ -606,57 +609,85 @@ fn role_read(ctl: &mut Ctl, read: jig_domain_core::reads::Read) -> jig_domain_co
         .expect("role read answered")
 }
 
+// Template 7's first turn, Monday 2026-12-07 06:00 UTC (domain/agent/standing.md, 2).
+const STOCK_TURN: Wall = Wall::from_nanos(1_796_623_200_000_000_000);
+
 #[test]
-fn a_stock_owners_standing_role_sets_a_weekly_timer_and_writes_its_report() {
+fn a_stock_owners_standing_role_reports_at_its_cadence() {
     use jig_domain_core::{
         documents::Document,
-        reads::{Answer, PageRow, Read},
+        reads::{Answer, Read},
     };
-    use skein_lib::{Duration, Wall};
-    // The first Monday after the world's epoch, at 06:00 UTC.
-    const MONDAY: Duration = Duration::from_secs(4 * 24 * 60 * 60 + 6 * 60 * 60);
-    const WEEK: Duration = Duration::from_secs(7 * 24 * 60 * 60);
     const REPORT: &str = "This week: tests landed; chose focused checks for my owner; waiting on CI; spent 2.";
-    let (mut ctl, task) = start_standing_role();
-    let run = ctl.front.assignments.last().expect("standing role assigned").clone();
-    assert_eq!(run.task, task);
-    let input = format!(r#"{{"kind":"timer","at":{},"period":{}}}"#, MONDAY.as_nanos(), WEEK.as_nanos());
-    let (answer, failed) = temper_engine_domain_world::host_tool::host_tool(
-        &mut ctl.front.engine,
-        &run,
-        1,
-        b"subscribe",
-        input.as_bytes(),
-    );
-    assert!(!failed, "{}", String::from_utf8_lossy(&answer));
-    let Answer::Document(document) = role_read(&mut ctl, Read::Task { task }) else { panic!("role document") };
-    let Document::Task(document) = document.as_ref() else { panic!("task document") };
-    assert_eq!(document.subscriptions.len(), 1);
-    assert_eq!(
-        document.subscriptions.get(0).expect("weekly timer").kind,
-        tasks::SubscriptionKind::Timer { at: Wall::from_nanos(MONDAY.as_nanos()), period: Some(WEEK) }
-    );
+    let (mut ctl, task) = parked_stock_role();
+    advance_standing_world(&mut ctl.front, STOCK_TURN);
+    let run = ctl.front.assignments.last().expect("cadence assignment").clone();
+    assert_cadence_run(&ctl, task, &run);
     let input =
         format!(r#"{{"scope":{{"kind":"goal","project":1,"goal":{task}}},"description":"report","body":"{REPORT}"}}"#);
     let (answer, failed) =
-        temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &run, 2, b"note", input.as_bytes());
+        temper_engine_domain_world::host_tool::host_tool(&mut ctl.front.engine, &run, 1, b"note", input.as_bytes());
     assert!(!failed, "{}", String::from_utf8_lossy(&answer));
-    let Answer::Page(page) = role_read(
-        &mut ctl,
-        Read::ScopedNotes {
-            scope: jig_domain_notes::Scope::Goal { project: 1, goal: task },
-            description: Some(b"report".as_slice().into()),
-            from: None,
-        },
-    ) else {
-        panic!("report notes")
-    };
-    assert_eq!(page.rows.len(), 1);
-    let PageRow::Note(note) = page.rows.get(0).expect("report row") else { panic!("report note") };
-    assert_eq!(note.description.bytes.as_ref(), b"report");
-    assert_eq!(note.body.bytes.as_ref(), REPORT.as_bytes());
-    assert!(!note.cut);
-    assert!(page.next.is_none());
+    let Answer::Document(document) = role_read(&mut ctl, Read::Task { task }) else { panic!("role document") };
+    let Document::Task(document) = document.as_ref() else { panic!("task document") };
+    assert!(document.subscriptions.is_empty(), "the cadence does not set a timer subscription");
+    let shown = ctl.text(&[b"role", b"show", task.to_string().as_bytes(), b"--report"]);
+    assert!(shown.contains("report: note "), "{shown}");
+    assert!(shown.lines().any(|line| line == REPORT), "{shown}");
+}
+
+#[test]
+fn a_stock_roles_missed_turn_is_taken_once_across_restarts() {
+    // Stop before Monday's turn and reopen one minute after it.
+    const REOPEN: Wall = Wall::from_nanos(1_796_623_260_000_000_000);
+    let (mut ctl, task) = parked_stock_role();
+    restart_standing_engine(&mut ctl, REOPEN);
+    let run = ctl.front.engine.last_assignment();
+    assert_cadence_run(&ctl, task, &run);
+    role_turn_reading(&mut ctl.front, &run, run.messages[0].number, b"This week's report is ready.");
+    role_park(&mut ctl, &run);
+
+    restart_standing_engine(&mut ctl, REOPEN);
+    let driver = &ctl.front.engine;
+    let parked = driver.task(task).expect("restored role");
+    assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(parked.inbox.is_empty(), "the taken turn was not delivered again");
+    assert!(!driver.delivered.iter().any(|delivery| matches!(
+        delivery, engine::Delivery::Assigned { assignment, .. } if assignment.task == task
+    )));
+}
+
+fn parked_stock_role() -> (Ctl, u64) {
+    // Sign in one second before the turn, within the world's sign-in lifetime.
+    const BEFORE_TURN: Wall = Wall::from_nanos(1_796_623_199_000_000_000);
+    let (mut ctl, task) = start_standing_role_in(standing_ctl(false, Some(BEFORE_TURN)));
+    let initial = ctl.front.assignments.last().expect("standing role assigned").clone();
+    role_park(&mut ctl, &initial);
+    (ctl, task)
+}
+
+fn assert_cadence_run(ctl: &Ctl, task: u64, run: &engine::Assignment) {
+    let driver = &ctl.front.engine;
+    let row = driver.task(task).expect("standing role");
+    assert_eq!(
+        row.run().expect("standing run").reasons,
+        tasks::Reasons::CADENCE,
+        "role at {:?}: {:?}",
+        row.phase,
+        row.cadence(),
+    );
+    assert_eq!(run.task, task);
+    assert_eq!(run.attempt, row.attempt);
+    let [message] = run.messages.as_ref() else { panic!("one cadence message, got {:?}", run.messages) };
+    assert_eq!(message.kind, tasks::MessageKind::Cadence { turn: STOCK_TURN });
+}
+
+fn restart_standing_engine(ctl: &mut Ctl, wall: Wall) {
+    use temper_engine_domain_world::direct::Driver;
+    let driver = &mut ctl.front.engine;
+    *driver = Driver::from_store_at(driver.store.fork(), driver.restart_configuration(), &driver.env.limits, wall);
+    driver.settle();
+    standing_worker(driver);
 }
 
 fn sign_in_stranger(ctl: &mut Ctl) -> u64 {
@@ -905,9 +936,9 @@ fn a_person_choice_code_reaches_the_asker_and_ctl() {
     result_projections(&mut ctl, goal, child);
 }
 
-fn standing_ctl(budgets_on: bool) -> Ctl {
+fn standing_ctl(budgets_on: bool, wall: Option<Wall>) -> Ctl {
     use temper_client_world::front::engine_limits;
-    use temper_engine_domain_world::{protocol, store::Store};
+    use temper_engine_domain_world::store::Store;
     let mut bounds = engine_limits();
     bounds.tasks.charters = 13;
     bounds.people.initial_owners = 2;
@@ -918,7 +949,7 @@ fn standing_ctl(budgets_on: bool) -> Ctl {
     bounds.tasks.inbox_bytes = bounds.tasks.message_bytes * bounds.tasks.inbox_messages;
     bounds.journal.run_bytes = 16_384;
     let make = if budgets_on { Joint::with_engine_budgets_on } else { Joint::with_engine };
-    let front = make(
+    let mut front = make(
         fixtures::SEED,
         &fixtures::domain_limits(),
         Store::with_limits(&bounds),
@@ -926,23 +957,35 @@ fn standing_ctl(budgets_on: bool) -> Ctl {
         &bounds,
         1,
     );
+    if let Some(wall) = wall {
+        advance_standing_world(&mut front, wall);
+    }
     let (mut front, root) = fixtures::tools_on(front, fixtures::SEED);
     front.engine.send(engine::Event::Worker(engine::WorkerInput::Link { channel: WORKER, link: engine::Link::Lost }));
     front.engine.settle();
-    let mut hello = protocol::hello_slots(WORKER, 1, Box::new([]));
+    standing_worker(&mut front.engine);
+    Ctl::new(front, root)
+}
+fn advance_standing_world(front: &mut Joint, wall: Wall) {
+    use jig_client_kit::harness::Front;
+    front.engine.fire_at(skein_lib::Duration::from_nanos(wall.as_nanos()));
+    front.engine.settle();
+    let _callbacks = front.poll(Time::from_nanos(wall.as_nanos()), wall);
+}
+fn standing_worker(driver: &mut temper_engine_domain_world::direct::Driver) {
+    let mut hello = temper_engine_domain_world::protocol::hello_slots(WORKER, 1, Box::new([]));
     if let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut hello
     {
         hello.bounds.time = skein_lib::Duration::from_secs(28_800);
         hello.bounds.turns = 800;
-        hello.bounds.message_bytes = bounds.tasks.message_bytes;
+        hello.bounds.message_bytes = driver.env.limits.tasks.message_bytes;
     }
-    front.engine.send(hello);
-    front.engine.settle();
-    Ctl::new(front, root)
+    driver.send(hello);
+    driver.settle();
 }
 #[test]
 fn a_started_standing_role_has_its_budget_on_how_work_runs() {
-    let mut ctl = standing_ctl(true);
+    let mut ctl = standing_ctl(true, None);
     let started = ctl.call(
         &[b"role", b"start", b"--project", b"1", b"--budget", b"0.50", b"Owns the tests", b"--key", b"tests-role"],
         None,
@@ -953,7 +996,7 @@ fn a_started_standing_role_has_its_budget_on_how_work_runs() {
     let words = fixtures::phrasebooks(&fixtures::domain_limits());
     let bounds = fixtures::view_bounds(&fixtures::domain_limits(), &words);
     let mut view = temper_client_view::View::new(&bounds, &fixtures::domain_limits(), words, fixtures::FORGE);
-    temper_client_view::build(&mut view, root, skein_lib::Wall::EPOCH, &mut skein_lib::Queue::uncapped());
+    temper_client_view::build(&mut view, root, Wall::EPOCH, &mut skein_lib::Queue::uncapped());
     let nodes = view.tree().nodes();
     let row = nodes
         .iter()

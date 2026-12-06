@@ -1,11 +1,19 @@
 //! A standing role fills template 7 (domain/agent/standing.md, 6).
 use super::{Call, Failed, Limits, Prepared, Request, c, empty, number, render, shapes, words};
-use crate::jig::call::repeated;
+use crate::jig::{
+    argv,
+    call::{Value, repeated, value},
+    rows::ROLE_START_CADENCE,
+};
 
 pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let project = super::super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
     let draft = shapes::GoalDraft {
-        cadence: None,
+        cadence: if let Some(Value::Text(text)) = value(call, usize::from(ROLE_START_CADENCE)) {
+            Some(argv::cadence(text).ok_or(Failed::Fixed(b"invalid role cadence"))?)
+        } else {
+            None
+        },
         words: parts.role_words(
             words(call, 2, limits)?,
             repeated(call, 4).unwrap_or_default(),

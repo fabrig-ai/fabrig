@@ -59,6 +59,7 @@ fn amend(world: &mut World, task: u64, words: &[u8]) {
             revision: spec_revision(world, task),
             change: Amending::People {
                 amendment: Box::new(people::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

@@ -15,12 +15,14 @@ pub use providers::{providers, scripted};
 use alloc::boxed::Box;
 use jig_domain_core::authority;
 use jig_domain_core::people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
-use jig_domain_core::tasks::{Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, WakePolicy, WakeRule};
+use jig_domain_core::tasks::{
+    Cadence, Contract, EndedBy, Flags, Reasons, ResultsWake, Retention, WakePolicy, WakeRule,
+};
 use jig_domain_core::{
     Charter, CharterPart, ConfiguredPolicy, Model, RunPolicy, Speed, Template, ToolFamilies,
     settings::{CatalogueModel, Defaults, ModelSource, Setting},
 };
-use skein_lib::{Duration, List, Map, bytes};
+use skein_lib::{Duration, List, Map, Wall, bytes};
 
 /// Settings defaults supplied at a start (protocol/configuration/stock.md).
 /// The binary uses Stock; an in-process test world may pass its own values.
@@ -1054,6 +1056,11 @@ fn role(result_bytes: u32) -> Template {
         number: 7,
         name: Some(bytes::copy_of(b"standing-role")),
         shown: bytes::copy_of(b"standing role"),
+        cadence: Some(Cadence {
+            // Monday 2026-12-07 at 06:00 UTC (domain/agent/standing.md, 2).
+            anchor: Wall::from_nanos(1_796_623_200_000_000_000),
+            period: Duration::from_secs(7 * 24 * 60 * 60),
+        }),
         deadline: TemplateDeadline::None,
         tracked: None,
         flags: Flags { ended_by: EndedBy::Standing, conversation: false, listed: true, retention: Retention::Kept },

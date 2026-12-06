@@ -182,6 +182,7 @@ fn ended_task(driver: &Driver, task: u64) -> &tasks::TaskRecord {
 /// A person's amendment of a task's words or authority, with its reason.
 fn person_amendment(words: Option<&[u8]>, authority: Option<people::Authority>, reason: &[u8]) -> people::Amendment {
     people::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

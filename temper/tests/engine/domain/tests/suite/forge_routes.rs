@@ -1320,6 +1320,7 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
                 revision: spec_revision(&world, repair),
                 change: jig_domain_contract::ops::Amending::People {
                     amendment: Box::new(people::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

@@ -1,7 +1,7 @@
 //! Standing roles fill a template, join their notes and answer talks.
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
-use skein_lib::{List, Wall};
+use skein_lib::{Duration, List, Wall};
 
 const TALK: &[&str] = &["role", "talk", "41", "From now on, label flaky tests.", "--key", "talk"];
 // The words, reply and park in settings_conversation.
@@ -323,7 +323,7 @@ fn role_talk_timeout_hold_or_end_prints_what_came_and_exits_three() {
             if stop.is_none() {
                 assert!(root.answer(call).is_none());
                 root.serving = Some(call);
-                root.now = skein_lib::Time::ZERO.checked_add(skein_lib::Duration::from_secs(1)).unwrap();
+                root.now = skein_lib::Time::ZERO.checked_add(Duration::from_secs(1)).unwrap();
                 root.fire();
                 root.serving = None;
             }
@@ -394,12 +394,17 @@ fn role_show_reads_the_whole_report_and_names_an_open_talk() {
 
 pub(super) const START: &[&str] =
     &["role", "start", "--project", "2", "--budget", "0.50", "Owns the tests", "--key", "k"];
+const STOCK_CADENCE: c::Cadence = c::Cadence {
+    anchor: Wall::from_nanos(1_796_623_200_000_000_000), // 2026-12-07 06:00 UTC
+    period: Duration::from_secs(604_800),                // 7 days
+};
 pub(super) fn me() -> c::Me {
     let mut me = f::chat_me(100);
     let project = me.projects.get_mut(0).unwrap();
     project.project = 2;
     let template = project.templates.get_mut(0).unwrap();
     template.number = 7;
+    template.cadence = Some(STOCK_CADENCE);
     template.executor = c::TemplateExecutor::Chosen;
     template.budget = c::TemplateBudget::Given;
     template.deadline = c::TemplateDeadline::None;
@@ -438,6 +443,7 @@ fn role_start_fills_the_named_template() {
         assert_eq!(task.budget, c::NewBudget::Named);
         assert_eq!(task.authority.deadline, None);
         assert_eq!(task.deadline, c::NewDeadline::Named);
+        assert_eq!(task.cadence, Some(STOCK_CADENCE));
         assert_eq!(task.tracked, None);
         assert_eq!(task.label, 3);
         assert_eq!(task.flags.ended_by, c::EndedBy::Standing);
@@ -496,6 +502,59 @@ fn role_start_writes_the_same_grant_in_a_create_and_a_proposal() {
         };
         root.done(call, c::Outcome::Document(outcome));
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), expected);
+    }
+}
+
+// The day override is distinct from template 7 on both batch paths.
+const CADENCE_OVERRIDE: &str = "2026-12-07T09:30Z/1d";
+const OVERRIDE_ANCHOR: Wall = Wall::from_nanos(1_796_635_800_000_000_000); // 2026-12-07 09:30 UTC
+const DAY: Duration = Duration::from_secs(86_400);
+
+#[test]
+fn role_start_sends_a_cadence_override_in_a_create() {
+    for (flag, period) in [
+        (CADENCE_OVERRIDE, DAY),
+        ("2026-12-07T09:30Z/60m", Duration::from_secs(3_600)), // Lower bound
+        ("2026-12-07T09:30Z/8784h", Duration::from_secs(31_622_400)), // Upper bound
+    ] {
+        let argv = start_with("0.50", "Owns the tests", &["--cadence", flag]);
+        let mut root = f::choice_root(me());
+        let call = root.submit(argv.as_slice());
+        let c::Ask::Create { tasks, .. } = f::act_ask(&root, call) else { panic!("create") };
+        assert_eq!(tasks.get(0).expect("standing task").cadence, Some(c::Cadence { anchor: OVERRIDE_ANCHOR, period }));
+    }
+}
+
+#[test]
+fn role_start_sends_a_cadence_override_in_a_proposal() {
+    let mut offered = me();
+    let creating = offered.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
+    creating.beyond = c::Beyond::Proposed { to: c::Recipient::Role { project: 2, role: 9 } };
+    let argv = start_with("5", "Owns the tests", &["--cadence", CADENCE_OVERRIDE]);
+    let mut root = f::choice_root(offered);
+    let call = root.submit(argv.as_slice());
+    let c::Ask::Propose { action: c::ProposeAction::Batch { tasks }, .. } = f::act_ask(&root, call) else {
+        panic!("proposal")
+    };
+    assert_eq!(tasks.get(0).expect("standing task").cadence, Some(c::Cadence { anchor: OVERRIDE_ANCHOR, period: DAY }));
+}
+
+#[test]
+fn role_start_refuses_a_bad_cadence_before_sending() {
+    const CADENCE: u8 = 8;
+    for flag in [
+        "2026-12-32T09:30Z/1d",
+        "2026-12-07T09:30Z/3600",
+        "2026-12-07T09:30Z/3600s",
+        "2026-12-07T09:30Z/59m",
+        "2026-12-07T09:30Z/527041m",
+    ] {
+        let argv = start_with("0.50", "Owns the tests", &["--cadence", flag]);
+        assert_eq!(
+            f::parse(argv.as_slice()),
+            Err(crate::jig::argv::Usage::Kind { tool: crate::jig::rows::ROLE_START_AT, form: 0, argument: CADENCE }),
+            "{flag}",
+        );
     }
 }
 

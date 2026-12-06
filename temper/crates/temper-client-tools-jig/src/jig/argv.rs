@@ -395,6 +395,12 @@ fn check_form(table: &[&Tool], call: &Call, limits: &Limits) -> Result<(), Usage
     if tool.name == b"task amend" {
         check_amend(call, limits)?;
     }
+    if tool.name == super::rows::ROLE_START.name
+        && let Some(Value::Text(text)) = crate::jig::call::value(call, usize::from(super::rows::ROLE_START_CADENCE))
+        && cadence(text).is_none()
+    {
+        return Err(Usage::Kind { tool: 0, form: 0, argument: super::rows::ROLE_START_CADENCE });
+    }
     if tool.name == b"push add" {
         if call.values.contains(&Some(Values::One(Value::Stdin))) {
             return Err(Usage::Stdin);
@@ -854,6 +860,18 @@ fn check_amend(call: &Call, limits: &Limits) -> Result<(), Usage> {
     }
     Ok(())
 }
+/// A standing role's first turn and fixed period (domain/agent/standing.md, 6).
+pub(crate) fn cadence(text: &[u8]) -> Option<jig_client::contract::Cadence> {
+    let slash = skein_lib::bytes::find(text, b"/")?;
+    let time = text.get(..slash)?;
+    let span = text.get(slash.checked_add(1)?..)?;
+    let anchor = deadline(time)?;
+    let period = value::duration(span, true)?;
+    jig_domain_contract::ops::Cadence { anchor, period }
+        .valid()
+        .then_some(jig_client::contract::Cadence { anchor, period })
+}
+
 /// UTC Gregorian date to the minute, representable by Wall's nanoseconds.
 #[must_use]
 #[expect(
