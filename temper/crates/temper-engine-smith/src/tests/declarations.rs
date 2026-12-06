@@ -109,6 +109,24 @@ fn only_standing_runs_are_offered_role_start_members() {
 }
 
 #[test]
+fn kept_subscriptions_are_never_offered_to_runs() {
+    use jig_domain_tasks::Tools;
+    let subscribe = Tools(jig_domain_core::ToolFamilies::JIG.subscribe.0);
+    for charter in [Tools(0), subscribe, temper_engine_domain::RunPolicy::EVERY_FAMILY] {
+        for authority in [Tools(0), subscribe, temper_engine_domain::RunPolicy::EVERY_FAMILY] {
+            for work in [super::WorkTools::None, super::WorkTools::Standing, super::WorkTools::Recipe] {
+                let tools = super::tools_for(Duration::from_secs(1), charter, authority, work, true);
+                for tool in &tools {
+                    assert!(
+                        ![b"subscribe".as_slice(), b"unsubscribe", b"subscribe_forge"].contains(&tool.name.as_ref())
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
 #[expect(clippy::print_stderr, reason = "report the stock roles' declared UTF-8 byte totals")]
 fn stock_roles_offers_are_exact_and_within_their_bounds() {
     use jig_domain_tasks::Tools;
@@ -349,14 +367,17 @@ fn start_offers_the_callers_members_and_only_with_control_its_plan() {
             assert!(tool(b"change").is_none());
             assert_eq!(tool(b"start").is_some(), delegate && unified);
             let Some(start) = tool(b"start") else { continue };
-            assert_eq!(start.description.as_ref(), b"Start a way your grant names, or a recipe your work delegates, as your brief lists them; hear what happened.");
+            assert_eq!(
+                start.description.as_ref(),
+                b"Start a granted way or delegated recipe. Set wake to hear its result regardless of policy."
+            );
             assert_eq!(
                 tool(b"delegate").unwrap().description.as_ref(),
-                b"Batch direct delegates within authority. tracked {priority}: lower first. To start work, call start."
+                b"Batch delegates within authority; lower priority first. Top-level wake marks them for you; item's wake is its policy. For work, use start."
             );
             let schema = json::parse(&start.schema).unwrap();
             for (members, offered) in [
-                ([b"words".as_slice(), b"repository", b"batch"].as_slice(), true),
+                ([b"words".as_slice(), b"repository", b"batch", b"wake"].as_slice(), true),
                 (ROLE, work == WorkTools::Standing),
                 (RECIPE, work == WorkTools::Recipe),
                 (PLAN, plan),

@@ -81,7 +81,9 @@ pub fn start_change(world: &mut World, words: &[u8]) -> (u64, engine::CallAnswer
     let answer = world.scripted_call(
         &role,
         93,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+        },
     );
     assert!(matches!(answer, engine::CallAnswer::Delegated(_)), "change start: {answer:?} {:?}", world.call_errors);
     (role.task, answer)

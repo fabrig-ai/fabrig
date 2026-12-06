@@ -357,6 +357,7 @@ impl Default for RoleWork {
 /// One member of a `start` call, retaining fields named even when empty.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StartCall {
+    pub wake_mark: bool,
     pub call: ChangeCall,
     pub advisor: Option<bool>,
     pub agree: Option<bool>,

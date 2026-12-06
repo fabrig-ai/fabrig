@@ -195,7 +195,7 @@ fn bootstrap(directory: &Path, settings: Value, charter: Option<u32>) {
 fn parking_settings(mut settings: Value, mut read: Value) -> Value {
     read["value"]["waiting"] = json!(0);
     let tools = &mut read["value"]["tools"];
-    *tools = json!(tools.as_u64().expect("charter tool families") | crate::public::SUBSCRIBE);
+    *tools = json!(tools.as_u64().expect("charter tool families") | crate::public::MESSAGE);
     settings["items"]
         .as_array_mut()
         .expect("settings items")

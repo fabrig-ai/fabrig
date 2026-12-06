@@ -34,8 +34,25 @@ fn host_tools_contract_is_current() {
         panic!("{why}");
     }
     assert_eq!(wire::FAMILY, "temper-host-tools");
-    assert_eq!(wire::VERSION, 26);
+    assert_eq!(wire::VERSION, 27);
     assert_eq!(wire::layout(), skein_lib::sha256::digest(&kept));
+}
+
+#[test]
+fn v27_changes_only_the_five_waits_declarations() {
+    let mut changed = skein_lib::List::with_capacity(5);
+    let old = wire::TEXTS[25];
+    let new = wire::TEXTS[26];
+    assert_eq!(old.lines().count(), new.lines().count());
+    for (before, after) in old.lines().zip(new.lines()) {
+        if before != after {
+            let (before, _) = before.split_once(r#"","effect"#).unwrap();
+            let (after, _) = after.split_once(r#"","effect"#).unwrap();
+            assert_eq!(before, after);
+            changed.push(after.strip_prefix(r#"{"name":""#).unwrap()).expect("only five changes");
+        }
+    }
+    assert_eq!(changed.as_slice(), ["amend", "delegate", "finding", "message", "start"]);
 }
 
 #[test]

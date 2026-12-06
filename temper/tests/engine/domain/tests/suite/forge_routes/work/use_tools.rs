@@ -619,8 +619,9 @@ fn a_role_starts_its_granted_change_goal_and_default() {
     let mut world = granted_world(b"grind");
     let role =
         role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: land, absent, ship, fast, gather, deliver\n");
-    let start_default =
-        Tool::Start { batch: Box::new([engine::StartCall { call: change(None), advisor: None, agree: None }]) };
+    let start_default = Tool::Start {
+        batch: Box::new([engine::StartCall { wake_mark: false, call: change(None), advisor: None, agree: None }]),
+    };
     for (call, tool, name) in [
         (91, role_change(named_way(b"fast")), b"fast".as_slice()),
         (92, role_goal(named_way(b"deliver")), b"deliver"),

@@ -672,6 +672,7 @@ impl ScenarioApplication for Temper {
 
 pub(crate) fn recipe(name: &[u8], words: &[u8]) -> engine::StartCall {
     engine::StartCall {
+        wake_mark: false,
         call: engine::ChangeCall { recipe: Some(name.into()), ..engine::ChangeCall::words(words.into(), None) },
         advisor: None,
         agree: None,

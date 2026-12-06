@@ -1326,7 +1326,9 @@ fn a_change_created_with_a_dependency_does_not_join_a_formed_landing() {
     let answer = world.scripted_call(
         &chat,
         96,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call: change, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call: change, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("change created with dependency: {answer:?}") };
     let b = made[0].task;
@@ -1593,7 +1595,9 @@ fn gating_pair() -> (World, [u64; 2], engine::Assignment) {
     let answer = world.scripted_call(
         &coordinator,
         98,
-        engine::Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) },
+        engine::Tool::Start {
+            batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]),
+        },
     );
     let engine::CallAnswer::Delegated(made) = answer else { panic!("latch delegated: {answer:?}") };
     let latch = made[0].task;

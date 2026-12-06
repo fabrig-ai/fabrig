@@ -39,6 +39,7 @@ fn own_milestone() -> (World, engine::Assignment, String) {
 fn milestone_start(words: &[u8], work: RoleWork) -> Tool {
     Tool::Start {
         batch: Box::new([engine::StartCall {
+            wake_mark: false,
             call: ChangeCall { work, ..ChangeCall::words(words.into(), None) },
             advisor: None,
             agree: None,

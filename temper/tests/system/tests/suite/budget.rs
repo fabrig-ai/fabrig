@@ -18,7 +18,6 @@ fn tool(name: &[u8], args: &serde_json::Value) -> Turn {
 }
 
 fn waiting(mut turns: Vec<Turn>) -> Script {
-    turns.push(call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#));
     turns.push(call(b"wait", b"{}"));
     Script { pace: None, cue: Box::default(), turns: turns.into() }
 }
@@ -149,7 +148,7 @@ fn the_next_investigation_runs_with_its_amended_effort() {
         waiting(vec![tool(
             b"message",
             &json!({
-                "target":owner.task,"form":"words","words":String::from_utf8_lossy(b::FINDING)
+                "target":owner.task,"form":"question","words":String::from_utf8_lossy(b::FINDING)
             }),
         )]),
     );

@@ -35,6 +35,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v24.txt"),
     include_str!("../contract/host-tools-v25.txt"),
     include_str!("../contract/host-tools-v26.txt"),
+    include_str!("../contract/host-tools-v27.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     // Older runs can use the new field after the notes refusal names it.
@@ -76,11 +77,11 @@ const ADAPTERS: &[Adapter] = &[
     // v19 adds the deferral act; existing finding calls need no rewrite.
     Adapter { version: 17, tool: b"finding", map: identity },
     Adapter { version: 18, tool: b"finding", map: identity },
-    // Repairs may name a way; earlier finding calls already omit it.
-    Adapter { version: 19, tool: b"finding", map: identity },
-    Adapter { version: 20, tool: b"finding", map: identity },
-    Adapter { version: 21, tool: b"finding", map: identity },
-    Adapter { version: 22, tool: b"finding", map: identity },
+    // Deferral inputs keep `at` so jig can refuse it at admission.
+    Adapter { version: 19, tool: b"finding", map: kept_deferral },
+    Adapter { version: 20, tool: b"finding", map: kept_deferral },
+    Adapter { version: 21, tool: b"finding", map: kept_deferral },
+    Adapter { version: 22, tool: b"finding", map: kept_deferral },
     // The follow declaration is shorter without changing what it takes.
     Adapter { version: 6, tool: b"follow", map: identity },
     Adapter { version: 7, tool: b"follow", map: identity },
@@ -362,6 +363,66 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 17, tool: b"message", map: question_message },
     Adapter { version: 18, tool: b"message", map: question_message },
     Adapter { version: 19, tool: b"message", map: question_message },
+    // v27 narrows until; old calls still reach admission with their instant.
+    Adapter { version: 20, tool: b"message", map: kept_deferral },
+    Adapter { version: 21, tool: b"message", map: kept_deferral },
+    Adapter { version: 22, tool: b"message", map: kept_deferral },
+    Adapter { version: 23, tool: b"message", map: kept_deferral },
+    Adapter { version: 24, tool: b"message", map: kept_deferral },
+    Adapter { version: 25, tool: b"message", map: kept_deferral },
+    Adapter { version: 26, tool: b"message", map: kept_deferral },
+    Adapter { version: 23, tool: b"finding", map: kept_deferral },
+    Adapter { version: 24, tool: b"finding", map: kept_deferral },
+    Adapter { version: 25, tool: b"finding", map: kept_deferral },
+    Adapter { version: 26, tool: b"finding", map: kept_deferral },
+    // v27 adds an optional wake mark. Old inputs default to unmarked or unchanged.
+    Adapter { version: 22, tool: b"start", map: identity },
+    Adapter { version: 23, tool: b"start", map: identity },
+    Adapter { version: 24, tool: b"start", map: identity },
+    Adapter { version: 25, tool: b"start", map: identity },
+    Adapter { version: 26, tool: b"start", map: identity },
+    Adapter { version: 6, tool: b"delegate", map: identity },
+    Adapter { version: 7, tool: b"delegate", map: identity },
+    Adapter { version: 8, tool: b"delegate", map: identity },
+    Adapter { version: 9, tool: b"delegate", map: identity },
+    Adapter { version: 10, tool: b"delegate", map: identity },
+    Adapter { version: 11, tool: b"delegate", map: identity },
+    Adapter { version: 12, tool: b"delegate", map: identity },
+    Adapter { version: 13, tool: b"delegate", map: identity },
+    Adapter { version: 14, tool: b"delegate", map: identity },
+    Adapter { version: 15, tool: b"delegate", map: identity },
+    Adapter { version: 16, tool: b"delegate", map: identity },
+    Adapter { version: 17, tool: b"delegate", map: identity },
+    Adapter { version: 18, tool: b"delegate", map: identity },
+    Adapter { version: 19, tool: b"delegate", map: identity },
+    Adapter { version: 20, tool: b"delegate", map: identity },
+    Adapter { version: 21, tool: b"delegate", map: identity },
+    Adapter { version: 22, tool: b"delegate", map: identity },
+    Adapter { version: 23, tool: b"delegate", map: identity },
+    Adapter { version: 24, tool: b"delegate", map: identity },
+    Adapter { version: 25, tool: b"delegate", map: identity },
+    Adapter { version: 26, tool: b"delegate", map: identity },
+    Adapter { version: 6, tool: b"amend", map: identity },
+    Adapter { version: 7, tool: b"amend", map: identity },
+    Adapter { version: 8, tool: b"amend", map: identity },
+    Adapter { version: 9, tool: b"amend", map: identity },
+    Adapter { version: 10, tool: b"amend", map: identity },
+    Adapter { version: 11, tool: b"amend", map: identity },
+    Adapter { version: 12, tool: b"amend", map: identity },
+    Adapter { version: 13, tool: b"amend", map: identity },
+    Adapter { version: 14, tool: b"amend", map: identity },
+    Adapter { version: 15, tool: b"amend", map: identity },
+    Adapter { version: 16, tool: b"amend", map: identity },
+    Adapter { version: 17, tool: b"amend", map: identity },
+    Adapter { version: 18, tool: b"amend", map: identity },
+    Adapter { version: 19, tool: b"amend", map: identity },
+    Adapter { version: 20, tool: b"amend", map: identity },
+    Adapter { version: 21, tool: b"amend", map: identity },
+    Adapter { version: 22, tool: b"amend", map: identity },
+    Adapter { version: 23, tool: b"amend", map: identity },
+    Adapter { version: 24, tool: b"amend", map: identity },
+    Adapter { version: 25, tool: b"amend", map: identity },
+    Adapter { version: 26, tool: b"amend", map: identity },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };
@@ -396,11 +457,16 @@ struct Adapter {
 struct Mapped {
     tool: Box<[u8]>,
     input: run::HostInput,
+    kept_until: bool,
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "adapters share a fallible mapping signature")]
 fn identity(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
-    Ok(Mapped { tool: tool.into(), input: input.clone() })
+    Ok(Mapped { tool: tool.into(), input: input.clone(), kept_until: false })
+}
+
+fn kept_deferral(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
+    Ok(Mapped { kept_until: true, ..identity(tool, input)? })
 }
 
 // Contracts before v16 did not offer the defer form.
@@ -420,7 +486,7 @@ fn question_message(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Probl
     if value.field(b"holding")?.is_some() {
         return Err(Problem::Range(b"holding"));
     }
-    identity(tool, input)
+    kept_deferral(tool, input)
 }
 
 impl Contract {
@@ -470,6 +536,9 @@ impl Contract {
         }
         let adapter = self.adapter(version, tool).ok_or(Problem::UnknownTool)?;
         let mapped = (adapter.map)(tool, input)?;
+        if mapped.kept_until {
+            return crate::calls::kept_deferral_call(name, &mapped.tool, &mapped.input);
+        }
         crate::call_in(name, &mapped.tool, &mapped.input, models, catalogue, repositories)
     }
 

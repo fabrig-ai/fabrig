@@ -151,26 +151,24 @@ pub fn step_4_1(_forge: SocketAddr) -> Box<[Script]> {
 pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
     use super::{B_REPORT, B_SPEC, BENCHMARK, BENCHMARK_RUNNING, BENCHMARK_SPEC, CHECK, CHECK_REASON, CHECK_REPORT};
     use skein_fake_llm_domain::api::Piece;
-    let mut arm = call(b"subscribe", &json!({"kind":"timer","at":0}));
+    let mut cancel = call(b"cancel", &json!({"target":BENCHMARK,"reason":CHECK_REASON}));
     let mut lines = vec![Line::Pieces {
         pieces: Box::new([Piece {
-            text: b"All workers placed; arm the two-hour check.".as_slice().into(),
+            text: b"All workers placed; cancel the stalled benchmark.".as_slice().into(),
             hold: Some(crate::cluster::PLACED.into()),
         }]),
     }];
-    lines.extend(arm.lines);
-    arm.lines = lines.into_boxed_slice();
+    lines.extend(cancel.lines);
+    cancel.lines = lines.into_boxed_slice();
     Box::new([
         Script {
             pace: None,
             cue: Agent::Check.cue().into(),
             turns: Box::new([
-                start("owner", B_SPEC),
+                call(b"start", &json!({"recipe":"owner","words":B_SPEC,"wake":true})),
                 wait("B scheduled; awaiting the benchmark on s2."),
-                arm,
-                wait("The two-hour check is armed."),
-                call(b"cancel", &json!({"target":BENCHMARK,"reason":CHECK_REASON})),
-                wait("The benchmark's cancellation was requested."),
+                cancel,
+                wait("Awaiting B's report after the benchmark's cancellation."),
                 report(CHECK_REPORT),
             ]),
         },
@@ -178,7 +176,7 @@ pub fn step_4_3(_forge: SocketAddr) -> Box<[Script]> {
             pace: None,
             cue: Agent::B.cue().into(),
             turns: Box::new([
-                start("benchmark", BENCHMARK_SPEC),
+                call(b"start", &json!({"recipe":"benchmark","words":BENCHMARK_SPEC,"wake":true})),
                 // A grandchild needs an introduction to message the director.
                 call(b"introduce", &json!({"left":CHECK,"right":BENCHMARK})),
                 wait("B's benchmark is delegated."),
@@ -422,11 +420,7 @@ pub fn step_5_4(_forge: SocketAddr) -> Box<[Script]> {
             pace: None,
             cue: Agent::OverlapOwner.cue().into(),
             turns: Box::new([
-                direction_held(
-                    B_DELEGATE_HOLD,
-                    call(b"subscribe_forge", &json!({"topic":{"kind":"landings","branch":"main"},"paths":[B_FILE]})),
-                ),
-                then_wait(start("change", PLANNED_SPEC), "h1's planned path waits."),
+                direction_held(B_DELEGATE_HOLD, then_wait(start("change", PLANNED_SPEC), "h1's planned path waits.")),
                 then_wait(
                     call(b"cancel", &json!({"target":PLANNED,"reason":PLANNED_CANCEL_REASON})),
                     "h1's cancellation is settling.",

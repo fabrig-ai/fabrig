@@ -1485,6 +1485,7 @@ fn a_change_sends_batch_one_feedback_once_after_a_restart() {
     {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: tasks::Party::Task(from),
             kind,
@@ -1574,6 +1575,7 @@ pub(super) fn fill_requester_inbox(world: &mut World, requester: &engine::Assign
     for _ in 0..ordinary {
         header.messages += 1;
         inbox.push(tasks::Word {
+            forced: false,
             number: header.messages,
             from: target.requester,
             kind: tasks::MessageKind::Words,

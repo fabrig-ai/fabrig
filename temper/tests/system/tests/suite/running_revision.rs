@@ -17,11 +17,20 @@ fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() 
     let mut limits = walking::limits();
     // Two creations, one change, one advance and three waking messages.
     limits.people.requests = 7;
-    // The timer reserves a delivery; each owner message carries one byte beside it.
+    // A delegate result reserves a delivery; each owner message is one byte.
     limits.tasks.inbox_bytes = limits.tasks.result_bytes.max(limits.tasks.message_bytes) + 1;
-    let mut root = Driver::configured(Store::new(), [world::config(SEED), world::config(SEED)], &limits);
+    limits.fleet.slots = 4;
+    let configs = std::array::from_fn(|_| {
+        let mut config = world::config(SEED);
+        config.core.defaults.rules.maximum_run_spend = 10;
+        config.core.defaults.rules.ceiling.delegation.depth = 2;
+        config.core.seed_projects[0].policy.policy.ceiling.delegation.depth = 2;
+        config.core.seed_projects[0].policy.policy.roles[0].authority.delegation.depth = 2;
+        config
+    });
+    let mut root = Driver::configured(Store::new(), configs, &limits);
     root.settle();
-    root.send(world::hello(2));
+    root.send(world::hello(4));
     root.settle();
     root.sign_in();
     root.settle();
@@ -51,9 +60,9 @@ fn running_work_keeps_its_revision_a_chat_moves_and_an_advance_moves_the_rest() 
     assert!(root.delivered.iter().any(|delivery| matches!(
         delivery,
         Delivery::WebReply {
-            reply: people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved: 1, stayed: 0 }),
+            reply: people::Reply::Outcome(people::Outcome::MovedToNewest { newest: 2, moved, stayed }),
             ..
-        }
+        } if *moved >= 1 && moved + stayed == 3 // the first task and the two outstanding inspections
     )));
     let _advanced = wake_and_run(&mut root, &first, 92, 4, 2, NEW_INSTRUCTIONS);
 }
@@ -78,7 +87,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
     let mut limits = walking::limits();
     limits.tasks.depth = 2;
     limits.fleet.slots = 2;
-    // Delegate, park on a timer, then amend at the observed revision.
+    // Delegate, park with an unanswered question, then amend at the observed revision.
     limits.call_records = 3;
     let mut root = Driver::configured(Store::new(), configs, &limits);
     root.settle();
@@ -120,8 +129,10 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
         &mut root,
         &owner,
         92,
-        engine::Tool::Subscribe {
-            kind: tasks::SubscriptionKind::Timer { at: skein_lib::Wall::from_nanos(u64::MAX), period: None },
+        engine::Tool::Message {
+            target: director.task,
+            form: engine::MessageForm::Question,
+            words: b"Which path comes first?".as_slice().into(),
         },
     );
     root.answer(world::CHANNEL, owner.task, owner.attempt, 0, tasks::End::Parked, engine::Parts::none());
@@ -184,6 +195,7 @@ fn a_directors_amendment_carries_the_new_direction_to_the_owners_query() {
 }
 
 fn park_tasks(root: &mut Driver) -> Vec<(Assignment, Transcript)> {
+    use temper_engine_domain_world::fixtures::{report_delegate, tool_call};
     let mut parked = Vec::new();
     for (key, words, conversation) in
         [(41, b"@revision-one".as_slice(), false), (42, b"@revision-two".as_slice(), true)]
@@ -221,6 +233,12 @@ fn park_tasks(root: &mut Driver) -> Vec<(Assignment, Transcript)> {
         let row = root.task(assignment.task).expect("created task");
         assert_eq!(row.settings.task, 1);
         assert_eq!(row.flags.conversation, conversation);
+        let member = temper_engine_domain::Delegate {
+            wake_mark: true,
+            ..report_delegate(b"An outstanding inspection", Box::new([]))
+        };
+        tool_call(root, &assignment, 100 + key, temper_engine_domain::Tool::Delegate { batch: Box::new([member]) });
+        assert!(matches!(root.answered(100 + key), Some(temper_engine_domain::CallAnswer::Delegated(_))));
         let mut agent =
             world::scripted_waiting_agent_for(&assignment, None, waiting(&assignment.run.policy.instructions, 0));
         world::run_assignment(root, &assignment, &mut agent);
@@ -315,15 +333,6 @@ fn wake_and_run(
 
 fn waiting(cue: &[u8], preceding: usize) -> Script {
     let mut turns = Vec::new();
-    // Keep the result-ended task awaiting input across the revision change.
-    turns.push(Turn {
-        lines: Box::new([Line::Call {
-            name: b"subscribe".as_slice().into(),
-            arguments: br#"{"kind":"timer","at":18446744073709551615}"#.as_slice().into(),
-        }]),
-        finish: Finish::ToolCalls,
-        tokens: 20,
-    });
     // The provider counts saved assistant turns before selecting the next scripted reply.
     for _ in 0..=preceding {
         turns.push(Turn {

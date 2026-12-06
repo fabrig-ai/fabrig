@@ -53,10 +53,6 @@ fn script(turns: Box<[skein_fake_llm_domain::api::Turn]>) -> Script {
     Script { pace: None, cue: CUE.into(), turns }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the same story checks admission, effects and replay through the scoped acts"
-)]
 fn released() -> Released {
     let configs = std::array::from_fn(|_| {
         let mut config = world::config(951);
@@ -135,12 +131,8 @@ fn released() -> Released {
     };
     let question = *message;
     let history = (!next.transcript.is_empty()).then(|| world::transcript(&first));
-    let mut director = world::scripted_waiting_agent_with_guide(
-        &next,
-        history,
-        script(Box::new([call(b"subscribe", br#"{"kind":"timer","at":18446744073709551615}"#), call(b"wait", b"{}")])),
-        GUIDE,
-    );
+    let mut director =
+        world::scripted_waiting_agent_with_guide(&next, history, script(Box::new([call(b"wait", b"{}")])), GUIDE);
     deliver_messages(&root, &next, &mut director);
     world::run_assignment(&mut root, &next, &mut director);
     ask(

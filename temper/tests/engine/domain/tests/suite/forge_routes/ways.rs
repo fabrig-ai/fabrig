@@ -544,7 +544,8 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected: &[u8]) -> 
 
 fn delegate_change(world: &mut World, run: &engine::Assignment, number: u64, words: &[u8]) -> u64 {
     let call = engine::ChangeCall::words(words.into(), Some(REPO.into()));
-    let tool = Tool::Start { batch: Box::new([engine::StartCall { call, advisor: None, agree: None }]) };
+    let tool =
+        Tool::Start { batch: Box::new([engine::StartCall { wake_mark: false, call, advisor: None, agree: None }]) };
     work::use_tools::delegated(world, run, number, tool)
 }
 
@@ -924,6 +925,7 @@ fn assert_unreachable_recipe_refused(world: &mut World, goal: &engine::Assignmen
             position: 1,
             tool: Tool::Start {
                 batch: Box::new([engine::StartCall {
+                    wake_mark: false,
                     call: engine::ChangeCall {
                         recipe: Some(b"build".as_slice().into()),
                         ..engine::ChangeCall::words(b"Start an unreachable recipe".as_slice().into(), None)
