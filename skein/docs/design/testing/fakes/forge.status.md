@@ -12,4 +12,4 @@ cache and the claims checked on every request are present.
   `Do: manually-merged` (`skein-fake-forge-domain/src/pulls.rs`)
   [in flight: change 813].
 - **Not yet:** 2.2: a pull request's size, counted by the fake and written by both protocol layers [in flight: change 532].
-- **Not yet:** 2.7: restored timed work is armed its time left after the clock's zero, not after the restored domain's first reading, so a native host, whose clock reads far past zero, finds it all due at its first pass.
+- **Not yet:** 2.7: restored timed work is armed its time left after the clock's zero, not after the restored domain's first reading, so a native host, whose clock reads far past zero, finds it all due at its first pass [in flight: change 36468].
