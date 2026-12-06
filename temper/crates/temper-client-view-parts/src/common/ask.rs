@@ -202,9 +202,9 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
         match person.requester {
             Requester::Task(task) => {
                 if let Some(document) = card.document()
-                    && !document.chip.title.bytes().is_empty()
+                    && !super::chat::display_title(&document.chip).is_empty()
                 {
-                    return super::chat::row_title(document.chip.title.bytes());
+                    return super::chat::row_title(super::chat::display_title(&document.chip));
                 }
                 return w.say(numbered, &[Hole::Number(task)]);
             }

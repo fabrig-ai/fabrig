@@ -468,7 +468,7 @@ fn group_kind(group: InboxGroup) -> (Word, skein_ui::Style) {
 }
 fn row_task_title(row: &InboxEntry) -> Option<&[u8]> {
     match &row.task {
-        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => Some(chip.title.bytes()),
+        TaskLink::Live(chip) | TaskLink::Retained { chip, .. } => Some(crate::common::chat::display_title(chip)),
         TaskLink::Stored { .. } => None,
     }
 }
@@ -639,11 +639,11 @@ fn body(b: &mut Builder, page: &ReadValue, words: &Words, budgets: jig_client::c
         }
 
         ReadValue::PersonTask(task) => {
-            title(b, task.task.title.bytes());
+            title(b, crate::common::chat::display_title(&task.task));
             crate::cards::specification_after_title(b, &task.spec, words);
         }
         ReadValue::Task(task) => {
-            title(b, task.chip.title.bytes());
+            title(b, crate::common::chat::display_title(&task.chip));
             crate::cards::specification_after_title(b, &task.spec, words);
         }
         ReadValue::Ended(_)
@@ -871,7 +871,7 @@ fn update_body(b: &mut Builder, card: &Card, page: &ReadValue, words: &Words, bi
     let task = words.say(Word::TaskWho, &[Hole::Number(chip.task)]);
     b.open(Role::Heading { level: 3 });
     b.style(look::TITLE);
-    let name = words.say(word, &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(chip.title.bytes()))]);
+    let name = words.say(word, &[Hole::Name(task), Hole::Name(crate::common::chat::row_title(crate::common::chat::display_title(chip)))]);
     b.name(&name);
     control(b, bindings, Role::Link, &name, update_act(card, chip.task));
     b.close();

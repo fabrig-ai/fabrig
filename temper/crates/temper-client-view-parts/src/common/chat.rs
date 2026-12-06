@@ -69,6 +69,15 @@ pub fn row_title(title: &[u8]) -> Box<[u8]> {
     cut_title(title, ROW_TITLE, false)
 }
 
+/// The words naming a task in the client, separate from the spec's first line.
+#[must_use]
+pub fn display_title(chip: &c::Chip) -> &[u8] {
+    match &chip.name {
+        Some(name) => name.bytes(),
+        None => chip.title.bytes(),
+    }
+}
+
 /// A task's title on a line, including jobs whose spec has no words.
 /// temper/docs/design/client/pages/shared-behaviour.md, 1.
 #[must_use]
@@ -78,7 +87,7 @@ pub fn task_row_title(chip: &c::Chip, words: &Words) -> Box<[u8]> {
         c::ChipExecutor::Agent { .. }
         | c::ChipExecutor::Procedure { .. }
         | c::ChipExecutor::Party { .. }
-        | c::ChipExecutor::Role { .. } => row_title(chip.title.bytes()),
+        | c::ChipExecutor::Role { .. } => row_title(display_title(chip)),
     }
 }
 
