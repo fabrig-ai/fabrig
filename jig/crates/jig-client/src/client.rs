@@ -1,4 +1,4 @@
-//! Exhaustive routing between the domain and link (client/domain/client/README.md, 3).
+//! Exhaustive routing between the domain and link (jig/docs/design/client/domain/client/README.md, 3 and 6).
 use crate::{
     Approval, ApprovalCode, Ask, AskedLink, Document, DomainLimits, Handle, Key, Limits, Link, Message, NotAsked,
     Pending, Readable, Record, Streamed, Taking, Told, Unusable, Watchable, With,
@@ -381,6 +381,12 @@ impl Client {
     #[must_use]
     pub fn reading(&self, handle: Handle) -> bool {
         self.domain.reading(handle)
+    }
+
+    /// Reads asked and awaiting a terminal, across all askers.
+    #[must_use]
+    pub fn reads_out(&self) -> u32 {
+        self.domain.reads_out()
     }
 
     #[must_use]
