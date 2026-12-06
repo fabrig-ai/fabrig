@@ -361,6 +361,7 @@ impl App for Temper {
                 | domain::Event::Launchpad
                 | domain::Event::Projects { .. }
                 | domain::Event::Brief { .. }
+                | domain::Event::Config
                 | domain::Event::Lends { .. }
                 | domain::Event::AskApproval { .. }
                 | domain::Event::Granted { .. }
@@ -545,6 +546,7 @@ impl App for Temper {
             | domain::Event::Launchpad
             | domain::Event::Projects { .. }
             | domain::Event::Brief { .. }
+            | domain::Event::Config
             | domain::Event::Lends { .. }
             | domain::Event::AskApproval { .. }
             | domain::Event::Granted { .. }

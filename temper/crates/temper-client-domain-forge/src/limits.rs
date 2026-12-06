@@ -31,9 +31,9 @@ pub struct Limits {
 pub enum Opening {
     /// At a screen and a half held, or a bound below: a shell that reads earlier as the head nears.
     Weight,
-    /// At the window's bounds alone: a shell that reads no earlier page as the head nears, the TUI
+    /// One page at the tail; the shell asks for earlier pages as it measures the body
     /// (client/tui/pages/chat.md, 1, *Reading back*).
-    Whole,
+    Tail,
 }
 impl Limits {
     /// The draw budget needs no more room than the client receives.

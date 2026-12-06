@@ -275,10 +275,10 @@ measures it (skein's `ui/web/patches.md`, section 1).
   newest rows and older cursor intact. Empty pages spend the same bounded
   initial read count as nonempty pages, at most the window's row capacity.
   Transient failures retry the same read under the conversation's retry rule.
-  A shell that reads no earlier page as the head nears, the TUI, asks for
-  its opening whole: its initial reads go on past that weight and stop at
-  the others alone (`../../tui/pages/chat.md`, 1, *Reading back*). The
-  browser and the terminal keep the weight.
+  The TUI, whose screen reports no log edge, reads from its end until its
+  lines fill its body, then a lead of earlier pages its host measures by
+  its own scroll, within the same stops (`../../tui/pages/chat.md`, 1,
+  *Reading back*). The browser and the terminal keep the weight.
 - **The window** fills what a view shows of one document, 1,048,576 bytes,
   with no count of lines: its `lines` is what its bytes hold (`thread_limits`).
   `Limits::window_bytes` names a narrower window, of at least `long_text` and

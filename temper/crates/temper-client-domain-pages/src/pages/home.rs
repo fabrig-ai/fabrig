@@ -40,6 +40,7 @@ pub struct Home {
     project: u32,
     pub(super) launchpad: bool,
     pub(super) brief: Option<Brief>,
+    pub(super) dial: Option<super::how::DialWatch>,
     pub(super) lone_delegates: Option<LoneDelegates>,
     status: StatusWatch,
     dashboard: Option<dashboard::Reads>,
@@ -96,6 +97,7 @@ impl Home {
             project,
             launchpad,
             brief: None,
+            dial: None,
             lone_delegates: None,
             status: StatusWatch::Waiting,
             dashboard: None,
@@ -172,6 +174,9 @@ impl Home {
         self.leave_lone_delegates(out);
         if let Some(brief) = self.brief.take() {
             brief.leave(out);
+        }
+        if let Some(dial) = self.dial.take() {
+            dial.leave(out);
         }
         if let Some(reads) = &self.dashboard {
             reads.leave(out);
@@ -325,7 +330,9 @@ impl Home {
                 true
             }
             Told::Changed { handle } | Told::Ended { handle, .. } => {
-                *handle == self.settings || self.dashboard_told(told, client, now, out)
+                *handle == self.settings
+                    || super::how::DialWatch::holds(self.dial.as_ref(), *handle)
+                    || self.dashboard_told(told, client, now, out)
             }
             Told::Pending { key } if Some(*key) == self.skip => true,
             Told::Answered { key, outcome } if Some(*key) == self.skip => {

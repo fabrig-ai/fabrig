@@ -5,25 +5,28 @@ mod tour;
 use crate::limits::{self, Limits};
 use jig_client::{Link, Message, With, contract::LoginExit};
 use skein_lib::{Duration, Env, List, Queue, Secret, Set, Time, Token, Wall};
-use skein_ui::Patch;
+use skein_ui::{Patch, phrases::Hole};
 use skein_ui_screen::{Anchor, Cell, Focus, Frame, Rgb, Size, Theme};
 use skein_ui_screen_terminal::{Command, Key, alias, command};
 use temper_client_domain::{
     self as root, Address, Event, Place,
     address::Filter,
     pages::{
-        Act, chat_name, needs,
+        Act, chat_name,
+        how::{self, ReachDial},
+        needs,
         terminal::{self, Command as TuiCommand, Font, Look},
     },
 };
 use temper_client_shell_terminal::route::{self, Down, Duty};
 use temper_client_tui::theme::{THEME_KEY, ThemeChoice};
 use temper_client_tui::{self as tui, BoxKey, Local, Note, Refusal, Told};
-use temper_client_view::shared;
+use temper_client_view::{shared, words::Word as SharedWord};
 
 pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
 pub const EXPIRY_SLACK: Duration = Duration::from_secs(60);
+const HISTORY_LEAD_SCREENS: u32 = 3;
 
 struct Attendance {
     chat: u64,
@@ -171,6 +174,7 @@ pub struct Host {
     #[cfg(test)]
     brief_events: Vec<bool>,
     brief_project: Option<u32>,
+    config_project: Option<u32>,
     root: root::Domain,
     state: Option<tui::Tui>,
     view: tui::View,
@@ -195,6 +199,7 @@ pub struct Host {
     #[cfg(test)]
     laid_for: Vec<u16>,
     conversation: Option<jig_client::Handle>,
+    history_ready: Option<jig_client::Handle>,
     waiting_caret: Option<(jig_client::Handle, u32)>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
@@ -240,9 +245,8 @@ impl Host {
         wall: Wall,
     ) -> Host {
         let limits = &settings.limits;
-        // The TUI reads no earlier page as the head nears, so each chat it opens asks for its
-        // opening whole (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
-        let client = root::Limits { opening: root::limits::Opening::Whole, ..limits.native.client };
+        // The terminal measures its own opening and lead (tui/pages/chat.md, 1, Reading back).
+        let client = root::Limits { opening: root::limits::Opening::Tail, ..limits.native.client };
         let mut root = root::new(&client, seed);
         root.enable_chat_thinking();
         Host {
@@ -254,6 +258,7 @@ impl Host {
             #[cfg(test)]
             brief_events: Vec::new(),
             brief_project: None,
+            config_project: None,
             root,
             state: None,
             view: tui::View::new(&limits.view, words),
@@ -277,6 +282,7 @@ impl Host {
             #[cfg(test)]
             laid_for: Vec::new(),
             conversation: None,
+            history_ready: None,
             waiting_caret: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
@@ -515,6 +521,7 @@ impl Host {
         }
 
         self.tour_progress();
+        self.dial_notice();
         self.keep_row_rename();
         self.rename_outcome(renaming_box);
         if self.words().is_empty() {
@@ -525,6 +532,7 @@ impl Host {
             self.tell(Told::Linked { linked });
         }
         self.draw_report(&mut duties);
+        self.read_history(&mut duties);
         if !self.closed
             && let Some(project) = self.project_drawn()
             && self.project != Some(project)
@@ -590,23 +598,29 @@ impl Host {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
     }
 
-    // The frame, not the selected tab, decides whether Brief is visible.
+    // The frame, not the selected tab, decides when to open a tab's reads.
     fn draw_report(&mut self, duties: &mut Duties) {
         self.draw();
-        let brief = if !self.closed && !self.stopping && self.view.tab() == Some(tui::Tab::Brief) {
-            self.shown_launchpad()
-        } else {
-            None
-        };
-        if brief == self.brief_project {
+        let project = if self.closed || self.stopping { None } else { self.shown_launchpad() };
+        let tab = self.view.tab();
+        let brief = if tab == Some(tui::Tab::Brief) { project } else { None };
+        let config = if tab == Some(tui::Tab::Config) { project } else { None };
+        let open_config = config.is_some() && config != self.config_project;
+        self.config_project = config;
+        if brief == self.brief_project && !open_config {
             return;
         }
-        if self.brief_project.is_some() {
-            self.step(Event::Brief { shown: false });
+        if brief != self.brief_project {
+            if self.brief_project.is_some() {
+                self.step(Event::Brief { shown: false });
+            }
+            self.brief_project = brief;
+            if brief.is_some() {
+                self.step(Event::Brief { shown: true });
+            }
         }
-        self.brief_project = brief;
-        if brief.is_some() {
-            self.step(Event::Brief { shown: true });
+        if open_config {
+            self.step(Event::Config);
         }
         root::settle(&mut self.root, &self.env, &mut self.out);
         self.route(duties);
@@ -1011,6 +1025,7 @@ impl Host {
                     };
                     self.keep_theme(choice, duties);
                 }
+                tui::Preference::Dial => self.change_dial(),
             },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
@@ -1629,6 +1644,38 @@ impl Host {
         true
     }
 
+    fn change_dial(&mut self) {
+        let Some(project) = self.shown_launchpad() else { return };
+        let Some(choice) = how::dial_choice(&self.root, project) else { return };
+        if choice.sending {
+            return;
+        }
+        let position = match choice.position {
+            ReachDial::HandsOn => ReachDial::AsSet,
+            ReachDial::AsSet => ReachDial::HandsOff,
+            ReachDial::HandsOff => ReachDial::HandsOn,
+        };
+        self.act(Act::SetDial { project, position });
+    }
+
+    fn dial_notice(&mut self) {
+        let answer = self.root.take_dial_toast();
+        if let Some(needs::Toasted::DialSaved { project, position }) = answer {
+            let name = match self
+                .root
+                .pages()
+                .me(self.root.client())
+                .and_then(|me| root::address::project_name(me, project))
+            {
+                Some(name) => name.into(),
+                None => self.view.words().view().say(SharedWord::Project, &[Hole::Number(u64::from(project))]),
+            };
+            self.notice(tui::Notice::DialSaved { project: name, position });
+        } else if let Some(needs::Toasted::DialUnchanged) = answer {
+            self.notice(tui::Notice::DialUnchanged);
+        }
+    }
+
     fn notice(&mut self, notice: tui::Notice) {
         self.tell(Told::Notice { notice: Some(notice) });
         self.notice_end = Some(self.env.now.saturating_add(tui::limits::NOTICE));
@@ -2237,6 +2284,77 @@ impl Host {
         duties.close = true;
     }
 
+    // Fill the opening before exposing the transcript. Once exposed, a short lead
+    // is background work, behind the reads requested by the chat's current lines.
+    fn read_history(&mut self, duties: &mut Duties) {
+        use root::pages::chat::{Earlier, document::Mode};
+        if self.closed || self.stopping || !self.view.conversation() || self.view.pane_mode() == Some(Mode::Draft) {
+            return;
+        }
+        let Some(chat) = self.root.pages().chat() else { return };
+        if chat.opening_history() {
+            return;
+        }
+        let document = chat.document;
+        let opening = self.history_ready != Some(document);
+        let more = chat.earlier() == Earlier::More;
+        if !opening && !chat.can_read_earlier(self.root.client(), false) {
+            return;
+        }
+        self.hide_history(false);
+        if !more {
+            self.history_ready = Some(document);
+            return;
+        }
+        // Lay the candidate against the current bands. The one-row loading hint
+        // means positive overflow is a full screen of conversation, even at equality.
+        let focus = self.layout(self.conversation_focus(Some(document), false));
+        let short = opening && (focus.rows == 0 || focus.scroll == 0);
+        if short {
+            self.hide_history(true);
+        } else {
+            self.history_ready = Some(document);
+        }
+        if focus.rows != 0
+            && (short || focus.scroll < u32::from(focus.rows) * HISTORY_LEAD_SCREENS)
+            && self.root.pages().chat().is_some_and(|chat| chat.can_read_earlier(self.root.client(), short))
+        {
+            self.act(Act::Older);
+            root::settle(&mut self.root, &self.env, &mut self.out);
+            self.route(duties);
+            // A local refusal can settle the read without another host report.
+            if short && self.root.pages().chat().is_some_and(|chat| chat.earlier() != Earlier::More) {
+                self.history_ready = Some(document);
+                self.hide_history(false);
+            }
+            self.build_view();
+        }
+    }
+
+    fn hide_history(&mut self, hidden: bool) {
+        if self.state().history_hidden() != hidden {
+            self.tell(Told::History { hidden });
+            self.build_view();
+        }
+    }
+
+    fn conversation_focus(&self, conversation: Option<jig_client::Handle>, draft: bool) -> Focus {
+        let mut focus = self.focus;
+        let changed = conversation != self.conversation;
+        if changed {
+            // End requests count from zero in each conversation.
+            focus.ended = 0;
+        }
+        if changed || draft != self.draft_shown {
+            focus.follow = conversation.is_some() && !draft;
+            if changed || draft {
+                focus.scroll = 0;
+                focus.anchor = None;
+            }
+        }
+        focus
+    }
+
     pub fn frame(&mut self) -> &Frame {
         #[cfg(test)]
         self.laid_for.clear();
@@ -2244,47 +2362,14 @@ impl Host {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
             // The head and box can stand before the transcript has an end to follow.
             let conversation =
-                self.root.pages().chat().and_then(|chat| (!chat.opening_history()).then_some(chat.document));
-            let changed = conversation != self.conversation;
-            if changed {
-                // End requests count from zero in each conversation.
-                self.focus.ended = 0;
-                self.conversation = conversation;
-            }
-            if changed || draft != self.draft_shown {
-                self.focus.follow = conversation.is_some() && !draft;
-                if changed || draft {
-                    self.focus.scroll = 0;
-                    self.focus.anchor = None;
-                }
-                self.draft_shown = draft;
-            }
-            let mut focus = self.focus;
-            self.lay_frame(&mut focus);
-            // Measure without the waiting band if a resize let it take the whole body.
-            if focus.rows == 0 && self.view.waiting_height() != 0 {
-                self.tell(Told::Body { rows: 0 });
-                self.build_view();
-                focus = self.focus;
-                self.lay_frame(&mut focus);
-            }
-            let rows = focus.rows.saturating_add(self.view.waiting_height());
-            // Paging the keys does not reseat the list hidden behind them.
-            if !self.view.keys_shown() && rows != self.state().body_rows() {
-                self.tell(Told::Body { rows });
-                self.build_view();
-                // Only the frame shown can change the scroll or honour a focus request.
-                focus = self.focus;
-                self.lay_frame(&mut focus);
-                assert_eq!(
-                    focus.rows.saturating_add(self.view.waiting_height()),
-                    rows,
-                    "the other bands determine the room for the conversation and waiting list"
-                );
-            }
-            self.focus = focus;
+                self.root.pages().chat().and_then(|chat| {
+                    (!chat.opening_history() && !self.state().history_hidden()).then_some(chat.document)
+                });
+            self.focus = self.layout(self.conversation_focus(conversation, draft));
+            self.conversation = conversation;
+            self.draft_shown = draft;
             if !self.view.keys_shown()
-                && rows != 0
+                && self.focus.rows.saturating_add(self.view.waiting_height()) != 0
                 && let Some(first) = self.view.window_first()
             {
                 self.tell(Told::Window { first });
@@ -2295,10 +2380,48 @@ impl Host {
         &self.frame
     }
 
+    fn layout(&mut self, start: Focus) -> Focus {
+        let mut focus = start;
+        self.lay_frame(&mut focus);
+        // Measure without the waiting band if a resize let it take the whole body.
+        if focus.rows == 0 && self.view.waiting_height() != 0 {
+            self.tell(Told::Body { rows: 0 });
+            self.build_view();
+            focus = start;
+            self.lay_frame(&mut focus);
+        }
+        let rows = focus.rows.saturating_add(self.view.waiting_height());
+        // Paging the keys does not reseat the list hidden behind them.
+        if !self.view.keys_shown() && rows != self.state().body_rows() {
+            self.tell(Told::Body { rows });
+            self.build_view();
+            // Only the frame shown can change the scroll or honour a focus request.
+            focus = start;
+            self.lay_frame(&mut focus);
+            assert_eq!(
+                focus.rows.saturating_add(self.view.waiting_height()),
+                rows,
+                "the other bands determine the room for the conversation and waiting list"
+            );
+        }
+        focus
+    }
+
     fn lay_frame(&mut self, focus: &mut Focus) {
         #[cfg(test)]
         self.laid_for.push(self.built_for);
         skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+        if focus.follow != self.state().follows_end()
+            && !self.view.keys_shown()
+            && self.view.pane_mode() == Some(root::pages::chat::document::Mode::Chat)
+            && let Some(chat) = self.root.pages().chat()
+            && let root::pages::chat::Copy::Held(_) = chat.copy()
+        {
+            // Laying the body can reach its end. Only the copy's quiet-line words change.
+            self.tell(Told::Following { end: focus.follow });
+            self.build_view();
+            skein_ui_screen::render(self.view.tree(), &self.theme, self.size, focus, &mut self.frame);
+        }
     }
 
     #[must_use]
@@ -2333,7 +2456,14 @@ impl Host {
     }
 
     fn back(&self, key: &Key) -> Option<tui::Event> {
-        if *key == Key::Left { tui::back(&self.view, self.focus.node?, self.focus.caret) } else { None }
+        let node = self.focus.node?;
+        if *key == Key::Left {
+            tui::back(&self.view, node, self.focus.caret)
+        } else if *key == Key::Control(b'b') {
+            self.view.ctrl_b_back(node)
+        } else {
+            None
+        }
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {

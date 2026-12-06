@@ -174,6 +174,7 @@ fn since_changes_on_the_next_boundary_of_the_displayed_unit() {
 }
 
 const GOAL_TITLE: &[u8] = b"Check the release notes";
+const GOAL_WORDS: &[u8] = b"Get the after-landing test suite green";
 const LONG_TITLE: &[u8] = b"First twenty letters and many other words";
 const FULL: Size = Size { columns: 80, rows: 24 };
 const TALL: Size = Size { columns: 100, rows: 30 };
@@ -328,12 +329,14 @@ fn a_question_waiting_on_you_names_your_answer_and_paints_its_state() {
     assert!(
         row.starts_with("◷ Waiting on your answer: Which run should the fix start from? · waiting on you · 2 min  ")
     );
-    assert!(row.ends_with("Ctrl-g shows it"));
+    assert!(row.ends_with("Ctrl-g or ↑ shows it"));
     painted(&view, "waiting on you", &[look::CHAT_WAITING]);
 }
 
 fn three() -> Domain {
-    chat(&[goal_delegate(5, GOAL_TITLE, at(1)), held(6, at(1)), question(7, ME, f::NOW)])
+    let mut first = question(7, ME, f::NOW);
+    first.chip.title = c::DocumentText::complete(conversation::text(b"Which run should the fix start on?"));
+    chat(&[goal_delegate(5, GOAL_TITLE, at(1)), held(6, at(1)), first])
 }
 
 #[test]
@@ -342,9 +345,47 @@ fn several_delegates_name_the_first_and_count_the_rest_without_state_or_time() {
     let (frame, _) = frame(&view, TALL);
     let printed = frame.text();
     let row = row_and_rule(&printed).1;
-    assert!(row.starts_with("◷ Waiting on 3: your answer, Which run should the fix start from?, and 2 more  "));
-    assert!(row.ends_with("Ctrl-g lists them"));
+    assert!(row.starts_with("◷ Waiting on 3: your answer, Which run should the fix start on?, and 2 more  "));
+    assert!(row.ends_with("Ctrl-g or ↑ lists them"));
     assert_eq!(view.tick(), None);
+}
+
+#[test]
+fn the_long_hint_needs_room_for_the_whole_row() {
+    const LONG_HINT_FITS: u16 = 99; // Both fixture rows, with their long hint and the two-column gap.
+    let single = chat(&[goal_delegate(conversation::DELEGATE, GOAL_WORDS, f::NOW)]);
+    let several = three();
+    for (root, columns, expected) in [
+        (
+            &single,
+            LONG_HINT_FITS - 1,
+            "◷ Waiting on a goal: Get the after-landing test suite green · Running · 2 min      Ctrl-g shows it",
+        ),
+        (
+            &single,
+            LONG_HINT_FITS,
+            "◷ Waiting on a goal: Get the after-landing test suite green · Running · 2 min  Ctrl-g or ↑ shows it",
+        ),
+        (
+            &single,
+            TALL.columns,
+            "◷ Waiting on a goal: Get the after-landing test suite green · Running · 2 min   Ctrl-g or ↑ shows it",
+        ),
+        (
+            &several,
+            LONG_HINT_FITS - 1,
+            "◷ Waiting on 3: your answer, Which run should the fix start on?, and 2 more      Ctrl-g lists them",
+        ),
+        (
+            &several,
+            LONG_HINT_FITS,
+            "◷ Waiting on 3: your answer, Which run should the fix start on?, and 2 more  Ctrl-g or ↑ lists them",
+        ),
+    ] {
+        let size = Size { columns, ..FULL };
+        let view = build(root, columns, at(123));
+        assert_eq!(row_and_rule(&frame(&view, size).0.text()).1, expected, "width {columns}");
+    }
 }
 
 #[test]
@@ -466,7 +507,7 @@ fn the_chat_waiting_rows_are_their_goldens() {
 
 mod list {
     use super::*;
-    use crate::{Arrow, Event, Own};
+    use crate::{Arrow, Event, Own, WaitingPick};
     use conversation::{DELEGATE, TASK, chat_event, chat_limits};
     use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
     use skein_lib::Token;
@@ -489,7 +530,6 @@ mod list {
     const BODY: u16 = 20; // 80x24 less the four non-list bands in this fixture.
     const WAYS: &[&[u8]] = &[b"goal", b"land", b"change", b"release", b"report", b"approve", b"milestone"];
     const DRAFT: &[u8] = b"some unfinished words";
-    const GOAL_WORDS: &[u8] = b"Get the after-landing test suite green";
     const ANSWER_WORDS: &[u8] = b"Does this test question look right on the most recent build?";
 
     fn take_up(root: &mut Domain, up: Up) -> Queue<d::Request> {
@@ -636,12 +676,39 @@ mod list {
     }
 
     #[test]
+    fn up_from_an_empty_box_picks_its_live_delegate() {
+        for talk in [false, true] {
+            let (root, _) = list_root(talk, &[goal_delegate(GOAL, GOAL_WORDS, f::NOW)], None, None);
+            let (_, view) = sized_view(&root, FULL.columns, BODY);
+            let conversation = root.pages().chat().unwrap().document;
+            let expected = Some(Event::Waiting { pick: Some(WaitingPick { conversation, task: GOAL, index: 0 }) });
+            for arrow in [Arrow::Up, Arrow::EnterList] {
+                assert_eq!(crate::arrow(&view, arrow), expected, "{arrow:?} on a talk: {talk}");
+            }
+        }
+    }
+
+    #[test]
+    fn up_does_not_replace_a_standing_question_list() {
+        let delegate = goal_delegate(GOAL, GOAL_WORDS, f::NOW);
+        let delegates = core::slice::from_ref(&delegate);
+        let mut input = input(delegates, delegates);
+        input.question = true;
+        let root = conversation::root(&input);
+        let (_, view) = sized_view(&root, FULL.columns, BODY);
+        let Some(Event::Aside { .. }) = crate::escape(&view) else { panic!("the question must stand") };
+        assert_eq!(crate::arrow(&view, Arrow::Up), None);
+    }
+
+    #[test]
     #[expect(clippy::disallowed_methods, reason = "the fixture inspects rendered lists and their text")]
     fn chat_and_talk_wait_lists_close_without_editing_the_box() {
         for (talk, close) in [(false, Arrow::EnterList), (false, Arrow::Escape), (true, Arrow::Escape)] {
             let (mut root, _) = list_root(talk, &live(), None, None);
             act(&mut root, d::pages::Act::MessageWords { words: DRAFT.into() });
-            let (mut tui, mut view) = standing(&root, FULL, BODY);
+            let (mut tui, mut view) = sized_view(&root, FULL.columns, BODY);
+            assert_eq!(crate::arrow(&view, Arrow::Up), None);
+            pick(&mut view, &mut tui, &root, Arrow::EnterList);
             assert_eq!(tui.waiting_pick().unwrap().task, QUESTION);
             assert_eq!(box_value(&view), (DRAFT, None));
             let on = shown(&view, FULL);
@@ -667,13 +734,18 @@ mod list {
         let (chat_with, _) = list_root(false, &live(), None, None);
         let answered = answer(&question(ANSWER, ME, f::NOW));
         let (talk_with, _) = list_root(true, &[], Some(&[answered]), None);
-        for (root, offered) in
-            [(&plain, false), (&chat_without, false), (&talk_without, false), (&chat_with, true), (&talk_with, true)]
-        {
+        for (root, offered, up) in [
+            (&plain, false, false),
+            (&chat_without, false, false),
+            (&talk_without, false, false),
+            (&chat_with, true, true),
+            (&talk_with, true, false),
+        ] {
             let (tui, view) = sized_view(root, FULL.columns, BODY);
             assert_eq!(crate::offered_own(root, &tui).contains(&Own::Waiting), offered);
             if root.pages().chat().is_some() {
                 assert_eq!(crate::arrow(&view, Arrow::EnterList).is_some(), offered);
+                assert_eq!(crate::arrow(&view, Arrow::Up).is_some(), up);
             }
         }
         act(&mut chat_without, d::pages::Act::MessageWords { words: b"/wa".as_slice().into() });
@@ -712,6 +784,7 @@ mod list {
             );
             act(&mut root, d::pages::Act::MessageWords { words: b"/wai".as_slice().into() });
             let (tui, view) = sized_view(&root, FULL.columns, BODY);
+            assert_eq!(crate::arrow(&view, Arrow::Up), None);
             let notes = crate::view::foot::read_notes(&root, &tui, view.words());
             assert!(notes.lines.iter().any(|line| line.as_ref() == b"/waiting  What this chat waits on"));
             assert!(notes.lines.iter().any(|line| line.as_ref() == b"Ctrl-g shows what it waits on"));

@@ -35,6 +35,7 @@ struct CopyChat {
     watch: Token,
     tui: Tui,
     limits: d::Limits,
+    changes: Option<c::CopyFixture>,
 }
 
 fn family(bytes: Box<[u8]>) -> Family {
@@ -69,7 +70,7 @@ impl CopyChat {
         );
         c::chat_event_under(&mut root, d::Event::Launchpad, limits);
         let watch = watches.copy.expect("opened the chat's copy watch");
-        Self { root, watch, tui: Tui::new(f::ADDRESS), limits }
+        Self { root, watch, tui: Tui::new(f::ADDRESS), limits, changes: None }
     }
 
     fn up(&mut self, up: Up) {

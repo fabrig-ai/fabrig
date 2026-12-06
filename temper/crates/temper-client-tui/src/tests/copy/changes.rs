@@ -10,7 +10,8 @@ use crate::{
     Scheme, Told, Tui, View, pane_key,
     tests::goldens::{self, Golden},
 };
-use jig_client::{Down, Readable, UnlinkedRequest, Up};
+use jig_client::{Down, Readable, UnlinkedRequest, Up, contract as j};
+use skein_lib::{Duration, Wall};
 use temper_client_domain::{self as d, pages::chat::document::Mode};
 
 const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"vsr", Some(b"main")));
@@ -74,8 +75,9 @@ fn opened(input: c::Input, copy: w::CopyAnswer, spans: [Option<w::CopyChangesSho
     fixture.base = base.map(Box::new);
     fixture.turn = turn.map(Box::new);
     let limits = c::chat_limits();
-    let (root, watches) = c::root_watching(&c::Input { copy: Some(fixture), ..input }, limits);
-    CopyChat { root, watch: watches.copy.unwrap(), tui: Tui::new(f::ADDRESS), limits }
+    let input = c::Input { copy: Some(fixture), ..input };
+    let (root, watches) = c::root_watching(&input, limits);
+    CopyChat { root, watch: watches.copy.unwrap(), tui: Tui::new(f::ADDRESS), limits, changes: input.copy }
 }
 
 fn with_spans(copy: w::CopyAnswer, base: w::CopyChanges, turn: w::CopyChanges) -> CopyChat {
@@ -93,7 +95,8 @@ fn samples() -> CopyChat {
 }
 
 fn select(chat: &mut CopyChat, mode: Mode) {
-    chat.act(Act::Mode { mode });
+    let reads = chat.act(Act::Mode { mode });
+    answer_changes(chat, reads);
 }
 
 fn view(chat: &mut CopyChat, size: Size) -> View {
@@ -219,10 +222,9 @@ fn copy_pane_goldens() {
 }
 
 #[test]
-fn the_first_base_answer_opens_the_copy_at_half() {
+fn a_copy_with_files_still_opens_folded() {
     let view = view(&mut samples(), HALF);
-    assert_eq!(view.pane_mode(), Some(Mode::Split));
-    super::in_order(&shown(&frame(&view, HALF)), &["Its copy of vsr", "+96 −21", "The last turn"]);
+    assert_eq!(view.pane_mode(), Some(Mode::Chat));
 }
 
 #[test]
@@ -247,7 +249,7 @@ fn the_turn_heading_uses_the_working_rows_active_state() {
     let copy = held();
     let spans = [Some(w::CopyChangesShown::Changes(base(&copy))), Some(w::CopyChangesShown::Changes(turn(&copy)))];
     let mut chat = opened(c::Input { working: true, ..c::Input::empty() }, copy, spans);
-    let printed = shown(&frame(&view(&mut chat, WIDE), WIDE));
+    let printed = shown(&painted(&mut chat, Mode::Split, WIDE));
     super::in_order(&printed, &["This turn, so far", "+37", "line 140"]);
     assert!(!printed.contains("The last turn"), "{printed}");
 }
@@ -444,9 +446,9 @@ fn the_quiet_line_words_copy_states_and_counts() {
     for (base, mode, size, expect) in [
         (None, Mode::Chat, WIDE, "pane: folded · Ctrl-o opens"),
         (Some(span(&copy, Box::default(), b"")), Mode::Chat, WIDE, "pane: folded · Ctrl-o opens"),
-        (Some(single), Mode::Chat, WIDE, "1 file changed · Ctrl-o shows it"),
-        (Some(base(&copy)), Mode::Chat, WIDE, "3 files changed · Ctrl-o shows them"),
-        (Some(cut), Mode::Chat, WIDE, "more than 3 files changed · Ctrl-o shows them"),
+        (Some(single), Mode::Chat, WIDE, "1 file changed · Ctrl-o"),
+        (Some(base(&copy)), Mode::Chat, WIDE, "3 files changed · Ctrl-o"),
+        (Some(cut), Mode::Chat, WIDE, "more than 3 files changed · Ctrl-o"),
         (Some(base(&copy)), Mode::Split, WIDE, "pane: half · Ctrl-o widens · Esc folds"),
         (Some(base(&copy)), Mode::Draft, WIDE, "since main · PgUp PgDn scroll · Ctrl-o or Esc folds"),
         (Some(base(&copy)), Mode::Draft, SCROLL_ONLY, "since main · PgUp PgDn scroll"),
@@ -479,22 +481,23 @@ fn a_new_head_has_the_newer_base_answer() {
         },
         chat.limits,
     );
-    answer_base(&mut chat, requests, &newer);
-    let drawn = shown(&frame(&view(&mut chat, WIDE), WIDE));
+    chat.changes.as_mut().unwrap().base = Some(Box::new(newer));
+    answer_changes(&mut chat, requests);
+    let drawn = shown(&painted(&mut chat, Mode::Split, WIDE));
     super::in_order(&drawn, &["Its copy of vsr", "+2", "1 file changed", "src/replacement.c"]);
     assert!(!drawn.contains("src/io/store.c"), "{drawn}");
 }
 
-fn answer_base(chat: &mut CopyChat, mut requests: Queue<d::Request>, newer: &w::CopyChangesShown) {
+fn answer_changes(chat: &mut CopyChat, mut requests: Queue<d::Request>) {
     while let Some(request) = requests.pop() {
         if let d::Request::Unlinked {
             request: UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
         } = request
             && let Some(w::Reading { read: w::Read::CopyChanges(request) }) =
                 wire::decode_reading(&record.bytes, &w::CEILINGS)
-            && request.since == w::CopySince::Base
+            && let Some(shown) = chat.changes.as_ref().and_then(|fixture| fixture.span(request.since.clone()))
         {
-            chat.up(c::copy_changes_up(read, &request, newer));
+            chat.up(c::copy_changes_up(read, &request, shown));
         }
     }
 }
@@ -509,7 +512,217 @@ fn a_copy_pane_alone_does_not_offer_reply_choices() {
         ..c::Input::empty()
     };
     let mut chat = opened(input, copy, [Some(base), None]);
-    let view = view(&mut chat, WIDE);
-    assert_eq!(view.pane_mode(), Some(Mode::Split));
-    assert!(view.tree().nodes().iter().all(|node| node.region != Some(look::LIST)));
+    for mode in [Mode::Split, Mode::Draft] {
+        select(&mut chat, mode);
+        let view = view(&mut chat, WIDE);
+        assert_eq!(view.pane_mode(), Some(mode));
+        assert!(view.tree().nodes().iter().all(|node| node.region != Some(look::LIST)));
+    }
+}
+
+const END_POSITION: u64 = 3; // The fixture holds RunBegan, an assistant turn and RunEnded.
+const AFTER_POSITION: u64 = END_POSITION + 1;
+const PERSON: u64 = 73;
+const EXAMPLE: Size = Size { columns: 100, ..HALF }; // The illustrative row in copy.md, 10.
+const ANSWER: &str = "Retried the write.";
+const ONE_SUMMARY: &str = "± Changed 1 file: uring.c +41 −9 · Ctrl-o shows it";
+const THREE_SUMMARY: &str =
+    "± Changed 3 files: store.c +18 −12, uring.c +41 −9, uring_faults.c +37 · Ctrl-o shows them";
+
+fn finished_chat(
+    copy: w::CopyAnswer,
+    turn: Option<w::CopyChangesShown>,
+    end: j::RunEnd,
+    after: Option<j::DecodedActivityLine>,
+) -> CopyChat {
+    let mut rows =
+        f::ended_rows(&[c::call(1, b"Edit", b"{}", false), j::Block::Text(c::text(ANSWER.as_bytes()))]).into_vec();
+    let mut ending = c::line(
+        END_POSITION,
+        j::Activity::RunEnded { attempt: c::ATTEMPT, end, spent: 0, bound: None, cut: List::with_capacity(0) },
+    );
+    ending.source.at = Wall::from_nanos(Duration::from_secs(18).as_nanos());
+    rows.push(ending);
+    if let Some(after) = after {
+        rows.push(after);
+    }
+    let base = w::CopyChangesShown::Changes(base(&copy));
+    let mut chat = opened(c::Input { rows: rows.into_boxed_slice(), ..c::Input::empty() }, copy, [Some(base), turn]);
+    chat.tui.step(Told::Following { end: true });
+    chat
+}
+
+fn summarized(copy: w::CopyAnswer, changes: w::CopyChanges) -> CopyChat {
+    finished_chat(copy, Some(w::CopyChangesShown::Changes(changes)), j::RunEnd::Finished, None)
+}
+
+fn summary_line(frame: &str) -> Option<&str> {
+    frame.lines().map(str::trim).find(|line| line.starts_with('±'))
+}
+
+fn one_file(copy: &w::CopyAnswer) -> w::CopyChanges {
+    span(copy, Box::new([counted(URING, 41, 9)]), b"")
+}
+
+fn seven_files(copy: &w::CopyAnswer) -> w::CopyChanges {
+    span(
+        copy,
+        Box::new([
+            counted(b"a.c", 900, 100),
+            counted(b"b.c", 12, 40),
+            counted(b"c.c", 0, 0),
+            counted(b"d.c", 0, 0),
+            counted(b"e.c", 0, 0),
+            counted(b"f.c", 0, 0),
+            counted(b"g.c", 0, 0),
+        ]),
+        b"",
+    )
+}
+
+#[test]
+fn a_turn_summary_names_or_sums_its_files() {
+    let copy = held();
+    let mut cut = base(&copy);
+    cut.cut = Some(b"tests/next.c".as_slice().into());
+    let binary = span(&copy, Box::new([file(b"assets/logo.png", w::CopyLines::Binary)]), b"");
+    for (changes, want) in [
+        (one_file(&copy), ONE_SUMMARY),
+        (base(&copy), THREE_SUMMARY),
+        (seven_files(&copy), "± Changed 7 files +912 −140 · Ctrl-o shows them"),
+        (cut, "± Changed more than 3 files: store.c +18 −12, uring.c +41 −9, uring_faults.c +37 · Ctrl-o shows them"),
+        (binary, "± Changed 1 file: logo.png · Ctrl-o shows it"),
+    ] {
+        let mut chat = summarized(copy.clone(), changes);
+        let frame = shown(&frame(&view(&mut chat, WIDE), WIDE));
+        assert_eq!(summary_line(&frame), Some(want), "{frame}");
+    }
+}
+
+#[test]
+fn a_narrow_summary_drops_names_then_the_key_hint() {
+    // These rooms fit one name and the hint, only the totals and hint,
+    // only the totals, or a clipped heading with no room for counts.
+    const ONE_NAME: u16 = 62;
+    const JUST_TOTALS_AND_HINT: u16 = 48;
+    const JUST_TOTALS: u16 = 38;
+    const CLIP: u16 = 16;
+    let copy = held();
+    let changes = base(&copy);
+    let mut chat = summarized(copy, changes);
+    for (columns, want) in [
+        (ONE_NAME, "± Changed 3 files: store.c +18 −12 … · Ctrl-o shows them"),
+        (JUST_TOTALS_AND_HINT, "± Changed 3 files +96 −21 · Ctrl-o shows them"),
+        (JUST_TOTALS, "± Changed 3 files +96 −21"),
+        (CLIP, "± Changed 3 file"),
+    ] {
+        let size = Size { columns, ..WIDE };
+        let frame = shown(&frame(&view(&mut chat, size), size));
+        assert_eq!(summary_line(&frame), Some(want), "{frame}");
+    }
+}
+
+#[test]
+fn a_turn_summary_stands_just_before_the_run_ending() {
+    let copy = held();
+    for (end, line) in [(j::RunEnd::Finished, "Worked for"), (j::RunEnd::Cancelled, "Stopped")] {
+        let changes = w::CopyChangesShown::Changes(one_file(&copy));
+        let mut chat = finished_chat(copy.clone(), Some(changes), end, None);
+        let frame = shown(&frame(&view(&mut chat, WIDE), WIDE));
+        let rows: Vec<_> = frame.lines().map(str::trim).collect();
+        assert!(
+            rows.windows(5).any(|lines| {
+                lines[0].ends_with(ANSWER)
+                    && lines[1].is_empty()
+                    && lines[2] == ONE_SUMMARY
+                    && lines[3].is_empty()
+                    && lines[4].contains(line)
+            }),
+            "{frame}"
+        );
+    }
+}
+
+#[test]
+fn a_turn_without_files_has_no_summary_row() {
+    let copy = held();
+    let empty = w::CopyChangesShown::Changes(span(&copy, Box::default(), b""));
+    for answer in [None, Some(empty), Some(refused("The turn read was refused."))] {
+        let mut chat = finished_chat(copy.clone(), answer, j::RunEnd::Finished, None);
+        let frame = shown(&frame(&view(&mut chat, WIDE), WIDE));
+        assert_eq!(summary_line(&frame), None, "{frame}");
+    }
+}
+
+#[test]
+fn a_followed_summary_hides_the_hint_until_new_words() {
+    const HIDDEN: &str = "T15 · landing · Ctrl-t shows every call";
+    let mut copy = held();
+    in_change(&mut copy, w::CopyState::Landing);
+    let words = c::line(
+        AFTER_POSITION,
+        j::Activity::Words {
+            message: AFTER_POSITION,
+            by: j::Requester::Person(PERSON),
+            kind: j::MessageKind::Words,
+            words: c::text(b"Check the other path."),
+        },
+    );
+    let news = c::heard(AFTER_POSITION, c::DELEGATE, b"The follow-up check passed.");
+    for (after, want) in [
+        (None, HIDDEN),
+        (Some(news), HIDDEN),
+        (Some(words), "T15 · landing · 3 files changed · Ctrl-o · Ctrl-t shows every call"),
+    ] {
+        let answer = w::CopyChangesShown::Changes(one_file(&copy));
+        let mut chat = finished_chat(copy.clone(), Some(answer), j::RunEnd::Finished, after);
+        let view = view(&mut chat, WIDE);
+        assert_eq!(f::text(view.tree(), f::bottom_halves(view.tree()).1).as_ref(), want.as_bytes());
+    }
+}
+
+#[test]
+fn copy_turn_goldens() {
+    let copy = held();
+    let example = span(
+        &copy,
+        Box::new([counted(b"docs/chat-files.md", 322, 310), counted(b"docs/chat-files.status.md", 4, 4)]),
+        b"",
+    );
+    let one = one_file(&copy);
+    for (name, size, scheme, changes, want) in [
+        (
+            "copy-turn-100x24-dark",
+            EXAMPLE,
+            Scheme::Dark,
+            &example,
+            include_bytes!("../golden/copy-turn-100x24-dark.txt").as_slice(),
+        ),
+        (
+            "copy-turn-80x24-dark",
+            HALF,
+            Scheme::Dark,
+            &one,
+            include_bytes!("../golden/copy-turn-80x24-dark.txt").as_slice(),
+        ),
+        (
+            "copy-turn-80x24-light",
+            HALF,
+            Scheme::Light,
+            &one,
+            include_bytes!("../golden/copy-turn-80x24-light.txt").as_slice(),
+        ),
+    ] {
+        let mut chat = summarized(copy.clone(), changes.clone());
+        let view = view(&mut chat, size);
+        goldens::check(&[Golden {
+            name,
+            tree: view.tree(),
+            scheme,
+            size,
+            background: None,
+            focus: Focus { follow: true, ..Focus::default() },
+            want,
+        }]);
+    }
 }

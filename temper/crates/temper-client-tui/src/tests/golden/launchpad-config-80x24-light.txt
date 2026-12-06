@@ -4,9 +4,9 @@
 
  Chats 12   Needs you 4+   Team 4   Brief   Config                 Tab switches
                                             ──────
- ❯ Thinking   hidden                    what the agent thinks, before its words
-   Theme      auto                      light or dark, or as your terminal says
-
+ ❯ Thinking    hidden                   what the agent thinks, before its words
+   Theme       auto                     light or dark, or as your terminal says
+   Your dial   as set                         how much agents ask you on fabrig
 
 
 
@@ -19,9 +19,9 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-  What do you want to do in Hello?  / for commands
+  What do you want to do in fabrig?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
- ● Live · Hello · Claude Opus 5.5 · high        Enter or Space changes · ? keys
+ ● Live · fabrig · Claude Opus 5.5 · high       Enter or Space changes · ? keys
 --
 ................................................................................
 ..abbb...cccccc.................................................................
@@ -31,7 +31,7 @@
 ............................................gggggg..............................
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
 ...ccccc................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-................................................................................
+...ccccccccc..................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ................................................................................
 ................................................................................
 ................................................................................
@@ -44,9 +44,9 @@
 ................................................................................
 ................................................................................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-eeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............................
+eeiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.............................
 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-.jjjjjjiiieeeeeiiieeeeeeeeeeeeeeeeeeeeee........eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+.jjjjjjiiieeeeeeiiieeeeeeeeeeeeeeeeeeeeee.......eeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 --
 a: fore #1B76FD
 b: fore #00C4FE

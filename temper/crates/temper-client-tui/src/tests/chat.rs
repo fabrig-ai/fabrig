@@ -125,7 +125,9 @@ fn data(entries: Box<[Entry]>) -> Chat {
         head: None,
         to_end: 1,
         intro: None,
+        earlier: None,
         entries: f::conversation::transcript(entries),
+        recent_changes: false,
         accepted: Box::default(),
         pane: None,
         wall: f::NOW,
@@ -330,7 +332,7 @@ fn the_chat_draws_each_entry() {
             &[(look::SAID, "What landed overnight?")],
         ),
         row(
-            "opened whole past a screen and a half",
+            "filled backward from the tail",
             two_pages(),
             &[
                 (look::SAID, "What landed overnight?"),
@@ -454,7 +456,7 @@ fn two_pages() -> Input {
 }
 
 #[test]
-fn a_chat_draws_its_history_only_after_the_whole_opening() {
+fn a_short_chat_draws_its_request_first_when_its_start_is_held() {
     use f::conversation::{activity_read, reply_activity, root_watching};
     const OLDER: &[u8] = b"older";
     const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 8 };
@@ -465,10 +467,13 @@ fn a_chat_draws_its_history_only_after_the_whole_opening() {
     tui.step(Told::Size { columns: SHORT.columns });
     let waiting = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
     assert!(skein_lib::bytes::find(&waiting, b"Reply").is_some(), "the box stands while reading");
-    let out = reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(OLDER));
+    reply_activity(&mut root, watches.activity.unwrap(), input.rows, Some(OLDER));
+    tui.step(Told::History { hidden: true });
     assert_eq!(run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text(), waiting);
 
+    let out = chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Older) });
     reply_activity(&mut root, activity_read(out, OLDER), input.earlier, None);
+    tui.step(Told::History { hidden: false });
     let end = run_frame_at(&mut view, &tui, &root, f::NOW, SHORT).text();
     assert!(skein_lib::bytes::find(&end, b"The answer").is_some());
     assert!(skein_lib::bytes::find(&end, b"Later words").is_some());

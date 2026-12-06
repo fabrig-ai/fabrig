@@ -131,7 +131,8 @@ Status, 06:58: Two landings behind; porting the witness catch-up check
   such as "talking with PARTY" while another person talks, is drawn under
   the box in the view's words, as a chat's send's.
 - **Leaving:** Left at the box's start (`README.md`, section 1, *← at
-  its start*), or `/exit` sent whole, goes to the launchpad, `Went(Home { project })`, the talk's
+  its start*), Ctrl-b on an empty box (`keys.md`, 1, *Ctrl-b on a
+  chat's empty box*), or `/exit` sent whole, goes to the launchpad, `Went(Home { project })`, the talk's
   project, which leaves the talk (`../../pages/talk.md`, 1, *Leaving the
   page leaves the talk*); with a talk of the person's open, the notice
   (`README.md`, section 1, *The notice*) says "Left NAME after 9 min ·

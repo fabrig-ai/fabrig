@@ -23,7 +23,7 @@
 
 
 
-◷ Waiting on 3: your answer, Which run should the fix start from?, and 2 more      Ctrl-g lists them
+◷ Waiting on 3: your answer, Which run should the fix start on?, and 2 more   Ctrl-g or ↑ lists them
 ─────────────────────────────────────────────────────────────── What landed… T2 on 127.0.0.1:8367 ──
 ❯ Reply, or ← to leave.
 ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ c...............................................................................
 ....................................................................................................
 ....................................................................................................
 ....................................................................................................
-ddddddddddddddddddddddddddddd....................................dddddddddddd......ddddddddddddddddd
+ddddddddddddddddddddddddddddd..................................dddddddddddd...dddddddddddddddddddddd
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffffffffffffdddddddddddddddddddddeee
 cceeeeeeeeeeeeeeeeeeeee.............................................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

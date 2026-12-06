@@ -64,6 +64,17 @@ pub(crate) struct Foot {
     pub reply: Box<[Event]>,
 }
 impl Foot {
+    pub(super) fn followed_changes(&mut self, chat: &conversation::Chat, follows_end: bool) {
+        if self.pane == Some(chat::document::Mode::Chat)
+            && self.copy_pane.is_some()
+            && follows_end
+            && chat.recent_changes
+        {
+            self.pane = None;
+            self.copy_pane = None;
+        }
+    }
+
     pub(super) fn carry_on(&mut self, words: &Words) {
         if !self.renaming
             && let Some(composer) = &mut self.composer

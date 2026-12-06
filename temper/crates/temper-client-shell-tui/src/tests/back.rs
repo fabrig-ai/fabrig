@@ -185,6 +185,35 @@ fn idle_chat(host: &mut Host, duties: &Duties) -> Duties {
 }
 
 #[test]
+fn ctrl_b_from_an_empty_chat_returns_to_its_row() {
+    let (mut host, _, _, _) = answered_home();
+    let opened = older(&mut host);
+    admit(&mut host, opened);
+    host.frame();
+    assert_eq!(host.event_of(&Key::Control(b'b')), Some(Event::Back));
+    host.report(Report::Key(Key::Control(b'b')));
+    assert_eq!(host.root.pages().address(), &HOME);
+    picked(&mut host, OLDER, "Older  ", HOME_WORDS);
+}
+
+#[test]
+fn repeated_ctrl_b_stops_at_the_start_of_a_draft() {
+    const WORDS: &[u8] = b"fix the";
+    const END: u32 = 7; // ASCII columns in WORDS.
+    let mut host = left_off_host();
+    give(&mut host, go(NEWEST));
+    typed(&mut host, WORDS);
+    host.frame();
+    empty(&host.report(Report::Key(Key::End)));
+    for from in (0..=END).rev() {
+        empty(&host.report(Report::Key(Key::Control(b'b'))));
+        assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
+        assert_eq!(host.words(), WORDS);
+        assert_eq!(host.focus.caret, from.saturating_sub(1));
+    }
+}
+
+#[test]
 fn back_picks_the_older_chat_and_enter_reopens_it_with_its_words() {
     let (mut host, _, _, opening) = answered_home();
     assert!(root::pages::launchpad::answered(&host.root, PROJECT));
@@ -359,6 +388,10 @@ fn a_place_not_yet_started_keeps_the_box_side_pick() {
     host.report(Report::Key(Key::Down));
     typed(&mut host, b"/ask");
     give(&mut host, Event::Send);
+    host.frame();
+    assert_eq!(host.event_of(&Key::Control(b'b')), None);
+    empty(&host.report(Report::Key(Key::Control(b'b'))));
+    assert_eq!(host.state().place(), Some(Own::Ask));
     left(&mut host);
     assert_eq!(host.view.picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert!(host.frame().cursor().is_some());

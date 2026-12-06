@@ -3,10 +3,11 @@ use super::{Entry, Launchpad, columns, cut, ink, item, padded, span};
 use crate::{
     Preference, Row, Tui, look,
     theme::ThemeChoice,
-    words::{Word, Words},
+    words::{Word, Words, dial_position},
 };
 use skein_lib::List;
-use skein_ui::Builder;
+use skein_ui::{Builder, phrases::Hole};
+use temper_client_domain::{Domain, pages::how};
 
 #[derive(Debug)]
 pub(crate) struct PreferenceRow {
@@ -14,6 +15,7 @@ pub(crate) struct PreferenceRow {
     name: Word,
     value: Word,
     hint: Word,
+    sending: bool,
 }
 
 impl PreferenceRow {
@@ -22,13 +24,14 @@ impl PreferenceRow {
     }
 }
 
-pub(super) fn read(part: &mut Launchpad, tui: &Tui) {
+pub(super) fn read(part: &mut Launchpad, root: &Domain, tui: &Tui, project: u32) {
     for row in [
         PreferenceRow {
             preference: Preference::Thinking,
             name: Word::ConfigThinking,
             value: if tui.thinking_shown() { Word::ThinkingShown } else { Word::ThinkingHidden },
             hint: Word::ThinkingHint,
+            sending: false,
         },
         PreferenceRow {
             preference: Preference::Theme,
@@ -39,8 +42,19 @@ pub(super) fn read(part: &mut Launchpad, tui: &Tui) {
                 ThemeChoice::Dark => Word::ConfigThemeDark,
             },
             hint: Word::ConfigThemeHint,
+            sending: false,
         },
     ] {
+        part.entries.push(Entry::Preference(row)).expect("launchpad preferences");
+    }
+    if let Some(choice) = how::dial_choice(root, project) {
+        let row = PreferenceRow {
+            preference: Preference::Dial,
+            name: Word::ConfigDial,
+            value: dial_position(&choice.position),
+            hint: Word::ConfigDialHint,
+            sending: choice.sending,
+        };
         part.entries.push(Entry::Preference(row)).expect("launchpad preferences");
     }
 }
@@ -59,7 +73,10 @@ pub(super) fn draw(b: &mut Builder, row: &PreferenceRow, name_width: usize, part
     let picked = part.picks(row.selection());
     let name = words.say(row.name, &[]);
     let value = words.say(row.value, &[]);
-    let hint = words.say(row.hint, &[]);
+    let hint = match row.preference {
+        Preference::Thinking | Preference::Theme => words.say(row.hint, &[]),
+        Preference::Dial => words.say(row.hint, &[Hole::Name(part.project.clone().unwrap_or_default())]),
+    };
     let value_at = name_width.saturating_add(3);
     let (value, _) = cut(&value, part.room().saturating_sub(value_at), words);
     let used = value_at.saturating_add(columns(&value));
@@ -77,7 +94,7 @@ pub(super) fn draw(b: &mut Builder, row: &PreferenceRow, name_width: usize, part
     span(b, &name, ink(picked, look::NAME));
     if !value.is_empty() {
         span(b, &padded(b"", value_at.saturating_sub(columns(&name))), None);
-        span(b, &value, None);
+        span(b, &value, row.sending.then_some(look::HINT));
     }
     if prefix >= first_word && !shown_hint.is_empty() {
         span(b, &padded(b"", part.room().saturating_sub(used).saturating_sub(columns(&shown_hint))), None);

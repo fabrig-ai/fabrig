@@ -2,6 +2,7 @@
 
 2026-12-05. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
+
 - **Design departs:** 2, *Where it stands*: the request has the list
   stand "above the box as a command's list stands"; a command's list
   stands under the box, in the quiet line's place, and the request's

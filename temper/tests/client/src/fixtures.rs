@@ -324,6 +324,29 @@ pub fn tui_lending_world(seed: u64) -> World<Temper, Joint> {
 pub fn tui_asking_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, Joint::with_asking_printed_link(seed, domain_limits()))
 }
+/// A deployment owner's terminal, with an unrelated person's project and a running playground.
+#[must_use]
+pub fn tui_quiet_chat_world() -> World<Temper, Joint> {
+    use jig_domain_people::InitialOwner;
+    use temper_engine_domain_world::{oracle::config::copy, store::Store};
+
+    let (mut config, mut bounds) = across_configuration();
+    let owner = config.core.owners[0].identity.clone();
+    config.core.owners[1].identity = temper_engine_domain_forge::user_key(1, 8);
+    config.core.owners =
+        config.core.owners.iter().cloned().chain([InitialOwner { project: 0, identity: owner }]).collect();
+    bounds.people.initial_owners = 3;
+    let budget = config.core.seed_projects[1].policy.policy.period_spend;
+    let limits = temper_client_shell_tui::limits::tui().native.client;
+    let bootstrap = copy(&config);
+    let mut front = Joint::with_engine(SEED, &limits, Store::with_limits(&bounds), [bootstrap, config], &bounds, 4);
+    front.engine.send(engine::Event::Party(engine::PartyInput::Period { project: 2, period: 1, budget, next: None }));
+    front.engine.settle();
+    front.offer_printed_link(limits);
+    front.playground = Some(crate::front::account_acts::playground_answer(true));
+    world_with(SEED, front)
+}
+
 /// A committed question in the launchpad’s project, with the shipped TUI's printed link.
 #[must_use]
 pub fn tui_question_world(seed: u64, words: &[u8]) -> (World<Temper, Joint>, u64) {

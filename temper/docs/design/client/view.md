@@ -341,8 +341,8 @@ when that edge nears the view; nothing says how many left. No second page
 is read merely because the window has room: a chat's opening reads earlier
 only until its history's end or a screen and a half held (`pages/chat/conversation.md`, 2, *Opening
 history*), and from there the browser measures the log and the terminal
-waits for `up`; the TUI's chat, which reads nothing earlier after, opens
-whole, its reads going on to its history's end within the window
+waits for `up`; the TUI's chat opens at its end and reads earlier pages
+ahead of the person, a lead of three screens, within the window
 (`tui/pages/chat.md`, 1, *Reading back*). An empty page with an older cursor
 reads on in either shell. The engine's pages keep their own rows (its
 `documents.rows`, at most the client's). Committed turns on both the chat

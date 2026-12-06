@@ -48,11 +48,12 @@ pub enum Tab {
     Config,
 }
 
-/// The TUI's own preferences (temper/docs/design/client/tui/pages/config.md, 1).
+/// The preferences in Config (temper/docs/design/client/tui/pages/config.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Preference {
     Thinking,
     Theme,
+    Dial,
 }
 
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).

@@ -165,6 +165,15 @@ impl Views {
         }
         false
     }
+    pub(super) fn reading(&self) -> bool {
+        for read in &self.reads {
+            if read.pending {
+                return true;
+            }
+        }
+        false
+    }
+
     pub(super) fn next_deadline(&self) -> Option<Time> {
         let mut at = None;
         for read in &self.reads {

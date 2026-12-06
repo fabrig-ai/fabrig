@@ -196,7 +196,7 @@ pub fn limits() -> Limits {
             launchpad: 0,
             row_uses: 8,
             window_bytes: None,
-            opening: temper_client_domain::limits::Opening::Whole,
+            opening: temper_client_domain::limits::Opening::Tail,
         }
     }
 }
