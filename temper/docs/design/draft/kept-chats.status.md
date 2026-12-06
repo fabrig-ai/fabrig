@@ -9,4 +9,4 @@
   - 3, 5: jig's `client/domain/client/conversations.md`, 1 and 4: no window taken from a thread or resumed, and no bound on a catch-up's pages.
   - 6: `../protocol/configuration/limits-client.md`, 1: no figure for kept chats or the read ahead.
 - **Open:**
-  - 9: the figures; the browser.
+  - 9: the browser.

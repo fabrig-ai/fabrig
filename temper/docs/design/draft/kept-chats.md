@@ -180,6 +180,12 @@ open questions await the user (section 9).
 
 ## 6. Its figures
 
+The user's, 2026-12-06: 10 MiB and five chats from the request, the rest
+as this section first proposed them. They were chosen over reading 64
+KiB or 8 pages a chat ahead, which can make 40 reads at the start, and
+over keeping a chat's whole window on leaving, up to 1 MiB, which keeps
+about 10 chats.
+
 | Figure | Value | Where |
 |---|---|---|
 | The store's weight | 10 MiB | section 3 |
@@ -241,8 +247,8 @@ the plan's to check against that section.
 
 ## 9. Open questions
 
-1. **The figures** of section 6, all of them the user's to set.
-   Recommended as written: 10 MiB is the user's figure, and the rest
-   follow from a page being 2 rows of a few KiB each.
-2. **The browser.** Recommended: not now, its figures zero. The store
-   is the root's, so turning it on there is a figure, not a design.
+1. **The browser.** Recommended: not now, its figures zero. The store
+   is the root's, so keeping on leaving is a figure there. Reading ahead
+   would run while Home stands, from its Chats region
+   (`../client/pages/home.md`, 1), within the browser's 33 handles, and
+   the browser tier would need stories of its own.
