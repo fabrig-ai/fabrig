@@ -433,7 +433,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
             &person.owner,
             "goals ended".to_owned(),
             "ended goals of project 1, project-1: none, the latest ended first".to_owned(),
-            "0",
+            "none",
             Some("task N · goals"),
         ),
         (
@@ -489,7 +489,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
             &person.owner,
             "changes".to_owned(),
             "changes of project 1, project-1: none queued, none landing by turn".to_owned(),
-            "landing by turn: 0",
+            "landing by turn: none",
             Some("change N · settings landing · ways"),
         ),
         (

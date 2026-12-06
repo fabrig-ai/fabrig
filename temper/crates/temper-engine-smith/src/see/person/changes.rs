@@ -245,30 +245,7 @@ pub(super) fn queues(
             b" landing by turn\n",
         ]))
         .expect("changes heading");
-    for queue in &changes.queues {
-        lines
-            .push(join(&[
-                b"into ",
-                &words::short(&queue.repository, false),
-                b" ",
-                &words::short(&queue.branch, false),
-                b": ",
-                &count(u32::try_from(queue.changes.len()).expect("bounded queue"), false),
-                b"\n",
-            ]))
-            .expect("queue heading");
-        for row in &queue.changes {
-            // Queue rows carry title and order, but no panel step or wait reason.
-            lines
-                .push(join(&[b"change ", &words::number(row.task), b", ", &words::short(&row.title, false), b"\n"]))
-                .expect("queued change");
-        }
-    }
-    if changes.more != 0 {
-        lines
-            .push(join(&[&words::number(u64::from(changes.more)), b" queued changes not read\n"]))
-            .expect("queue remainder");
-    }
+    queued_changes(changes, lines);
     lines.push(join(&[b"landing by turn: ", &landing_count, b"\n"])).expect("landing heading");
     if let Some(landings) = landings {
         for landing in &landings.landings {
@@ -309,6 +286,34 @@ pub(super) fn queues(
             .expect("landed remainder");
     }
 }
+
+fn queued_changes(changes: &f::ChangesView, lines: &mut List<Box<[u8]>>) {
+    for queue in &changes.queues {
+        lines
+            .push(join(&[
+                b"into ",
+                &words::short(&queue.repository, false),
+                b" ",
+                &words::short(&queue.branch, false),
+                b": ",
+                &count(u32::try_from(queue.changes.len()).expect("bounded queue"), false),
+                b"\n",
+            ]))
+            .expect("queue heading");
+        for row in &queue.changes {
+            // Queue rows carry title and order, but no panel step or wait reason.
+            lines
+                .push(join(&[b"change ", &words::number(row.task), b", ", &words::short(&row.title, false), b"\n"]))
+                .expect("queued change");
+        }
+    }
+    if changes.more != 0 {
+        lines
+            .push(join(&[&words::number(u64::from(changes.more)), b" queued changes not read\n"]))
+            .expect("queue remainder");
+    }
+}
+
 fn member_names(members: &List<Box<[u8]>>) -> Box<[u8]> {
     let mut parts = List::uncapped();
     for (index, member) in members.iter().enumerate() {
