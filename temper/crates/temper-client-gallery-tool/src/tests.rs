@@ -700,6 +700,7 @@ fn the_chat_log_follows_its_end_until_the_person_scrolls_away() {
             pictures: &[],
             components: &[],
             elements: temper_client_view::look::ELEMENTS,
+            wrapped_disclosure_names: &[],
             draw,
         },
         &bounds.tree,

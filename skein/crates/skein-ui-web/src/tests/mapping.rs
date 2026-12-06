@@ -588,6 +588,65 @@ fn a_disclosures_description_follows_its_name_in_the_summary() {
 }
 
 #[test]
+fn only_opted_in_disclosures_wrap_their_summary_names() {
+    let opted_in = fixtures::wrapped_disclosure_look();
+    let other_owner = Style { owner: skein_ui::Owner { number: 2 }, ..fixtures::MARK };
+    for (role, style, look, name, expected) in [
+        (
+            Role::Disclosure,
+            Some(fixtures::MARK),
+            opted_in,
+            Some(b"Read <file>".as_slice()),
+            r#"<details data-node="1" class="test-mark"><summary title="Show &amp; tell"><span id="skein-ui-disclosure-name-1">Read &lt;file&gt;</span><span id="skein-ui-description-1"> 2 s</span></summary></details>"#,
+        ),
+        (
+            Role::Disclosure,
+            Some(fixtures::MARK),
+            opted_in,
+            None,
+            r#"<details data-node="1" class="test-mark"><summary title="Show &amp; tell"><span id="skein-ui-description-1"> 2 s</span></summary></details>"#,
+        ),
+        (
+            Role::Disclosure,
+            None,
+            opted_in,
+            Some(b"Read <file>".as_slice()),
+            r#"<details data-node="1" title="Show &amp; tell"><summary>Read &lt;file&gt;<span id="skein-ui-description-1"> 2 s</span></summary></details>"#,
+        ),
+        (
+            Role::Disclosure,
+            Some(other_owner),
+            opted_in,
+            Some(b"Read <file>".as_slice()),
+            r#"<details data-node="1" title="Show &amp; tell"><summary>Read &lt;file&gt;<span id="skein-ui-description-1"> 2 s</span></summary></details>"#,
+        ),
+        (
+            Role::Disclosure,
+            Some(fixtures::MARK),
+            fixtures::look(),
+            Some(b"Read <file>".as_slice()),
+            r#"<details data-node="1" title="Show &amp; tell" class="test-mark"><summary>Read &lt;file&gt;<span id="skein-ui-description-1"> 2 s</span></summary></details>"#,
+        ),
+        (
+            Role::Region,
+            Some(fixtures::MARK),
+            opted_in,
+            Some(b"Read <file>".as_slice()),
+            r#"<section data-node="1" aria-label="Read &lt;file&gt;" title="Show &amp; tell" class="test-mark" aria-describedby="skein-ui-description-1"></section><span id="skein-ui-description-1">2 s</span>"#,
+        ),
+    ] {
+        let mut made = fixtures::made(role);
+        if let Some(style) = style {
+            made.attribute.styles.push(style).expect("fixture style fits");
+        }
+        made.attribute.name = name.map(Into::into);
+        made.attribute.description = Some(b"2 s".as_slice().into());
+        made.attribute.hint = Some(b"Show & tell".as_slice().into());
+        assert_eq!(dom::print(&mapping::element(&made, &look, b"/", Primary::Control, &Words::ENGLISH)), expected);
+    }
+}
+
+#[test]
 fn a_menu_button_has_its_own_words_and_name() {
     let mut made = fixtures::made(Role::Menu);
     made.attribute.name = Some(b"Stock ways".as_slice().into());

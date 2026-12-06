@@ -5,7 +5,7 @@ use skein_lib::{Env, List, Queue, Rng, Time, Token, Wall};
 use std::ops::Range;
 use temper_client_domain::{
     self as d, Action, Address, Domain, Event, Place, Request,
-    address::{TasksOrder, TasksView},
+    address::TasksView,
     pages::{
         Act,
         tasks::{Phase, RowsState},
@@ -299,10 +299,10 @@ fn sweep(seed: u64) {
     let mut read = w.first_cut(watches, project, 1..1 + cut, count, delivery.chance(500));
     let mut base = 1;
     let move_kind = navigation.below(3);
-    let picked = TasksView {
-        kinds: Box::new([b"job".as_slice().into()]),
-        states: Box::new([Phase::Queued]),
-        order: if navigation.chance(500) { TasksOrder::Kind } else { TasksOrder::Recent },
+    let picked = match navigation.below(3) {
+        0 => TasksView { kinds: Box::new([b"job".as_slice().into()]), ..TasksView::all() },
+        1 => TasksView { states: Box::new([Phase::Queued]), ..TasksView::all() },
+        _ => TasksView { kinds: Box::new([b"job".as_slice().into()]), states: Box::new([Phase::Closing]) },
     };
     let picked_list = Address::Tasks { project, task: None, view: picked.clone(), raw: false };
     let out = w.move_to(Act::Go { address: picked_list.clone() }, &picked_list, false);

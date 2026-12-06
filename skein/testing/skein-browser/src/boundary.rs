@@ -301,6 +301,7 @@ pub enum Key {
     Tab,
     PageUp,
     PageDown,
+    End,
     Backspace,
     ArrowUp,
     ArrowDown,

@@ -1049,10 +1049,16 @@ impl Mounted {
         for child in &model.children {
             if let Child::Element(part) = child
                 && let Some(wrapper) = kept.iter().find_map(|node| {
-                    node.dyn_ref::<Element>()
-                        .filter(|e| !e.has_attribute("data-node") && e.tag_name().eq_ignore_ascii_case(&part.tag))
+                    node.dyn_ref::<Element>().filter(|e| {
+                        !e.has_attribute("data-node")
+                            && e.tag_name().eq_ignore_ascii_case(&part.tag)
+                            && !semantic.iter().any(|root| root.is_same_node(Some(node)))
+                    })
                 })
             {
+                if part.tag == "summary" {
+                    attributes(wrapper, part, false);
+                }
                 self.content(wrapper, part);
                 continue;
             }

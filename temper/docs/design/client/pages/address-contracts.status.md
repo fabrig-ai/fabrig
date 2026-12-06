@@ -3,6 +3,8 @@
 2026-12-05. Where the tree's code lags or departs from [address-contracts.md](address-contracts.md).
 
 
+
+
 - **Departs:** *A chat's terminal*: the quiet line says "N spent · of B",
   because `temper-client-view`'s `pages/terminal.rs`, `under`, reuses
   `Word::ChatbarSpend`, including the budget, rather than own spend alone.

@@ -1203,6 +1203,61 @@ fn disclosure_attribute_patches_keep_the_summary_before_its_children() {
     }
 }
 
+fn wrapped_disclosure(builder: &mut Builder, name: &[u8], hint: Option<&[u8]>) {
+    main(builder);
+    builder.open(Role::Disclosure);
+    builder.style(fixtures::MARK);
+    builder.name(name);
+    builder.description(b"2 s");
+    if let Some(hint) = hint {
+        builder.hint(hint);
+    }
+    builder.open(Role::Text);
+    builder.state(State::ShownFolded);
+    builder.run(Run::Plain, b"Week");
+    builder.close();
+    builder.open(Role::Paragraph);
+    builder.text(Run::Plain, b"Sources");
+    builder.close();
+    builder.close();
+    end(builder);
+}
+
+#[test]
+fn wrapped_summary_name_and_hint_patch_in_place() {
+    const DISCLOSURE: NodeId = NodeId(3); // page, main, disclosure
+    let mut page = Page::new(fixtures::wrapped_disclosure_look(), &LIMITS, b"/", Primary::Control);
+    let mut view = View::new(&LIMITS);
+    page.apply(
+        &fixtures::patches(&mut view, 0, |b| wrapped_disclosure(b, b"Read <file>", Some(b"Old hint"))),
+        &mut Vec::new(),
+    );
+    for (revision, hint, summary_open) in [
+        (1, Some(b"Old hint".as_slice()), r#"<summary title="Old hint">"#),
+        (2, Some(b"New & hint".as_slice()), r#"<summary title="New &amp; hint">"#),
+        (3, None, "<summary>"),
+    ] {
+        let mut ops = Vec::new();
+        page.apply(&fixtures::patches(&mut view, revision, |b| wrapped_disclosure(b, b"Read <map>", hint)), &mut ops);
+        let summary = format!(
+            r#"{summary_open}<span id="skein-ui-disclosure-name-3">Read &lt;map&gt;</span><span id="skein-ui-description-3"> 2 s</span>"#
+        );
+        let details = r#"<details data-node="3" class="test-mark">"#;
+        let own = format!("{details}{summary}</summary></details>");
+        assert!(
+            matches!(ops.as_slice(), [Op::Attributes { node: DISCLOSURE, element, own_content_changed: true }]
+                if crate::dom::print(element) == own),
+            "revision {revision}: expected an in-place update with {own}, got {ops:?}"
+        );
+        assert_eq!(
+            page.html(),
+            format!(
+                r#"<div><main data-node="2">{details}{summary}<span data-node="4">Week</span></summary><p data-node="5"><span data-node="6">Sources</span></p></details></main></div>"#
+            )
+        );
+    }
+}
+
 fn progress(builder: &mut Builder, done: u64, words: &[u8]) {
     main(builder);
     builder.open(Role::Progress);

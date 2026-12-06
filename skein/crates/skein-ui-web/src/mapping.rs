@@ -69,17 +69,22 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     let a = &made.attribute;
     let mut e = base(a.role, made.id.0);
     override_element(&mut e, made, look);
-    name(&mut e, made);
+    let wrapped =
+        a.role == Role::Disclosure && a.styles.iter().any(|style| look.wrapped_disclosure_names.contains(style));
+    if a.role == Role::Disclosure {
+        e.append(disclosure_summary(made, wrapped));
+    } else {
+        name(&mut e, made);
+    }
     properties(&mut e, made);
     collection(&mut e, made);
     if let Some(placeholder) = &a.placeholder {
         e.set("placeholder", &words(placeholder));
     }
-    if let Some(hint) = &a.hint {
+    if let Some(hint) = &a.hint
+        && !wrapped
+    {
         e.set("title", &words(hint));
-    }
-    if a.role == Role::Disclosure && a.name.is_none() {
-        e.append(Element::new("summary"));
     }
     for state in [
         State::Disabled,
@@ -465,6 +470,25 @@ pub const fn accessible(role: Role) -> &'static [&'static [u8]] {
     }
 }
 
+fn disclosure_summary(made: &Made, wrapped: bool) -> Element {
+    let a = &made.attribute;
+    let mut summary = Element::new("summary");
+    if wrapped && let Some(hint) = &a.hint {
+        summary.set("title", &words(hint));
+    }
+    if let Some(name) = &a.name {
+        if wrapped {
+            let mut span = Element::new("span");
+            span.set("id", &format!("skein-ui-disclosure-name-{}", made.id.0));
+            span.text(name);
+            summary.append(span);
+        } else {
+            summary.text(name);
+        }
+    }
+    summary
+}
+
 fn name(e: &mut Element, made: &Made) {
     let a = &made.attribute;
     if let Some(name) = &a.name {
@@ -480,11 +504,7 @@ fn name(e: &mut Element, made: &Made) {
                     e.text(name);
                 }
             }
-            Role::Disclosure => {
-                let mut summary = Element::new("summary");
-                summary.text(name);
-                e.append(summary);
-            }
+            Role::Disclosure => {}
             Role::Image => e.set("alt", &words(name)),
             Role::Page
             | Role::Banner

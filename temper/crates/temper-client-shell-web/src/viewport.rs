@@ -58,11 +58,12 @@ pub(crate) struct Tasks {
     opening: bool,
     painted: Option<TaskFrame>,
     earlier: bool,
+    reset: bool,
 }
 
 impl Default for Tasks {
     fn default() -> Self {
-        Self { opening: true, painted: None, earlier: false }
+        Self { opening: true, painted: None, earlier: false, reset: false }
     }
 }
 
@@ -75,7 +76,7 @@ impl Tasks {
         viewport: Option<Viewport>,
     ) {
         if returning || matches!(viewport, Some(Viewport::Top | Viewport::Keep)) {
-            *self = Self { opening: !returning, ..Self::default() };
+            *self = Self { opening: !returning, reset: true, ..Self::default() };
         } else if let Some((old, new)) = same_turns(before, after)
             && old.reading_older
             && new.oldest < old.oldest
@@ -107,7 +108,7 @@ impl Tasks {
         } else {
             Motion::None
         };
-        Plan { ready, motion }
+        Plan { ready, motion, reset: core::mem::take(&mut self.reset) }
     }
 }
 
@@ -123,9 +124,55 @@ fn same_turns(before: Option<TaskFrame>, after: Option<TaskFrame>) -> Option<(Tu
 pub(crate) struct Plan {
     pub ready: bool,
     pub motion: Motion,
+    pub reset: bool,
 }
 
-/// The vertical band not covered by the frame or the transcript controls.
+#[derive(Clone, Copy)]
+struct Scrollport {
+    top: i32,
+    height: i32,
+    viewport: i32,
+    live_tail: bool,
+}
+
+impl Scrollport {
+    fn end(self) -> i32 {
+        (self.height - self.viewport).max(0)
+    }
+
+    fn at_end(self) -> bool {
+        // The DOM dimensions are rounded to whole CSS pixels.
+        self.top >= self.end() - 1
+    }
+
+    fn latest(self, unseen: bool) -> bool {
+        unseen && self.live_tail && !self.at_end()
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Placement {
+    Keep,
+    Tail,
+    Anchor { unseen: bool },
+}
+
+impl Motion {
+    fn placement(self, before: Option<Scrollport>) -> Placement {
+        match self {
+            Self::None => Placement::Keep,
+            Self::OpenTail => Placement::Tail,
+            Self::HoldTurn => Placement::Anchor { unseen: false },
+            Self::FollowTail => match before {
+                Some(port) if port.live_tail && port.at_end() => Placement::Tail,
+                Some(port) if port.live_tail => Placement::Anchor { unseen: true },
+                Some(_) | None => Placement::Keep,
+            },
+        }
+    }
+}
+
+/// A vertical band in scrollport coordinates.
 #[derive(Clone, Copy)]
 struct Band {
     top: f64,
@@ -144,10 +191,6 @@ impl Band {
         // Earlier turns may supply an incoming disclosure above a kept reply.
         // When the turn's start is hidden, keep its end with the words in view.
         Some(if turn.top < self.top { Anchor::Bottom(turn.bottom) } else { Anchor::Top(turn.top) })
-    }
-
-    fn show_tail(self, tail: Self) -> f64 {
-        if tail.bottom > self.bottom || tail.bottom <= self.top { tail.bottom - self.bottom } else { 0.0 }
     }
 }
 
@@ -220,19 +263,49 @@ impl Viewport {
 mod tests {
     use super::*;
 
-    const VIEW: Band = Band { top: 60.0, bottom: 740.0 };
+    const VIEW: Band = Band { top: 0.0, bottom: 425.0 };
+    const SHORT: Scrollport = Scrollport { top: 0, height: 80, viewport: 80, live_tail: true };
+    const AT_TAIL: Scrollport = Scrollport { top: 900, height: 1325, viewport: 425, live_tail: true };
+    const READING: Scrollport = Scrollport { top: 720, ..AT_TAIL }; // 180 px above the live end.
 
     #[test]
-    fn live_tail_must_clear_the_sticky_head_and_phone_bar() {
-        for (marker, visible) in [
-            (Band { top: 500.0, bottom: 501.0 }, true),
-            (Band { top: 59.0, bottom: 60.0 }, false),
-            (Band { top: 740.0, bottom: 741.0 }, false),
-            (Band { top: 900.0, bottom: 901.0 }, false),
-        ] {
-            assert_eq!(VIEW.sees(marker), visible);
+    fn short_and_long_transcripts_follow_at_their_end() {
+        for (port, end) in [(SHORT, 0), (AT_TAIL, 900)] {
+            assert_eq!(port.end(), end);
+            assert_eq!(Motion::FollowTail.placement(Some(port)), Placement::Tail);
         }
-        assert!((VIEW.show_tail(Band { top: 760.0, bottom: 761.0 }) - 21.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn only_a_live_append_away_from_tail_announces_latest() {
+        for (motion, placement) in [
+            (Motion::None, Placement::Keep),
+            (Motion::HoldTurn, Placement::Anchor { unseen: false }),
+            (Motion::FollowTail, Placement::Anchor { unseen: true }),
+        ] {
+            assert_eq!(motion.placement(Some(READING)), placement);
+        }
+        assert!(!READING.latest(false), "scrolling up alone does not announce a turn");
+    }
+
+    #[test]
+    fn latest_remains_until_the_reader_reaches_the_end() {
+        const AFTER_FIRST: i32 = 1395;
+        const AFTER_SECOND: i32 = 1465;
+        const NEW_END: i32 = AFTER_SECOND - AT_TAIL.viewport;
+        let mut port = READING;
+        for height in [AFTER_FIRST, AFTER_SECOND] {
+            assert_eq!(Motion::FollowTail.placement(Some(port)), Placement::Anchor { unseen: true });
+            // Neither append moved the surviving entry, so the offset stays put.
+            port.height = height;
+            assert!(port.latest(true));
+        }
+        assert!(!Scrollport { live_tail: false, ..port }.latest(true), "the Later control owns paging");
+        // Latest targets the same position as native End.
+        assert_eq!(port.end(), NEW_END);
+        let bottom = Scrollport { top: NEW_END, ..port };
+        assert!(!bottom.latest(true));
+        assert_eq!(Motion::FollowTail.placement(Some(bottom)), Placement::Tail);
     }
 
     #[test]
@@ -247,11 +320,10 @@ mod tests {
 
     #[test]
     fn earlier_input_above_the_view_does_not_move_the_reply() {
-        // Chromium has already anchored the visible reply. The newly read
-        // disclosure moves the hidden start up, not the end of the turn.
-        let before = Band { top: -1_327.0, bottom: 503.0 };
-        let after = Band { top: -1_352.0, bottom: before.bottom };
+        // A 240 px prepend and a 25 px newly established input move the reply down 265 px.
+        let before = Band { top: -1327.0, bottom: 325.0 };
+        let after = Band { top: -1087.0, bottom: 590.0 };
         let anchor = VIEW.turn_anchor(before).expect("the reply is still in view");
-        assert_eq!(surviving_turn_delta(core::iter::once((anchor, Some(after)))), Some(0.0));
+        assert_eq!(surviving_turn_delta(core::iter::once((anchor, Some(after)))), Some(265.0));
     }
 }

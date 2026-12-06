@@ -13,13 +13,10 @@ use jig_client::{
 };
 use skein_lib::{Decimal, Duration, Wall};
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::{
-    Address,
-    pages::{
-        Act,
-        task_detail::{State as Read, TaskDetail},
-        tasks::{self, Phase},
-    },
+use temper_client_domain::pages::{
+    Act,
+    task_detail::{State as Read, TaskDetail},
+    tasks::{self, Phase},
 };
 
 pub(super) fn draw(
@@ -49,7 +46,7 @@ pub(super) fn draw(
     b.style(look::WORK_KICKER);
     b.text(Run::Plain, &kicker);
     b.close();
-    head(b, view, task, number, &task_name, bindings);
+    head(b, view, task, &task_name);
     if let Some(task) = task {
         let title = facts::title(view, &task.chip);
         b.open(Role::Heading { level: 1 });
@@ -87,19 +84,14 @@ pub(super) fn draw(
     b.close();
 }
 
-fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, number: u64, name: &[u8], bindings: &mut Bindings) {
-    let w = view.words;
+fn head(b: &mut Builder, view: &Census<'_>, task: Option<&c::Task>, name: &[u8]) {
     b.open(Role::Slot);
     b.style(look::TASKS_DETAIL_HEAD);
-    if let Some(task) = task {
-        if let Some(kind) = tasks::kind(&task.chip, view.me) {
-            let label = join(&[kind, &w.say(Word::ToolSeparator, &[]), name]);
-            view.kind_text(b, kind, &label);
-        }
-        let open = w.say(Word::TasksOpenTask, &[]);
-        bindings::link(b, &open, bindings.insert(Act::Go { address: Address::Task { task: number } }));
-        b.text(Run::Plain, &open);
-        b.close();
+    if let Some(task) = task
+        && let Some(kind) = tasks::kind(&task.chip, view.me)
+    {
+        let label = join(&[kind, &view.words.say(Word::ToolSeparator, &[]), name]);
+        view.kind_text(b, kind, &label);
     } else {
         text(b, Role::Text, look::TASKS_KIND, name);
     }
@@ -225,8 +217,15 @@ impl Detail<'_> {
             }
         }
         b.close();
+        let browser = w.shell == Shell::Browser;
         b.open(Role::Slot);
         b.key(key(125, u64::from(self.view.project), self.task.chip.task));
+        if browser {
+            b.style(look::TASKS_TRANSCRIPT_BOX);
+            b.open(Role::Region);
+            b.style(look::TASKS_TRANSCRIPT_SCROLL);
+            b.name(&w.say(Word::TasksTranscriptTurns, &[]));
+        }
         if let Some(thread) = thread {
             if thread.read_failed.is_some() {
                 text(b, Role::Status, look::TASKS_SIGNAL, &w.say(Word::TasksTranscriptUnavailable, &[]));
@@ -240,6 +239,15 @@ impl Detail<'_> {
                 b.style(look::TASKS_TRANSCRIPT_TAIL);
                 b.close();
             }
+        }
+        if browser {
+            b.close();
+            // Its visibility and press belong to the native scrollport, not to the task's reads.
+            b.open(Role::Button);
+            b.style(look::WORK_CHIP);
+            b.style(look::TASKS_TRANSCRIPT_LATEST);
+            b.name(&w.say(Word::TasksLatest, &[]));
+            b.close();
         }
         b.close();
         b.close();

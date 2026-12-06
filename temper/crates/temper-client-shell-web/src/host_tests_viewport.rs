@@ -3,27 +3,26 @@ use super::*;
 use crate::viewport::{self, Effect, Entry, Motion};
 use jig_client::{Down, Readable, Readout, UnlinkedRequest, Up};
 use skein_ui_web::{
-    history::History,
+    history::{History, Position},
     page::{Event as Native, Op},
 };
 use temper_client_view_kit::first_run as run;
 
-const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=kind";
-const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind";
-const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&order=kind&raw";
+const LIST: &[u8] = b"/playground-widget/tasks?kind=job&state=closing";
+const DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing";
+const RAW_DETAIL: &[u8] = b"/playground-widget/tasks/19?kind=job&state=closing&raw";
 const LEGACY_RAW_DETAIL: &[u8] = b"/playground-widget/tasks?raw&task=19&order=kind&state=closing&kind=job";
-const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing&order=kind";
+const NEXT_DETAIL: &[u8] = b"/playground-widget/tasks/20?kind=job&state=closing";
 const LEGACY_DETAIL: &[u8] = b"/playground-widget/tasks?task=19&order=kind&state=closing&x=1&kind=job";
 const FULL: &[u8] = b"/tasks/19";
 const OTHER_PROJECT: &[u8] = b"/other/tasks";
-const VISIBLE: (f64, f64) = (4.0, 320.0);
-const RECORDED: (f64, f64) = (10.0, 120.0);
+const VISIBLE: Position = Position { page: (4.0, 320.0), scrollport: None };
+const RECORDED: Position = Position { page: (10.0, 120.0), scrollport: None };
+const RECORDED_DETAIL: Position = Position { page: RECORDED.page, scrollport: Some(185.0) };
 const TASK: u64 = 19;
 const EARLIER: u64 = 3;
 const TAIL: u64 = 6;
 const APPEND: u64 = 9;
-
-type Position = (f64, f64);
 
 struct World {
     host: Host,
@@ -42,6 +41,7 @@ struct Draw {
     effects: &'static [Effect],
     ops: Vec<Op>,
     motion: Motion,
+    reset: bool,
 }
 
 impl World {
@@ -252,12 +252,21 @@ impl World {
             | Place::Root
             | Place::Public(_)) => panic!("a page's address: {other:?}"),
         };
-        self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Go { address }) });
+        self.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::Go { address: address.clone() }) });
+        if matches!(address, Address::Tasks { task: Some(TASK), .. }) {
+            // Resolve the link before the duties drain the unlinked fixture's watch.
+            self.host.event(Event::Went { place: Place::Address(address) });
+            self.starting_watch = Some(detail_watch(&self.host));
+        }
         self.report(Report::Start)
     }
 
     fn pop(&mut self, to: &[u8]) -> Draw {
-        let path = self.history.gone_to(to, RECORDED);
+        self.pop_with(to, RECORDED)
+    }
+
+    fn pop_with(&mut self, to: &[u8], position: Position) -> Draw {
+        let path = self.history.gone_to(to, position);
         self.report(Report::Place { path })
     }
 
@@ -282,12 +291,21 @@ impl World {
         let mut scroll = None;
         for effect in effects {
             match effect {
-                Effect::Top => scroll = Some((0.0, 0.0)),
+                Effect::Top => scroll = Some(Position::default()),
                 Effect::Restore => scroll = self.history.take_scroll(plan.ready).or(scroll),
                 Effect::Heading { .. } | Effect::CancelHeading => {}
             }
         }
-        Draw { entry, viewport: duties.viewport, checkpoint, scroll, effects, ops, motion: plan.motion }
+        Draw {
+            entry,
+            viewport: duties.viewport,
+            checkpoint,
+            scroll,
+            effects,
+            ops,
+            motion: plan.motion,
+            reset: plan.reset,
+        }
     }
 }
 
@@ -347,7 +365,7 @@ fn earlier_cursor() -> c::Cursor {
 
 #[test]
 fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
-    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job&state=closing&order=recent";
+    const PICKED: &[u8] = b"/playground-widget/tasks?kind=job";
     let mut world = World::at(LIST);
     let Draw { entry, checkpoint, scroll, effects, .. } = world.go(PICKED);
     assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), PICKED);
@@ -355,10 +373,12 @@ fn a_tasks_list_move_keeps_the_viewport_and_back_restores_the_list_entry() {
     assert_eq!((checkpoint, scroll), (Some(VISIBLE), None));
     assert_eq!(effects, &[Effect::CancelHeading]);
 
-    let Draw { entry, checkpoint, scroll, .. } = world.pop(LIST);
-    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), LIST);
-    assert_eq!(entry, None);
-    assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+    for path in [LIST, PICKED] {
+        let Draw { entry, checkpoint, scroll, .. } = world.pop(path);
+        assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), path);
+        assert_eq!(entry, None);
+        assert_eq!((checkpoint, scroll), (None, Some(RECORDED)));
+    }
 }
 
 #[test]
@@ -370,7 +390,7 @@ fn tasks_detail_links_start_distinct_entries_at_the_top() {
         assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), to);
         assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
         assert_eq!(checkpoint, None);
-        assert_eq!(scroll, Some((0.0, 0.0)));
+        assert_eq!(scroll, Some(Position::default()));
         assert!(effects.contains(&Effect::Heading { new_page: true }));
     }
 }
@@ -393,7 +413,7 @@ fn a_page_link_after_a_tasks_pop_starts_at_the_top() {
         let Draw { entry, checkpoint, scroll, effects, .. } = world.go(to);
         assert_eq!(entry, Some(Entry::Show { path: to.into(), replace: false, keep: false }));
         assert_eq!(checkpoint, None);
-        assert_eq!(scroll, Some((0.0, 0.0)));
+        assert_eq!(scroll, Some(Position::default()));
         assert!(effects.contains(&Effect::Heading { new_page: true }));
     }
 }
@@ -414,10 +434,11 @@ fn a_page_traversal_outside_the_census_restores_its_entry() {
 fn replacing_tasks_mode_keeps_the_viewport_and_pending_restore() {
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);
-    world.pop(LEGACY_RAW_DETAIL);
+    world.pop_with(LEGACY_RAW_DETAIL, RECORDED_DETAIL);
 
     world.host.event(Event::Act { action: root::Action::Pages(root::pages::Act::TasksRaw) });
-    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.report(Report::Start);
+    let Draw { entry, viewport, checkpoint, scroll, motion, reset, .. } = world.report(Report::Start);
+    assert!(!reset, "replacing the mode keeps the entry's scroll state");
     assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!(viewport, Some(Viewport::InPlace));
@@ -425,29 +446,37 @@ fn replacing_tasks_mode_keeps_the_viewport_and_pending_restore() {
 
     world.activity(read, &[TAIL], None);
     let draw = world.report(Report::Start);
-    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED), Motion::None));
+    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED_DETAIL), Motion::None));
     assert_eq!(world.report(Report::Start).scroll, None, "restore the destination only once");
 }
 
 #[test]
 fn traversal_to_raw_canonicalizes_and_restores_its_entry() {
+    const RAW_POSITION: Position = Position { page: (0.0, 30.0), scrollport: Some(540.0) };
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);
     world.activity(read, &[TAIL], None);
     world.report(Report::Start);
 
-    let Draw { entry, viewport, checkpoint, scroll, motion, .. } = world.pop(LEGACY_RAW_DETAIL);
-    assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), RAW_DETAIL);
-    assert_eq!((checkpoint, scroll, motion), (None, Some(RECORDED), Motion::None));
-    assert_eq!(entry, Some(Entry::Show { path: RAW_DETAIL.into(), replace: true, keep: false }));
-    assert_eq!(viewport, Some(Viewport::Restore));
+    for (path, canonical, position) in [
+        (LEGACY_RAW_DETAIL, Some(RAW_DETAIL), RAW_POSITION),
+        (DETAIL, None, RECORDED_DETAIL),
+        (RAW_DETAIL, None, RAW_POSITION),
+    ] {
+        let Draw { entry, viewport, checkpoint, scroll, motion, reset, .. } = world.pop_with(path, position);
+        assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), canonical.unwrap_or(path));
+        assert_eq!((checkpoint, scroll, motion), (None, Some(position), Motion::None));
+        assert_eq!(entry, canonical.map(|path| Entry::Show { path: path.into(), replace: true, keep: false }));
+        assert_eq!(viewport, Some(Viewport::Restore));
+        assert!(reset, "a traversal clears the previous entry's Latest state");
+    }
 }
 
 #[test]
 fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
     let mut world = World::at(DETAIL);
     let (_, read) = world.awaiting_activity(TAIL);
-    let Draw { entry, checkpoint, scroll, effects, .. } = world.pop(LEGACY_DETAIL);
+    let Draw { entry, checkpoint, scroll, effects, .. } = world.pop_with(LEGACY_DETAIL, RECORDED_DETAIL);
     assert_eq!(world.host.path(world.host.root.pages().address()).unwrap().as_ref(), DETAIL);
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));
@@ -455,7 +484,7 @@ fn a_pop_canonicalizes_and_holds_scroll_until_activity_arrives() {
     assert_eq!(world.report(Report::Start).scroll, None, "facts alone do not lay out the transcript");
     world.activity(read, &[TAIL], None);
     let draw = world.report(Report::Start);
-    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED), Motion::None));
+    assert_eq!((draw.scroll, draw.motion), (Some(RECORDED_DETAIL), Motion::None));
     assert_eq!(world.report(Report::Start).scroll, None, "history restores once");
 }
 
@@ -480,6 +509,44 @@ fn an_opening_detail_waits_for_real_committed_turns() {
     world.activity(read, &[APPEND, TAIL], None);
     assert_eq!(world.report(Report::Start).motion, Motion::FollowTail);
     assert_eq!(world.turn_nodes().next(), Some(id), "the existing commit keeps its DOM identity");
+}
+
+#[test]
+fn a_fresh_entry_for_the_same_task_opens_the_transcript_tail() {
+    let mut world = World::at(DETAIL);
+    let (watch, read) = world.awaiting_activity(TAIL);
+    world.activity(read, &[TAIL], None);
+    world.report(Report::Start);
+    world.go(LIST);
+    world.up(Up::WatchEnded { watch, end: c::WatchEnd::Closed });
+
+    let opening = world.go(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let pending = world.report(Report::Start);
+    world.activity(read, &[TAIL], None);
+    let arrived = world.report(Report::Start);
+    assert_eq!((opening.scroll, opening.motion), (Some(Position::default()), Motion::None));
+    assert_eq!(pending.motion, Motion::None);
+    assert_eq!((arrived.scroll, arrived.motion), (None, Motion::OpenTail));
+    assert!(!arrived.ops.iter().any(|op| matches!(op, Op::Focus { .. } | Op::Reveal { .. })));
+}
+
+#[test]
+fn a_task_observation_keeps_its_transcript_without_announcing_a_turn() {
+    let mut world = World::at(DETAIL);
+    let (watch, read) = world.awaiting_activity(TAIL);
+    world.activity(read, &[TAIL], None);
+    world.report(Report::Start);
+    let mut task = agent_document(TAIL);
+    task.chip.details.details.observation = Some(c::ChipObservation {
+        channel: Token::new(0),
+        work: c::ChipWork::Writing,
+        since: Wall::EPOCH,
+        reported_at: Wall::EPOCH,
+        started: None,
+    });
+    world.document(watch, task);
+    assert_eq!(world.report(Report::Start).motion, Motion::None);
 }
 
 #[test]
@@ -522,6 +589,45 @@ fn an_earlier_delivery_prefers_the_existing_turn_to_the_tail() {
     world.activity(read, &[EARLIER], None);
     assert_eq!(world.report(Report::Start).motion, Motion::HoldTurn);
     assert_eq!(world.turn_nodes().last(), Some(tail));
+}
+
+#[test]
+fn a_compact_run_keeps_its_long_name_in_the_native_summary() {
+    const COMMAND: &str =
+        "run release-report --source <manifest> --include dependencies,checks,artifacts --format markdown";
+    const SECOND: u64 = 1_000_000_000;
+    let mut world = World::at(DETAIL);
+    let (_, read) = world.awaiting_activity(TAIL);
+    let mut before = turn(TAIL - 1);
+    before.source.at = Wall::from_nanos(10 * SECOND);
+    let input = format!(r#"{{"command":"{COMMAND}"}}"#);
+    let c::Block::Call(mut call) = run::call(1, b"shell", input.as_bytes(), Some(b"Refused.")) else {
+        panic!("call fixture")
+    };
+    call.failed = true;
+    let mut called = turn_with(TAIL, &[c::Block::Call(call)]);
+    called.source.at = Wall::from_nanos(12 * SECOND);
+    world.activity_rows(read, Box::new([called, before]), None);
+    world.patch();
+
+    let disclosure = node(&world.host, Role::Disclosure, format!("Ran {COMMAND}").as_bytes());
+    let id = disclosure.0;
+    let name = format!("Ran {}", COMMAND.replace('<', "&lt;").replace('>', "&gt;"));
+    let html = world.page.html();
+    let (_, details) = html.split_once(&format!("<details data-node=\"{id}\" class=\"")).expect("native disclosure");
+    let (classes, content) = details.split_once("\">").expect("end of the details class");
+    assert!(!classes.contains('"'), "only classes on the native details: {classes}");
+    assert!(classes.split_ascii_whitespace().any(|class| class == "temper-tasks-run"));
+    let summary = format!(
+        "<summary title=\"{name}\"><span id=\"skein-ui-disclosure-name-{id}\">{name}</span>\
+         <span id=\"skein-ui-description-{id}\"> 1 failed · 2 s</span></summary>"
+    );
+    assert!(content.starts_with(&summary), "a single named and titled summary: {content}");
+    let (folded, _) = content.split_once("</details>").expect("end of the disclosure");
+    assert!(folded.split_once("</summary>").expect("one summary").1.contains("Refused."));
+    let mut ops = Vec::new();
+    assert_eq!(world.page.act(Native::Click { node: disclosure, modifier: false }, &mut ops), None);
+    assert!(ops.is_empty(), "the browser opens the native details without a shell action");
 }
 
 #[test]
@@ -590,7 +696,7 @@ fn a_job_or_refused_document_is_ready_without_activity() {
 #[test]
 fn a_page_return_canonicalizes_the_legacy_detail_address() {
     let mut world = World::at(LIST);
-    let path = world.history.shown(LEGACY_DETAIL, true).expect("kept page returns");
+    let path = world.history.shown(LEGACY_DETAIL, true, None).expect("kept page returns");
     let Draw { entry, checkpoint, scroll, effects, .. } = world.report(Report::Returned { path });
     assert_eq!(entry, Some(Entry::Show { path: DETAIL.into(), replace: true, keep: false }));
     assert_eq!((checkpoint, scroll), (None, None));

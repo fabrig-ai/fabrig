@@ -204,6 +204,23 @@ impl<'a> Run<'a> {
         words: &Words,
         terminal: bool,
     ) {
+        self.flush_as(b, current, running, words, terminal, false);
+    }
+
+    /// Draws a committed Tasks run with a hover name and a failure count in either shell.
+    pub fn flush_tasks(&mut self, b: &mut Builder, words: &Words) {
+        self.flush_as(b, None, false, words, false, true);
+    }
+
+    fn flush_as(
+        &mut self,
+        b: &mut Builder,
+        current: Option<&c::CurrentCall>,
+        running: bool,
+        words: &Words,
+        terminal: bool,
+        tasks: bool,
+    ) {
         let name = match self.calls.as_slice() {
             [] => {
                 let Some(call) = current else { return };
@@ -227,7 +244,12 @@ impl<'a> Run<'a> {
         if failed != 0 {
             b.style(look::WORK_FAILED);
         }
-        b.name(&cut(&name, 256));
+        let name = cut(&name, 256);
+        b.name(&name);
+        if tasks {
+            b.style(look::TASKS_RUN);
+            b.hint(&name);
+        }
         if let Some(description) = description {
             b.description(&description);
         }

@@ -146,6 +146,7 @@ pub fn start() {
             components: &[(Owner { number: 1 }, Role::TextArea, Style { owner: Owner { number: 1 }, token: 2 })],
             draw: skein_ui_example_view::draw::draw,
             elements: &[(Owner { number: 1 }, Role::Region, Style { owner: Owner { number: 1 }, token: 0 }, "article")],
+            wrapped_disclosure_names: &[],
         },
         &limits,
         b"notes",

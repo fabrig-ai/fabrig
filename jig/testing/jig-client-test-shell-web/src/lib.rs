@@ -89,6 +89,7 @@ pub fn start() {
             draw: |_, _, _, _, _| false,
             components: &[],
             elements: &[],
+            wrapped_disclosure_names: &[],
         },
         &host.bounds.tree,
         b"jig",

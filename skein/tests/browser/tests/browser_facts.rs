@@ -103,7 +103,14 @@ fn mapped(row: &Row, id: NodeId, description: Option<&[u8]>) -> Element {
     let tree = builder.finish();
     let mut made = Made::of(tree.get(0).expect("row root"));
     made.id = id;
-    let look = Look { components: &[], names: &[], pictures: &[], draw: no_drawing, elements: &[] };
+    let look = Look {
+        components: &[],
+        names: &[],
+        pictures: &[],
+        draw: no_drawing,
+        elements: &[],
+        wrapped_disclosure_names: &[],
+    };
     let mut element = mapping::element(&made, &look, b"/", Primary::Control, &Words::ENGLISH);
     if row.role == Role::Menu {
         for child in &mut element.children {
@@ -228,7 +235,14 @@ fn completed_and_placeholder() -> Element {
     b.close();
     b.close();
     let tree = b.finish();
-    let look = Look { components: &[], names: &[], pictures: &[], draw: no_drawing, elements: &[] };
+    let look = Look {
+        components: &[],
+        names: &[],
+        pictures: &[],
+        draw: no_drawing,
+        elements: &[],
+        wrapped_disclosure_names: &[],
+    };
     let mapped = |node: &skein_ui::Node, offset: u32| {
         let mut made = Made::of(node);
         // The fixed role rows reserve ids below ROWS.len().
