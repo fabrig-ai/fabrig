@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [agents.md](agents.md).
 
-- **Not yet:** 1: a standing role's cadence's turns [in flight: change 37066].
-- **Not yet:** 1: a standing role's named topics [in flight: change 37060].
 
 
 

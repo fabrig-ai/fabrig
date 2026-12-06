@@ -2,8 +2,6 @@
 
 2026-12-06. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
-- **Not yet:** 1: `role start --cadence` [in flight: change 37066].
-- **Not yet:** 1: `role start --hears` [in flight: change 37060].
 
 
 - **Design departs:** 1, the `project role` row, from the request of

@@ -3,7 +3,6 @@
 2026-12-06. Where the tree's code lags or departs from [areas-goals.md](areas-goals.md).
 
 
-- **Not yet:** 1: `task amend --cadence TIME/PERIOD` [in flight: change 37124].
 - **Not yet:** area 2: `goal start`'s and `milestone new`'s `--budget` in ctl's amount, and `--as-allowed`'s help lines saying what it takes [in flight: change 7671].
 - **Not yet:** area 2: a budget or tasks raised by `task amend` is not
   funded by the party who gives it: the engine resizes the task's

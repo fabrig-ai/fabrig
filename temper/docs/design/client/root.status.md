@@ -3,7 +3,6 @@
 2026-11-22. Where the tree's code lags or departs from [root.md](root.md).
 
 - **Not yet:** 1.6: the sheet for deleting a project, absent from `confirm.rs` [in flight: change 633].
-- **Not yet:** 1.7: the amendment editor's `cadence` edit [in flight: change 37124].
 
 - **Departs:** 1.6, *Closed ends on one line*: a requester-closed chat hides
   every "Decision made" activity line, where the section and the request
