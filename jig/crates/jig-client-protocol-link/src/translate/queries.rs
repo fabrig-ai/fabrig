@@ -18,6 +18,7 @@ pub fn line(value: &w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Prob
 pub(crate) fn line_from_record(value: w::TaskLine, limits: &Limits) -> Result<c::TaskLine, w::Problem> {
     Ok(c::TaskLine {
         parts: row_parts(value.parts)?,
+        summary_only: value.summary_only,
         work: value.work,
         recipe: value.recipe,
         recipes: work_recipes(value.recipes),

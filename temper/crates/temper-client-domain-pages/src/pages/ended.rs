@@ -23,7 +23,13 @@ impl EndedRead {
         {
             self.seen = self.seen.max(tasks.ended_mark);
         }
-        !self.reading && self.seen > self.held.unwrap_or(0)
+        !self.reading && self.needs_refresh()
+    }
+    pub(super) fn needs_refresh(&self) -> bool {
+        self.seen > self.held.unwrap_or(0)
+    }
+    pub(super) fn continues(&self, mark: u64) -> bool {
+        self.held == Some(mark) && !self.needs_refresh()
     }
     pub(super) fn answered(&mut self, mark: Option<u64>) -> bool {
         self.reading = false;

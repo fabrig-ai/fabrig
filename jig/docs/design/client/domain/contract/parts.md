@@ -160,7 +160,8 @@ it would read otherwise. An inbox's need rows carry parts by the same rules
   every delivery of its watch: a number that grows whenever the query's
   ended group would read otherwise, which is when a task it selects ends,
   when a task leaves its ended group (forgotten once read, or erased by
-  retention), and when an ended row's part moves (5). It may grow more
+  retention), when a full record shrinks to its summary, and when an
+  ended row's part moves (5). It may grow more
   often than that, never less; a restart may grow it once. A query with no
   ended group carries 0.
 - **Taken before the rows.** A read's answer carries the mark as it stood
@@ -199,6 +200,11 @@ adds `nothing`:
 ```
 enum RowPart { value: Owned, not_served: NotServed, unknown, failed: PartFailed, nothing }
 ```
+
+`TaskLine` appends `summary_only: bool = false` to the current layout
+(7 of `../../../protocol/store/retention.md`). The client wire version
+stays 45; under layout conversion a peer without the field reads or
+supplies the default, with no change to the stored records.
 
 ## 8. Open questions
 

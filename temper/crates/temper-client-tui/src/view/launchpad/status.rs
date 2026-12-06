@@ -1,4 +1,4 @@
-//! The Status tab's headline, latest brief and work in flight (temper/docs/design/client/tui/pages/launchpad.md, 3).
+//! The Status tab's headline, latest brief and live and ended work (temper/docs/design/client/tui/pages/launchpad.md, 3).
 use super::{Entry, Launchpad, activity, add_tick, push, refused_lines};
 use crate::{
     look,
@@ -104,6 +104,17 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, me: &c::Me, project: u32
         push(&mut part.before, Role::Paragraph, &heading, Some(look::HEAD));
         if let Some(refused) = refused {
             refused_lines(&mut part.before, words, &heading, refused);
+        }
+    }
+    if let Some(history) = launchpad::history(root, project)
+        && (!history.pieces.is_empty() || history.more)
+    {
+        for piece in history.pieces.into_boxed() {
+            let row = activity::ended(piece, words, part.wall);
+            part.entries.push(Entry::Ended(row)).expect("launchpad ended work rows");
+        }
+        if history.more {
+            part.entries.push(Entry::MoreEnded { project }).expect("one continuation row");
         }
     }
 }

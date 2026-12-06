@@ -133,6 +133,7 @@ fn title(w: &Words, about: &About) -> Box<[u8]> {
         Address::Goals { .. } => w.say(Word::Goals, &[]),
         Address::Waits { .. } => w.say(Word::WaitsPage, &[]),
         Address::Tasks { .. } => w.say(Word::HomeTasks, &[]),
+        Address::Work { .. } => w.say(Word::RailWork, &[]),
         Address::Changes { .. } => w.say(Word::Changes, &[]),
         Address::Repositories { .. } => w.say(Word::SettingsRepositoriesTab, &[]),
         Address::Models { .. } => w.say(Word::ModelsTab, &[]),

@@ -302,6 +302,8 @@ pub struct TaskLine {
     pub work: u64,
     pub recipe: Option<Box<[u8]>>,
     pub recipes: Option<crate::recipes::WorkRecipes>,
+    /// Built from the retained summary after the full task record was erased.
+    pub summary_only: bool,
 }
 
 /// What a task waits on, computed for each document and never stored.

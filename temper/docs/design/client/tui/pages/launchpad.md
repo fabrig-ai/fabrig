@@ -183,7 +183,9 @@ its Chats tab open, the box holding the focus:
     names no requester: a piece started by an offer the person accepted
     in a chat is the chat's request (`../../../domain/copies/offers.md`,
     3.2), so the person's own are picked from the project's (3, *Your
-    work in flight*).
+    work in flight*). The same opening reads the project's first ended
+    work page. Later pages and the work-roots mark work as on the web
+    (`../../pages/work.md`, 1, *The Work page*).
   - *the team's reads,* for Team (7): Team's roles' watch and
     the project's document, which every project page reads
     (`../../pages/team.md`, 1, *Its reads*); each listed role's Now, read
@@ -293,7 +295,10 @@ its Chats tab open, the box holding the focus:
   `work::flight` waits on Work's, each `Piece` as `work::flight` gives
   it; `StatusTab::line(&self, client: &Client, task: u64) ->
   Option<&c::TaskLine>`, a listed piece's live task line, for its state,
-  counts and activity; and `StatusTab::too_large(&self, client: &Client) ->
+  counts and activity; `pages::launchpad::history(root: &dyn Root,
+  project: u32) -> Option<work::History>`, the same ended-work projection
+  as the web; `Act::MoreEndedWork { project }` asks for the next page
+  from the visible Status tab; and `StatusTab::too_large(&self, client: &Client) ->
   Option<jig_client::TooLarge>`, the first of its roots', ways' and
   changes' refusals; `Pages::chats()`'s `Chats::live`,
   `Chats::closed_rows` and `Chats::more_closed`, as the web's Chats
@@ -372,8 +377,8 @@ its Chats tab open, the box holding the focus:
 The fourth tab (the user's request of 2026-12-05: "read on demand
 … as a small version of the web's Home"), named Status since it holds
 more than the brief (the user's word of 2026-12-06): the project's
-headline, its brief whole and the person's work in flight, which leave
-the other tabs. Illustrative, at 80 columns:
+headline, its brief whole, the person's work in flight and the project's
+ended work. Illustrative, at 80 columns:
 
 ```
  Chats 12   Needs you 3   Team 4   Status                          Tab switches
@@ -389,6 +394,11 @@ the other tabs. Illustrative, at 80 columns:
    goal       Porter's budget       held: budget            0 of 2    yesterday
    milestone  Monthly totals and…   waiting on 2 delegates  1 of 3  today 07:50
    goal       csv-export            ✶ Working               2 of 3  today 07:42
+
+ Ended
+   change     Index ended work                              26 min  ✓ landed
+   milestone  Store shape                                      3 h  ✓ done
+   Show more
 ```
 
 - **Read on demand:** nothing of it is read until its tab first shows
@@ -449,6 +459,16 @@ the other tabs. Illustrative, at 80 columns:
   (`/tasks/T`), as `/open` does (7, *The list*). Left out with none and
   until its reads answer; refused as too large, the refusal's line under
   the head.
+- **Ended** is the project's history below Your work in flight, not a
+  personal filter on it. It draws the web list's order and facts
+  (`../../pages/work.md`, 1, *The Work page*): way, title, short age
+  since it ended and marked outcome. Use the same way colours as the
+  live list, leaving the tag blank when unnamed. Full titles open the
+  task page through the usual row keys; summary-only rows have no
+  opener. The rows share Status's window. With a continuation, even on
+  an empty cut page, the last selectable row is "Show more", with
+  Enter or Right asking for the next page (`keys.md`, 3). The composer
+  keeps its keys. Leave out the section with neither rows nor a cursor.
 - **The look** (`../../pages/home.md`, 1.1, *The look*): the
   launchpad's looks go only while the Status tab shows, since only it shows
   what a look says was seen: the first once the status is delivered
@@ -459,8 +479,8 @@ the other tabs. Illustrative, at 80 columns:
   looked" counts from the person's last sight of the Status tab, or of the web's
   Home.
 - **In front of a box,** the playground's project has no brief and no
-  headline: its banner stands in their place (`../box.md`), and Your
-  work in flight under it.
+  headline: its banner stands in their place (`../box.md`), and the work
+  lists under it.
 - **Reaching it:** Tab, or `4` from the list (`keys.md`, 2); no
   command opens it, `/brief` gone (`README.md`, 2, *Offered*).
 

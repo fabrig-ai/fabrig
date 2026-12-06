@@ -392,6 +392,9 @@ fn gathering_parts_keep_ordered_live_retained_and_summary_lines() {
     let (_, ask) = ask(load_page(&mut engine, &env, out, second_page, None));
     let facts = row_facts(&ask);
     assert_eq!(facts.delegate_lines.as_slice(), &expected);
+    for (line, summary_only) in facts.delegate_lines.iter().zip([false, false, false, true, false]) {
+        assert_eq!(line.summary_only, summary_only, "only the delegate joined from a summary is marked");
+    }
     let numbers = [SECOND, FIRST, UNTRACKED, NEWER_END, OLDER_END];
     assert_eq!(facts.delegates.as_slice().len(), numbers.len());
     for (child, number) in facts.delegates.iter().zip(numbers) {

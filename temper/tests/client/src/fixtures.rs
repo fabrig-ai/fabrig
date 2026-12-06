@@ -2468,14 +2468,19 @@ fn start_produced_change(front: &mut Joint) -> u64 {
     work_ways::started(&front.engine, GOAL_REPLY, b"change")
 }
 
-/// Start the stock way on a project without repository ways and finish its writer.
-pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+/// Adopt the stand's home repository with stock ways.
+pub fn adopt_stock_ways(front: &mut Joint, files: &[(u32, &[u8], &[u8])]) {
     front.engine.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
         REPOSITORIES,
         &[b"build"],
-        &[],
+        files,
     ));
     adopt_current_home(front);
+}
+
+/// Start the stock way on a project without repository ways and finish its writer.
+pub fn produced_stock_change(front: &mut Joint) -> (u64, u64) {
+    adopt_stock_ways(front, &[]);
     let task = start_produced_change(front);
     let writer = work_ways::finish_producer(&mut front.engine, task, false);
     (task, writer)

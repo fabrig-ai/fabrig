@@ -184,6 +184,11 @@ fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u
     if project == FIRST {
         return fixtures::open_copy_chat(front, project, key, words, CHAT_SPEND);
     }
+
+    raw_chat(front, project, key, words)
+}
+
+fn raw_chat(front: &mut Joint, project: u32, key: u8, words: &[u8]) -> u64 {
     // Both projects use the first project's configured policy; the driver's fixture
     // knows seeded projects, while the second was made through the engine.
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -194,6 +199,7 @@ fn task(front: &mut Joint, project: u32, key: u8, words: &[u8], goal: bool) -> u
     let spec = &mut batch[0];
     spec.budget = people::Budget::Named;
     spec.authority.spend = CHAT_SPEND;
+    spec.flags.conversation = true;
     let people::Outcome::Created { first, .. } = ask(
         front,
         key,
@@ -226,6 +232,16 @@ fn change(front: &mut Joint, chat: u64) -> u64 {
 }
 
 fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, slots: u32) -> Joint {
+    configured_front(client, tasks, project_tasks, slots, b"scripted")
+}
+
+fn configured_front(
+    client: &temper_client_domain::Limits,
+    tasks: u32,
+    project_tasks: u32,
+    slots: u32,
+    charter: &[u8],
+) -> Joint {
     let mut limits = temper_client_world::front::engine_limits();
     limits.tasks.tasks = tasks;
     limits.tasks.project_tasks = project_tasks;
@@ -240,6 +256,7 @@ fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, 
     limits.tasks.charters = 2;
     limits.tasks.depth = 2;
     limits.tasks.parameters = 6; // Change repository, base, title, source, chat and way.
+    limits.tasks.contract_choices = 2; // The stock review verdict choices.
     limits.forge.client.pending = 8; // Goal projections, branch watches and the change's fresh reads overlap.
     limits.forge.holds = limits.forge.holds.max(tasks); // Each unanswered goal can hold a branch.
     limits.forge.client.resources = limits.forge.client.resources.max(limits.forge.holds);
@@ -269,6 +286,7 @@ fn front(client: &temper_client_domain::Limits, tasks: u32, project_tasks: u32, 
         limits.loads.reply_bytes = 65_536;
     }
     let mut config = configuration(&mut limits);
+    config.core.defaults.charters[0].name = Some(charter.into());
     config.core.defaults.workers[0].places = slots;
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
     let mut front = Joint::with_engine_budgets_on(
@@ -864,4 +882,154 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     let opened = root.pages().work_direct_tasks(change).expect("opened change").rows(root.client());
     let names = opened.as_slice().iter().map(|row| (row.task, row.recipe.as_deref())).collect::<Vec<_>>();
     assert_eq!(names, [(writer, Some(b"build".as_slice())), (review, Some(b"review".as_slice()))]);
+}
+
+const HISTORY_GOAL: &[u8] = b"Count the orchard trees";
+const HISTORY_MILESTONE: &[u8] = b"Plan the spring work";
+const HISTORY_STOCK: &[u8] = b"Arrange the planting beds";
+const HISTORY_CUSTOM: &[u8] = b"Replace the garden sign";
+const HISTORY_CHAT: &[u8] = b"Should we grow carrots?";
+const CUSTOM_WAY: &[u8] = b"tidy";
+
+// The stand's adopted acme/shop home (fixtures::adopt_client_ways).
+const HISTORY_REPOSITORY: u32 = 7;
+
+fn history_way_files() -> [(u32, &'static [u8], &'static [u8]); 4] {
+    const GOAL: &[u8] = br"headline = 'Goal'
+start = 'count'
+[tasks.count]
+executor = { agent = 'scripted' }
+contract = 'report'
+tracked = true
+";
+    const MILESTONE: &[u8] = br"headline = 'Milestone'
+start = 'gather'
+[tasks.gather]
+executor = 'gathering'
+gathers = 'goal'
+[tasks.goal]
+executor = { agent = 'scripted' }
+contract = 'report'
+tracked = true
+";
+    const TIDY: &[u8] = br"headline = 'Tidy'
+start = 'revise'
+[tasks.revise]
+executor = 'change'
+producer = 'write'
+gates = []
+[tasks.write]
+executor = { agent = 'scripted' }
+contract = 'change'
+";
+    [
+        (HISTORY_REPOSITORY, b".temper/ways/goal.toml", GOAL),
+        (HISTORY_REPOSITORY, b".temper/ways/milestone.toml", MILESTONE),
+        (HISTORY_REPOSITORY, b".temper/ways/tidy.toml", TIDY),
+        (
+            HISTORY_REPOSITORY,
+            b".temper/charters/scripted.md",
+            b"+++\nsettings = 'implementer'\n+++\nWork on this task.\n",
+        ),
+    ]
+}
+
+fn offer_history_ways(front: &mut Joint) {
+    use skein_forge::api;
+    use temper_engine_domain_forge as forge;
+    const CATALOG: &[u8] = br"offer = ['goal', 'milestone', 'tidy']
+[chat]
+executor = { agent = 'scripted' }
+contract = 'report'
+conversation = true
+holds = ['copy']
+";
+    let stand = front.engine.forge.as_mut().expect("adopted home stand");
+    let commit = stand.advance_file(HISTORY_REPOSITORY, b"main", b".temper/ways.toml", CATALOG);
+    let repository = api::Repository { forge: fixtures::FORGE, repository: HISTORY_REPOSITORY };
+    front.engine.send(engine::Event::Forge(Box::new(forge::Event::Hint {
+        hint: api::Hint { repository, change: api::Change::Branch(b"main".as_slice().into()), key: None },
+    })));
+    front.engine.settle();
+    let at = front.engine.env.now.saturating_add(front.engine.env.limits.forge.client.hinted);
+    front.engine.fire_at(Duration::from_nanos(at.as_nanos()));
+    front.engine.settle();
+    let revision = front.engine.root.project_temper_revision(FIRST).expect("updated way files read from the home");
+    assert_eq!(revision.commit, Some(commit));
+    assert!(revision.method, "adopted ways: {revision:?}");
+}
+
+fn history_start(front: &mut Joint, key: u8, way: &[u8], title: &[u8], after: Option<u64>) -> u64 {
+    let mut start = temper_engine_domain_world::starting::call(Some(way));
+    start.words = title.into();
+    if let Some(after) = after {
+        start.after = Box::new([after]);
+    }
+    front.engine.start_work(key, start)
+}
+
+fn end_history_work(front: &mut Joint, key: u8, task: u64) {
+    use jig_domain_contract::ops::Op;
+    use jig_domain_tasks as tasks;
+    let next = front.engine.env.now.saturating_add(Duration::from_secs(1));
+    front.engine.advance_to(next);
+    let outcome = ask(
+        front,
+        key,
+        people::PartyIntent::one(
+            people::ApplicationScope::Project(FIRST),
+            Op::Cancel { task, reason: b"Answer the history index".as_slice().into(), grace: None },
+        ),
+    );
+    assert!(matches!(outcome, people::Outcome::Cancelled { .. }), "{outcome:?}");
+    if let Some(row) = front.engine.task(task)
+        && row.run().is_some()
+    {
+        let attempt = row.attempt;
+        let spent = row.run_spent();
+        front.engine.answer(fixtures::QUESTION_WORKER, task, attempt, spent, tasks::End::Parked, engine::Parts::none());
+        front.engine.settle();
+    }
+}
+
+#[test]
+fn work_reads_the_real_index_in_newest_ended_order() {
+    const PROJECT_TASKS: u32 = 5; // Two roots or a change with its own delegates.
+    let mut front = configured_front(&client_limits(), TASKS, PROJECT_TASKS, SLOTS, b"implementer");
+    fixtures::adopt_stock_ways(&mut front, &history_way_files());
+    let chat = raw_chat(&mut front, FIRST, 79, HISTORY_CHAT);
+    let stock = history_start(&mut front, 75, b"change", HISTORY_STOCK, Some(chat));
+    offer_history_ways(&mut front);
+    let goal = history_start(&mut front, 71, b"goal", HISTORY_GOAL, Some(chat));
+    let milestone = history_start(&mut front, 72, b"milestone", HISTORY_MILESTONE, None);
+    // End the later-started milestone first, so task order is not end order.
+    end_history_work(&mut front, 73, milestone);
+    end_history_work(&mut front, 74, goal);
+    end_history_work(&mut front, 76, stock);
+    let custom = history_start(&mut front, 77, CUSTOM_WAY, HISTORY_CUSTOM, Some(chat));
+    end_history_work(&mut front, 78, custom);
+    end_history_work(&mut front, 80, chat);
+
+    let mut world =
+        World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
+    let person = world.client_with(fixtures::PARTY, Address::Work { project: FIRST }, client_limits(), browser);
+    run(&mut world, person, vec![see(Find::exactly_named(Role::Region, b"Ended"))]);
+    let history = work::history(world.root(person).person(), FIRST).expect("settled indexed history");
+    let indexed = history
+        .pieces
+        .as_slice()
+        .iter()
+        .map(|row| (row.task, row.way.as_deref(), row.title.as_ref()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        indexed,
+        [
+            (custom, Some(CUSTOM_WAY), HISTORY_CUSTOM),
+            (stock, Some(b"change".as_slice()), HISTORY_STOCK),
+            (goal, Some(b"goal".as_slice()), HISTORY_GOAL),
+            (milestone, Some(b"milestone".as_slice()), HISTORY_MILESTONE),
+        ]
+    );
+    assert!(history.pieces.as_slice().windows(2).all(|pair| pair[0].ended_at > pair[1].ended_at));
+    assert!(history.pieces.as_slice().iter().all(|row| row.task != chat));
 }

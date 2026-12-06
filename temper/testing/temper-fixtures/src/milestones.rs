@@ -49,7 +49,7 @@ pub fn line_bytes(line: &c::TaskLine) -> Box<[u8]> {
     line_record(line).encode(&j::CEILINGS).expect("bounded fixture")
 }
 
-/// The fixture's goal vocabulary: active, waiting and ended, with report, failure or cancellation.
+/// Fixture vocabulary for active, waiting and ended work rows.
 pub fn line_record(line: &c::TaskLine) -> j::TaskLine {
     let mut row = records::task_line_record_with_chip(chip(line));
     row.project = line.project;
@@ -116,29 +116,49 @@ fn chip(line: &c::TaskLine) -> j::Chip {
     ];
     if let Some(ending) = &line.chip.details.details.ending {
         let value = match ending {
-            c::ChipEnding::Done(c::ResultValue::Report(_)) => {
-                j::ChipEndingFields::Done(j::ChipEndingDoneFields { value: 4 })
-            }
+            c::ChipEnding::Done(_) => j::ChipEndingFields::Done(j::ChipEndingDoneFields { value: 4 }),
             c::ChipEnding::Failed(text) => {
                 j::ChipEndingFields::Failed(j::ChipEndingFailedFields { value: document(text) })
             }
-            c::ChipEnding::Cancelled { reason, by, at, result: None } => {
+            c::ChipEnding::Cancelled { reason, by, at, result } => {
                 j::ChipEndingFields::Cancelled(j::ChipEndingCancelledFields {
                     reason: document(reason),
                     by: requester(*by),
                     at: at.as_nanos(),
-                    result: None,
+                    result: result.as_ref().map(|_| 4),
                 })
             }
-            _ => panic!("fixture ending"),
         };
         rows.push(j::Fact::ChipEnding(j::ChipEndingRow { parent: Some(2), value }));
-        if let c::ChipEnding::Done(c::ResultValue::Report(text)) = ending {
-            rows.push(j::Fact::ResultValue(j::ResultValueRow {
-                parent: Some(3),
-                value: j::ResultValueFields::Report(j::ResultValueReportFields { value: document(text) }),
-            }));
+        let result = match ending {
+            c::ChipEnding::Done(value) | c::ChipEnding::Cancelled { result: Some(value), .. } => Some(value),
+            c::ChipEnding::Cancelled { result: None, .. } | c::ChipEnding::Failed(_) => None,
+        };
+        if let Some(value) = result {
+            rows.push(j::Fact::ResultValue(j::ResultValueRow { parent: Some(3), value: result_fields(value) }));
         }
     }
     records::chip_from_rows(&rows)
+}
+
+fn result_fields(value: &c::ResultValue) -> j::ResultValueFields {
+    match value {
+        c::ResultValue::Report(text) => {
+            j::ResultValueFields::Report(j::ResultValueReportFields { value: document(text) })
+        }
+        c::ResultValue::Change { kind, part, words } => {
+            let c::PartKey::Number(value) = part.key else { panic!("a fixture change result names a task") };
+            assert_eq!(part.kind, c::PartKind::Result);
+            j::ResultValueFields::Change(j::ResultValueChangeFields {
+                kind: *kind,
+                part: j::Part {
+                    connector: part.connector,
+                    kind: j::PartKind::Result,
+                    key: j::PartKey::Number(j::PartKeyNumber { value }),
+                },
+                words: document(words),
+            })
+        }
+        _ => panic!("fixture result: {value:?}"),
+    }
 }

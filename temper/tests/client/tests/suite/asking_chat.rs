@@ -587,7 +587,7 @@ fn a_wide_charter_proposal_keeps_project_work_and_needs_live() {
         // Project Home shows the pending need in its rail; the card is on Needs you.
         see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
         super::work::open_dashboard(&mut world, person, PROJECT);
-        see(&mut world, person, Find::exactly_named(Role::Paragraph, b"Work"));
+        see(&mut world, person, Find::exactly_named(Role::Link, b"Work"));
         let root = world.root(person).person();
         assert_eq!(root.pages().address(), &Address::Home { project: PROJECT });
         let flight = temper_client_domain::pages::work::flight(root, PROJECT).expect("settled In flight reads");

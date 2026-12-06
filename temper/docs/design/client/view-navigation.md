@@ -189,7 +189,7 @@ With no home known, "3 repositories" is the row's words; the stand-in
 leaves that state unreached until the client is given the home. In the
 terminal a row reads "PROJECT · work/hello", one run of words. Choosing
 a project keeps the page where it can (`pages/README.md`): on `Home`,
-`Goals`, its filter All, `Changes`, `Settings`, `Models`, `Builders`,
+`Work`, `Goals`, its filter All, `Changes`, `Settings`, `Models`, `Builders`,
 `Repositories` and `Ask`, that project's page; on `AllHome`, that project's
 `Home`; on `Inbox`, across projects or on one, that project's `Inbox`, its
 filter's kind kept and its goal dropped, since a goal is one project's, but
