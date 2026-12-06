@@ -190,6 +190,7 @@ pub fn project_document() -> d::Project {
 
 pub fn template() -> jig_domain_core_vocabulary::Template {
     jig_domain_core_vocabulary::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,

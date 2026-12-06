@@ -72,6 +72,7 @@ fn a_name_amendment_needs_no_client_authority_comparison() {
         beyond: c::Beyond::Refused(c::Refusal::NotOffered),
     };
     let change = c::Amendment {
+        cadence: None,
         addressed: None,
         spec: None,
         wake: None,

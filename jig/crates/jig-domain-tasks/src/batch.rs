@@ -420,7 +420,7 @@ fn check_members(
         assert!(new.deadline == crate::Deadline::Named, "root resolves every made deadline");
         let number = Some(new.number);
         if let Some(cadence) = new.cadence {
-            if new.flags.ended_by != crate::EndedBy::Standing || !cadence.valid() {
+            if !cadence.fits(new.flags.ended_by) {
                 return Err(problem(number, Refusal::Cadence));
             }
             // A fresh task owes at most the requester reminder besides the cadence’s slot.

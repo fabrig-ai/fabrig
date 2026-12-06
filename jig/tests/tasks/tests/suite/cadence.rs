@@ -11,6 +11,7 @@ use jig_tasks_world::{LIMITS, Reply, World};
 use skein_lib::{Civil, Duration, Time, Wall};
 
 const SEED: u64 = 864;
+const DAY: Duration = Duration::from_secs(24 * 3_600);
 const WEEK: Duration = Duration::from_secs(7 * 24 * 3_600);
 const TASK: u64 = 1;
 const PERSON: u64 = 1;
@@ -268,5 +269,98 @@ fn a_batch_refuses_a_cadence_on_nonstanding_work_or_outside_the_period_bounds() 
                 .count(),
             live
         );
+    }
+}
+
+fn daily() -> Cadence {
+    Cadence { anchor: december(7, 9), period: DAY }
+}
+
+fn amend_at(world: &mut World, wall: Wall, cadence: Option<Cadence>) -> Reply {
+    world.elapse(span(world.env.wall, wall));
+    let message = world.record(TASK).last_message + 1;
+    jig_tasks_world::response(world, |reply_to| tasks::Event::Amend {
+        reads_project: false,
+        operation: tasks::Amend {
+            funder: None,
+            task: TASK,
+            message,
+            stop_run: false,
+            amendment: Box::new(tasks::Amendment {
+                cadence,
+                name: None,
+                tracked: None,
+                addressed: None,
+                instructions: None,
+                release: None,
+                spec: None,
+                wake: None,
+                dependencies: None,
+                authority: None,
+                llm: None,
+                reason: b"change the report schedule".as_slice().into(),
+            }),
+        },
+        places: Box::new([]),
+        reply_to,
+        by: Party::Person(PERSON),
+    })
+}
+
+#[test]
+fn a_replacement_counts_from_the_decision_and_retires_the_old_alarm() {
+    let mut world = parked_weekly();
+    let decision = december(9, 12);
+    assert_eq!(amend_at(&mut world, decision, Some(daily())), Reply::Done);
+    assert_eq!(world.record(TASK).cadence(), Some(tasks::CadenceState { cadence: daily(), last_turn: decision }));
+    park(&mut world, 2); // The amendment's own message, not a cadence turn.
+    let next = december(10, 9);
+    assert_eq!(world.next_deadline(), world.env.now.checked_add(span(decision, next)));
+    for (attempt, day) in (3..).zip(10..=13) {
+        let turn = december(day, 9);
+        world.elapse(span(world.env.wall, turn));
+        let [notice] = world.record(TASK).inbox.as_ref() else { panic!("one cadence message") };
+        assert_eq!(notice.kind, MessageKind::Cadence { turn });
+        park(&mut world, attempt);
+    }
+    let wakes = world.activations(TASK);
+    world.elapse(span(world.env.wall, december(14, 6)));
+    assert_eq!(world.activations(TASK), wakes);
+    assert_eq!(last_turn(&world), december(13, 9));
+    cancel(&mut world);
+}
+
+#[test]
+fn an_amendment_without_cadence_keeps_its_turn_and_alarm() {
+    let mut world = parked_weekly();
+    let state = world.record(TASK).cadence();
+    let due = world.next_deadline();
+    assert_eq!(amend_at(&mut world, december(9, 12), None), Reply::Done);
+    park(&mut world, 2);
+    assert_eq!((world.record(TASK).cadence(), world.next_deadline()), (state, due));
+    cancel(&mut world);
+}
+
+#[test]
+fn malformed_cadence_amendments_leave_the_task_unchanged() {
+    const SHORT: Duration = Duration::from_secs(3_599);
+    const LONG: Duration = Duration::from_secs(367 * 24 * 3_600);
+    for (ending, period) in [(EndedBy::Result, WEEK), (EndedBy::Standing, SHORT), (EndedBy::Standing, LONG)] {
+        let mut world = World::new(SEED, LIMITS);
+        world.env.wall = december(8, 0);
+        let mut member = standing();
+        member.flags.ended_by = ending;
+        if ending == EndedBy::Standing {
+            member.cadence = Some(weekly());
+        }
+        assert_eq!(world.make(Party::Person(PERSON), vec![member]), Reply::Made(vec![TASK]));
+        let old = world.record(TASK).clone();
+        let due = world.next_deadline();
+        let replacement = Cadence { anchor: daily().anchor, period };
+        let decision = world.env.wall;
+        assert!(matches!(amend_at(&mut world, decision, Some(replacement)), Reply::Refused(problem)
+            if problem.why == tasks::Refusal::Cadence));
+        assert_eq!(world.record(TASK), &old);
+        assert_eq!(world.next_deadline(), due);
     }
 }

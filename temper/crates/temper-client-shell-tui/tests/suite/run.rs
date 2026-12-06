@@ -1073,6 +1073,7 @@ impl CommittedChat {
     fn projects(&self) -> Box<[u8]> {
         use jig_client_protocol_wire as w;
         let template = |number, label, name: &[u8]| w::Template {
+            cadence: None,
             name: None,
             number,
             shown: jig_client_test_records::wire_text(name),

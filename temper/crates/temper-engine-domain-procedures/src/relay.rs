@@ -411,6 +411,7 @@ fn amend_delegate(
             revision: record.revisions.spec,
             change: Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

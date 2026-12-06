@@ -149,6 +149,7 @@ pub fn amendment(release: Option<w::Revision>, reason: &[u8]) -> w::Ask {
         revision: Some(revision(6)),
         reason: Box::from(reason),
         change: w::Amendment {
+            cadence: None,
             name: None,
             llm: None,
             tracked: None,

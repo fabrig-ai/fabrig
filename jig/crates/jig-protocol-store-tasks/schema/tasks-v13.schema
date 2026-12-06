@@ -190,6 +190,7 @@ record Amendment {
     addressed: option AddressChange instructions: option bytes 524288 release: option u64
     spec: option Spec wake: option WakePolicy dependencies: option list 64 Number
     authority: option Authority llm: option LlmChoice reason: bytes 524288
+    cadence: option Cadence = none
 }
 record ProposedBatch { members: bytes 67108864 pieces Creation }
 record ProposedEffect { connector: u16 authority: Authority attempt: u64 completion: u32 position: u32 purpose: u64 }

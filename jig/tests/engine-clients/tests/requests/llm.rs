@@ -63,6 +63,7 @@ fn create(llm: w::LlmChoice) -> w::Ask {
 /// An Amend of task 2 that changes only its LLM choice.
 fn amend(revision: u64, llm: w::LlmChoice) -> w::Ask {
     let change = w::Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,

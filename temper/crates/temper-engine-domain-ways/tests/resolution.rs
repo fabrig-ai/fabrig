@@ -72,6 +72,7 @@ struct Room {
 impl Room {
     fn new() -> Self {
         let goal = Template {
+            cadence: None,
             name: None,
             number: 2,
             shown: Box::default(),

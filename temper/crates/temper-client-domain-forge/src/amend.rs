@@ -48,6 +48,7 @@ impl Draft {
             dependencies,
             llm: task.llm.clone(),
             change: c::Amendment {
+                cadence: None,
                 name: None,
                 addressed: None,
                 spec: None,

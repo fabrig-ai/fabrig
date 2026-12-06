@@ -988,6 +988,7 @@ pub enum SettingFault {
     Range,
     /// A reserved or already offered charter, template or policy name.
     Name,
+    Cadence,
 }
 
 /// The charter member rejected by the settings check (domain/engine/settings.md, 9).

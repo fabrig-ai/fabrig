@@ -256,6 +256,7 @@ enum ModelSet by hand
 record Authority by hand
 record TrackingTracked
 enum Tracking = c::Tracking both ways
+record Cadence = c::Cadence both ways { anchor via s::wall }
 record Amendment by hand
 record SeenResults
 record SeenConversation
@@ -306,7 +307,6 @@ record TaskFlags = c::TaskFlags both ways
 record DeadlineSpan stands for value
 enum NewDeadline = c::NewDeadline both ways { span tuple }
 record Symbol = c::Symbol both ways
-record Cadence = c::Cadence both ways { anchor via s::wall }
 record NewTask by hand
 record Create by hand
 record Delegate by hand

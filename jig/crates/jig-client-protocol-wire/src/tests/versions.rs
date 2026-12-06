@@ -59,6 +59,7 @@ fn template_and_inventory_names_round_trip() {
 
     let limits = super::fixtures::limits();
     let mut template = w::Template {
+        cadence: None,
         number: 33,
         name: None,
         shown: w::DocumentText { bytes: Box::from(b"goal for a lean design".as_slice()), cut: false },

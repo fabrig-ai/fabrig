@@ -929,6 +929,11 @@ pub struct Cadence {
 }
 
 impl Cadence {
+    #[must_use]
+    pub fn fits(self, ended_by: EndedBy) -> bool {
+        ended_by == EndedBy::Standing && self.valid()
+    }
+
     /// The inclusive period range is one hour to 366 days at every entrance.
     #[must_use]
     pub fn valid(self) -> bool {
@@ -1059,6 +1064,7 @@ pub struct Amendment {
     /// ).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    pub cadence: Option<Cadence>,
     /// Replace the requester-given name; `None` keeps it.
     pub name: Option<Box<[u8]>>,
 }
@@ -1074,6 +1080,7 @@ impl Amendment {
             && self.dependencies.is_none()
             && self.authority.is_none()
             && self.llm.is_none()
+            && self.cadence.is_none()
     }
 }
 

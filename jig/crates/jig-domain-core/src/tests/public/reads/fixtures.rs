@@ -209,6 +209,7 @@ pub(super) fn amend_in_decision(
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: tracking,
                 spec,

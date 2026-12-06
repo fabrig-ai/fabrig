@@ -169,6 +169,7 @@ impl Words {
                     SettingFault::Reference => JigPhrase::SettingFaultReference,
                     SettingFault::Rules => JigPhrase::SettingFaultRules,
                     SettingFault::Budget => JigPhrase::SettingFaultBudget,
+                    SettingFault::Cadence => JigPhrase::SettingFaultCadence,
                     SettingFault::Grace => JigPhrase::SettingFaultGrace,
                     SettingFault::Judged => JigPhrase::SettingFaultJudged,
                     SettingFault::Owner => JigPhrase::SettingFaultOwner,

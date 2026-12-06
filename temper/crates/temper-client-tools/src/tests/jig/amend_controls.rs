@@ -32,6 +32,7 @@ fn person() -> c::Task {
 }
 fn no_change() -> c::Amendment {
     c::Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,

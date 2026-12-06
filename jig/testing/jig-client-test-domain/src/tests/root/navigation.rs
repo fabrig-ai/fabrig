@@ -49,6 +49,7 @@ fn chat_project() -> List<MeProject> {
     let mut templates = List::with_capacity(1);
     templates
         .push(Template {
+            cadence: None,
             name: None,
             resources: List::with_capacity(0),
             llm: None,

@@ -856,6 +856,7 @@ pub fn form_setting_fault(v: c::SettingFault) -> n::SettingFault {
         c::SettingFault::Linked => n::SettingFault::Linked,
         c::SettingFault::Accounts => n::SettingFault::Accounts,
         c::SettingFault::Range => n::SettingFault::Range,
+        c::SettingFault::Cadence => n::SettingFault::Cadence,
         c::SettingFault::Name => n::SettingFault::Name,
         c::SettingFault::Owner => n::SettingFault::Owner,
     }
@@ -1262,6 +1263,7 @@ pub fn form_template(v: &c::Template) -> n::Template {
 }
 pub fn client_template(v: &n::Template) -> c::Template {
     c::Template {
+        cadence: None,
         name: v.name.clone(),
         resources: {
             let mut out = List::with_capacity(v.resources.len());

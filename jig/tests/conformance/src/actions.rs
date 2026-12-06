@@ -140,6 +140,7 @@ pub(crate) fn run_racing_amendment(world: &mut World) {
             revision: 0,
             change: ops::Amending::Tasks {
                 amendment: Box::new(tasks::Amendment {
+                    cadence: None,
                     name: None,
                     tracked: None,
                     addressed: None,

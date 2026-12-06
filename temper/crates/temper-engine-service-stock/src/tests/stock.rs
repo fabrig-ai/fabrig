@@ -664,6 +664,7 @@ fn the_milestone_is_a_tracked_requester_ended_gathering_template() {
     assert_eq!(
         *template,
         jig_domain_core::Template {
+            cadence: None,
             name: Some(b"milestone".as_slice().into()),
             number: 8,
             shown: b"milestone".as_slice().into(),

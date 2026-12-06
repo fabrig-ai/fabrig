@@ -1044,6 +1044,24 @@ pub fn tracking_to_domain(record: jig_client_protocol_wire::v44::Tracking) -> ji
 }
 
 #[must_use]
+pub fn cadence_to_record(value: &jig_domain_core_vocabulary::tasks::Cadence) -> jig_client_protocol_wire::v44::Cadence {
+    let jig_domain_core_vocabulary::tasks::Cadence { anchor: field_000000, period: field_000001 } = value;
+    jig_client_protocol_wire::v44::Cadence {
+        anchor: skein_codec::convert::wall_to_record(field_000000),
+        period: *field_000001
+    }
+}
+
+#[must_use]
+pub fn cadence_to_domain(record: jig_client_protocol_wire::v44::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
+    let jig_client_protocol_wire::v44::Cadence { anchor: field_000000, period: field_000001 } = record;
+    jig_domain_core_vocabulary::tasks::Cadence {
+        anchor: skein_codec::convert::wall_to_domain(field_000000),
+        period: field_000001
+    }
+}
+
+#[must_use]
 pub fn seen_through_to_record(value: &jig_domain_core_vocabulary::people::Seen) -> jig_client_protocol_wire::v44::SeenThrough {
     match value {
         jig_domain_core_vocabulary::people::Seen::Results { through: field_000000 } => jig_client_protocol_wire::v44::SeenThrough::Results(jig_client_protocol_wire::v44::SeenResults {
@@ -1596,15 +1614,6 @@ pub fn symbol_to_domain(record: jig_client_protocol_wire::v44::Symbol) -> jig_do
     jig_domain_core_vocabulary::people::Symbol {
         connector: field_000000,
         symbol: field_000001
-    }
-}
-
-#[must_use]
-pub fn cadence_to_domain(record: jig_client_protocol_wire::v44::Cadence) -> jig_domain_core_vocabulary::tasks::Cadence {
-    let jig_client_protocol_wire::v44::Cadence { anchor: field_000000, period: field_000001 } = record;
-    jig_domain_core_vocabulary::tasks::Cadence {
-        anchor: skein_codec::convert::wall_to_domain(field_000000),
-        period: field_000001
     }
 }
 
@@ -5339,6 +5348,7 @@ pub fn setting_fault_to_record(value: &jig_domain_core_vocabulary::people::Setti
         jig_domain_core_vocabulary::people::SettingFault::Accounts => jig_client_protocol_wire::v44::SettingFault::Accounts,
         jig_domain_core_vocabulary::people::SettingFault::Range => jig_client_protocol_wire::v44::SettingFault::Range,
         jig_domain_core_vocabulary::people::SettingFault::Name => jig_client_protocol_wire::v44::SettingFault::Name,
+        jig_domain_core_vocabulary::people::SettingFault::Cadence => jig_client_protocol_wire::v44::SettingFault::Cadence,
     }
 }
 

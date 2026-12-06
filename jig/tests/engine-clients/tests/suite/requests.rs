@@ -193,6 +193,7 @@ fn amend_request(revision: u64, spend: u64) -> Box<[u8]> {
         task: 2,
         revision: Some(w::Revision { value: revision }),
         change: w::Amendment {
+            cadence: None,
             name: None,
             llm: None,
             tracked: None,

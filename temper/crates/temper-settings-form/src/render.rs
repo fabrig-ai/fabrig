@@ -642,6 +642,7 @@ pub const fn fault_word(fault: c::SettingFault) -> &'static [u8] {
         c::SettingFault::Linked => b"linked: stop it first",
         c::SettingFault::Accounts => b"provider still has accounts: remove its accounts first",
         c::SettingFault::Range => b"range",
+        c::SettingFault::Cadence => b"cadence",
         c::SettingFault::Name => b"name",
     }
 }

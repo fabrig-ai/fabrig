@@ -5,6 +5,7 @@ use crate::jig::call::repeated;
 pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render::Parts) -> Prepared {
     let project = super::super::reads::project(call, me).ok_or(Failed::Fixed(b"unknown project"))?;
     let draft = shapes::GoalDraft {
+        cadence: None,
         words: parts.role_words(
             words(call, 2, limits)?,
             repeated(call, 4).unwrap_or_default(),

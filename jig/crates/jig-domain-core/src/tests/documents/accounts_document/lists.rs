@@ -56,6 +56,7 @@ fn me_adds_the_largest_visible_list_omission_to_the_charters_count() {
             .unwrap();
         core.settings.current_mut().test_charter_mut(1).rest = true;
         core.settings.current_mut().test_templates(Box::new([Template {
+            cadence: None,
             name: None,
             number: 1,
             executor: people::TemplateExecutor::Charter(1),

@@ -1437,6 +1437,7 @@ pub(crate) fn settings_wire_template(value: &c::Template, limits: &w::Limits) ->
         resources.push(w::Symbol { connector: resource.connector, symbol: resource.symbol }).expect("same capacity");
     }
     Ok(w::Template {
+        cadence: None,
         name: value.name.clone(),
         resources,
         number: value.number,

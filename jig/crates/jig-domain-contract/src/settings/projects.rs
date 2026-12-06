@@ -1,6 +1,6 @@
 //! Canonical project templates and charter sets (domain/engine/settings.md, 2; domain/engine/project-charters.md, 2).
 use super::{CharterPart, parts_owned_bytes};
-use crate::ops::{Contract, Flags, LlmChoice, party::TemplateExecutor};
+use crate::ops::{Cadence, Contract, Flags, LlmChoice, party::TemplateExecutor};
 use crate::recipes::{Symbol, TemplateBudget, TemplateDeadline};
 use alloc::boxed::Box;
 use skein_lib::{Duration, len_u64};
@@ -25,6 +25,7 @@ pub struct Template {
     pub llm: Option<LlmChoice>,
     /// Connectors' symbols a task filled from this template holds (protocol/configuration-templates.md, 3).
     pub resources: Box<[Symbol]>,
+    pub cadence: Option<Cadence>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -1411,6 +1411,7 @@ fn launchpad_me_with_goal_template(numbers: &[u32], goals: bool) -> w::Me {
     me.retention = Duration::from_secs(1000);
     if !numbers.is_empty() {
         let template = w::Template {
+            cadence: None,
             name: None,
             number: 5,
             shown: records::wire_text(b"Ask temper"),

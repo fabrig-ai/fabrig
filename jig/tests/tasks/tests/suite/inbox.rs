@@ -371,6 +371,7 @@ fn extend_goal_deadline(world: &mut World) {
             message: 24,
             stop_run: false,
             amendment: Box::new(jig_domain_tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

@@ -1717,6 +1717,7 @@ fn person_address_proposals_keep_the_named_revision_and_actual_beforefacts() {
     let mut wider = core.tasks.task(2).unwrap().authority.clone();
     wider.budget.spend = 15;
     let edit = tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: Some(named),
@@ -1817,6 +1818,7 @@ fn documents_proposal_actions_keep_effect_parts_and_amendment_before_and_after()
             task: 2,
             revision: 0,
             amendment: tasks::Amendment {
+                cadence: None,
                 name: None,
                 tracked: None,
                 addressed: None,

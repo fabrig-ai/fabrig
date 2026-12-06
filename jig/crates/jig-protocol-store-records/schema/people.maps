@@ -129,6 +129,7 @@ record ModelEffort = p::ModelEffort { speed via crate::codec::convert::speed_nam
 record LlmLater = p::LlmLater { subagents slice }
 record LlmChoice = p::LlmChoice { subagents slice }
 # dependencies are pieces and the total byte budget is checked.
+record Cadence = t::Cadence { anchor via s::wall }
 record Amendment by hand
 record TaskExecutorAgent
 record TaskExecutorProcedure
@@ -159,7 +160,6 @@ record Symbol = p::Symbol
 record CharterProject stands for value
 record CharterComposed
 enum CharterRef = t::CharterRef { project tuple }
-record Cadence = t::Cadence { anchor via s::wall }
 record Member by hand
 enum Operation by hand
 record ScopeProject stands for project

@@ -133,6 +133,7 @@ fn policy() -> core::ConfiguredPolicy {
 }
 fn template() -> core::Template {
     core::Template {
+        cadence: None,
         name: None,
         resources: Box::new([]),
         number: 1,

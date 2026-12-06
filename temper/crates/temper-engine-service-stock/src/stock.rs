@@ -1023,6 +1023,7 @@ fn ceiling(ceiling_spend: u64) -> authority::Authority {
 }
 fn chat(result_bytes: u32) -> Template {
     Template {
+        cadence: None,
         resources: Box::new([]),
         number: 1,
         name: Some(bytes::copy_of(b"chat")),
@@ -1074,6 +1075,7 @@ fn milestone(result_bytes: u32) -> Template {
 }
 fn goal(result_bytes: u32) -> Template {
     Template {
+        cadence: None,
         resources: Box::new([]),
         number: 2,
         name: Some(bytes::copy_of(b"goal")),

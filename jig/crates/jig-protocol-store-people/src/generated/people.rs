@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0xaf, 0x63, 0xeb, 0x4d, 0xfa, 0x97, 0xb7, 0x33, 0x01, 0x54, 0x64, 0xdc, 0xe4, 0xf2, 0x8b, 0x16, 0x43, 0x9e, 0xa0,
-    0xee, 0xd5, 0x6a, 0x60, 0x09, 0xb1, 0x6e, 0x03, 0x9b, 0xd4, 0xd8, 0xea, 0x9d,
+    0x71, 0x18, 0x35, 0xc8, 0xe0, 0x6d, 0x1f, 0x1a, 0xa4, 0xd3, 0x7b, 0x3d, 0x62, 0x87, 0x0a, 0x0d, 0x4b, 0xe9, 0x2d,
+    0x8a, 0x60, 0x0c, 0x22, 0xc8, 0x75, 0x48, 0xcc, 0xf0, 0x64, 0x9e, 0x5b, 0x2b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -920,6 +920,9 @@ pub mod paths {
     pub const LLM_CHOICE_SUBAGENTS: Path = Path::new("LlmChoice.subagents");
     pub const LLM_CHOICE_LATER: Path = Path::new("LlmChoice.later");
     pub const LLM_CHOICE_TAIL: Path = Path::new("LlmChoice (tail)");
+    pub const CADENCE_ANCHOR: Path = Path::new("Cadence.anchor");
+    pub const CADENCE_PERIOD: Path = Path::new("Cadence.period");
+    pub const CADENCE_TAIL: Path = Path::new("Cadence (tail)");
     pub const AMENDMENT_TRACKED: Path = Path::new("Amendment.tracked");
     pub const AMENDMENT_ADDRESSED: Path = Path::new("Amendment.addressed");
     pub const AMENDMENT_INSTRUCTIONS: Path = Path::new("Amendment.instructions");
@@ -930,6 +933,7 @@ pub mod paths {
     pub const AMENDMENT_LLM: Path = Path::new("Amendment.llm");
     pub const AMENDMENT_REASON: Path = Path::new("Amendment.reason");
     pub const AMENDMENT_NAME: Path = Path::new("Amendment.name");
+    pub const AMENDMENT_CADENCE: Path = Path::new("Amendment.cadence");
     pub const AMENDMENT_TAIL: Path = Path::new("Amendment (tail)");
     pub const TASK_EXECUTOR_AGENT_CHARTER: Path = Path::new("TaskExecutorAgent.charter");
     pub const TASK_EXECUTOR_AGENT_TAIL: Path = Path::new("TaskExecutorAgent (tail)");
@@ -986,9 +990,6 @@ pub mod paths {
     pub const CHARTER_COMPOSED_RECIPE: Path = Path::new("CharterComposed.recipe");
     pub const CHARTER_COMPOSED_TAIL: Path = Path::new("CharterComposed (tail)");
     pub const CHARTER_REF_TAG: Path = Path::new("CharterRef (tag)");
-    pub const CADENCE_ANCHOR: Path = Path::new("Cadence.anchor");
-    pub const CADENCE_PERIOD: Path = Path::new("Cadence.period");
-    pub const CADENCE_TAIL: Path = Path::new("Cadence (tail)");
     pub const MEMBER_DEADLINE: Path = Path::new("Member.deadline");
     pub const MEMBER_EXECUTOR: Path = Path::new("Member.executor");
     pub const MEMBER_WORDS: Path = Path::new("Member.words");
@@ -7138,6 +7139,60 @@ impl Record for LlmChoice {
     }
 }
 
+// Type: Cadence.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Cadence {
+    pub anchor: u64,
+    pub period: skein_lib::Duration,
+}
+
+// Record: Cadence.
+impl Cadence {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for Cadence {
+    type Limits = Limits;
+    const TAIL: Path = paths::CADENCE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.anchor, limits, out, paths::CADENCE_ANCHOR)?;
+        field::write(field::Span, &self.period, limits, out, paths::CADENCE_PERIOD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            anchor: field::read(field::U64, limits, reader, paths::CADENCE_ANCHOR)?,
+            period: field::read(field::Span, limits, reader, paths::CADENCE_PERIOD)?,
+        })
+    }
+}
+
 // Type: Amendment.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Amendment {
@@ -7151,6 +7206,7 @@ pub struct Amendment {
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
     pub name: Option<Box<[u8]>>,
+    pub cadence: Option<Cadence>,
 }
 
 // Record: Amendment.
@@ -7175,11 +7231,13 @@ impl Amendment {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_reason) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_name_some) },
         skein_codec::bounds::Node::Option { item: 17 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 18] },
+        skein_codec::bounds::Node::Named("Cadence"),
+        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 18, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 189;
+    pub const ENCODED_AT_ZERO: u64 = 206;
 }
 
 impl Record for Amendment {
@@ -7214,6 +7272,7 @@ impl Record for Amendment {
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::AMENDMENT_LLM)?;
         field::write(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, &self.reason, limits, out, paths::AMENDMENT_REASON)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, &self.name, limits, out, paths::AMENDMENT_NAME)?;
+        field::write(field::Optional { item: field::Nested }, &self.cadence, limits, out, paths::AMENDMENT_CADENCE)?;
         Ok(())
     }
 
@@ -7229,6 +7288,7 @@ impl Record for Amendment {
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_LLM)?,
             reason: field::read(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, limits, reader, paths::AMENDMENT_REASON)?,
             name: field::read(field::Optional { item: field::Bytes { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, limits, reader, paths::AMENDMENT_NAME)?,
+            cadence: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_CADENCE)?,
         })
     }
 }
@@ -8608,60 +8668,6 @@ impl Record for CharterRef {
     }
 }
 
-// Type: Cadence.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Cadence {
-    pub anchor: u64,
-    pub period: skein_lib::Duration,
-}
-
-// Record: Cadence.
-impl Cadence {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
-}
-
-impl Record for Cadence {
-    type Limits = Limits;
-    const TAIL: Path = paths::CADENCE_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Cadence")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.anchor, limits, out, paths::CADENCE_ANCHOR)?;
-        field::write(field::Span, &self.period, limits, out, paths::CADENCE_PERIOD)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            anchor: field::read(field::U64, limits, reader, paths::CADENCE_ANCHOR)?,
-            period: field::read(field::Span, limits, reader, paths::CADENCE_PERIOD)?,
-        })
-    }
-}
-
 // Type: Member.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Member {
@@ -8920,7 +8926,7 @@ impl OperationAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 214;
+    pub const ENCODED_AT_ZERO: u64 = 231;
 }
 
 impl Record for OperationAmend {
@@ -9154,7 +9160,7 @@ impl Operation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 215;
+    pub const ENCODED_AT_ZERO: u64 = 232;
 }
 
 impl Record for Operation {
@@ -9834,7 +9840,7 @@ impl ActionAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 205;
+    pub const ENCODED_AT_ZERO: u64 = 222;
 }
 
 impl Record for ActionAmend {
@@ -9947,7 +9953,7 @@ impl Action {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 206;
+    pub const ENCODED_AT_ZERO: u64 = 223;
 }
 
 impl Record for Action {
@@ -10008,7 +10014,7 @@ impl AskPropose {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 214;
+    pub const ENCODED_AT_ZERO: u64 = 231;
 }
 
 impl Record for AskPropose {
@@ -10839,7 +10845,7 @@ impl AskAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 218;
+    pub const ENCODED_AT_ZERO: u64 = 235;
 }
 
 impl Record for AskAmend {
@@ -11426,6 +11432,7 @@ pub enum SettingFault {
     Accounts,
     Range,
     Name,
+    Cadence,
 }
 
 // Record: SettingFault.
@@ -11443,7 +11450,8 @@ impl SettingFault {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -11485,6 +11493,7 @@ impl Record for SettingFault {
             Self::Accounts => field::put(out, &[9], paths::SETTING_FAULT_TAG),
             Self::Range => field::put(out, &[10], paths::SETTING_FAULT_TAG),
             Self::Name => field::put(out, &[11], paths::SETTING_FAULT_TAG),
+            Self::Cadence => field::put(out, &[12], paths::SETTING_FAULT_TAG),
         }
     }
 
@@ -11503,7 +11512,8 @@ impl Record for SettingFault {
             9 => Ok(Self::Accounts),
             10 => Ok(Self::Range),
             11 => Ok(Self::Name),
-            12..=u8::MAX => Err(Problem { path: paths::SETTING_FAULT_TAG, reason: skein_codec::Reason::Tag }),
+            12 => Ok(Self::Cadence),
+            13..=u8::MAX => Err(Problem { path: paths::SETTING_FAULT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -14456,7 +14466,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 219;
+    pub const ENCODED_AT_ZERO: u64 = 236;
 }
 
 impl Record for Ask {
@@ -22940,7 +22950,7 @@ impl StoredAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 299;
+    pub const ENCODED_AT_ZERO: u64 = 316;
 }
 
 impl Record for StoredAnswer {
@@ -23240,7 +23250,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 300;
+    pub const ENCODED_AT_ZERO: u64 = 317;
 }
 
 impl Record for Value {
@@ -23315,7 +23325,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 302;
+    pub const ENCODED_AT_ZERO: u64 = 319;
 }
 
 impl Record for Row {

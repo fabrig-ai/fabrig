@@ -1,8 +1,8 @@
 //! Template recipes over the public contract (client/domain/client/helpers.md).
 use crate::contract::{
-    Ask, Beyond, CreateBounds, Creating, Executor, LlmChoice, Me, NewBudget, NewContract, NewDeadline, NewTask,
-    Operation, ProposeAction, Recipient, Refusal, Specification, TaskContractDocument, Template, TemplateBudget,
-    TemplateDeadline, TemplateExecutor, Text,
+    Ask, Beyond, Cadence, CreateBounds, Creating, Executor, LlmChoice, Me, NewBudget, NewContract, NewDeadline,
+    NewTask, Operation, ProposeAction, Recipient, Refusal, Specification, TaskContractDocument, Template,
+    TemplateBudget, TemplateDeadline, TemplateExecutor, Text,
 };
 use skein_lib::{List, Wall};
 pub const CHAT: u32 = 1;
@@ -37,6 +37,7 @@ pub struct GoalDraft {
     pub priority: Option<u32>,
     /// The LLM choice the creator names, by configured names; `None` takes the template's.
     pub llm: Option<LlmChoice>,
+    pub cadence: Option<Cadence>,
 }
 #[derive(Debug)]
 pub enum Judged {
@@ -179,6 +180,7 @@ fn goal_from(me: &Me, project: u32, number: u32, draft: GoalDraft, reason: Text,
         deadline: task.authority.deadline,
         priority: task.tracked,
         llm: task.llm.clone(),
+        cadence: task.cadence,
     };
     match fall(creating, &filled, task.deadline) {
         Fall::Within => Judged::Create(Ask::Create { project, tasks: single(task) }),
@@ -266,8 +268,12 @@ fn fill(
     {
         llm = Some(choice.clone());
     }
+    let cadence = match draft {
+        Some(draft) => draft.cadence.or(template.cadence),
+        None => template.cadence,
+    };
     Ok(NewTask {
-        cadence: None,
+        cadence,
         symbols: template.resources.clone(),
         deadline,
         executor,

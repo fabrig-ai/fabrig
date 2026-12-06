@@ -303,6 +303,7 @@ pub fn task_settings() -> jig_domain_tasks::Settings {
 #[must_use]
 pub fn task_amendment() -> jig_domain_tasks::Amendment {
     jig_domain_tasks::Amendment {
+        cadence: None,
         name: None,
         tracked: Some(jig_domain_tasks::Tracking::Tracked { priority: 7 }),
         addressed: Some(jig_domain_tasks::AddressChange {
@@ -912,6 +913,7 @@ pub use reads::{
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        cadence: None,
         name: None,
         llm: None,
         tracked: None,

@@ -447,6 +447,7 @@ pub enum Fact {
 }
 
 #[derive(Hash, Debug)]
+#[expect(clippy::large_enum_variant, reason = "the bounded worker input carries the decoded host call inline")]
 pub enum WorkerInput {
     /// An application ask decoded at the protocol boundary. `None` is a decode refusal.
     Ask { asking: crate::wire::Asking, decoded: Option<Box<crate::wire::Ask>> },

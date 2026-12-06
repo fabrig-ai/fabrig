@@ -274,7 +274,9 @@ fn room_after_disarming(
         return false;
     };
     let total_count = total_count.saturating_sub(waiting.extra_count).saturating_sub(waiting.disarmed);
+    let cadence_count = crate::cadence::credit(record.cadence, record.inbox);
     let Some(total_count) = total_count.checked_add(subscription_count) else { return false };
+    let Some(total_count) = total_count.checked_add(cadence_count) else { return false };
     let Some(total_count) = total_count.checked_add(skein_lib::length::usize_of(count)) else {
         return false;
     };

@@ -25,7 +25,8 @@ pub(crate) fn hint_of(kind: &MessageKind) -> Option<u64> {
 }
 
 pub(crate) fn credit(task: &crate::TaskRecord, limits: &Limits) -> Option<(usize, usize)> {
-    credit_replacing(task, limits, None)
+    let (count, bytes) = credit_replacing(task, limits, None)?;
+    Some((count.checked_add(crate::cadence::credit(task.cadence(), &task.inbox))?, bytes))
 }
 
 pub(crate) fn credit_replacing(
@@ -33,7 +34,7 @@ pub(crate) fn credit_replacing(
     limits: &Limits,
     replacing: Option<u64>,
 ) -> Option<(usize, usize)> {
-    let mut count = crate::cadence::credit(task);
+    let mut count = 0_usize;
     let mut bytes = 0_usize;
     // A separate news event does not fill the subscription's merged slot.
     // A tracked goal keeps one merged core-news slot, numbered zero because

@@ -156,6 +156,7 @@ fn named_draft(
     name: Option<c::Text>,
 ) -> Result<c::Amendment, Failed> {
     let mut change = c::Amendment {
+        cadence: None,
         name,
         addressed,
         spec: None,

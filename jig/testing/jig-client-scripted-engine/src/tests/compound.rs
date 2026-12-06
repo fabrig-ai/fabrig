@@ -24,6 +24,7 @@ fn bounded_release() -> (Script, Ask, Answer) {
             task: row.chip.task,
             revision: Some(row.spec_revision),
             change: Box::new(Amendment {
+                cadence: None,
                 name: None,
                 llm: None,
                 addressed: None,

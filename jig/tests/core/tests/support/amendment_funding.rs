@@ -67,6 +67,7 @@ pub(crate) fn document(world: &mut World, task: u64) -> c::Task {
 
 pub(crate) fn change(authority: c::Authority) -> c::Amendment {
     c::Amendment {
+        cadence: None,
         name: None,
         addressed: None,
         spec: None,

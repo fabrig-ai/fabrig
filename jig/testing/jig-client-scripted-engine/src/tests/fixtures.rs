@@ -27,6 +27,7 @@ pub(super) fn proposed_amendment(bounded: bool, changed: bool) -> (Script, Ask, 
             task: row.chip.task,
             revision: row.spec_revision,
             change: Box::new(Amendment {
+                cadence: None,
                 name: None,
                 llm: None,
                 addressed: None,

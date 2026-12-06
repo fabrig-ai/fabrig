@@ -390,6 +390,7 @@ pub(crate) fn person_proposal_accept(
                     message: amend_message,
                     stop_run: false,
                     amendment: Box::new(tasks::Amendment {
+                        cadence: None,
                         name: None,
                         tracked: None,
                         addressed: None,

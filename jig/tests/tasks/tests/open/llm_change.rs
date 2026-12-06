@@ -21,6 +21,7 @@ fn listening(flags: Flags) -> World {
 
 fn amendment(llm: LlmChoice, instructions: Option<Box<[u8]>>) -> Amendment {
     Amendment {
+        cadence: None,
         name: None,
         tracked: None,
         addressed: None,

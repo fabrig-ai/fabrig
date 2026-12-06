@@ -444,6 +444,7 @@ pub enum SettingFault {
     Rules,
     Budget,
     Grace,
+    Cadence,
     Owner,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

@@ -1,7 +1,7 @@
 //! A standing task’s turns (jig/docs/design/domain/tasks/cadence.md, 3).
 //! The deadline is a projection; only the last turn in the task row advances the schedule.
 use crate::domain::{Domain, record, task_mut};
-use crate::{CadenceState, Limits, MessageKind, Phase, Request, TaskRecord, Was, Word};
+use crate::{CadenceState, Limits, MessageKind, Phase, Request, Was, Word};
 use skein_lib::{Duration, Env, Queue, Wall};
 
 fn live_state(domain: &Domain, number: u64) -> Option<CadenceState> {
@@ -13,11 +13,11 @@ fn live_state(domain: &Domain, number: u64) -> Option<CadenceState> {
 }
 
 /// Before its message enters the inbox, the cadence keeps exactly one empty slot.
-pub(crate) fn credit(task: &TaskRecord) -> usize {
-    if task.cadence().is_none() {
+pub(crate) fn credit(state: Option<CadenceState>, inbox: &[Word]) -> usize {
+    if state.is_none() {
         return 0;
     }
-    for word in &task.inbox {
+    for word in inbox {
         if let MessageKind::Cadence { .. } = word.kind {
             return 0;
         }

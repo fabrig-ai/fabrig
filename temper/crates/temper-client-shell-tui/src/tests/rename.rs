@@ -117,6 +117,7 @@ fn save(host: &mut Host, task: u64, words: &[u8]) -> skein_lib::Token {
     assert_eq!(
         amend.change,
         w::Amendment {
+            cadence: None,
             addressed: None,
             spec: None,
             wake: None,

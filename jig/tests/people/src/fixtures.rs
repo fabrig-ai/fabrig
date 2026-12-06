@@ -12,6 +12,7 @@ pub const OWNER_RELOGIN: u64 = 11;
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        cadence: None,
         name: None,
         llm: None,
         tracked: None,

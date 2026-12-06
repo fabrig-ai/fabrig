@@ -211,6 +211,7 @@ enum ModelSet by hand
 record Authority by hand
 record TrackingTracked
 enum Tracking = p::Tracking to domain
+record Cadence = t::Cadence both ways { anchor via s::wall }
 record Amendment by hand
 record SeenResults
 record SeenConversation
@@ -275,7 +276,6 @@ record TaskFlags = p::Flags to domain
 record DeadlineSpan stands for value
 enum NewDeadline = p::Deadline to domain { span tuple }
 record Symbol = p::Symbol both ways
-record Cadence = t::Cadence to domain { anchor via s::wall }
 record NewTask by hand
 record Create by hand
 record Delegate by hand
