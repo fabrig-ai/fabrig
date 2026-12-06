@@ -241,9 +241,8 @@ pub(super) fn new_piece(page: &mut Fixture) {
 }
 
 pub(super) fn section(tree: &Tree) -> &Node {
-    let timeline = one(tree, look::PIECE_TIMELINE, Role::Region);
-    assert_eq!(timeline.name.as_deref(), Some(b"Timeline".as_slice()));
-    assert_eq!(classes(timeline).as_ref(), [b"temper-work-section".as_slice(), b"temper-piece-timeline"]);
+    let timeline = super::section_named(tree, b"Timeline");
+    assert_eq!(classes(timeline).as_ref(), [b"temper-work-section"]);
     let children = children(tree, timeline);
     let [head, list, ..] = children.as_ref() else { panic!("timeline header and ordered events") };
     assert_eq!(classes(head).as_ref(), [b"temper-work-section-head"]);
@@ -354,6 +353,8 @@ fn show_earlier_reveals_one_dozen_lines_per_press() {
         days(&tree, &[("Today", count)]);
         let button = one(&tree, look::WORK_DAY_FOLD, Role::Button);
         assert_eq!(button.name.as_deref(), Some(b"Show earlier".as_slice()));
+        assert_eq!(button.styles.as_slice(), [look::WORK_DAY_FOLD]);
+        assert!(core::ptr::eq(*children(&tree, section(&tree)).last().unwrap(), button));
         let action = bound(&bindings, button, skein_ui::Act::Press);
         assert_eq!(action, Action::Pages(Act::ShowEarlierWork { task: NEW }));
         act(&mut page, action);
@@ -615,7 +616,7 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
             "failed at 07:54",
             row("07:54", RED, "Failed.", &[]),
         ),
-        (c::Phase::Cancelled, closed, None, "closed by you at 07:54", row("07:54", ASIDE, "Closed by you.", &[])),
+        (c::Phase::Cancelled, closed, None, "closed at 07:54", row("07:54", ASIDE, "Closed by you.", &[])),
         (
             c::Phase::Done,
             c::ChipEnding::Done(c::ResultValue::Report(text(b"PRIVATE REPORT"))),
@@ -642,7 +643,24 @@ fn a_pieces_end_and_its_timeline_use_the_same_outcome() {
         forge(&mut page, LAND, history_events.as_slice());
         let (tree, bindings) = tree(&page);
         let shown = children(&tree, one(&tree, look::PIECE_FACTS, Role::Paragraph));
-        assert_eq!(subtree_text(&tree, shown[1]).as_ref(), facts.as_bytes());
+        if let c::Phase::Failed | c::Phase::Cancelled = phase {
+            let (mark, style, now) = if phase == c::Phase::Failed {
+                ("✕", look::FLIGHT_SIGNAL, b"Failed at 07:54.".as_slice())
+            } else {
+                ("–", look::FLIGHT_MUTED, b"Closed by you at 07:54.".as_slice())
+            };
+            let [item] = shown.as_ref() else { panic!("one outcome item in facts") };
+            assert_eq!(
+                subtree_text(&tree, item).as_ref(),
+                skein_lib::bytes::concat(&[mark.as_bytes(), b" ", facts.as_bytes()]).as_ref()
+            );
+            assert_eq!(children(&tree, item)[0].styles.as_slice(), [style]);
+            assert_eq!(subtree_text(&tree, one(&tree, look::PIECE_NOW, Role::Paragraph)).as_ref(), now);
+            assert_eq!(one(&tree, look::PIECE_ACTS, Role::Slot).size, 1);
+            assert!(styled(&tree, look::ASK_LINE).is_empty());
+        } else {
+            assert_eq!(subtree_text(&tree, shown[1]).as_ref(), facts.as_bytes());
+        }
         lines(&page, &tree, &bindings, &[expected, row("07:53", START, "Started by you.", &[])]);
         assert!(!super::has(&tree, "PRIVATE"));
     }

@@ -294,7 +294,7 @@ fn cancelled_part(number: u64, words: &[u8], closer: bool) -> c::TaskLine {
     row.chip.details.phase = c::ChipPhase::Ended;
     row.ended_at = Some(at(120));
     row.chip.details.details.ending = Some(c::ChipEnding::Cancelled {
-        by: c::Requester::Person(f::PARTY),
+        by: c::Requester::Task(ROOT),
         at: at(120),
         reason: title(b"Private"),
         result: None,

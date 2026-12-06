@@ -1,7 +1,7 @@
 //! The browser's Work timeline (temper/docs/design/client/pages/piece.md, 4).
 mod sentence;
 
-use super::{View, look};
+use super::{View, look, section};
 use crate::words::{TimeForm, Word};
 use skein_ui::{Builder, Key, Role, Run, Style};
 use temper_client_domain::pages::{
@@ -16,16 +16,7 @@ impl View<'_> {
             return;
         }
         let title = self.words.say(Word::PieceTimeline, &[]);
-        b.open(Role::Region);
-        b.style(look::WORK_SECTION);
-        b.style(look::PIECE_TIMELINE);
-        b.name(&title);
-        b.open(Role::Slot);
-        b.style(look::WORK_SECTION_HEAD);
-        b.open(Role::Heading { level: 2 });
-        b.style(look::GOALS_SECTION_TITLE);
-        b.text(Run::Plain, &title);
-        b.close();
+        section(b, self.words, &title, None, None);
         b.close();
         b.open(Role::List);
         b.style(look::PIECE_EVENTS);
@@ -62,7 +53,6 @@ impl View<'_> {
         b.close();
         if history.more() {
             b.open(Role::Button);
-            b.style(look::GOALS_MORE);
             b.style(look::WORK_DAY_FOLD);
             b.name(&self.words.say(Word::PieceEarlier, &[]));
             b.bind(self.bindings.insert(Act::ShowEarlierWork { task: piece.number() }));

@@ -239,12 +239,7 @@ pub(crate) fn band(b: &mut Builder, row: &Row, me: u64, w: &Words, bindings: &mu
     b.style(look::GOAL_BAND);
     b.name(&w.say(Word::NeedsYou, &[]));
     b.open(Role::Paragraph);
-    ask::text(
-        b,
-        Role::Text,
-        &concat(&[&w.say(Word::NeedsYou, &[]), &w.say(Word::ToolSeparator, &[]), &w.say(Word::ApprovalKind, &[])]),
-        look::GOAL_BAND_TAG,
-    );
+    ask::text(b, Role::Text, &super::needs::band_kicker(w, &w.say(Word::ApprovalKind, &[])), look::GOAL_BAND_TAG);
     b.text(Run::Plain, &question(row, w));
     b.close();
     for line in &sentences(row, me, w) {

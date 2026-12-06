@@ -1,4 +1,5 @@
 //! Direct ordinary parts and the piece's exact owed-red watches (client/pages/piece.md, 3).
+use super::super::{self as work, expand};
 use super::{Flight, Need, family, read, timeline, watch};
 use crate::pages::{self, Request};
 use crate::{Address, Limits, forge};
@@ -28,10 +29,7 @@ pub struct End {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Progress {
-    pub done: u32,
-    pub running: u32,
-    pub waiting: u32,
-    pub total: u32,
+    pub shares: work::Progress,
     pub landed: u32,
 }
 
@@ -66,10 +64,12 @@ impl Part {
     }
     #[must_use]
     pub fn recipe(&self) -> Option<&[u8]> {
-        if let Some(recipe) = &self.line.recipe {
-            return Some(recipe);
-        }
-        self.change.as_ref()?.recipe.as_deref()
+        expand::recipe(&self.line, self.change.as_ref())
+    }
+    #[must_use]
+    pub const fn progress(&self) -> work::Progress {
+        let c::OrdinaryDelegates { done, running: live, waiting, total } = self.line.ordinary_delegates;
+        work::Progress { total, done, live, waiting }
     }
     pub(super) fn waiting(&self, me: Option<&c::Me>, needs: &[Need], tree: &[c::TreeRow]) -> bool {
         if line_end(&self.line).is_some() {
@@ -159,20 +159,21 @@ fn within(mut task: u64, part: u64, tree: &[c::TreeRow]) -> bool {
 }
 
 pub(super) fn progress(parts: &[Part]) -> Progress {
-    let mut progress = Progress { done: 0, running: 0, waiting: 0, landed: 0, total: 0 };
+    let mut shares = work::Progress { total: 0, done: 0, live: 0, waiting: 0 };
+    let mut landed = 0_u32;
     for part in parts {
-        progress.total = progress.total.checked_add(1).expect("ordinary part count fits");
+        shares.total = shares.total.checked_add(1).expect("ordinary part count fits");
         match part.end() {
-            Some(End { state: state @ (Ending::Landed | Ending::Done | Ending::SetAside), .. }) => {
-                progress.done = progress.done.checked_add(1).expect("ordinary part count fits");
+            Some(End { state: state @ (Ending::Landed | Ending::Done), .. }) => {
+                shares.done = shares.done.checked_add(1).expect("ordinary part count fits");
                 if state == Ending::Landed && part.on_landing_branch() {
-                    progress.landed = progress.landed.checked_add(1).expect("ordinary part count fits");
+                    landed = landed.checked_add(1).expect("ordinary part count fits");
                 }
             }
-            Some(End { state: Ending::Failed | Ending::Closed | Ending::Ended, .. }) => {}
+            Some(End { state: Ending::SetAside | Ending::Failed | Ending::Closed | Ending::Ended, .. }) => {}
             None => match part.line.chip.phase {
                 c::Phase::Due | c::Phase::Preparing | c::Phase::Claimed | c::Phase::Running => {
-                    progress.running = progress.running.checked_add(1).expect("ordinary part count fits");
+                    shares.live = shares.live.checked_add(1).expect("ordinary part count fits");
                 }
                 c::Phase::Idle
                 | c::Phase::Waiting
@@ -184,12 +185,12 @@ pub(super) fn progress(parts: &[Part]) -> Progress {
                 | c::Phase::Done
                 | c::Phase::Failed
                 | c::Phase::Cancelled => {
-                    progress.waiting = progress.waiting.checked_add(1).expect("ordinary part count fits");
+                    shares.waiting = shares.waiting.checked_add(1).expect("ordinary part count fits");
                 }
             },
         }
     }
-    progress
+    Progress { shares, landed }
 }
 
 pub(super) fn task_end(task: &c::Task, retained_at: Option<Wall>) -> Option<End> {
@@ -366,7 +367,7 @@ pub(super) struct Parts {
 }
 impl Parts {
     pub(super) fn open(task: &c::Task, limits: &Limits, next: &mut u64, out: &mut Queue<Request>) -> Self {
-        let query = super::super::expand::parts_query(task.project, task.chip.task);
+        let query = expand::parts_query(task.project, task.chip.task);
         let watch = watch(
             Watchable::Jig(c::Subject::Tasks { query: query.clone(), window: limits.client.domain.rows }),
             next,
@@ -572,10 +573,13 @@ impl Parts {
             history
                 .insert(*task, timeline::Subject { title, forge, end, closed_by: closed_by(&line.chip) })
                 .expect("ordinary direct subjects fit");
-            if line.chip.phase == c::Phase::Cancelled {
-                continue;
-            }
-            if let Some(c::ChipEnding::Cancelled { .. }) = &line.chip.details.details.ending {
+            let cancelled = if let Some(c::ChipEnding::Cancelled { .. }) = &line.chip.details.details.ending {
+                true
+            } else {
+                line.chip.phase == c::Phase::Cancelled
+            };
+            // Only a person's close stays in Parts; the subject above remains in the timeline.
+            if cancelled && closed_by(&line.chip).is_none() {
                 continue;
             }
             rows.push(Part {

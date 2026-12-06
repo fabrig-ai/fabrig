@@ -180,9 +180,7 @@ pub(crate) fn band_named(
     b.open(Role::Paragraph);
     b.open(Role::Text);
     b.style(look::GOAL_BAND_TAG);
-    b.text(Run::Plain, &w.say(Word::NeedsYou, &[]));
-    b.text(Run::Plain, &w.say(Word::ToolSeparator, &[]));
-    b.text(Run::Plain, &w.say(kind, &[]));
+    b.text(Run::Plain, &super::needs::band_kicker(w, &w.say(kind, &[])));
     b.close();
     if let Some(title) = title {
         b.text(Run::Plain, &w.say(Word::MsBandGoal, &[Hole::Name(copy_of(title))]));

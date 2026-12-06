@@ -127,6 +127,10 @@ impl Piece {
         }
     }
     #[must_use]
+    pub fn tag_place(&self, name: &[u8]) -> u32 {
+        project_ways::place(self.ways(), name)
+    }
+    #[must_use]
     #[expect(clippy::manual_find, reason = "the step subset uses a loop for the retained name lookup")]
     pub fn way(&self) -> Option<&w::WayRow> {
         let task = self.document()?;
@@ -160,7 +164,7 @@ impl Piece {
             &task.chip,
             !self.needs().is_empty(),
             self.headline().is_some(),
-            self.progress().total,
+            self.progress().shares.total,
         )))
     }
     #[must_use]

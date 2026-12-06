@@ -17,7 +17,7 @@ pub(super) fn draw(
     landed: &Landings<'_>,
 ) {
     let name = words.say(Word::WorkDaySection, &[Hole::Number(u64::from(landed.rows.len()))]);
-    section(b, words, &name, None);
+    section(b, words, &name, None, None);
     link(b, words, bindings, &words.say(Word::Changes, &[]), Address::Changes { project });
     b.close();
     b.close();

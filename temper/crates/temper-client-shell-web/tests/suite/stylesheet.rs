@@ -260,6 +260,34 @@ fn need_pages_keep_the_box_and_arrows_in_the_frame() {
     assert_eq!(property_values("#app dialog.temper-confirm::backdrop", "background"), ["var(--gf-backdrop)"]);
 }
 
+#[test]
+fn adjacent_piece_needs_are_twelve_pixels_apart_at_both_widths() {
+    let page = "#app > .temper-piece";
+    assert_eq!(property_values(page, "--temper-piece-section-gap"), ["40px", "28px"]);
+    assert_eq!(property_values(page, "gap"), ["var(--temper-piece-section-gap)"]);
+    assert_eq!(
+        property_values(".temper-piece-need + .temper-piece-need", "margin-top"),
+        ["calc(12px - var(--temper-piece-section-gap))"]
+    );
+}
+
+#[test]
+fn the_pieces_need_shadow_uses_the_same_night_rule_as_needs_you() {
+    let night_needs = property_values(":root[data-night] .temper-need-box", "box-shadow");
+    assert_eq!(night_needs, ["0 10px 28px rgba(0,0,0,.28)"]);
+    assert_eq!(property_values(":root[data-night] .temper-piece-need", "box-shadow"), night_needs);
+}
+
+#[test]
+fn show_earlier_keeps_the_fold_look_without_a_button_frame() {
+    assert_eq!(property_values(".temper-work-day-fold", "font-size"), ["13px"]);
+    assert_eq!(property_values(".temper-work-day-fold", "color"), ["var(--gf-muted)"]);
+    let button = "button.temper-work-day-fold";
+    assert_eq!(property_values(button, "cursor"), ["pointer"]);
+    assert_eq!(property_values(button, "border"), ["0"]);
+    assert_eq!(property_values(button, "background"), ["none"]);
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     property_values_in(CSS, selector, property)
