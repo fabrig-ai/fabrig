@@ -10,7 +10,8 @@ a sent file **waits** in the engine until a run's workspace has it, and
 a handed file is **kept** by the engine for its person to download. This
 document is the two directories, the waiting files, the handed files,
 their reads through `temper ctl` and their bounds; the terminal's and
-the browser's parts are the clients' (`../../draft/chat-files.md`, 7).
+the browser's parts are the clients' (`../../draft/chat-files.md`, 7),
+on their shared root's (`../../client/pages/chat/files.md`).
 The chat hands a file and its person sends one; neither is an offer
 (`offers.md`).
 
