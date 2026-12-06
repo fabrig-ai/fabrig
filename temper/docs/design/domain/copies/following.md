@@ -112,8 +112,7 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   call's `why`: the asker hears it as its requester's answer, and the
   question, answered by the chat, never reaches the person or leaves
   their inbox where it was released already (jig's
-  `domain/people/README.md`, 5; jig's
-  `domain/people/held-questions.md`, 3). Nothing broader: the answer settles
+  `domain/people/README.md`, 5). Nothing broader: the answer settles
   that question alone, and grants nothing for the next. The call
   answers ``Decided: your answer TOOK went to task T's question N.``
   Where the question was answered meanwhile, no answer is made, the row
@@ -142,15 +141,14 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
 
 A question of the chat's work reaches its person once, from the top of
 its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
-5.2), on jig's hold (jig's `domain/people/held-questions.md`).
+5.2), on jig's hold.
 
 - **Held at the chat.** Each question asked of the chat, its work's
   root's, a change's passed up (`../forge/change/questions.md`, 1) and
   a milestone's goal's passing the milestone (3), is held for the
   chat's judgement before it enters its person's inbox: temper lists
   the chat's charter, 17, among the core's question holds with a bound
-  of 10 minutes from the asking (jig's
-  `domain/people/held-questions.md`, 2), a constant of temper's, as
+  of 10 minutes from the asking, a constant of temper's, as
   the draft gives it. While it is held the chat hears it and is woken
   by it as today, its person's inbox holds no entry for it, its work's
   state doesn't read `asks you` for it (7), and its person may still
@@ -161,7 +159,7 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   answered ask keeps on its row the call's options, `took` and `why`,
   the chat's suggestion, which an asked row of any other call never
   keeps, and in the same decision the forge releases the question (jig's
-  `ReleaseQuestion`, `domain/people/held-questions.md`, 4.1), so that it
+  `ReleaseQuestion`), so that it
   enters its person's inbox with the suggestion beside it. The call
   answers ``Ask: REASON. Your suggestion TOOK waits beside question N
   for your person.`` A call past the project's bound with no row to
@@ -171,8 +169,7 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   beside it until the question is answered.
 - **Released at once where the chat can't judge it,** with no
   suggestion, by jig: its close begun, by a cancel with a grace or by a
-  close moving its work to its person (jig's
-  `domain/people/held-questions.md`, 4.3; `README.md`, 5); the chat
+  close moving its work to its person (`README.md`, 5); the chat
   held, for its funds, for its run's failures past their tries, or for
   any other cause (the same, 4.4); and in any case at the bound (the
   same, 4.2). A run that fails and is tried again holds on, since the
@@ -329,8 +326,7 @@ its chain, after the chat has judged it (`../../draft/autonomy-dial.md`,
   afresh; leases start empty. An inbox message of the build before is
   no *each* news, its added member's default, and merges as before. A
   question asked before the build that holds them entered its person's
-  inbox then and stays there, its line holding none (jig's
-  `domain/people/held-questions.md`, 5).
+  inbox then and stays there, its line holding none.
 - **The host tools' contract moves by one** for `decided`'s `answers`,
   with its kept text and the adapter handing an older call on unchanged
   (`../agent/tools.md`, 7, *`findings` moved the host tools' contract*).
