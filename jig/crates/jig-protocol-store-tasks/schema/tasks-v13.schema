@@ -318,7 +318,7 @@ record AnswerLine { task: u64 position: u64 }
 enum QuestionAnswerer { task: Number, person: Number }
 record QuestionAnswerNotice { number: u64 at: u64 words: bytes 256 }
 record QuestionResolution { by: QuestionAnswerer first: QuestionAnswerer holder: option EscalationHolder notice: option QuestionAnswerNotice }
-record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none droppable held_until: option u64 = none }
+record QuestionLine { message: u64 line: u64 answer: option AnswerLine resolution: option QuestionResolution = none droppable holding: option HoldingState = none dropped held_until: option u64 = none }
 record ProposalRow { proposal: u64 revision: u64 }
 record Endings { done: u32 failed: u32 cancelled: u32 }
 record ReplyObject { message: u64 activity: u64 }

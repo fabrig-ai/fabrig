@@ -135,7 +135,7 @@ pub fn configuration() -> Config {
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
-            question_holds: Box::new([]),
+            answering_charters: Box::new([]),
 
             deployment: [1; 16],
             seed: 1,

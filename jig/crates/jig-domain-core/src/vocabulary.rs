@@ -283,7 +283,6 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Defer { .. }
         | tasks::Event::Message { .. }
         | tasks::Event::PersonQuestion { .. }
-        | tasks::Event::ReleaseQuestion { .. }
         | tasks::Event::PersonQuestionAnswer { .. }
         | tasks::Event::ApplicationQuestionAnswer { .. }
         | tasks::Event::AnswerOfferedQuestion { .. }

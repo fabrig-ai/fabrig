@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x07, 0xa9, 0xbe, 0x75, 0xe1, 0x1f, 0x5b, 0x2b, 0x38, 0x2e, 0xd1, 0x0b, 0x76, 0xc6, 0x0b, 0xd5, 0xc5, 0xd9, 0xa5,
-    0xa9, 0x76, 0xab, 0x36, 0x0f, 0x9d, 0x27, 0x58, 0x60, 0xc3, 0x5d, 0xc8, 0x95,
+    0x6c, 0x92, 0xa0, 0x71, 0x5f, 0x43, 0x00, 0x32, 0xe8, 0x58, 0x4e, 0xd1, 0x5d, 0x87, 0x82, 0x6c, 0x74, 0xe5, 0xd9,
+    0xe0, 0x10, 0xb2, 0xe1, 0xef, 0x1e, 0xda, 0xca, 0x6a, 0xc8, 0xff, 0x78, 0x0b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2007,7 +2007,6 @@ pub mod paths {
     pub const QUESTION_LINE_ANSWER: Path = Path::new("QuestionLine.answer");
     pub const QUESTION_LINE_RESOLUTION: Path = Path::new("QuestionLine.resolution");
     pub const QUESTION_LINE_HOLDING: Path = Path::new("QuestionLine.holding");
-    pub const QUESTION_LINE_HELD_UNTIL: Path = Path::new("QuestionLine.held_until");
     pub const QUESTION_LINE_TAIL: Path = Path::new("QuestionLine (tail)");
     pub const PROPOSAL_ROW_PROPOSAL: Path = Path::new("ProposalRow.proposal");
     pub const PROPOSAL_ROW_REVISION: Path = Path::new("ProposalRow.revision");
@@ -19605,7 +19604,6 @@ pub struct QuestionLine {
     pub answer: Option<AnswerLine>,
     pub resolution: Option<QuestionResolution>,
     pub holding: Option<HoldingState>,
-    pub held_until: Option<u64>,
 }
 
 // Record: QuestionLine.
@@ -19619,13 +19617,11 @@ impl QuestionLine {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("HoldingState"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 189;
+    pub const ENCODED_AT_ZERO: u64 = 180;
 }
 
 impl Record for QuestionLine {
@@ -19655,7 +19651,6 @@ impl Record for QuestionLine {
         field::write(field::Optional { item: field::Nested }, &self.answer, limits, out, paths::QUESTION_LINE_ANSWER)?;
         field::write(field::Optional { item: field::Nested }, &self.resolution, limits, out, paths::QUESTION_LINE_RESOLUTION)?;
         field::write(field::Optional { item: field::Nested }, &self.holding, limits, out, paths::QUESTION_LINE_HOLDING)?;
-        field::write(field::Optional { item: field::U64 }, &self.held_until, limits, out, paths::QUESTION_LINE_HELD_UNTIL)?;
         Ok(())
     }
 
@@ -19666,7 +19661,6 @@ impl Record for QuestionLine {
             answer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_LINE_ANSWER)?,
             resolution: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_LINE_RESOLUTION)?,
             holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::QUESTION_LINE_HOLDING)?,
-            held_until: field::read(field::Optional { item: field::U64 }, limits, reader, paths::QUESTION_LINE_HELD_UNTIL)?,
         })
     }
 }
@@ -21493,7 +21487,7 @@ impl Record for TaskHistory {
         field::write(field::U64, &self.last_activity, limits, out, paths::TASK_HISTORY_LAST_ACTIVITY)?;
         field::write(field::Nested, &self.ended_below, limits, out, paths::TASK_HISTORY_ENDED_BELOW)?;
         field::write(field::Nested, &self.ended_delegates, limits, out, paths::TASK_HISTORY_ENDED_DELEGATES)?;
-        field::write(field::Sequence { limit: limits.task_history_question_lines.min(CEILINGS.task_history_question_lines), minimum: 20, item: field::Nested }, &self.question_lines, limits, out, paths::TASK_HISTORY_QUESTION_LINES)?;
+        field::write(field::Sequence { limit: limits.task_history_question_lines.min(CEILINGS.task_history_question_lines), minimum: 19, item: field::Nested }, &self.question_lines, limits, out, paths::TASK_HISTORY_QUESTION_LINES)?;
         field::write(field::U64, &self.hold, limits, out, paths::TASK_HISTORY_HOLD)?;
         field::write(field::Optional { item: field::U64 }, &self.placed, limits, out, paths::TASK_HISTORY_PLACED)?;
         field::write(field::Sequence { limit: limits.task_history_proposal_rows.min(CEILINGS.task_history_proposal_rows), minimum: 16, item: field::Nested }, &self.proposal_rows, limits, out, paths::TASK_HISTORY_PROPOSAL_ROWS)?;
@@ -21521,7 +21515,7 @@ impl Record for TaskHistory {
             last_activity: field::read(field::U64, limits, reader, paths::TASK_HISTORY_LAST_ACTIVITY)?,
             ended_below: field::read(field::Nested, limits, reader, paths::TASK_HISTORY_ENDED_BELOW)?,
             ended_delegates: field::read(field::Nested, limits, reader, paths::TASK_HISTORY_ENDED_DELEGATES)?,
-            question_lines: field::read(field::Sequence { limit: limits.task_history_question_lines.min(CEILINGS.task_history_question_lines), minimum: 20, item: field::Nested }, limits, reader, paths::TASK_HISTORY_QUESTION_LINES)?,
+            question_lines: field::read(field::Sequence { limit: limits.task_history_question_lines.min(CEILINGS.task_history_question_lines), minimum: 19, item: field::Nested }, limits, reader, paths::TASK_HISTORY_QUESTION_LINES)?,
             hold: field::read(field::U64, limits, reader, paths::TASK_HISTORY_HOLD)?,
             placed: field::read(field::Optional { item: field::U64 }, limits, reader, paths::TASK_HISTORY_PLACED)?,
             proposal_rows: field::read(field::Sequence { limit: limits.task_history_proposal_rows.min(CEILINGS.task_history_proposal_rows), minimum: 16, item: field::Nested }, limits, reader, paths::TASK_HISTORY_PROPOSAL_ROWS)?,
@@ -22878,7 +22872,7 @@ impl Record for HotHistory {
         field::write(field::U64, &self.last_activity, limits, out, paths::HOT_HISTORY_LAST_ACTIVITY)?;
         field::write(field::Nested, &self.ended_below, limits, out, paths::HOT_HISTORY_ENDED_BELOW)?;
         field::write(field::Nested, &self.ended_delegates, limits, out, paths::HOT_HISTORY_ENDED_DELEGATES)?;
-        field::write(field::Sequence { limit: limits.hot_history_question_lines.min(CEILINGS.hot_history_question_lines), minimum: 20, item: field::Nested }, &self.question_lines, limits, out, paths::HOT_HISTORY_QUESTION_LINES)?;
+        field::write(field::Sequence { limit: limits.hot_history_question_lines.min(CEILINGS.hot_history_question_lines), minimum: 19, item: field::Nested }, &self.question_lines, limits, out, paths::HOT_HISTORY_QUESTION_LINES)?;
         field::write(field::U64, &self.hold, limits, out, paths::HOT_HISTORY_HOLD)?;
         field::write(field::Optional { item: field::U64 }, &self.placed, limits, out, paths::HOT_HISTORY_PLACED)?;
         field::write(field::Sequence { limit: limits.hot_history_proposal_rows.min(CEILINGS.hot_history_proposal_rows), minimum: 16, item: field::Nested }, &self.proposal_rows, limits, out, paths::HOT_HISTORY_PROPOSAL_ROWS)?;
@@ -22905,7 +22899,7 @@ impl Record for HotHistory {
             last_activity: field::read(field::U64, limits, reader, paths::HOT_HISTORY_LAST_ACTIVITY)?,
             ended_below: field::read(field::Nested, limits, reader, paths::HOT_HISTORY_ENDED_BELOW)?,
             ended_delegates: field::read(field::Nested, limits, reader, paths::HOT_HISTORY_ENDED_DELEGATES)?,
-            question_lines: field::read(field::Sequence { limit: limits.hot_history_question_lines.min(CEILINGS.hot_history_question_lines), minimum: 20, item: field::Nested }, limits, reader, paths::HOT_HISTORY_QUESTION_LINES)?,
+            question_lines: field::read(field::Sequence { limit: limits.hot_history_question_lines.min(CEILINGS.hot_history_question_lines), minimum: 19, item: field::Nested }, limits, reader, paths::HOT_HISTORY_QUESTION_LINES)?,
             hold: field::read(field::U64, limits, reader, paths::HOT_HISTORY_HOLD)?,
             placed: field::read(field::Optional { item: field::U64 }, limits, reader, paths::HOT_HISTORY_PLACED)?,
             proposal_rows: field::read(field::Sequence { limit: limits.hot_history_proposal_rows.min(CEILINGS.hot_history_proposal_rows), minimum: 16, item: field::Nested }, limits, reader, paths::HOT_HISTORY_PROPOSAL_ROWS)?,

@@ -8,8 +8,8 @@ use temper_engine_domain_world::tier_task_show;
 #[path = "delegate/hearing.rs"]
 pub(super) mod hearing;
 
-#[path = "delegate/held_questions.rs"]
-mod held_questions;
+#[path = "delegate/judgement.rs"]
+mod judgement;
 
 const HAND: &[u8] = b"change";
 const OLD_HAND: &[u8] = b"hand-it-over";
@@ -1064,7 +1064,10 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
     const CALL: u64 = 201;
     let AskingHandover { mut world, chat, change, question, head, .. } =
         asking_handover("decide", Class::MustAsk, Always::Neither, true, 8);
-    let asked = world.scripted_call(
+    world.scripted_read_inbox(&chat);
+    let errors = world.call_errors.len();
+    crate::forge_routes::questions::call(
+        &mut world,
         &chat,
         202,
         engine::Tool::Message {
@@ -1073,9 +1076,11 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
             words: b"Not through message".as_slice().into(),
         },
     );
-    assert!(matches!(asked, engine::CallAnswer::MessageRefused(problem)
-        if problem.why == tasks::Refusal::PersonAnswers { question }));
-    assert_eq!(question_needs(&world, question), Vec::<u64>::new());
+    let expected =
+        format!("Task {change} has no question open to you; read_task on task {change} shows its questions.");
+    assert_eq!(world.call_errors.len(), errors + 1);
+    assert_eq!(world.call_errors[errors].text.as_ref(), expected.as_bytes());
+    assert_eq!(question_needs(&world, question), [chat.task]);
     let body = engine::Call {
         completion: live_task(&world, chat.task).turn() + 1,
         position: 1,
@@ -1177,7 +1182,7 @@ fn a_copy_chat_keeps_its_suggestion_and_does_not_judge_an_open_question_twice() 
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question + 1));
     decided::assert_feedback(&answer, &format!("answers: question {} is not open in your inbox", question + 1), true);
     assert_eq!(decided::rows(&world), []);
-    assert!(question_needs(&world, question).is_empty(), "a refused call releases nothing");
+    assert_eq!(question_needs(&world, question), [chat.task], "a refused call leaves the question open");
     let tool = decided::question_tool(question);
     let answer = world.scripted_call(&chat, 202, tool.clone());
     decided::assert_feedback(
@@ -1300,7 +1305,7 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     decided::assert_feedback(&answer, &format!("answers: question {question} is not from your work"), true);
     assert_eq!(decided::rows(&world), []);
-    assert!(question_needs(&world, question).is_empty(), "a refused call releases nothing");
+    assert_eq!(question_needs(&world, question), [chat.task], "a refused call leaves the question open");
     world.close();
 }
 
@@ -1317,10 +1322,7 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     world.producer_question(&producer, 2, b"Which test covers it?");
     let next = open_question(&mut world, chat.task, change);
     assert_ne!(next, question);
-    assert_eq!(question_needs(&world, next), Vec::<u64>::new());
-    watch_copy(&mut world, chat.task);
-    assert!(watched_copy(&mut world).started.as_slice()[0].questions.is_empty());
-    world.drain_cut();
+    assert_eq!(question_needs(&world, next), [chat.task]);
     let answer = world.scripted_call(&chat, 202, decided::question_tool(next));
     assert_eq!(
         answer,
@@ -1337,8 +1339,8 @@ fn a_full_list_does_not_reply_or_keep_a_suggestion_for_the_next_question() {
     );
     assert_eq!(decided::rows(&world), [row]);
     assert_eq!(question_needs(&world, next), [chat.task]);
-    let copy = watched_copy(&mut world);
-    let [asked] = copy.started.as_slice()[0].questions.as_slice() else { panic!("one question: {copy:?}") };
+    let copy = world.party_copy(PROJECT, chat.task).expect("chat copy");
+    let [asked] = copy.started[0].questions.as_ref() else { panic!("one question: {copy:?}") };
     assert_eq!(asked.number, next);
     assert!(asked.suggestion.is_none());
     world.close();

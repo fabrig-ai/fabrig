@@ -353,7 +353,7 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
         live_task(&world, call.task).inbox.iter().any(|word| word.number == message && word.words.as_ref() == question)
     );
     assert!(live_task(&world, task).inbox.is_empty());
-    assert!(super::delegate::question_needs(&world, message).is_empty(), "the milestone passes it to the chat's hold");
+    assert_eq!(super::delegate::question_needs(&world, message), [call.task]);
     let words = b"Use the layout in the draft";
     act(
         &mut world,
@@ -366,7 +366,7 @@ fn a_milestone_goal_asks_the_chat_and_decides_for_its_person() {
     );
     world.drain_cut();
     assert!(live_task(&world, goal.task).inbox.iter().any(|word| word.words.as_ref() == words && word.kind == (tasks::MessageKind::Answer { question: message })));
-    assert!(super::delegate::question_needs(&world, message).is_empty(), "the person can answer by number while held");
+    assert_eq!(super::delegate::question_needs(&world, message), Vec::<u64>::new());
     let answer = world.scripted_call(&goal, 2, decided::tool(temper_protocol_reaches::Kind::Wording));
     assert!(matches!(answer, engine::CallAnswer::Decided { took: Some(_), .. }), "{answer:?}");
     assert!(decided::rows(&world).iter().any(|row| row.task == goal.task && row.party == 1));

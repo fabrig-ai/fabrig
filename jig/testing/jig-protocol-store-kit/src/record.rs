@@ -204,7 +204,6 @@ fn task_question_lines() -> Box<[jig_domain_tasks::QuestionLine]> {
         line: 7,
         answer: Some(jig_domain_tasks::AnswerLine { task: 19, position: 11 }),
         resolution: None,
-        held_until: None,
         holding: None,
     }])
 }

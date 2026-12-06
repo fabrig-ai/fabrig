@@ -187,15 +187,6 @@ pub(super) fn ways_tape(tape: &mut serde_json::Value) {
     }
 }
 
-/// Let the chat's judgement window expire without a judgement.
-pub(super) fn wait_out_question_hold(world: &mut World) {
-    const HOLD: skein_lib::Duration = skein_lib::Duration::from_secs(10 * 60);
-    let inbox = world.inbox_needs();
-    assert!(inbox.rows.is_empty() && !inbox.cut && inbox.next.is_none(), "no need while the chat holds the question");
-    world.jump(HOLD);
-    world.run();
-}
-
 pub(super) fn ask_chat(world: &mut World, key: u8, words: &[u8]) {
     use jig_fake_parties::{Ask, Task};
     let key_task = temper_engine_domain::Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Live(1)));

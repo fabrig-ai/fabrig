@@ -310,18 +310,17 @@ fn arrival_waits_for_the_owners_saved_home_brief() {
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
     save_now(&mut d, project, role);
-    let question = held_question(&mut d, goal, milestone, chat, QUESTION);
-    d.fire_at(Duration::from_secs(1));
-    d.settle();
-    produce(&mut d, change, BOARD, api::Check::Passed);
-    approve(&mut d, change);
+    ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
     assert!(
         !d.delivered
             .iter()
             .any(|out| matches!(out, Delivery::Assigned { assignment, .. } if assignment.charter == STATUS)),
-        "main and Now alone do not open a brief while the question is held"
+        "the question and Now alone do not open a brief before work lands"
     );
-    pass_question(&mut d, chat, question, QUESTION);
+    d.fire_at(Duration::from_secs(1));
+    d.settle();
+    produce(&mut d, change, BOARD, api::Check::Passed);
+    approve(&mut d, change);
     let run = assignment(&d, |a| a.charter == STATUS);
     let task = d.task(run.task).expect("status run's task");
     let tasks::Party::Task(procedure) = task.requester else { panic!("ordinary status procedure") };
@@ -348,7 +347,7 @@ fn receipt(d: &Driver, name: &[u8]) -> u64 {
     d.root.test_playground_receipt(name).expect("bound arrival receipt")
 }
 
-pub(super) fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64, words: &str) -> u64 {
+pub(super) fn ask_at_chat(d: &mut Driver, goal: u64, requester: u64, chat: u64, words: &str) -> u64 {
     let run = assignment(d, |a| a.task == goal);
     let input = serde_json::json!({"target": requester, "form": "question", "words": words});
     let (answer, error) = host_tool(d, &run, 1, b"message", input.to_string().as_bytes());
@@ -359,19 +358,8 @@ pub(super) fn held_question(d: &mut Driver, goal: u64, requester: u64, chat: u64
         .question_lines
         .iter()
         .find(|line| line.answer.is_none())
-        .expect("chat holds one question")
+        .expect("one question at the chat")
         .message
-}
-
-pub(super) fn pass_question(d: &mut Driver, chat: u64, question: u64, words: &str) {
-    let run = assignment(d, |a| a.task == chat);
-    let input = serde_json::json!({
-        "question": words, "why": "Concurrent offline edits", "options": ["Keep both", "Latest wins"],
-        "took": 0, "kind": "implementation", "answers": question,
-    });
-    let (answer, error) = host_tool(d, &run, 2, b"decided", input.to_string().as_bytes());
-    assert!(!error, "route question to owner: {}", String::from_utf8_lossy(&answer));
-    d.settle();
 }
 
 fn milestone_acts() -> [Act; 2] {
@@ -405,8 +393,8 @@ fn open_milestone(d: &mut Driver, project: u32, slots: u32) -> u64 {
 }
 
 #[test]
-fn a_held_question_is_not_a_visible_arrival_need() {
-    const SLOTS: u32 = 2; // The two accepted goals; the copy parks then wakes on a passed question.
+fn a_question_is_a_visible_arrival_need_at_once() {
+    const SLOTS: u32 = 2; // The two accepted goals; the copy parks then wakes on a question.
     let story = Story {
         prelude: Box::new(milestone_acts()),
         arrival: Arrival { question: Some(CONFLICT.into()), ..Arrival::default() },
@@ -418,10 +406,8 @@ fn a_held_question_is_not_a_visible_arrival_need() {
     let chat = open_milestone(&mut d, project, SLOTS);
     let goal = receipt(&d, CONFLICT);
     let milestone = receipt(&d, MILESTONE);
-    let question = held_question(&mut d, goal, milestone, chat, QUESTION);
     starting(&d);
-
-    pass_question(&mut d, chat, question, QUESTION);
+    ask_at_chat(&mut d, goal, milestone, chat, QUESTION);
     assert_eq!(history::started(&d, 81), [&forge::StartAnswer::Running]);
     end(&mut d, sign_in);
 }

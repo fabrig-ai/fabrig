@@ -146,7 +146,6 @@ fn rows(marked: bool) -> [Record; 6] {
         line: 7,
         answer: None,
         resolution: None,
-        held_until: None,
         holding: marked.then(|| held.clone()),
     }]);
     holder.questions = Box::new([]);

@@ -987,7 +987,6 @@ mod tests {
                     line: 0,
                     answer: None,
                     resolution: None,
-                    held_until: None,
                     holding: None,
                 }]);
             }

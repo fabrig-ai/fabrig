@@ -1,7 +1,6 @@
 //! Decoded requests carry fresh connector facts at take-up.
 use super::*;
 use jig_domain_contract::{Ask, requests};
-use jig_domain_people as people;
 
 fn staged_call(attempt: Token, named_tasks: Box<[u64]>) -> host::In {
     call_naming(attempt, named_tasks, None)
@@ -51,7 +50,6 @@ fn a_call_names_live_and_unknown_tasks_in_order() {
 }
 
 const QUESTION: u64 = 11;
-const PROJECT: u32 = 1;
 const ROOT: u64 = 1;
 const OTHER_TASK: u64 = 3;
 const ASKER: u64 = 4;
@@ -63,27 +61,23 @@ enum Ticket {
     Open,
     Answered,
     AskedElsewhere,
+    AnotherPersonsCredit,
+    OfferedToConversation,
+    OfferedPastConversation,
     Missing,
 }
 
-fn assigned_chat(ticket: &Ticket, inbox_person: u64) -> (Engine, Env<Limits>, Token) {
+fn assigned_chat(ticket: &Ticket) -> (Engine, Env<Limits>, Token) {
     let (mut engine, env, attempt) = assigned();
     let root = engine.core.tasks.task(ROOT).unwrap().clone();
     let mut chat = engine.core.tasks.task(RUN.raw()).unwrap().clone();
-    let other = engine.core.tasks.task(OTHER_TASK).unwrap().clone();
+    let mut other = engine.core.tasks.task(OTHER_TASK).unwrap().clone();
     let mut asker = engine.core.tasks.task(ASKER).unwrap().clone();
     chat.flags.conversation = true;
     chat.requester = tasks::Party::Person(REQUESTER);
     let first = tasks::QuestionAnswerer::Person(REQUESTER);
     let line = chat.activity;
-    let heard = tasks::QuestionLine {
-        message: QUESTION,
-        line,
-        answer: None,
-        resolution: None,
-        held_until: None,
-        holding: None,
-    };
+    let heard = tasks::QuestionLine { message: QUESTION, line, answer: None, resolution: None, holding: None };
     let credit = tasks::QuestionCredit {
         number: QUESTION,
         asked: tasks::Party::Task(RUN.raw()),
@@ -108,26 +102,39 @@ fn assigned_chat(ticket: &Ticket, inbox_person: u64) -> (Engine, Env<Limits>, To
             // Lookups may resolve by the asker as well as by the original addressee.
             chat.questions = Box::new([tasks::QuestionCredit { asked: tasks::Party::Task(other.number), ..credit }]);
         }
+        Ticket::AnotherPersonsCredit => {
+            chat.question_lines = Box::new([heard]);
+            asker.questions =
+                Box::new([tasks::QuestionCredit { answerer: tasks::Party::Person(OTHER_PERSON), ..credit }]);
+        }
+        Ticket::OfferedToConversation => {
+            other.question_lines = Box::new([heard]);
+            asker.questions = Box::new([tasks::QuestionCredit {
+                asked: tasks::Party::Task(other.number),
+                answerer: tasks::Party::Task(other.number),
+                offer: Some(offer_to(chat.number, env.wall)),
+                ..credit
+            }]);
+        }
+        Ticket::OfferedPastConversation => {
+            chat.question_lines = Box::new([heard]);
+            asker.questions =
+                Box::new([tasks::QuestionCredit { offer: Some(offer_to(other.number, env.wall)), ..credit }]);
+        }
         Ticket::Missing => {}
     }
     fixtures::restore(&mut engine.core, &env.limits, Box::new([root, chat, other, asker]));
-    // Keep an inbox entry even for missing and answered tickets: the entry alone cannot authorize an answer.
-    tests::watch_outputs(
-        &mut engine.core,
-        &env.limits,
-        CoreEvent::People(people::Event::Waiting {
-            first_questions: 0,
-            source: people::NeedSource::Task(RUN.raw()),
-            entries: Box::new([people::Entry {
-                task: RUN.raw(),
-                project: PROJECT,
-                whom: people::Whom::Person(inbox_person),
-                kind: people::EntryKind::Question { message: QUESTION },
-                at: env.wall,
-            }]),
-        }),
-    );
     (engine, env, attempt)
+}
+
+fn offer_to(task: u64, wall: Wall) -> tasks::QuestionOffer {
+    tasks::QuestionOffer {
+        holder: tasks::EscalationHolder::Task(task),
+        since: wall,
+        relay: Some(tasks::QuestionRelay { entry: QUESTION + 1, words: Box::from(&b"Where?"[..]) }),
+        holding: None,
+        context: None,
+    }
 }
 
 fn named_question(engine: &mut Engine, env: &Env<Limits>, attempt: Token) -> Box<[Request]> {
@@ -143,7 +150,7 @@ fn assert_asking_task(answering: Option<&requests::Answering>) {
 
 #[test]
 fn a_fresh_call_carries_the_open_questions_asking_task() {
-    let (mut engine, env, attempt) = assigned_chat(&Ticket::Open, REQUESTER);
+    let (mut engine, env, attempt) = assigned_chat(&Ticket::Open);
     let out = named_question(&mut engine, &env, attempt);
     let [
         Request::Ask(
@@ -159,7 +166,7 @@ fn a_fresh_call_carries_the_open_questions_asking_task() {
 
 #[test]
 fn a_decided_call_also_carries_the_open_questions_asking_task() {
-    let (mut engine, env, attempt) = assigned_chat(&Ticket::Open, REQUESTER);
+    let (mut engine, env, attempt) = assigned_chat(&Ticket::Open);
     engine.core.calls.seed_decision(call_key(attempt), crate::CallPart::Controlled);
     let out = named_question(&mut engine, &env, attempt);
     let [
@@ -177,22 +184,25 @@ fn a_decided_call_also_carries_the_open_questions_asking_task() {
 
 #[test]
 fn a_call_naming_an_unavailable_question_still_goes_to_its_connector() {
-    for (ticket, person) in [
-        (Ticket::Answered, REQUESTER),
-        (Ticket::AskedElsewhere, REQUESTER),
-        (Ticket::Open, OTHER_PERSON),
-        (Ticket::Missing, REQUESTER),
-    ] {
-        let (mut engine, env, attempt) = assigned_chat(&ticket, person);
+    for ticket in [Ticket::Answered, Ticket::AskedElsewhere, Ticket::AnotherPersonsCredit, Ticket::Missing] {
+        let (mut engine, env, attempt) = assigned_chat(&ticket);
         let out = named_question(&mut engine, &env, attempt);
         let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { answering, .. }))] = out.as_ref() else {
-            panic!("one connector take-up for {ticket:?} in person {person}'s inbox: {out:?}");
+            panic!("one connector take-up for {ticket:?}: {out:?}");
         };
-        assert_eq!(
-            *answering,
-            Some(requests::Answering { question: QUESTION, asker: None }),
-            "{ticket:?} in person {person}'s inbox"
-        );
+        assert_eq!(*answering, Some(requests::Answering { question: QUESTION, asker: None }), "{ticket:?}");
+    }
+}
+
+#[test]
+fn a_call_gets_the_asker_as_first_holder_or_current_offer_holder() {
+    for ticket in [Ticket::OfferedToConversation, Ticket::OfferedPastConversation] {
+        let (mut engine, env, attempt) = assigned_chat(&ticket);
+        let out = named_question(&mut engine, &env, attempt);
+        let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { answering, .. }))] = out.as_ref() else {
+            panic!("one connector take-up for {ticket:?}: {out:?}");
+        };
+        assert_asking_task(answering.as_ref());
     }
 }
 

@@ -107,7 +107,6 @@ fn check_waiting(world: &mut World, person: &Value) {
     let question = world.task_question(CHAT, QUESTION);
     assert_eq!((question.task.number, question.message, question.from), (CHAT, QUESTION, tasks::Party::Task(GOAL)));
     assert_eq!(question.words.bytes.as_ref(), words(person, "question").as_bytes());
-    super::twin::wait_out_question_hold(world);
     let inbox = world.inbox_needs();
     let [PageRow::Inbox(question)] = inbox.rows.as_slice() else { panic!("one waiting question: {inbox:?}") };
     assert!(!inbox.cut && inbox.next.is_none());

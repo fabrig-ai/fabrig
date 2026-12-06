@@ -301,10 +301,6 @@ fn chats_watch_drops_an_answered_question_and_reports_answers_from_the_chat() {
     for answered_by_chat in [false, true] {
         let delegate::AskingHandover { mut world, chat, change, question, .. } =
             delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(delegate::question_needs(&world, question), Vec::<u64>::new());
-        world.jump(skein_lib::Duration::from_secs(600));
-        world.tick();
-        world.drain_cut();
         assert_eq!(delegate::question_needs(&world, question), [chat.task]);
         watch(&mut world, None);
         let chats = watched(&mut world, |_| true);

@@ -90,7 +90,7 @@ pub(crate) fn parts(
             .push(tasks::ProcedureMessage {
                 notice: Some(notice.question),
                 message: tasks::Message { task: notice.target, word },
-                held_until: None,
+                answering_person: None,
             })
             .is_err()
         {
@@ -251,9 +251,7 @@ fn route_messages(
         if let Err(why) = crate::admission::messages::route(core, env.limits.tasks.depth, project, &mut part.message) {
             return Err(tasks::Problem::new(Some(part.message.task), why));
         }
-        if let Some((_, held_until)) = crate::routing::task::conversation_question(core, &part.message, env.wall) {
-            part.held_until = held_until;
-        }
+        part.answering_person = crate::routing::task::conversation_question(core, &part.message);
         if let Some(mark) = part.message.word.passed {
             let at = u32::try_from(at).expect("bounded step messages");
             let reader = crate::admission::messages::reader(core, part.message.task, mark);

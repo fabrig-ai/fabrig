@@ -560,18 +560,18 @@ fn application_question(
     question: u64,
 ) -> Result<Option<u64>, tasks::Refusal> {
     let row = core.tasks.task(conversation).ok_or(tasks::Refusal::Unknown)?;
-    let person = core.conversation_requester(row).ok_or(tasks::Refusal::Reference)?;
-    let ticket = core.tasks.question_ticket(conversation, question).ok_or(tasks::Refusal::Reference)?;
-    if ticket.asked != conversation || ticket.asker != asker {
+    let ticket = core.tasks.question_ticket(asker, question).ok_or(tasks::Refusal::Reference)?;
+    if ticket.asker != asker || !Core::conversation_may_answer(row, ticket) {
         return Err(tasks::Refusal::Reference);
     }
     if let Some(by) = ticket.by {
         return Err(tasks::Refusal::QuestionAnswered { question, by });
     }
-    if core.question_person(conversation, question) != Some(person) {
-        return Err(tasks::Refusal::Reference);
-    }
     Ok(Some(question))
+}
+
+fn is_conversation(core: &Core, task: u64) -> bool {
+    if let Some(row) = core.tasks.task(task) { row.flags.conversation } else { false }
 }
 
 fn in_project(core: &Core, task: u64, scope: ApplicationScope) -> bool {
@@ -644,12 +644,12 @@ fn decide_act(
         }
         Op::Message { task: target, kind, words } => {
             let mut conversation_answer = None;
-            if core.config.person_answers()
-                && let tasks::MessageKind::Answer { question } = kind
-            {
-                let admission = if application_answer {
+            if let tasks::MessageKind::Answer { question } = kind {
+                let admission = if application_answer
+                    && (core.config.person_answers() || is_conversation(core, key.task))
+                {
                     application_question(core, key.task, target, question)
-                } else if core.question_person(key.task, question).is_some() {
+                } else if core.config.person_answers() && core.people.question_person(key.task, question).is_some() {
                     Err(tasks::Refusal::PersonAnswers { question })
                 } else {
                     Ok(None)

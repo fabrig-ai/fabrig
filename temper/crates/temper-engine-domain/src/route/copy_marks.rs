@@ -42,7 +42,7 @@ pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
         write
         && domain.forge.copy(row.number).is_some()
     {
-        if !forge::copy_closed(&row.phase, row.grace.is_some()) && has_released_question(row) {
+        if !forge::copy_closed(&row.phase, row.grace.is_some()) && has_open_question(row) {
             forge_route::marked(domain, &[forge::copy_subject(row.number)]);
         } else {
             forge_route::marked(domain, &[forge::CHATS_SUBJECT]);
@@ -55,10 +55,10 @@ pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
     }
 }
 
-/// A release publishes the live holder even when no work task moves.
-fn has_released_question(row: &tasks::TaskRecord) -> bool {
+/// A new question publishes the live holder even when no work task moves.
+fn has_open_question(row: &tasks::TaskRecord) -> bool {
     for line in &row.question_lines {
-        if line.held_until.is_none() && line.answer.is_none() {
+        if line.answer.is_none() {
             return true;
         }
     }

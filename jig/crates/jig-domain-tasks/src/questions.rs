@@ -8,7 +8,6 @@ use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, List, Map, Queue, ReplyTo, Writer};
 
 pub(crate) mod holdings;
-pub(crate) mod holds;
 pub use holdings::WaitingQuestion;
 
 /// Maximum bytes of the answer carried by its requester's notice, including a cut marker.
@@ -77,7 +76,9 @@ impl QuestionTicket {
         }
     }
 
-    pub(crate) fn task_may_answer(self, task: u64) -> bool {
+    /// A task may answer as either the first reader or the current offer holder.
+    #[must_use]
+    pub fn task_may_answer(self, task: u64) -> bool {
         self.first == QuestionAnswerer::Task(task) || self.holder == Some(EscalationHolder::Task(task))
     }
 }
@@ -153,6 +154,13 @@ impl Domain {
             questions.push(*question).expect("received question subset");
         }
         questions
+    }
+
+    /// Look up the live credit regardless of its original addressee or current holder.
+    #[must_use]
+    pub fn open_question(&self, question: u64) -> Option<QuestionTicket> {
+        let asker = *self.question_owners.get(&question)?;
+        credit(record(self, asker)?, question)
     }
 
     /// The bounded durable question state, using the link carried by an inbox entry.
@@ -340,7 +348,7 @@ pub(crate) fn person_question(
     reply_to: ReplyTo,
     (project, person): (u32, u64),
     task: u64,
-    (word, held_until): (Word, Option<skein_lib::Wall>),
+    word: Word,
     out: &mut Queue<Request>,
 ) {
     let Some(recipient) = record(domain, task) else {
@@ -360,17 +368,8 @@ pub(crate) fn person_question(
         Ok(plan) => plan,
         Err(problem) => return crate::capacity::refused(domain, env, reply_to, *problem, out),
     };
-    plan.held_until = held_until;
-    let source = plan.asked_by;
+    plan.answering_person = Some(person);
     let (task, word) = crate::inbox::apply_message(domain, env, plan, out);
-    if let Some(source) = source {
-        for credit in &mut task_mut(domain, source).expect("admitted question owner").record.questions {
-            if credit.number == word.number {
-                credit.answerer = Party::Person(person);
-            }
-        }
-        changed(domain, source);
-    }
     out.push(Request::Sent { reply_to, task, word });
 }
 
@@ -541,7 +540,7 @@ fn party_answer(
             answer: Some(answer),
             asked_by: None,
             notice: None,
-            held_until: None,
+            answering_person: None,
         },
         out,
     ))
@@ -613,7 +612,6 @@ pub(crate) fn settle(
     };
     let resolution = QuestionResolution { by: answer.by, first: ticket.first, holder: ticket.holder, notice };
     if crate::positions::settle(&mut row.record, answer.question, heard, resolution) {
-        domain.question_hold_alarms.cancel((ticket.asked, answer.question));
         changed(domain, ticket.asked);
         if let Some(word) = arrival {
             crate::wake::received(domain, env, ticket.asked, None, word, out);
@@ -678,7 +676,6 @@ pub(crate) fn forget_received(domain: &mut Domain, env: &Env<Limits>, task: u64,
         }
     }
     row.record.question_lines = lines.into_boxed();
-    domain.question_hold_alarms.cancel((task, question));
     changed(domain, task);
     crate::notice_room::forget(domain, &env.limits, task, question);
 }

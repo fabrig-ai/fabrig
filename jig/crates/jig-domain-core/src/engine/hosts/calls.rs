@@ -302,13 +302,8 @@ pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requ
 
 fn question_asker(core: &Core, chat: u64, question: u64) -> Option<Box<jig_domain_contract::ops::RunContext>> {
     let row = core.tasks.task(chat)?;
-    let person = core.conversation_requester(row)?;
-    let ticket = core.tasks.question_ticket(chat, question)?;
-    if ticket.asked == chat && ticket.by.is_none() && core.question_person(chat, question) == Some(person) {
-        core.tasks.task_context(ticket.asker)
-    } else {
-        None
-    }
+    let ticket = core.tasks.open_question(question)?;
+    if Core::conversation_may_answer(row, ticket) { core.tasks.task_context(ticket.asker) } else { None }
 }
 
 fn drop_staged(decoded: Decoded, out: &mut Queue<Request>) {

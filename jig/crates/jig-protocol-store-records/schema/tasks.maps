@@ -352,7 +352,7 @@ record AnswerLine = d::AnswerLine
 enum QuestionAnswerer = d::QuestionAnswerer { task tuple, person tuple }
 record QuestionAnswerNotice = d::QuestionAnswerNotice { at via s::wall }
 record QuestionResolution = d::QuestionResolution
-record QuestionLine = d::QuestionLine { held_until via s::wall }
+record QuestionLine = d::QuestionLine {}
 record ProposalRow = d::ProposalRow
 record Endings = d::Endings
 record ReplyObject { message via h::newest, activity via h::newest }

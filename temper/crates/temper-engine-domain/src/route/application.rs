@@ -37,7 +37,6 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | In::Act { .. }
         | In::StartRecurring { .. }
         | In::PersonTask { .. }
-        | In::ReleaseQuestion { .. }
         | In::Index { .. }
         | In::Recall { .. }
         | In::EraseCharterNotes { .. } => {}

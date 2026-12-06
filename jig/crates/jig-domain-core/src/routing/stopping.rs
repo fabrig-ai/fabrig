@@ -257,7 +257,7 @@ fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> 
             set.revision,
             crate::ProjectChartersFault::Stopping,
         )),
-        In::Stopping | In::StartRecurring { .. } | In::Period { .. } | In::ReleaseQuestion { .. } => Err(empty()),
+        In::Stopping | In::StartRecurring { .. } | In::Period { .. } => Err(empty()),
         input @ (In::Settling
         | In::Act { .. }
         | In::PersonTask { .. }

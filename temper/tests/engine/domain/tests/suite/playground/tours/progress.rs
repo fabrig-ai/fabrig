@@ -141,12 +141,11 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     assert!(phase(&tour.driver, pins) && phase(&tour.driver, mentions), "both bound goals now have slots");
     tour.reached(4, Some(work(&[pins, mentions])));
 
-    let question = arrival::held_question(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
+    arrival::ask_at_chat(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
     let unbound = arrival::start_change(&mut tour.driver, conflict, 2, "recipe", OFFLINE_PATCH);
     retained_ci(&mut tour.driver, unbound, RED_HEAD, change::Status::Failed);
     tour.reached(4, Some(work(&[pins, mentions])));
     park(&mut tour.driver, conflict, 0);
-    arrival::pass_question(&mut tour.driver, offline_chat, question, OFFLINE_QUESTION);
 
     let (landing, sibling) = ci_tasks(&mut tour.driver, tour.project, pins, mentions);
     tour.reached(4, Some(work(&[pins, mentions])));
@@ -161,12 +160,10 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
     tour.reached(6, Some(work(&[pins])));
 
     park(&mut tour.driver, pins, 0);
-    let question = arrival::held_question(&mut tour.driver, mentions, task, tour.chat, COMMENT_QUESTION);
-    tour.reached(6, Some(work(&[pins]))); // The chat holds it; it has not reached the person yet.
-    park(&mut tour.driver, mentions, 0);
-    arrival::pass_question(&mut tour.driver, tour.chat, question, COMMENT_QUESTION);
+    let question = arrival::ask_at_chat(&mut tour.driver, mentions, task, tour.chat, COMMENT_QUESTION);
     let need = Some(client::TourFocus::Need { task: tour.chat, message: question });
     tour.reached(7, need.clone());
+    park(&mut tour.driver, mentions, 0);
 
     // The milestone projection already produces this terminal in the full walk.
     // Use its typed outcomes here instead of replaying every goal's closer.

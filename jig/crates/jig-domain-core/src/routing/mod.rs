@@ -951,9 +951,7 @@ fn route_application(
             core.lifecycle.begin_settling();
             stopping::empty()
         }
-        In::StartRecurring { .. } | In::Period { .. } | In::ReleaseQuestion { .. } if core.settling() => {
-            stopping::empty()
-        }
+        In::StartRecurring { .. } | In::Period { .. } if core.settling() => stopping::empty(),
         In::Stopping => stopping::start(core, env, work),
         In::Act { act, carrying, models } => match act.by {
             Actor::Deployment { reply: Some(_), .. } => {
@@ -971,10 +969,6 @@ fn route_application(
             route_person_task(core, work, seed, executor, llm, spec, contract)
         }
         In::Period { project, period, budget, next } => route_period(core, work, project, period, budget, next),
-        In::ReleaseQuestion { conversation, question } => {
-            work.push(Work::Tasks(tasks::Event::ReleaseQuestion { conversation, question }));
-            stopping::empty()
-        }
         In::Index { owner, scopes, most } => route_notes(core, env, work, notes::Event::Index { owner, scopes, most }),
         In::Recall { owner, by, page } => route_notes(core, env, work, notes::Event::Recall { owner, by, page }),
         In::EraseCharterNotes { owner, charter } => effect::note::charter::start(core, env, work, owner, charter),

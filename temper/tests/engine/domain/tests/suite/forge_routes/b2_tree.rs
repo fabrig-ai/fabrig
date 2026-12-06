@@ -982,19 +982,6 @@ fn questioning_chat_work() -> (World, engine::Assignment, engine::Assignment, u6
 }
 
 fn assert_person_can_read_plan(world: &mut World, chat: u64, message: u64) {
-    // A copy chat holds the question until its judgement bound if it makes no call
-    // (temper/docs/design/domain/copies/following.md, 5).
-    let release = record(world, chat)
-        .question_lines
-        .iter()
-        .find(|line| line.message == message)
-        .and_then(|line| line.held_until)
-        .expect("the chat's question is held for judgement");
-    let remaining = release.as_nanos().checked_sub(world.env.wall.as_nanos()).expect("question not yet due");
-    world.jump(Duration::from_nanos(remaining));
-    world.tick();
-    world.drain_cut();
-
     let reads::Answer::Page(inbox) = world.party_read(reads::Read::Inbox {
         group: reads::Group::Questions,
         filter: reads::Filter { project: Some(PROJECT), goal: None },

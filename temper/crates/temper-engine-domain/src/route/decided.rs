@@ -118,10 +118,11 @@ pub(super) fn judged(
             return;
         }
         Some(QuestionDecision::Suggest { question, choice }) => {
-            domain.work.push(Work::Engine(super::core::Event::Application(
-                super::core::engine::application::In::ReleaseQuestion { conversation: key.task, question },
-            )));
-            if let Some(choice) = choice { Some(Feedback::Suggested { question, choice }) } else { None }
+            if let Some(choice) = choice {
+                Some(Feedback::Suggested { question, choice })
+            } else {
+                None
+            }
         }
         None => None,
     };

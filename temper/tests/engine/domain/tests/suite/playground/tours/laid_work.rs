@@ -404,24 +404,9 @@ fn comments_plan(screenplay: &temper_fake::whiteboard::Screenplay) -> worker::De
 }
 
 fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
-    let question = arrival::held_question(&mut walk.driver, resolve, milestone, walk.chat, COMMENT_QUESTION);
+    let question = arrival::ask_at_chat(&mut walk.driver, resolve, milestone, walk.chat, COMMENT_QUESTION);
     let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
     walk.driver.answer(history::CHANNEL, resolve, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
-    walk.driver.settle();
-    let run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
-    let input = serde_json::json!({
-        "question": COMMENT_QUESTION, "why": "One shared view of what's open",
-        "options": [ANSWER, "Hide them only for whoever resolved them"],
-        "took": 0, "kind": "implementation", "answers": question,
-    });
-    let (body, error) = temper_engine_domain_world::host_tool::host_tool(
-        &mut walk.driver,
-        &run,
-        2,
-        b"decided",
-        input.to_string().as_bytes(),
-    );
-    assert!(!error, "pass the comments question: {}", String::from_utf8_lossy(&body));
     walk.driver.settle();
     let read = laid::read(&mut walk.driver, core::reads::Read::Question { task: walk.chat, message: question });
     let core::reads::Answer::Document(document) = read else { panic!("the person can read the question: {read:?}") };

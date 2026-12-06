@@ -1464,12 +1464,6 @@ pub enum Event {
         task: u64,
         person: u64,
         word: Word,
-        held_until: Option<Wall>,
-    },
-    /// Release a conversation's question to its requester, if held.
-    ReleaseQuestion {
-        conversation: u64,
-        question: u64,
     },
     /// Deliver an authenticated inbox answer and its notice in one decision.
     PassQuestion {

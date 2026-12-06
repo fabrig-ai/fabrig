@@ -53,8 +53,7 @@ fn a_copy_watch_follows_the_handovers_question_and_answer() {
         },
     );
     let engine::CallAnswer::Sent { message, .. } = answer else { panic!("question not sent: {answer:?}") };
-    assert_eq!(delegate::question_needs(&world, message), Vec::<u64>::new());
-    world.jump(skein_lib::Duration::from_secs(600));
+    assert_eq!(delegate::question_needs(&world, message), [chat]);
     let asked = next_work(&mut world, |work| work.state.as_ref() == b"asks you");
     let [question] = asked.questions.as_slice() else { panic!("one question: {asked:?}") };
     assert_eq!((question.task, question.number), (task, message));
@@ -134,7 +133,9 @@ fn a_copy_watch_follows_its_chats_answer_and_suggestion() {
         let copy = watched_copy(&mut world);
         let [work] = copy.started.as_slice() else { panic!("one work row: {copy:?}") };
         assert_eq!(work.answered, 0);
-        assert!(work.questions.is_empty(), "the question is held for the chat");
+        let [open] = work.questions.as_slice() else { panic!("one open question: {work:?}") };
+        assert_eq!(open.number, question);
+        assert!(open.suggestion.is_none());
 
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
         assert!(matches!(answer, engine::CallAnswer::Decided { .. }), "{answer:?}");
@@ -233,7 +234,7 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
     for move_work in [true, false] {
         let delegate::AskingHandover { mut world, chat, change, question, .. } =
             delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(delegate::question_needs(&world, question), Vec::<u64>::new());
+        assert_eq!(delegate::question_needs(&world, question), [chat.task]);
         let link = if move_work {
             start_close(&mut world, chat.task);
             assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));

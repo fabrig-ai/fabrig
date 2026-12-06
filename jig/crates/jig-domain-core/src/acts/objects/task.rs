@@ -307,8 +307,11 @@ pub(crate) fn question(
         }
     } else {
         match row.executor() {
-            tasks::Executor::Agent { .. } => {}
-            tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
+            tasks::Executor::Agent { .. } if !core.answers_own(row) => {}
+            tasks::Executor::Agent { .. }
+            | tasks::Executor::Procedure { .. }
+            | tasks::Executor::Job { .. }
+            | tasks::Executor::Person(_) => {
                 return Err(people::Refusal::NotOffered);
             }
         }

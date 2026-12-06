@@ -135,14 +135,7 @@ pub(super) fn inbox(lay: &mut Laying, row: &mut t::TaskRecord, seed: &Seed, numb
             },
         );
         lines
-            .push(t::QuestionLine {
-                message: number,
-                line,
-                answer: None,
-                resolution: None,
-                holding: None,
-                held_until: None,
-            })
+            .push(t::QuestionLine { message: number, line, answer: None, resolution: None, holding: None })
             .expect("one line per question the chat passed to the person");
         inbox.push(word).expect("one word per question the chat holds");
         row.last_message = number;

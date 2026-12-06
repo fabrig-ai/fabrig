@@ -416,7 +416,6 @@ fn person_asked_with(limits: &Limits) -> World {
         project: 1,
         task: REQUESTER,
         person: PERSON,
-        held_until: None,
         word: Word {
             number: QUESTION,
             from: Party::Task(ASKER),
