@@ -388,7 +388,7 @@ impl Chat {
         self.request.fire(now, out);
         self.views.fire(now, out);
         self.fire_copy_changes(now, out);
-        self.files.download.fire(self.task, now, out);
+        self.files.download.fire(now, out);
         for read in self.card_reads.iter_mut() {
             read.asking.fire(now, read.handle, out);
         }

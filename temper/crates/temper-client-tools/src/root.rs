@@ -693,6 +693,7 @@ pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {
     crate::making::fire(&mut root.maker, &root.client, env, &mut child);
     crate::change::fire(&mut root.changes, env, &mut child);
     crate::landing::fire(&mut root.landings, env, &mut child);
+    root.files.fire(env.now, &mut child);
     crate::forges::fire(&mut root.forges, &root.client, env, &mut child);
     drain(root, env, &mut client, &mut child, out);
     root.client.reclaim();
@@ -723,6 +724,7 @@ fn deadline(root: &Root) -> Option<Time> {
         .chain(root.maker.next_deadline())
         .chain(root.changes.next_deadline())
         .chain(root.landings.next_deadline())
+        .chain(root.files.next_deadline())
         .chain(root.ways.next_deadline())
         .min()
 }

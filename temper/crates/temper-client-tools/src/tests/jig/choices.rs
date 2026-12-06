@@ -143,19 +143,7 @@ fn chat_proposes_the_named_choice() {
 #[test]
 fn unknown_chat_model_names_the_usage_error() {
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        "unknown-model",
-        "--key",
-        "unknown",
-    ]);
+    let call = root.submit(chat_words("shop", &["--model", "unknown-model", "--key", "unknown"]).as_slice());
     assert!(root.sends.is_empty());
     let answer = root.answer(call).expect("usage error");
     assert_eq!(
@@ -166,21 +154,9 @@ fn unknown_chat_model_names_the_usage_error() {
 #[test]
 fn unknown_chat_effort_names_the_usage_error() {
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        "chosen-model",
-        "--effort",
-        "unknown-effort",
-        "--key",
-        "unknown",
-    ]);
+    let call = root.submit(
+        chat_words("shop", &["--model", "chosen-model", "--effort", "unknown-effort", "--key", "unknown"]).as_slice(),
+    );
     assert!(root.sends.is_empty());
     let answer = root.answer(call).expect("usage error");
     assert_eq!(
@@ -200,19 +176,7 @@ fn chat_model_lookup_is_scoped_to_the_project() {
     projects.push(other).expect("other");
     me.projects = projects;
     let mut root = f::choice_root(me);
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "other",
-        "--model",
-        "chosen-model",
-        "--key",
-        "other",
-    ]);
+    let call = root.submit(chat_words("other", &["--model", "chosen-model", "--key", "other"]).as_slice());
     assert!(root.sends.is_empty());
     let answer = root.answer(call).expect("usage error");
     assert_eq!(
@@ -260,59 +224,21 @@ fn start_and_amend_require_a_model_for_main_speed() {
 #[test]
 fn chat_effort_requires_a_model() {
     assert_eq!(
-        f::parse(&[
-            "chat",
-            "start",
-            "--template",
-            "ask-temper",
-            "hello",
-            "--project",
-            "shop",
-            "--effort",
-            "high",
-            "--key",
-            "effort"
-        ]),
+        f::parse(chat_words("shop", &["--effort", "high", "--key", "effort"]).as_slice()),
         Err(crate::jig::argv::Usage::Missing { tool: 8, form: 0, argument: 3 })
     );
 }
 #[test]
 fn chat_model_refuses_stdin() {
     assert_eq!(
-        f::parse(&[
-            "chat",
-            "start",
-            "--template",
-            "ask-temper",
-            "hello",
-            "--project",
-            "shop",
-            "--model",
-            "-",
-            "--key",
-            "model"
-        ]),
+        f::parse(chat_words("shop", &["--model", "-", "--key", "model"]).as_slice()),
         Err(crate::jig::argv::Usage::Kind { tool: 8, form: 0, argument: 3 })
     );
 }
 #[test]
 fn chat_effort_refuses_stdin() {
     assert_eq!(
-        f::parse(&[
-            "chat",
-            "start",
-            "--template",
-            "ask-temper",
-            "hello",
-            "--project",
-            "shop",
-            "--model",
-            "chosen-model",
-            "--effort",
-            "-",
-            "--key",
-            "model"
-        ]),
+        f::parse(chat_words("shop", &["--model", "chosen-model", "--effort", "-", "--key", "model"]).as_slice()),
         Err(crate::jig::argv::Usage::Kind { tool: 8, form: 0, argument: 4 })
     );
 }
@@ -337,20 +263,7 @@ fn json_chat_effort_requires_a_model() {
 fn a_long_unknown_model_prints_a_json_usage_error() {
     let name = "x".repeat(4096);
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        &name,
-        "--key",
-        "long",
-        "--json",
-    ]);
+    let call = root.submit(chat_words("shop", &["--model", &name, "--key", "long", "--json"]).as_slice());
     assert!(root.sends.is_empty());
     let answer = root.answer(call).expect("usage error");
     assert_eq!(answer.status, 1);
@@ -461,38 +374,13 @@ fn chat_sends_no_effort_for_an_effortless_model() {
 #[test]
 fn chat_takes_the_models_default_effort() {
     let mut root = f::choice_root(me_with_default_effort());
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        "chosen-model",
-        "--key",
-        "effort",
-    ]);
+    let call = root.submit(chat_words("shop", &["--model", "chosen-model", "--key", "effort"]).as_slice());
     assert_eq!(
         f::chat_task(&root, call).llm.as_ref().expect("choice").main,
         f::model_effort(f::MODEL_NAME, Some(b"high"))
     );
-    let explicit = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        "chosen-model",
-        "--effort",
-        "low",
-        "--key",
-        "explicit",
-    ]);
+    let explicit = root
+        .submit(chat_words("shop", &["--model", "chosen-model", "--effort", "low", "--key", "explicit"]).as_slice());
     assert_eq!(
         f::chat_task(&root, explicit).llm.as_ref().expect("choice").main,
         f::model_effort(f::MODEL_NAME, Some(b"low"))
@@ -502,19 +390,7 @@ fn chat_takes_the_models_default_effort() {
 fn unknown_model_control_bytes_are_cut() {
     for name in ["safe\u{1b}unsafe", "safe\u{7f}unsafe", "safe\u{80}unsafe"] {
         let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
-        let call = root.submit(&[
-            "chat",
-            "start",
-            "--template",
-            "ask-temper",
-            "hello",
-            "--project",
-            "shop",
-            "--model",
-            name,
-            "--key",
-            "control",
-        ]);
+        let call = root.submit(chat_words("shop", &["--model", name, "--key", "control"]).as_slice());
         let answer = root.answer(call).expect("usage error");
         assert_eq!(answer.stderr.as_ref(), b"--model safe...: not among the models you may choose in this project\n");
     }
@@ -524,19 +400,7 @@ fn unknown_model_echo_keeps_a_utf8_boundary() {
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
     let mut name = "x".repeat(255);
     name.push('é');
-    let call = root.submit(&[
-        "chat",
-        "start",
-        "--template",
-        "ask-temper",
-        "hello",
-        "--project",
-        "shop",
-        "--model",
-        &name,
-        "--key",
-        "unicode",
-    ]);
+    let call = root.submit(chat_words("shop", &["--model", &name, "--key", "unicode"]).as_slice());
     let answer = root.answer(call).expect("usage error");
     let echo = answer
         .stderr
@@ -595,6 +459,10 @@ fn amend_takes_the_default_instead_of_the_previous_effort() {
         f::send_choice_amend(&["task", "amend", "41", "--rev", "7", "--model", "chosen-model", "because"], task);
     let c::Ask::Amend { change, .. } = f::act_ask(&root, call) else { panic!("amend") };
     assert_eq!(change.llm.as_ref().expect("choice").main, f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)));
+}
+
+fn chat_words<'a>(project: &'a str, flags: &[&'a str]) -> List<&'a str> {
+    f::extended(&["chat", "start", "--template", "ask-temper", "hello", "--project", project], flags)
 }
 
 const CHAT_START: &[&str] =
@@ -771,19 +639,7 @@ fn chat_subagent_validation_sends_nothing() {
 fn chat_subagents_require_an_explicit_main_model() {
     for me in [f::choice_me(f::CHAT_BUDGET), f::chat_me(f::CHAT_BUDGET)] {
         let mut root = f::choice_root(me);
-        let call = root.submit(&[
-            "chat",
-            "start",
-            "--template",
-            "ask-temper",
-            "hello",
-            "--project",
-            "shop",
-            "--sub-agent",
-            "plain-model",
-            "--key",
-            "subagent",
-        ]);
+        let call = root.submit(chat_words("shop", &["--sub-agent", "plain-model", "--key", "subagent"]).as_slice());
         assert!(root.sends.is_empty());
         let answer = root.answer(call).expect("usage error");
         assert_eq!((answer.status, answer.stderr.as_ref()), (1, b"--sub-agent needs --model\n".as_slice()));
