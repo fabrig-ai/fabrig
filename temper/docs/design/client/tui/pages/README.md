@@ -93,6 +93,8 @@ the foot and the commands (`../box.md`).
   what needs you.
 - `projects.md`: another project, `/project` and its list.
 - `chat.md`: a chat's conversation and its question.
+- `every-call.md`: Ctrl-t's every call shown, each with its result
+  whole.
 - `paste.md`: a paste into the box, its placeholder and the message it
   stands in.
 - `copy.md`: a chat in its own copy: its start, first line, offers,
@@ -155,7 +157,7 @@ chat and a talk, the working row over them.
     Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k, Ctrl-u and Ctrl-d delete; Ctrl-y
     puts back the last words deleted. Ctrl-t, on a
     chat or a talk, shows every call whole, or hides them again
-    (`chat.md`, section 1, *Every call shown*).
+    (`every-call.md`, section 1).
   - *← at its start* (the user's word of 2026-11-27, as Claude Code
     and Codex go back): Left with the caret at the box's start, so on
     an empty box any Left, goes back, the box's words kept (*Its words
@@ -293,7 +295,7 @@ chat and a talk, the working row over them.
     *The quiet line*); on a talk with the person's talk open, its length
     and cost (`talk.md`, section 1); on a chat or a talk while every call
     is shown, "every call shown" and "Ctrl-t hides them" (`tui-hint`;
-    `chat.md`, section 1, *Every call shown*), and in their place while
+    `every-call.md`, section 1), and in their place while
     the calls are folded and the conversation holds a run of calls,
     "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+

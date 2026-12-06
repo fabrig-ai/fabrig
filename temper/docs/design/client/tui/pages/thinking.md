@@ -52,8 +52,8 @@ Illustrative, at 100 columns, thinking shown:
     three, the third ending at a word with "…" and " Ctrl-t shows it
     whole" (`tui-hint`), the words cut back by as many words as make
     room for them.
-- **Whole under Ctrl-t:** while every call is shown (`chat.md`, 1,
-  *Every call shown*), each summary stands whole at its turn, with no
+- **Whole under Ctrl-t:** while every call is shown (`every-call.md`,
+  1), each summary stands whole at its turn, with no
   cut and no hint, whatever Config's Thinking says: Ctrl-t is the view
   of everything a run did.
 - **What it reads:** a committed turn's thinking block
