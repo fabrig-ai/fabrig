@@ -23,6 +23,11 @@ fn event(root: &mut d::Domain, event: Event, out: &mut Queue<d::Request>) {
 
 #[must_use]
 pub fn row(number: u32, title: &str, severity: w::Severity, kind: w::FindingKind, hours_old: u64) -> w::FindingRow {
+    let proof = match kind {
+        w::FindingKind::Red | w::FindingKind::Flake => w::FindingProof::Runs,
+        w::FindingKind::Qa | w::FindingKind::Review => w::FindingProof::Test,
+        w::FindingKind::Feedback => w::FindingProof::Person,
+    };
     w::FindingRow {
         number,
         at: NOW.as_nanos() - hours_old * 3_600_000_000_000,
@@ -40,6 +45,8 @@ pub fn row(number: u32, title: &str, severity: w::Severity, kind: w::FindingKind
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof,
+        proof_why: None,
     }
 }
 

@@ -4965,7 +4965,9 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
                         severity: severity.clone(),
                         area: area.clone(),
                         title: b"Flaky boot".as_slice().into(),
-                        body: b"boot timed out".as_slice().into()
+                        body: b"boot timed out".as_slice().into(),
+                        proof: Some(w::FindingProof::Person),
+                        proof_why: Some(b"inspect it".as_slice().into()),
                     })),
                     root::Application::FileFinding(forge::FileFinding {
                         project: 3,
@@ -4973,7 +4975,9 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
                         severity: expected_severity,
                         area,
                         title: b"Flaky boot".as_slice().into(),
-                        body: b"boot timed out".as_slice().into()
+                        body: b"boot timed out".as_slice().into(),
+                        proof: Some(forge::FindingProof::Person),
+                        proof_why: Some(b"inspect it".as_slice().into()),
                     })
                 );
             }
@@ -4996,6 +5000,16 @@ fn findings_requests_keep_their_fields_and_admission_envelopes() {
     for (act, expected) in [
         (w::Triage::Route(w::FindingRoute { task: u64::MAX }), forge::Triage::Route(u64::MAX)),
         (w::Triage::Backlog, forge::Triage::Backlog),
+        (
+            w::Triage::Proof(w::FindingProofAct {
+                proof: w::FindingProof::Test,
+                why: b"exercise it".as_slice().into(),
+            }),
+            forge::Triage::Proof(forge::ProofAct {
+                proof: forge::FindingProof::Test,
+                why: b"exercise it".as_slice().into(),
+            }),
+        ),
         (
             w::Triage::Drop(w::FindingDrop { reason: b"not reproducible".as_slice().into() }),
             forge::Triage::Drop(b"not reproducible".as_slice().into()),
@@ -5217,6 +5231,8 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             no_longer_run: None,
             delivery: None,
             tests: None,
+            proof: forge::FindingProof::Runs,
+            proof_why: None,
         },
         w::FindingRow {
             goal: Some(820),
@@ -5235,6 +5251,8 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
             at: 91,
             why: Some(b"owns boot".as_slice().into()),
             hander: Some(w::Filer::Task(w::HolderTask { number: 42 })),
+            proof: w::FindingProof::Runs,
+            proof_why: None,
         },
     )
 }

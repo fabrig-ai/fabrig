@@ -45,6 +45,13 @@ fn kind(value: &w::FindingKind) -> &'static [u8] {
         w::FindingKind::Feedback => b"feedback",
     }
 }
+fn proof(value: &w::FindingProof) -> &'static [u8] {
+    match value {
+        w::FindingProof::Runs => b"runs",
+        w::FindingProof::Test => b"test",
+        w::FindingProof::Person => b"person",
+    }
+}
 fn severity(value: &w::Severity) -> &'static [u8] {
     match value {
         w::Severity::Low => b"low",
@@ -101,6 +108,12 @@ fn clearing_json(cleared: Option<&w::FindingClearing>, out: &mut Encoder) {
 /// Write the full text readout of one finding.
 pub fn show_text(project: u32, detail: &w::FindingDetail, out: &mut Text) {
     row_text(project, &detail.row, false, out);
+    out.put(b"\nproof: ");
+    out.put(proof(&detail.row.proof));
+    if let Some(why) = &detail.row.proof_why {
+        out.put(b", because ");
+        out.put(why);
+    }
     out.put(b"\nfiler: ");
     match &detail.filer {
         w::Filer::Task(task) => {
@@ -268,6 +281,10 @@ pub fn row_fields(project: u32, row: &w::FindingRow, include_delivery: bool, out
         out.key(key);
         out.string(value);
     }
+    out.key(b"proof");
+    out.string(proof(&row.proof));
+    out.key(b"proof_why");
+    optional(row.proof_why.as_deref(), out);
     out.key(b"area");
     optional(row.area.as_deref(), out);
     out.key(b"holder");

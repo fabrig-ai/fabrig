@@ -20,6 +20,8 @@ fn row(state: w::FindingState) -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Runs,
+        proof_why: None,
     }
 }
 

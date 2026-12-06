@@ -129,6 +129,8 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
                 area: None,
                 title: b"boot flake".as_slice().into(),
                 body: b"...".as_slice().into(),
+                proof: None,
+                proof_why: None,
             },
         ),
         (
@@ -202,6 +204,15 @@ fn bad_finding_members() {
         (r#"{"act":"file"}"#, Problem::Missing(b"kind")),
         (r#"{"act":"hand","number":12,"area":"tests"}"#, Problem::Missing(b"why")),
         (r#"{"act":"route","number":12}"#, Problem::Missing(b"goal")),
+        (r#"{"act":"proof","number":12,"proof":"person"}"#, Problem::Missing(b"why")),
+        (
+            r#"{"act":"proof","number":12,"proof":"manual","why":"looks"}"#,
+            Problem::Range(b"proof: runs, test or person"),
+        ),
+        (
+            r#"{"act":"proof","number":12,"proof":"person","why":"first\u2028second"}"#,
+            Problem::Range(b"why: one line of 1 to 200 UTF-8 bytes, no control characters"),
+        ),
         (r#"{"act":"backlog","number":0}"#, Problem::Range(b"number")),
         (r#"{"act":"drop","number":12,"reason":false}"#, Problem::Type(b"reason")),
         (
@@ -244,7 +255,7 @@ fn finding_text_bounds() {
 fn finding_forms() {
     let schema = crate::json::parse(crate::finding::SPEC.schema).unwrap();
     let properties = schema.required(b"properties").unwrap();
-    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 11);
+    assert_eq!(properties.required(b"act").unwrap().required(b"enum").unwrap().array(b"enum").unwrap().len(), 12);
     for field in [
         b"kind".as_slice(),
         b"severity",
@@ -253,6 +264,8 @@ fn finding_forms() {
         b"body",
         b"number",
         b"why",
+        b"proof",
+        b"proof_why",
         b"until",
         b"goal",
         b"reason",
@@ -338,6 +351,8 @@ fn row(number: u32) -> f::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: f::FindingProof::Runs,
+        proof_why: None,
     }
 }
 #[test]
@@ -378,7 +393,7 @@ fn finding_answers_use_the_tools_words_and_mark_refusals_as_errors() {
         })),
     })));
     assert!(!shown.error());
-    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
+    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nproof: runs\nfiler: task 2\nat: 19\nwhy: flake\ngoal: task 99\nreason: duplicate\n\nreproduce é".as_bytes());
 }
 #[test]
 fn finding_list_and_show_name_a_tier_no_longer_run() {
@@ -407,7 +422,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
         })),
     })));
     assert!(!shown.error());
-    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
+    assert_eq!(shown.text(), "3/12 new red high tests task 40: boot flaké\nproof: runs\nfiler: task 2\nat: 19\nwhy: flake\ntier nightly, no longer run\n\nreproduce".as_bytes());
 }
 
 fn show_red(blame: Option<f::FindingBlame>, body: &[u8], outlook: &[u8]) -> smith_domain_run::HostAnswer {
@@ -677,7 +692,7 @@ fn finding_show_and_list_print_every_delivery_state() {
         })));
         assert!(!show.error());
         let expected = format!(
-            "2/174 new red high - {holder_words}: Red after landing on main: tier slow\nfiler: party 8{holding_line}\nat: 19\nwhy: flake\n\nreproduce"
+            "2/174 new red high - {holder_words}: Red after landing on main: tier slow\nproof: runs\nfiler: party 8{holding_line}\nat: 19\nwhy: flake\n\nreproduce"
         );
         assert_eq!(core::str::from_utf8(show.text()).unwrap(), expected);
         let list = answer(&engine::CallAnswer::Finding(Box::new(Answer::List(f::Findings {

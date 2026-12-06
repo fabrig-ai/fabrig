@@ -43,6 +43,7 @@ impl Domain {
         let mut rows = List::with_capacity(16);
         for &number in &numbers {
             let row = self.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+            super::check_unclaimed(row)?;
             rows.push(row.clone()).expect("sixteen findings");
         }
         for row in &rows {

@@ -304,9 +304,11 @@ pub fn named_for(domain: Owners<'_>, project: u32, act: &forge::Triage) -> Box<[
                 Box::new([])
             }
         }
-        forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) | forge::Triage::Escalate(_) => {
-            Box::new([])
-        }
+        forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Escalate(_)
+        | forge::Triage::Proof(_) => Box::new([]),
     }
 }
 
@@ -324,8 +326,9 @@ pub fn prepare_triage(
     named: &[NamedTask],
 ) -> Result<forge::FindingWrite, FindingRefusal> {
     permitted(domain, call.project, call.number, by, roster)?;
+    let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
+    forge::findings::check_triage_proof(row, &call.act)?;
     if holds(domain, call.project, call.number, by, roster)? {
-        let row = domain.forge.finding(call.project, call.number).expect("admitted finding");
         domain.forge.check_open_escalation(row)?;
     }
     match &call.act {
@@ -338,7 +341,8 @@ pub fn prepare_triage(
         | forge::Triage::Drop(_)
         | forge::Triage::Repair(_)
         | forge::Triage::Blame(_)
-        | forge::Triage::Escalate(_) => {}
+        | forge::Triage::Escalate(_)
+        | forge::Triage::Proof(_) => {}
     }
     domain.forge.prepare_triage_finding(by, call)
 }

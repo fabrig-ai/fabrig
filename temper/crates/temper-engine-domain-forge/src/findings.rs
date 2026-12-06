@@ -10,7 +10,9 @@ pub use temper_engine_domain_forge_vocabulary::findings::*;
 pub(crate) mod backstop;
 mod escalating;
 pub(crate) mod judging;
+mod proof;
 mod repairing;
+pub use proof::{check_triage_proof, check_unclaimed, proof_why_fits};
 static NO_FINDINGS: Map<(u32, u32), Finding> = Map::with_capacity(0);
 impl Domain {
     pub(crate) fn finding_rows(&self) -> &Map<(u32, u32), Finding> {
@@ -227,6 +229,7 @@ impl Domain {
         if let Some(area) = &call.area {
             self.finding_area(call.project, area)?;
         }
+        let proof = proof::filing(call.kind, call.proof, call.proof_why)?;
         let mut highest = 0_u32;
         let mut count = 0_u32;
         let mut new = 0_u32;
@@ -276,7 +279,7 @@ impl Domain {
                 reason: None,
                 signature: None,
                 filed_tests: None,
-                proof: None,
+                proof: Some(proof),
                 claims: 0,
                 claim: None,
                 rate: None,
@@ -328,6 +331,8 @@ impl Domain {
                 area: None,
                 title: filing.title.clone(),
                 body: filing.body.clone(),
+                proof: None,
+                proof_why: None,
             },
         )?;
         if filing.kind == FindingKind::Red && !filing.signature.many {
@@ -369,7 +374,16 @@ impl Domain {
             limits,
             at,
             filer,
-            FileFinding { project, kind: FindingKind::Flake, severity: Severity::Low, area: None, title, body },
+            FileFinding {
+                project,
+                kind: FindingKind::Flake,
+                severity: Severity::Low,
+                area: None,
+                title,
+                body,
+                proof: None,
+                proof_why: None,
+            },
         )?;
         write.row.signature = Some(signature);
         write.row.seen = Some(1);
@@ -377,6 +391,7 @@ impl Domain {
     }
     pub fn prepare_hand_finding(&self, filer: Filer, call: HandFinding) -> Result<FindingWrite, FindingRefusal> {
         let row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?;
+        check_unclaimed(row)?;
         if row.state.ended() {
             return Err(FindingRefusal::Ended);
         }
@@ -395,13 +410,14 @@ impl Domain {
     /// Single-finding acts; a repair's batch is admitted by `prepare_repair_findings` and made by the root.
     pub fn prepare_triage_finding(&self, by: Filer, call: TriageFinding) -> Result<FindingWrite, FindingRefusal> {
         let mut row = self.finding(call.project, call.number).ok_or(FindingRefusal::NoFinding)?.clone();
+        check_triage_proof(&row, &call.act)?;
         match &call.act {
             Triage::Route(_) | Triage::Backlog | Triage::Drop(_) => {
-                if row.state.ended() {
+                if row.state.ended() && row.state != FindingState::Claimed {
                     return Err(FindingRefusal::Ended);
                 }
             }
-            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) => {}
+            Triage::Repair(_) | Triage::Blame(_) | Triage::Escalate(_) | Triage::Proof(_) => {}
         }
         let mut escalation = None;
         match call.act {
@@ -418,6 +434,10 @@ impl Domain {
                 row.reason = Some(reason);
             }
             Triage::Repair(_) | Triage::Escalate(_) => return Err(FindingRefusal::NoGoal),
+            Triage::Proof(act) => {
+                proof::change(&mut row, act)?;
+                return Ok(FindingWrite { row, erase: None });
+            }
             Triage::Blame(act) => {
                 let moved = self.moved_blame(&row, by, act)?;
                 escalation = self.reconfirmed_escalation(&row, by, &moved);

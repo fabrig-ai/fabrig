@@ -130,7 +130,8 @@ record DeviceRow { number: u32 label: bytes 60 at: u64 endpoint: bytes 1024 }
 versioned record Devices { rows: list 8 DeviceRow }
 enum FindingKind { qa, flake, red, review, feedback }
 enum Severity { low, medium, high }
-record FileFinding { project: u32 kind: FindingKind severity: Severity area: option text 32 title: text 200 body: text 4096 }
+enum FindingProof { runs, test, person }
+record FileFinding { project: u32 kind: FindingKind severity: Severity area: option text 32 title: text 200 body: text 4096 proof: option FindingProof = none proof_why: option text 200 = none }
 enum FindingState { new, routed, backlog, dropped, claimed }
 record FindingsTriage { state: option FindingState mine: bool }
 record FindingsGoal { goal: u64 }
@@ -151,7 +152,7 @@ record FindingDeferred { until: FindingDeferUntil words: text 200 }
 enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
 record FindingHeld { task: u64 generation: u64 since: u64 state: FindingHoldingState raised: bool }
 enum FindingDelivery { unknown, held: FindingHeld }
-record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none tests: option u32 = none }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none tests: option u32 = none proof: FindingProof = test proof_why: option text 200 = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedMember { change: u64 piece: option u64 }
@@ -163,7 +164,8 @@ enum EscalateBecause { class, decision }
 record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
 record Triaged { goal: option u64 escalation: option u64 = none }
-enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate }
+record FindingProofAct { proof: FindingProof why: text 200 }
+enum Triage { route: FindingRoute, backlog, drop: FindingDrop, repair: FindingRepair, blame: FindingBlameAct, escalate: Escalate, proof: FindingProofAct }
 record TriageFinding { project: u32 number: u32 act: Triage }
 enum FindingRefusal { no_area: FindingAreas, full: FindingsFull, not_yours: FindingNotYours, no_finding, no_goal, ended, words: FindingWords }
 record FindingRefused { reason: FindingRefusal }

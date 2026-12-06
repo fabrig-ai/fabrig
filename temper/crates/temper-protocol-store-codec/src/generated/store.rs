@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xac, 0x41, 0x34, 0x22, 0x1c, 0x9b, 0xbc, 0xd6, 0x00, 0x35, 0x93, 0xa5, 0x0f, 0x3a, 0x41, 0xe9, 0x55, 0x4a, 0x8a,
-    0x82, 0x33, 0xca, 0x87, 0x3a, 0xb1, 0x73, 0x89, 0x42, 0x2d, 0xc2, 0x0f, 0xee,
+    0xc6, 0x48, 0x9c, 0xa0, 0x8a, 0xc2, 0x92, 0x04, 0x56, 0x7e, 0x83, 0xcb, 0x5b, 0xa1, 0x9a, 0xca, 0x9e, 0xdc, 0x7e,
+    0x76, 0xbc, 0x47, 0x0a, 0x74, 0x82, 0x0c, 0x2c, 0xe3, 0xb3, 0xee, 0xe9, 0x64,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -46880,6 +46880,7 @@ pub enum FindingResult {
     Blamed,
     Escalated(Number),
     Deferred(FindingDeferred),
+    ProofChanged,
 }
 
 // Record: FindingResult.
@@ -46895,7 +46896,8 @@ impl FindingResult {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Number"),
         skein_codec::bounds::Node::Named("FindingDeferred"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -46935,6 +46937,7 @@ impl Record for FindingResult {
             Self::Blamed => field::put(out, &[7], paths::FINDING_RESULT_TAG),
             Self::Escalated(value) => { field::put(out, &[8], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
             Self::Deferred(value) => { field::put(out, &[9], paths::FINDING_RESULT_TAG)?; value.write(limits, out) },
+            Self::ProofChanged => field::put(out, &[10], paths::FINDING_RESULT_TAG),
         }
     }
 
@@ -46951,7 +46954,8 @@ impl Record for FindingResult {
             7 => Ok(Self::Blamed),
             8 => Ok(Self::Escalated(Number::read(limits, reader)?)),
             9 => Ok(Self::Deferred(FindingDeferred::read(limits, reader)?)),
-            10..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
+            10 => Ok(Self::ProofChanged),
+            11..=u8::MAX => Err(Problem { path: paths::FINDING_RESULT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

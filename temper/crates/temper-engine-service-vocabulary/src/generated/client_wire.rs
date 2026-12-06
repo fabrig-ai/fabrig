@@ -643,8 +643,26 @@ pub fn severity_to_domain(record: temper_client_protocol_wire::v1::Severity) -> 
 }
 
 #[must_use]
+pub fn finding_proof_to_record(value: &temper_engine_domain_forge::FindingProof) -> temper_client_protocol_wire::v1::FindingProof {
+    match value {
+        temper_engine_domain_forge::FindingProof::Runs => temper_client_protocol_wire::v1::FindingProof::Runs,
+        temper_engine_domain_forge::FindingProof::Test => temper_client_protocol_wire::v1::FindingProof::Test,
+        temper_engine_domain_forge::FindingProof::Person => temper_client_protocol_wire::v1::FindingProof::Person,
+    }
+}
+
+#[must_use]
+pub fn finding_proof_to_domain(record: temper_client_protocol_wire::v1::FindingProof) -> temper_engine_domain_forge::FindingProof {
+    match record {
+        temper_client_protocol_wire::v1::FindingProof::Runs => temper_engine_domain_forge::FindingProof::Runs,
+        temper_client_protocol_wire::v1::FindingProof::Test => temper_engine_domain_forge::FindingProof::Test,
+        temper_client_protocol_wire::v1::FindingProof::Person => temper_engine_domain_forge::FindingProof::Person,
+    }
+}
+
+#[must_use]
 pub fn file_finding_to_domain(record: temper_client_protocol_wire::v1::FileFinding) -> temper_engine_domain_forge::FileFinding {
-    let temper_client_protocol_wire::v1::FileFinding { project: field_000000, kind: field_000001, severity: field_000002, area: field_000003, title: field_000004, body: field_000005 } = record;
+    let temper_client_protocol_wire::v1::FileFinding { project: field_000000, kind: field_000001, severity: field_000002, area: field_000003, title: field_000004, body: field_000005, proof: field_000006, proof_why: field_000007 } = record;
     temper_engine_domain_forge::FileFinding {
         project: field_000000,
         kind: finding_kind_to_domain(field_000001),
@@ -657,7 +675,21 @@ pub fn file_finding_to_domain(record: temper_client_protocol_wire::v1::FileFindi
             None => None,
         },
         title: field_000004,
-        body: field_000005
+        body: field_000005,
+        proof: match field_000006 {
+            Some(item) => {
+                let converted = finding_proof_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        proof_why: match field_000007 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -795,7 +827,7 @@ pub fn finding_delivery_to_record(value: &temper_engine_domain_forge::Delivery) 
 
 #[must_use]
 pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> temper_client_protocol_wire::v1::FindingRow {
-    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013, delivery: field_000014, tests: field_000015 } = value;
+    let temper_engine_domain_forge::FindingRow { number: field_000000, kind: field_000001, severity: field_000002, area: field_000003, state: field_000004, title: field_000005, holder: field_000006, at: field_000007, why: field_000008, hander: field_000009, goal: field_000010, reason: field_000011, cleared: field_000012, no_longer_run: field_000013, delivery: field_000014, tests: field_000015, proof: field_000016, proof_why: field_000017 } = value;
     temper_client_protocol_wire::v1::FindingRow {
         number: *field_000000,
         kind: finding_kind_to_record(field_000001),
@@ -863,6 +895,14 @@ pub fn finding_row_to_record(value: &temper_engine_domain_forge::FindingRow) -> 
         tests: match field_000015 {
             Some(item) => {
                 let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        },
+        proof: finding_proof_to_record(field_000016),
+        proof_why: match field_000017 {
+            Some(item) => {
+                let converted = item.clone();
                 Some(converted)
             }
             None => None,
@@ -1041,6 +1081,15 @@ pub fn escalate_to_domain(record: temper_client_protocol_wire::v1::Escalate) -> 
 }
 
 #[must_use]
+pub fn finding_proof_act_to_domain(record: temper_client_protocol_wire::v1::FindingProofAct) -> temper_engine_domain_forge::ProofAct {
+    let temper_client_protocol_wire::v1::FindingProofAct { proof: field_000000, why: field_000001 } = record;
+    temper_engine_domain_forge::ProofAct {
+        proof: finding_proof_to_domain(field_000000),
+        why: field_000001
+    }
+}
+
+#[must_use]
 pub fn triage_to_domain(record: temper_client_protocol_wire::v1::Triage) -> temper_engine_domain_forge::Triage {
     match record {
         temper_client_protocol_wire::v1::Triage::Route(held) => temper_engine_domain_forge::Triage::Route({
@@ -1055,6 +1104,7 @@ pub fn triage_to_domain(record: temper_client_protocol_wire::v1::Triage) -> temp
         temper_client_protocol_wire::v1::Triage::Repair(held) => temper_engine_domain_forge::Triage::Repair(finding_repair_to_domain(held)),
         temper_client_protocol_wire::v1::Triage::Blame(held) => temper_engine_domain_forge::Triage::Blame(crate::family::finding_blame_act_to_domain(held)),
         temper_client_protocol_wire::v1::Triage::Escalate(held) => temper_engine_domain_forge::Triage::Escalate(escalate_to_domain(held)),
+        temper_client_protocol_wire::v1::Triage::Proof(held) => temper_engine_domain_forge::Triage::Proof(finding_proof_act_to_domain(held)),
     }
 }
 

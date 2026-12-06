@@ -947,6 +947,8 @@ fn the_home_file_supplies_order_words_and_admitted_area_names() {
         area: Some(name.into()),
         title: b"A finding".as_slice().into(),
         body: b"What went wrong".as_slice().into(),
+        proof: None,
+        proof_why: None,
     };
     let write = w.d.prepare_file_finding(&w.env.limits, w.env.wall, filer, call(b"store")).expect("a file-only name");
     let number = write.row.number;

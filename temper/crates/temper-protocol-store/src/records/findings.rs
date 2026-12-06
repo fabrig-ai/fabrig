@@ -389,6 +389,7 @@ pub fn finding_result_to_record(
         Ok(d::FindingDone::Dropped) => w::FindingResult::Dropped,
         Ok(d::FindingDone::Repaired(number)) => w::FindingResult::Repaired(w::Number { number: *number }),
         Ok(d::FindingDone::Blamed) => w::FindingResult::Blamed,
+        Ok(d::FindingDone::ProofChanged) => w::FindingResult::ProofChanged,
         Ok(d::FindingDone::Escalated(number)) => w::FindingResult::Escalated(w::Number { number: *number }),
         Ok(d::FindingDone::Deferred { until, words }) => w::FindingResult::Deferred(w::FindingDeferred {
             until: crate::generated::store::finding_defer_until_to_record(until),
@@ -410,6 +411,7 @@ pub fn finding_result_to_domain(
         w::FindingResult::Dropped => Ok(d::FindingDone::Dropped),
         w::FindingResult::Repaired(value) => Ok(d::FindingDone::Repaired(value.number)),
         w::FindingResult::Blamed => Ok(d::FindingDone::Blamed),
+        w::FindingResult::ProofChanged => Ok(d::FindingDone::ProofChanged),
         w::FindingResult::Escalated(value) => Ok(d::FindingDone::Escalated(value.number)),
         w::FindingResult::Deferred(value) => Ok(d::FindingDone::Deferred {
             until: crate::generated::store::finding_defer_until_to_domain(value.until),

@@ -14,6 +14,15 @@ pub enum FindingProof {
 
 impl FindingProof {
     #[must_use]
+    pub const fn word(self) -> &'static [u8] {
+        match self {
+            Self::Runs => b"runs",
+            Self::Test => b"test",
+            Self::Person => b"person",
+        }
+    }
+
+    #[must_use]
     pub const fn default_for(kind: FindingKind) -> Self {
         match kind {
             FindingKind::Red | FindingKind::Flake => Self::Runs,

@@ -172,21 +172,27 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             text.literal(words)?;
             text.add(b".")?;
         }
-        f::FindingDone::Blamed => {
-            text.add(b"Moved finding ")?;
+        f::FindingDone::ProofChanged => {
+            text.add(b"Changed finding ")?;
             identity(text, reply.project, reply.number)?;
-            text.add(b"'s blame to ")?;
-            match reply.landing {
-                Some(commit) => {
-                    text.add(b"landing ")?;
-                    text.add(f::commit_text(&commit).get(..12).expect("commit digits"))?;
-                }
-                None => text.add(b"no landing")?,
-            }
-            text.add(b".")?;
+            text.add(b"'s proof.")?;
         }
+        f::FindingDone::Blamed => blamed(text, reply)?,
     }
     Ok(false)
+}
+fn blamed(text: &mut Text, reply: &f::FindingReply) -> Result<(), Problem> {
+    text.add(b"Moved finding ")?;
+    identity(text, reply.project, reply.number)?;
+    text.add(b"'s blame to ")?;
+    match reply.landing {
+        Some(commit) => {
+            text.add(b"landing ")?;
+            text.add(f::commit_text(&commit).get(..12).expect("commit digits"))?;
+        }
+        None => text.add(b"no landing")?,
+    }
+    text.add(b".")
 }
 fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result<(), Problem> {
     identity(text, project, row.number)?;
@@ -322,6 +328,12 @@ fn current_blame(text: &mut Text, blame: &f::FindingBlame) -> Result<(), Problem
 
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
     row(text, project, &finding.row, false)?;
+    text.add(b"\nproof: ")?;
+    text.add(finding.row.proof.word())?;
+    if let Some(why) = &finding.row.proof_why {
+        text.add(b", because ")?;
+        text.literal(why)?;
+    }
     text.add(b"\nfiler: ")?;
     holder(
         text,

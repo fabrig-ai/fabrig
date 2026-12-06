@@ -114,8 +114,8 @@ pub use findings::{
     FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind, FindingProof, FindingProved,
     FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
     FindingsFilter, FlakeRate, FlakeTrials, HandFinding, HandFindingAnswer, Holder, HoldingState, HoldingView,
-    MissedSource, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun, ProvedTrials, RepairAct, RepairJudging,
-    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    MissedSource, ProofAct, ProofChoice, ProofEvidence, ProvedPerson, ProvedRun, ProvedTrials, RepairAct,
+    RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,

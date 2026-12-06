@@ -12,6 +12,8 @@ fn file(title: Box<[u8]>) -> v1::FileFinding {
         area: Some(b"tests".as_slice().into()),
         title,
         body: filled(4096),
+        proof: None,
+        proof_why: None,
     }
 }
 
@@ -387,6 +389,8 @@ fn row() -> v1::FindingRow {
         at: u64::MAX,
         why: Some(filled(200)),
         hander: Some(v1::Filer::Party(v1::HolderParty { number: u64::MAX })),
+        proof: v1::FindingProof::Person,
+        proof_why: None,
     }
 }
 fn blame() -> v1::FindingBlame {
@@ -634,6 +638,8 @@ record FindingRow { number: u32 kind: FindingKind severity: Severity area: optio
             no_longer_run: None,
             delivery: None,
             tests: None,
+            proof: v1::FindingProof::Test,
+            proof_why: None,
         })
     );
 }

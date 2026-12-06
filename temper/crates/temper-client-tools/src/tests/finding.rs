@@ -54,6 +54,8 @@ fn row() -> w::FindingRow {
         no_longer_run: None,
         delivery: None,
         tests: None,
+        proof: w::FindingProof::Runs,
+        proof_why: None,
     }
 }
 fn document() -> w::Findings {
@@ -131,7 +133,9 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
             severity: w::Severity::Medium,
             area: Some(b"tests".as_slice().into()),
             title: b"Flaky boot".as_slice().into(),
-            body: b"Boot twice\n".as_slice().into()
+            body: b"Boot twice\n".as_slice().into(),
+            proof: None,
+            proof_why: None,
         }
     );
     root.adoption_answer(call, w::Outcome::Filed(w::Filed { number: 12 }));
@@ -154,6 +158,14 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
     assert_eq!(root.answer(hand).unwrap().stdout.as_ref(), b"handed: 3/12, held by task 40\n");
     for (argv, act, output) in [
         (
+            &["finding", "proof", "3/12", "person", "needs a visual check", "--key", "proof"][..],
+            w::Triage::Proof(w::FindingProofAct {
+                proof: w::FindingProof::Person,
+                why: b"needs a visual check".as_slice().into(),
+            }),
+            "proof changed: 3/12\n",
+        ),
+        (
             &["finding", "route", "3/12", "--goal", "90", "--key", "route"][..],
             w::Triage::Route(w::FindingRoute { task: 90 }),
             "routed: 3/12\n",
@@ -172,6 +184,34 @@ fn finding_acts_send_their_fields_and_print_the_committed_holder() {
         assert_eq!(root.answer(call).unwrap().stdout.as_ref(), output.as_bytes());
     }
 }
+#[test]
+fn finding_file_sends_the_proof_and_its_why() {
+    let mut root = root();
+    let mut call = f::call(&[
+        "finding",
+        "file",
+        "--project",
+        "shop",
+        "--kind",
+        "qa",
+        "--proof",
+        "person",
+        "--why",
+        "needs a visual check",
+        "Glitch",
+        "-",
+        "--key",
+        "proof-filing",
+    ]);
+    *call.values.get_mut(5).unwrap() = Some(Values::One(Value::Text(b"Reproduce".as_slice().into())));
+    let call = root.submit_prepared(call, false, None);
+    let w::Request::FileFinding(file) = request(&root, call) else { panic!("FileFinding") };
+    assert_eq!(
+        (file.proof, file.proof_why.as_deref()),
+        (Some(w::FindingProof::Person), Some(b"needs a visual check".as_slice()))
+    );
+}
+
 fn triage(root: &f::Harness, call: u32) -> w::TriageFinding {
     let client::Ask::Family { scope, record } = root.adoption_bytes(call) else { panic!("family request") };
     assert_eq!(*scope, c::Scope::Project(2));
@@ -576,6 +616,9 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
                 let mut parts = row();
                 parts.goal = Some(90);
                 parts.reason = Some(b"duplicate".as_slice().into());
+                parts.kind = w::FindingKind::Qa;
+                parts.proof = w::FindingProof::Person;
+                parts.proof_why = Some(b"needs a visual check".as_slice().into());
                 parts
             },
             body: b"Boot twice".as_slice().into(),
@@ -593,7 +636,9 @@ fn finding_reads_print_areas_triager_and_the_whole_finding() {
         if json {
             f::unique_keys(&printed.stdout).unwrap();
             assert!(f::has(&printed, br#""body":"Boot twice""#));
+            assert!(f::has(&printed, br#""proof":"person","proof_why":"needs a visual check""#));
         } else {
+            assert!(f::has(&printed, b"\nproof: person, because needs a visual check\n"));
             assert!(f::has(&printed, b"filer: party 8\nfiled: 77\nhanded on: words, not code\ngoal: task 90\ndropped: duplicate\n\nBoot twice\n"));
         }
         assert_eq!(root.watches.len(), 0, "reads close the findings watch");
@@ -990,7 +1035,7 @@ fn finding_list_and_show_name_a_tier_no_longer_run() {
             f::unique_keys(&show.stdout).unwrap();
             assert!(f::has(&show, br#""cleared":null,"no_longer_run":"nightly""#));
         } else {
-            assert_eq!(show.stdout.as_ref(), "3/12 · new · red · medium · tests · task 40 · Flaky boot\nfiler: party 8\nfiled: 77\nhanded on: words, not code\nblame: none\ntier nightly, no longer run\n\nBoot twice\n".as_bytes());
+            assert_eq!(show.stdout.as_ref(), "3/12 · new · red · medium · tests · task 40 · Flaky boot\nproof: runs\nfiler: party 8\nfiled: 77\nhanded on: words, not code\nblame: none\ntier nightly, no longer run\n\nBoot twice\n".as_bytes());
         }
     }
 }
@@ -1170,7 +1215,7 @@ fn check_delivery_row(delivery: Option<w::FindingDelivery>, short: &str, holding
                 format!("3/12 · new · red · medium · tests · {holder_words} · {short} · Flaky boot\n[cut]\n");
             assert!(list.stdout.ends_with(expected.as_bytes()), "{expected}");
             let expected = format!(
-                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
+                "3/12 · new · red · medium · tests · {holder_words} · Flaky boot\nproof: runs\nfiler: party 8\nfiled: 77\n{holding_line}handed on: words, not code\n\nBoot twice\n"
             );
             assert_eq!(show.stdout.as_ref(), expected.as_bytes());
         }

@@ -2,6 +2,7 @@
 mod backstop;
 mod holdings;
 pub(super) mod home;
+mod proof;
 mod raised;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
@@ -170,6 +171,8 @@ pub(crate) fn file(area: Option<&[u8]>) -> forge::FileFinding {
         area: area.map(Into::into),
         title: b"Broken test".as_slice().into(),
         body: b"reproduce from a fresh start".as_slice().into(),
+        proof: None,
+        proof_why: None,
     }
 }
 pub(crate) fn application(driver: &mut Driver, request: Application) -> ApplicationAnswer {

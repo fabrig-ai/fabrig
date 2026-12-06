@@ -531,6 +531,8 @@ fn full_new_findings_do_not_hold_an_outside_landings_red() {
             area: None,
             title: b"Existing new finding".as_slice().into(),
             body: b"Already awaiting triage".as_slice().into(),
+            proof: None,
+            proof_why: None,
         }),
     }));
     world.until(Until::Ready);

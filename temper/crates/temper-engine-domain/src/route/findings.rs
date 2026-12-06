@@ -189,10 +189,14 @@ pub fn triage_finding(
                 Err(why) => forge::TriageFindingAnswer::Refused(why),
             };
         }
-        forge::Triage::Route(_) | forge::Triage::Backlog | forge::Triage::Drop(_) | forge::Triage::Blame(_) => {}
+        forge::Triage::Route(_)
+        | forge::Triage::Backlog
+        | forge::Triage::Drop(_)
+        | forge::Triage::Blame(_)
+        | forge::Triage::Proof(_) => {}
     }
-    let blame = match &call.act {
-        forge::Triage::Blame(_) => true,
+    let without_news = match &call.act {
+        forge::Triage::Blame(_) | forge::Triage::Proof(_) => true,
         forge::Triage::Route(_)
         | forge::Triage::Backlog
         | forge::Triage::Drop(_)
@@ -200,7 +204,7 @@ pub fn triage_finding(
         | forge::Triage::Escalate(_) => false,
     };
     let result = prepare_triage(domain, by, call, roster, named);
-    let result = if blame {
+    let result = if without_news {
         match result {
             Ok(write) => Ok(commit_without_news(domain, env, decision, write)),
             Err(why) => Err(why),

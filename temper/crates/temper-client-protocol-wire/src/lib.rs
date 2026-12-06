@@ -504,7 +504,12 @@ pub fn decode_requesting(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reques
                     return None;
                 }
             }
-            v1::Triage::Drop(_) | v1::Triage::Route(_) | v1::Triage::Backlog | v1::Triage::Repair(_) => {}
+            v1::Triage::Proof(act) if act.why.is_empty() => return None,
+            v1::Triage::Drop(_)
+            | v1::Triage::Route(_)
+            | v1::Triage::Backlog
+            | v1::Triage::Repair(_)
+            | v1::Triage::Proof(_) => {}
         },
         v1::Request::FileFinding(_)
         | v1::Request::HandFinding(_)

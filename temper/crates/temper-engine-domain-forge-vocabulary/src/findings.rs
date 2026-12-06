@@ -377,6 +377,8 @@ pub struct FileFinding {
     pub area: Option<Box<[u8]>>,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
+    pub proof: Option<FindingProof>,
+    pub proof_why: Option<Box<[u8]>>,
 }
 /// A judged landing tier's filing (temper/docs/design/domain/red-findings.md, 2 and 9).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -411,6 +413,12 @@ pub enum Triage {
     Repair(RepairAct),
     Blame(BlameAct),
     Escalate(EscalateAct),
+    Proof(ProofAct),
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProofAct {
+    pub proof: FindingProof,
+    pub why: Box<[u8]>,
 }
 /// Repair's findings past the first, and the triager's words (domain/red-repairs.md, 8).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -499,6 +507,7 @@ pub enum FindingDone {
     Dropped,
     Repaired(u64),
     Blamed,
+    ProofChanged,
     Escalated(u64),
     Deferred { until: DeferUntil, words: Box<[u8]> },
 }
@@ -659,6 +668,8 @@ pub struct FindingRow {
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<Delivery>,
     pub tests: Option<u32>,
+    pub proof: FindingProof,
+    pub proof_why: Option<Box<[u8]>>,
 }
 /// The receipt and delivery state on a holder's reads.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -801,6 +812,11 @@ impl Finding {
             no_longer_run: None,
             delivery: self.delivery(holder),
             tests: self.filed_tests,
+            proof: self.proof(),
+            proof_why: match &self.proof {
+                Some(choice) => choice.why.clone(),
+                None => None,
+            },
         }
     }
 

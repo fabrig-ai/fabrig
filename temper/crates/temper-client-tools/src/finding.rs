@@ -39,6 +39,7 @@ enum Act {
     Repair(Box<[u32]>),
     Escalate(Box<[u32]>),
     Blame(Option<Box<[u8]>>),
+    Proof,
 }
 #[derive(Debug)]
 struct Pending {
@@ -75,6 +76,7 @@ pub(crate) fn owns(call: &Call) -> bool {
         || call.tool == rows::FINDING_REPAIR_AT
         || call.tool == rows::FINDING_BLAME_AT
         || call.tool == rows::FINDING_ESCALATE_AT
+        || call.tool == rows::FINDING_PROOF_AT
 }
 pub(crate) fn call(state: &mut Findings, client: &Client, env: &Env<Limits>, called: Called, out: &mut Queue<Out>) {
     state.waiting.insert(called.call_number, called);
@@ -113,7 +115,8 @@ pub(crate) fn ready(state: &mut Findings, client: &Client, env: &Env<Limits>, ou
             | Act::Drop
             | Act::Repair(_)
             | Act::Escalate(_)
-            | Act::Blame(_) => {
+            | Act::Blame(_)
+            | Act::Proof => {
                 let key = jig::key::local(Owner::Forge.asker(), number);
                 let request = w::Requesting { request: request.expect("act request") };
                 let name = Some(crate::key::engine(
@@ -143,6 +146,21 @@ fn text(call: &Call, index: usize) -> Result<&[u8], &'static [u8]> {
         _ => Err(b"finding text or body not loaded"),
     }
 }
+fn proof(call: &Call, index: usize) -> Option<w::FindingProof> {
+    match value(call, index) {
+        Some(Value::Word(0)) => Some(w::FindingProof::Runs),
+        Some(Value::Word(1)) => Some(w::FindingProof::Test),
+        Some(Value::Word(2)) => Some(w::FindingProof::Person),
+        _ => None,
+    }
+}
+fn proof_why(call: &Call, index: usize) -> Result<Box<[u8]>, &'static [u8]> {
+    let why = text(call, index)?;
+    if why.is_empty() || why.len() > 200 {
+        return Err(b"proof why must be one line of 1 to 200 bytes");
+    }
+    Ok(why.into())
+}
 fn selected(project: &Project, me: &c::Me) -> Option<u32> {
     match project {
         Project::Number(number) => Some(*number),
@@ -165,41 +183,8 @@ fn prepare(call: &Call, me: &c::Me) -> Result<(u32, u32, Option<Box<[u8]>>, Act,
         rows::FINDING_LIST_AT => (Act::List, None),
         rows::FINDING_SHOW_AT => (Act::Show, None),
         rows::FINDING_FILE_AT => {
-            let kind = match value(call, 1) {
-                Some(Value::Word(0)) => w::FindingKind::Qa,
-                Some(Value::Word(1)) => w::FindingKind::Flake,
-                Some(Value::Word(2)) => w::FindingKind::Red,
-                Some(Value::Word(3)) => w::FindingKind::Review,
-                Some(Value::Word(4)) => w::FindingKind::Feedback,
-                _ => return Err(b"invalid finding kind"),
-            };
-            let severity = match value(call, 2) {
-                Some(Value::Word(0)) => w::Severity::Low,
-                Some(Value::Word(2)) => w::Severity::High,
-                _ => w::Severity::Medium,
-            };
-            if value(call, 3).is_some() {
-                area = Some(Box::from(text(call, 3)?));
-            }
-            let title = text(call, 4)?;
-            if title.is_empty() {
-                return Err(b"finding title must not be empty");
-            }
-            let file = {
-                let value = w::FileFinding {
-                    project,
-                    kind,
-                    severity,
-                    area: area.clone(),
-                    title: title.into(),
-                    body: text(call, 5)?.into(),
-                };
-                match value.encode(&w::CEILINGS) {
-                    Ok(_) => Ok(value),
-                    Err(problem) => Err(problem),
-                }
-            }
-            .or(Err(b"finding words past their bounds".as_slice()))?;
+            let file = prepare_file(call, project)?;
+            area.clone_from(&file.area);
             (Act::File, Some(w::Request::FileFinding(file)))
         }
         rows::FINDING_HAND_AT => {
@@ -221,6 +206,12 @@ fn prepare(call: &Call, me: &c::Me) -> Result<(u32, u32, Option<Box<[u8]>>, Act,
         rows::FINDING_REPAIR_AT | rows::FINDING_ESCALATE_AT => {
             let (act, triage) = grouped_triage(call, me, project, number)?;
             (act, Some(w::Request::TriageFinding(w::TriageFinding { project, number, act: triage })))
+        }
+        rows::FINDING_PROOF_AT => {
+            let proof = proof(call, 1).expect("required proof word");
+            let why = proof_why(call, 2)?;
+            let act = w::Triage::Proof(w::FindingProofAct { proof, why });
+            (Act::Proof, Some(w::Request::TriageFinding(w::TriageFinding { project, number, act })))
         }
         rows::FINDING_BLAME_AT => {
             let blame = blame(call)?;
@@ -258,6 +249,39 @@ fn prepare(call: &Call, me: &c::Me) -> Result<(u32, u32, Option<Box<[u8]>>, Act,
         _ => unreachable!("finding tool"),
     };
     Ok((project, number, area, act, request))
+}
+fn prepare_file(call: &Call, project: u32) -> Result<w::FileFinding, &'static [u8]> {
+    let kind = match value(call, 1) {
+        Some(Value::Word(0)) => w::FindingKind::Qa,
+        Some(Value::Word(1)) => w::FindingKind::Flake,
+        Some(Value::Word(2)) => w::FindingKind::Red,
+        Some(Value::Word(3)) => w::FindingKind::Review,
+        Some(Value::Word(4)) => w::FindingKind::Feedback,
+        _ => return Err(b"invalid finding kind"),
+    };
+    let severity = match value(call, 2) {
+        Some(Value::Word(0)) => w::Severity::Low,
+        Some(Value::Word(2)) => w::Severity::High,
+        _ => w::Severity::Medium,
+    };
+    let title = text(call, 4)?;
+    if title.is_empty() {
+        return Err(b"finding title must not be empty");
+    }
+    let file = w::FileFinding {
+        project,
+        kind,
+        severity,
+        area: if value(call, 3).is_some() { Some(text(call, 3)?.into()) } else { None },
+        title: title.into(),
+        body: text(call, 5)?.into(),
+        proof: proof(call, 6),
+        proof_why: if value(call, 7).is_some() { Some(proof_why(call, 7)?) } else { None },
+    };
+    if file.encode(&w::CEILINGS).is_err() {
+        return Err(b"finding words past their bounds");
+    }
+    Ok(file)
 }
 fn reference(call: &Call, me: &c::Me) -> Result<(u32, u32), &'static [u8]> {
     if call.tool == rows::FINDING_FILE_AT || call.tool == rows::FINDING_LIST_AT {
@@ -473,7 +497,8 @@ fn watch(state: &mut Findings, handle: Handle, pending: Pending, out: &mut Queue
         | Act::Drop
         | Act::Repair(_)
         | Act::Escalate(_)
-        | Act::Blame(_) => (None, false),
+        | Act::Blame(_)
+        | Act::Proof => (None, false),
     };
     let call = &pending.called.as_ref().expect("live list").call;
     let watching = if let Some(goal) = jig::call::number(call, 3) {
@@ -551,7 +576,8 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                     | Act::Drop
                     | Act::Repair(_)
                     | Act::Escalate(_)
-                    | Act::Blame(_) => {
+                    | Act::Blame(_)
+                    | Act::Proof => {
                         unreachable!("finding watch context")
                     }
                 },
@@ -581,7 +607,8 @@ pub(crate) fn told(state: &mut Findings, client: &Client, env: &Env<Limits>, tol
                         | Act::Drop
                         | Act::Repair(_)
                         | Act::Escalate(_)
-                        | Act::Blame(_) => {
+                        | Act::Blame(_)
+                        | Act::Proof => {
                             unreachable!("finding read context")
                         }
                     },
@@ -644,6 +671,7 @@ fn answered(
             Act::Repair(_) => &rows::FINDING_REPAIR,
             Act::Escalate(_) => &rows::FINDING_ESCALATE,
             Act::Blame(_) => &rows::FINDING_BLAME,
+            Act::Proof => &rows::FINDING_PROOF,
             Act::List | Act::Show => unreachable!("act refusal"),
         };
         let operation = jig::render::outcome::Operation::for_call(
@@ -677,7 +705,8 @@ fn answered(
                 | Act::Route
                 | Act::Backlog
                 | Act::Drop
-                | Act::Blame(_) => None,
+                | Act::Blame(_)
+                | Act::Proof => None,
             };
             let printed = render::acted(&pending, None, task, &env.limits);
             finish(pending, printed, out);
@@ -777,6 +806,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
                 w::Triage::Repair(value) => Act::Repair(value.more.clone().into_boxed()),
                 w::Triage::Escalate(value) => Act::Escalate(value.more.clone().into_boxed()),
                 w::Triage::Blame(value) => Act::Blame(value.landing.clone()),
+                w::Triage::Proof(_) => Act::Proof,
             },
         ),
         w::Request::Adopt(_)

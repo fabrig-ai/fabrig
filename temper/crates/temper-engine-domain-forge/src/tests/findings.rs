@@ -387,6 +387,8 @@ fn call() -> FileFinding {
         area: None,
         title: b"test fails".as_slice().into(),
         body: b"reproduce".as_slice().into(),
+        proof: None,
+        proof_why: None,
     }
 }
 #[test]

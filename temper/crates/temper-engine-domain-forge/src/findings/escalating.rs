@@ -157,6 +157,7 @@ impl Domain {
     pub fn check_escalation(&self, project: u32, numbers: &[u32]) -> Result<(), FindingRefusal> {
         for &number in numbers {
             let row = self.finding(project, number).ok_or(FindingRefusal::NoFinding)?;
+            super::check_unclaimed(row)?;
             if row.cleared.is_some() {
                 return Err(refuse(row, &[b" is cleared"]));
             }

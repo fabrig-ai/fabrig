@@ -112,6 +112,7 @@ record DeviceRow = f::DeviceView { at via s::wall }
 record Devices = f::DevicesView { rows slice }
 enum FindingKind = f::FindingKind both ways
 enum Severity = f::Severity both ways
+enum FindingProof = f::FindingProof both ways
 record FileFinding = f::FileFinding to domain
 enum FindingState = f::FindingState both ways
 record FindingsTriage
@@ -144,7 +145,8 @@ enum EscalateBecause = f::Because to domain
 record Escalate = f::EscalateAct to domain { more slice, choices slice }
 record FindingBlameAct by hand
 record Triaged by hand
-enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple, escalate tuple }
+record FindingProofAct = f::ProofAct to domain
+enum Triage = f::Triage to domain { route tuple, drop tuple, repair tuple, blame tuple, escalate tuple, proof tuple }
 record TriageFinding = f::TriageFinding to domain
 enum FindingRefusal = f::FindingRefusal { no_area tuple, full tuple, not_yours tuple, words tuple }
 

@@ -10,4 +10,4 @@ Prints: Each area's NAME owner OWNER, held by HOLDER: WORDS, the triager, then P
 Key: none.
 Reads the findings subject once. At most 128 findings; a cut is marked.
 --goal and --milestone take neither each other nor --state or --mine.
---json rows carry delivery, goal, reason and cleared, null where absent.
+--json rows carry proof, proof_why, delivery, goal, reason and cleared, null where absent.

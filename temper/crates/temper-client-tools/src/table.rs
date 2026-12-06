@@ -213,6 +213,7 @@ pub const TOOLS: &[&Tool] = &[
     &crate::dial::SET,
     &rows::TASK_OUTPUT,
     &crate::chat_files::FILE,
+    &rows::FINDING_PROOF,
 ];
 
 /// The handed-file download row.
