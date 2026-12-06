@@ -1100,8 +1100,8 @@ fn closed_rows_say_short_without_repeating_the_title() {
                     NeedKey::Task { task: 9, at: Some(TaskNeed::Proposal(proposal_number)) },
                 ),
                 (
-                    "held",
-                    "The Ready page waits for this decision.",
+                    "stuck",
+                    "It stopped making progress.",
                     "Ready page",
                     NeedKey::Task { task: 12, at: Some(TaskNeed::Held) },
                 ),
@@ -1837,7 +1837,7 @@ fn held_person_and_funds_cards_cut_titles_before_joining_lines() {
     let mut person = person();
     person.task.title = words(&long);
     for (row, heading) in [
-        (held_row(held), Some("The Ready page waits for this decision.")),
+        (held_row(held), Some("It stopped making progress.")),
         (held_row(funds), Some("31 of 40 used.")),
         (
             (
@@ -2156,14 +2156,11 @@ fn held_parts_release_leave_held_and_missing_hold() {
         ordered(&view);
         assert_eq!(
             styled(&view, look::FLOW_Q).name.as_deref(),
-            Some(if reason.is_some() {
-                b"The Ready page waits for this decision.".as_slice()
-            } else {
-                b"This task is stuck."
-            })
+            Some(if reason.is_some() { b"It stopped making progress.".as_slice() } else { b"This task is stuck." })
         );
         assert!(!has(&view, b"Both halves of the store task run."));
-        assert_eq!(has(&view, b"The Ready page waits"), reason.is_some());
+        assert_eq!(has(&view, b"It stopped making progress."), reason.is_some());
+        assert!(!has(&view, b"The Ready page waits"));
         assert!(skein_lib::bytes::find(styled(&view, look::NEED_KIND).name.as_ref().unwrap(), b"stuck").is_some());
         assert_eq!(styled(&view, look::RECOMMENDED).name.as_deref(), Some(b"Release".as_slice()));
         assert!(f::find(view.tree(), Role::Disclosure, b"Leave it").is_some());
@@ -2415,7 +2412,7 @@ fn closed_held_rows_show_the_sentence_and_person_rows_only_the_from_line() {
         .collect();
     assert_eq!(rows.len(), 3);
     let held = f::nodes_text(rows[1]);
-    assert!(skein_lib::bytes::find(&held, b"The Ready page waits for this decision.").is_some());
+    assert!(skein_lib::bytes::find(&held, b"It stopped making progress.").is_some());
     assert_eq!(held.windows(b"Release the runner".len()).filter(|s| *s == b"Release the runner").count(), 1);
     assert!(!rows[2].iter().any(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)));
     let person = f::nodes_text(rows[2]);
@@ -2520,8 +2517,7 @@ fn mixed_kinds_keep_each_short_and_later_order() {
         (c::ObjectKey::PersonTask(12), c::Read::PersonTask { task: 12 }, c::ReadValue::PersonTask(Box::new(person))),
     ];
     let mut root = kinds(&rows);
-    let expectations =
-        ["Accept the plan.", "The Ready page waits for this decision.", "31 of 40 used", "Review the plan"];
+    let expectations = ["Accept the plan.", "It stopped making progress.", "31 of 40 used", "Review the plan"];
     for (row, short) in rows.iter().zip(expectations) {
         let needs::Need::Card(card) =
             root.pages().needs().shown(root.pages().inbox().unwrap(), root.forge().approvals()).unwrap()

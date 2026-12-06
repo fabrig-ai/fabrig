@@ -123,6 +123,16 @@ fn hold_sentences_keep_the_first_clause_or_the_reason_and_dependency_question() 
     }
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Stalled;
     assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), b"It stopped making progress.");
+    let account = c::Part {
+        connector: temper_client_protocol_wire::FORGE,
+        kind: c::PartKind::Hold,
+        key: c::PartKey::Number(task.chip.task),
+    };
+    task.hold.as_mut().unwrap().words = Some(fixtures::needs::words("the forge did not answer; more detail"));
+    for (account, expected) in [(None, "It stopped making progress."), (Some(account), "The forge did not answer.")] {
+        task.hold.as_mut().unwrap().account = account;
+        assert_eq!(crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On).as_ref(), expected.as_bytes());
+    }
     task.hold.as_mut().unwrap().reason = c::HoldCategory::Dependency { task: 5 };
     assert_eq!(
         crate::shared::hold_sentence(Some(&task), &w, c::Budgets::On),

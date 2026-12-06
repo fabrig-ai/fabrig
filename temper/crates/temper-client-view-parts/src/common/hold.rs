@@ -79,6 +79,10 @@ fn failures(class: c::HoldFailure, hold: Option<&c::ChipHold>, w: &Words) -> Box
 }
 
 fn evidence(hold: &c::ChipHold) -> Option<(&[u8], bool)> {
+    // A stalled hold keeps connector evidence only when it names an account.
+    if hold.reason == c::HoldCategory::Stalled && hold.account.is_none() {
+        return None;
+    }
     let text = hold.words.as_ref()?;
     let bytes = text.bytes();
     let prefix = generated_prefix(hold.reason);

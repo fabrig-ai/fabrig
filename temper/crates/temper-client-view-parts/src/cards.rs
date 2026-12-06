@@ -428,7 +428,7 @@ pub(crate) fn proposal_facts(
 
 pub fn hold(b: &mut Builder, task: u64, value: &c::HoldCategory, words: &Words, budgets: c::Budgets) {
     let phrase = if hides_hold_reason(value, budgets) {
-        words.say_card(P::HeldSentence, &[])
+        words.say_card(P::StuckSentence, &[])
     } else {
         hold_phrase(task, value, words, budgets)
     };

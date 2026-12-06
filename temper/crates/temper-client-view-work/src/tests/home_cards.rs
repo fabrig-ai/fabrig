@@ -119,14 +119,17 @@ fn home_cards_and_shared_need_lines_cut_titles_before_their_prefixes() {
         let links: Vec<_> = from.iter().filter(|n| n.role == Role::Link).collect();
         assert_eq!(links.len(), 3);
         assert!(links.iter().all(|n| n.name.as_deref() == Some(cut.as_bytes())));
-        assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), "The Ready page waits for this decision.");
+        let reason = "It stopped making progress.";
+        assert_eq!(text(styled_nodes(&tree, look::ASK_QUESTION)), reason);
         assert_eq!(
             crate::shared::need_line(&need, &w, c::Budgets::On).words.as_ref(),
-            format!("{cut}: {cut}").as_bytes()
+            format!("{cut}: {reason}").as_bytes()
         );
         let open = [d::pages::findings::Need::Existing(need); 4];
         let (tree, _) = draw_all(&root, &open, &w);
-        assert!(text(styled_nodes(&tree, look::HOME_MORE)).contains(&cut));
+        let more = text(styled_nodes(&tree, look::HOME_MORE));
+        assert!(more.contains(&format!("{reason} · stuck")), "{more}");
+        assert!(!more.contains(&cut));
         assert!(!text(tree.nodes()).contains(&long));
         let (tree, _) = draw(&root, &[Need::Approval(&approval)], false, &w);
         assert!(text(styled_nodes(&tree, look::ASK_QUESTION)).starts_with(&format!("Approve {cut} on ")));
