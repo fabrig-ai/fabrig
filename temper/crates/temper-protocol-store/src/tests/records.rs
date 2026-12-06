@@ -3877,6 +3877,28 @@ fn status_written_before_findings_marks_defaults_to_none() {
     assert_eq!(records::decode(&bytes, &bounds), Ok(row));
 }
 
+#[test]
+fn status_keeps_the_stored_tone_list_independent_of_the_point_count() {
+    use skein_lib::{List, Reader};
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let row = status_findings_row(None, None);
+    let mut stored = v25::Row::decode(&v25::CEILINGS, &mut Reader::new(&records::encode(&row))).unwrap();
+    for (tones, first) in [
+        (&[][..], forge::PointTone::None),
+        (&[v25::PointTone::Landed, v25::PointTone::Trouble][..], forge::PointTone::Landed),
+    ] {
+        let v25::Value::PersonBrief(person) = &mut stored.value else { panic!("a person brief row") };
+        person.brief.as_mut().unwrap().tones = List::from_boxed(tones.into());
+        let bytes = stored.encode(&v25::CEILINGS).unwrap();
+        let read = records::decode(&bytes, &bounds).unwrap();
+        let forge::Stored::PersonBrief(person) = &read else { panic!("a person brief row") };
+        let brief = person.brief.as_ref().unwrap();
+        assert_eq!(brief.points.len(), 1);
+        assert_eq!(brief.point_tone(0), first);
+        assert_eq!(records::encode(&read), bytes, "keep exactly the stored tones");
+    }
+}
+
 const TONES_FIELD: &str = " tones: list 4 PointTone = []";
 const POINT_TONE_DECLARATION: &str = "enum PointTone { none, landed, moving, trouble, needs_you }\n";
 
@@ -3917,8 +3939,15 @@ fn status_written_before_tones_reads_with_no_tone_on_each_point() {
         .unwrap();
     assert!(work.fit(&upgrade));
     upgrade.convert(old_bytes.as_slice(), &mut output, &mut work).unwrap();
-    person.brief.as_mut().unwrap().tones = Box::new([forge::PointTone::None, forge::PointTone::None]);
-    assert_eq!(records::decode(output.as_slice(), &bounds), Ok(forge::Stored::PersonBrief(person)));
+    person.brief.as_mut().unwrap().tones = Box::default();
+    let decoded = records::decode(output.as_slice(), &bounds).unwrap();
+    let forge::Stored::PersonBrief(read) = &decoded else { panic!("a person brief row") };
+    let brief = read.brief.as_ref().unwrap();
+    for index in 0..brief.points.len() {
+        assert_eq!(brief.point_tone(index), forge::PointTone::None);
+    }
+    assert_eq!(decoded, forge::Stored::PersonBrief(person));
+    assert_eq!(records::encode(&decoded).as_ref(), output.as_slice());
 }
 
 #[test]
@@ -3970,7 +3999,7 @@ fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_
         unpaid: None,
         brief: Some(forge::Brief {
             points: Box::new([b"S".as_slice().into()]),
-            tones: Box::new([forge::PointTone::None]),
+            tones: Box::default(),
             purposes: Box::default(),
             at,
             landed: 9,

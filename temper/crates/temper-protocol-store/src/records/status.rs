@@ -13,10 +13,10 @@ pub fn status_brief_to_record(brief: &d::Brief) -> w::StatusBrief {
         let purpose = maps::status_purpose_to_record(purpose).expect(super::FITS);
         purposes.push(purpose).expect("brief purposes fit");
     }
-    let mut tones = List::with_capacity(u32::try_from(brief.points.len()).expect("bounded points"));
-    for index in 0..brief.points.len() {
-        let tone = maps::point_tone_to_record(&brief.point_tone(index));
-        tones.push(tone).expect("one tone per point");
+    // Keep the stored list as given. Readers of points supply None past its end.
+    let mut tones = List::with_capacity(u32::try_from(brief.tones.len()).expect("bounded tones"));
+    for tone in &brief.tones {
+        tones.push(maps::point_tone_to_record(tone)).expect("brief tones fit");
     }
     w::StatusBrief {
         first: first.clone(),
@@ -41,12 +41,9 @@ pub fn status_brief_to_domain(brief: w::StatusBrief) -> d::Brief {
     for purpose in brief.purposes.into_boxed() {
         purposes.push(maps::status_purpose_to_domain(purpose)).expect("brief purposes fit");
     }
-    let mut tones = List::with_capacity(points.len());
-    let mut stored_tones = brief.tones.into_boxed().into_iter();
-    for _ in &points {
-        let tone = stored_tones.next().unwrap_or(w::PointTone::None);
-        let tone = maps::point_tone_to_domain(tone);
-        tones.push(tone).expect("one tone per point");
+    let mut tones = List::with_capacity(brief.tones.len());
+    for tone in brief.tones.into_boxed() {
+        tones.push(maps::point_tone_to_domain(tone)).expect("brief tones fit");
     }
     d::Brief {
         points: points.into_boxed(),
