@@ -2,6 +2,11 @@
 
 2026-12-06. Where the tree's code lags or departs from [copy.md](copy.md).
 
+- **Not yet:** 10, *The pane*, *Its keys and its place*, and *At all*:
+  the pane's keys page nothing, at half or at all [in flight: change
+  37391].
+- **Not yet:** 10, *The quiet line*, *half*: "pane: half · Ctrl-o
+  widens · Esc folds", with no scroll keys [in flight: change 37396].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end
