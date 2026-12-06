@@ -88,6 +88,8 @@
     5).
   - *Not drawn on the web:* the terminal's first line, its list's keys and
     "Tell it something else", setting the list aside, and attending.
+  - *Its files,* sent from the composer and handed by the chat:
+    `files.md`.
 - **A chat's heading is short** (the request `chat-title`): it shows its
   title's short form, which a browser draws alone and the terminal after
   "TN · ". The short form is worked out in the view, in one function
