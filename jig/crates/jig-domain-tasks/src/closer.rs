@@ -167,6 +167,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         refused(domain, env, task, why, &problem.why.words(), out);
         return;
     }
+    // Admission marks this exact child as generated before its first publication.
     task_mut(domain, task).expect("closer's requester live").record.closer = Some(number);
     let _made = crate::domain::make_admitted(
         domain,

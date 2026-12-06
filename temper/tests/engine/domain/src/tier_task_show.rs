@@ -225,6 +225,7 @@ fn source_read(what: &c::Read) -> reads::Read {
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
         | c::Read::History { .. }
+        | c::Read::Timeline { .. }
         | c::Read::Activity { .. }
         | c::Read::ActivityBeside { .. }
         | c::Read::Inbox { .. }

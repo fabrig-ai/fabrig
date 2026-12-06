@@ -336,8 +336,9 @@ pub(crate) fn route_forge(
                     | Address::Chat { .. }
                     | Address::Talk { .. }
                     | Address::Task { .. }
-                    | Address::Home { .. }
                     | Address::Work { .. }
+                    | Address::Home { .. }
+                    | Address::WorkOverview { .. }
                     | Address::Changes { .. }
                     | Address::Team { .. }
                     | Address::Settings { .. }
@@ -644,10 +645,11 @@ fn page_needs_model(root: &Domain) -> bool {
         Address::Welcome { .. } | Address::ConnectModel { .. } | Address::NewChat => true,
         // These terminal pages do not draw setup's deployment model line.
         Address::Chat { .. } | Address::Talk { .. } | Address::Task { .. } => !root.pages.launchpad_enabled(),
-        Address::Goals { .. }
+        Address::Work { .. }
+        | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Home { .. }
         | Address::AllHome
@@ -710,7 +712,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Home { .. }
@@ -722,6 +724,7 @@ pub(crate) fn ways_progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queu
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Told
         | Address::Remembered
         | Address::Members
@@ -917,11 +920,12 @@ fn trials(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

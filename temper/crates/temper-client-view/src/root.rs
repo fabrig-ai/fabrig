@@ -174,13 +174,14 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             | temper_client_domain::Address::Chat { .. }
             | temper_client_domain::Address::Talk { .. }
             | temper_client_domain::Address::Task { .. }
+            | temper_client_domain::Address::Work { .. }
             | temper_client_domain::Address::AllHome
             | temper_client_domain::Address::Inbox { .. }
             | temper_client_domain::Address::InboxDetail { .. }
             | temper_client_domain::Address::Forges
             | temper_client_domain::Address::ConnectForge { .. }
             | temper_client_domain::Address::Home { .. }
-            | temper_client_domain::Address::Work { .. }
+            | temper_client_domain::Address::WorkOverview { .. }
             | temper_client_domain::Address::Changes { .. }
             | temper_client_domain::Address::Team { .. }
             | temper_client_domain::Address::Settings { .. }
@@ -286,7 +287,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
             view.limits.tree.text_per_node,
             &mut times,
         );
-    } else if let temper_client_domain::Address::Work { project } = root.pages().address() {
+    } else if let temper_client_domain::Address::WorkOverview { project } = root.pages().address() {
         crate::pages::work::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
     } else if let temper_client_domain::Address::Changes { project } = root.pages().address() {
         crate::pages::changes::main(&mut builder, root, &view.forge_words, &mut view.pages, *project, &mut times);
@@ -383,6 +384,20 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         crate::pages::tell::main(&mut builder, root, &view.forge_words, &mut view.pages, *project);
     } else if let temper_client_domain::Address::Task { .. } = root.pages().address() {
         view.task_main(&mut builder, root, &mut times);
+    } else if let temper_client_domain::Address::Work { .. } = root.pages().address() {
+        if view.forge_words.shell == crate::words::Shell::Browser {
+            crate::pages::work::piece::main(
+                &mut builder,
+                root,
+                &view.forge_words,
+                &mut view.pages,
+                view.rows,
+                &mut times,
+            );
+        } else {
+            builder.open(Role::Main);
+            builder.close();
+        }
     } else if let temper_client_domain::Address::ConnectModel { .. } = root.pages().address() {
         crate::pages::connect_model::main(
             &mut builder,

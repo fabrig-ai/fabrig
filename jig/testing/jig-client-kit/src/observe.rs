@@ -179,6 +179,7 @@ fn read_cards(v: &ReadValue) -> Vec<Receipt> {
         | ReadValue::Words(_)
         | ReadValue::Question(_)
         | ReadValue::Result(_)
+        | ReadValue::Timeline(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
         | ReadValue::Turn(_)

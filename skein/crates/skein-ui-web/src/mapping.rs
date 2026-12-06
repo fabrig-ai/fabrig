@@ -69,6 +69,7 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     let a = &made.attribute;
     let mut e = base(a.role, made.id.0);
     override_element(&mut e, made, look);
+    decorative_text(&mut e, made, look);
     let wrapped =
         a.role == Role::Disclosure && a.styles.iter().any(|style| look.wrapped_disclosure_names.contains(style));
     if a.role == Role::Disclosure {
@@ -159,6 +160,18 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
         return menu_element(e, made);
     }
     e
+}
+
+fn decorative_text(e: &mut Element, made: &Made, look: &Look<'_>) {
+    let a = &made.attribute;
+    if a.role == Role::Text
+        && a.name.is_none()
+        && a.description.is_none()
+        && made.text.is_empty()
+        && a.styles.iter().any(|style| look.decorative_text.contains(style))
+    {
+        e.set("aria-hidden", "true");
+    }
 }
 
 fn menu_element(mut e: Element, made: &Made) -> Element {

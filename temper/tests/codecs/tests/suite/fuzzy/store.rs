@@ -467,6 +467,7 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
                     _ => forge::BlameStrength::Unblamed,
                 },
                 landings: Box::new([forge::BlamedLanding {
+                    members: Box::new([]),
                     commit: [8; 32],
                     goals: Box::new([forge::BlamedGoal {
                         goal: rng.next_u64(),
@@ -854,6 +855,7 @@ fn draw_dial(rng: &mut Rng) -> temper_protocol_reaches::Dial {
         .expect("dial draw")
 }
 
+#[expect(clippy::too_many_lines, reason = "the fixture draws one bounded finding and its linked record variants")]
 fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, bounds: &Bounds) {
     let hand = rng.below(2) == 0;
     let many = rng.below(2) == 0;
@@ -871,6 +873,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
                 });
             }
             landings.push(forge::BlamedLanding {
+                members: Box::new([]),
                 commit: std::array::from_fn(|_| u8::try_from(rng.below(256)).expect("byte")),
                 goals: goals.into_boxed_slice(),
             });
@@ -886,6 +889,7 @@ fn finding_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rn
         })
     };
     let mut finding = forge::Finding {
+        filed_tests: None,
         project: u32::try_from(rng.below(4_294_967_296)).expect("drawn field fits"),
         number: u32::try_from(rng.below(4_294_967_295) + 1).expect("drawn field fits"),
         kind: match rng.below(5) {

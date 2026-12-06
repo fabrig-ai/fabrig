@@ -12,6 +12,20 @@ fn read_result(row: w::SummaryResult, words_cut: bool) -> d::SummaryResult {
     let w::SummaryResult { kind, words } = row;
     d::SummaryResult { kind: mapped::summary_result_kind_to_domain(kind), words, words_cut }
 }
+pub(super) fn encode_endings(value: Option<d::SummaryEndings>) -> Option<w::SummaryEndings> {
+    match value {
+        Some(value) => Some(mapped::summary_endings_to_record(&value)),
+        None => None,
+    }
+}
+
+pub(super) fn decode_endings(value: Option<w::SummaryEndings>) -> Option<d::SummaryEndings> {
+    match value {
+        Some(value) => Some(mapped::summary_endings_to_domain(value)),
+        None => None,
+    }
+}
+
 pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
     let words_cut = match &row.result {
         Some(row) => row.words_cut,
@@ -46,6 +60,8 @@ pub(super) fn encode(row: &d::TaskSummary) -> w::TaskSummary {
         deadline: value::wall(row.deadline),
         funder: mapped::funder_to_record(&row.funder),
         ended_delegates: mapped::summary_endings_to_record(&row.ended_delegates),
+        generated_closer: row.is_closer(),
+        ordinary_endings: encode_endings(row.ordinary_endings),
         attempt: row.attempt,
         activity: row.activity,
         result_position: row.result_position,
@@ -83,6 +99,8 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         deadline,
         funder,
         ended_delegates,
+        generated_closer,
+        ordinary_endings,
         attempt,
         activity,
         result_position,
@@ -123,6 +141,8 @@ pub(super) fn decode(row: w::TaskSummary) -> Result<d::TaskSummary, w::Problem> 
         deadline: value::read_wall(deadline),
         funder: mapped::funder_to_domain(funder),
         ended_delegates: mapped::summary_endings_to_domain(ended_delegates),
+        purpose: d::TaskPurpose::from_closer_marker(generated_closer),
+        ordinary_endings: decode_endings(ordinary_endings),
         attempt,
         activity,
         result_position,

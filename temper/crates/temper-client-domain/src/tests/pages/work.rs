@@ -1623,7 +1623,7 @@ const HISTORY_NEWER_MARK: u64 = 12;
 const HISTORY_WAY: &[u8] = b"gather";
 
 fn history_address() -> Address {
-    Address::Work { project: f::PROJECT }
+    Address::WorkOverview { project: f::PROJECT }
 }
 
 fn history_query(project: u32) -> c::TaskQuery {
@@ -1847,7 +1847,7 @@ fn leaving_work_or_changing_reader_fences_the_old_reply() {
     {
         let (mut f, old) = history_open();
         let mut me = f.root.pages().me(f.root.client()).unwrap().clone();
-        let address = Address::Work { project };
+        let address = Address::WorkOverview { project };
         let out = match boundary {
             Boundary::Leave => {
                 super::welcome::event(&mut f.root, Event::Went { place: Place::Address(Address::Home { project }) });

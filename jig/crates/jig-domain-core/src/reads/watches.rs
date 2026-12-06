@@ -561,6 +561,7 @@ fn from_store(
         | Answer::Processes(_)
         | Answer::Output(_)
         | Answer::Document(_)
+        | Answer::Timeline(_)
         | Answer::Page(_)
         | Answer::None(_) => Err(views::End::Gone),
     }

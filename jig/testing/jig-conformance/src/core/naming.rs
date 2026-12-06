@@ -5,6 +5,7 @@ use jig_domain_notes as notes;
 
 /// Project and task names carried by a durable row, independently of live arenas.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "the referee names every durable key family")]
 pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
     let mut name = r::Naming { row: r::Row::Core(key.clone()), project: None, task: None, outlives: None };
     match key {
@@ -45,6 +46,9 @@ pub fn naming(key: &core::Key, record: &core::Record) -> Option<r::Naming> {
             | tasks::Key::Stub(task)
             | tasks::Key::History { task, .. }
             | tasks::Key::Attempt { task, .. }
+            | tasks::Key::Timeline { task, .. }
+            | tasks::Key::TimelineSeal(task)
+            | tasks::Key::TimelineIndex { source: task, .. }
             | tasks::Key::Hold { task, .. }
             | tasks::Key::Activity { task, .. }
             | tasks::Key::Delegate { task, .. }
@@ -164,6 +168,9 @@ fn record_names(record: &core::Record, name: &mut r::Naming) {
             | tasks::Stored::Delegate(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::ClosedLedger(_)
             | tasks::Stored::History(_)

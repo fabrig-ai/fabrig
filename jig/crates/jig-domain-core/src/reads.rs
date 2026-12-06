@@ -39,6 +39,7 @@ pub mod rows;
 pub mod run_task;
 pub mod settings;
 pub mod task_text;
+mod timeline;
 mod turn;
 pub(crate) mod withheld;
 pub use task_text::task_text_from_row;
@@ -208,6 +209,7 @@ fn terminal_with(to: ReadTo, answer: Answer, facts: Option<ApplicationFacts>) ->
 
 pub(crate) fn scope(read: &Read) -> Option<Scope> {
     match read {
+        Read::Timeline { task, .. } => Some(Scope::Timeline { task: *task }),
         Read::TaskText { task, field, from } => Some(Scope::TaskText { task: *task, field: *field, from: *from }),
         Read::Task { task } => Some(Scope::Task { task: *task }),
         Read::Proposal { proposer, proposal } => Some(Scope::Proposal { proposer: *proposer, proposal: *proposal }),
@@ -258,7 +260,8 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         | Read::ScopedNotes { from, .. }
         | Read::Spend { from, .. } => from.as_ref(),
         Read::Activity { before, .. } => before.as_ref(),
-        Read::ActivityBeside { .. }
+        Read::Timeline { .. }
+        | Read::ActivityBeside { .. }
         | Read::Waits { .. }
         | Read::Processes { .. }
         | Read::Output { .. }
@@ -319,6 +322,7 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         | Read::Revisions { .. }
         | Read::Application { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -349,6 +353,7 @@ fn backwards(scope: &Scope) -> bool {
         | Scope::Reply { .. }
         | Scope::Turn { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { .. }
         | Scope::Inbox {
             group:
@@ -393,6 +398,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         | Read::Reply { .. }
         | Read::Turn { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -563,6 +569,7 @@ fn start_run(
             | Read::Reply { .. }
             | Read::Turn { .. }
             | Read::EndedDelegates { .. }
+            | Read::Timeline { .. }
             | Read::History { .. }
             | Read::Activity { .. }
             | Read::ActivityBeside { .. }
@@ -706,6 +713,7 @@ fn start_for_party(
         | Read::Reply { .. }
         | Read::Turn { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -743,6 +751,7 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         | Read::Reply { .. }
         | Read::Turn { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -805,6 +814,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Reply { .. }
         | Read::Turn { .. }
         | Read::EndedDelegates { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::Inbox { .. }
@@ -826,6 +836,13 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         | Read::Application { .. } => None,
     };
     let mut stored = false;
+    if let Read::Timeline { after, .. } = read {
+        let after_store = match after {
+            Some(after) => Some(Position::Timeline(*after)),
+            None => None,
+        };
+        return Some(ReadStart { after_live: None, after_store, stored: true });
+    }
     match cursor(read) {
         Some(Cursor::Live { scope, after, store_after }) => {
             if Some(scope) != target.as_ref() {
@@ -978,6 +995,7 @@ fn start_jig(
             | Read::Reply { .. }
             | Read::Turn { .. }
             | Read::EndedDelegates { .. }
+            | Read::Timeline { .. }
             | Read::History { .. }
             | Read::Activity { .. }
             | Read::Inbox { .. }
@@ -1006,6 +1024,7 @@ fn start_jig(
     load_read(core, slot, Pending { destination, sign_in, party, range, tasks, parts: None })
 }
 
+#[expect(clippy::too_many_lines, reason = "each read destination keeps its own completion checks")]
 pub(crate) fn loaded(
     core: &mut Core,
     env: &Env<Limits>,
@@ -1095,6 +1114,15 @@ pub(crate) fn loaded(
                 engine_store::Failure::Busy | engine_store::Failure::Failed | engine_store::Failure::Unread,
             ) => Answer::None(Why::Busy),
             engine_store::Answer::Failed(engine_store::Failure::Gone) => Answer::None(Why::Gone),
+            engine_store::Answer::Rows(engine_store::Rows::Timeline(value)) => {
+                if let Some(project) = person_project
+                    && value.project != project
+                {
+                    Answer::None(Why::Unknown)
+                } else {
+                    timeline::completed(core, &pending.range, *value)
+                }
+            }
             engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => {
                 retained = retained_facts(core, &env.limits, pending, &rows, next.as_ref());
                 if let Some(project) = person_project {

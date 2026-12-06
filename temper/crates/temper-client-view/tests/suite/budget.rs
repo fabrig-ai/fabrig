@@ -215,7 +215,7 @@ mod tests {
                     assert!(kit::find(tree, skein_ui::Role::Region, name.as_bytes()).is_some(), "{name}");
                 }
             }
-            Address::Work { .. } => drawn_history(tree, project, main),
+            Address::WorkOverview { .. } => drawn_history(tree, project, main),
             Address::Goals { filter, .. } => {
                 for (ended, lines) in [(false, &project.goals), (true, &project.ended)] {
                     for (n, line) in lines.iter().enumerate() {
@@ -388,7 +388,7 @@ mod tests {
                 "each retained key keeps its route and identity"
             );
         }
-        let members: &[&str] = if let Address::Work { .. } = address {
+        let members: &[&str] = if let Address::WorkOverview { .. } = address {
             assert!(root.pages().goals().is_none());
             assert!(root.pages().milestones().is_none());
             assert!(root.pages().chats().is_none());
@@ -470,7 +470,7 @@ mod tests {
     }
     #[test]
     fn work_draws_live_and_ended_in_one_opening_batch() {
-        both(Address::Work { project: PROJECT });
+        both(Address::WorkOverview { project: PROJECT });
     }
     #[test]
     fn goals_all() {

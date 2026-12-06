@@ -58,7 +58,8 @@ pub(super) fn scope_allowed(core: &Core, party: u64, scope: &Scope) -> bool {
             Some(project) => project_allowed(core, party, project),
             None => true,
         },
-        Scope::TaskText { task, .. }
+        Scope::Timeline { task }
+        | Scope::TaskText { task, .. }
         | Scope::Task { task }
         | Scope::Escalation { task }
         | Scope::Question { task, .. }
@@ -162,6 +163,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
             | Read::Reply { .. }
             | Read::Turn { .. }
             | Read::EndedDelegates { .. }
+            | Read::Timeline { .. }
             | Read::History { .. }
             | Read::Activity { .. }
             | Read::ActivityBeside { .. }
@@ -227,6 +229,7 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 | Read::Reply { .. }
                 | Read::Turn { .. }
                 | Read::EndedDelegates { .. }
+                | Read::Timeline { .. }
                 | Read::History { .. }
                 | Read::Activity { .. }
                 | Read::ActivityBeside { .. }
@@ -370,6 +373,7 @@ fn is_page(scope: &Scope) -> bool {
         | Scope::TaskOwnRows { .. }
         | Scope::TaskRows { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { .. }
         | Scope::Activity { .. }
         | Scope::Inbox { .. }
@@ -433,6 +437,7 @@ pub(super) fn from_store(
         | Scope::ProposalRemains { .. }
         | Scope::TaskOwnRows { .. }
         | Scope::TaskRows { .. } => unreachable!("erasure scopes are core-only"),
+        Scope::Timeline { .. } => Answer::None(Why::Unknown),
         Scope::SettingsHistory { .. } => super::settings::from_store(core, limits, range, raw, next),
         Scope::Tasks { .. }
         | Scope::TaskText { .. }
@@ -511,6 +516,9 @@ fn person_row_project(row: &Row, project: u32) -> bool {
             | tasks::Stored::Activity(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::PlacedHold(_)
             | tasks::Stored::Summary(_)
@@ -760,6 +768,7 @@ fn object(
                 | Scope::Reply { .. }
                 | Scope::Turn { .. }
                 | Scope::EndedDelegates { .. }
+                | Scope::Timeline { .. }
                 | Scope::History { .. }
                 | Scope::Activity { .. }
                 | Scope::Inbox { .. }
@@ -848,6 +857,9 @@ fn object(
                 | tasks::Stored::Ended(_)
                 | tasks::Stored::Activity(_)
                 | tasks::Stored::Attempt(_)
+                | tasks::Stored::Timeline(_)
+                | tasks::Stored::TimelineIndex(_)
+                | tasks::Stored::TimelineSeal(_)
                 | tasks::Stored::Hold(_)
                 | tasks::Stored::PlacedHold(_)
                 | tasks::Stored::Summary(_)
@@ -1065,6 +1077,7 @@ fn object(
         | Scope::TaskOwnRows { .. }
         | Scope::TaskRows { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { .. }
         | Scope::Activity { .. }
         | Scope::Inbox { .. }
@@ -1100,6 +1113,9 @@ fn page_row(core: &Core, limits: &Limits, range: &Range, row: Row) -> Result<Opt
                 Record::Tasks(
                     tasks::Stored::History(_)
                     | tasks::Stored::Attempt(_)
+                    | tasks::Stored::Timeline(_)
+                    | tasks::Stored::TimelineIndex(_)
+                    | tasks::Stored::TimelineSeal(_)
                     | tasks::Stored::Hold(_)
                     | tasks::Stored::Activity(_)
                     | tasks::Stored::PersonProposal(_)
@@ -1208,6 +1224,7 @@ fn page_row(core: &Core, limits: &Limits, range: &Range, row: Row) -> Result<Opt
         | Scope::Result { .. }
         | Scope::Reply { .. }
         | Scope::SettingsHistory { .. }
+        | Scope::Timeline { .. }
         | Scope::Turn { .. } => Ok(None),
     }
 }
@@ -1232,6 +1249,7 @@ fn inbox_contexts(scope: &Scope, rows: u32) -> Option<List<documents::InboxSelec
         | Scope::Reply { .. }
         | Scope::Turn { .. }
         | Scope::EndedDelegates { .. }
+        | Scope::Timeline { .. }
         | Scope::History { .. }
         | Scope::Activity { .. }
         | Scope::Tasks { .. }
@@ -1255,6 +1273,9 @@ fn inbox_selection_row(limits: &Limits, row: &Row) -> Result<Option<documents::I
             tasks::Stored::Activity(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Live(_)
             | tasks::Stored::Ended(_)
@@ -1312,6 +1333,9 @@ fn inbox_row(
             tasks::Stored::Activity(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Live(_)
             | tasks::Stored::Ended(_)
@@ -1617,7 +1641,10 @@ fn hold_record(record: &Record) -> Option<&tasks::HoldRow> {
     match record {
         Record::Tasks(tasks::Stored::Hold(value)) => Some(value),
         Record::Tasks(
-            tasks::Stored::Attempt(_)
+            tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
+            | tasks::Stored::Attempt(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::PersonProposal(_)
             | tasks::Stored::History(_)
@@ -1656,6 +1683,9 @@ fn activity_record(record: &Record) -> Option<&tasks::ActivityLine> {
             tasks::Stored::PersonProposal(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Live(_)
             | tasks::Stored::Ended(_)
@@ -1746,6 +1776,9 @@ fn ledger(record: &Record) -> Option<&tasks::FundingRecord> {
             | tasks::Stored::PersonProposal(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Live(_)
             | tasks::Stored::Ended(_)
@@ -1792,8 +1825,10 @@ fn inbox_key_allowed(group: Group, task: u64, object: documents::InboxObject, ke
     }
 }
 
+#[expect(clippy::too_many_lines, reason = "each query has separate owner and cursor positions")]
 pub(super) fn position_allowed(scope: &Scope, position: &Position) -> bool {
     match position {
+        Position::Timeline(value) => scope == &Scope::Timeline { task: value.task },
         Position::Inbox { task, object, key, .. } => match scope {
             Scope::Inbox { group, .. } => inbox_key_allowed(*group, *task, *object, key),
             Scope::EndedTasks
@@ -1813,6 +1848,7 @@ pub(super) fn position_allowed(scope: &Scope, position: &Position) -> bool {
             | Scope::Reply { .. }
             | Scope::Turn { .. }
             | Scope::EndedDelegates { .. }
+            | Scope::Timeline { .. }
             | Scope::History { .. }
             | Scope::Activity { .. }
             | Scope::Tasks { .. }
@@ -1873,6 +1909,7 @@ pub(super) fn position_allowed(scope: &Scope, position: &Position) -> bool {
                 | Scope::ProposalRemains { .. }
                 | Scope::TaskOwnRows { .. }
                 | Scope::TaskRows { .. }
+                | Scope::Timeline { .. }
                 | Scope::SettingsHistory { .. } => false,
                 Scope::Spend { project } => match kind {
                     KeyKind::Ledger(owner) => *project == jig_domain_people::DEPLOYMENT || owner == *project,
@@ -1929,6 +1966,9 @@ fn key_kind(key: &Key) -> KeyKind {
             | tasks::Key::ClosedLedger(
                 tasks::Funder::Task(_) | tasks::Funder::Pool { .. } | tasks::Funder::Recurring { .. },
             )
+            | tasks::Key::Timeline { .. }
+            | tasks::Key::TimelineIndex { .. }
+            | tasks::Key::TimelineSeal(_)
             | tasks::Key::PlacedHold(_)
             | tasks::Key::Summary(_)
             | tasks::Key::Retention { .. }

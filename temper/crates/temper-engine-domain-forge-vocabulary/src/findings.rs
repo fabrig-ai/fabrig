@@ -71,6 +71,8 @@ pub struct Finding {
     pub goal: Option<u64>,
     pub reason: Option<Box<[u8]>>,
     pub signature: Option<FindingSignature>,
+    /// Number of enumerated tests at filing, before any subsequent verdict.
+    pub filed_tests: Option<u32>,
     pub seen: Option<u32>,
     pub blame: Option<FindingBlame>,
     pub cleared: Option<FindingCleared>,
@@ -276,6 +278,12 @@ pub enum BlameStrength {
 pub struct BlamedLanding {
     pub commit: skein_forge::api::Commit,
     pub goals: Box<[BlamedGoal]>,
+    pub members: Box<[BlamedMember]>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct BlamedMember {
+    pub change: u64,
+    pub piece: Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct BlamedGoal {
@@ -539,16 +547,16 @@ pub enum FindingsFilter {
     Triage { state: Option<FindingState>, mine: bool },
     Goal(u64),
     Milestone(u64),
+    Piece(u64),
 }
 /// Filters are part of the subject identity; each write marks the ten triage keys.
 #[must_use]
 pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
     let (state, mine) = match filter {
         FindingsFilter::Triage { state, mine } => (state, mine),
-        FindingsFilter::Goal(goal) => return if goal < (1 << 41) { Some((1 << 62) | (1 << 41) | goal) } else { None },
-        FindingsFilter::Milestone(milestone) => {
-            return if milestone < (1 << 41) { Some((1 << 62) | (1 << 42) | milestone) } else { None };
-        }
+        FindingsFilter::Goal(task) => return work_subject(41, task),
+        FindingsFilter::Milestone(task) => return work_subject(42, task),
+        FindingsFilter::Piece(task) => return work_subject(43, task),
     };
     let state = match state {
         None => 0,
@@ -559,6 +567,9 @@ pub fn findings_subject(project: u32, filter: FindingsFilter) -> Option<u64> {
     };
     Some((1 << 59) | (state << 33) | (u64::from(mine) << 32) | u64::from(project))
 }
+fn work_subject(bit: u32, task: u64) -> Option<u64> {
+    if task < (1 << 41) { Some((1 << 62) | (1 << bit) | task) } else { None }
+}
 #[must_use]
 pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     let number = subject & ((1_u64 << 41).saturating_sub(1));
@@ -567,6 +578,9 @@ pub fn findings_filter(subject: u64, project: u32) -> Option<FindingsFilter> {
     }
     if subject == ((1_u64 << 62_u32) | (1_u64 << 42_u32) | number) {
         return Some(FindingsFilter::Milestone(number));
+    }
+    if Some(subject) == work_subject(43, number) {
+        return Some(FindingsFilter::Piece(number));
     }
     for state in [
         None,
@@ -685,8 +699,38 @@ pub struct Findings {
     pub triager: Option<AreaOwner>,
     pub holder: Holder,
     pub cut: bool,
+    pub reds_owed: u32,
     pub areas_from: Option<AreaRevision>,
 }
+/// A page of the events attributable to one project and piece (domain/red-findings.md, 10.1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RedHistory {
+    pub events: Box<[RedEvent]>,
+    pub next: Option<RedCursor>,
+}
+
+/// The cursor is opaque off the forge. It includes a scoped mark and an exclusive event key.
+pub type RedCursor = [u8; 41];
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RedEvent {
+    pub finding: u32,
+    pub at: Wall,
+    pub kind: RedEventKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RedEventKind {
+    Filed { tests: Option<u32> },
+    Cleared,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum RedHistoryRefusal {
+    Stale,
+    Refused,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingAnswer {
     pub row: FindingRow,
@@ -696,6 +740,39 @@ pub struct FindingAnswer {
     pub outlook: Box<[u8]>,
 }
 impl Finding {
+    /// Attribution uses retained landing evidence, not a finding's current route.
+    #[must_use]
+    pub fn blamed_on(&self, filter: FindingsFilter) -> bool {
+        let Some(blame) = &self.blame else { return false };
+        for landing in &blame.landings {
+            match filter {
+                FindingsFilter::Goal(task) => {
+                    for goal in &landing.goals {
+                        if goal.goal == task {
+                            return true;
+                        }
+                    }
+                }
+                FindingsFilter::Milestone(task) => {
+                    for goal in &landing.goals {
+                        if goal.milestone == Some(task) {
+                            return true;
+                        }
+                    }
+                }
+                FindingsFilter::Piece(task) => {
+                    for member in &landing.members {
+                        if member.change == task || member.piece == Some(task) {
+                            return true;
+                        }
+                    }
+                }
+                FindingsFilter::Triage { .. } => return false,
+            }
+        }
+        false
+    }
+
     #[must_use]
     #[expect(clippy::manual_map, reason = "step code lists options without closures")]
     pub fn row(&self, holder: Holder) -> FindingRow {
@@ -828,9 +905,14 @@ pub(crate) fn blame_bytes(blame: &FindingBlame) -> Option<u64> {
         held = held.checked_add(skein_lib::len_u64(moved.why.len()))?;
     }
     for landing in &blame.landings {
-        held = held.checked_add(
-            skein_lib::len_u64(landing.goals.len()).checked_mul(u64::try_from(size_of::<BlamedGoal>()).ok()?)?,
-        )?;
+        held = held
+            .checked_add(
+                skein_lib::len_u64(landing.goals.len()).checked_mul(u64::try_from(size_of::<BlamedGoal>()).ok()?)?,
+            )?
+            .checked_add(
+                skein_lib::len_u64(landing.members.len())
+                    .checked_mul(u64::try_from(size_of::<BlamedMember>()).ok()?)?,
+            )?;
     }
     Some(held)
 }

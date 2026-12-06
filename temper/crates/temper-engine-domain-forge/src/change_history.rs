@@ -51,6 +51,7 @@ pub(crate) fn step(d: &Domain, row: &ChangeRow, what: history::What) -> history:
         operation: history::Operation::Own,
         attempt: 0,
         source_at: None,
+        destination: None,
     }
 }
 
@@ -238,6 +239,7 @@ pub(crate) fn conflict(d: &mut Domain, wall: Wall, row: &mut ChangeRow, out: &mu
     let mut event = step(d, row, history::What::Conflict { with: history::With::Branch, files: 0, left: None });
     event.head = row.change.last_head;
     event.base = base(d, row);
+    event.destination = destination(&row.base);
     write(d, wall, row, event, out);
 }
 
@@ -246,6 +248,7 @@ pub(crate) fn advanced(
     wall: Wall,
     row: &mut ChangeRow,
     prior: &change::Change,
+    observed: Option<&Pull>,
     out: &mut Queue<Request>,
 ) {
     if row.change.resolutions > prior.resolutions
@@ -259,6 +262,15 @@ pub(crate) fn advanced(
     {
         let mut event = step(d, row, history::What::Landed);
         event.head = Some(head);
+        event.destination = if let Some(branch) = turn_destination(d, row.task, head) {
+            landed_destination(d, row, branch)
+        } else if let Some(pull) = observed
+            && pull.merged == Some(head)
+        {
+            landed_destination(d, row, &pull.base)
+        } else {
+            None
+        };
         write(d, wall, row, event, out);
     }
     if prior.state == row.change.state {
@@ -295,4 +307,31 @@ pub(crate) fn advanced(
     let mut event = step(d, row, history::What::After { verdict });
     event.head = crate::domain::landed_commit(&row.change.state);
     write(d, wall, row, event, out);
+}
+
+/// The member's handed prefix names the train's destination, not its temporary round branch.
+fn turn_destination(d: &Domain, change: u64, head: Commit) -> Option<&[u8]> {
+    let task = d.landing_of(change)?;
+    let landing = &d.landing.rows.get(&task)?.landing;
+    for member in &landing.members {
+        if member.change == change && member.landed == Some(head) {
+            return Some(&landing.branch);
+        }
+    }
+    None
+}
+
+pub(crate) fn destination(branch: &[u8]) -> Option<history::Destination> {
+    if branch.is_empty() || branch.len() > skein_lib::usize_of(crate::PANEL_NAME_BYTES) {
+        return None;
+    }
+    Some(history::Destination { branch: branch.into(), landing_branch: None })
+}
+
+pub(crate) fn landed_destination(d: &Domain, row: &ChangeRow, branch: &[u8]) -> Option<history::Destination> {
+    let mut destination = destination(branch)?;
+    if let Some(repository) = d.repository(row.repository) {
+        destination.landing_branch = Some(repository.landing.as_ref() == branch);
+    }
+    Some(destination)
 }

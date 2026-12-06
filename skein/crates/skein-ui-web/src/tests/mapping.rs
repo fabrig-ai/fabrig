@@ -705,3 +705,23 @@ fn a_meter_maps_its_range_and_words_on_default_and_override_tags() {
     assert_eq!(element.attribute("role"), Some("meter"));
     assert_eq!(element.attribute("aria-valuetext"), Some("29% used"));
 }
+
+#[test]
+fn only_empty_text_markers_opt_into_aria_hidden() {
+    let look = crate::Look { decorative_text: &[fixtures::MARK], ..fixtures::look() };
+    for (mark, run, expected) in [
+        (true, false, r#"<span data-node="1" aria-hidden="true" class="test-mark"></span>"#),
+        (true, true, r#"<span data-node="1" class="test-mark">&lt;run&gt;</span>"#),
+        (false, false, r#"<span data-node="1"></span>"#),
+    ] {
+        let mut made = fixtures::made(Role::Text);
+        if mark {
+            property(&mut made, Property::Style);
+        }
+        if run {
+            property(&mut made, Property::Run(Run::Plain));
+        }
+        let element = mapping::element(&made, &look, b"/", Primary::Control, &Words::ENGLISH);
+        assert_eq!(dom::print(&element), expected);
+    }
+}

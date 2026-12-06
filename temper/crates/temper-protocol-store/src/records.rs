@@ -77,6 +77,7 @@ pub fn encode(value: &d::Stored) -> Box<[u8]> {
         d::Stored::HistoryChange(row) => w::Value::HistoryChange(history::encode_change_index(row)),
         d::Stored::HistoryLanding(row) => w::Value::HistoryLanding(history::encode_landing_index(row)),
         d::Stored::HistoryLast(row) => w::Value::HistoryLast(history::encode_last(row)),
+        d::Stored::HistoryWall(row) => w::Value::HistoryWall(crate::generated::store::history_wall_to_record(row)),
 
         d::Stored::Follow(row) => w::Value::Follow(Box::new(follows::encode(row))),
         d::Stored::Closer(row) => w::Value::Closer(closer::encode(row)),
@@ -209,6 +210,7 @@ fn decode_value(bytes: &[u8], bounds: &Bounds, key: Option<&[u8]>) -> Result<d::
         w::Value::HistoryChange(row) => d::Stored::HistoryChange(history::decode_change_index(row)),
         w::Value::HistoryLanding(row) => d::Stored::HistoryLanding(history::decode_landing_index(row)),
         w::Value::HistoryLast(row) => d::Stored::HistoryLast(history::decode_last(row)),
+        w::Value::HistoryWall(row) => d::Stored::HistoryWall(crate::generated::store::history_wall_to_domain(row)),
 
         w::Value::Follow(row) => d::Stored::Follow(follows::decode(*row, bounds)?),
         w::Value::Closer(row) => d::Stored::Closer(closer::decode(row)),

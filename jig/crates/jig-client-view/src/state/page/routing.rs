@@ -439,6 +439,7 @@ pub(crate) fn read_result(
         Source::Window { .. } | Source::Watch(_) | Source::Card(_) => {}
     }
     let inbox_read = match &receipt.what {
+        Read::Timeline { .. } => return,
         Read::History { subtree, .. } => {
             if *subtree != domain.task_page.subtree_history {
                 return;
@@ -555,7 +556,8 @@ fn read_value(
     lent: &jig_client::Client,
 ) {
     match value {
-        ReadValue::Me(_)
+        ReadValue::Timeline(_)
+        | ReadValue::Me(_)
         | ReadValue::Inbox(_)
         | ReadValue::EndedPage(_)
         | ReadValue::Spend(_)
@@ -652,6 +654,7 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
             | ReadValue::Result(_)
             | ReadValue::EndedPage(_)
             | ReadValue::Spend(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)
@@ -684,6 +687,7 @@ fn owner_project_read_valid(domain: &Ui, token: Token, result: &ReadResult) -> b
         | Read::PersonTask { .. }
         | Read::Result { .. }
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -724,6 +728,7 @@ fn owner_inbox_read_valid(
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)
@@ -758,6 +763,7 @@ fn owner_inbox_read_valid(
         | Read::PersonTask { .. }
         | Read::Result { .. }
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -795,6 +801,7 @@ fn owner_inbox_read_valid(
     true
 }
 
+#[expect(clippy::too_many_lines, reason = "the view explicitly routes each existing owner value")]
 fn received_value(
     domain: &mut Ui,
     env: &Env<crate::Config>,
@@ -826,6 +833,7 @@ fn received_value(
             | Read::PersonTask { .. }
             | Read::Result { .. }
             | Read::Ended { .. }
+            | Read::Timeline { .. }
             | Read::History { .. }
             | Read::Activity { .. }
             | Read::ActivityBeside { .. }
@@ -861,6 +869,7 @@ fn received_value(
                 | Read::PersonTask { .. }
                 | Read::Result { .. }
                 | Read::Ended { .. }
+                | Read::Timeline { .. }
                 | Read::History { .. }
                 | Read::Activity { .. }
                 | Read::ActivityBeside { .. }
@@ -893,6 +902,7 @@ fn received_value(
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
+        | ReadValue::Timeline(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
         | ReadValue::Turn(_)
@@ -1021,6 +1031,7 @@ fn ended_read_valid(domain: &Ui, token: Token, result: &ReadResult, lent: &jig_c
         | ReadValue::Question(_)
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
+        | ReadValue::Timeline(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
         | ReadValue::Turn(_)
@@ -1050,6 +1061,7 @@ fn ended_read_task(what: &Read) -> Option<u64> {
         | Read::Question { .. }
         | Read::PersonTask { .. }
         | Read::Result { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -1083,6 +1095,7 @@ fn spend_read_project(what: &Read) -> Option<u32> {
         | Read::PersonTask { .. }
         | Read::Result { .. }
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -1132,6 +1145,7 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
             | ReadValue::EndedPage(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)
@@ -1164,6 +1178,7 @@ fn owner_escalation_read_valid(domain: &Ui, token: Token, result: &ReadResult, l
         | Read::PersonTask { .. }
         | Read::Result { .. }
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }

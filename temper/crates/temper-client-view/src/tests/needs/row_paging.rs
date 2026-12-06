@@ -160,12 +160,15 @@ fn settle(root: &mut d::Domain, out: &mut Queue<d::Request>, size: u64, total: u
                         cut: false,
                     }),
                     w::Watch::Findings(subject) => wire::findings(&w::Findings {
+                        reds_owed: 0,
                         project: subject.project,
                         rows: List::from_boxed(
                             if subject.project == f::PROJECT
                                 && !match subject.filter {
                                     w::FindingsFilter::Triage(filter) => filter.mine,
-                                    w::FindingsFilter::Goal(_) | w::FindingsFilter::Milestone(_) => false,
+                                    w::FindingsFilter::Goal(_)
+                                    | w::FindingsFilter::Milestone(_)
+                                    | w::FindingsFilter::Piece(_) => false,
                                 }
                             {
                                 f::groups::bugs()

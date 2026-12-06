@@ -95,7 +95,7 @@ fn command(query: &w::HistoryRead, after: Option<&[u8; 17]>, out: &mut Text) {
     out.number(u64::from(query.project));
     match &query.of {
         w::HistoryOf::Project => {}
-        w::HistoryOf::Change(task) => {
+        w::HistoryOf::Change(task) | w::HistoryOf::ChangeWall(task) => {
             out.put(b" --change ");
             out.number(task.task);
         }

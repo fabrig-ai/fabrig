@@ -17,6 +17,7 @@ pub mod follows;
 pub mod forges;
 mod form;
 pub mod github;
+pub mod history;
 pub mod listed;
 pub mod making;
 pub mod me;

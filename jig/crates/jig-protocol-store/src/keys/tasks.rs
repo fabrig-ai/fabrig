@@ -5,6 +5,22 @@ use skein_lib::Wall;
 #[expect(clippy::too_many_lines, reason = "one arm per durable tasks key keeps their tags together")]
 pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
     match key {
+        Key::Timeline { task, number } => {
+            writer.tag(34);
+            writer.u64(*task);
+            writer.u64(*number);
+        }
+        Key::TimelineIndex { address, at, source, number } => {
+            writer.tag(35);
+            writer.u64(*address);
+            writer.u64(at.raw());
+            writer.u64(*source);
+            writer.u64(*number);
+        }
+        Key::TimelineSeal(task) => {
+            writer.tag(36);
+            writer.u64(*task);
+        }
         Key::Work(root) => {
             writer.tag(32);
             writer.u64(*root);
@@ -127,6 +143,14 @@ pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
 }
 pub(super) fn read(reader: &mut KeyReader<'_>) -> Option<Key> {
     Some(match reader.tag()? {
+        34 => Key::Timeline { task: reader.u64()?, number: reader.u64()? },
+        35 => Key::TimelineIndex {
+            address: reader.u64()?,
+            at: Newest::from_raw(reader.u64()?),
+            source: reader.u64()?,
+            number: reader.u64()?,
+        },
+        36 => Key::TimelineSeal(reader.u64()?),
         32 => Key::Work(reader.u64()?),
         33 => Key::EndedWorkByProject {
             project: u32::try_from(reader.u64()?).ok()?,

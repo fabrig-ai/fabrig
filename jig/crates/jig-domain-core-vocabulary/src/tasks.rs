@@ -24,10 +24,10 @@ pub use jig_domain_tasks::{
     STOOD_WORDS, SUMMARY_TEXT, SavedEffort, SavedResource, Scope, Scopes, Session, SessionEnd, Setting, SettingEdit,
     SettingHead, Settings, SettingsOutcome, SettingsRevision, Spec, Stage, Status, Stored, Stub, Subscription,
     SubscriptionKind, SummaryEnding, SummaryEndings, SummaryResult, SummaryResultKind, SuspendWhy, Suspended,
-    Suspension, Symbol, Talk, TaskRecord, TaskResult, TaskSummary, TemplateBudget, TemplateDeadline, Tools, Tracking,
-    Tries, Update, UpdateObject, VERDICT_FIELDS, Verdict, WAIT_WORDS, WakePolicy, WakeRule, Was, Why, Word,
-    WorkRecipes, WorkRecord, Writer, WriterSlot, finish_requested, freeing_count, hold_words, shaped, stored_bytes,
-    subscription_capacity, summary_bytes, terminal_bytes, valid_authority, valid_contract, valid_spec,
+    Suspension, Symbol, Talk, TaskPurpose, TaskRecord, TaskResult, TaskSummary, TemplateBudget, TemplateDeadline,
+    Tools, Tracking, Tries, Update, UpdateObject, VERDICT_FIELDS, Verdict, WAIT_WORDS, WakePolicy, WakeRule, Was, Why,
+    Word, WorkRecipes, WorkRecord, Writer, WriterSlot, finish_requested, freeing_count, hold_words, shaped,
+    stored_bytes, subscription_capacity, summary_bytes, terminal_bytes, valid_authority, valid_contract, valid_spec,
 };
 
 /// Gathering executor classification.
@@ -39,3 +39,5 @@ pub mod gathering {
 pub mod recipes {
     pub use jig_domain_tasks::recipes::{Edge, WorkOrigin};
 }
+
+pub use jig_domain_tasks::timeline;

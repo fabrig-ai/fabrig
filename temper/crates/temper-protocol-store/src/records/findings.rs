@@ -86,6 +86,7 @@ pub(super) fn encode(row: &d::Finding) -> w::Finding {
             None => None,
         },
         seen: row.seen,
+        filed_tests: row.filed_tests,
         blame: match &row.blame {
             Some(blame) => Some(encode_blame(blame)),
             None => None,
@@ -123,6 +124,7 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         reason,
         signature,
         seen,
+        filed_tests,
         blame,
         cleared,
         repair,
@@ -185,6 +187,7 @@ pub(super) fn decode(row: w::Finding) -> Result<d::Finding, Undecodable> {
         reason,
         signature,
         seen,
+        filed_tests,
         blame: match blame {
             Some(blame) => Some(decode_blame(blame)),
             None => None,

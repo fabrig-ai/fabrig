@@ -1349,6 +1349,9 @@ impl World {
                 | Stored::DecidedProposal(_)
                 | Stored::ClosedLedger(_)
                 | Stored::History(_)
+                | Stored::Timeline(_)
+                | Stored::TimelineIndex(_)
+                | Stored::TimelineSeal(_)
                 | Stored::Live(_)
                 | Stored::Ended(_)
                 | Stored::Summary(_)
@@ -1391,6 +1394,9 @@ impl World {
                 | Stored::Attempt(_)
                 | Stored::Hold(_)
                 | Stored::History(_)
+                | Stored::Timeline(_)
+                | Stored::TimelineIndex(_)
+                | Stored::TimelineSeal(_)
                 | Stored::Result(_)
                 | Stored::EndedByParty(_)
                 | Stored::EndedByProject(_)
@@ -1474,6 +1480,9 @@ impl World {
             | Stored::Attempt(_)
             | Stored::Hold(_)
             | Stored::History(_)
+            | Stored::Timeline(_)
+            | Stored::TimelineIndex(_)
+            | Stored::TimelineSeal(_)
             | Stored::PlacedHold(_)
             | Stored::PersonProposal(_) => {
                 unreachable!("live key")
@@ -1538,6 +1547,9 @@ impl World {
                 | Key::Hold { .. }
                 | Key::Activity { .. }
                 | Key::History { .. }
+                | Key::Timeline { .. }
+                | Key::TimelineIndex { .. }
+                | Key::TimelineSeal(_)
                 | Key::Result { .. }
                 | Key::EndedByParty { .. }
                 | Key::EndedByProject { .. }
@@ -1668,6 +1680,9 @@ impl World {
                 | Stored::Attempt(_)
                 | Stored::Hold(_)
                 | Stored::History(_)
+                | Stored::Timeline(_)
+                | Stored::TimelineIndex(_)
+                | Stored::TimelineSeal(_)
                 | Stored::PlacedHold(_)
                 | Stored::PersonProposal(_) => None,
             })
@@ -2028,6 +2043,9 @@ fn live_row(record: &Stored) -> Option<&jig_domain_tasks::TaskRecord> {
         | Stored::PlacedHold(_)
         | Stored::PersonProposal(_)
         | Stored::History(_)
+        | Stored::Timeline(_)
+        | Stored::TimelineIndex(_)
+        | Stored::TimelineSeal(_)
         | Stored::Attempt(_)
         | Stored::Hold(_)
         | Stored::Activity(_)

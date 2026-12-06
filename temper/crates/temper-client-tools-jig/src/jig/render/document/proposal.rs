@@ -32,6 +32,7 @@ fn selected(value: &c::ReadValue) -> &c::Proposal {
         | c::ReadValue::PersonTask(_)
         | c::ReadValue::Result(_)
         | c::ReadValue::EndedPage(_)
+        | c::ReadValue::Timeline(_)
         | c::ReadValue::History(_)
         | c::ReadValue::Activity(_)
         | c::ReadValue::Inbox(_)

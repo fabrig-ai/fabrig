@@ -92,7 +92,7 @@ impl Switcher {
             | Address::Inbox { .. }
             | Address::InboxDetail { .. } => self.close(),
             Address::Home { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }
@@ -110,6 +110,7 @@ impl Switcher {
             | Address::Chat { .. }
             | Address::Talk { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Tell { .. }
             | Address::Adopt { .. } => {}
         }

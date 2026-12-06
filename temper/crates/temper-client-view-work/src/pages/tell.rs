@@ -125,6 +125,7 @@ pub fn filed(root: &Domain, w: &Words, project: u32, goes: Option<&Goes>) -> Box
 fn title(w: &Words, context: &Context) -> Box<[u8]> {
     match &context.about().address {
         Address::Task { task }
+        | Address::Work { task }
         | Address::Talk { task, .. }
         | Address::Chat { task }
         | Address::Team { role: Some(task), .. } => match context.display_title() {
@@ -137,7 +138,7 @@ fn title(w: &Words, context: &Context) -> Box<[u8]> {
         Address::Goals { .. } => w.say(Word::Goals, &[]),
         Address::Waits { .. } => w.say(Word::WaitsPage, &[]),
         Address::Tasks { .. } => w.say(Word::HomeTasks, &[]),
-        Address::Work { .. } => w.say(Word::RailWork, &[]),
+        Address::WorkOverview { .. } => w.say(Word::RailWork, &[]),
         Address::Changes { .. } => w.say(Word::Changes, &[]),
         Address::Repositories { .. } => w.say(Word::SettingsRepositoriesTab, &[]),
         Address::Models { .. } => w.say(Word::ModelsTab, &[]),

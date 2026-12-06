@@ -98,11 +98,12 @@ fn message(b: &mut Builder, address: &Address, words: &Words, reading: bool) {
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Home { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Team { .. }
         | Address::Settings { .. }

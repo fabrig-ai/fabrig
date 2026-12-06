@@ -719,6 +719,7 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 | ReadValue::Processes(_)
                 | ReadValue::Output(_)
                 | ReadValue::Me(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::History(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
@@ -752,6 +753,7 @@ fn observe_change(change: &engine::Change, commit: u64, seen: &mut Vec<Observed>
                 | ReadValue::Words(_)
                 | ReadValue::Question(_)
                 | ReadValue::PersonTask(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::History(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
@@ -953,6 +955,7 @@ fn read_object(read: &Read) -> Option<ObjectKey> {
         | Read::Output { .. }
         | Read::Me
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }

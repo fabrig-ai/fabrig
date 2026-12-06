@@ -1034,6 +1034,7 @@ fn words_title(page: &ReadValue) -> Option<&[u8]> {
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Turn(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)
@@ -1385,7 +1386,7 @@ pub(crate) fn act(
                 | Address::Waits { .. }
                 | Address::Tasks { .. }
                 | Address::Chats { .. }
-                | Address::Work { .. }
+                | Address::WorkOverview { .. }
                 | Address::Changes { .. }
                 | Address::Team { .. }
                 | Address::Told
@@ -1400,6 +1401,7 @@ pub(crate) fn act(
                 | Address::Chat { .. }
                 | Address::Talk { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Models { .. }
                 | Address::Builders { .. }
                 | Address::Role { .. }

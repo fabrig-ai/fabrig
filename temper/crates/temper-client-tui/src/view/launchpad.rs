@@ -293,12 +293,13 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         | Address::ConnectModel { .. }
         | Address::Welcome { .. }
         | Address::Task { .. }
+        | Address::Work { .. }
         | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Goals { .. }
         | Address::Waits { .. }
         | Address::Tasks { .. }
-        | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Settings { .. }
         | Address::Models { .. }

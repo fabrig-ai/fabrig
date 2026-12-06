@@ -39,6 +39,7 @@ pub fn page(
             documents::notes(models, page, before, after, limits)?
         }
         reads::Read::Tasks { .. }
+        | reads::Read::Timeline { .. }
         | reads::Read::Waits { .. }
         | reads::Read::Processes { .. }
         | reads::Read::Output { .. }
@@ -91,6 +92,7 @@ fn check_edges(read: &reads::Read, page: &reads::Page) -> Result<(), w::Problem>
                         reads::Scope::ScopedNotes { scope: scope.clone(), description: description.clone() }
                     }
                     reads::Read::Application { .. }
+                    | reads::Read::Timeline { .. }
                     | reads::Read::Waits { .. }
                     | reads::Read::Processes { .. }
                     | reads::Read::Output { .. }

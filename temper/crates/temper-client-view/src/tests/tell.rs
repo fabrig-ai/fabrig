@@ -67,6 +67,7 @@ fn findings() -> w::Findings {
             .unwrap();
     }
     w::Findings {
+        reds_owed: 0,
         project: 1,
         areas,
         rows: List::with_capacity(0),

@@ -34,6 +34,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   | `Limits` | `/deployment/limits` |
   | `Chat { task }` | `/chats/<task>` |
   | `Task { task }` | `/tasks/<task>` |
+  | `Work { task }` | `/work/<task>` (`../pages/piece.md`, 1) |
   | `Adopt { project }` | `/<project>/adopt` |
   | `Welcome { step }` | `/welcome`, and its step's query |
   | `Forges` | `/forges` |
@@ -76,7 +77,7 @@ The browser's addresses and navigation are split from [the browser overview](REA
   - *Not a project's:* jig refuses as a project's name each word temper
     gives it as reserved (jig's `domain/model.md`, 6.1), the first
     segments of temper's own addresses, so that `/home` is always All
-    projects' Home: the client's `needs`, `home`, `chats`, `tasks`,
+    projects' Home: the client's `needs`, `home`, `chats`, `tasks`, `work`,
     `accounts`, `forges`, `deployment`, `welcome`, `terminal`, `told`,
     `remembered`, `oauth` and `public`, and the server's routes `jig`,
     `bundle`, `robots.txt`, `sw.js`, `manifest.webmanifest` and

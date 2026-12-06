@@ -194,6 +194,7 @@ pub(crate) fn started(domain: &mut Domain, env: &Env<Limits>, number: u64, attem
     {
         run.run_since = Some(env.wall);
         task.record.phase = Phase::Active(Active::Running { attempt });
+        crate::timeline::started(&mut task.record, env.wall, out);
         publish(domain, env, number, out);
     }
 }

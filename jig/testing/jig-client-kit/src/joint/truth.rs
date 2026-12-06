@@ -142,6 +142,9 @@ fn facts(rows: &BTreeMap<root::Key, root::Record>) -> (BTreeSet<CardKey>, WordIm
                     }
                 }
                 tasks::Stored::Attempt(_)
+                | tasks::Stored::Timeline(_)
+                | tasks::Stored::TimelineSeal(_)
+                | tasks::Stored::TimelineIndex(_)
                 | tasks::Stored::Hold(_)
                 | tasks::Stored::History(_)
                 | tasks::Stored::PlacedHold(_)

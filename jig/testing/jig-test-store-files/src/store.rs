@@ -10,6 +10,7 @@ use std::{cell::Cell, fmt, rc::Rc};
 mod faults;
 mod image;
 mod readback;
+mod timeline;
 pub use image::StoreImage;
 pub use readback::ReadbackFinding;
 #[cfg(test)]
@@ -329,7 +330,7 @@ impl Store {
         assert_eq!(number, previous.checked_add(1).expect("bounded commit number"));
         if self.mirror_writes && self.disk.is_some() && self.sets.sets.is_empty() {
             let mut rows = self.prefixes.get(&(number - 1)).unwrap_or(&self.rows).clone();
-            apply(&mut rows, &writes);
+            apply(&mut rows, number, &writes);
             self.prefixes.insert(number, rows);
             self.submissions.insert(number, writes.clone());
         }
@@ -746,7 +747,7 @@ impl Store {
             Event::Committed { number, .. } => {
                 if self.mirror_writes {
                     let writes = self.inflight.remove(&number).expect("commit belongs to the root");
-                    apply(&mut self.rows, &writes);
+                    apply(&mut self.rows, number, &writes);
                 }
                 self.applied = number;
                 if self.holding {
@@ -956,7 +957,8 @@ pub fn component_limits(root: &root::Limits) -> Limits {
     }
 }
 
-fn apply(rows: &mut BTreeMap<root::Key, root::Record>, writes: &[root::Write]) {
+fn apply(rows: &mut BTreeMap<root::Key, root::Record>, number: u64, writes: &[root::Write]) {
+    timeline::apply(rows, number, writes);
     for write in writes {
         match write {
             root::Write::DropTranscript { task } => {
@@ -972,7 +974,13 @@ fn apply(rows: &mut BTreeMap<root::Key, root::Record>, writes: &[root::Write]) {
                     }
                 });
             }
-            root::Write::Output { .. } | root::Write::DropHistory { .. } | root::Write::Wires => {}
+            // The committed seal has a store-assigned epoch.
+            root::Write::Save(root::Record::Core(jig_domain_core::Record::Tasks(
+                jig_domain_tasks::Stored::TimelineSeal(_),
+            )))
+            | root::Write::Output { .. }
+            | root::Write::DropHistory { .. }
+            | root::Write::Wires => {}
             root::Write::CopySettingsRevision(number) => {
                 use jig_domain_core as core;
                 let key = root::Key::Core(core::Key::Core(core::CoreKey::Settings(core::settings::Key::Held(*number))));

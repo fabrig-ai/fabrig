@@ -1076,6 +1076,7 @@ fn world_in_layout(
                         }
                         v1::Read::Finding(_)
                         | v1::Read::History(_)
+                        | v1::Read::RedHistory(_)
                         | v1::Read::Milestone(_)
                         | v1::Read::RevisionSetting(_)
                         | v1::Read::ProposalItems(_)
@@ -1789,6 +1790,8 @@ fn task_line(t: c::Task) -> c::TaskLine {
         phases: c::PhaseCounts::ZERO,
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: jig_client::contract::OrdinaryDelegates::ZERO,
         held_below: 0,
         conversation: None,
     }
@@ -2074,6 +2077,7 @@ fn read_value(w: World, what: &c::Read, then: Then, goals: Option<&str>) -> Opti
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
         | c::Read::History { .. }
+        | c::Read::Timeline { .. }
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }

@@ -648,8 +648,10 @@ enum HistoryAfterVerdict = h::AfterVerdict
 record HistoryAfter
 record HistoryUnreadyStep
 enum HistoryWhat = h::What
+record HistoryDestination = h::Destination
 record HistoryEvent = h::Event { at via s::wall, source_at via s::wall }
-record HistoryChange = h::ChangeIndex
+record HistoryChange = h::ChangeIndex { at via s::wall }
+record HistoryWall = h::WallIndex { at via s::wall }
 record HistoryLanding = h::LandingIndex
 record HistoryLast = h::Last { at via s::wall }
 record TaskRelease = d::TaskRelease { at via s::wall, measured = measure }
@@ -738,7 +740,8 @@ enum FindingState = d::FindingState
 enum Filer = d::Filer { task tuple, party tuple }
 enum BlameStrength = d::BlameStrength { none = Unblamed }
 record BlamedGoal = d::BlamedGoal
-record BlamedLanding = d::BlamedLanding { goals slice }
+record BlamedMember = d::BlamedMember
+record BlamedLanding = d::BlamedLanding { goals slice, members slice }
 record BlameMove = d::BlameMove
 record FindingBlame = d::FindingBlame { landings slice }
 record FindingCleared = d::FindingCleared { at via s::wall }

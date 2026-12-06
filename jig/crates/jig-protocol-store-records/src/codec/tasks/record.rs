@@ -409,6 +409,8 @@ fn before_talk(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result
             None => None,
         },
         closer: source.closer,
+        generated_closer: source.is_closer(),
+        ordinary_endings: super::summary::encode_endings(source.ordinary_endings),
         asked_requester: source.asked_requester,
         words_woken: source.words_woken(),
         held_since: value::wall(source.held_since),
@@ -482,6 +484,7 @@ fn task_history(
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(source.ended_at),
         revision: source.revision,
+        timeline: write_timeline(source.timeline.as_ref())?,
     })
 }
 
@@ -640,6 +643,8 @@ fn read_before_talk_at(
         activation_open,
         session,
         closer,
+        generated_closer,
+        ordinary_endings,
         history,
         run,
         definition,
@@ -730,6 +735,9 @@ fn read_before_talk_at(
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer,
+        purpose: domain::TaskPurpose::from_closer_marker(generated_closer),
+        ordinary_endings: super::summary::decode_endings(ordinary_endings),
+        timeline: read_timeline(history.timeline),
         asked_requester,
         label: definition.label,
         flags: mapped::flags_to_domain(definition.flags),
@@ -940,6 +948,9 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         recipe_counts: _,
         application_delegate,
         closer,
+        purpose,
+        ordinary_endings,
+        timeline,
         placed,
         settings,
         charters,
@@ -1023,6 +1034,7 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
         retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(*ended_at),
         revision: *revision,
+        timeline: write_timeline(timeline.as_ref())?,
     };
     let run = task_run(source, hosted, context)?;
     let definition = wire::HotDefinition {
@@ -1103,6 +1115,8 @@ pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -
             None => None,
         },
         closer: *closer,
+        generated_closer: purpose.is_closer(),
+        ordinary_endings: super::summary::encode_endings(*ordinary_endings),
         parked_result: match source.parked_result() {
             Some(result) => Some(super::task_result_to_record(result, context)?),
             None => None,
@@ -1175,6 +1189,8 @@ pub(super) fn read_live(
         activation_open,
         session,
         closer,
+        generated_closer,
+        ordinary_endings,
         history,
         run,
         definition,
@@ -1210,6 +1226,7 @@ pub(super) fn read_live(
         retry_notice,
         ended_at,
         revision,
+        timeline,
     } = history;
     let history = wire::TaskHistory {
         last_activity,
@@ -1234,6 +1251,7 @@ pub(super) fn read_live(
         retry_notice,
         ended_at,
         revision,
+        timeline,
     };
     let wire::HotDefinition {
         label,
@@ -1284,6 +1302,8 @@ pub(super) fn read_live(
         activation_open,
         session,
         closer,
+        generated_closer,
+        ordinary_endings,
         history,
         run,
         definition,
@@ -1375,5 +1395,20 @@ pub(super) fn decode_recipes(
     match source {
         Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &mut Context::new(limits, None))?))),
         None => Ok(None),
+    }
+}
+
+fn write_timeline(
+    value: Option<&domain::timeline::TimelineProgress>,
+) -> Result<Option<wire::TimelineProgress>, wire::Problem> {
+    match value {
+        Some(value) => Ok(Some(mapped::timeline_progress_to_record(value)?)),
+        None => Ok(None),
+    }
+}
+fn read_timeline(value: Option<wire::TimelineProgress>) -> Option<domain::timeline::TimelineProgress> {
+    match value {
+        Some(value) => Some(mapped::timeline_progress_to_domain(value)),
+        None => None,
     }
 }

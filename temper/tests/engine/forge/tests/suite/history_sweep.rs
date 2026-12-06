@@ -104,12 +104,30 @@ fn sweep_pages_erase_at_most_thirty_two_and_keep_a_concurrent_new_event() {
     let mut world = forty();
     assert_eq!((project(&world).kept, project(&world).sweeping), (9, Some(51)));
     assert_eq!(numbers(&world, 51), (33..=40).collect::<Vec<_>>());
+    for number in 1..=40 {
+        let key = forge::Key::HistoryWall { project: 5, change: 51, wall_order: !day(0).as_nanos(), number };
+        assert_eq!(world.stored().contains_key(&key), number > 32, "wall index sweeps with each event");
+    }
     assert_eq!(world.history_loads().last().unwrap().2, 32);
     world.write_history(51, day(1), Some(61));
     world.answer_history();
     assert_eq!((project(&world).kept, project(&world).sweeping), (2, None));
     assert_eq!(numbers(&world, 51), [42]);
     assert_eq!(numbers(&world, 52), [41]);
+    assert!(world.stored().contains_key(&forge::Key::HistoryWall {
+        project: 5,
+        change: 51,
+        wall_order: !day(1).as_nanos(),
+        number: 42
+    }));
+    for number in 33..=40 {
+        assert!(!world.stored().contains_key(&forge::Key::HistoryWall {
+            project: 5,
+            change: 51,
+            wall_order: !day(0).as_nanos(),
+            number
+        }));
+    }
     assert!(world.stored().contains_key(&forge::Key::HistoryLast { project: 5, change: 51, number: 42 }));
     assert!(!world.stored().contains_key(&forge::Key::HistoryLast { project: 5, change: 51, number: 40 }));
     world.release_history();

@@ -134,6 +134,9 @@ pub fn is_update(key: &Key) -> bool {
             | tasks::Key::PersonProposal(_)
             | tasks::Key::History { .. }
             | tasks::Key::Attempt { .. }
+            | tasks::Key::Timeline { .. }
+            | tasks::Key::TimelineIndex { .. }
+            | tasks::Key::TimelineSeal(_)
             | tasks::Key::Hold { .. }
             | tasks::Key::Activity { .. }
             | tasks::Key::Result { .. }
@@ -169,6 +172,9 @@ pub fn ended_delegate_row(
             | tasks::Stored::Result(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::PersonProposal(_)
             | tasks::Stored::DecidedProposal(_)

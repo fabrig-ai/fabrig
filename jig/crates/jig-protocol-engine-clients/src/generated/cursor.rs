@@ -141,45 +141,6 @@ pub fn document_cursor_to_domain(record: crate::cursor_v2::DocumentCursor) -> ji
     }
 }
 
-pub fn position_to_record(value: &jig_domain_core_vocabulary::reads::Position) -> Result<crate::cursor_v2::Position, crate::cursor_v2::Problem> {
-    Ok(match value {
-        jig_domain_core_vocabulary::reads::Position::Owner(held) => crate::cursor_v2::Position::Owner(crate::translate::cursor::owner_key_to_record(held)?),
-        jig_domain_core_vocabulary::reads::Position::Inbox { at: field_000000, task: field_000001, object: field_000002, key: field_000003 } => crate::cursor_v2::Position::Inbox(crate::cursor_v2::InboxPosition {
-            at: match field_000000 {
-                Some(item) => {
-                    let converted = skein_codec::convert::wall_to_record(item);
-                    Some(converted)
-                }
-                None => None,
-            },
-            task: *field_000001,
-            object: inbox_object_to_record(field_000002),
-            key: crate::translate::cursor::owner_key_to_record(field_000003)?
-        }),
-    })
-}
-
-pub fn position_to_domain(record: crate::cursor_v2::Position) -> Result<jig_domain_core_vocabulary::reads::Position, crate::cursor_v2::Problem> {
-    Ok(match record {
-        crate::cursor_v2::Position::Owner(held) => jig_domain_core_vocabulary::reads::Position::Owner(crate::translate::cursor::owner_key_to_domain(held)?),
-        crate::cursor_v2::Position::Inbox(held) => {
-            let crate::cursor_v2::InboxPosition { at: field_000000, task: field_000001, object: field_000002, key: field_000003 } = held;
-            jig_domain_core_vocabulary::reads::Position::Inbox {
-                at: match field_000000 {
-                    Some(item) => {
-                        let converted = skein_codec::convert::wall_to_domain(item);
-                        Some(converted)
-                    }
-                    None => None,
-                },
-                task: field_000001,
-                object: inbox_object_to_domain(field_000002),
-                key: crate::translate::cursor::owner_key_to_domain(field_000003)?
-            }
-        },
-    })
-}
-
 #[must_use]
 pub fn group_to_record(value: &jig_domain_core_vocabulary::reads::Group) -> crate::cursor_v2::Group {
     match value {
@@ -673,7 +634,7 @@ pub fn cursor_to_record(value: &jig_domain_core_vocabulary::reads::Cursor) -> Re
             after: document_cursor_to_record(field_000001),
             store_after: match field_000002 {
                 Some(item) => {
-                    let converted = position_to_record(item)?;
+                    let converted = crate::translate::cursor::position_to_record(item)?;
                     Some(converted)
                 }
                 None => None,
@@ -683,7 +644,7 @@ pub fn cursor_to_record(value: &jig_domain_core_vocabulary::reads::Cursor) -> Re
             scope: crate::translate::cursor::scope_to_record(field_000000)?,
             after: match field_000001 {
                 Some(item) => {
-                    let converted = position_to_record(item)?;
+                    let converted = crate::translate::cursor::position_to_record(item)?;
                     Some(converted)
                 }
                 None => None,
@@ -717,7 +678,7 @@ pub fn cursor_to_domain(record: crate::cursor_v2::Cursor) -> Result<jig_domain_c
                 after: document_cursor_to_domain(field_000001),
                 store_after: match field_000002 {
                     Some(item) => {
-                        let converted = position_to_domain(item)?;
+                        let converted = crate::translate::cursor::position_to_domain(item)?;
                         Some(converted)
                     }
                     None => None,
@@ -730,7 +691,7 @@ pub fn cursor_to_domain(record: crate::cursor_v2::Cursor) -> Result<jig_domain_c
                 scope: crate::translate::cursor::scope_to_domain(field_000000)?,
                 after: match field_000001 {
                     Some(item) => {
-                        let converted = position_to_domain(item)?;
+                        let converted = crate::translate::cursor::position_to_domain(item)?;
                         Some(converted)
                     }
                     None => None,

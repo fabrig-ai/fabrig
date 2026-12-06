@@ -1,6 +1,10 @@
 //! Ended task summaries and their next retention stage (protocol/store/retention.md, 3–4).
-use crate::{Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, TaskRecord, TaskResult};
+use crate::{
+    Active, Domain, Ending, Executor, ExecutorPart, Flags, Funder, Numbers, Party, Phase, Status, TaskPurpose,
+    TaskRecord, TaskResult,
+};
 use alloc::boxed::Box;
+use jig_domain_contract::parts::OrdinaryDelegates;
 use skein_lib::{Wall, bytes::utf8_prefix, length::usize_of};
 
 pub const SUMMARY_TEXT: u32 = 256;
@@ -69,7 +73,7 @@ pub struct SummaryResult {
     pub words_cut: bool,
 }
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct SummaryEndings {
     pub done: u32,
     pub failed: u32,
@@ -100,6 +104,8 @@ pub struct TaskSummary {
     pub deadline: Option<Wall>,
     pub funder: Funder,
     pub ended_delegates: SummaryEndings,
+    pub purpose: TaskPurpose,
+    pub ordinary_endings: Option<SummaryEndings>,
     pub attempt: u64,
     pub activity: u64,
     pub result_position: u64,
@@ -110,6 +116,18 @@ pub struct TaskSummary {
     pub kept_recipes: Option<crate::WorkRecipes>,
 }
 impl TaskSummary {
+    /// Whether this task was generated to close its requester.
+    #[must_use]
+    pub const fn is_closer(&self) -> bool {
+        self.purpose.is_closer()
+    }
+
+    /// Direct ordinary delegates, with the old all-delegate counts as fallback.
+    #[must_use]
+    pub fn ordinary_delegates(&self) -> OrdinaryDelegates {
+        self.ordinary_endings.unwrap_or(self.ended_delegates).ordinary_delegates()
+    }
+
     #[must_use]
     pub fn of(record: &TaskRecord) -> Self {
         let end = skein_lib::bytes::find(&record.spec.words, b"\n").unwrap_or(record.spec.words.len());
@@ -157,6 +175,8 @@ impl TaskSummary {
                 done: record.ended_delegates.done,
                 failed: record.ended_delegates.failed,
             },
+            purpose: record.purpose,
+            ordinary_endings: record.ordinary_endings,
             attempt: record.attempt,
             activity: record.activity,
             result_position: record.result_position,
@@ -168,6 +188,52 @@ impl TaskSummary {
         }
     }
 }
+impl SummaryEndings {
+    fn ordinary_delegates(self) -> OrdinaryDelegates {
+        OrdinaryDelegates { done: self.done, total: self.done.saturating_add(self.failed), ..OrdinaryDelegates::ZERO }
+    }
+}
+
+impl TaskRecord {
+    pub(crate) fn count_ordinary_ending(&mut self, status: Status, closer: bool) {
+        let mut endings = self.ordinary_ended_delegates();
+        match status {
+            Status::Done if !closer => endings.done = endings.done.saturating_add(1),
+            Status::Failed if !closer => endings.failed = endings.failed.saturating_add(1),
+            Status::Done | Status::Failed => {}
+            Status::Cancelled => return,
+        }
+        self.ordinary_endings = Some(endings);
+    }
+}
+
+impl Domain {
+    /// Direct ordinary delegates of a live or retained task, excluding cancelled ones.
+    #[must_use]
+    pub fn ordinary_delegates(&self, row: &TaskRecord) -> OrdinaryDelegates {
+        let mut counts = row.ordinary_ended_delegates().ordinary_delegates();
+        for &number in &row.delegates {
+            let Some(child) = self.task(number) else { continue };
+            if child.is_closer() {
+                continue;
+            }
+            let count = match child.phase {
+                Phase::Active(Active::Due | Active::Preparing | Active::Claimed { .. } | Active::Running { .. }) => {
+                    &mut counts.running
+                }
+                Phase::Waiting
+                | Phase::Held { .. }
+                | Phase::Closing(_)
+                | Phase::Active(Active::Idle | Active::BackingOff { .. }) => &mut counts.waiting,
+                Phase::Ended(_) => continue,
+            };
+            *count = count.saturating_add(1);
+            counts.total = counts.total.saturating_add(1);
+        }
+        counts
+    }
+}
+
 impl SummaryResult {
     fn of(result: &TaskResult) -> Self {
         let (kind, words) = match result {

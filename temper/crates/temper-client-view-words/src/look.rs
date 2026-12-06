@@ -745,6 +745,7 @@ pub const SETTINGS: Style = Style { owner: owner(), token: 230 };
 /// Native browser elements for the admin group, Model’s definition list and
 /// the welcome sheet's choices.
 pub const ELEMENTS: &[(skein_ui::Owner, skein_ui::Role, Style, &str)] = &[
+    (owner(), skein_ui::Role::Slot, PIECE_HEAD, "header"),
     (owner(), skein_ui::Role::Group, USAGE, "span"),
     (owner(), skein_ui::Role::Group, USAGE_WINDOW, "span"),
     (owner(), skein_ui::Role::Group, USAGE_PACE, "span"),
@@ -1996,6 +1997,38 @@ pub const NAMES: Names<'static> = Names {
         b"temper-playground-list",
         b"temper-playground-foot",
         b"temper-playground-ring",
+        b"temper-piece",
+        b"temper-piece-head",
+        b"temper-piece-top",
+        b"temper-piece-trail",
+        b"temper-piece-acts",
+        b"temper-piece-title",
+        b"temper-piece-now",
+        b"temper-piece-progress",
+        b"temper-piece-facts",
+        b"temper-piece-signal",
+        b"temper-piece-need",
+        b"temper-piece-need-kicker",
+        b"temper-piece-need-dot",
+        b"temper-piece-need-row",
+        b"temper-piece-need-q",
+        b"temper-piece-answer",
+        b"temper-piece-need-when",
+        b"temper-piece-tell",
+        b"temper-piece-foot",
+        b"temper-piece-fact",
+        b"temper-piece-timeline",
+        b"temper-piece-events",
+        b"temper-piece-day",
+        b"temper-piece-event",
+        b"temper-piece-dot",
+        b"temper-piece-dot-start",
+        b"temper-piece-dot-step",
+        b"temper-piece-dot-good",
+        b"temper-piece-dot-ask",
+        b"temper-piece-dot-you",
+        b"temper-piece-dot-red",
+        b"temper-piece-dot-aside",
     ],
     regions: &[b"temper-link"],
 };
@@ -2774,6 +2807,40 @@ pub const FLIGHT_WAY_5: Style = Style { owner: owner(), token: 1166 };
 pub const FLIGHT_WAY_6: Style = Style { owner: owner(), token: 1167 };
 pub const FLIGHT_WAY_OTHER: Style = Style { owner: owner(), token: 1168 };
 pub const FLIGHT_RECIPE: Style = Style { owner: owner(), token: 1169 };
+
+// The Work page (temper/docs/design/client/pages/piece.md, 2).
+pub const PIECE: Style = Style { owner: owner(), token: 1180 };
+pub const PIECE_HEAD: Style = Style { owner: owner(), token: 1181 };
+pub const PIECE_TOP: Style = Style { owner: owner(), token: 1182 };
+pub const PIECE_TRAIL: Style = Style { owner: owner(), token: 1183 };
+pub const PIECE_ACTS: Style = Style { owner: owner(), token: 1184 };
+pub const PIECE_TITLE: Style = Style { owner: owner(), token: 1185 };
+pub const PIECE_NOW: Style = Style { owner: owner(), token: 1186 };
+pub const PIECE_PROGRESS: Style = Style { owner: owner(), token: 1187 };
+pub const PIECE_FACTS: Style = Style { owner: owner(), token: 1188 };
+pub const PIECE_SIGNAL: Style = Style { owner: owner(), token: 1189 };
+pub const PIECE_NEED: Style = Style { owner: owner(), token: 1190 };
+pub const PIECE_NEED_KICKER: Style = Style { owner: owner(), token: 1191 };
+pub const PIECE_NEED_DOT: Style = Style { owner: owner(), token: 1192 };
+pub const PIECE_NEED_ROW: Style = Style { owner: owner(), token: 1193 };
+pub const PIECE_NEED_Q: Style = Style { owner: owner(), token: 1194 };
+pub const PIECE_ANSWER: Style = Style { owner: owner(), token: 1195 };
+pub const PIECE_NEED_WHEN: Style = Style { owner: owner(), token: 1196 };
+pub const PIECE_TELL: Style = Style { owner: owner(), token: 1197 };
+pub const PIECE_FOOT: Style = Style { owner: owner(), token: 1198 };
+pub const PIECE_FACT: Style = Style { owner: owner(), token: 1199 };
+pub const PIECE_TIMELINE: Style = Style { owner: owner(), token: 1200 };
+pub const PIECE_EVENTS: Style = Style { owner: owner(), token: 1201 };
+pub const PIECE_DAY: Style = Style { owner: owner(), token: 1202 };
+pub const PIECE_EVENT: Style = Style { owner: owner(), token: 1203 };
+pub const PIECE_DOT: Style = Style { owner: owner(), token: 1204 };
+pub const PIECE_DOT_START: Style = Style { owner: owner(), token: 1205 };
+pub const PIECE_DOT_STEP: Style = Style { owner: owner(), token: 1206 };
+pub const PIECE_DOT_GOOD: Style = Style { owner: owner(), token: 1207 };
+pub const PIECE_DOT_ASK: Style = Style { owner: owner(), token: 1208 };
+pub const PIECE_DOT_YOU: Style = Style { owner: owner(), token: 1209 };
+pub const PIECE_DOT_RED: Style = Style { owner: owner(), token: 1210 };
+pub const PIECE_DOT_ASIDE: Style = Style { owner: owner(), token: 1211 };
 
 pub const NEED_DETAIL: Style = Style { owner: owner(), token: 1010 };
 pub const NEED_BOX: Style = Style { owner: owner(), token: 1011 };

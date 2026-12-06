@@ -97,7 +97,7 @@ pub struct Task {
     pub received: List<super::Wait>,
     pub received_count: u32,
     pub chip: Chip,
-    /// The actual goal this task serves, including itself when it is a goal.
+    /// The goal this task serves, including itself when it is a goal.
     pub goal: Option<u64>,
     pub priority: Option<u32>,
     pub lineage_chips: List<Chip>,

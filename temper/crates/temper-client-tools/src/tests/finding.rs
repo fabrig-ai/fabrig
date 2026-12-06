@@ -64,6 +64,7 @@ fn document() -> w::Findings {
         holder: Some(held(40)),
     };
     w::Findings {
+        reds_owed: 0,
         project: 3,
         rows: List::from_boxed(Box::new([row()])),
         areas: List::from_boxed(Box::new([area])),
@@ -754,7 +755,7 @@ fn blamed_goal(goal: u64, milestone: Option<u64>, person: Option<u64>) -> w::Bla
 fn landing(goals: Vec<w::BlamedGoal>) -> w::BlamedLanding {
     let mut commit = [0; 32];
     commit[..6].copy_from_slice(&[0x1a, 0x2b, 0x3c, 0x4d, 0x5e, 0x6f]);
-    w::BlamedLanding { commit, goals: List::from_boxed(goals.into_boxed_slice()) }
+    w::BlamedLanding { members: List::with_capacity(0), commit, goals: List::from_boxed(goals.into_boxed_slice()) }
 }
 #[test]
 fn finding_show_prints_blame_landings_and_clearing_before_the_body() {

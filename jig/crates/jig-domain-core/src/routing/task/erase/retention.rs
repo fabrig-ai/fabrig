@@ -293,11 +293,9 @@ fn erase_record(
             tasks::Party::Person(_) => true,
             tasks::Party::Task(_) | tasks::Party::Deployment { .. } => false,
         };
-    walk.task = Some(Erasing {
-        record: Box::new(tasks::TaskSummary::of(record)),
-        mode: Mode::Record { row, whole },
-        phase: Phase::Rows,
-    });
+    let summary = tasks::TaskSummary::of(record);
+    super::hide_timeline(&summary, out);
+    walk.task = Some(Erasing { record: Box::new(summary), mode: Mode::Record { row, whole }, phase: Phase::Rows });
     super::own_rows(core, env, out, walk, None);
 }
 fn defer(out: &mut Queue<Output>, row: RetentionRow, now: Wall) {

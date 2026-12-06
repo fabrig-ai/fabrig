@@ -1062,6 +1062,7 @@ fn status_findings_follow_signers_precede_roles_and_trim_from_the_end() {
         for (number, title) in [(1, b'a'), (2, b'b'), (3, b'c')] {
             saves.push(Record::Forge {
                 row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
+                    filed_tests: None,
                     escalation: None,
                     holding: None,
                     project: PROJECT,
@@ -1219,6 +1220,7 @@ fn live_milestone_records(
 fn owed_red(number: u32, milestone: u64) -> Record {
     Record::Forge {
         row: Box::new(forge_top::Stored::Finding(forge_top::Finding {
+            filed_tests: None,
             escalation: None,
             holding: None,
             project: PROJECT,
@@ -1242,6 +1244,7 @@ fn owed_red(number: u32, milestone: u64) -> Record {
                 moved: None,
                 strength: forge_top::BlameStrength::Owned,
                 landings: Box::new([forge_top::BlamedLanding {
+                    members: Box::new([]),
                     commit: [1; 32],
                     goals: Box::new([forge_top::BlamedGoal { goal: 198, milestone: Some(milestone), person: None }]),
                 }]),

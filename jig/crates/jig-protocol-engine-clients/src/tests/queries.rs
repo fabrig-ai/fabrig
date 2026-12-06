@@ -401,7 +401,7 @@ fn a_task_line_carries_the_first_wait_and_the_independent_nearest_bound() {
 }
 
 #[test]
-fn task_line_work_names_reach_the_client_through_the_wire() {
+fn task_line_work_names_and_closer_facts_reach_the_client_through_the_wire() {
     use jig_client_domain::contract as c;
     use skein_lib::Reader;
     let mut source = fixtures::tasks_document();
@@ -416,14 +416,26 @@ fn task_line_work_names_reach_the_client_through_the_wire() {
     line.recipe = Some(b"start".as_slice().into());
     line.recipes = Some(names.clone());
     let limits = fixtures::wire_limits();
+    line.closer = true;
+    line.ordinary_delegates = d::OrdinaryDelegates { done: 2, running: 1, waiting: 3, total: 7 };
     let bytes = crate::translate::task_line(line, &limits).unwrap().encode(&limits).unwrap();
     let decoded = w::TaskLine::decode(&limits, &mut Reader::new(&bytes)).unwrap();
     let client = jig_client_protocol_link::translate::queries::line(&decoded, &fixtures::client_limits()).unwrap();
     assert!(!client.summary_only, "a live line with recipe names is not a summary");
     assert_eq!((client.work, client.recipe), (line.work, line.recipe.clone()));
+    assert!(client.closer);
+    assert_eq!(client.ordinary_delegates, c::OrdinaryDelegates { done: 2, running: 1, waiting: 3, total: 7 });
     assert_eq!(
         client.recipes,
         Some(c::WorkRecipes { name: names.name, source: names.source, revision: names.revision, shown: names.shown })
+    );
+
+    let old = jig_client_test_records::task_line_record();
+    let client = jig_client_protocol_link::translate::queries::line(&old, &fixtures::client_limits()).unwrap();
+    assert!(!client.closer);
+    assert_eq!(
+        client.ordinary_delegates,
+        c::OrdinaryDelegates { done: old.delegates_done, total: old.delegates_total, ..c::OrdinaryDelegates::ZERO }
     );
 }
 

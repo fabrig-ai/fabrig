@@ -291,12 +291,12 @@ fn a_previous_layout_defaults_the_project_charter_fields_to_none() {
 }
 
 #[test]
-fn the_previous_task_line_layout_defaults_work_and_recipe_names() {
+fn the_previous_task_line_layout_defaults_work_names_and_ordinary_delegates() {
     use jig_client_protocol_wire as w;
     use skein_codec::{layout, schema};
     use skein_lib::{Buffer, Reader};
 
-    const DEFAULTS: usize = size_of::<u64>() + 3; // Work, two option tags and summary_only.
+    const DEFAULTS: usize = size_of::<u64>() + 5; // Work, three option tags and two bool flags.
     let text = w::CLIENT_SCHEMA;
     let (before, tail) = text.split_once("\nrecord TaskLine {").expect("task line declaration");
     let (line, after) = tail.split_once('\n').expect("rest of the client text");
@@ -310,7 +310,10 @@ fn the_previous_task_line_layout_defaults_work_and_recipe_names() {
     let row = jig_client_test_records::task_line_record();
     let bytes = row.encode(&w::CEILINGS).unwrap();
     let (prior, defaults) = bytes.split_at(bytes.len() - DEFAULTS);
-    assert_eq!(defaults, &[0; DEFAULTS], "zero work, two absent options and false summary_only");
+    assert_eq!(
+        defaults, &[0; DEFAULTS],
+        "zero work, absent recipe names and ordinary tally, false closer and summary-only flags"
+    );
     let mut current_bytes = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     let mut scratch = layout::Workspace::new();
     assert!(scratch.fit(&plan));

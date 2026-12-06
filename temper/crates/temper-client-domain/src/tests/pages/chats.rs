@@ -805,6 +805,8 @@ pub(super) fn chat_line() -> TaskLine {
         phases: PhaseCounts::ZERO,
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: OrdinaryDelegates::ZERO,
         held_below: 0,
         conversation: None,
     }

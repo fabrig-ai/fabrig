@@ -114,7 +114,7 @@ fn only_the_trimmed_repair_choice_keeps_links_without_holding_acts() {
 fn logged_blame(strength: BlameStrength, goals: &[BlamedGoal], moved: Option<BlameMove>) -> FindingBlame {
     FindingBlame {
         strength,
-        landings: Box::new([BlamedLanding { commit: EXPIRED_LANDING, goals: goals.into() }]),
+        landings: Box::new([BlamedLanding { members: Box::new([]), commit: EXPIRED_LANDING, goals: goals.into() }]),
         moved,
     }
 }
@@ -151,7 +151,9 @@ fn the_makers_confirmed_logged_attribution_keeps_the_answer() {
         assert_eq!(row.escalation, Some(TASK), "{strength:?}");
         assert_eq!(d.escalation(TASK), Some(&approval));
         let moved = BlameMove { by: MAKER, why: b"better evidence".as_slice().into() };
-        assert_eq!(row.blame, Some(logged_blame(BlameStrength::Moved, &LOGGED_GOALS, Some(moved))));
+        let mut expected = logged_blame(BlameStrength::Moved, &LOGGED_GOALS, Some(moved));
+        expected.landings[0].members = Box::new(LOGGED_MEMBERS);
+        assert_eq!(row.blame, Some(expected));
     }
 }
 

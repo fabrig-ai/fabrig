@@ -22,6 +22,7 @@ fn event(
         operation: h::Operation::Of(job.step.task),
         attempt: job.step.attempt,
         source_at: None,
+        destination: None,
     }
 }
 fn same(job: &h::JobRecord, step: h::JobStep) -> bool {

@@ -73,6 +73,27 @@ impl Card {
             outcome: None,
         }
     }
+    /// The short-card facts of an inbox row; the extent of its read is up to the caller.
+    pub(super) fn from_row(row: &contract::InboxEntry, handle: Handle) -> Self {
+        let mut card = Self::empty(
+            row.card_key(),
+            row.group(),
+            row.project,
+            position(row.object),
+            unread(row.reply.as_deref()),
+            handle,
+        );
+        card.page = match &row.card {
+            Some(contract::Card::Question(page)) => Some(ReadValue::Question(page.clone())),
+            Some(contract::Card::Words(page)) => Some(ReadValue::Words(page.clone())),
+            Some(contract::Card::Proposal(page)) => Some(ReadValue::Proposal(page.clone())),
+            Some(contract::Card::Escalation(page)) => Some(ReadValue::Escalation(page.clone())),
+            Some(contract::Card::PersonTask(page)) => Some(ReadValue::PersonTask(page.clone())),
+            Some(contract::Card::Result(page)) => Some(ReadValue::Result(page.clone())),
+            Some(contract::Card::LeftOff) | None => None,
+        };
+        card
+    }
     #[must_use]
     pub fn withdrawn(&self) -> bool {
         if let Some(jig_client::Outcome::Answered(jig_client::Answered::Jig(contract::Answer::Done(
@@ -937,7 +958,7 @@ impl Inbox {
         through
     }
 }
-fn object_read(object: ObjectKey) -> Option<Read> {
+pub(super) fn object_read(object: ObjectKey) -> Option<Read> {
     Some(match object {
         ObjectKey::Task(task) => Read::Task { task },
         ObjectKey::Proposal(proposal) => Read::Proposal { proposal },

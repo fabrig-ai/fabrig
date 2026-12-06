@@ -89,6 +89,7 @@ pub(super) fn send(f: &mut Reads, areas: team::Areas) {
         rows.push(w::AreaRow { name: area.name, words: area.words, owner: area.owner, holder: area.holder }).unwrap();
     }
     let document = w::Findings {
+        reds_owed: 0,
         project: subject.project,
         rows: List::with_capacity(0),
         areas: rows,

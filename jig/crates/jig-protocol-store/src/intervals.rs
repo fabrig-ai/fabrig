@@ -297,6 +297,7 @@ pub fn scope(party: u64, scope: &core::reads::Scope) -> Option<Box<[Range]>> {
         | Scope::Escalation { .. }
         | Scope::Question { .. }
         | Scope::Turn { .. }
+        | Scope::Timeline { .. }
         | Scope::History { subtree: true, .. }
         | Scope::Activity { .. } => return None,
     })
@@ -316,7 +317,7 @@ fn retention(stage: jig_domain_core_vocabulary::tasks::RetentionStage, through: 
         .end,
     }
 }
-fn numbered_prefix(prefix: &[u8], number: u64) -> Range {
+pub(crate) fn numbered_prefix(prefix: &[u8], number: u64) -> Range {
     let mut writer = KeyWriter::new(u32::MAX);
     for &byte in prefix {
         writer.tag(byte);
@@ -355,7 +356,7 @@ fn ended_tasks(query: &core::documents::TaskQuery) -> Box<[Range]> {
 /// The task-numbered families are shared by deletion and retention
 /// (jig/docs/design/protocol/store/retention.md, 6.2).
 fn task_rows(task: u64, broad: bool) -> Box<[Range]> {
-    let mut ranges = List::with_capacity(12);
+    let mut ranges = List::with_capacity(13);
     for range in [
         numbered_prefix(&[keys::JIG, 0, 5], task),
         numbered_prefix(&[keys::JIG, 0, 6, 0], task),
@@ -365,9 +366,10 @@ fn task_rows(task: u64, broad: bool) -> Box<[Range]> {
         numbered_prefix(&[keys::JIG, 1, 11], task),
         numbered_prefix(&[keys::JIG, 1, 22], task),
         numbered_prefix(&[keys::JIG, 1, 23], task),
+        numbered_prefix(&[keys::JIG, 1, 34], task),
         numbered_prefix(&[keys::JIG, 2, 7], task),
     ] {
-        ranges.push(range).expect("nine own ranges");
+        ranges.push(range).expect("ten own ranges");
     }
     if broad {
         for range in [

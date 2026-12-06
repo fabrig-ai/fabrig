@@ -179,8 +179,9 @@
       Past six or no longer offered, a 1 px inset `--gf-line-2` and
       `--gf-ink-2` words. The tag is a button when there are direct tasks.
     - **Name:** the root task's own title (a named chat's supplied name),
-      not a pull request's. One link to its Task, ellipsized on overflow,
-      with the whole label on hover. Only for the party who accepted the
+      not a pull request's. One link to its Work in the browser (`piece.md`,
+      1), ellipsized on overflow, with the whole title on hover. The
+      terminal keeps its Task link. Only for the party who accepted the
       chat's offer that started the piece, add ` · from your chat “NAME”`
       to the hover. Use the chat's supplied name when known and its saved
       opening title otherwise (`../forge/parts.md`, 3, *WorkPart*).
@@ -235,7 +236,9 @@
     - A row 14 px on 20 px, 8 px padding above and below and a rule.
       Time and a `--gf-good` check in a 96 px mono 12 px column, by
       `../view.md`, 6's clock; the linked piece's own title, or the change's
-      title for a landing with no piece; for a piece inside another piece,
+      title for a landing with no piece. In the browser the row opens the
+      named task's Work (`piece.md`, 1); the terminal's destination stays
+      unchanged. For a piece inside another piece,
       " in TITLE" in muted 13 px, using the nearest other piece on the
       requester's chain. The short commit is at right in faint 12 px
       mono (`../web/public.md`, 3). Show the newest eight, then a

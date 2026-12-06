@@ -255,12 +255,15 @@ fn at_with(
                     w::Watch::Findings(subject) => {
                         let holder = w::Holder::Party(w::HolderParty { number: 1 });
                         wire::findings(&w::Findings {
+                            reds_owed: 0,
                             project: subject.project,
                             rows: List::from_boxed(if subject.project != PROJECT {
                                 Box::default()
                             } else if match &subject.filter {
                                 w::FindingsFilter::Triage(filter) => filter.mine,
-                                w::FindingsFilter::Goal(_) | w::FindingsFilter::Milestone(_) => false,
+                                w::FindingsFilter::Goal(_)
+                                | w::FindingsFilter::Milestone(_)
+                                | w::FindingsFilter::Piece(_) => false,
                             } {
                                 mine.into()
                             } else {

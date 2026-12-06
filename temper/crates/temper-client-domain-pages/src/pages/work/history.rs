@@ -159,7 +159,7 @@ fn unknown_cursor(page: &Readout) -> bool {
 #[must_use]
 pub fn history(root: &dyn Root, project: u32) -> Option<History> {
     let pages = root.pages();
-    if pages.address() != &(Address::Work { project }) || pages.project() != Some(project) {
+    if pages.address() != &(Address::WorkOverview { project }) || pages.project() != Some(project) {
         return None;
     }
     pages.work_roots.as_ref()?.history(root.client(), pages.project_ways()?)

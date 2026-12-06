@@ -244,6 +244,7 @@ impl Harness {
                         | c::Read::Result { .. }
                         | c::Read::Ended { .. }
                         | c::Read::History { .. }
+                        | c::Read::Timeline { .. }
                         | c::Read::Activity { .. }
                         | c::Read::ActivityBeside { .. }
                         | c::Read::Inbox { .. }

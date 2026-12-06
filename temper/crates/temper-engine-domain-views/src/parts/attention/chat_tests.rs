@@ -361,6 +361,7 @@ fn an_independent_forge_hold_is_not_relabelled_as_repairing() {
 pub(in crate::parts) fn blamed_red(row: &TaskLine) -> forge::findings::Finding {
     use forge::findings as f;
     f::Finding {
+        filed_tests: None,
         project: row.project,
         number: 1,
         kind: f::FindingKind::Red,
@@ -382,6 +383,7 @@ pub(in crate::parts) fn blamed_red(row: &TaskLine) -> forge::findings::Finding {
             landings: Box::new([f::BlamedLanding {
                 commit: [1; 32],
                 goals: Box::new([f::BlamedGoal { goal: row.chip.number, milestone: None, person: None }]),
+                members: Box::new([]),
             }]),
             moved: None,
         }),

@@ -79,6 +79,8 @@ fn a_summary_line_keeps_its_chip_budget_identity_and_ended_counts() {
     );
     assert_eq!(line.chip.details.budget, line.budget);
     assert_eq!((line.delegates_done, line.delegates_total), (4, 6));
+    assert!(!line.closer);
+    assert_eq!(line.ordinary_delegates, OrdinaryDelegates { done: 4, total: 6, ..OrdinaryDelegates::ZERO });
     assert_eq!(line.phases, PhaseCounts::ZERO);
     assert_eq!(line.held_below, 0);
     assert_eq!(line.waits_on, WaitsOn::Nothing);
@@ -98,7 +100,9 @@ fn a_summary_line_keeps_its_chip_budget_identity_and_ended_counts() {
 #[test]
 fn a_query_read_returns_the_summary_line_and_filters_its_kept_keys() {
     let (mut core, limits) = watch_core();
-    let summary = summary();
+    let mut summary = summary();
+    summary.purpose = tasks::TaskPurpose::Closer;
+    summary.ordinary_endings = Some(tasks::SummaryEndings { done: 3, failed: 1 });
     for (query, count) in [
         (query(), 1),
         (TaskQuery { executor: Some(ExecutorKind::Agent), ..query() }, 0),
@@ -125,6 +129,8 @@ fn a_query_read_returns_the_summary_line_and_filters_its_kept_keys() {
         let EndedGroup::Rows { rows, next: None, cut: false } = page.ended else { panic!("ended lines") };
         assert_eq!(rows.len(), count, "{query:?}");
         if let Some(line) = rows.get(0) {
+            assert!(line.closer);
+            assert_eq!(line.ordinary_delegates, OrdinaryDelegates { done: 3, total: 4, ..OrdinaryDelegates::ZERO });
             assert_eq!(*line, task_line_from_summary(&core, &limits, 1, &summary).unwrap());
         }
     }

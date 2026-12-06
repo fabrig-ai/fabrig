@@ -1702,10 +1702,20 @@ fn milestone(
     sources: Option<crate::ClaimSources>,
     out: &mut Queue<Request>,
 ) {
-    let starts_kept = domain.starts_kept(record(domain, number).expect("milestone task live").executor());
+    let row = record(domain, number).expect("milestone task live");
+    let starts_kept = domain.starts_kept(row.executor());
+    let actor = if let Phase::Held { why, .. } = row.phase { crate::timeline::hold_actor(domain, why) } else { None };
     let task = task_mut(domain, number).expect("milestone task is live");
     if task.observed_phase.as_ref() == Some(&task.record.phase) {
         return;
+    }
+    let public_hold = match (&task.observed_phase, &task.record.phase) {
+        (Some(Phase::Held { why: previous, .. }), Phase::Held { why, .. }) if previous == why => None,
+        (_, Phase::Held { why, .. }) => Some(*why),
+        (_, Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_)) => None,
+    };
+    if let Some(why) = public_hold {
+        crate::timeline::own(&mut task.record, env.wall, crate::timeline::TimelineKind::Held { actor, why }, out);
     }
     let initial = task.observed_phase.is_none();
     task.record.held_since = match (&task.observed_phase, &task.record.phase) {
@@ -1906,6 +1916,7 @@ pub(crate) fn schedule_alarm(domain: &mut Domain, env: &Env<Limits>, number: u64
 }
 
 pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
+    crate::timeline::prune(&mut task_mut(domain, number).expect("published task live").record);
     crate::decision_holdings::published(domain, env, number);
     crate::questions::index(domain, number);
     crate::questions::holdings::pace::published(domain, number);
@@ -2056,6 +2067,18 @@ pub(crate) fn make_admitted(
             None => false,
         },
     };
+    let closer = match parent {
+        Some(number) => record(domain, number).expect("creator admitted").closer,
+        None => None,
+    };
+    let actor = match origin.party() {
+        Some(person) => Party::Person(person),
+        None => creator,
+    };
+    let source = crate::timeline::source(domain, creator, actor);
+    if let Some(number) = parent {
+        crate::timeline::delegated(domain, env.wall, number, &batch, closer, out);
+    }
     let inherited_work = match parent {
         Some(number) => record(domain, number).expect("creator admitted").work,
         None => 0,
@@ -2219,6 +2242,7 @@ pub(crate) fn make_admitted(
             recipe_counts: Box::new([]),
             application_delegate,
             closer: None,
+            purpose: crate::TaskPurpose::from_closer_marker(closer == Some(number)),
             asked_requester: false,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
@@ -2228,6 +2252,8 @@ pub(crate) fn make_admitted(
             last_activity: env.wall,
             ended_below: crate::Endings::ZERO,
             ended_delegates: crate::Endings::ZERO,
+            ordinary_endings: None,
+            timeline: Some(crate::timeline::TimelineProgress::new()),
             question_lines: Box::new([]),
             hold: 0,
             proposal_rows: Box::new([]),
@@ -2298,7 +2324,18 @@ pub(crate) fn make_admitted(
             task_mut(domain, number).expect("handed child live").record.phase = Phase::Active(Active::Due);
         }
         let held = crate::placed::covering(domain, &crate::compound::Staged::new(0), number, None);
-        task_mut(domain, number).expect("new task").record.placed = held;
+        let row = &mut task_mut(domain, number).expect("new task").record;
+        crate::timeline::own(
+            row,
+            env.wall,
+            crate::timeline::TimelineKind::Made {
+                actor: Some(actor),
+                requester: Some(creator),
+                source: source.clone(),
+            },
+            out,
+        );
+        row.placed = held;
         if let Some(hold) = held {
             fact(domain, Fact::Held { task: number, why: crate::Hold::Placed { hold } });
         }

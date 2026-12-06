@@ -93,6 +93,8 @@ pub fn line() -> TaskLine {
         phases: PhaseCounts { running: DELEGATES, ..PhaseCounts::ZERO },
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: jig_client::contract::OrdinaryDelegates::ZERO,
         held_below: EMPTY,
         conversation: None,
     }
