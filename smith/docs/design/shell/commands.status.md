@@ -1,7 +1,8 @@
 # commands: status
 
-2026-11-19. Where the tree's code lags or departs from [commands.md](commands.md).
+2026-12-06. Where the tree's code lags or departs from [commands.md](commands.md).
 
+- **Not yet:** 1, `/model`: a window opened with another model is compacted first whether or not the new model would take it as it is [in flight: change 36286].
 - **Not yet:**
   - the whole document: the `--account` flag and the `account` setting.
     `smith-local-shell/src/command.rs` parses no `--account`, and

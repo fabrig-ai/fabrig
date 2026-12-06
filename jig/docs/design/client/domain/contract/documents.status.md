@@ -8,6 +8,8 @@
 
 - **Not yet:** 1: the omitted-count mark gap remains `../../../domain/engine/settings-catalogue.status.md`, 2.
 
+- **Not yet:** 1, *an activity line*: a decision line names no LLM choice an amendment set [in flight: change 36299].
+
 `reads.md`, section 1, and `watches.md`, section 1.3 have a party's scope and withheld turns by plan
 `ui-ask-m4` but for the gaps below: `NoteScope::Party { party }` on the
 contract, the client wire's v21 and the clients' cursor; a party's scope
