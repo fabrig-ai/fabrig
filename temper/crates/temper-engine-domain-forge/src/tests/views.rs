@@ -424,6 +424,16 @@ fn changes_setup(rows: &[(u64, i32, u64)]) -> Domain {
     }
     d
 }
+fn changes_with_second_repository_as_home(home_branch: &[u8]) -> Domain {
+    let mut d = domain();
+    for repository in [
+        Repository { home: false, ..adopted() },
+        Repository { provider: OTHER_REPO, landing: home_branch.into(), ..adopted() },
+    ] {
+        outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
+    }
+    d
+}
 fn changes(d: &Domain) -> ChangesView {
     let Document::Changes(view) = document(d, changes_subject(PROJECT)) else { panic!("changes document") };
     view
@@ -657,27 +667,45 @@ fn changes_document_cuts_and_counts() {
     assert!(got.queues[1].changes.is_empty());
     assert_eq!(got.landed.len(), 1);
     assert_eq!(got.landed[0].task, SECOND);
-    assert_eq!(got.landing.as_ref(), b"next");
+    assert_eq!(got.landing.as_ref(), b"main");
 }
 #[test]
 fn changes_document_lists_landed_newest_first_across_repositories() {
-    let mut d = changes_setup(&[]);
-    let mut repository = adopted();
-    repository.provider = OTHER_REPO;
-    repository.home = false;
-    outputs(&mut d, Event::Restore { record: Stored::Repository(repository) });
-    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 2, 1, b"old"), logged(THIRD, 3, 3, b"new")]));
-    log(&mut d, OTHER_REPO, Box::new([logged(SECOND, 1, 2, b"middle"), logged(FOURTH, 1, 3, b"tie")]));
+    let mut d = changes_with_second_repository_as_home(b"trunk");
+    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 2, 1, b"old"), logged(THIRD, 3, 3, b"main")]));
+    log(&mut d, OTHER_REPO, Box::new([logged(SECOND, 1, 2, b"middle"), logged(FOURTH, 1, 3, b"trunk")]));
     let got = changes(&d);
     assert_eq!(
         [got.landed[0].task, got.landed[1].task, got.landed[2].task, got.landed[3].task],
         [THIRD, FOURTH, SECOND, fixtures::CHANGE]
     );
-    assert_eq!(got.landing.as_ref(), b"new");
+    assert_eq!(got.landing.as_ref(), b"main");
     for row in &got.landed {
         assert_eq!(row.title.as_ref(), TITLE);
     }
 }
+#[test]
+fn changes_names_main_when_a_goal_landed_more_recently() {
+    let mut d = changes_setup(&[]);
+    log(
+        &mut d,
+        REPO,
+        Box::new([
+            logged(fixtures::CHANGE, 1, EARLY.as_nanos(), b"main"),
+            logged(SECOND, 2, LATE.as_nanos(), b"goal/7"),
+        ]),
+    );
+    assert_eq!(changes(&d).landing.as_ref(), b"main");
+}
+
+#[test]
+fn changes_names_the_home_branch_after_only_goal_landings() {
+    const HOME_BRANCH: &[u8] = b"staging";
+    let mut d = changes_with_second_repository_as_home(HOME_BRANCH);
+    log(&mut d, REPO, Box::new([logged(fixtures::CHANGE, 1, LATE.as_nanos(), b"goal/7")]));
+    assert_eq!(changes(&d).landing.as_ref(), HOME_BRANCH);
+}
+
 #[test]
 fn changes_document_keeps_to_its_project() {
     let mut d = changes_setup(&[(fixtures::CHANGE, 0_i32, 90)]);
@@ -810,7 +838,8 @@ fn changes_marks_a_verifications_save_and_erasure() {
 fn changes_owned_bytes_charges_every_field() {
     use temper_client_protocol_wire::v1 as w;
     const HOLD_REASON: &[u8] = b"No branch permission";
-    const STRINGS: usize = 4 + 4 + 4 + TITLE.len() * 4 + HOLD_REASON.len();
+    const GOAL_TITLE: &[u8] = b"A goal";
+    const STRINGS: usize = 4 + 4 + 4 + TITLE.len() * 5 + HOLD_REASON.len() + GOAL_TITLE.len();
     let view = ChangesView {
         catching_up: None,
         landed_default: Box::new([ChangesLanded {
@@ -832,6 +861,15 @@ fn changes_owned_bytes_charges_every_field() {
         more: 3,
         landed_more: 4,
         queues: Box::new([ChangesQueue {
+            batch: Box::new([ChangesQueued {
+                goal: Some(ChangeFrom { task: THIRD, title: GOAL_TITLE.into() }),
+                chat: None,
+                milestone: None,
+                task: SECOND,
+                title: TITLE.into(),
+                ready_since: EARLY,
+                checks_since: None,
+            }]),
             waiting: 0,
             home: false,
             way: change::Way::Queue,
@@ -876,7 +914,7 @@ fn changes_owned_bytes_charges_every_field() {
         Document::Changes(view).owned_bytes(),
         size_of::<Document>()
             + size_of::<ChangesQueue>()
-            + size_of::<ChangesQueued>()
+            + 2 * size_of::<ChangesQueued>()
             + 2 * size_of::<ChangesLanded>()
             + size_of::<ChangesAttending>()
             + STRINGS
@@ -1239,14 +1277,76 @@ fn turn_changes_are_grouped_by_train_with_the_landing_before_its_waiters() {
     );
     let flight = busy.in_flight.as_ref().unwrap();
     assert_eq!((flight.task, flight.member, flight.round, flight.step), (61, fixtures::CHANGE, 2, LandingStep::Held));
+    assert!(busy.batch.is_empty(), "the flight has one member");
     assert_eq!(busy.changes.len(), 1);
     assert_eq!(busy.changes[0].task, SECOND);
     assert_eq!(busy.changes[0].checks_since, None);
     let free = &got.queues[1];
     assert_eq!(free.branch.as_ref(), b"release");
     assert_eq!(free.in_flight, None);
+    assert!(free.batch.is_empty());
     assert_eq!(free.changes.len(), 2);
     assert_eq!([free.changes[0].task, free.changes[1].task], [FOURTH, THIRD]);
+}
+
+fn flight_with_members(tasks: &[u64], departed: Option<u64>) -> ChangesQueue {
+    const TRAIN: u64 = 61;
+    let size = u32::try_from(tasks.len()).unwrap();
+    let limits = Limits { landing_members: size, changes: size.saturating_add(1), ..LIMITS };
+    let mut d = setup_with_limits(&limits);
+    let mut landing = row(TRAIN, policy::Phase::Proving);
+    let first = &landing.landing.members[0];
+    let mut members = List::with_capacity(size);
+    for &task in tasks {
+        let mut change = train_queue::turn_ready(task);
+        change.title = TITLE.into();
+        train_queue::restore(&mut d, Stored::Change(Box::new(change)), &limits);
+        let left = if departed == Some(task) { Some(policy::Leave::Cancelled) } else { None };
+        members.push(policy::Member { change: task, left, ..first.clone() }).unwrap();
+    }
+    landing.landing.members = members.into_boxed();
+    train_queue::restore(&mut d, Stored::Landing(landing), &limits);
+    d.landing.restore_memberships().unwrap();
+    changes(&d).queues[0].clone()
+}
+
+#[test]
+fn a_train_names_only_members_that_have_not_left() {
+    for (departed, first, other) in [(SECOND, fixtures::CHANGE, THIRD), (fixtures::CHANGE, SECOND, THIRD)] {
+        let queue = flight_with_members(&[fixtures::CHANGE, SECOND, THIRD], Some(departed));
+        let landing = queue.in_flight.unwrap();
+        assert_eq!((landing.member, landing.members), (first, 2));
+        assert_eq!(
+            queue.batch.as_ref(),
+            &[ChangesQueued {
+                goal: None,
+                chat: None,
+                milestone: None,
+                task: other,
+                title: TITLE.into(),
+                ready_since: env().wall,
+                checks_since: None,
+            }]
+        );
+    }
+}
+
+#[test]
+fn a_train_names_thirty_two_others_and_counts_all() {
+    const VISIBLE_BATCH: usize = 32;
+    const MEMBERS: u32 = 34; // The first row, the full batch, and one unnamed member.
+    let mut tasks = List::with_capacity(MEMBERS);
+    for offset in (0..MEMBERS).rev() {
+        tasks.push(fixtures::CHANGE + u64::from(offset)).unwrap();
+    }
+    let tasks = tasks.as_slice();
+    let queue = flight_with_members(tasks, None);
+    let landing = queue.in_flight.unwrap();
+    assert_eq!((landing.member, u32::from(landing.members)), (tasks[0], MEMBERS));
+    assert_eq!(queue.batch.len(), VISIBLE_BATCH);
+    for (row, task) in queue.batch.iter().zip(&tasks[1..=VISIBLE_BATCH]) {
+        assert_eq!(row.task, *task);
+    }
 }
 
 #[test]

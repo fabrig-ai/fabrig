@@ -68,7 +68,8 @@ the foot and the commands (`../box.md`).
 - **The link's state** stands in one place on every screen, the bottom
   row's first words, at its first column: a status in the view's words
   after the TUI's own `●`, "Live" once `me` is read on a live link,
-  "Connecting" while it starts or before `me`, "Offline", "Signed out",
+  "Live · Behind" while a page's watch reopens
+  (`../../view-navigation.md`, 1), "Connecting" while it starts or before `me`, "Offline", "Signed out",
   "Out of date", each in its token's paint (`../theme.md`); out of
   front, a build refused reads "Refused" in place of "Out of date"
   (`refused.md`). At a name, while the native shell's last handshake
@@ -300,8 +301,8 @@ chat and a talk, the working row over them.
     "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+
     need you" where the read is cut (`tui-signal`): the rail's count of
-    the project, on the launchpad as on a chat (`Session::count`,
-    `../../pages/needs-you.md`, 1; `launchpad.md`, 5);
+    the project, on the launchpad as on a chat (`rail::count`,
+    `launchpad.md`, 5);
     and, on the launchpad with that count, "Tab" (`tui-hint`), the key
     that reaches Needs you's tab (`keys.md`, 1), "1 needs you · Tab",
     where a chat and a talk say the count alone, "1 needs you" (the

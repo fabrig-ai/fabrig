@@ -122,6 +122,7 @@ fn document(task: u64) -> forge::ChangesView {
         landed: Box::new([landed.clone()]),
         landed_default: Box::new([landed]),
         queues: Box::new([forge::ChangesQueue {
+            batch: Box::new([]),
             waiting: 0,
             home: false,
             repository: b"owner/repo".as_slice().into(),

@@ -378,6 +378,7 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                batch: List::with_capacity(0),
                 waiting: 0,
                 home: false,
                 way: w::Way::Queue,
@@ -697,62 +698,73 @@ fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() 
 }
 
 #[test]
-fn dashboard_omits_filters_and_the_other_pages_keep_their_current_filter() {
+fn only_goals_keeps_the_current_filter_in_its_head() {
     let mut page = Fixture::new();
     page.populate(true);
-    let (tree, _) = page.tree(&f::browser_words());
+    let words = f::browser_words();
+    let (tree, _) = page.tree(&words);
     assert!(styled(&tree, look::WORK_FILTERS).is_empty());
     assert!(styled(&tree, look::WORK_CHIP).is_empty());
     assert_eq!(styled(&tree, look::FLIGHT_LINE).len(), 3, "Dashboard keeps its rows");
-    let pages: [(Address, &str, Draw); 2] = [
-        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended }, "Goals · 1", crate::pages::goals::main),
-        (Address::Changes { project: f::PROJECT }, "Changes · 4", crate::pages::changes::main),
-    ];
-    for (address, current, draw) in pages {
-        page.go(address);
-        page.populate(true);
-        let mut b = Builder::new(&f::tree_limits());
-        draw(
-            &mut b,
-            &page.root,
-            &f::browser_words(),
-            &mut Bindings::new(f::tree_limits().bindings),
-            f::PROJECT,
-            &mut Times::new(NOW),
-        );
-        let tree = b.finish();
-        let selected = styled(&tree, look::WORK_CURRENT);
-        assert_eq!(selected.len(), 1);
-        assert_eq!(selected[0].name.as_deref(), Some(current.as_bytes()));
-    }
+
+    page.go(Address::Goals { project: f::PROJECT, filter: GoalsFilter::Ended });
+    page.populate(true);
+    let (goals, _) = draw_work_list(&page, &words, crate::pages::goals::main);
+    let selected = styled(&goals, look::WORK_CURRENT);
+    assert_eq!(selected.len(), 1);
+    assert_eq!(selected[0].name.as_deref(), Some("Goals · 1".as_bytes()));
+
+    page.go(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    let (changes, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+    assert_changes_head(&changes);
 }
 
 type Draw = fn(&mut Builder, &Domain, &Words, &mut Bindings, u32, &mut Times);
 
+fn draw_work_list(page: &Fixture, words: &Words, draw: Draw) -> (Tree, Bindings) {
+    let mut b = Builder::new(&f::tree_limits());
+    let mut bindings = Bindings::new(f::tree_limits().bindings);
+    draw(&mut b, &page.root, words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
+    (b.finish(), bindings)
+}
+
+fn assert_changes_head(tree: &Tree) {
+    for style in [look::WORK_FILTERS, look::WORK_CURRENT, look::WORK_LANDING, look::WORK_CHIP] {
+        assert!(styled(tree, style).is_empty(), "Changes omits {style:?}");
+    }
+    for style in [look::WORK_KICKER, look::WORK_HEADLINE] {
+        assert_eq!(styled(tree, style).len(), 1);
+    }
+}
+
 #[test]
-fn work_intro_has_no_lede_on_any_filter() {
-    let filters: [(Address, Draw); 2] = [
-        (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
-        (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
-    ];
+fn goals_and_changes_have_no_lede_in_either_shell() {
     let mut page = Fixture::new();
     page.populate(true);
-    for (address, draw) in filters {
-        page.go(address);
-        page.populate(true);
-        for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            let mut bindings = Bindings::new(f::tree_limits().bindings);
-            draw(&mut b, &page.root, &words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
-            let tree = b.finish();
-            let intro = styled(&tree, look::WORK_INTRO);
-            let text = subtree_text(&tree, intro[0]);
-            assert!(skein_lib::bytes::find(&text, b"Everything on Shop").is_none());
-            for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING] {
-                assert_eq!(styled(&tree, style).len(), 1);
-            }
-            assert_eq!(styled(&tree, look::WORK_FILTERS).len(), 1);
+    page.go(Address::Goals { project: f::PROJECT, filter: GoalsFilter::All });
+    page.populate(true);
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = draw_work_list(&page, &words, crate::pages::goals::main);
+        assert_no_work_lede(&tree);
+        for style in [look::WORK_KICKER, look::WORK_HEADLINE, look::WORK_LANDING, look::WORK_FILTERS] {
+            assert_eq!(styled(&tree, style).len(), 1);
         }
+    }
+    page.go(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+        assert_no_work_lede(&tree);
+        assert_changes_head(&tree);
+    }
+}
+
+fn assert_no_work_lede(tree: &Tree) {
+    let intro = styled(tree, look::WORK_INTRO);
+    let text = subtree_text(tree, intro[0]);
+    for lede in [b"Everything on Shop".as_slice(), b"before it lands."] {
+        assert!(skein_lib::bytes::find(&text, lede).is_none());
     }
 }
 
@@ -1371,6 +1383,13 @@ fn send_changes_panel(page: &mut Fixture, panel: &w::ChangesPanel) {
     });
 }
 
+fn shown_changes_panel(page: &Fixture) -> &w::ChangesPanel {
+    let temper_client_domain::pages::changes::State::Shown(panel) = page.root.pages().changes().unwrap().state() else {
+        panic!("changes shown");
+    };
+    panel
+}
+
 #[test]
 fn landed_rows_use_inside_rather_than_the_legacy_milestone() {
     const PIECE: u64 = 20;
@@ -1657,13 +1676,10 @@ fn milestone_groups_cut_their_from_and_goal_titles_in_both_shells() {
 }
 
 #[test]
-fn changes_shows_catching_up_below_the_lede_and_removes_it() {
-    let mut page = Fixture::new();
+fn changes_keeps_catching_up_inside_the_head_facts() {
+    let mut page = Fixture::at(Address::Changes { project: f::PROJECT });
     page.populate(false);
-    let temper_client_domain::pages::changes::State::Shown(panel) = page.root.pages().changes().unwrap().state() else {
-        panic!("changes shown");
-    };
-    let mut panel = panel.clone();
+    let mut panel = shown_changes_panel(&page).clone();
     let zero =
         w::CatchingUp { fresh: 0, gathers: 0, ci: 0, goal_files: 0, lost_writers: 0, goal_branches: 0, uncertain: 0 };
     for (state, expected) in [
@@ -1676,67 +1692,66 @@ fn changes_shows_catching_up_below_the_lede_and_removes_it() {
         (None, None),
     ] {
         panel.catching_up = state;
-        page.up(Up::FamilyDelivered {
-            watch: page.changes,
-            record: jig_client::Family {
-                family: wire::FORGE,
-                version: wire::CLIENT_VERSION,
-                bytes: wire::changes_panel(&panel),
-            },
-            digest: [0; 32],
-        });
-        let temper_client_domain::pages::changes::State::Shown(shown) = page.root.pages().changes().unwrap().state()
-        else {
-            panic!("still shown")
-        };
-        assert_eq!(shown.catching_up, panel.catching_up, "new delivery reaches page");
+        send_changes_panel(&mut page, &panel);
+        assert_eq!(shown_changes_panel(&page).catching_up, panel.catching_up, "new delivery reaches page");
         for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            crate::pages::changes::main(
-                &mut b,
-                &page.root,
-                &words,
-                &mut Bindings::new(f::tree_limits().bindings),
-                f::PROJECT,
-                &mut Times::new(NOW),
-            );
-            let tree = b.finish();
-            let mut line = None;
-            for (index, node) in tree.nodes().iter().enumerate() {
-                let text = f::node_text(&tree, index);
-                if node.role == Role::Paragraph && text.starts_with(b"Catching up") {
-                    assert!(line.is_none(), "one progress line");
-                    assert!(node.styles.as_slice().contains(&look::HOME_QUIET));
-                    line = Some(text);
+            let (tree, _) = draw_work_list(&page, &words, crate::pages::changes::main);
+            let facts = styled(&tree, look::PIECE_FACTS);
+            let [facts] = facts.as_ref() else { panic!("one facts line") };
+            assert_eq!(facts.role, Role::Paragraph);
+            assert!(subtree_contains(&tree, styled(&tree, look::WORK_INTRO)[0], facts));
+            let fact_text = subtree_text(&tree, facts);
+            assert_eq!(has(&tree, "Catching up"), expected.is_some());
+            let expected = match expected {
+                Some(progress) => {
+                    skein_lib::bytes::concat(&["nothing has landed yet·".as_bytes(), progress.as_bytes()])
                 }
-            }
-            let expected_bytes = match expected {
-                Some(expected) => Some(expected.as_bytes()),
-                None => None,
+                None => b"nothing has landed yet".as_slice().into(),
             };
-            assert_eq!(line.as_deref(), expected_bytes);
-            if let Some(expected) = expected {
-                let text = f::text(&tree);
-                let lede = skein_lib::bytes::find(&text, b"before it lands.").unwrap();
-                assert!(lede < skein_lib::bytes::find(&text, expected.as_bytes()).unwrap());
-            }
+            assert_eq!(fact_text, expected);
         }
     }
 }
 
 #[test]
-fn changes_rows_cut_the_change_and_origin_goal_titles_in_both_shells() {
-    for (title, cut) in f::row_titles() {
-        let mut page = Fixture::new();
-        page.populate_named(true, Some(title));
+fn changes_rows_keep_the_full_change_link_before_the_goal() {
+    const LONG_GOAL: &[u8] =
+        b"Read the records in order, keep old forecasts beside every conclusion, and share the new ones";
+    let mut page = Fixture::at(Address::Changes { project: f::PROJECT });
+    page.populate(true);
+    let mut panel = shown_changes_panel(&page).clone();
+    let [(long, _), (edge, _)] = f::row_titles();
+    for (title, goal) in [(long, b"Handoff".as_slice()), (long, LONG_GOAL), (edge, LONG_GOAL)] {
+        let row = panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap();
+        row.title = title.into();
+        row.goal = Some(origin(GOAL, goal));
+        send_changes_panel(&mut page, &panel);
         for words in [f::browser_words(), f::words()] {
-            let mut b = Builder::new(&f::tree_limits());
-            let mut bindings = Bindings::new(f::tree_limits().bindings);
-            crate::pages::changes::main(&mut b, &page.root, &words, &mut bindings, f::PROJECT, &mut Times::new(NOW));
-            let tree = b.finish();
-            let link = title_link(&tree, &bindings, Address::Task { task: QUEUED_GOAL });
-            assert_eq!(skein_lib::bytes::count(link.name.as_deref().unwrap(), cut, 3), 2);
-            assert_eq!(skein_lib::bytes::count(&subtree_text(&tree, link), cut, 3), 2);
+            let (tree, bindings) = draw_work_list(&page, &words, crate::pages::changes::main);
+            let link = title_link(&tree, &bindings, home_piece_address(words.shell, QUEUED_GOAL));
+            assert_eq!(link.name.as_deref(), Some(title));
+            assert_eq!(link.hint.as_deref(), Some(title));
+            assert_eq!(subtree_text(&tree, link).as_ref(), title);
+
+            // The browser keeps FLIGHT_LINK's width and ellipsizes its WORK_DAY_INSIDE sibling first.
+            let mut cell = None;
+            for name in styled(&tree, look::FLIGHT_NAME) {
+                if subtree_contains(&tree, name, link) {
+                    assert!(cell.replace(name).is_none());
+                }
+            }
+            let name = cell.expect("the link is in the row's title cell");
+            assert!(link.styles.as_slice().contains(&look::FLIGHT_LINK));
+            let inside = child_styled(&tree, name, look::WORK_DAY_INSIDE).expect("goal follows the title");
+            assert!(!subtree_contains(&tree, link, inside));
+            assert_eq!(
+                name.size.checked_sub(1),
+                link.size.checked_add(inside.size),
+                "the link and suffix are direct siblings under the title cell"
+            );
+            let suffix = skein_lib::bytes::concat(&[b" in ", goal]);
+            assert_eq!(subtree_text(&tree, inside), suffix);
+            assert_eq!(subtree_text(&tree, name), skein_lib::bytes::concat(&[title, &suffix]));
         }
     }
 }
