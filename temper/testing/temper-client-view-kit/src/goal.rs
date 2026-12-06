@@ -81,6 +81,7 @@ pub fn reds(project: u32, rows: &[w::FindingRow], cut: bool) -> w::Findings {
         findings.push(parts.clone()).unwrap();
     }
     w::Findings {
+        reds_owed: 0,
         project,
         rows: findings,
         areas: List::with_capacity(0),

@@ -1310,6 +1310,7 @@ impl StartFixture {
         );
         let watch = self.across.watch(forge::findings::watch(FIRST, &limits).unwrap());
         let findings = w::Findings {
+            reds_owed: 0,
             project: FIRST,
             rows: List::with_capacity(0),
             areas: List::with_capacity(0),

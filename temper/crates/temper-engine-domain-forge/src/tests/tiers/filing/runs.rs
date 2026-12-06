@@ -139,6 +139,7 @@ fn enumerated_runs_give_only_unheld_ids_to_the_oldest_many() {
         moved: None,
         strength: BlameStrength::Owned,
         landings: Box::new([BlamedLanding {
+            members: Box::new([]),
             commit: NEXT_TIP,
             goals: Box::new([BlamedGoal { goal: 91, milestone: None, person: None }]),
         }]),
@@ -316,7 +317,7 @@ fn enumerating_a_many_finding_keeps_moved_blame() {
     first.title = b"many tests fail in browser since R3 landed".as_slice().into();
     first.blame = Some(FindingBlame {
         strength: BlameStrength::Moved,
-        landings: Box::new([BlamedLanding { commit: NEXT_TIP, goals: Box::new([]) }]),
+        landings: Box::new([BlamedLanding { members: Box::new([]), commit: NEXT_TIP, goals: Box::new([]) }]),
         moved: Some(BlameMove { by: Filer::Party(8), why: b"the landing log".as_slice().into() }),
     });
     outputs(&mut d, Event::Restore { record: Stored::Finding(first.clone()) });

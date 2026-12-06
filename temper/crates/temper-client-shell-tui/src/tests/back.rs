@@ -112,6 +112,7 @@ pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
         wire::approvals(&approvals),
     );
     let findings = f::Findings {
+        reds_owed: 0,
         project: PROJECT,
         rows: List::with_capacity(0),
         areas: List::with_capacity(0),

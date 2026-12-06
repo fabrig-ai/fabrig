@@ -666,6 +666,7 @@ impl Project {
                 wire::decisions(&self.decisions())
             }
             f::Watch::Findings(subject) => wire::findings(&f::Findings {
+                reds_owed: 0,
                 project: subject.project,
                 rows: List::with_capacity(0),
                 areas: List::with_capacity(0),

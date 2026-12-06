@@ -117,7 +117,8 @@ enum FindingState = f::FindingState both ways
 record FindingsTriage
 record FindingsGoal stands for goal
 record FindingsMilestone stands for milestone
-enum FindingsFilter = f::FindingsFilter to domain { goal tuple, milestone tuple }
+record FindingsPiece stands for task
+enum FindingsFilter = f::FindingsFilter to domain { goal tuple, milestone tuple, piece tuple }
 enum Holder = f::Holder { task tuple, party tuple, role tuple }
 record FindingNotYours stands for holder
 enum Filer = f::Filer { task tuple, party tuple }
@@ -134,7 +135,8 @@ enum FindingDelivery = f::Delivery to record { held tuple }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal
-record BlamedLanding = f::BlamedLanding { goals slice }
+record BlamedMember = f::BlamedMember
+record BlamedLanding = f::BlamedLanding { goals slice, members slice }
 record FindingBlame by hand
 record FindingDetail = f::FindingAnswer
 record FindingRepair = f::RepairAct to domain { more slice }

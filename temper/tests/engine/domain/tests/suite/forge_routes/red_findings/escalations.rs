@@ -164,6 +164,7 @@ fn project_two(blamed: [Option<u64>; 2]) -> (World, engine::Assignment) {
             let mut row = repairs::finding(number);
             row.project = 2;
             row.blame.as_mut().expect("red blame").landings = Box::new([forge::BlamedLanding {
+                members: Box::new([]),
                 commit: [1; 32],
                 goals: Box::new([forge::BlamedGoal { goal: 7, person, milestone: None }]),
             }]);
@@ -218,6 +219,7 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     const REASSIGNED: u32 = 7;
     const EXPIRED: skein_forge::api::Commit = [0xab; 32];
     let landing = forge::BlamedLanding {
+        members: Box::new([]),
         commit: EXPIRED,
         goals: Box::new([forge::BlamedGoal { goal: 91, milestone: Some(81), person: Some(1) }]),
     };

@@ -1446,12 +1446,17 @@ pub fn finding() -> top::Finding {
             .push(top::BlamedGoal { goal: u64::MAX, milestone: Some(u64::MAX), person: Some(u64::MAX) })
             .expect("bounded blamed goals");
     }
-    let landing = top::BlamedLanding { commit: [255; 32], goals: goals.into_boxed() };
+    let mut members = List::with_capacity(64);
+    for _ in 0_u32..64 {
+        members.push(top::BlamedMember { change: u64::MAX, piece: Some(u64::MAX) }).unwrap();
+    }
+    let landing = top::BlamedLanding { members: members.into_boxed(), commit: [255; 32], goals: goals.into_boxed() };
     let mut landings = List::with_capacity(256);
     for _ in 0_u32..256 {
         landings.push(landing.clone()).expect("bounded blamed landings");
     }
     top::Finding {
+        filed_tests: Some(64),
         escalation: None,
         holding: None,
         project: u32::MAX,

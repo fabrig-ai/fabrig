@@ -28,10 +28,9 @@ pub(super) fn members(d: &Domain, row: &TierRow, commit: Commit) -> Box<[LoggedC
     let mut members = List::uncapped();
     if let Some(verification) = d.landing_verification(row.repository, &commit) {
         for task in &verification.changes {
-            let Some(change) = d.change(*task) else { continue };
-            members
-                .push(LoggedChange {
-                    work: None,
+            let member = match d.change(*task) {
+                Some(change) => LoggedChange {
+                    work: change.work.clone(),
                     fixes: Box::new([]),
                     task: *task,
                     pull: change.pull,
@@ -42,8 +41,22 @@ pub(super) fn members(d: &Domain, row: &TierRow, commit: Commit) -> Box<[LoggedC
                     person: change.person,
                     goal_title: change.goal_title.clone(),
                     draft: change.draft.clone(),
-                })
-                .expect("retained landing members");
+                },
+                None => LoggedChange {
+                    work: None,
+                    fixes: Box::new([]),
+                    task: *task,
+                    pull: None,
+                    title: Box::new([]),
+                    signed: Box::new([]),
+                    goal: None,
+                    milestone: None,
+                    person: None,
+                    goal_title: None,
+                    draft: None,
+                },
+            };
+            members.push(member).expect("retained landing members");
         }
     }
     members.into_boxed()
@@ -380,7 +393,7 @@ mod tests {
     fn moved_blame_words_name_twelve_commit_digits_or_no_landing() {
         let mut blame = FindingBlame {
             strength: BlameStrength::Moved,
-            landings: Box::new([BlamedLanding { commit: [0xab; 32], goals: Box::new([]) }]),
+            landings: Box::new([BlamedLanding { commit: [0xab; 32], goals: Box::new([]), members: Box::new([]) }]),
             moved: Some(BlameMove { by: Filer::Task(7), why: b"triaged".as_slice().into() }),
         };
         assert_eq!(blame_words(&blame, 42).as_ref(), b"Moved to landing abababababab.");

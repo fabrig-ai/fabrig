@@ -35,6 +35,7 @@ fn blame(rng: &mut Rng) -> Option<forge::FindingBlame> {
         strength: if rng.below(2) == 0 { forge::BlameStrength::Owned } else { forge::BlameStrength::Suspected },
         landings: (0..rng.below(3))
             .map(|n| forge::BlamedLanding {
+                members: Box::new([]),
                 commit: [u8::try_from(n).expect("three landings"); 32],
                 goals: (0..rng.below(4))
                     .map(|_| forge::BlamedGoal {
@@ -110,7 +111,9 @@ fn check(driver: &mut Driver, seed: u64, step: u64) -> Vec<(u64, u32)> {
                             landing.goals.iter().any(|goal| match filter {
                                 FindingsFilter::Goal(number) => goal.goal == number,
                                 FindingsFilter::Milestone(number) => goal.milestone == Some(number),
-                                FindingsFilter::Triage { .. } => unreachable!("blamed filters"),
+                                FindingsFilter::Piece(_) | FindingsFilter::Triage { .. } => {
+                                    unreachable!("blamed filters")
+                                }
                             })
                         })
                     })

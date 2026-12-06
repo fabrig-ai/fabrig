@@ -14030,8 +14030,38 @@ pub fn blamed_goal_to_domain(record: crate::v25::BlamedGoal) -> temper_engine_do
     }
 }
 
+#[must_use]
+pub fn blamed_member_to_record(value: &temper_engine_domain_forge_vocabulary::BlamedMember) -> crate::v25::BlamedMember {
+    let temper_engine_domain_forge_vocabulary::BlamedMember { change: field_000000, piece: field_000001 } = value;
+    crate::v25::BlamedMember {
+        change: *field_000000,
+        piece: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn blamed_member_to_domain(record: crate::v25::BlamedMember) -> temper_engine_domain_forge_vocabulary::BlamedMember {
+    let crate::v25::BlamedMember { change: field_000000, piece: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::BlamedMember {
+        change: field_000000,
+        piece: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn blamed_landing_to_record(value: &temper_engine_domain_forge_vocabulary::BlamedLanding) -> Result<crate::v25::BlamedLanding, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::BlamedLanding { commit: field_000000, goals: field_000001 } = value;
+    let temper_engine_domain_forge_vocabulary::BlamedLanding { commit: field_000000, goals: field_000001, members: field_000002 } = value;
     Ok(crate::v25::BlamedLanding {
         commit: *field_000000,
         goals: {
@@ -14043,13 +14073,23 @@ pub fn blamed_landing_to_record(value: &temper_engine_domain_forge_vocabulary::B
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        members: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::BLAMED_LANDING_MEMBERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = blamed_member_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
 
 #[must_use]
 pub fn blamed_landing_to_domain(record: crate::v25::BlamedLanding) -> temper_engine_domain_forge_vocabulary::BlamedLanding {
-    let crate::v25::BlamedLanding { commit: field_000000, goals: field_000001 } = record;
+    let crate::v25::BlamedLanding { commit: field_000000, goals: field_000001, members: field_000002 } = record;
     temper_engine_domain_forge_vocabulary::BlamedLanding {
         commit: field_000000,
         goals: {
@@ -14058,6 +14098,16 @@ pub fn blamed_landing_to_domain(record: crate::v25::BlamedLanding) -> temper_eng
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
                 let converted = blamed_goal_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        members: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = blamed_member_to_domain(item);
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)

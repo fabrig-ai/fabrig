@@ -305,6 +305,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             at: Wall::EPOCH,
         }),
         RecordKind::Finding => Stored::Finding(Finding {
+            filed_tests: None,
             escalation: None,
             holding: None,
             project: 1,

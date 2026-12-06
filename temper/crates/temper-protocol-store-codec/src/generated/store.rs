@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xf0, 0x18, 0xec, 0x42, 0x23, 0x04, 0xbd, 0x06, 0x50, 0x73, 0x03, 0xec, 0x1e, 0x80, 0xcc, 0xd5, 0x74, 0x7d, 0x64,
-    0xf0, 0xe1, 0x70, 0x86, 0x48, 0xbe, 0x1c, 0x1d, 0x1f, 0x98, 0x6f, 0x84, 0x78,
+    0x1a, 0xd5, 0xc7, 0x2b, 0xcd, 0x1f, 0x4f, 0x43, 0x87, 0xd8, 0x8f, 0x97, 0xa2, 0x80, 0x90, 0x20, 0x3a, 0x39, 0x07,
+    0x1e, 0x0d, 0x43, 0x24, 0xab, 0x5e, 0xef, 0x09, 0xb6, 0x74, 0x04, 0x1a, 0x71,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -473,6 +473,7 @@ pub struct Limits {
     pub agent_figures_profile: u32,
     pub agent_figures_endpoints: u32,
     pub blamed_landing_goals: u32,
+    pub blamed_landing_members: u32,
     pub blame_move_why: u32,
     pub finding_blame_landings: u32,
     pub finding_repair_failing: u32,
@@ -982,6 +983,7 @@ pub const CEILINGS: Limits = Limits {
     agent_figures_profile: 128,
     agent_figures_endpoints: 64,
     blamed_landing_goals: 64,
+    blamed_landing_members: 64,
     blame_move_why: 200,
     finding_blame_landings: 256,
     finding_repair_failing: 64,
@@ -1491,6 +1493,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "agent_figures_profile",
     "agent_figures_endpoints",
     "blamed_landing_goals",
+    "blamed_landing_members",
     "blame_move_why",
     "finding_blame_landings",
     "finding_repair_failing",
@@ -2004,6 +2007,7 @@ impl Limits {
             self.agent_figures_profile,
             self.agent_figures_endpoints,
             self.blamed_landing_goals,
+            self.blamed_landing_members,
             self.blame_move_why,
             self.finding_blame_landings,
             self.finding_repair_failing,
@@ -2518,6 +2522,7 @@ impl Limits {
             agent_figures_profile: self.agent_figures_profile.min(most),
             agent_figures_endpoints: self.agent_figures_endpoints.min(most),
             blamed_landing_goals: self.blamed_landing_goals.min(most),
+            blamed_landing_members: self.blamed_landing_members.min(most),
             blame_move_why: self.blame_move_why.min(most),
             finding_blame_landings: self.finding_blame_landings.min(most),
             finding_repair_failing: self.finding_repair_failing.min(most),
@@ -3040,6 +3045,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AGENT_FIGURES_PROFILE,
     paths::AGENT_FIGURES_ENDPOINTS,
     paths::BLAMED_LANDING_GOALS,
+    paths::BLAMED_LANDING_MEMBERS,
     paths::BLAME_MOVE_WHY,
     paths::FINDING_BLAME_LANDINGS,
     paths::FINDING_REPAIR_FAILING,
@@ -5596,8 +5602,12 @@ pub mod paths {
     pub const BLAMED_GOAL_MILESTONE: Path = Path::new("BlamedGoal.milestone");
     pub const BLAMED_GOAL_PERSON: Path = Path::new("BlamedGoal.person");
     pub const BLAMED_GOAL_TAIL: Path = Path::new("BlamedGoal (tail)");
+    pub const BLAMED_MEMBER_CHANGE: Path = Path::new("BlamedMember.change");
+    pub const BLAMED_MEMBER_PIECE: Path = Path::new("BlamedMember.piece");
+    pub const BLAMED_MEMBER_TAIL: Path = Path::new("BlamedMember (tail)");
     pub const BLAMED_LANDING_COMMIT: Path = Path::new("BlamedLanding.commit");
     pub const BLAMED_LANDING_GOALS: Path = Path::new("BlamedLanding.goals");
+    pub const BLAMED_LANDING_MEMBERS: Path = Path::new("BlamedLanding.members");
     pub const BLAMED_LANDING_TAIL: Path = Path::new("BlamedLanding (tail)");
     pub const BLAME_MOVE_BY: Path = Path::new("BlameMove.by");
     pub const BLAME_MOVE_WHY: Path = Path::new("BlameMove.why");
@@ -5686,6 +5696,7 @@ pub mod paths {
     pub const FINDING_REPAIR: Path = Path::new("Finding.repair");
     pub const FINDING_ESCALATION: Path = Path::new("Finding.escalation");
     pub const FINDING_HOLDING: Path = Path::new("Finding.holding");
+    pub const FINDING_FILED_TESTS: Path = Path::new("Finding.filed_tests");
     pub const FINDING_TAIL: Path = Path::new("Finding (tail)");
     pub const ESCALATION_TASK: Path = Path::new("Escalation.task");
     pub const ESCALATION_PROJECT: Path = Path::new("Escalation.project");
@@ -49191,11 +49202,67 @@ impl Record for BlamedGoal {
     }
 }
 
+// Type: BlamedMember.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BlamedMember {
+    pub change: u64,
+    pub piece: Option<u64>,
+}
+
+// Record: BlamedMember.
+impl BlamedMember {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 17;
+}
+
+impl Record for BlamedMember {
+    type Limits = Limits;
+    const TAIL: Path = paths::BLAMED_MEMBER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BlamedMember")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "BlamedMember")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.change, limits, out, paths::BLAMED_MEMBER_CHANGE)?;
+        field::write(field::Optional { item: field::U64 }, &self.piece, limits, out, paths::BLAMED_MEMBER_PIECE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            change: field::read(field::U64, limits, reader, paths::BLAMED_MEMBER_CHANGE)?,
+            piece: field::read(field::Optional { item: field::U64 }, limits, reader, paths::BLAMED_MEMBER_PIECE)?,
+        })
+    }
+}
+
 // Type: BlamedLanding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct BlamedLanding {
     pub commit: [u8; 32],
     pub goals: List<BlamedGoal>,
+    pub members: List<BlamedMember>,
 }
 
 // Record: BlamedLanding.
@@ -49204,11 +49271,13 @@ impl BlamedLanding {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Named("BlamedGoal"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, blamed_landing_goals), item: 1, size: size_of::<BlamedGoal>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Named("BlamedMember"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, blamed_landing_members), item: 3, size: size_of::<BlamedMember>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 36;
+    pub const ENCODED_AT_ZERO: u64 = 40;
 }
 
 impl Record for BlamedLanding {
@@ -49235,6 +49304,7 @@ impl Record for BlamedLanding {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Fixed::<32>, &self.commit, limits, out, paths::BLAMED_LANDING_COMMIT)?;
         field::write(field::Sequence { limit: limits.blamed_landing_goals.min(CEILINGS.blamed_landing_goals), minimum: 10, item: field::Nested }, &self.goals, limits, out, paths::BLAMED_LANDING_GOALS)?;
+        field::write(field::Sequence { limit: limits.blamed_landing_members.min(CEILINGS.blamed_landing_members), minimum: 9, item: field::Nested }, &self.members, limits, out, paths::BLAMED_LANDING_MEMBERS)?;
         Ok(())
     }
 
@@ -49242,6 +49312,7 @@ impl Record for BlamedLanding {
         Ok(Self {
             commit: field::read(field::Fixed::<32>, limits, reader, paths::BLAMED_LANDING_COMMIT)?,
             goals: field::read(field::Sequence { limit: limits.blamed_landing_goals.min(CEILINGS.blamed_landing_goals), minimum: 10, item: field::Nested }, limits, reader, paths::BLAMED_LANDING_GOALS)?,
+            members: field::read(field::Sequence { limit: limits.blamed_landing_members.min(CEILINGS.blamed_landing_members), minimum: 9, item: field::Nested }, limits, reader, paths::BLAMED_LANDING_MEMBERS)?,
         })
     }
 }
@@ -49346,7 +49417,7 @@ impl Record for FindingBlame {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.strength, limits, out, paths::FINDING_BLAME_STRENGTH)?;
-        field::write(field::Sequence { limit: limits.finding_blame_landings.min(CEILINGS.finding_blame_landings), minimum: 36, item: field::Nested }, &self.landings, limits, out, paths::FINDING_BLAME_LANDINGS)?;
+        field::write(field::Sequence { limit: limits.finding_blame_landings.min(CEILINGS.finding_blame_landings), minimum: 40, item: field::Nested }, &self.landings, limits, out, paths::FINDING_BLAME_LANDINGS)?;
         field::write(field::Optional { item: field::Nested }, &self.moved, limits, out, paths::FINDING_BLAME_MOVED)?;
         Ok(())
     }
@@ -49354,7 +49425,7 @@ impl Record for FindingBlame {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             strength: field::read(field::Nested, limits, reader, paths::FINDING_BLAME_STRENGTH)?,
-            landings: field::read(field::Sequence { limit: limits.finding_blame_landings.min(CEILINGS.finding_blame_landings), minimum: 36, item: field::Nested }, limits, reader, paths::FINDING_BLAME_LANDINGS)?,
+            landings: field::read(field::Sequence { limit: limits.finding_blame_landings.min(CEILINGS.finding_blame_landings), minimum: 40, item: field::Nested }, limits, reader, paths::FINDING_BLAME_LANDINGS)?,
             moved: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_BLAME_MOVED)?,
         })
     }
@@ -49994,6 +50065,7 @@ pub struct Finding {
     pub repair: Option<FindingRepair>,
     pub escalation: Option<u64>,
     pub holding: Option<FindingHolding>,
+    pub filed_tests: Option<u32>,
 }
 
 // Record: Finding.
@@ -50032,11 +50104,13 @@ impl Finding {
         skein_codec::bounds::Node::Option { item: 29 },
         skein_codec::bounds::Node::Named("FindingHolding"),
         skein_codec::bounds::Node::Option { item: 31 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 33 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 264;
+    pub const ENCODED_AT_ZERO: u64 = 269;
 }
 
 impl Record for Finding {
@@ -50082,6 +50156,7 @@ impl Record for Finding {
         field::write(field::Optional { item: field::Nested }, &self.repair, limits, out, paths::FINDING_REPAIR)?;
         field::write(field::Optional { item: field::U64 }, &self.escalation, limits, out, paths::FINDING_ESCALATION)?;
         field::write(field::Optional { item: field::Nested }, &self.holding, limits, out, paths::FINDING_HOLDING)?;
+        field::write(field::Optional { item: field::U32 }, &self.filed_tests, limits, out, paths::FINDING_FILED_TESTS)?;
         Ok(())
     }
 
@@ -50108,6 +50183,7 @@ impl Record for Finding {
             repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_REPAIR)?,
             escalation: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_ESCALATION)?,
             holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_HOLDING)?,
+            filed_tests: field::read(field::Optional { item: field::U32 }, limits, reader, paths::FINDING_FILED_TESTS)?,
         })
     }
 }
@@ -52818,6 +52894,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "BlamedFailures", nodes: BlamedFailures::SHAPE },
     skein_codec::bounds::Declaration { name: "BlamedGoal", nodes: BlamedGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "BlamedLanding", nodes: BlamedLanding::SHAPE },
+    skein_codec::bounds::Declaration { name: "BlamedMember", nodes: BlamedMember::SHAPE },
     skein_codec::bounds::Declaration { name: "Bot", nodes: Bot::SHAPE },
     skein_codec::bounds::Declaration { name: "Bound", nodes: Bound::SHAPE },
     skein_codec::bounds::Declaration { name: "BranchCreation", nodes: BranchCreation::SHAPE },
@@ -53985,6 +54062,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.agent_figures_profile,
     CEILINGS.agent_figures_endpoints,
     CEILINGS.blamed_landing_goals,
+    CEILINGS.blamed_landing_members,
     CEILINGS.blame_move_why,
     CEILINGS.finding_blame_landings,
     CEILINGS.finding_repair_failing,

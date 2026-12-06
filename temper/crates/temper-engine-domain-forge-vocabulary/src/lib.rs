@@ -109,11 +109,12 @@ pub use devices::{
 pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer,
-    Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
-    FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
-    FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState, HoldingView, RepairAct, RepairJudging,
-    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    BlamedGoal, BlamedLanding, BlamedMember, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding,
+    FileFindingAnswer, Filer, Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone,
+    FindingHolding, FindingKind, FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature,
+    FindingState, FindingWrite, Findings, FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState,
+    HoldingView, RepairAct, RepairJudging, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling,
+    findings_subject, owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,

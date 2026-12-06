@@ -705,6 +705,10 @@ pub fn findings_filter_to_domain(record: temper_client_protocol_wire::v1::Findin
             let temper_client_protocol_wire::v1::FindingsMilestone { milestone: held } = held;
             held
         }),
+        temper_client_protocol_wire::v1::FindingsFilter::Piece(held) => temper_engine_domain_forge::FindingsFilter::Piece({
+            let temper_client_protocol_wire::v1::FindingsPiece { task: held } = held;
+            held
+        }),
     }
 }
 
@@ -889,8 +893,23 @@ pub fn blamed_goal_to_record(value: &temper_engine_domain_forge::BlamedGoal) -> 
     }
 }
 
+#[must_use]
+pub fn blamed_member_to_record(value: &temper_engine_domain_forge::BlamedMember) -> temper_client_protocol_wire::v1::BlamedMember {
+    let temper_engine_domain_forge::BlamedMember { change: field_000000, piece: field_000001 } = value;
+    temper_client_protocol_wire::v1::BlamedMember {
+        change: *field_000000,
+        piece: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn blamed_landing_to_record(value: &temper_engine_domain_forge::BlamedLanding) -> Result<temper_client_protocol_wire::v1::BlamedLanding, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::BlamedLanding { commit: field_000000, goals: field_000001 } = value;
+    let temper_engine_domain_forge::BlamedLanding { commit: field_000000, goals: field_000001, members: field_000002 } = value;
     Ok(temper_client_protocol_wire::v1::BlamedLanding {
         commit: *field_000000,
         goals: {
@@ -899,6 +918,16 @@ pub fn blamed_landing_to_record(value: &temper_engine_domain_forge::BlamedLandin
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
                 let converted = blamed_goal_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        members: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::BLAMED_LANDING_MEMBERS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = blamed_member_to_record(item);
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
@@ -4883,7 +4912,7 @@ pub fn area_row_to_record(value: &temper_engine_domain_forge::AreaRow) -> temper
 }
 
 pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Result<temper_client_protocol_wire::v1::Findings, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005, areas_from: field_000006 } = value;
+    let temper_engine_domain_forge::Findings { project: field_000000, rows: field_000001, areas: field_000002, triager: field_000003, holder: field_000004, cut: field_000005, areas_from: field_000006, reds_owed: field_000007 } = value;
     Ok(temper_client_protocol_wire::v1::Findings {
         project: *field_000000,
         rows: {
@@ -4921,7 +4950,8 @@ pub fn findings_to_record(value: &temper_engine_domain_forge::Findings) -> Resul
                 Some(converted)
             }
             None => None,
-        }
+        },
+        reds_owed: *field_000007
     })
 }
 

@@ -5304,6 +5304,7 @@ fn findings_document_keeps_rows_and_source() {
     let (row, expected_row) = finding_row_pair();
     let (retired, expected_retired) = retired_finding_row_pair();
     let document = forge::Findings {
+        reds_owed: 0,
         project: 3,
         rows: Box::new([retired, row]),
         areas: Box::new([forge::AreaRow {
@@ -5365,11 +5366,15 @@ fn finding_blame_pair(
     let mut expected_landings = List::with_capacity(2);
     for (commit, goal, milestone, person) in [([1; 32], 820, Some(812), Some(4)), ([2; 32], 821, None, None)] {
         landings
-            .push(forge::BlamedLanding { commit, goals: Box::new([forge::BlamedGoal { goal, milestone, person }]) })
+            .push(forge::BlamedLanding {
+                members: Box::new([]),
+                commit,
+                goals: Box::new([forge::BlamedGoal { goal, milestone, person }]),
+            })
             .unwrap();
         let mut goals = List::with_capacity(1);
         goals.push(w::BlamedGoal { goal, milestone, person }).unwrap();
-        expected_landings.push(w::BlamedLanding { commit, goals }).unwrap();
+        expected_landings.push(w::BlamedLanding { members: List::with_capacity(0), commit, goals }).unwrap();
     }
     (
         Some(forge::FindingBlame { strength, landings: landings.into_boxed(), moved: None }),
@@ -6102,6 +6107,7 @@ fn a_findings_document_translates_every_delivery_state() {
         expected.push(w::FindingRow { delivery: wire_delivery, ..wire_row }).unwrap();
     }
     let value = forge::Findings {
+        reds_owed: 0,
         project: 3,
         rows: rows.into_boxed(),
         areas: Box::new([]),
@@ -6347,5 +6353,72 @@ fn handed_file_results_translate_to_the_client_wire() {
         let mut reader = Reader::new(&record);
         assert_eq!(w::HandedFileAnswer::decode(&w::CEILINGS, &mut reader), Ok(w::HandedFileAnswer { result }));
         assert!(reader.is_empty());
+    }
+}
+
+#[test]
+fn piece_findings_and_red_history_require_the_exact_picked_project() {
+    const PROJECT: u32 = 7;
+    const TASK: u64 = 114;
+    let record = w::Watching {
+        watch: w::Watch::Findings(w::FindingsSubject {
+            project: PROJECT,
+            filter: w::FindingsFilter::Piece(w::FindingsPiece { task: TASK }),
+        }),
+    };
+    let watch = wire::watching(&record);
+    let record =
+        w::Reading { read: w::Read::RedHistory(w::RedHistoryRead { project: PROJECT, task: TASK, cursor: None }) };
+    let read = wire::reading(&record);
+    let window = jig_domain_core::documents::Window { rows: 0, after: None };
+    for scope in [
+        people::ApplicationScope::Own,
+        people::ApplicationScope::Deployment,
+        people::ApplicationScope::Project(PROJECT + 1),
+        people::ApplicationScope::Project(PROJECT),
+    ] {
+        let watch = forge_exchange(kit::ToApplication::Watch {
+            watcher: WATCHER,
+            sign_in: 3,
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            record: watch.clone(),
+            window,
+            scope,
+        });
+        let read = forge_exchange(kit::ToApplication::Read {
+            reply: REPLY,
+            sign_in: 3,
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            record: read.clone(),
+            window,
+            scope,
+        });
+        if scope == people::ApplicationScope::Project(PROJECT) {
+            let Ok(root::Event::Party(root::PartyInput::Watch { subject, .. })) = watch else { panic!("scoped watch") };
+            assert_eq!(
+                subject,
+                jig_domain_core::documents::Watched::Application {
+                    scope,
+                    connector: wire::FORGE,
+                    subject: Token::new((1 << 62) | (1 << 43) | TASK),
+                }
+            );
+            let Ok(root::Event::Party(root::PartyInput::ForgeRead { query, scope: read_scope, .. })) = read else {
+                panic!("scoped read")
+            };
+            assert_eq!(read_scope, scope);
+            assert_eq!(query, root::ForgeRead::RedHistory { project: PROJECT, task: TASK, cursor: None });
+        } else {
+            let kit::Event::WatchRefused { .. } = *watch.expect_err("watch outside its project") else {
+                panic!("scope refusal for watch")
+            };
+            let kit::Event::Application(kit::FromApplication::Read { record: None, .. }) =
+                *read.expect_err("read outside its project")
+            else {
+                panic!("empty read outside its project")
+            };
+        }
     }
 }

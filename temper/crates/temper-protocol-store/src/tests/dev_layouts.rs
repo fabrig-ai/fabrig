@@ -193,6 +193,7 @@ pub(super) fn change_cold() -> (d::Stored, d::Stored) {
 
 pub(super) fn finding() -> (d::Stored, d::Stored) {
     let finding = d::Finding {
+        filed_tests: None,
         escalation: None,
         holding: None,
         project: 1,
@@ -220,6 +221,7 @@ pub(super) fn finding() -> (d::Stored, d::Stored) {
         blame: Some(d::FindingBlame {
             strength: d::BlameStrength::Owned,
             landings: Box::new([d::BlamedLanding {
+                members: Box::new([]),
                 commit: [7; 32],
                 goals: Box::new([d::BlamedGoal { goal: 42, milestone: Some(40), person: Some(7) }]),
             }]),

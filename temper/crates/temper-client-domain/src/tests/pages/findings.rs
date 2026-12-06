@@ -116,6 +116,7 @@ fn row(number: u32, at: u64) -> w::FindingRow {
 fn document(project: u32, rows: Box<[w::FindingRow]>, cut: bool) -> w::Findings {
     let holder = row(1, 0).holder.clone();
     w::Findings {
+        reds_owed: 0,
         project,
         rows: List::from_boxed(rows),
         areas: List::from_boxed(Box::new([w::AreaRow {

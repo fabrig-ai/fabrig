@@ -2256,6 +2256,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
                 }
             }
             let document = w::Findings {
+                reds_owed: 0,
                 project: subject.project,
                 rows,
                 areas: List::with_capacity(0),

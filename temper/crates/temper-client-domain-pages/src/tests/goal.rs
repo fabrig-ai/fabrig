@@ -113,6 +113,7 @@ fn deliver_findings(
     cut: bool,
 ) {
     let document = w::Findings {
+        reds_owed: 0,
         project,
         rows: List::from_boxed(rows.into()),
         areas: List::with_capacity(0),

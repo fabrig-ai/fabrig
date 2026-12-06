@@ -235,6 +235,7 @@ fn areas(reader: u64) -> w::Findings {
         holder: Some(holder),
     });
     w::Findings {
+        reds_owed: 0,
         project: PROJECT,
         rows: List::with_capacity(0),
         areas: List::from_boxed(Box::new(rows)),

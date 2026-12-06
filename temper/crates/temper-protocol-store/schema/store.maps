@@ -740,7 +740,8 @@ enum FindingState = d::FindingState
 enum Filer = d::Filer { task tuple, party tuple }
 enum BlameStrength = d::BlameStrength { none = Unblamed }
 record BlamedGoal = d::BlamedGoal
-record BlamedLanding = d::BlamedLanding { goals slice }
+record BlamedMember = d::BlamedMember
+record BlamedLanding = d::BlamedLanding { goals slice, members slice }
 record BlameMove = d::BlameMove
 record FindingBlame = d::FindingBlame { landings slice }
 record FindingCleared = d::FindingCleared { at via s::wall }

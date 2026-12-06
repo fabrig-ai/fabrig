@@ -282,6 +282,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                         | root::ForgeReadAnswer::Ways(_)
                         | root::ForgeReadAnswer::WaysBatch(_)
                         | root::ForgeReadAnswer::History(_)
+                        | root::ForgeReadAnswer::RedHistory(_)
                         | root::ForgeReadAnswer::Finding(_)
                         | root::ForgeReadAnswer::View(_)
                         | root::ForgeReadAnswer::ProgramEnvironment
