@@ -45,8 +45,9 @@ const LIVE_ROWS: u32 = 8; // Three live jobs, plus room for their restore page.
 
 fn binary(disk: &Disk, sets: &'static [OwnerSet]) -> Store {
     const WRITES: u32 = 5; // Header, hot and cold parts, ended row and summary.
-    // The first commit also holds the spec's layout, text and order and the ended log operations.
-    const EXTRA_OPS: u32 = 5;
+    // The first commit also holds the spec's layout, text and order, the ended log operations,
+    // and the ended-work index's layout, order and job-done row.
+    const EXTRA_OPS: u32 = 8;
     let mut limits = fixtures::registered_store_limits();
     limits.commits.writes = WRITES;
     limits.store.ops += EXTRA_OPS;

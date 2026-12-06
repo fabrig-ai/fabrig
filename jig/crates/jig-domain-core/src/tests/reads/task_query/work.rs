@@ -222,7 +222,7 @@ fn by_party(task: &tasks::TaskRecord, summary: Option<Box<tasks::TaskSummary>>) 
 }
 
 #[test]
-fn a_projects_work_index_is_selected_only_after_the_existing_query_branches() {
+fn project_work_queries_respect_the_ended_index_selection_order() {
     use crate::reads::ended::{EndedPart, ended_part};
     let work = TaskQuery { label: Some(9), work_roots: true, ..all() };
     for (query, expected) in [
