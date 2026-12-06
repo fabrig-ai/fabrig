@@ -37,10 +37,14 @@
     origin and age without waiting for its card. The 64 px right track
     has the right-aligned muted 12 px mono age in Tasks' short form
     ("48 min", "3 h"); append "Overdue" in signal ink when the row's
-    overdue bound has passed. Rule the rows, pad 7 px vertically,
-    underline the title on hover, and give the link the untruncated
-    question in its accessible name. An unread card opens by a bounded
-    read (`needs-you-state.md`, 1).
+    overdue bound has passed. As on Tasks, give the list −8 px inline
+    margins and each row 8 px inline padding. The rule and the whole-row
+    hover fill (`--gf-home-row-hover`, by theme) extend into that gutter;
+    the words stay aligned with the section head. Do not underline the
+    title on hover. Keep the keyboard focus ring. Pad rows 7 px vertically,
+    12 px at 760 px or narrower. Give the link the untruncated question in
+    its accessible name. An unread card opens by a bounded read
+    (`needs-you-state.md`, 1).
   - *A need's page:* the same Work column and frame, not an overlay and
     with no dimming, scroll lock or close button. The filter's kicker is
     a link back to its list; Escape follows it outside a field when no
