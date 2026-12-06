@@ -548,6 +548,16 @@ fn ask_temper_is_charter_11_and_template_5() {
     ] {
         assert!(words.contains(heading), "missing {heading}");
     }
+    let (_, finding_out) = words.split_once("## Finding out\n\n").expect("Finding out part");
+    let (finding_out, _) = finding_out.split_once("## Answering").expect("Answering follows Finding out");
+    assert!(
+        finding_out.contains(concat!(
+            "\nEach answer ends with the addresses one level down. Read the summary first, then what it points to.\n",
+            r#"An answer ending more:, or a list saying "or more" or "none on this page", goes on: read on with see more TOKEN before you say a thing is not there, or say you read only part."#,
+            "\n",
+        )),
+        "Finding out must say how to handle a list read only in part"
+    );
     let (_, configuring) = words.split_once("## Configuring\n\n").expect("Configuring part");
     let (configuring, _) = configuring.split_once("## Showing").expect("Showing follows Configuring");
     assert!(configuring.lines().any(|line| line == r#"A project's own ways are files in its repository's .temper/, landed by a change: help way-file has every part of one, help way-gallery the ways temper ships. A chat in its own copy writes a way; nothing you do writes those files. Send a person who wants a way to How work runs' "Describe a way" or a way's "Change". In the terminal, send them to a chat in its own copy."#));
