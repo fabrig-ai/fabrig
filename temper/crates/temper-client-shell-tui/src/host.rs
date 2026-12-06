@@ -1754,7 +1754,8 @@ impl Host {
         // Consume the command, not the underlying composer draft.
         self.pressed(tui::Own::Rename.name());
         self.act(Act::ChatName(chat_name::Act::Open { project, task, words }));
-        if self.root.pages().chat().is_some() {
+        let in_chat = self.root.pages().chat().is_some();
+        if in_chat {
             self.tell(Told::ReplacedBox);
         } else {
             self.tell(Told::Picked { row: Some(tui::Row::Chat { task }), in_list: true });
@@ -1763,6 +1764,17 @@ impl Host {
         }
         self.rename_noticed = false;
         self.focus.active = None;
+
+        self.build_view();
+        let field = if in_chat { self.view.box_node() } else { self.view.row_name_node() };
+        if let Some(node) = field
+            && let Some(request) = self.view.tree().find(node).and_then(|node| node.focus)
+        {
+            // Honour this opening's request before the renderer can put the caret at the end.
+            self.focus.honoured = self.focus.honoured.max(request);
+            self.focus.node = Some(node);
+            self.focus.caret = 0;
+        }
     }
 
     fn keep_row_rename(&mut self) {
