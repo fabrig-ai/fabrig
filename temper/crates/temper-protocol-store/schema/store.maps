@@ -559,6 +559,7 @@ record RecentLanding = d::RecentLanding { at via s::wall, signed slice }
 record RecentMain = d::RecentMain { changes slice }
 record LandingLog = d::LandingLog { landings slice }
 record StatusPurpose = d::Purpose { pieces slice }
+enum PointTone = d::PointTone
 record StatusBrief by hand
 record StatusRunning = d::StatusRunning { since via s::wall }
 record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall, recent_main via s::wall slice }

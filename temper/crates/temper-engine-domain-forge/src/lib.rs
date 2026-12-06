@@ -87,8 +87,8 @@ pub use closer::{CloserPark, CloserRow};
 mod status;
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
-    PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, brief_from_report, record_project_landing, status_subject,
+    PURPOSE_PIECES, PURPOSES, PersonBrief, PointTone, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING,
+    StatusRunning, StatusView, brief_from_report, record_project_landing, status_subject,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod away;

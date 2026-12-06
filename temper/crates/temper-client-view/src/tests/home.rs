@@ -1856,6 +1856,7 @@ fn brief_parts(main: u64, lede: &str, at: u64) -> w::ProjectStatus {
         at,
         landed: main,
         main,
+        tones: List::with_capacity(0),
     });
     parts
 }
@@ -3406,6 +3407,7 @@ fn a_deferred_brief_writes_and_arrives_in_place() {
         at: STATUS_NOW,
         landed: status.landed,
         main: status.main,
+        tones: List::with_capacity(0),
     });
     deliver_status(&mut root, watch, &status);
     for browser in [false, true] {

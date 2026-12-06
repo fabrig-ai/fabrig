@@ -362,6 +362,7 @@ pub(super) fn status(project: u32) -> f::ProjectStatus {
             at: 0,
             landed: 1,
             main: 1,
+            tones: List::with_capacity(0),
         }),
         previous: None,
         seen: 0,

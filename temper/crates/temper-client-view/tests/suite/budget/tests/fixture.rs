@@ -769,6 +769,7 @@ fn status(queued: u32) -> f::ProjectStatus {
             at: RECENT,
             landed: 9,
             main: 9,
+            tones: List::with_capacity(0),
         }),
         previous: Some(RECENT - 1),
         seen: 2,

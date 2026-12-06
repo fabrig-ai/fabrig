@@ -9526,6 +9526,28 @@ pub fn status_purpose_to_domain(record: crate::v25::StatusPurpose) -> temper_eng
 }
 
 #[must_use]
+pub fn point_tone_to_record(value: &temper_engine_domain_forge_vocabulary::PointTone) -> crate::v25::PointTone {
+    match value {
+        temper_engine_domain_forge_vocabulary::PointTone::None => crate::v25::PointTone::None,
+        temper_engine_domain_forge_vocabulary::PointTone::Landed => crate::v25::PointTone::Landed,
+        temper_engine_domain_forge_vocabulary::PointTone::Moving => crate::v25::PointTone::Moving,
+        temper_engine_domain_forge_vocabulary::PointTone::Trouble => crate::v25::PointTone::Trouble,
+        temper_engine_domain_forge_vocabulary::PointTone::NeedsYou => crate::v25::PointTone::NeedsYou,
+    }
+}
+
+#[must_use]
+pub fn point_tone_to_domain(record: crate::v25::PointTone) -> temper_engine_domain_forge_vocabulary::PointTone {
+    match record {
+        crate::v25::PointTone::None => temper_engine_domain_forge_vocabulary::PointTone::None,
+        crate::v25::PointTone::Landed => temper_engine_domain_forge_vocabulary::PointTone::Landed,
+        crate::v25::PointTone::Moving => temper_engine_domain_forge_vocabulary::PointTone::Moving,
+        crate::v25::PointTone::Trouble => temper_engine_domain_forge_vocabulary::PointTone::Trouble,
+        crate::v25::PointTone::NeedsYou => temper_engine_domain_forge_vocabulary::PointTone::NeedsYou,
+    }
+}
+
+#[must_use]
 pub fn status_running_to_record(value: &temper_engine_domain_forge_vocabulary::StatusRunning) -> crate::v25::StatusRunning {
     let temper_engine_domain_forge_vocabulary::StatusRunning { task: field_000000, landed: field_000001, since: field_000002, findings: field_000003, main: field_000004 } = value;
     crate::v25::StatusRunning {

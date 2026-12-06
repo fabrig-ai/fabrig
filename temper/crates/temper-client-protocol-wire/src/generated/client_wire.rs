@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x08, 0xbc, 0xb8, 0x7e, 0xff, 0x35, 0x57, 0xa7, 0x03, 0xf5, 0x62, 0x2a, 0xb4, 0xdd, 0x78, 0x2d, 0xf3, 0x76, 0x2e,
-    0xd6, 0x69, 0xd8, 0xd0, 0x42, 0xaf, 0x9e, 0x81, 0x6a, 0x68, 0x90, 0xee, 0x83,
+    0x7c, 0x84, 0x60, 0x5a, 0xc8, 0xd6, 0x16, 0xb3, 0xc9, 0xb5, 0xf7, 0xba, 0x85, 0xef, 0xbe, 0xa0, 0x80, 0xf1, 0x2a,
+    0xcd, 0xae, 0xf4, 0x3c, 0x47, 0xbb, 0x6d, 0x8b, 0x5a, 0x3d, 0x2a, 0x1f, 0x45,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -402,6 +402,7 @@ pub struct Limits {
     pub status_brief_points: u32,
     pub status_brief_points_item: u32,
     pub status_brief_purposes: u32,
+    pub status_brief_tones: u32,
     pub project_status_branch: u32,
     pub project_status_recent_main: u32,
     pub queued_ahead: u32,
@@ -910,6 +911,7 @@ pub const CEILINGS: Limits = Limits {
     status_brief_points: 4,
     status_brief_points_item: 200,
     status_brief_purposes: 4,
+    status_brief_tones: 4,
     project_status_branch: 1_024,
     project_status_recent_main: 512,
     queued_ahead: 64,
@@ -1418,6 +1420,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "status_brief_points",
     "status_brief_points_item",
     "status_brief_purposes",
+    "status_brief_tones",
     "project_status_branch",
     "project_status_recent_main",
     "queued_ahead",
@@ -1930,6 +1933,7 @@ impl Limits {
             self.status_brief_points,
             self.status_brief_points_item,
             self.status_brief_purposes,
+            self.status_brief_tones,
             self.project_status_branch,
             self.project_status_recent_main,
             self.queued_ahead,
@@ -2443,6 +2447,7 @@ impl Limits {
             status_brief_points: self.status_brief_points.min(most),
             status_brief_points_item: self.status_brief_points_item.min(most),
             status_brief_purposes: self.status_brief_purposes.min(most),
+            status_brief_tones: self.status_brief_tones.min(most),
             project_status_branch: self.project_status_branch.min(most),
             project_status_recent_main: self.project_status_recent_main.min(most),
             queued_ahead: self.queued_ahead.min(most),
@@ -2964,6 +2969,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::STATUS_BRIEF_POINTS,
     paths::STATUS_BRIEF_POINTS,
     paths::STATUS_BRIEF_PURPOSES,
+    paths::STATUS_BRIEF_TONES,
     paths::PROJECT_STATUS_BRANCH,
     paths::PROJECT_STATUS_RECENT_MAIN,
     paths::QUEUED_AHEAD,
@@ -4800,11 +4806,13 @@ pub mod paths {
     pub const STATUS_PURPOSE_NAME: Path = Path::new("StatusPurpose.name");
     pub const STATUS_PURPOSE_PIECES: Path = Path::new("StatusPurpose.pieces");
     pub const STATUS_PURPOSE_TAIL: Path = Path::new("StatusPurpose (tail)");
+    pub const POINT_TONE_TAG: Path = Path::new("PointTone (tag)");
     pub const STATUS_BRIEF_POINTS: Path = Path::new("StatusBrief.points");
     pub const STATUS_BRIEF_PURPOSES: Path = Path::new("StatusBrief.purposes");
     pub const STATUS_BRIEF_AT: Path = Path::new("StatusBrief.at");
     pub const STATUS_BRIEF_LANDED: Path = Path::new("StatusBrief.landed");
     pub const STATUS_BRIEF_MAIN: Path = Path::new("StatusBrief.main");
+    pub const STATUS_BRIEF_TONES: Path = Path::new("StatusBrief.tones");
     pub const STATUS_BRIEF_TAIL: Path = Path::new("StatusBrief (tail)");
     pub const PROJECT_STATUS_PROJECT: Path = Path::new("ProjectStatus.project");
     pub const PROJECT_STATUS_LANDED: Path = Path::new("ProjectStatus.landed");
@@ -37595,6 +37603,75 @@ impl Record for StatusPurpose {
     }
 }
 
+// Type: PointTone.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum PointTone {
+    None,
+    Landed,
+    Moving,
+    Trouble,
+    NeedsYou,
+}
+
+// Record: PointTone.
+impl PointTone {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for PointTone {
+    type Limits = Limits;
+    const TAIL: Path = paths::POINT_TONE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PointTone")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "PointTone")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::None => field::put(out, &[0], paths::POINT_TONE_TAG),
+            Self::Landed => field::put(out, &[1], paths::POINT_TONE_TAG),
+            Self::Moving => field::put(out, &[2], paths::POINT_TONE_TAG),
+            Self::Trouble => field::put(out, &[3], paths::POINT_TONE_TAG),
+            Self::NeedsYou => field::put(out, &[4], paths::POINT_TONE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::POINT_TONE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::None),
+            1 => Ok(Self::Landed),
+            2 => Ok(Self::Moving),
+            3 => Ok(Self::Trouble),
+            4 => Ok(Self::NeedsYou),
+            5..=u8::MAX => Err(Problem { path: paths::POINT_TONE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: StatusBrief.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StatusBrief {
@@ -37603,6 +37680,7 @@ pub struct StatusBrief {
     pub at: u64,
     pub landed: u64,
     pub main: u64,
+    pub tones: List<PointTone>,
 }
 
 // Record: StatusBrief.
@@ -37615,11 +37693,13 @@ impl StatusBrief {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("PointTone"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, status_brief_tones), item: 7, size: size_of::<PointTone>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 4, 5, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 32;
+    pub const ENCODED_AT_ZERO: u64 = 36;
 }
 
 impl Record for StatusBrief {
@@ -37649,6 +37729,7 @@ impl Record for StatusBrief {
         field::write(field::U64, &self.at, limits, out, paths::STATUS_BRIEF_AT)?;
         field::write(field::U64, &self.landed, limits, out, paths::STATUS_BRIEF_LANDED)?;
         field::write(field::U64, &self.main, limits, out, paths::STATUS_BRIEF_MAIN)?;
+        field::write(field::Sequence { limit: limits.status_brief_tones.min(CEILINGS.status_brief_tones), minimum: 1, item: field::Nested }, &self.tones, limits, out, paths::STATUS_BRIEF_TONES)?;
         Ok(())
     }
 
@@ -37659,6 +37740,7 @@ impl Record for StatusBrief {
             at: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_AT)?,
             landed: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_LANDED)?,
             main: field::read(field::U64, limits, reader, paths::STATUS_BRIEF_MAIN)?,
+            tones: field::read(field::Sequence { limit: limits.status_brief_tones.min(CEILINGS.status_brief_tones), minimum: 1, item: field::Nested }, limits, reader, paths::STATUS_BRIEF_TONES)?,
         })
     }
 }
@@ -37721,7 +37803,7 @@ impl ProjectStatus {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 140;
+    pub const ENCODED_AT_ZERO: u64 = 144;
 }
 
 impl Record for ProjectStatus {
@@ -48008,6 +48090,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "PlaygroundAnswer", nodes: PlaygroundAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "PlaygroundState", nodes: PlaygroundState::SHAPE },
     skein_codec::bounds::Declaration { name: "PlaygroundTour", nodes: PlaygroundTour::SHAPE },
+    skein_codec::bounds::Declaration { name: "PointTone", nodes: PointTone::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixGate", nodes: PrefixGate::SHAPE },
     skein_codec::bounds::Declaration { name: "PrefixJudgement", nodes: PrefixJudgement::SHAPE },
     skein_codec::bounds::Declaration { name: "ProgramEnvironmentAnswer", nodes: ProgramEnvironmentAnswer::SHAPE },
@@ -48600,6 +48683,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.status_brief_points,
     CEILINGS.status_brief_points_item,
     CEILINGS.status_brief_purposes,
+    CEILINGS.status_brief_tones,
     CEILINGS.project_status_branch,
     CEILINGS.project_status_recent_main,
     CEILINGS.queued_ahead,

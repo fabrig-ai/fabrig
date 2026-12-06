@@ -2857,6 +2857,7 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
                     at: 0,
                     landed: 1,
                     main: 1,
+                    tones: List::with_capacity(0),
                 };
                 let status = w::ProjectStatus {
                     project: 1,

@@ -320,6 +320,7 @@ const OTHER_SEEN: u64 = 4;
 fn status_brief(sentence: &[u8]) -> forge::Brief {
     forge::Brief {
         points: Box::new([sentence.into()]),
+        tones: Box::new([forge::PointTone::None]),
         purposes: Box::default(),
         at: OWN_LATEST,
         landed: LANDED,

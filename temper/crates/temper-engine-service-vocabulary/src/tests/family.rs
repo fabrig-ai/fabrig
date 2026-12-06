@@ -3880,7 +3880,13 @@ fn looked_and_status_translate_both_ways() {
         (
             Some(skein_lib::Wall::from_nanos(123)),
             Some(forge::Brief {
-                points: Box::new([b"A landing".as_slice().into(), b"The work landed.".as_slice().into()]),
+                points: Box::new([
+                    b"Sign-in landed.".as_slice().into(),
+                    b"Settings are under way.".as_slice().into(),
+                    b"Tests failing.".as_slice().into(),
+                    b"More follows.".as_slice().into(),
+                ]),
+                tones: Box::new([forge::PointTone::Landed, forge::PointTone::Moving, forge::PointTone::Trouble]),
                 purposes: Box::new([forge::Purpose {
                     name: b"Settings".as_slice().into(),
                     pieces: Box::new([12, 57]),
@@ -3967,6 +3973,12 @@ fn looked_and_status_translate_both_ways() {
                     at: brief.at.as_nanos(),
                     landed: brief.landed,
                     main: brief.main,
+                    tones: List::from_boxed(Box::new([
+                        w::PointTone::Landed,
+                        w::PointTone::Moving,
+                        w::PointTone::Trouble,
+                        w::PointTone::None,
+                    ])),
                 }),
                 None => None,
             }
