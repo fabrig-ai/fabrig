@@ -39,7 +39,7 @@ fn goal_words() -> Vec<u8> {
     words
 }
 
-fn goal(words: &[u8], chunk: u32, shell: Limits) -> (Joint, u64) {
+fn goal(words: &[u8], chunk: u32, shell: &Limits) -> (Joint, u64) {
     let mut engine = forge_routes::box_limits();
     engine.documents.text_bytes = chunk;
     // Joint::with_engine otherwise clamps the engine's projection to the builder's text knob.
@@ -52,7 +52,7 @@ fn goal(words: &[u8], chunk: u32, shell: Limits) -> (Joint, u64) {
         config
     });
     let mut front = Joint::with_engine(f::SEED, &builder, Store::with_limits(&engine), [boot, restart], &engine, 1);
-    front.next_client_limits(shell);
+    front.next_client_limits(*shell);
     front.bind(PERSON, f::PARTY);
     drop(front.poll(Time::ZERO, Wall::EPOCH));
     f::adopt_work_ways(&mut front, false);
@@ -74,7 +74,7 @@ fn terminal_person(seed: u64) -> (Root, View) {
 fn a_goal_page_reads_its_specification_whole_in_order() {
     let words = goal_words();
     let shell = f::terminal::limits();
-    let (mut front, goal) = goal(&words, GOAL_CHUNK, shell);
+    let (mut front, goal) = goal(&words, GOAL_CHUNK, &shell);
     front.trace_reads();
     let mut world = World::new(Settings { seed: f::SEED, words: f::decision_words(), ..Settings::default() }, front);
     world.front().next_client_limits(shell);
@@ -121,7 +121,7 @@ fn a_stock_task_text_piece_round_trips_at_each_shells_limits() {
     let stock = kit::jig_stock();
     let words = vec![b'x'; skein_lib::length::usize_of(STOCK_CHUNK)];
     for (name, shell) in kit::shells() {
-        let (mut front, task) = goal(&words, stock.core.documents.text_bytes, shell);
+        let (mut front, task) = goal(&words, stock.core.documents.text_bytes, &shell);
         front.trace_reads();
         let what = Readable::Jig(c::Read::TaskText { task, field: c::TaskTextField::Specification, from: START });
         let request =

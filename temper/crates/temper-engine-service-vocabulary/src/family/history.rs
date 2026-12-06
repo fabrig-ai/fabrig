@@ -52,7 +52,13 @@ fn landing_leave(leave: temper_engine_domain_forge::LandingLeave) -> Option<w::H
 }
 
 pub(super) fn query(value: w::HistoryRead) -> Option<d::Query> {
-    maps::history_read_to_domain(value).ok()
+    let query = maps::history_read_to_domain(value).ok()?;
+    if let Some(cursor) = query.after
+        && cursor.mode != query.of.mode()
+    {
+        return None;
+    }
+    Some(query)
 }
 
 pub(super) fn answer(value: d::Reply, limits: &w::Limits) -> Option<Box<[u8]>> {

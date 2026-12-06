@@ -657,6 +657,13 @@ pub fn to_root(
                             None
                         }
                     }
+                    w::Read::RedHistory(read) => {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
+                            forge_settings_query(w::Read::RedHistory(read))
+                        } else {
+                            None
+                        }
+                    }
                     w::Read::Ways(read) => {
                         if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Ways(read))
@@ -801,14 +808,23 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(forge::DIAL_SUBJECT),
                     },
-                    w::Watch::Findings(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
-                        connector: wire::FORGE,
-                        subject: Token::new(
-                            forge::findings_subject(subject.project, maps::findings_filter_to_domain(subject.filter))
-                                .unwrap_or(u64::MAX),
-                        ),
-                    },
+                    w::Watch::Findings(subject) => {
+                        let picked = jig_domain_core::people::ApplicationScope::Project(subject.project);
+                        let filter = maps::findings_filter_to_domain(subject.filter);
+                        if let forge::FindingsFilter::Piece(_) = filter
+                            && scope != picked
+                        {
+                            return Err(Box::new(kit::Event::WatchRefused {
+                                watcher,
+                                why: jig_domain_core::WatchRefusal::Unknown,
+                            }));
+                        }
+                        jig_domain_core::documents::Watched::Application {
+                            scope: picked,
+                            connector: wire::FORGE,
+                            subject: Token::new(forge::findings_subject(subject.project, filter).unwrap_or(u64::MAX)),
+                        }
+                    }
                     w::Watch::Decided(subject) => jig_domain_core::documents::Watched::Application {
                         scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
                         connector: wire::FORGE,
@@ -1821,6 +1837,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
         root::ForgeReadAnswer::CopyChanges(value) => copy_changes_answer(value, limits),
         root::ForgeReadAnswer::HandedFile(value) => handed_file_answer(value, limits),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
+        root::ForgeReadAnswer::RedHistory(value) => findings::red_history(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::WaysBatch(value) => maps::ways_batch_answer_to_record(&value).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
@@ -1928,6 +1945,9 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),
         w::Read::WaysBatch(value) => Some(root::ForgeRead::WaysBatch(Box::new(maps::ways_batch_read_to_domain(value)))),
         w::Read::History(value) => Some(root::ForgeRead::History(history::query(value)?)),
+        w::Read::RedHistory(read) => {
+            Some(root::ForgeRead::RedHistory { project: read.project, task: read.task, cursor: read.cursor })
+        }
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),
         w::Read::ProgramEnvironment => Some(root::ForgeRead::ProgramEnvironment),

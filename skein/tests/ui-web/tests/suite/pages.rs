@@ -49,6 +49,8 @@ fn html(state: &State) -> String {
             pictures: &[],
             draw: no_drawing,
             elements: &[(OWNER, Role::Region, Style { owner: OWNER, token: 0 }, "article")],
+            decorative_text: &[],
+            button_labels: &[],
             wrapped_disclosure_names: &[],
         },
         &limits,

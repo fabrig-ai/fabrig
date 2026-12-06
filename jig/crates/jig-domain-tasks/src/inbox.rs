@@ -681,6 +681,17 @@ pub(crate) fn apply_message(
     if let Some(change) = notice {
         crate::notice_room::update(&mut task.record, &env.limits, change);
     }
+    if let Party::Person(sender) = prepared.word.from
+        && prepared.word.kind == MessageKind::Words
+    {
+        let snippet = crate::timeline::prefix(&prepared.word.words, crate::timeline::SNIPPET_BYTES);
+        crate::timeline::own(
+            &mut task.record,
+            env.wall,
+            crate::timeline::TimelineKind::Words { sender, snippet: Some(snippet) },
+            out,
+        );
+    }
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
     if let Some(until) = held_until {
         let line = task.record.question_lines.first_mut().expect("admitted held question position");

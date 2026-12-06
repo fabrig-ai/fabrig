@@ -79,6 +79,7 @@ few seconds; what they find unchanged moves nothing.
 - `milestone.md`: a milestone on the pages.
 - `remembered.md`: what temper remembers about the person.
 - `talk.md`: talking with a standing role.
+- `piece.md`: a piece's browser page, with its parts and timeline.
 - `task.md`: a task's page.
 - `task-output.md`: a job's output on its task page.
 - `tasks.md`: the project's live agents and jobs, opened from Home.

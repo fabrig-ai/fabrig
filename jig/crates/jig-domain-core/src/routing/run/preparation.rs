@@ -883,7 +883,12 @@ pub(crate) fn transcript_loaded(
 ) -> Queue<Output> {
     match answer {
         store::Answer::Failed(store::Failure::Unread) => return transcript_unread(core, work, task),
-        store::Answer::Rows(store::Rows::Records { .. } | store::Rows::Read { .. } | store::Rows::Start { .. })
+        store::Answer::Rows(
+            store::Rows::Timeline(_)
+            | store::Rows::Records { .. }
+            | store::Rows::Read { .. }
+            | store::Rows::Start { .. },
+        )
         | store::Answer::Output(_)
         | store::Answer::Failed(
             store::Failure::Busy

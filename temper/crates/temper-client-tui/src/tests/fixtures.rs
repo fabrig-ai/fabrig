@@ -127,7 +127,7 @@ pub(super) fn talk_watching(case: &str, calls: &[c::Block], budgets: c::Budgets)
             rows: rows.into_boxed(),
             ..Input::empty()
         },
-        conversation::chat_limits(),
+        &conversation::chat_limits(),
     )
 }
 
@@ -197,6 +197,7 @@ pub fn limits() -> Limits {
             row_uses: 8,
             window_bytes: None,
             opening: temper_client_domain::limits::Opening::Tail,
+            kept: temper_client_domain::limits::KeptChats::NONE,
         }
     }
 }

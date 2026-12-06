@@ -321,22 +321,15 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         && open.act == ActKind::Cancel
         && let Some(task) = page.document(root.client())
     {
-        let goal = page.shape == temper_client_domain::pages::task::Shape::Tracked;
-        let sheet = if goal {
-            Sheet { title: Word::GoalCloseTitle, keep: Word::KeepIt, does: Word::CloseGoal }
-        } else {
-            Sheet { title: Word::CloseTaskTitle, keep: Word::KeepIt, does: Word::CloseTask }
-        };
-        sheet_open(b, words, &words.say(sheet.title, &[]));
-        lead(b, words, Word::CloseCannotReopen);
-        if goal {
-            lead(b, words, Word::GoalCloseStays);
-        } else {
-            fates(b, task, &[], Word::WhatClosingDoes, words, bindings);
-        }
-        sheet_why(b, root, words);
-        sheet_acts(b, bindings, words, &sheet);
-        b.close();
+        task_close(b, root, words, bindings, task, page.shape == temper_client_domain::pages::task::Shape::Tracked);
+        return;
+    }
+    if let Some(piece) = root.pages().piece()
+        && open.object == jig_client::contract::ObjectKey::Task(piece.number())
+        && open.act == ActKind::Cancel
+        && let Some(task) = piece.document()
+    {
+        task_close(b, root, words, bindings, task, task.priority.is_some());
         return;
     }
     let sheet = match open.act {
@@ -407,6 +400,31 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
         b.close();
         return;
     }
+}
+
+fn task_close(
+    b: &mut Builder,
+    root: &Domain,
+    words: &Words,
+    bindings: &mut Bindings,
+    task: &jig_client::contract::Task,
+    goal: bool,
+) {
+    let sheet = if goal {
+        Sheet { title: Word::GoalCloseTitle, keep: Word::KeepIt, does: Word::CloseGoal }
+    } else {
+        Sheet { title: Word::CloseTaskTitle, keep: Word::KeepIt, does: Word::CloseTask }
+    };
+    sheet_open(b, words, &words.say(sheet.title, &[]));
+    lead(b, words, Word::CloseCannotReopen);
+    if goal {
+        lead(b, words, Word::GoalCloseStays);
+    } else {
+        fates(b, task, &[], Word::WhatClosingDoes, words, bindings);
+    }
+    sheet_why(b, root, words);
+    sheet_acts(b, bindings, words, &sheet);
+    b.close();
 }
 
 pub fn progress_text(b: &mut Builder, words: &Words, progress: jig_client::Progress) {
@@ -561,7 +579,7 @@ fn delegate(
     let mut title = b"".as_slice();
     for delegate in &parent.delegates {
         if delegate.chip.task == task {
-            title = delegate.chip.title.bytes();
+            title = crate::common::chat::display_title(&delegate.chip);
         }
     }
     b.open(Role::Item);

@@ -59,14 +59,14 @@ impl Story {
         // The session also holds trials and a running trial task.
         limits.client.domain.handles = 18;
         limits.client.domain.watches = 18;
-        Self::with_front(limits, Joint::with_status_people(fixtures::SEED, limits))
+        Self::with_front(&limits, Joint::with_status_people(fixtures::SEED, limits))
     }
 
-    fn with_front(limits: temper_client_domain::Limits, front: Joint) -> Self {
+    fn with_front(limits: &temper_client_domain::Limits, front: Joint) -> Self {
         Self {
             front,
             probes: Vec::new(),
-            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             refuse_status: None,
             status_ends: Vec::new(),
         }
@@ -84,7 +84,7 @@ impl Story {
     fn with_landing() -> Self {
         // Leave room for the Changes watch alongside the other Home watches.
         let limits = fixtures::domain_limits();
-        Self::with_front(limits, Joint::with_status_landing(fixtures::SEED, limits))
+        Self::with_front(&limits, Joint::with_status_landing(fixtures::SEED, limits))
     }
 
     fn begin_landing(&mut self) -> u64 {
@@ -1057,7 +1057,7 @@ fn a_small_client_shares_all_43_pieces_from_the_engines_changes_document() {
     let limits = fixtures::domain_limits();
     assert!(usize::try_from(limits.client.domain.rows).unwrap() < LANDED);
     let front = Joint::with_status_goal_landing(fixtures::SEED, limits);
-    let mut story = Story::with_front(limits, front);
+    let mut story = Story::with_front(&limits, front);
     let (goal, child, whole) = land_status_goal(&mut story);
     let goal_at = restore_recent_changes(&mut story, INDEPENDENT);
     story.enter();

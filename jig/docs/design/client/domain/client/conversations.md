@@ -17,6 +17,20 @@ for any presentation of a chat or of any agent task's activity.
 - **A committed line keeps its wall time** from the task's activity,
   including a turn that does not decode. A person's pending words have
   no committed time until their activity arrives.
+- **A window kept and resumed.** An application that stops showing a
+  conversation it may show again can take the thread's committed window
+  out of it (`Thread::keep`). The kept window holds its lines and their
+  edges, how far the thread has read and how far the task's document
+  said the task committed, the newest model and usage (section 2), and
+  the thread's own bounds and options. It never holds the thread's live
+  turns, its pending words, its opened calls or its chips' watch, which
+  belong to a conversation being shown. So nothing in a kept window is
+  live, and it holds no handle. A read out when the window is taken is
+  let go, with what it had staged. A thread resumed from a kept window
+  (`Thread::resume`) holds the same lines, with no read out, and reads
+  on as the thread it came from would. A kept window weighs its lines'
+  weight (section 4), thinking included, and can be cut (section 4, *A
+  kept window cut*), so that its keeper can bound what it keeps.
 
 ## 2. Committed activity and turns
 
@@ -181,6 +195,23 @@ for any presentation of a chat or of any agent task's activity.
   has them back: they belong at an end it doesn't hold. `Thread::latest`
   reads the list's end again and replaces the window with it, for a person
   sent to the end from far away.
+- **A kept window cut** to a weight lets its earliest lines go, whole,
+  until it weighs no more than that weight, and marks that end
+  `Edge::Dropped`. Reading back then reads those lines again beside the
+  oldest line held, as above. The newest lines are kept first, as in
+  every window. A cut that leaves no line leaves an empty window, which
+  its keeper need not keep.
+- **A catch-up bounded by pages.** A thread holding its newest end reads
+  a new tail in two cases: when the task's document says more was
+  committed (`Thread::moved`), or when its application asks, with no
+  document to say so (`Thread::catch_up`). It reads from the end,
+  staging pages until they meet the held end, then joins them to it.
+  With a page bound set (`Thread::with_catch_up`), a tail that has not
+  met the held end after that many pages replaces the window, as
+  `Thread::latest` does, and its cursor lets the person read on. With
+  no bound, the tail replaces the window when staging fills. So a
+  conversation kept long ago shows its old end for at most the bound's
+  round trips.
 - **A read that failed** leaves the window as it was and says which end
   it was for (`Thread::read_failed`), until the next read of that end.
 

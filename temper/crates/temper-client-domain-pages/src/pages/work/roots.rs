@@ -287,7 +287,7 @@ fn pieces(
             task,
             way: recipes.name.clone(),
             place: project_ways::place(offered, &recipes.name),
-            title: copy_of(row.chip.title.bytes()),
+            title: copy_of(crate::pages::chat::display_title(&row.chip)),
             source_chat: source_chat.cloned(),
             state,
             reds_owed,

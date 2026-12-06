@@ -241,6 +241,7 @@ pub(super) fn read(
         | crate::ForgeRead::Ways { .. }
         | crate::ForgeRead::WaysBatch(_)
         | crate::ForgeRead::History(_)
+        | crate::ForgeRead::RedHistory { .. }
         | crate::ForgeRead::Finding { .. }
         | crate::ForgeRead::View { .. }
         | crate::ForgeRead::ProgramEnvironment
@@ -311,6 +312,9 @@ fn read_visible(
             unreachable!("task visibility reads")
         }
         crate::ForgeRead::History(query) => return history_begin(domain, env, decision, reply, sign_in, query),
+        crate::ForgeRead::RedHistory { project, task, cursor } => {
+            crate::ForgeReadAnswer::RedHistory(domain.forge.red_history(project, task, cursor, env.wall))
+        }
         crate::ForgeRead::View { project, address } => {
             let reader = super::ways::copy_ways::Reader { party: frame.party, kind: frame.kind };
             return super::ways::view::read_as(domain, env, decision, reply, project, address, sign_in, reader);
@@ -442,7 +446,7 @@ fn read_allowed(
             | crate::ForgeRead::HandedFile { .. }
             | crate::ForgeRead::Chats { .. } => unreachable!("task visibility reads"),
             crate::ForgeRead::History(query) => member(domain, env, decision, frame, query.project),
-            crate::ForgeRead::WaysBatch(_) => false,
+            crate::ForgeRead::WaysBatch(_) | crate::ForgeRead::RedHistory { .. } => false,
             crate::ForgeRead::View { project, .. }
             | crate::ForgeRead::Finding { project, .. }
             | crate::ForgeRead::Ways { project }
@@ -471,6 +475,7 @@ fn read_allowed(
                 crate::ForgeRead::History(query) => query.project == project,
                 crate::ForgeRead::WaysBatch(batch) => batch.project == project,
                 crate::ForgeRead::View { project: requested, .. }
+                | crate::ForgeRead::RedHistory { project: requested, .. }
                 | crate::ForgeRead::Finding { project: requested, .. }
                 | crate::ForgeRead::Ways { project: requested }
                 | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,

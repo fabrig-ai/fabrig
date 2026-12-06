@@ -645,6 +645,7 @@ fn read_key(what: &jig_client::contract::Read) -> Option<ObjectKey> {
         | Read::Output { .. }
         | Read::Me
         | Read::Ended { .. }
+        | Read::Timeline { .. }
         | Read::History { .. }
         | Read::Activity { .. }
         | Read::ActivityBeside { .. }
@@ -865,6 +866,7 @@ pub(crate) fn ended_read(result: &jig_client::contract::ReadResult) -> Option<&j
             | ReadValue::Question(_)
             | ReadValue::PersonTask(_)
             | ReadValue::Result(_)
+            | ReadValue::Timeline(_)
             | ReadValue::History(_)
             | ReadValue::Activity(_)
             | ReadValue::Turn(_)
@@ -908,6 +910,7 @@ fn read_body(key: ObjectKey, value: jig_client::contract::ReadValue) -> Option<B
         | ReadValue::Inbox(_)
         | ReadValue::Activity(_)
         | ReadValue::Turn(_)
+        | ReadValue::Timeline(_)
         | ReadValue::History(_)
         | ReadValue::EndedPage(_)
         | ReadValue::Spend(_)

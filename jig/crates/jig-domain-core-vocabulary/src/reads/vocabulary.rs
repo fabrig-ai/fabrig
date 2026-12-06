@@ -68,68 +68,137 @@ pub struct Filter {
 /// Identity of a store query, independent of its continuation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Scope {
+    Timeline {
+        task: u64,
+    },
     /// Ended task records in key order for whole-task erasure (jig/docs/design/protocol/store/growth.md, 1.1;
     /// jig/docs/design/domain/people/acts.md, 2).
     EndedTasks,
     /// Summary-only deletion sweep (protocol/store/growth.md, 1.1).
     TaskSummaries,
     /// Due stage prefix (protocol/store/retention.md, 4–5).
-    Retention { stage: tasks::RetentionStage, through: Wall },
+    Retention {
+        stage: tasks::RetentionStage,
+        through: Wall,
+    },
     /// Unjoined internal point reads, held behind preceding decisions.
-    ErasureKeys { keys: Box<[Key]> },
+    ErasureKeys {
+        keys: Box<[Key]>,
+    },
     /// Bounded fallback for the decision and update of a missing decided proposal.
-    ProposalRemains { proposal: u64 },
+    ProposalRemains {
+        proposal: u64,
+    },
     /// Only ranges keyed by this task (protocol/store/retention.md, 6.2).
-    TaskOwnRows { task: u64 },
+    TaskOwnRows {
+        task: u64,
+    },
     /// History, attempts, holds, activity, terminals, decisions, ended reads and the
     /// party proposal and update rows whose task link names this owner
     /// (jig/docs/design/protocol/store/growth.md, 1.1; jig/docs/design/domain/people/acts.md, 2).
-    TaskRows { task: u64 },
+    TaskRows {
+        task: u64,
+    },
     /// Dense inclusive revision interval; held newest and tag-9 predecessors.
-    SettingsHistory { first: u32, last: u32, newest: u32, whole: bool },
+    SettingsHistory {
+        first: u32,
+        last: u32,
+        newest: u32,
+        whole: bool,
+    },
     /// A task query's live group and its indexed ended group.
-    Tasks { query: documents::TaskQuery },
+    Tasks {
+        query: documents::TaskQuery,
+    },
     /// Source text from a live or retained task, in bounded byte chunks.
-    TaskText { task: u64, field: super::TaskTextField, from: u64 },
+    TaskText {
+        task: u64,
+        field: super::TaskTextField,
+        from: u64,
+    },
     /// One retained task.
-    Task { task: u64 },
+    Task {
+        task: u64,
+    },
     /// One immutable proposal and its final routing.
-    Proposal { proposer: Proposer, proposal: u64 },
+    Proposal {
+        proposer: Proposer,
+        proposal: u64,
+    },
     /// Latest kept decision for one escalation.
-    Escalation { task: u64 },
+    Escalation {
+        task: u64,
+    },
     /// Original question and any retained answer.
-    Question { task: u64, message: u64 },
+    Question {
+        task: u64,
+        message: u64,
+    },
     /// One retained person task.
-    PersonTask { task: u64 },
+    PersonTask {
+        task: u64,
+    },
     /// One retained result.
-    Result { task: u64 },
+    Result {
+        task: u64,
+    },
     /// Exact outward activity named by an inbox reply.
-    Reply { task: u64, activity: u64 },
+    Reply {
+        task: u64,
+        activity: u64,
+    },
     /// An immutable opaque turn archive.
-    Turn { task: u64, attempt: u64, turn: u32 },
+    Turn {
+        task: u64,
+        attempt: u64,
+        turn: u32,
+    },
     /// Ended direct delegates in task-key order.
-    EndedDelegates { task: u64 },
+    EndedDelegates {
+        task: u64,
+    },
     /// Semantic changes, attempts and holds in owner-key order.
-    History { task: u64, subtree: bool },
+    History {
+        task: u64,
+        subtree: bool,
+    },
     /// Immutable task activity, newest position first.
-    Activity { task: u64 },
+    Activity {
+        task: u64,
+    },
     /// One filtered inbox group in its semantic order.
-    Inbox { group: Group, filter: Filter },
+    Inbox {
+        group: Group,
+        filter: Filter,
+    },
     /// Goal-scoped notes selected by their owning project, without bodies.
-    Notes { project: u32 },
+    Notes {
+        project: u32,
+    },
     /// Exact notes owner scope and optional byte substring of its descriptions.
-    ScopedNotes { scope: notes::Scope, description: Option<Box<[u8]>> },
+    ScopedNotes {
+        scope: notes::Scope,
+        description: Option<Box<[u8]>>,
+    },
     /// Ended period ledgers; project zero selects the deployment's projects.
-    Spend { project: u32 },
+    Spend {
+        project: u32,
+    },
 }
 /// Owner key in this query's store order. Inbox indices preserve exact identity
 /// and wall ordering across projects without a second live cache.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Position {
+    Timeline(TimelinePosition),
     /// An owner's physical record key.
     Owner(Key),
     /// A virtual owner index for an exact inbox object.
-    Inbox { at: Option<Wall>, task: u64, object: documents::InboxObject, key: Key },
+    Inbox {
+        at: Option<Wall>,
+        task: u64,
+        object: documents::InboxObject,
+        key: Key,
+    },
 }
 /// Opaque continuation of this exact query.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -183,6 +252,10 @@ pub enum RunReadKind {
     reason = "the read carries two independent inline owner cursors, priced in the read bounds"
 )]
 pub enum Read {
+    Timeline {
+        task: u64,
+        after: Option<TimelinePosition>,
+    },
     /// Retained live text's position, read only by an application for a party.
     RunText {
         task: u64,
@@ -614,6 +687,7 @@ pub enum EndedGroup {
 /// Exactly one terminal, held until its preceding decisions are durable.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Answer {
+    Timeline(Box<TimelinePage>),
     /// Retained live text's (attempt, revision), absent if no text is retained.
     RunText(Option<(u64, u64)>),
     /// A run's source text with lifecycle and relationship facts.
@@ -847,4 +921,31 @@ pub struct RevisionsPage {
     pub rows: List<RevisionRow>,
     pub next: Option<u32>,
     pub forgotten: bool,
+}
+
+/// An exclusive wall-index position in one party's first-page snapshot.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct TimelinePosition {
+    pub party: u64,
+    pub task: u64,
+    pub snapshot: u64,
+    pub epoch: u64,
+    pub at: tasks::Newest,
+    pub source: u64,
+    pub number: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TimelinePage {
+    pub events: List<tasks::timeline::TimelineEvent>,
+    pub next: Option<TimelinePosition>,
+}
+
+/// The store supplies the addressed task's project even for an empty cut or an
+/// invalid continuation, so completion can apply current visibility first.
+#[derive(Hash, Debug)]
+pub struct TimelineRows {
+    pub task: u64,
+    pub project: u32,
+    pub page: Result<TimelinePage, Why>,
 }

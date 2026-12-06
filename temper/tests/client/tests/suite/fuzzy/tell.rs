@@ -88,6 +88,7 @@ fn document(rng: &mut Rng) -> (w::Findings, Model) {
         model.triager = Some(held.clone());
     }
     let document = w::Findings {
+        reds_owed: 0,
         project: 1,
         rows: List::with_capacity(0),
         areas,

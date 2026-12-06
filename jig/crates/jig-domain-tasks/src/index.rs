@@ -62,6 +62,17 @@ impl Update {
 /// in this child. (domain/tasks/README.md, section 2).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Key {
+    Timeline {
+        task: u64,
+        number: u64,
+    },
+    TimelineIndex {
+        address: u64,
+        at: Newest,
+        source: u64,
+        number: u64,
+    },
+    TimelineSeal(u64),
     /// Logical mutable live-task row.
     Live(u64),
     /// Working-set pointer retained while a live task names the ending.
@@ -169,6 +180,9 @@ impl Key {
             | Self::Ended(_)
             | Self::ClosedLedger(_)
             | Self::DecidedProposal(_)
+            | Self::Timeline { .. }
+            | Self::TimelineIndex { .. }
+            | Self::TimelineSeal(_)
             | Self::History { .. }
             | Self::Attempt { .. }
             | Self::Hold { .. }

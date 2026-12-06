@@ -275,7 +275,6 @@ pub fn branch_what(branch: &[u8], limit: u32) -> Option<forge::What> {
     Some(forge::What::Branch(branch_parts(branch, limit)?))
 }
 
-#[expect(clippy::manual_map, reason = "the programming model keeps explicit branches in pure routing helpers")]
 pub fn tree_branch(
     repository: &forge::Repository,
     root: u64,
@@ -284,7 +283,19 @@ pub fn tree_branch(
     attempt: Option<u64>,
     limit: u32,
 ) -> Option<Box<[u8]>> {
-    let prefix = repository.prefix.as_ref();
+    tree_branch_with_prefix(&repository.prefix, root, marker, task, attempt, limit)
+}
+
+/// Name a tree branch before the repository has been adopted.
+#[expect(clippy::manual_map, reason = "the programming model keeps explicit branches in pure routing helpers")]
+pub fn tree_branch_with_prefix(
+    prefix: &[u8],
+    root: u64,
+    marker: u8,
+    task: u64,
+    attempt: Option<u64>,
+    limit: u32,
+) -> Option<Box<[u8]>> {
     // The decimal suffixes contain no slashes. Refuse an empty component
     // without building and discarding another copy of the branch segments.
     if prefix.first() == Some(&b'/') || bytes::find(prefix, b"//").is_some() || marker == b'/' {

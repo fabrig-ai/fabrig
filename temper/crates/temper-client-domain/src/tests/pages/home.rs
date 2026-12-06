@@ -72,13 +72,13 @@ fn fixture() -> Fixture {
     fixture_with_me(f::chats::me())
 }
 fn fixture_with_me(frame: c::Me) -> Fixture {
-    fixture_with_limits(frame, f::limits())
+    fixture_with_limits(frame, &f::limits())
 }
-fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
+fn fixture_with_limits(frame: c::Me, limits: &crate::Limits) -> Fixture {
     opening_fixture(frame, limits).0
 }
-fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Request>) {
-    let mut root = crate::unlinked(&limits, f::SEED);
+fn opening_fixture(frame: c::Me, limits: &crate::Limits) -> (Fixture, Queue<Request>) {
+    let mut root = crate::unlinked(limits, f::SEED);
     let me = f::start(&mut root, List::with_capacity(EMPTY));
     let out = deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
     let dismissed = opened(&out, &forge::dismissed::watch(&f::limits().forge).unwrap()).unwrap();
@@ -95,7 +95,7 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     let mut out = Queue::uncapped();
     crate::step(
         &mut root,
-        &f::env(&limits),
+        &f::env(limits),
         Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
         &mut out,
     );
@@ -360,7 +360,7 @@ fn the_ways_step_waits_for_its_document() {
 #[test]
 fn a_refused_or_ended_watch_leaves_the_ways_step() {
     for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
-        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
         let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
         let watch = opened(&opening, &subject).expect("Home opens the ways step's watch");
         let moved = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
@@ -1521,7 +1521,7 @@ fn a_last_step_sends_the_look() {
 }
 #[test]
 fn a_second_entry_looks_again() {
-    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
     admit_watches(&mut f, &opening);
     settle_skipped(&mut f);
     let first = look_key(&f);
@@ -2315,7 +2315,7 @@ fn home_watches_decided_while_open() {
         Address::Inbox { filter: Filter { project: Some(f::PROJECT), kind: None, goal: None } },
         Address::Inbox { filter: Filter { project: None, kind: None, goal: None } },
     ] {
-        let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+        let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
         admit_watches(&mut f, &opening);
         decisions(&mut f, &[decision(1, 100)]);
         let delivery = decisions(&mut f, &[decision(2, 100)]);
@@ -2558,7 +2558,7 @@ fn a_decision_row_uses_its_milestone_fact() {
 fn showing_or_replacing_decisions_sends_no_task_reads() {
     let mut limits = f::limits();
     limits.client.domain.reads = 32;
-    let mut bounded = fixture_with_limits(f::chats::me(), limits);
+    let mut bounded = fixture_with_limits(f::chats::me(), &limits);
     assert!(bounded.root.pages().inbox().is_none());
     let mut out = Queue::uncapped();
     let values = nine_decisions();
@@ -2894,10 +2894,10 @@ fn progress_goal(task: u64, title: &[u8]) -> c::TaskLine {
 }
 
 fn progress_opening() -> (Fixture, Queue<Request>, u32) {
-    progress_opening_with_limits(f::limits())
+    progress_opening_with_limits(&f::limits())
 }
 
-fn progress_opening_with_limits(limits: crate::Limits) -> (Fixture, Queue<Request>, u32) {
+fn progress_opening_with_limits(limits: &crate::Limits) -> (Fixture, Queue<Request>, u32) {
     let mut me = f::chats::me();
     let member = me.projects.get_mut(0).unwrap();
     let chat = member.templates.get(0).unwrap().clone();
@@ -3174,23 +3174,73 @@ fn assert_progress_pieces(fixture: &Fixture, expected: &[home::ProgressPiece]) {
     assert_eq!((rows.as_slice(), more), (expected, 0));
 }
 
-#[test]
-fn progress_chat_with_work_has_no_closing_figure() {
+fn progress_with_chat(chat: &c::TaskLine, panel: &w::ChangesPanel, goals: bool) -> Fixture {
     let (mut fixture, opening, milestone_label) = progress_opening();
-    let chat = super::chats::chat_line();
-    let task = chat.chip.task;
-    let from = w::ChangeFrom { task, title: chat.chip.title.bytes().into() };
-    deliver_progress_lists(&mut fixture, &opening, milestone_label, false, Some(&chat));
-    let mut panel = progress_changes(1);
-    panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
-    deliver_progress_changes(&mut fixture, &opening, &panel);
+    deliver_progress_lists(&mut fixture, &opening, milestone_label, goals, Some(chat));
+    deliver_progress_changes(&mut fixture, &opening, panel);
+    fixture
+}
 
-    let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
-    let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
-    assert_eq!(rows.len(), 1);
-    let row = rows.get(0).unwrap();
-    assert_eq!(row.item, pages::work::Item::Chat(task));
-    assert_eq!(row.closing, w::GoalClosing::None);
+const PROGRESS_CHAT_NAME: &[u8] = b"Appearance";
+const PROGRESS_CHAT_TITLE: &[u8] = b"Could we make the type bigger?";
+
+fn progress_chat(name: Option<&[u8]>) -> (c::TaskLine, w::ChangeFrom) {
+    let mut chat = super::chats::chat_line();
+    if let Some(name) = name {
+        chat.chip.name = Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap());
+    }
+    chat.chip.title = f::chat::document_text(PROGRESS_CHAT_TITLE);
+    let from = w::ChangeFrom { task: chat.chip.task, title: PROGRESS_CHAT_TITLE.into() };
+    (chat, from)
+}
+
+#[test]
+fn progress_chat_uses_its_name_without_a_closing_figure() {
+    for (name, expected) in [(Some(PROGRESS_CHAT_NAME), PROGRESS_CHAT_NAME), (None, PROGRESS_CHAT_TITLE)] {
+        let (chat, from) = progress_chat(name);
+        let mut panel = progress_changes(1);
+        panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+        let fixture = progress_with_chat(&chat, &panel, false);
+
+        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+        let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
+        assert_eq!(rows.len(), 1);
+        let row = rows.get(0).unwrap();
+        assert_eq!(row.item, pages::work::Item::Chat(chat.chip.task));
+        assert_eq!(row.closing, w::GoalClosing::None);
+        assert_eq!(row.name.as_ref(), expected);
+    }
+}
+
+#[test]
+fn progress_purposes_use_chat_names_for_queued_and_landed_work() {
+    // Three changes plus an open goal and a milestone pass the four-card cutoff for grouping.
+    const QUEUED: usize = 3;
+    for (landed, shares) in [
+        (false, home::ProgressShares { done: 0, underway: 1, total: 1 }),
+        (true, home::ProgressShares { done: 1, underway: 0, total: 1 }),
+    ] {
+        let (chat, from) = progress_chat(Some(PROGRESS_CHAT_NAME));
+        let mut panel = progress_changes(QUEUED);
+        if landed {
+            panel.landed_default.get_mut(0).unwrap().chat = Some(from);
+        } else {
+            panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+        }
+        let mut fixture = progress_with_chat(&chat, &panel, true);
+        let mut status = f::status::document(5, 5, Some(5));
+        status.brief.as_mut().unwrap().purposes = List::from_boxed(Box::new([w::StatusPurpose {
+            name: b"Larger type".as_slice().into(),
+            pieces: List::from_boxed(Box::new([chat.chip.task])),
+        }]));
+        status_document(&mut fixture, &status);
+
+        let state = progress_at(&fixture, f::PROJECT, PROGRESS_WALL);
+        let home::Progress::Purposes { rows, .. } = state else { panic!("expected purposes: {state:?}") };
+        let purpose = rows.get(0).unwrap();
+        assert_eq!(purpose.pieces.as_slice(), &[Box::<[u8]>::from(PROGRESS_CHAT_NAME)]);
+        assert_eq!(purpose.shares, shares);
+    }
 }
 
 #[test]
@@ -3494,7 +3544,7 @@ fn work_opening() -> (Fixture, Queue<Request>, u32) {
     let mut limits = f::limits();
     // Leave room for Home Progress's ended lists while the opening fixture holds its other reads unanswered.
     limits.client.domain.reads = 12;
-    let (mut f, opening, label) = progress_opening_with_limits(limits);
+    let (mut f, opening, label) = progress_opening_with_limits(&limits);
     let ways = project_ways::watch(f::PROJECT, &limits.forge);
     let mut name = None;
     for request in &opening {
@@ -3886,7 +3936,7 @@ fn dashboard_reads_the_whole_home_train_not_listed_rows() {
     const WAITING: u32 = 40;
     const MEMBERS: u16 = 3;
     const SINCE: u64 = TILE_NOW - 12 * TILE_MINUTE;
-    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
     let mut panel = progress_changes(1);
     let mut goal = panel.queues.get(0).unwrap().clone();
     goal.branch = b"goal/fit".as_slice().into();
@@ -3943,7 +3993,7 @@ fn deliver_summary(f: &mut Fixture, doc: c::ProjectSummary) {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture counts opens and finds the matching close")]
 fn dashboard_summary_follows_home_and_stays_ended_until_return() {
-    let (mut f, requests) = opening_fixture(f::chats::me(), f::limits());
+    let (mut f, requests) = opening_fixture(f::chats::me(), &f::limits());
     let mut summaries = 0;
     for request in &requests {
         if let Request::Unlinked {
@@ -4111,7 +4161,7 @@ fn dashboard_running_zeros_yield_to_live_names_and_recover() {
 
 #[test]
 fn dashboard_summary_refusal_is_not_a_zero_and_a_fresh_entry_forgets() {
-    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    let (mut f, opening) = opening_fixture(f::chats::me(), &f::limits());
     admit_watches(&mut f, &opening);
     let name = [("agent", 6, 3)];
     summary_at(&mut f, Time::ZERO, running_summary(&name, 4, 0));

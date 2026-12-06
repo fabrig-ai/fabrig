@@ -181,10 +181,7 @@ pub fn chat_heading_parts(chip: &c::Chip) -> (Box<[u8]>, &[u8]) {
 /// A chat's name or title cut to the row bound (temper/docs/design/client/pages/chat/README.md, 1).
 #[must_use]
 pub fn chat_row_title(chip: &c::Chip) -> Box<[u8]> {
-    row_title(match &chip.name {
-        Some(name) => name.bytes(),
-        None => chip.title.bytes(),
-    })
+    row_title(crate::common::chat::display_title(chip))
 }
 /// A task's title on a line (temper/docs/design/client/pages/shared-behaviour.md, 1).
 #[must_use]

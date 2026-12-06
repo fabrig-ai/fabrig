@@ -563,6 +563,9 @@ pub(crate) fn decision_record(row: &tasks::Stored, at: Wall) -> Option<ProposalD
         | tasks::Stored::Stub(_)
         | tasks::Stored::Activity(_)
         | tasks::Stored::Attempt(_)
+        | tasks::Stored::Timeline(_)
+        | tasks::Stored::TimelineIndex(_)
+        | tasks::Stored::TimelineSeal(_)
         | tasks::Stored::Hold(_) => None,
     }
 }

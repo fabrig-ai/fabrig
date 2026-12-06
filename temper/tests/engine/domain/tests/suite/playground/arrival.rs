@@ -58,7 +58,7 @@ pub(super) fn assignment(d: &Driver, which: impl Fn(&engine::Assignment) -> bool
         })
 }
 
-fn finish_run(d: &mut Driver, run: &engine::Assignment, result: tasks::TaskResult) {
+pub(super) fn finish_run(d: &mut Driver, run: &engine::Assignment, result: tasks::TaskResult) {
     d.answer(
         CHANNEL,
         run.task,
@@ -103,13 +103,17 @@ pub(super) fn publish_ci(d: &mut Driver, repository: api::Repository, commit: ap
 }
 
 pub(super) fn produce(d: &mut Driver, change: u64, title: &[u8], check: api::Check) {
+    produce_file(d, change, title, b"board", check);
+}
+
+pub(super) fn produce_file(d: &mut Driver, change: u64, title: &[u8], path: &[u8], check: api::Check) {
     let run = assignment(d, |a| {
         a.charter == PRODUCER && d.task(a.task).is_some_and(|task| task.requester == tasks::Party::Task(change))
     });
     let repo = &run.workspace.repositories[0];
     let branch = repo.push.as_ref().expect("producer's branch");
     let peer = d.forge.as_mut().expect("fake peer");
-    peer.push_branch_with_file(repo.provider.repository, branch, b"board", title);
+    peer.push_branch_with_file(repo.provider.repository, branch, path, title);
     let api::Answer::Commit(head) = peer.read(repo.provider, api::Read::Branch { branch: branch.clone() }) else {
         panic!("pushed branch")
     };
@@ -132,7 +136,7 @@ pub(super) fn finish_patch(d: &mut Driver, run: &engine::Assignment, title: &[u8
     );
 }
 
-fn approve(d: &mut Driver, change: u64) {
+pub(super) fn approve(d: &mut Driver, change: u64) {
     let run = assignment(d, |a| {
         a.charter == REVIEWER && d.task(a.task).is_some_and(|task| task.requester == tasks::Party::Task(change))
     });

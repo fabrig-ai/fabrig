@@ -52,7 +52,6 @@ pub struct ProjectWays {
     handle: Option<Handle>,
     state: State,
     classes: Option<Classes>,
-    open: Option<u32>,
     edit: Edit,
     editable_watch: bool,
     selected: Option<Box<[u8]>>,
@@ -90,7 +89,6 @@ impl ProjectWays {
             handle: None,
             state: State::Ended,
             classes: None,
-            open: None,
             edit: Edit::Clean,
             editable_watch: false,
             selected: None,
@@ -274,23 +272,6 @@ impl ProjectWays {
     pub const fn state(&self) -> &State {
         &self.state
     }
-    #[must_use]
-    pub const fn open(&self) -> Option<u32> {
-        self.open
-    }
-    pub(crate) fn show_stop(&mut self, project: u32, index: u32) {
-        if project != self.project {
-            return;
-        }
-        let Some(path) = self.path() else { return };
-        let Some(stop) = path.stops.get(index) else { return };
-        match &stop.actor {
-            w::Actor::Bar => {}
-            w::Actor::Person | w::Actor::Agent | w::Actor::Code => {
-                self.open = if self.open == Some(index) { None } else { Some(index) };
-            }
-        }
-    }
     fn show(&mut self, panel: w::WaysPanel, out: &mut Queue<Request>) {
         self.prune_selection();
         if let Some(old) = self.panel()
@@ -304,11 +285,6 @@ impl ProjectWays {
             self.edit.discard_draft(out);
         }
         self.editable_watch = true;
-        if let Some(old) = self.path()
-            && !same_stops(old, &panel.own)
-        {
-            self.open = None;
-        }
         self.classes = checked_classes(panel.classes.as_ref());
         self.state = State::Shown(Box::new(panel));
         self.prune_selection();
@@ -420,7 +396,6 @@ impl ProjectWays {
         }
         self.classes = None;
         self.state = State::Ended;
-        self.open = None;
         self.selected = None;
     }
 }
@@ -429,7 +404,7 @@ fn editable(panel: &w::WaysPanel) -> bool {
     panel.may_change && panel.written_default.is_some()
 }
 
-fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
+pub(super) fn panel(record: &Family, limits: Limits) -> Option<w::WaysPanel> {
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }
@@ -440,16 +415,4 @@ fn checked_classes(record: Option<&w::ProjectClasses>) -> Option<Classes> {
     let classes = classes_from(record?);
     classes.check().ok()?;
     Some(classes)
-}
-
-fn same_stops(old: &w::BranchPath, shown: &w::BranchPath) -> bool {
-    if old.stops.len() != shown.stops.len() {
-        return false;
-    }
-    for (old, shown) in old.stops.iter().zip(&shown.stops) {
-        if old.actor != shown.actor || old.words != shown.words {
-            return false;
-        }
-    }
-    true
 }

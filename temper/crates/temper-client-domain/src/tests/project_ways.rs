@@ -1,4 +1,4 @@
-//! The project's watched ways and open stop card (client/forge/records.md and client/pages/settings.md, 2).
+//! The project's watched ways (client/forge/records.md and client/pages/settings.md, 2).
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request, pages,
@@ -120,9 +120,6 @@ fn page_event(f: &mut Fixture, event: pages::Event) -> Queue<pages::Request> {
     pages::step(&mut f.root.pages, &f::env(&f::limits()), &f.root.client, event, &mut out);
     out
 }
-fn act(f: &mut Fixture, act: pages::Act) -> Queue<pages::Request> {
-    page_event(f, pages::Event::Act { act })
-}
 fn closed(out: &Queue<Request>, wanted: Token) -> bool {
     for request in out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Close { watch } } } =
@@ -165,21 +162,17 @@ fn ways_watch_has_project_scope_and_the_pages_lifetime() {
     }
     let mut f = fixture();
     show(&mut f, &panel(f::PROJECT));
-    act(&mut f, pages::Act::WayStop { project: f::PROJECT, stop: 0 });
     for address in [
         Address::Settings { project: f::PROJECT },
         Address::Ask { project: f::PROJECT },
         Address::Settings { project: f::PROJECT },
     ] {
         let page = f.root.pages().project_ways().unwrap();
-        let before = (page.path().cloned(), page.open());
+        let before = page.path().cloned();
         let out = go(&mut f.root, address);
         assert!(!closed(&out, f.watch));
         let page = f.root.pages().project_ways().unwrap();
-        assert_eq!((page.path().cloned(), page.open()), before);
-        assert_eq!(f.root.pages().project_ways().unwrap().open(), Some(0));
-        act(&mut f, pages::Act::WayStop { project: OTHER, stop: 1 });
-        assert_eq!(f.root.pages().project_ways().unwrap().open(), Some(0));
+        assert_eq!(page.path().cloned(), before);
     }
     let home = go(&mut f.root, Address::Home { project: f::PROJECT });
     let subject = project_ways::watch(f::PROJECT, &f::limits().forge).unwrap();
@@ -211,84 +204,8 @@ fn wrong_project_invalid_or_ended_documents_end_the_watch() {
         let page = f.root.pages().project_ways().unwrap();
         assert_eq!(page.state(), &State::Ended);
         assert!(page.path().is_none());
-        assert_eq!(page.open(), None);
     }
     let mut f = fixture();
     up(&mut f.root, Up::WatchEnded { watch: f.watch, end: c::WatchEnd::SubjectEnded });
     assert_eq!(f.root.pages().project_ways().unwrap().state(), &State::Ended);
-}
-
-#[test]
-fn stop_cards_switch_in_place() {
-    use pages::Act::WayStop;
-    for (name, actions, open) in [
-        ("close stop", [WayStop { project: f::PROJECT, stop: 0 }].as_slice(), None),
-        ("move stop", [WayStop { project: f::PROJECT, stop: 1 }].as_slice(), Some(1)),
-        ("bar", [WayStop { project: f::PROJECT, stop: 2 }].as_slice(), Some(0)),
-        ("past path", [WayStop { project: f::PROJECT, stop: 3 }].as_slice(), Some(0)),
-        ("other project's stop", [WayStop { project: OTHER, stop: 1 }].as_slice(), Some(0)),
-    ] {
-        let mut f = fixture();
-        assert!(act(&mut f, WayStop { project: f::PROJECT, stop: 0 }).is_empty());
-        show(&mut f, &panel(f::PROJECT));
-        assert!(act(&mut f, WayStop { project: f::PROJECT, stop: 0 }).is_empty());
-        assert_eq!(f.root.pages().project_ways().unwrap().open(), Some(0), "opens: {name}");
-        for action in actions {
-            assert!(act(&mut f, action.clone()).is_empty(), "{name}");
-        }
-        let page = f.root.pages().project_ways().unwrap();
-        assert_eq!(page.open(), open, "{name}");
-        assert_eq!(f.root.pages().address(), &Address::Ask { project: f::PROJECT });
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-enum Refresh {
-    Same,
-    Words,
-    Actor,
-    Card,
-    Branch,
-    FewerStops,
-}
-#[test]
-fn later_documents_keep_only_the_same_stops_card() {
-    for (change, open) in [
-        (Refresh::Same, Some(0)),
-        (Refresh::Words, None),
-        (Refresh::Actor, None),
-        (Refresh::Card, Some(0)),
-        (Refresh::Branch, Some(0)),
-        (Refresh::FewerStops, None),
-    ] {
-        let mut f = fixture();
-        let first = panel(f::PROJECT);
-        show(&mut f, &first);
-        act(&mut f, pages::Act::WayStop { project: f::PROJECT, stop: 0 });
-        let mut next = first;
-        let mut path = next.own;
-        match change {
-            Refresh::Same => {}
-            Refresh::Words | Refresh::Actor | Refresh::Card => {
-                let mut stop = path.stops.get(1).unwrap().clone();
-                match change {
-                    Refresh::Words => stop.words = b"changed words".as_slice().into(),
-                    Refresh::Actor => stop.actor = w::Actor::Code,
-                    Refresh::Card => {
-                        let mut card = stop.card;
-                        card.who = b"New details".as_slice().into();
-                        stop.card = card;
-                    }
-                    Refresh::Same | Refresh::Branch | Refresh::FewerStops => unreachable!(),
-                }
-                *path.stops.get_mut(1).unwrap() = stop;
-            }
-            Refresh::Branch => path.branch = b"new branch".as_slice().into(),
-            Refresh::FewerStops => path.stops = List::from_boxed(Box::new([path.stops.get(0).unwrap().clone()])),
-        }
-        next.own = path;
-        show(&mut f, &next);
-        let page = f.root.pages().project_ways().unwrap();
-        assert_eq!(page.open(), open, "{change:?}");
-    }
 }

@@ -81,6 +81,7 @@ pub fn reds(project: u32, rows: &[w::FindingRow], cut: bool) -> w::Findings {
         findings.push(parts.clone()).unwrap();
     }
     w::Findings {
+        reds_owed: 0,
         project,
         rows: findings,
         areas: List::with_capacity(0),
@@ -414,6 +415,7 @@ pub fn read_value(
         | c::Read::Result { .. }
         | c::Read::Ended { .. }
         | c::Read::History { .. }
+        | c::Read::Timeline { .. }
         | c::Read::Spend { .. }
         | c::Read::Project { .. }
         | c::Read::Waits { .. }

@@ -503,7 +503,7 @@ fn a_short_chat_draws_its_request_first_when_its_start_is_held() {
     const OLDER: &[u8] = b"older";
     const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 8 };
     let input = Input { hold_activity: true, ..two_pages() };
-    let (mut root, watches) = root_watching(&input, f::conversation::chat_limits());
+    let (mut root, watches) = root_watching(&input, &f::conversation::chat_limits());
     let mut view = view();
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: SHORT.columns });
@@ -2866,7 +2866,7 @@ fn a_delivery_times_its_writing_then_its_work() {
         cut: false,
     };
     let (mut root, watches) =
-        root_watching(&Input { working: true, writing_call: Some(writing.clone()), ..Input::empty() }, chat_limits());
+        root_watching(&Input { working: true, writing_call: Some(writing.clone()), ..Input::empty() }, &chat_limits());
     let watch = watches.run.expect("run watch opened");
     let tui = run_tui();
     let mut view = view();
@@ -3383,7 +3383,7 @@ fn a_heard_result_waits_for_the_delegates_ended_document() {
             rows: Box::new([turn(&[f::delegation_call()]), heard(2, DELEGATE, LOOKS_RIGHT)]),
             ..Input::empty()
         },
-        f::conversation::chat_limits(),
+        &f::conversation::chat_limits(),
     );
     let mut view = view();
     let tui = run_tui();

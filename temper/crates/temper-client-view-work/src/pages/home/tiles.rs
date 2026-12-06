@@ -92,7 +92,7 @@ fn work(
     counts: Result<Option<WorkTile>, jig_client::TooLarge>,
     budgets: Budgets,
 ) {
-    let mut tile = Tile::new(w, Word::RailWork, Some(Address::Work { project }));
+    let mut tile = Tile::new(w, Word::RailWork, Some(Address::WorkOverview { project }));
     let refused = match counts {
         Ok(Some(counts)) => {
             tile.number(u64::from(counts.count));

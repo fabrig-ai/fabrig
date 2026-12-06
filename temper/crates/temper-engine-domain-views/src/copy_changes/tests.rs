@@ -112,6 +112,47 @@ fn copy_changes_counts_and_diffs_in_git_order() {
     );
 }
 
+const NESTED_FILES: [&[u8]; 2] = [b"src/deep/leaf/a", b"src/deep/leaf/b"];
+
+fn nested_change_trees(comparison: &mut Comparison) {
+    roots(comparison, Box::new([dir(b"src", 3)]), Box::new([dir(b"src", 4)]));
+    tree(comparison, [3; 32], 1, Box::new([dir(b"deep", 5)]), false);
+    tree(comparison, [4; 32], 1, Box::new([dir(b"deep", 6)]), false);
+    tree(comparison, [5; 32], 1, Box::new([dir(b"leaf", 7)]), false);
+    tree(comparison, [6; 32], 1, Box::new([dir(b"leaf", 8)]), false);
+    tree(comparison, [7; 32], 1, Box::new([blob(b"a", 9), blob(b"b", 10)]), false);
+    tree(comparison, [8; 32], 1, Box::new([blob(b"a", 11), blob(b"b", 12)]), false);
+}
+
+fn nested_change_sides(comparison: &mut Comparison, path: Option<&[u8]>) {
+    for name in NESTED_FILES {
+        if path.is_none() || path == Some(name) {
+            file(comparison, BASE, name, b"before\n", false);
+            file(comparison, HEAD, name, b"after\n", false);
+        }
+    }
+}
+
+#[test]
+fn a_kept_walk_diffs_the_same_files_without_reading_trees() {
+    let mut counts = start(None, false);
+    nested_change_trees(&mut counts);
+    nested_change_sides(&mut counts, None);
+    assert!(done(&mut counts).diff.is_empty());
+    let walked = counts.take_walked().expect("the counts finished a walk");
+
+    for path in [None, Some(b"src/deep/leaf/b".as_slice())] {
+        let mut cold = start(path, true);
+        let mut kept = Comparison::from_walked(BASE, HEAD, cold.query.clone(), &walked);
+        nested_change_trees(&mut cold);
+        nested_change_sides(&mut cold, path);
+        nested_change_sides(&mut kept, path);
+        let actual = done(&mut kept);
+        assert_eq!(actual, done(&mut cold));
+        assert!(!actual.diff.is_empty());
+    }
+}
+
 #[test]
 fn copy_changes_selects_only_a_listed_path() {
     for (path, diff) in [(b"b".as_slice(), true), (b"b", false), (b"stable", true), (b"missing", true)] {

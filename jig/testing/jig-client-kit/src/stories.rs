@@ -338,6 +338,8 @@ pub fn chat_world(seed: u64) -> World<Test, Scripted> {
                         },
                         delegates_done: 0,
                         delegates_total: 0,
+                        closer: false,
+                        ordinary_delegates: jig_client_domain::contract::OrdinaryDelegates::ZERO,
                         held_below: 0,
                         conversation: Some(jig_client_domain::contract::ConversationRead {
                             seen: 0,

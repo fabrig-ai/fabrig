@@ -577,9 +577,11 @@ fn sections_wait_for_answers_omit_empty_and_draw_the_whole_small_project() {
                 addresses.push(bindings.decode(binding.token, skein_ui::Act::Press)).unwrap();
             }
         }
-        for address in
-            [Address::Task { task: GOAL }, Address::Task { task: INDEPENDENT }, Address::Task { task: DRAFT_CHANGE }]
-        {
+        for task in [GOAL, INDEPENDENT, DRAFT_CHANGE] {
+            let address = match words.shell {
+                crate::words::Shell::Browser => Address::Work { task },
+                crate::words::Shell::Terminal => Address::Task { task },
+            };
             assert!(addresses.as_slice().contains(&Some(temper_client_domain::Action::Pages(
                 temper_client_domain::pages::Act::Go { address }
             ))));
@@ -829,4 +831,73 @@ fn work_shows_a_goal_repairing_its_close_check() {
         assert!(page.reads().is_empty(), "the close figure needs no row reads");
         assert_work_line(&page, TITLE, state);
     }
+}
+
+#[test]
+fn browser_home_links_enter_work_and_work_keeps_details_in_the_frame() {
+    use temper_client_domain::pages::Act;
+    let mut page = Fixture::new();
+    page.populate(true);
+    let mut panel = work_changes(true);
+    let recent = panel.landed_default.get_mut(0).unwrap();
+    recent.work = None;
+    recent.goal = None;
+    recent.milestone = None;
+    page.family(page.changes, wire::changes_panel(&panel));
+    let me = page.root.pages().me(page.root.client()).unwrap().clone();
+    let words = f::browser_words();
+    let view_limits = crate::Limits::of(&limits(), &words).unwrap();
+    let mut view = crate::View::new(&view_limits, &limits(), words, f::FORGE);
+    crate::build(&mut view, &page.root, NOW, &mut Queue::uncapped());
+    for (name, task, path) in
+        [(b"membership-handoff".as_slice(), GOAL, b"/work/1".as_slice()), (b"Handoff states", LANDED, b"/work/14")]
+    {
+        let link = f::find(view.tree(), Role::Link, name).expect("Home title link");
+        assert_eq!(crate::href(&mut view, link, Some(&me)).as_deref(), Some(path));
+        assert_eq!(
+            crate::act(&mut view, link, skein_ui::Act::Press),
+            Some(temper_client_domain::Action::Pages(Act::Go { address: Address::Work { task } }))
+        );
+    }
+    let link = f::find(view.tree(), Role::Link, b"membership-handoff").unwrap();
+    let event = crate::act_event(&mut view, link, skein_ui::Act::Press).expect("browser navigation");
+    page.event(event);
+    let mut address = None;
+    for request in &page.out {
+        if let Request::Show { address: shown, .. } = request {
+            address = Some(shown.clone());
+        }
+    }
+    let address = address.expect("navigation from the Home title");
+    assert_eq!(address, Address::Work { task: GOAL });
+    page.event(Event::Went { place: Place::Address(address) });
+    assert_eq!(page.root.pages().address(), &Address::Work { task: GOAL });
+    let mut found = None;
+    for request in &page.out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Task { task: GOAL }), .. },
+                },
+        } = request
+        {
+            found = Some(*watch);
+            break;
+        }
+    }
+    let watch = found.expect("Work task document");
+    let mut task = f::goal::document();
+    task.chip.task = GOAL;
+    task.chip.title = text(b"membership-handoff");
+    task.work = GOAL;
+    page.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))) });
+    crate::build(&mut view, &page.root, NOW, &mut Queue::uncapped());
+    assert_eq!(skein_ui::outline::check(view.tree()), None);
+    assert_eq!(styled(view.tree(), look::RAIL).len(), 1);
+    assert_eq!(styled(view.tree(), look::PIECE).len(), 1);
+    assert!(has(view.tree(), "Getting started: reading what was asked."));
+    let details = f::find(view.tree(), Role::Link, b"Details").expect("legacy Details link");
+    assert_eq!(crate::href(&mut view, details, Some(&me)).as_deref(), Some(b"/tasks/1".as_slice()));
+    let overview = f::find(view.tree(), Role::Link, "Shop · Work".as_bytes()).expect("project trail");
+    assert_eq!(crate::href(&mut view, overview, Some(&me)).as_deref(), Some(b"/Shop/work".as_slice()));
 }

@@ -184,20 +184,30 @@ pub fn document(
 ) -> forge::Findings {
     let mut rows = List::with_capacity(128);
     let mut cut = false;
+    let mut reds_owed = 0_u32;
     for (_, row) in domain.forge.findings(project).rev() {
         let held = holder(domain, project, row.area.as_deref(), roster);
         let keep = match filter {
             forge::FindingsFilter::Triage { state, mine: only_mine } => {
                 triage_kept(row, state, only_mine, held, party, roster)
             }
-            forge::FindingsFilter::Goal(_) | forge::FindingsFilter::Milestone(_) => blamed_on(row, filter),
+            forge::FindingsFilter::Goal(_) | forge::FindingsFilter::Milestone(_) | forge::FindingsFilter::Piece(_) => {
+                row.blamed_on(filter)
+            }
         };
         if !keep {
             continue;
         }
-        if rows.push(domain.forge.finding_row(row, held)).is_err() {
-            cut = true;
+        if let forge::FindingsFilter::Piece(_) = filter
+            && row.uncleared_red()
+        {
+            reds_owed = reds_owed.saturating_add(1);
         }
+        if rows.room() == 0 {
+            cut = true;
+            continue;
+        }
+        rows.push(domain.forge.finding_row(row, held)).expect("findings row room");
     }
     let areas = domain.forge.project_areas(project);
     let mut listed = List::with_capacity(16);
@@ -221,6 +231,7 @@ pub fn document(
         triager: domain.forge.project_triager(project).cloned(),
         holder: holder(domain, project, None, roster),
         cut,
+        reds_owed,
         areas_from: match areas.source {
             Some(source) => Some(source.revision),
             None => None,
@@ -247,23 +258,6 @@ fn triage_kept(
         None => true,
     };
     state_kept && (!only_mine || (!row.needs_no_triage() && mine(roster, party, held)))
-}
-
-fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {
-    let Some(blame) = &row.blame else { return false };
-    for landing in &blame.landings {
-        for goal in &landing.goals {
-            let found = match filter {
-                forge::FindingsFilter::Goal(number) => goal.goal == number,
-                forge::FindingsFilter::Milestone(number) => goal.milestone == Some(number),
-                forge::FindingsFilter::Triage { .. } => false,
-            };
-            if found {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 #[must_use]

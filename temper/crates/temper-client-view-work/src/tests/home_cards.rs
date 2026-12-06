@@ -751,6 +751,7 @@ fn finding_root_with(count: u32, kind: temper_client_protocol_wire::v1::FindingK
                 })
                 .collect::<Vec<_>>();
             let document = w::Findings {
+                reds_owed: 0,
                 project: subject.project,
                 rows: List::from_boxed(rows.into_boxed_slice()),
                 areas: List::with_capacity(0),

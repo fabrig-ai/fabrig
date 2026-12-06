@@ -230,6 +230,19 @@ impl Domain {
         false
     }
 
+    /// Whether this need kind already has a live route from this source.
+    #[must_use]
+    pub fn projected_need(&self, source: NeedSource, kind: EntryKind) -> bool {
+        if let Some(entries) = self.needs.get(&source) {
+            for entry in entries {
+                if entry.kind == kind {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Invalidation also follows hidden offers: they may change the first link's wait.
     #[must_use]
     pub fn source_addresses(&self, person: u64, source: NeedSource) -> bool {

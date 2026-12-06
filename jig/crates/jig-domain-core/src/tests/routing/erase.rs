@@ -128,7 +128,14 @@ fn the_resource_connector_is_told_in_the_decision_that_erases_the_record() {
     assert!(unnamed(&rows).is_empty());
     let (cleanup, record_out) = finish_rows(&mut core, &limits, &rows);
     assert!(unnamed(&cleanup).is_empty());
-    assert_eq!(erases(&record_out).as_ref(), &[Key::Tasks(tasks::Key::Ended(9)), Key::Tasks(tasks::Key::Summary(9))]);
+    assert_eq!(
+        erases(&record_out).as_ref(),
+        &[
+            Key::Tasks(tasks::Key::TimelineSeal(9)),
+            Key::Tasks(tasks::Key::Ended(9)),
+            Key::Tasks(tasks::Key::Summary(9))
+        ]
+    );
     assert_eq!(unnamed(&record_out).as_ref(), &[(2, 9)]);
     assert!(drops_history(&record_out));
     assert!(!drops_history(&cleanup), "not before owner");
@@ -276,7 +283,14 @@ fn an_ended_task_is_erased_whole_and_its_record_last() {
         }
     }
     assert!(dropped);
-    assert_eq!(erases(&record_out).as_ref(), &[Key::Tasks(tasks::Key::Ended(9)), Key::Tasks(tasks::Key::Summary(9))]);
+    assert_eq!(
+        erases(&record_out).as_ref(),
+        &[
+            Key::Tasks(tasks::Key::TimelineSeal(9)),
+            Key::Tasks(tasks::Key::Ended(9)),
+            Key::Tasks(tasks::Key::Summary(9))
+        ]
+    );
     assert_eq!(load(&record_out).1.scope, crate::reads::Scope::TaskSummaries);
 }
 
@@ -349,7 +363,14 @@ fn the_walk_erases_only_the_selected_projects_tasks() {
             Key::Tasks(tasks::Key::Delegate { requester: 1, task: 9 }),
         ]
     );
-    assert_eq!(erases(&record).as_ref(), &[Key::Tasks(tasks::Key::Ended(9)), Key::Tasks(tasks::Key::Summary(9))]);
+    assert_eq!(
+        erases(&record).as_ref(),
+        &[
+            Key::Tasks(tasks::Key::TimelineSeal(9)),
+            Key::Tasks(tasks::Key::Ended(9)),
+            Key::Tasks(tasks::Key::Summary(9))
+        ]
+    );
 }
 
 #[test]
@@ -478,6 +499,7 @@ fn make_retained_watch(core: &mut Core, limits: &Limits) -> Queue<Output> {
             inbox_tasks: List::with_capacity(0),
             inbox_needs: List::with_capacity(0),
             goal_inputs: Map::uncapped(),
+            work_origins: Map::uncapped(),
             parts: crate::reads::parts::retry::Wait::None,
         },
     });

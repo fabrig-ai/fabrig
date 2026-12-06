@@ -72,6 +72,7 @@ fn a_gate_event_in_the_same_step_keeps_its_start() {
         operation: Operation::Own,
         attempt: 0,
         source_at: None,
+        destination: None,
     };
     d.write_event(SAVED_AT, fixtures::CHANGE, step, &mut Queue::uncapped()).expect("gate event saved");
     assert_eq!(flight(&d).since, PROVING_AT);

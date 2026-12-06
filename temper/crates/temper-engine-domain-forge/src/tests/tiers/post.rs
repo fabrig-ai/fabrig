@@ -41,7 +41,10 @@ fn red_finding(d: &mut Domain, number: u32, blamed: &[api::Commit]) {
         blame: Some(FindingBlame {
             moved: None,
             strength: if blamed.is_empty() { BlameStrength::Unblamed } else { BlameStrength::Owned },
-            landings: blamed.iter().map(|commit| BlamedLanding { commit: *commit, goals: Box::new([]) }).collect(),
+            landings: blamed
+                .iter()
+                .map(|commit| BlamedLanding { members: Box::new([]), commit: *commit, goals: Box::new([]) })
+                .collect(),
         }),
         follow: None,
     };

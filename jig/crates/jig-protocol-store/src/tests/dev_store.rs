@@ -100,21 +100,25 @@ fn opened(events: &[Event], pending: bool) -> u64 {
 }
 fn open_with_backfill(disk: &mut Disk, store: &mut Store, expected_rows: u64) -> u64 {
     let mut events = disk.open(store);
-    for _ in 0..=expected_rows {
-        let [Event::Job { owner, of: crate::Owner::Jig, job, page }] = events.as_ref() else {
-            panic!("backfill page: {events:?}");
-        };
-        assert_eq!(job.as_ref(), "ended-work-by-project");
-        let answer = crate::jobs::page(job, page, store).unwrap();
-        let end = page.end;
-        events = disk.request(store, Request::Job { owner: *owner, answer: Ok(answer) });
-        if end {
-            let [Event::Ran { of: crate::Owner::Jig, job, rows, .. }, opened_events @ ..] = events.as_ref() else {
-                panic!("backfill completion: {events:?}");
-            };
-            assert_eq!((job.as_ref(), *rows), ("ended-work-by-project", expected_rows));
-            return opened(opened_events, true);
+    let mut ended_work = false;
+    for _ in 0_u8..64 {
+        let mut next = None;
+        for (index, event) in events.iter().enumerate() {
+            if let Event::Job { owner, of: crate::Owner::Jig, job, page } = event {
+                let answer = crate::jobs::page(job, page, store).unwrap();
+                next = Some((*owner, answer));
+            } else if let Event::Ran { of: crate::Owner::Jig, job, rows, .. } = event
+                && job.as_ref() == "ended-work-by-project"
+            {
+                assert_eq!(*rows, expected_rows);
+                ended_work = true;
+            } else if let Event::Opened { .. } = event {
+                assert!(ended_work);
+                return opened(events.get(index..).expect("open suffix"), true);
+            }
         }
+        let (owner, answer) = next.unwrap_or_else(|| panic!("backfill page: {events:?}"));
+        events = disk.request(store, Request::Job { owner, answer: Ok(answer) });
     }
     panic!("backfill did not reach its empty end page")
 }
@@ -285,7 +289,9 @@ fn registry(store: &mut Store) {
         let family = crate::STORE_FAMILIES.iter().find(|held| held.name == family).unwrap();
         let schema = schema::parse(text.as_bytes()).unwrap();
         for ty in family.types {
-            if schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none() {
+            if (family.name == crate::owner_set::TASKS_FAMILY && ty.number == crate::owner_set::TIMELINE_TYPE)
+                || schema.root(ty.root.as_bytes(), ty.variant.map(str::as_bytes)).is_none()
+            {
                 continue;
             }
             let id = schema.version();
@@ -401,6 +407,17 @@ fn read_back(disk: &mut Disk, store: &mut Store, calls: &[Record], activities: &
             range.after,
             found.iter().map(Record::key).collect::<Vec<_>>()
         );
+        let mut timeline = 0_u32;
+        found.retain(|row| {
+            if let Record::Tasks(tasks::Stored::Timeline(fact)) = row {
+                assert_eq!(fact.event.task.task, task);
+                timeline = timeline.checked_add(1).unwrap();
+                false
+            } else {
+                true
+            }
+        });
+        assert_eq!(timeline, 2, "the opening job kept making and settlement separately");
         assert_eq!(
             found,
             [
@@ -986,7 +1003,7 @@ fn through_dev_task_layout(old: &schema::Schema, current: &schema::Schema, varia
 }
 
 #[test]
-fn old_task_rows_read_without_names_and_current_rows_keep_them() {
+fn old_task_rows_default_names_and_closer_facts_and_current_rows_keep_them() {
     let (old, current) = dev_task_layouts();
     let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
@@ -1013,22 +1030,28 @@ fn old_task_rows_read_without_names_and_current_rows_keep_them() {
                 codec::tasks::decode(bytes, &limits, &names)
             };
             let (tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = restored.unwrap() else { panic!("task row") };
-            row.name
+            let closer = row.is_closer();
+            (row.name, closer, row.ordinary_endings)
         };
         let restored = through_dev_task_layout(&old, &current, variant, &encode(row.clone()));
-        assert_eq!(decode(&restored), None);
+        assert_eq!(decode(&restored), (None, false, None));
 
         let name = Some(Box::from(b"Away mode".as_slice()));
+        let ordinary = Some(tasks::SummaryEndings { done: 1, failed: 2 });
         row.name = name.clone();
-        assert_eq!(decode(&encode(row)), name);
+        row.purpose = tasks::TaskPurpose::Closer;
+        row.ordinary_endings = ordinary;
+        assert_eq!(decode(&encode(row)), (name, true, ordinary));
     }
 }
 
 #[test]
-fn an_older_task_summary_reads_without_a_name() {
+fn an_older_task_summary_defaults_its_name_and_closer_facts() {
     let (old, current) = dev_task_layouts();
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
     let Record::Tasks(tasks::Stored::Ended(ended)) = fixtures::ended_task(TASKS[0]) else { panic!("ended fixture") };
+    let mut ended = ended;
+    ended.ended_delegates = tasks::Endings { done: 3, failed: 2, cancelled: 1 };
     let row = tasks::Stored::Summary(Box::new(tasks::TaskSummary::of(&ended)));
     let bytes = codec::tasks::encode(&row, &limits, &[]).unwrap();
     let restored = through_dev_task_layout(&old, &current, b"summary", &bytes);
@@ -1036,4 +1059,13 @@ fn an_older_task_summary_reads_without_a_name() {
         panic!("summary row")
     };
     assert_eq!(summary.name, None);
+    assert!(!summary.is_closer());
+    assert_eq!(summary.ordinary_endings, None);
+    assert_eq!((summary.ordinary_delegates().done, summary.ordinary_delegates().total), (3, 5));
+
+    ended.purpose = tasks::TaskPurpose::Closer;
+    ended.ordinary_endings = Some(tasks::SummaryEndings { done: 3, failed: 1 });
+    let row = tasks::Stored::Summary(Box::new(tasks::TaskSummary::of(&ended)));
+    let bytes = codec::tasks::encode(&row, &limits, &[]).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &[]), Ok(row));
 }

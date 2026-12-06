@@ -1,7 +1,7 @@
 //! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
 use super::{
-    Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, needs, needs::Need, project_ways,
-    team, work,
+    Pages, Request, Root, Routing, all_home::ACROSS, changes, chats, home, inbox, kept, needs, needs::Need,
+    project_ways, team, work,
 };
 use crate::{Address, Limits, forge, owner::Owner};
 use alloc::boxed::Box;
@@ -56,6 +56,7 @@ impl Kept {
     }
 
     pub(super) fn enter(pages: &mut Pages, project: u32, out: &mut Queue<Request>) {
+        pages.kept_chats.shown();
         if let Some(kept) = pages.kept_launchpad.take() {
             assert!(kept.project == project, "a different project's launchpad was left before entry");
             pages.home = Some(kept.home);
@@ -113,6 +114,7 @@ impl Kept {
         }
         if let Some(chats) = &mut kept.chats {
             chats.configure(me, Some(kept.project), &env.limits, out);
+            kept::published(&mut pages.kept_chats, chats, kept.project, client);
             chats.reconcile(client);
         }
         if client.link().state == Link::Live
@@ -220,6 +222,13 @@ fn clears(address: &Address, kept: Option<u32>) -> bool {
 
 pub(super) fn start_address(address: &Address) -> bool {
     *address == (Address::Inbox { filter: crate::address::Filter::ALL })
+}
+
+pub(super) fn home_chats(pages: &Pages) -> Option<&chats::Chats> {
+    if let Address::Home { .. } = pages.address {
+        return pages.chats.as_ref();
+    }
+    pages.kept_launchpad.as_ref()?.chats.as_ref()
 }
 
 impl Pages {
@@ -856,7 +865,7 @@ pub(super) fn send_close(pages: &mut Pages, client: &Client, out: &mut Queue<Req
     out.push(Request::Client(jig_client::Event::Send { key, name: None, request: jig_client::Ask::Jig(ask) }));
 }
 
-pub(super) fn close_answer(pages: &mut Pages, told: &Told) -> bool {
+pub(super) fn close_answer(pages: &mut Pages, told: &Told, limits: crate::limits::KeptChats) -> bool {
     if let Told::Answered { key, outcome } = told
         && let Some(RowClose::Sent { key: sent }) = &pages.row_close
         && key == sent
@@ -864,6 +873,13 @@ pub(super) fn close_answer(pages: &mut Pages, told: &Told) -> bool {
         if let Some(open) = &pages.confirm
             && open.sent == Some(*key)
         {
+            if limits.ahead != 0
+                && super::seen_answered(outcome)
+                && let Address::Home { project } = pages.address
+                && let c::ObjectKey::Task(task) = open.object
+            {
+                pages.kept_chats.closed(task, project);
+            }
             pages.confirm = None;
         }
         pages.row_close = Some(RowClose::Answered { outcome: outcome.clone() });

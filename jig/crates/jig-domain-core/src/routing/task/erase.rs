@@ -161,7 +161,8 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: en
                         | crate::Record::Accounts(_) => unreachable!("erasure owners"),
                     }
                 }
-                if walk.task.is_some() {
+                if let Some(task) = &walk.task {
+                    hide_timeline(&task.record, &mut out);
                     own_rows(core, env, &mut out, walk, None);
                 } else if next.is_some() {
                     next_record(core, env, &mut out, walk);
@@ -173,6 +174,29 @@ pub(crate) fn loaded(core: &mut Core, env: &Env<Limits>, load: Token, result: en
     }
     out
 }
+/// Invalidate the affected streams before the first physical erasure page.
+fn hide_timeline(record: &tasks::TaskSummary, out: &mut Queue<Output>) {
+    timeline_seal(record.number, true, out);
+    if let tasks::Party::Task(parent) = record.requester
+        && !record.is_closer()
+    {
+        timeline_seal(parent, false, out);
+    }
+}
+fn timeline_seal(task: u64, hidden: bool, out: &mut Queue<Output>) {
+    let seal = tasks::timeline::TimelineSeal { task, epoch: 0, hidden };
+    out.push(Output::Port(Request::Write(Write::Save(crate::Record::Tasks(tasks::Stored::TimelineSeal(seal))))));
+}
+
+pub(crate) fn erasing_timeline(core: &Core, number: u64) -> bool {
+    if let Some(walk) = &core.erasures.walk
+        && let Some(task) = &walk.task
+    {
+        return task.record.number == number;
+    }
+    false
+}
+
 fn own_rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, walk: Walk, after: Option<reads::Position>) {
     let task = walk.task.as_ref().expect("erasing task");
     let scope = task.mode.scope(task.record.number);
@@ -216,6 +240,7 @@ fn task_rows(
         Phase::Record => {
             assert!(rows.is_empty() && next.is_none(), "rows gone before owner");
             out.push(Output::Port(Request::Write(Write::DropHistory { task: number })));
+            out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::TimelineSeal(number))))));
             if let Mode::Whole | Mode::Record { .. } = task.mode {
                 out.push(Output::Port(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Ended(number))))));
                 unname(core, number, out);

@@ -96,6 +96,8 @@ pub struct View {
     tick: Option<Wall>,
     work_seen: Option<working::FirstSeen>,
     writing_seen: Option<chat::WritingSeen>,
+    kept_work: working::KeptRow,
+    diff_seen: Option<pane::changes::FirstSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -131,6 +133,8 @@ impl View {
             tick: None,
             work_seen: None,
             writing_seen: None,
+            kept_work: working::KeptRow::new(),
+            diff_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -156,6 +160,24 @@ impl View {
             chat_return_seen: false,
         }
     }
+    /// Whether this tree includes the catch-up hint in its scrolling body.
+    #[must_use]
+    pub const fn catch_up_hint_in_body(&self) -> bool {
+        self.kept_work.hint_in_body()
+    }
+
+    /// Keep a catch-up row's place only if it was presented at the end of a full body.
+    pub const fn presented_body(&mut self, full_end: bool) {
+        self.kept_work.presented(full_end);
+    }
+
+    /// Paging and resizing lay out the end afresh.
+    pub fn release_catch_up_space(&mut self) {
+        if self.kept_work.release() {
+            self.built = None;
+        }
+    }
+
     /// The pick on the displayed launchpad, absent if the row is no longer drawn.
     #[must_use]
     pub fn picked(&self) -> Option<(Row, bool)> {
@@ -658,10 +680,12 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     }
     view.page = page_focus(root, tui.address());
     view.focus = view.page.clone();
+    view.kept_work.clear_build();
     let refused = refused(root, tui);
     let start_ended = if refused || sign_in_drawn(root, tui) {
         view.work_seen = None;
         view.writing_seen = None;
+        view.diff_seen = None;
         view.back = None;
         view.reply = Box::default();
         view.show_offers = None;
@@ -733,10 +757,11 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::ConnectModel { .. }
                 | Address::Welcome { .. }
                 | Address::Task { .. }
+                | Address::Work { .. }
                 | Address::Goals { .. }
                 | Address::Waits { .. }
                 | Address::Tasks { .. }
-                | Address::Work { .. }
+                | Address::WorkOverview { .. }
                 | Address::Changes { .. }
                 | Address::Settings { .. }
                 | Address::Models { .. }
@@ -765,7 +790,8 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Chat(part) => {
                 part.time_writing(root.pages().chat(), &mut view.writing_seen);
                 foot.followed_changes(part, tui.follows_end());
-                foot.working = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
+                let row = working::read(&mut view.work_seen, root, tui.thinking_shown(), &view.words, wall);
+                foot.working = view.kept_work.read(row, part, root, tui.body_rows());
                 if part.carry_on(root, foot.working.active()) {
                     foot.carry_on(&view.words);
                 }
@@ -798,7 +824,12 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
         }
+        let pane = if let Body::Chat(part) = &mut body { part.pane.as_mut() } else { None };
+        let diff_tick = pane::load_diff(pane, root.pages().chat(), &mut view.diff_seen, wall);
         signed(view, &Signed { body, foot }, root, out);
+        if let Some(tick) = diff_tick {
+            view.tick = Some(view.tick.unwrap_or(tick).min(tick));
+        }
         start_ended
     };
     view.built = Some((root_shown, revision));

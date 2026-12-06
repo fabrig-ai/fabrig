@@ -86,6 +86,7 @@ pub fn client_for(small_window: bool) -> client::Limits {
         row_uses: 8,
         window_bytes: if small_window { Some(32_768) } else { None },
         opening: client::limits::Opening::Weight,
+        kept: client::limits::KeptChats::NONE,
     }
 }
 /// Checked words and the view bounds used at construction and accounting.

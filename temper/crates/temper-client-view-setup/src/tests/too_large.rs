@@ -355,6 +355,7 @@ fn team_replaces_each_refused_watch_without_hiding_its_neighbors() {
         }
     });
     let mut areas = w::Findings {
+        reds_owed: 0,
         project: PROJECT,
         rows: List::uncapped(),
         areas: List::uncapped(),
@@ -506,6 +507,7 @@ fn team_removes_the_standing_figure_and_areas_column_live() {
     scene.family(
         watch,
         wire::findings(&w::Findings {
+            reds_owed: 0,
             project: PROJECT,
             rows: List::uncapped(),
             areas: List::from_boxed(Box::new([w::AreaRow {

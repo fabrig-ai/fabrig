@@ -99,6 +99,7 @@ pub(in crate::tests) fn findings(fixture: &Fixture<'_>) -> w::Findings {
         }
     }
     w::Findings {
+        reds_owed: 0,
         project: PROJECT,
         rows: List::with_capacity(0),
         areas,

@@ -418,7 +418,7 @@ measures it (skein's `ui/web/patches.md`, section 1).
 A view is a picture temper's code draws from what is stored
 (`../../../draft/ask-temper.md`, 6.1 and 6.2): placed by address, never drawn by
 hand. Its stops come from the engine's one derivation
-(`../../../domain/forge/change/branch-path.md`), so a reply, Ask temper's page and the
+(`../../../domain/forge/change/branch-path.md`), so a reply, the chat's document and the
 terminal draw the same path.
 
 - **The block:** in a turn's text or the chat's document, a fenced block
@@ -471,8 +471,7 @@ terminal draw the same path.
   (`over`) over its own, smaller and fainter (`../../../domain/forge/change/branch-path.md`
   , *Drawn apart*). Who acts is the mark alone, the colours the
   look's (`../../web/look.md`): a person's ring the signal's, an agent's
-  star ink, code's square grey. Under the path on Ask temper's page, its legend: an agent, an agent when needed, a person,
-  code, and the dotted line, "no merge tool above". A way is drawn as How
+  star ink, code's square grey. A way is drawn as How
   work runs draws its selected way (`../settings-workflow.md`, 1, *The
   rows*): a heading, its `name`, then " · as it runs now" where `current`
   holds and " · not landed yet" otherwise; its `line`; then the ways rail
@@ -518,22 +517,10 @@ terminal draw the same path.
     last stop, its words before it; the scene's height its own, 14 under
     that bar (skein's `ui/scenes.md`, 2); the line's fades run across the
     column, from the marks' side to code's.
-- **Pressed,** on Ask temper's page (`../README.md`): each stop but a bar is a
-  group whose transparent area, 60 by 52 above the line and 60 by 44
-  below it across, a row 28 high down the page, carries its act, so that
-  a press anywhere on it opens the stop's card (skein's `ui/scenes.md`, 3);
-  the open stop has a pale ring of 15 behind its mark and its words in
-  ink, bold, and the scene grows at its foot by what is 14 pixels in the
-  box (14 × `A` / `W` across, and 14 × 360 / `W` down the page in a box
-  under 360, rounded to a whole pixel of the scene; 14 down the page
-  otherwise), so that the card, following the drawing with no gap of
-  its own (`../README.md`), stands 14 pixels under it as the request's does: across,
-  that room holds the card's caret, a point under the open stop 6 pixels
-  of the box high and 12 wide, its base on the scene's foot, where the
-  card's top edge is; down the page there is no caret. Its fallback's lines are then buttons doing the same,
-  expanded while their card shows, for the keyboard, a screen reader and
-  the fake person. In a reply nothing is pressed but a way's rail,
-  whose stops' cards are the rail's own (*The ways rail,* below).
+- **Pressed:** nothing of a path is pressed, and it opens no card; in
+  a reply only a way's rail is, whose stops' cards are the rail's own
+  (*The ways rail,* below). Ask temper's page draws no ways
+  (`../ask-temper.md`, 1).
 - **The ways rail,** on How work runs (`../settings-workflow.md`, 1) and in a
   way's view in a reply or the chat's document, draws
   the same supplied `BranchPath`, not a second derivation, through the one

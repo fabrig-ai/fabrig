@@ -23,14 +23,10 @@ pub struct Report {
 /// Total: any note reads, a body cut as far as it goes.
 #[must_use]
 pub fn parse(note: &c::Note) -> Report {
-    let description = note.description.bytes();
-    let headline = description.strip_prefix(OPENING).unwrap_or(description);
-    let end = bytes::find(headline, b"\n").unwrap_or(headline.len());
-    let headline = headline.get(..end).expect("the line ends within the description");
     let body = note.body.bytes();
     let bound = u32::try_from(body.len()).expect("document text fits its u32 bound");
     let mut report = Report {
-        headline: bytes::copy_of(headline),
+        headline: bytes::copy_of(headline(note)),
         paragraphs: List::with_capacity(bound),
         left: None,
         risk: None,
@@ -50,6 +46,13 @@ pub fn parse(note: &c::Note) -> Report {
     read_line(&mut report, &mut paragraph, line);
     finish_paragraph(&mut report, &mut paragraph);
     report
+}
+
+pub(super) fn headline(note: &c::Note) -> &[u8] {
+    let description = note.description.bytes();
+    let headline = description.strip_prefix(OPENING).unwrap_or(description);
+    let end = bytes::find(headline, b"\n").unwrap_or(headline.len());
+    headline.get(..end).expect("the line ends within the description")
 }
 
 fn read_line(report: &mut Report, paragraph: &mut List<u8>, line: &[u8]) {

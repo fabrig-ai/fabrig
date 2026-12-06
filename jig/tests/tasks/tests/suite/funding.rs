@@ -68,6 +68,9 @@ fn ledger(world: &World, funder: Funder) -> tasks::FundingRecord {
         | Stored::Attempt(_)
         | Stored::Hold(_)
         | Stored::History(_)
+        | Stored::Timeline(_)
+        | Stored::TimelineIndex(_)
+        | Stored::TimelineSeal(_)
         | Stored::PlacedHold(_)
         | Stored::PersonProposal(_) => {
             unreachable!()

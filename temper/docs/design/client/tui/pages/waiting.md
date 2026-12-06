@@ -90,7 +90,7 @@ Ended
 - **The working row** no longer says the chat waits on its delegates:
   this row does. It says the running line's other waits as before
   ("Waiting for an account"), and nothing while the chat waits on its
-  delegates alone (`chat.md`, 1, *While the chat waits*).
+  delegates alone (`working-row.md`, 1, *While the chat waits*).
 
 ## 2. The list
 

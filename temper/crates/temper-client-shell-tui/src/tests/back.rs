@@ -15,7 +15,7 @@ fn go(task: u64) -> Event {
     Event::Act { act: Act::Go { address: Address::Chat { task } } }
 }
 
-fn left(host: &mut Host) -> Duties {
+pub(super) fn left(host: &mut Host) -> Duties {
     host.frame();
     host.report(Report::Key(Key::Home));
     assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
@@ -112,6 +112,7 @@ pub(super) fn answered_home() -> (Host, u64, u64, Duties) {
         wire::approvals(&approvals),
     );
     let findings = f::Findings {
+        reds_owed: 0,
         project: PROJECT,
         rows: List::with_capacity(0),
         areas: List::with_capacity(0),

@@ -31,6 +31,9 @@ fn lines(world: &World, task: u64) -> Vec<ActivityLine> {
             | Stored::Attempt(_)
             | Stored::Hold(_)
             | Stored::History(_)
+            | Stored::Timeline(_)
+            | Stored::TimelineIndex(_)
+            | Stored::TimelineSeal(_)
             | Stored::PlacedHold(_)
             | Stored::PersonProposal(_) => None,
         })

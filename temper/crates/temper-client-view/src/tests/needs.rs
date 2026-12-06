@@ -1868,6 +1868,64 @@ fn held_person_and_funds_cards_cut_titles_before_joining_lines() {
     }
 }
 
+const CHAT_NAME: &[u8] = b"Runner follow-up";
+const CHAT_FIRST_WORDS: &str = "Release the runner";
+const CHAT_MORE_WORDS: &[u8] = b"It waits on CI.";
+
+fn named_hold(reason: c::HoldCategory, spec: &str, cut: bool) -> d::Domain {
+    let mut held = held(Some(reason));
+    held.task.chip.name = Some(f::delegation::text(CHAT_NAME));
+    held.task.chip.title = words(CHAT_FIRST_WORDS);
+    held.task.spec.specification.words = words(spec);
+    held.task.spec.specification.words.cut = cut;
+    at_first(kinds(&[held_row(held)]))
+}
+
+#[test]
+fn named_hold_details_keep_the_first_words_and_cut_notice() {
+    for (reason, spec, cut) in [
+        (c::HoldCategory::Stalled, CHAT_FIRST_WORDS, false),
+        (c::HoldCategory::Budget, "Release the runner\nIt waits on CI.", true),
+    ] {
+        let root = named_hold(reason, spec, cut);
+        let browser = f::browser_page_view(&root);
+        let from = card_part(&browser, look::NEED_FACT_WIDE);
+        assert!(from.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(CHAT_NAME)));
+        let terminal = f::page_view(&root);
+        assert!(f::find(terminal.tree(), Role::Heading { level: 3 }, CHAT_NAME).is_some());
+        for view in [browser, terminal] {
+            assert!(has(&view, CHAT_FIRST_WORDS.as_bytes()), "missing the original first words");
+            assert_eq!(has(&view, CHAT_MORE_WORDS), cut);
+            assert_eq!(has(&view, b"Some facts were omitted from this document."), cut);
+        }
+    }
+}
+
+#[test]
+fn home_keeps_the_first_words_of_named_holds() {
+    for reason in [c::HoldCategory::Stalled, c::HoldCategory::Budget] {
+        let root = named_hold(reason, CHAT_FIRST_WORDS, false);
+        for words in [f::browser_words(), f::words()] {
+            let (tree, _) = home_card(&root, &words);
+            let from = super::inbox::subtree(&tree, super::inbox::styled(&tree, look::NEED_FROM));
+            assert!(from.iter().any(|node| node.role == Role::Link && node.name.as_deref() == Some(CHAT_NAME)));
+            assert!(skein_lib::bytes::find(&f::text(&tree), CHAT_FIRST_WORDS.as_bytes()).is_some());
+        }
+    }
+}
+
+#[test]
+fn the_terminal_inbox_keeps_words_under_a_person_tasks_name() {
+    let mut person = person();
+    person.task.name = Some(f::delegation::text(CHAT_NAME));
+    person.task.title = words(CHAT_FIRST_WORDS);
+    person.spec.specification.words = words(CHAT_FIRST_WORDS);
+    let root = at_first(kinds(&[person_row(person)]));
+    let terminal = f::page_view(&root);
+    assert!(f::find(terminal.tree(), Role::Heading { level: 3 }, CHAT_NAME).is_some());
+    assert!(has(&terminal, CHAT_FIRST_WORDS.as_bytes()));
+}
+
 #[test]
 fn complete_title_only_held_card_words_are_omitted() {
     held_card_words("Release the runner", false, false, c::HoldCategory::Stalled);
@@ -1926,12 +1984,15 @@ fn person_card_words(written: &str, cut: bool, drawn: bool) {
     person.task.title = words("Release the runner");
     person.spec.specification.words = words(written);
     person.spec.specification.words.cut = cut;
-    let row = (
+    card_words(person_row(person), written, cut, drawn);
+}
+
+fn person_row(person: c::PersonTask) -> (c::ObjectKey, c::Read, c::ReadValue) {
+    (
         c::ObjectKey::PersonTask(person.task.task),
         c::Read::PersonTask { task: person.task.task },
         c::ReadValue::PersonTask(Box::new(person)),
-    );
-    card_words(row, written, cut, drawn);
+    )
 }
 
 fn card_words(row: (c::ObjectKey, c::Read, c::ReadValue), written: &str, cut: bool, drawn: bool) {

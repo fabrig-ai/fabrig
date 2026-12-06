@@ -208,6 +208,7 @@ fn red_passes_have_golden_keys_and_bytes_and_admit_only_bounded_matching_keys() 
 }
 pub(super) fn finding() -> d::Finding {
     d::Finding {
+        filed_tests: None,
         escalation: None,
         holding: None,
         project: 1,
@@ -312,7 +313,7 @@ fn finding_options_have_golden_bytes_validate_signatures_and_charge_their_owned_
         } else {
             b"\0\0"
         };
-        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0\0"]);
+        let golden = skein_lib::bytes::concat(&[b"\0\x19\x25", &finding_prefix(), options, b"\0\0\0\0\0\0"]);
         let stored = d::Stored::Finding(row.clone());
         assert_eq!(records::encode(&stored), golden);
         assert_eq!(records::decode(&golden, &bounds), Ok(stored));
@@ -436,4 +437,34 @@ fn a_finding_holding_round_trips_and_rejects_an_invalid_due() {
         ..finding()
     });
     assert_eq!(records::decode(&records::encode(&invalid), &bounds), Err(Undecodable::Malformed));
+}
+
+#[test]
+fn a_finding_keeps_member_provenance_and_defaults_it_in_the_earlier_layout() {
+    let mut row = finding();
+    row.kind = d::FindingKind::Red;
+    row.filed_tests = Some(2);
+    row.blame = Some(d::FindingBlame {
+        strength: d::BlameStrength::Owned,
+        landings: Box::new([d::BlamedLanding {
+            commit: [7; 32],
+            goals: Box::new([d::BlamedGoal { goal: 20, milestone: Some(30), person: None }]),
+            members: Box::new([d::BlamedMember { change: 42, piece: Some(40) }]),
+        }]),
+        moved: None,
+    });
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let stored = d::Stored::Finding(row.clone());
+    assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored.clone()));
+
+    let before = fixtures::layouts::BINARY.replacen(" members: list 64 BlamedMember = []", "", 1).replacen(
+        " filed_tests: option u32 = none",
+        "",
+        1,
+    );
+    let mut before = super::dev_layouts::Dev::with_layout(&before);
+    let old = before.row(&stored, "finding");
+    row.filed_tests = None;
+    row.blame.as_mut().unwrap().landings[0].members = Box::new([]);
+    assert_eq!(before.read(&old, "finding"), d::Stored::Finding(row));
 }

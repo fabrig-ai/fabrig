@@ -182,7 +182,13 @@ fn copy_changes(
         Ok(repository) => repository,
         Err(error) => return copy_changes_failed(decision, env, reply, error),
     };
-    let comparison = Box::new(Comparison::start(from, copy.copy_head, query));
+    let to = copy.copy_head;
+    let comparison = if let Some(walked) = domain.copy_walks.get((repository, from, to)) {
+        Comparison::from_walked(from, to, query, walked)
+    } else {
+        Comparison::start(from, to, query)
+    };
+    let comparison = Box::new(comparison);
     advance(domain, env, decision, Reading::CopyChanges { reply, comparison, repository });
 }
 
@@ -198,13 +204,20 @@ fn advance(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, read
             let read = reading.next(budget);
             issue(domain, env, decision, Reading::Documents(reading), repository, read);
         }
-        Reading::CopyChanges { reply, repository, mut comparison } => match comparison.next(budget) {
-            Step::Read(read) => {
-                let reading = Reading::CopyChanges { reply, repository, comparison };
-                issue(domain, env, decision, reading, repository, read);
+        Reading::CopyChanges { reply, repository, mut comparison } => {
+            let step = comparison.next(budget);
+            if let Some(walked) = comparison.take_walked() {
+                let (from, to) = comparison.span();
+                drop(domain.copy_walks.insert((repository, from, to), walked));
             }
-            Step::Done(changes) => deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Ok(changes))),
-        },
+            match step {
+                Step::Read(read) => {
+                    let reading = Reading::CopyChanges { reply, repository, comparison };
+                    issue(domain, env, decision, reading, repository, read);
+                }
+                Step::Done(changes) => deliver(decision, env, reply, ForgeReadAnswer::CopyChanges(Ok(changes))),
+            }
+        }
         Reading::CopyWays(flight) => copy_ways::advance(domain, env, decision, *flight),
     }
 }

@@ -125,8 +125,30 @@ pub(crate) fn answer(
     if !crate::run::valid_result(&row.contract, &result, &env.limits) {
         return refused(to, Some(number), Refusal::Contract, out);
     }
+    // A verdict's admitted choice name is its code, not its explanation.
+    let code;
+    let choice = match &result {
+        TaskResult::Verdict { code: number, .. } => {
+            code = skein_lib::Decimal::of(u64::from(*number));
+            Some(code.as_bytes())
+        }
+        TaskResult::Approved { .. } => Some(b"Approve".as_slice()),
+        TaskResult::Failure { .. }
+        | TaskResult::Report { .. }
+        | TaskResult::Job { .. }
+        | TaskResult::NoChange { .. }
+        | TaskResult::Change { .. } => None,
+    };
     let ending = crate::failed::ending(result, row.executor(), &env.limits);
     let row = &mut task_mut(domain, number).expect("live person task").record;
+    crate::timeline::answered(
+        row,
+        crate::timeline::NeedObject::PersonTask,
+        crate::Party::Person(person),
+        choice,
+        env.wall,
+        out,
+    );
     let part = row.person_mut().expect("answer accepted from the addressed person");
     part.taken_by = None;
     part.person_answer = Some(crate::PersonAnswer { by: person, at: env.wall });

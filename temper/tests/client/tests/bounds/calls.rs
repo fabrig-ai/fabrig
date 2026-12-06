@@ -149,8 +149,8 @@ fn encode(writing: &views::Writing, stock: &jig_protocol_config::profile::Limits
         .expect("engine encodes retained input")
 }
 
-fn receive(bytes: &[u8], shell: &str, preset: temper_client_domain::Limits) -> jig_client::contract::RunText {
-    let limits = kit::link(&preset);
+fn receive(bytes: &[u8], shell: &str, preset: &temper_client_domain::Limits) -> jig_client::contract::RunText {
+    let limits = kit::link(preset);
     let mut reader = Reader::new(bytes);
     let event = wire::StreamEvent::read(limits.receiving(), &mut reader)
         .unwrap_or_else(|problem| panic!("{shell}: stream decode: {problem:?}"));
@@ -202,7 +202,7 @@ fn shells_receive_current_call_input_at_the_engine_bound() {
         &stock,
     );
     for (shell, preset) in kit::shells() {
-        let text = receive(&bytes, shell, preset);
+        let text = receive(&bytes, shell, &preset);
         let Some(jig_client::contract::LiveCall::Raw(call)) = text.call else { panic!("{shell}: current call") };
         assert_eq!(call.input.bytes(), input.as_slice(), "{shell}: whole current call input");
     }
@@ -227,7 +227,7 @@ fn shells_receive_writing_call_input_at_the_engine_bound() {
         &stock,
     );
     for (shell, preset) in kit::shells() {
-        let text = receive(&bytes, shell, preset);
+        let text = receive(&bytes, shell, &preset);
         let call = text.writing.expect("call being written");
         assert_eq!(call.input.bytes(), input.as_slice(), "{shell}: whole written call input");
     }

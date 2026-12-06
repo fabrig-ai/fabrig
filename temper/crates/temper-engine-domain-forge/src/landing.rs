@@ -6958,7 +6958,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
                 crate::goal_plan::landed(d, &changed);
                 crate::domain::reds::landed(d, &env.limits, &changed, out);
             }
-            crate::change_history::advanced(d, env.wall, &mut changed, &prior, out);
+            crate::change_history::advanced(d, env.wall, &mut changed, &prior, None, out);
             d.changes.insert(member.change, changed.clone()).expect("retained member");
             crate::domain::save_change_parts(d, out, changed);
             emit(out, Request::WakeProcedure { task: member.change });

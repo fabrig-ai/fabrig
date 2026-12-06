@@ -2,12 +2,13 @@
 use super::*;
 use crate::history::{
     ChangeHistory, ChangeIndex, Event as HistoryEvent, HOUR_NS, InLanding, LandingIndex, Last, MARKS, Mark,
-    Operation as HistoryOperation, Project, Step, What as HistoryWhat,
+    Operation as HistoryOperation, Project, Step, WallIndex, What as HistoryWhat,
 };
 
 fn input() -> Step {
     Step {
         what: HistoryWhat::Ready,
+        destination: None,
         landing: None,
         head: Some([3; 32]),
         base: Some([4; 32]),
@@ -63,6 +64,7 @@ fn frozen_history_rejects_observations_claims_and_landing_steps_without_moving_i
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "checks the full ordered set of writes from two atomic decisions")]
 fn events_save_all_indexes_and_move_last_in_the_callers_decision() {
     let (mut d, change) = setup();
     let wall = Wall::from_nanos(HOUR_NS + 25);
@@ -82,6 +84,7 @@ fn events_save_all_indexes_and_move_last_in_the_callers_decision() {
         operation: 1,
         attempt: 0,
         what: HistoryWhat::Ready,
+        destination: None,
     };
     let project = Project {
         project: 5,
@@ -102,7 +105,7 @@ fn events_save_all_indexes_and_move_last_in_the_callers_decision() {
         landing_held: None,
         delivered: None,
     });
-    let mut saves = skein_lib::List::with_capacity(5);
+    let mut saves = skein_lib::List::with_capacity(6);
     for request in first {
         if matches!(request, Request::Save { .. } | Request::Erase { .. }) {
             saves.push(request).unwrap();
@@ -113,7 +116,8 @@ fn events_save_all_indexes_and_move_last_in_the_callers_decision() {
         saves.as_ref(),
         [
             saved(Stored::HistoryEvent(event.clone())),
-            saved(Stored::HistoryChange(ChangeIndex { project: 5, change, number: 1, landing: None })),
+            saved(Stored::HistoryChange(ChangeIndex { project: 5, change, number: 1, landing: None, at: Some(wall) })),
+            saved(Stored::HistoryWall(WallIndex { project: 5, change, number: 1, at: wall })),
             saved(Stored::HistoryLast(Last { project: 5, number: 1, change, at: wall })),
             saved(Stored::HistoryProject(project.clone())),
             saved(Stored::ChangeHot(Box::new(row.clone().split().1))),
@@ -140,7 +144,8 @@ fn events_save_all_indexes_and_move_last_in_the_callers_decision() {
         project: 5,
         change,
         number: 2,
-        landing: Some(91)
+        landing: Some(91),
+        at: Some(wall),
     }))));
     assert!(second_rows.contains(&saved(Stored::HistoryEvent(HistoryEvent {
         number: 2,

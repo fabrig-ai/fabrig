@@ -211,10 +211,11 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
             | Address::ConnectModel { .. }
             | Address::Welcome { .. }
             | Address::Task { .. }
+            | Address::Work { .. }
             | Address::Goals { .. }
             | Address::Waits { .. }
             | Address::Tasks { .. }
-            | Address::Work { .. }
+            | Address::WorkOverview { .. }
             | Address::Changes { .. }
             | Address::Team { .. }
             | Address::Settings { .. }

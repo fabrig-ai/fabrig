@@ -734,7 +734,7 @@ fn fixture_root(
     }
     front.trial_config = restart_config;
     if let Some(config) = printed_config {
-        front.offer_printed_link_with(limits, &config);
+        front.offer_printed_link_with(&limits, &config);
     }
     // A running trial keeps its deadline armed while the story plays the worker.
     front.settles_with_a_deadline_armed = true;
@@ -751,7 +751,7 @@ fn fixture_root(
         front.playground = Some(playground);
     }
     if matches!(forge, WelcomeForge::Playground { printed: true, .. }) {
-        front.offer_printed_link(limits);
+        front.offer_printed_link(&limits);
     }
     front.bind(CLIENT, fixtures::PARTY);
     let mut root = if tools {

@@ -17,6 +17,7 @@ fn step(row: &LandingRow, member: &policy::Member, what: history::What) -> histo
         operation: history::Operation::Of(row.landing.task),
         attempt: u32::from(row.landing.preparation.max(1)),
         source_at: None,
+        destination: None,
     }
 }
 
@@ -85,6 +86,7 @@ fn settled(d: &mut Domain, wall: Wall, before: &LandingRow, after: &LandingRow, 
         {
             let with = if settled.earlier { history::With::Earlier } else { history::With::Branch };
             let mut event = step(after, member, history::What::Settled { with, files: settled.count });
+            event.destination = crate::change_history::destination(&after.landing.branch);
             event.head = member.head;
             event.base = member.base;
             d.write_event(wall, member.change, event, out);
@@ -127,6 +129,7 @@ fn departed(
                 }
             }
             let mut event = step(before, old, history::What::Conflict { with, files: 0, left });
+            event.destination = crate::change_history::destination(&before.landing.branch);
             event.operation = history::Operation::Own;
             event.head = old.head;
             event.base = old.base;

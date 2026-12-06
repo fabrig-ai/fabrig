@@ -88,6 +88,7 @@ impl Check {
                 | ReadValue::Question(_)
                 | ReadValue::Result(_)
                 | ReadValue::History(_)
+                | ReadValue::Timeline(_)
                 | ReadValue::Activity(_)
                 | ReadValue::Turn(_)
                 | ReadValue::Inbox(_)

@@ -18,6 +18,7 @@ pub(super) fn read(scope: &Scope) -> Option<u64> {
         | Scope::Turn { task, .. }
         | Scope::EndedDelegates { task }
         | Scope::History { task, .. }
+        | Scope::Timeline { task }
         | Scope::Activity { task } => Some(*task),
         Scope::Proposal { proposer, .. } => proposer_task(*proposer),
         Scope::ScopedNotes { scope, .. } => note_scope(scope),
@@ -126,6 +127,9 @@ fn task_key(key: &TaskKey) -> Option<u64> {
         | TaskKey::Stub(task)
         | TaskKey::Ended(task)
         | TaskKey::History { task, .. }
+        | TaskKey::Timeline { task, .. }
+        | TaskKey::TimelineIndex { address: task, .. }
+        | TaskKey::TimelineSeal(task)
         | TaskKey::Activity { task, .. }
         | TaskKey::EndedDelegate { task, .. }
         | TaskKey::Delegate { task, .. }

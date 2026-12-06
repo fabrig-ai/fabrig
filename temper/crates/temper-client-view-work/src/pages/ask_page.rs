@@ -3,12 +3,14 @@ use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
     look,
-    words::{Word, Words},
+    words::{Shell, Word, Words},
 };
 use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, State, phrases::Hole};
-use temper_client_domain::pages::project_ways::{ProjectWays, State as WaysState};
-use temper_client_domain::{Domain, pages::Act};
+use temper_client_domain::{
+    Domain,
+    pages::{Act, chats::Question},
+};
 
 pub fn main(
     b: &mut Builder,
@@ -28,6 +30,11 @@ pub fn main(
     }
     let terminal = super::terminal::shown(root, w);
     let project_name = super::project_name(root.pages().me(root.client()), project).unwrap_or_default();
+    let pending = match root.pages().chats() {
+        Some(chats) => chats.start.is_some(),
+        None => false,
+    };
+    let (available, over) = readiness(root);
     b.open(Role::Main);
     if terminal {
         super::terminal::style(b, root.pages().look());
@@ -72,30 +79,13 @@ pub fn main(
     b.style(look::THREAD);
     b.open(Role::Slot);
     b.style(look::STARTER);
-    b.open(Role::Paragraph);
-    b.style(look::STARTER_LEDE);
-    b.style(look::WAYS_LEDE);
-    b.text(Run::Plain, &w.say(Word::WaysLede, &[Hole::Name(project_name.clone())]));
-    b.close();
-    b.open(Role::Region);
-    b.name(&w.say(Word::SettingsHowTab, &[]));
-    b.style(look::STARTER_WAYS);
-    b.style(look::WAYS);
-    b.style(look::WAY);
-    if let Some(ways) = root.pages().project_ways() {
-        opening(b, root, ways, &project_name, w, bindings, project);
-    }
-    b.close();
+    opening(b, w, bindings, project_name, !available || pending, terminal || w.shell == Shell::Terminal);
     b.close();
     if terminal {
         super::terminal::notes(b, root, w);
     }
     b.close();
-    let pending = match root.pages().chats() {
-        Some(chats) => chats.start.is_some(),
-        None => false,
-    };
-    composer(b, root, w, bindings, pending);
+    composer(b, root, w, bindings, pending, available, over);
     if !terminal {
         crate::bindings::link(
             b,
@@ -117,69 +107,49 @@ fn paragraph(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
     b.close();
 }
 
-fn opening(
-    b: &mut Builder,
-    root: &Domain,
-    ways: &ProjectWays,
-    project_name: &[u8],
-    w: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-) {
-    if let Some(refused) = ways.too_large(root.client()) {
-        crate::common::too_large::part(b, w, &w.say(Word::SettingsHowTab, &[]), refused);
-        return;
-    }
-    match ways.state() {
-        WaysState::Loading => return,
-        WaysState::Ended => {
-            paragraph(b, &w.say(Word::WaysEnded, &[]), look::WAYS_SAYS);
-            return;
-        }
-        WaysState::Shown(_) => {}
-    }
-    let path = ways.path().expect("the ways read is shown");
-    crate::common::ways::head(b, project_name, w);
-    b.open(Role::Group);
-    b.name(&w.say(Word::SettingsHowTab, &[]));
-    b.style(look::WAYS_PANEL);
-    crate::common::ways::drawing(b, path, ways.open(), w, bindings, project);
-    if let Some(open) = ways.open()
-        && let Some(stop) = path.stops.get(open)
-    {
-        crate::common::ways::card(b, stop, w, bindings, project);
-    }
-    foot(b, root, w, bindings);
-    b.close();
+fn opening(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: Box<[u8]>, disabled: bool, terminal: bool) {
+    let line = w.say(Word::AskLine, &[Hole::Name(project.clone())]);
     b.open(Role::Paragraph);
-    b.style(look::WAY_ASK);
-    b.open(Role::Text);
-    b.style(look::WAY_ASK_MARK);
-    b.text(Run::Plain, &w.say(Word::WayAskMark, &[]));
+    b.name(&line);
+    b.style(look::ASK_LINE);
+    b.text(Run::Plain, &line);
     b.close();
-    b.text(Run::Plain, &w.say(Word::WayAsk, &[]));
+    b.open(Role::List);
+    b.style(if terminal { look::STARTERS } else { look::ASK_CARDS });
+    b.name(&w.say(Word::AskQuestions, &[]));
+    for (question, label, detail, style) in [
+        (Question::Explain, Word::AskHow, Word::AskHowDetail, look::ASK_EXPLAIN),
+        (Question::Configure, Word::AskConfigure, Word::AskConfigureDetail, look::ASK_CONFIGURE),
+    ] {
+        let label = w.say(label, &[]);
+        b.open(Role::Item);
+        b.open(Role::Button);
+        b.name(&label);
+        if !terminal {
+            b.style(style);
+        }
+        if disabled {
+            b.state(State::Disabled);
+        }
+        b.bind(bindings.insert(Act::AskQuestion(question)));
+        if !terminal {
+            b.hint(&skein_lib::bytes::concat(&[&w.say(Word::AskSends, &[]), &question.message(&project)]));
+            b.open(Role::Text);
+            b.style(look::ASK_ICON);
+            b.close();
+            text(b, &label, look::ASK_Q);
+            text(b, &w.say(detail, &[]), look::ASK_D);
+        }
+        b.close();
+        b.close();
+    }
     b.close();
 }
 
-fn foot(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
-    b.open(Role::Slot);
-    b.style(look::WAYS_FOOT);
-    crate::common::ways::legend(b, w);
-    b.open(Role::Slot);
-    b.style(look::WAYS_ACTS);
-    b.open(Role::Button);
-    b.name(&w.say(Word::AskHow, &[]));
-    b.hint(&w.say(Word::AskHowHint, &[]));
-    let pending = match root.pages().chats() {
-        Some(chats) => chats.start.is_some(),
-        None => false,
-    };
-    if !readiness(root).0 || pending {
-        b.state(State::Disabled);
-    }
-    b.bind(bindings.insert(Act::AskHow));
-    b.close();
-    b.close();
+fn text(b: &mut Builder, words: &[u8], style: skein_ui::Style) {
+    b.open(Role::Text);
+    b.style(style);
+    b.run(Run::Plain, words);
     b.close();
 }
 
@@ -193,10 +163,17 @@ fn readiness(root: &Domain) -> (bool, u64) {
     )
 }
 
-fn composer(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pending: bool) {
+fn composer(
+    b: &mut Builder,
+    root: &Domain,
+    w: &Words,
+    bindings: &mut Bindings,
+    pending: bool,
+    available: bool,
+    over: u64,
+) {
     let Some(chats) = root.pages().chats() else { return };
     let terminal = super::terminal::shown(root, w);
-    let (available, over) = readiness(root);
     super::session::foot(b, &w.say(Word::AskTitle, &[]));
     if terminal {
         super::terminal::prompt(b, w);

@@ -386,7 +386,7 @@ fn reopening_an_idle_role_talk_does_not_repeat_seen_or_documents() {
     const REPLY: &str = "The focused suite passed.";
     const IDLE: Duration = Duration::from_secs(8);
     let (front, task) =
-        super::person_task_tools::role_for_maintainer(temper_client_shell_tui::limits::tui().native.client);
+        super::person_task_tools::role_for_maintainer(&temper_client_shell_tui::limits::tui().native.client);
     let mut world: World<Temper, Joint> =
         World::new(Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() }, front);
     world.randomness(0, 0, 0);

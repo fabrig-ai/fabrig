@@ -6,18 +6,18 @@ use jig_client::contract::{ObjectKey, Proposer, ReadValue};
 #[must_use]
 pub fn task_title(page: &ReadValue) -> Option<&[u8]> {
     if let ReadValue::Question(question) = page {
-        return Some(question.task.title.bytes());
+        return Some(super::chat::display_title(&question.task));
     }
 
     if let ReadValue::Escalation(held) = page {
-        return Some(held.task.chip.title.bytes());
+        return Some(super::chat::display_title(&held.task.chip));
     }
 
     if let ReadValue::PersonTask(task) = page {
-        return Some(task.task.title.bytes());
+        return Some(super::chat::display_title(&task.task));
     }
     if let ReadValue::Task(task) = page {
-        return Some(task.chip.title.bytes());
+        return Some(super::chat::display_title(&task.chip));
     }
     None
 }
@@ -64,6 +64,7 @@ pub fn card_words(page: &ReadValue) -> Box<[u8]> {
         | ReadValue::Me(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Turn(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)
@@ -126,6 +127,7 @@ pub fn waiting_since(page: &ReadValue) -> Option<skein_lib::Wall> {
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
         | ReadValue::History(_)
+        | ReadValue::Timeline(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)
         | ReadValue::Spend(_)

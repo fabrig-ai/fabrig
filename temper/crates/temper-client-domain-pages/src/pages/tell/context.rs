@@ -1,5 +1,5 @@
 //! The page left and the web composer's outcome (client/pages/needs-you.md, 1, Tell temper).
-use super::{About, State};
+use super::{About, Context, State};
 use crate::{
     Address,
     pages::{Pages, needs::Toasted},
@@ -25,29 +25,21 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
     } else {
         super::super::address_project(&pages.address)
     };
-    let title = match &pages.address {
+    let (task, title) = match &pages.address {
         Address::Inbox { .. } | Address::InboxDetail { .. } | Address::Tell { .. } | Address::Ask { .. } => return,
-        Address::Task { .. } => match task_document(pages, client) {
-            Some(task) => {
-                project = project.or(Some(task.project));
-                Some(task.chip.title.bytes().into())
+        Address::Task { .. } => (task_document(pages, client), None),
+        Address::Chat { .. } | Address::Talk { .. } => {
+            let task = chat_document(pages, client);
+            if let Address::Chat { .. } = pages.address
+                && let Some(task) = task
+                && let Some(me) = pages.me(client)
+                && super::super::chats::asking(me, task.project, &task.chip.executor)
+            {
+                return;
             }
-            None => None,
-        },
-        Address::Chat { .. } | Address::Talk { .. } => match chat_document(pages, client) {
-            Some(task) => {
-                if let Address::Chat { .. } = pages.address
-                    && let Some(me) = pages.me(client)
-                    && super::super::chats::asking(me, task.project, &task.chip.executor)
-                {
-                    return;
-                }
-                project = project.or(Some(task.project));
-                Some(task.chip.title.bytes().into())
-            }
-            None => None,
-        },
-        Address::Team { role: Some(task), .. } => pages.team.role_title(*task),
+            (task, None)
+        }
+        Address::Team { role: Some(task), .. } => (None, pages.team.role_title(*task)),
         Address::Team { role: None, .. }
         | Address::Home { .. }
         | Address::AllHome
@@ -55,6 +47,7 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         | Address::Waits { .. }
         | Address::Tasks { .. }
         | Address::Work { .. }
+        | Address::WorkOverview { .. }
         | Address::Changes { .. }
         | Address::Chats { .. }
         | Address::NewChat
@@ -73,10 +66,19 @@ pub(in crate::pages) fn remember(pages: &mut Pages, client: &Client) {
         | Address::Forges
         | Address::ConnectForge { .. }
         | Address::ConnectModel { .. }
-        | Address::Welcome { .. } => None,
+        | Address::Welcome { .. } => (None, None),
     };
-    pages.was_on = Some(About { address: pages.address.clone(), title });
-    pages.was_on_project = project;
+    let (title, name) = if let Some(task) = task {
+        project = project.or(Some(task.project));
+        let name = match &task.chip.name {
+            Some(name) => Some(name.bytes().into()),
+            None => None,
+        };
+        (Some(task.chip.title.bytes().into()), name)
+    } else {
+        (title, None)
+    };
+    pages.was_on = Some(Context { about: About { address: pages.address.clone(), title }, project, name });
 }
 pub(in crate::pages) fn outcome(pages: &mut Pages, now: Time) {
     let Some(tell) = pages.tell.last() else { return };

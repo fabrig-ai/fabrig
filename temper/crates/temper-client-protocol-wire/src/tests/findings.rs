@@ -392,17 +392,18 @@ fn blame() -> v1::FindingBlame {
     for (commit, goal, milestone, person) in [([1; 32], 820, Some(812), Some(4)), ([2; 32], 821, None, None)] {
         let mut goals = List::with_capacity(1);
         goals.push(v1::BlamedGoal { goal, milestone, person }).unwrap();
-        landings.push(v1::BlamedLanding { commit, goals }).unwrap();
+        landings.push(v1::BlamedLanding { members: List::with_capacity(0), commit, goals }).unwrap();
     }
     v1::FindingBlame { strength: v1::BlameStrength::Owned, landings }
 }
 
 #[test]
-fn goal_and_milestone_findings_subjects_round_trip() {
+fn goal_milestone_and_piece_findings_subjects_round_trip() {
     let limits = &v1::CEILINGS;
     for filter in [
         v1::FindingsFilter::Goal(v1::FindingsGoal { goal: 820 }),
         v1::FindingsFilter::Milestone(v1::FindingsMilestone { milestone: 812 }),
+        v1::FindingsFilter::Piece(v1::FindingsPiece { task: 1130 }),
     ] {
         let subject = v1::FindingsSubject { project: 3, filter };
         let watching = v1::Watching { watch: v1::Watch::Findings(subject) };
@@ -427,6 +428,7 @@ fn findings_documents_and_details_round_trip_at_their_caps() {
     }
     let named = v1::AreaOwner::CharterNamed(v1::AreaCharterNamed { name: filled(32) });
     let document = v1::Findings {
+        reds_owed: 147,
         project: 3,
         rows,
         areas,

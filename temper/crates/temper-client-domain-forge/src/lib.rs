@@ -27,6 +27,6 @@ pub mod sign_in;
 pub mod views;
 pub mod words;
 pub use address::{Address, ChatsFilter, Choice, GoalsFilter, ModelWay, Place, Step, WaitsFilter, WayKind};
-pub use limits::{Limits, valid};
+pub use limits::{KeptChats, Limits, valid};
 #[cfg(test)]
 mod tests;

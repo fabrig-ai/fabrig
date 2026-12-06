@@ -29,7 +29,10 @@ fn each_ceiling_is_within_the_client_limit_it_reads_from() {
 }
 #[test]
 fn the_tools_preset_covers_deployments_with_its_windows_and_retries() {
-    let mut terminal = temper_client_shell_terminal::limits::native().client;
+    let mut terminal = temper_client_domain_forge::Limits {
+        kept: temper_client_domain_forge::KeptChats::NONE,
+        ..temper_client_shell_terminal::limits::native().client
+    };
     terminal.client.domain.rows = limits::ROWS;
     terminal.client.domain.text = limits::CLIENT_TEXT;
     terminal.client.domain.turn_text = limits::CLIENT_TEXT;

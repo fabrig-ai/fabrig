@@ -135,7 +135,8 @@ enum FindingState { new, routed, backlog, dropped }
 record FindingsTriage { state: option FindingState mine: bool }
 record FindingsGoal { goal: u64 }
 record FindingsMilestone { milestone: u64 }
-enum FindingsFilter { triage: FindingsTriage, goal: FindingsGoal, milestone: FindingsMilestone }
+record FindingsPiece { task: u64 }
+enum FindingsFilter { triage: FindingsTriage, goal: FindingsGoal, milestone: FindingsMilestone, piece: FindingsPiece }
 record FindingsSubject { project: u32 filter: FindingsFilter }
 enum Holder { task: HolderTask, party: HolderParty, role: HolderRole }
 record FindingNotYours { holder: Holder }
@@ -153,7 +154,8 @@ enum FindingDelivery { unknown, held: FindingHeld }
 record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
-record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
+record BlamedMember { change: u64 piece: option u64 }
+record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal members: list 64 BlamedMember = [] }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
 record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
 record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none way: option text 32 = none }
@@ -353,7 +355,7 @@ record HistoryLeftChange { change: u64 }
 record HistoryBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
 enum HistoryLeave { conflict, head_moved: HistoryCommit, cancelled, held, refused: HistoryGateRefused, failed: HistoryGateFailed, earlier_conflict, unit: HistoryLeftChange, dependency: HistoryLeftChange, blamed: HistoryBlamed }
 record HistoryTask { task: u64 }
-enum HistoryOf { project, change: HistoryTask, landing: HistoryTask }
+enum HistoryOf { project, change: HistoryTask, landing: HistoryTask, change_wall: HistoryTask }
 record HistoryRead { project: u32 of: HistoryOf since: option u64 until: option u64 after: option fixed 17 }
 record HistoryInLanding { task: u64 round: u16 unit: u16 }
 enum HistoryUnready { held, head_moved, refused, dependency, approval, conflict, closed }
@@ -407,11 +409,21 @@ enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
 enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
-record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
+record HistoryDestination { branch: bytes 1024 landing_branch: option bool }
+record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat destination: option HistoryDestination = none }
 record HistoryPage { events: list 32 HistoryEvent after: option fixed 17 upper: u64 whole_since: option u64 }
 record HistoryGone { from: u64 first: option u64 }
 enum HistoryReply { page: HistoryPage, gone: HistoryGone, busy }
 versioned record HistoryAnswer { result: HistoryReply }
+
+# Red events on a piece or an exact change (temper/docs/design/domain/red-findings.md, 10.1).
+record RedHistoryRead { project: u32 task: u64 cursor: option fixed 41 }
+record RedFiled { tests: option u32 }
+enum RedEventKind { filed: RedFiled, cleared }
+record RedEvent { finding: u32 at: u64 kind: RedEventKind }
+record RedHistory { events: list 32 RedEvent next: option fixed 41 }
+enum RedHistoryResult { page: RedHistory, stale, refused }
+versioned record RedHistoryAnswer { result: RedHistoryResult }
 
 # A milestone's totals (temper/docs/design/domain/milestones.md, 7).
 record MilestoneRead { project: u32 task: u64 }
@@ -447,7 +459,7 @@ enum CopySince { base, turn }
 record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record ChatsRead { project: option u32 }
 record HandedFileRead { task: u64 number: u64 from: u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead, handed_file: HandedFileRead, red_history: RedHistoryRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -777,7 +789,7 @@ record ProjectTriager { owner: AreaOwner }
 record Welcome { shown: bool }
 
 record AreaRow { name: text 32 words: text 480 owner: option AreaOwner holder: option Holder }
-versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none }
+versioned record Findings { project: u32 rows: list 128 FindingRow areas: list 16 AreaRow triager: option AreaOwner holder: Holder cut: bool areas_from: option FileRevision = none reds_owed: u32 = 0 }
 
 # The agents setting (protocol/configuration/figures.md, 5).
 record AgentFigure { name: text 64 value: u64 }

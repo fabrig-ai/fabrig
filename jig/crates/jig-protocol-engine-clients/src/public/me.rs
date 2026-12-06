@@ -40,6 +40,7 @@ pub(super) fn read_frame(answer: &core::reads::Answer) -> Option<&Frame> {
         | core::reads::Answer::Processes(_)
         | core::reads::Answer::Output(_)
         | core::reads::Answer::Ended(_)
+        | core::reads::Answer::Timeline(_)
         | core::reads::Answer::Page(_)
         | core::reads::Answer::RunText(_)
         | core::reads::Answer::RelatedTaskText(_)

@@ -149,6 +149,36 @@ fn row(number: u64, name: &[u8], kind: &[u8], phase: c::ChipPhase) -> c::TaskLin
     row
 }
 
+#[test]
+fn tasks_names_renamed_chats_without_changing_their_brief() {
+    const NAME: &[u8] = b"Release. Runner follow-up";
+    const BRIEF: &[u8] = b"Check release";
+    const UNNAMED: &[u8] = b"Check the changelog";
+    let mut w = World::new();
+    let (list, _) = handles(&w.go(tasks_address(None)));
+    let mut named = row(19, BRIEF, b"chat", running());
+    named.chip.name = Some(f::delegation::text(NAME));
+    w.window(list, &[named.clone(), row(20, UNNAMED, b"chat", running())]);
+    for view in [f::browser_page_view(&w.root), f::page_view(&w.root)] {
+        let tree = view.tree();
+        assert!(contains(tree, NAME));
+        assert!(contains(tree, UNNAMED));
+        assert!(!contains(tree, BRIEF));
+    }
+
+    let mut task = document(false);
+    task.chip = named.chip;
+    task.spec_revision.value = 0;
+    task.spec.specification.words = f::goal::text(BRIEF);
+    let read = initial_activity(&mut w, task);
+    w.answer(read, page(&[activity(1, b"", &[c::Block::Text(run::text(b"Checked."))])], None));
+    for view in [f::browser_page_view(&w.root), f::page_view(&w.root)] {
+        let tree = view.tree();
+        assert!(f::find(tree, Role::Heading { level: 1 }, NAME).is_some());
+        assert!(contains(tree, BRIEF));
+    }
+}
+
 fn change(number: u64, name: &[u8]) -> c::TaskLine {
     const FORGE: u16 = temper_client_protocol_wire::FORGE;
     const CHANGE: u32 = 2;

@@ -340,6 +340,7 @@ pub(crate) fn decide(
     if changed {
         let question = crate::run::ends::question_at(domain, number);
         let task = task_mut(domain, number).expect("decision validated live task");
+        record_decision(&mut task.record, revision, by, outcome, env.wall, out);
         match decision {
             EscalationDecision::Release => {
                 task.record.escalation = Escalation::Unheld { revision };
@@ -389,6 +390,29 @@ pub(crate) fn decide(
         }
     }
     out.push(Request::EscalationDecided { reply_to: to, task: number, revision, outcome });
+}
+
+fn record_decision(
+    task: &mut crate::TaskRecord,
+    revision: u64,
+    by: EscalationDecider,
+    outcome: EscalationOutcome,
+    at: Wall,
+    out: &mut Queue<Request>,
+) {
+    let choice = match outcome {
+        EscalationOutcome::Released => b"Release".as_slice(),
+        EscalationOutcome::Rejected => b"Leave it".as_slice(),
+        EscalationOutcome::Passed { .. }
+        | EscalationOutcome::Stale
+        | EscalationOutcome::NoFurther
+        | EscalationOutcome::Limit => return,
+    };
+    let actor = match by {
+        EscalationDecider::Task(task) => Party::Task(task),
+        EscalationDecider::Person(person) => Party::Person(person),
+    };
+    crate::timeline::answered(task, crate::timeline::NeedObject::Escalation { revision }, actor, Some(choice), at, out);
 }
 
 fn validate(

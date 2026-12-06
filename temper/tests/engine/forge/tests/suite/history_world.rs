@@ -27,6 +27,7 @@ fn step(landing: Option<u64>, what: history::What) -> history::Step {
         operation: history::Operation::Own,
         attempt: 0,
         source_at: None,
+        destination: None,
     }
 }
 

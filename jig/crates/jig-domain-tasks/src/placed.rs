@@ -256,6 +256,10 @@ pub(crate) fn place(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, hold: P
 
 pub(crate) fn apply_place(domain: &mut Domain, env: &Env<Limits>, plan: Placement, out: &mut Queue<Request>) {
     let hold = plan.hold.number;
+    let actor = match plan.hold.owner {
+        Owner::Party { person } => Party::Person(person),
+        Owner::Task { task } => Party::Task(task),
+    };
     domain.placed.insert(hold, plan.hold).expect("placed table preflighted");
     save(domain, hold, out);
     for number in plan.tasks.into_boxed() {
@@ -275,6 +279,13 @@ pub(crate) fn apply_place(domain: &mut Domain, env: &Env<Limits>, plan: Placemen
                 source: None,
             };
             fact(domain, Fact::Held { task: number, why: Hold::Placed { hold } });
+        } else {
+            crate::timeline::own(
+                &mut row.record,
+                env.wall,
+                crate::timeline::TimelineKind::Held { actor: Some(actor), why: Hold::Placed { hold } },
+                out,
+            );
         }
         publish(domain, env, number, out);
     }
@@ -412,7 +423,11 @@ pub(crate) fn apply_changes(
         if Some(number) == explicit {
             continue;
         }
-        if placed_reason(&row.record.phase).is_some() {
+        let was_placed = placed_reason(&row.record.phase).is_some();
+        if !was_placed || next.is_some() {
+            crate::timeline::own(&mut row.record, env.wall, crate::timeline::TimelineKind::Released { actor: by }, out);
+        }
+        if was_placed {
             if let Some(hold) = next {
                 row.record.phase = Phase::Held {
                     was: crate::run::was(row.record.phase.clone()),

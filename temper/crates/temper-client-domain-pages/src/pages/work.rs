@@ -2,6 +2,7 @@
 
 pub(super) mod expand;
 mod history;
+pub mod piece;
 pub mod recent;
 pub(super) mod roots;
 mod state;

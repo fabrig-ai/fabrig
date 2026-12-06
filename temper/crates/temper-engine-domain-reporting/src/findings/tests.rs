@@ -33,6 +33,7 @@ fn a_task_holding_reaches_only_project_owners_when_raised() {
         .into(),
     };
     let mut row = Finding {
+        filed_tests: None,
         project: roster.scope,
         number: 1,
         kind: FindingKind::Qa,

@@ -30,6 +30,14 @@ fn the_owner_chain_uses_standing_then_triager_then_project_owners() {
     assert_eq!(owner(Some(b"tests"), &areas, Some(&AreaOwner::Party(8)), &[]), Holder::Role(0));
     assert_eq!(owner(None, &areas, Some(&AreaOwner::Role(9)), &[]), Holder::Role(9));
 }
+const PIECE: u64 = 501;
+const ENCLOSING: u64 = 500;
+const LOGGED_MEMBERS: [BlamedMember; 4] = [
+    BlamedMember { change: 51, piece: Some(PIECE) },
+    BlamedMember { change: 52, piece: Some(PIECE) },
+    BlamedMember { change: 53, piece: Some(PIECE) },
+    BlamedMember { change: 54, piece: Some(PIECE) },
+];
 const EXPIRED_LANDING: skein_forge::api::Commit = [0xab; 32];
 const LOGGED_GOALS: [BlamedGoal; 2] = [
     BlamedGoal { goal: 91, milestone: Some(81), person: Some(7) },
@@ -42,7 +50,10 @@ fn move_fixture() -> (Domain, Finding) {
     row.project = 5;
     row.signature = Some(FindingSignature { source: b"browser".as_slice().into(), ..signature() });
     let member = LoggedChange {
-        work: None,
+        work: Some(WorkLanding {
+            piece: ChangeFrom { task: PIECE, title: b"Custom work".as_slice().into() },
+            inside: Some(ChangeFrom { task: ENCLOSING, title: b"Containing work".as_slice().into() }),
+        }),
         task: 51,
         pull: Some(101),
         title: b"member".as_slice().into(),
@@ -117,6 +128,7 @@ fn blame_after_retention(blame: FindingBlame) -> (Domain, Finding) {
 #[test]
 fn blame_keeps_confirmed_goals_after_the_landing_expires() {
     let landings = Box::new([BlamedLanding {
+        members: Box::new([]),
         commit: EXPIRED_LANDING,
         goals: Box::new([BlamedGoal { goal: 91, milestone: Some(81), person: Some(7) }]),
     }]);
@@ -143,7 +155,7 @@ fn blame_still_requires_log_evidence_for_suspected_or_changed_landings() {
         (BlameStrength::Owned, OTHER_EXPIRED, EXPIRED_LANDING, "abababababab"),
         (BlameStrength::Owned, WRONG_BRANCH, WRONG_BRANCH, "efefefefefef"),
     ] {
-        let landings = Box::new([BlamedLanding { commit: previous, goals: Box::new([]) }]);
+        let landings = Box::new([BlamedLanding { members: Box::new([]), commit: previous, goals: Box::new([]) }]);
         let (d, row) = blame_after_retention(FindingBlame { strength, landings, moved: None });
         let refusal = d.prepare_triage_finding(Filer::Party(7), move_call(Some(target))).unwrap_err();
         assert_eq!(
@@ -172,11 +184,19 @@ fn blame_replaces_only_the_blame_in_every_state_with_logged_goals_in_member_orde
                 strength: BlameStrength::Moved,
                 moved: Some(BlameMove { by, why: b"better evidence".as_slice().into() }),
                 landings: match commit {
-                    Some(commit) => Box::new([BlamedLanding { commit, goals }]),
+                    Some(commit) => Box::new([BlamedLanding {
+                        members: if commit == EXPIRED_LANDING { Box::new(LOGGED_MEMBERS) } else { Box::new([]) },
+                        commit,
+                        goals,
+                    }]),
                     None => Box::default(),
                 },
             });
             assert_eq!(write.row, expected, "{state:?}: every other fact is unchanged");
+            assert_eq!(write.row.blamed_on(FindingsFilter::Piece(PIECE)), commit == Some(EXPIRED_LANDING));
+            assert_eq!(write.row.blamed_on(FindingsFilter::Piece(53)), commit == Some(EXPIRED_LANDING));
+            assert!(!write.row.blamed_on(FindingsFilter::Piece(ENCLOSING)));
+            assert!(!write.row.blamed_on(FindingsFilter::Piece(99)), "the repair route confers no blame");
             let mut out = Queue::uncapped();
             d.commit_finding(&LIMITS, write, &mut out);
             assert_eq!(d.finding(5, 1), Some(&expected));
@@ -254,13 +274,18 @@ fn blame_uses_todays_followed_branch_and_none_needs_no_tier() {
 fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
     let goal = FindingsFilter::Goal(820);
     let milestone = FindingsFilter::Milestone(812);
+    let piece = FindingsFilter::Piece(820);
     assert_eq!(findings_subject(3, goal), Some((1_u64 << 62_u32) | (1 << 41_u32) | 0x0334));
     assert_eq!(findings_subject(3, milestone), Some((1_u64 << 62_u32) | (1 << 42_u32) | 0x032c));
+    assert_eq!(findings_subject(3, piece), Some((1_u64 << 62_u32) | (1 << 43_u32) | 0x0334));
     for project in [1, u32::MAX] {
         let mut keys = List::uncapped();
         for filter in [
             goal,
             milestone,
+            piece,
+            FindingsFilter::Piece(0),
+            FindingsFilter::Piece((1_u64 << 41_u32) - 1),
             FindingsFilter::Goal(0),
             FindingsFilter::Milestone(0),
             FindingsFilter::Goal((1_u64 << 41_u32) - 1),
@@ -318,6 +343,7 @@ fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
     for number in [1_u64 << 41_u32, (1_u64 << 41_u32) + 1, u64::MAX] {
         assert_eq!(findings_subject(3, FindingsFilter::Goal(number)), None);
         assert_eq!(findings_subject(3, FindingsFilter::Milestone(number)), None);
+        assert_eq!(findings_subject(3, FindingsFilter::Piece(number)), None);
     }
     assert_eq!(findings_filter(u64::MAX, 3), None);
     assert_eq!(findings_filter((1_u64 << 62_u32) | (1 << 41_u32) | (1 << 42_u32), 3), None);
@@ -451,6 +477,7 @@ fn reds_owed_counts_each_projects_uncleared_finding_once_in_every_state() {
         for landing in 0..landings {
             blamed
                 .push(BlamedLanding {
+                    members: Box::new([]),
                     commit: [landing; 32],
                     goals: Box::new([BlamedGoal { goal: 820, milestone: Some(milestone), person: Some(4) }]),
                 })
@@ -468,6 +495,7 @@ fn blame(goal: u64, milestone: u64) -> FindingBlame {
         moved: None,
         strength: BlameStrength::Owned,
         landings: Box::new([BlamedLanding {
+            members: Box::new([]),
             commit: [1; 32],
             goals: Box::new([BlamedGoal { goal, milestone: Some(milestone), person: None }]),
         }]),

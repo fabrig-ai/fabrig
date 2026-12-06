@@ -26,6 +26,27 @@ fn decision_models_bytes(main: &crate::DecidedModel, subagents: &[crate::Decided
     Some(total)
 }
 
+fn activity_bytes(line: &crate::Line) -> Option<u64> {
+    match line {
+        crate::Line::Words { words, kind, .. } => bytes(words.len())?.checked_add(kind_bytes(kind)?),
+        crate::Line::Heard(word) | crate::Line::Notified { word, .. } => word_bytes(word),
+        crate::Line::Stood { words, .. } => bytes(words.len()),
+        crate::Line::NowWritten { line, .. } => bytes(line.len()),
+        crate::Line::Kept { pending, .. } => bytes(size_of_val(&**pending)),
+        crate::Line::RunEnded { cut, .. } => Some(jig_domain_contract::ops::cut_bytes(cut)),
+        crate::Line::Decided { llm, .. } => match llm {
+            Some(choice) => decision_llm_bytes(choice),
+            None => Some(0),
+        },
+        crate::Line::TalkOpened { .. }
+        | crate::Line::TalkEnded { .. }
+        | crate::Line::SessionEnded { .. }
+        | crate::Line::Milestone { .. }
+        | crate::Line::RunBegan { .. }
+        | crate::Line::Turn { .. } => Some(0),
+    }
+}
+
 /// Pure borrowed measurement for root journal/load byte admission: counts existing boxed records,
 /// slice backing arrays and nested bytes, excluding the inline `Stored` slot. `Ledger` own no heap.
 /// Returns `None` on sum overflow; allocates/copies nothing and admits neither shape nor authority.
@@ -37,24 +58,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         Stored::PlacedHold(hold) => bytes(size_of::<crate::PlacedHold>())?
             .checked_add(bytes(hold.reason.len())?)?
             .checked_add(bytes(size_of_val(&*hold.exempt))?),
-        Stored::Activity(row) => match &row.line {
-            crate::Line::Words { words, kind, .. } => bytes(words.len())?.checked_add(kind_bytes(kind)?),
-            crate::Line::Heard(word) | crate::Line::Notified { word, .. } => word_bytes(word),
-            crate::Line::Stood { words, .. } => bytes(words.len()),
-            crate::Line::NowWritten { line, .. } => bytes(line.len()),
-            crate::Line::Kept { pending, .. } => bytes(size_of_val(&**pending)),
-            crate::Line::RunEnded { cut, .. } => Some(jig_domain_contract::ops::cut_bytes(cut)),
-            crate::Line::Decided { llm, .. } => match llm {
-                Some(choice) => decision_llm_bytes(choice),
-                None => Some(0),
-            },
-            crate::Line::TalkOpened { .. }
-            | crate::Line::TalkEnded { .. }
-            | crate::Line::SessionEnded { .. }
-            | crate::Line::Milestone { .. }
-            | crate::Line::RunBegan { .. }
-            | crate::Line::Turn { .. } => Some(0),
-        },
+        Stored::Activity(row) => activity_bytes(&row.line),
+        Stored::Timeline(row) => crate::timeline::owned(row),
         Stored::Hold(row) => held_bytes(&row.held.was, row.held.source.as_deref()),
         Stored::PersonProposal(row) | Stored::DecidedProposal(row) => {
             let action = match &row.action {
@@ -106,7 +111,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(total)
         }
         Stored::Attempt(row) => run_sources_bytes(row.sources.as_ref()),
-        Stored::Retention(_)
+        Stored::TimelineIndex(_)
+        | Stored::TimelineSeal(_)
+        | Stored::Retention(_)
         | Stored::Result(_)
         | Stored::EndedByParty(_)
         | Stored::EndedByProject(_)
@@ -487,6 +494,10 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     // The inline record includes Spec::asks and the durable asked_requester latch.
     bytes(size_of::<TaskRecord>())?
         .checked_add(task_work_bytes(task)?)?
+        .checked_add(match &task.timeline {
+            Some(timeline) => timeline.owned()?,
+            None => 0,
+        })?
         .checked_add(charter_ref_bytes(task.scope())?)?
         .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,

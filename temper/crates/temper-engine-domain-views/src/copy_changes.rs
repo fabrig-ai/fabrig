@@ -7,6 +7,7 @@ mod walk;
 use walk::Walk;
 
 const FILE_LIMIT: u32 = 64;
+pub const KEPT_WALKS: u32 = 16;
 const SIDE_BYTES: u32 = 262_144;
 const DIFF_BYTES: u32 = 262_144;
 const BINARY_PROBE: usize = 8_000;
@@ -80,6 +81,7 @@ pub struct Comparison {
     to: Commit,
     query: CopyChangesQuery,
     progress: Progress,
+    walked: Option<Walked>,
 }
 
 #[derive(Debug, Hash)]
@@ -101,7 +103,14 @@ struct Object {
     kind: TreeEntryKind,
 }
 
+/// The bounded file list and its cut, before selecting a query's path. No file sides are kept.
 #[derive(Debug, Hash)]
+pub struct Walked {
+    candidates: Box<[Candidate]>,
+    cut: Option<Box<[u8]>>,
+}
+
+#[derive(Clone, Debug, Hash)]
 struct Candidate {
     path: Box<[u8]>,
     before: Option<Object>,
@@ -136,7 +145,25 @@ enum Contents {
 impl Comparison {
     #[must_use]
     pub fn start(from: Commit, to: Commit, query: CopyChangesQuery) -> Self {
-        Self { from, to, query, progress: Progress::Walk(Walk::start(from, to)) }
+        Self { from, to, query, progress: Progress::Walk(Walk::start(from, to)), walked: None }
+    }
+
+    /// Start the file reads for the same pinned commits as the kept walk.
+    #[must_use]
+    pub fn from_walked(from: Commit, to: Commit, query: CopyChangesQuery, walked: &Walked) -> Self {
+        let progress = Progress::Files(walked.files(&query));
+        Self { from, to, query, progress, walked: None }
+    }
+
+    #[must_use]
+    pub fn span(&self) -> (Commit, Commit) {
+        (self.from, self.to)
+    }
+
+    /// Hand back the walk, once finished. A comparison started from a kept walk has none to hand back.
+    #[must_use]
+    pub fn take_walked(&mut self) -> Option<Walked> {
+        self.walked.take()
     }
 
     /// Advance to a read or a terminal answer. Each read must be answered before advancing again.
@@ -148,7 +175,9 @@ impl Comparison {
                     self.progress = Progress::Walk(walk);
                     return Step::Read(read);
                 }
-                let files = walk.files(&self.query);
+                let walked = walk.finish();
+                let files = walked.files(&self.query);
+                self.walked = Some(walked);
                 self.read_files(files, answer_bytes)
             }
             Progress::Files(files) => self.read_files(files, answer_bytes),

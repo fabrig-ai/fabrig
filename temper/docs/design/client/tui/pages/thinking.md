@@ -71,8 +71,8 @@ Illustrative, at 100 columns, thinking shown:
 
 ## 2. In the working row
 
-- **While the agent works** (`chat.md`, 1, *The working row*, *While
-  the agent works*) and thinking is shown: the newest summary's last
+- **While the agent works** (`working-row.md`, 1, *While the agent
+  works*) and thinking is shown: the newest summary's last
   heading takes the place of "Working", its words without their
   markers, in `tui-running`, the row's mark, time and Esc hint as they
   are: "✶ Checking the brief's exit tests · 22 s · Esc stops it". The
@@ -80,7 +80,7 @@ Illustrative, at 100 columns, thinking shown:
   way that has one, read among the lines after the run's beginning; a
   summary with no heading gives its first line instead; a run with none
   says "Working". While the row says what a run waits on, its own
-  command (`chat.md`, 1, *While it waits on its own command*), it says
+  command (`working-row.md`, 1, *While it waits on its own command*), it says
   that instead.
 - **Cut at a word to the row:** the words take what the row leaves
   after its mark, time and hint, cut at a word with "…" where longer,

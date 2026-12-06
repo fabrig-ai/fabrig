@@ -63,6 +63,9 @@ fn queued() -> World {
     world.run_for(1);
     world
 }
+fn destination(branch: &[u8], landing_branch: Option<bool>) -> h::Destination {
+    h::Destination { branch: branch.into(), landing_branch }
+}
 fn step(world: &mut World, entry: u64) -> change::Decision {
     change_step(world, entry, change::Status::Unknown, Box::new([]))
 }
@@ -226,11 +229,38 @@ fn queue_merge_records_the_merge_base_and_clearing_in_order() {
     assert_eq!(events[0].head, Some(head));
     assert_eq!((events[1].head, events[1].base, events[1].operation), (Some(merge), Some(base), 10));
     assert_eq!(events[2].head, Some(merge));
+    assert_eq!(events[2].destination, Some(destination(b"main", Some(true))));
+    let history = world.history(TASK);
+    let ready = history.iter().find(|event| matches!(event.what, h::What::Ready)).expect("ready step");
+    assert_eq!(ready.destination, Some(destination(b"main", None)));
     assert_eq!(events[3].operation, world.change(TASK).pull.expect("pull"));
     let before = effects(&world);
     world.restart();
     step(&mut world, 12);
     assert_eq!(effects(&world), before);
+}
+
+#[test]
+fn an_observed_merge_records_its_non_landing_destination() {
+    const ENCLOSING: &[u8] = b"work/parent";
+    let mut world = World::new(401);
+    world.adopt();
+    world.produce(ENCLOSING);
+    world.produce_on(BRANCH, ENCLOSING);
+    let pull = world.open_pull(BRANCH, ENCLOSING);
+    let mut row = change_row();
+    row.base = ENCLOSING.into();
+    row.pull = Some(pull);
+    let head = translate::commit(world.branch(BRANCH));
+    row.change.last_head = Some(head);
+    row.change.state = change::State::Queued { head, ready_since: world.wall() };
+    world.event(top::Event::Change { row });
+    let merge = world.merge(pull, BRANCH);
+    step(&mut world, 10);
+    let landed: Vec<_> = effects(&world).into_iter().filter(|event| matches!(event.what, h::What::Landed)).collect();
+    let [event] = landed.as_slice() else { panic!("expected one observed landing: {landed:?}") };
+    assert_eq!(event.head, Some(merge));
+    assert_eq!(event.destination, Some(destination(ENCLOSING, Some(false))));
 }
 
 #[test]
@@ -479,6 +509,7 @@ fn a_turn_member_lands_at_its_prefix_with_its_round_and_unit() {
     );
     assert_eq!(events[1].head, member.landed);
     assert_eq!(events[1].landing, Some(expected));
+    assert_eq!(events[1].destination, Some(destination(&landing.landing.branch, Some(true))));
     let before = effects(&world);
     world.restart();
     step(&mut world, 900);
@@ -501,6 +532,7 @@ fn a_merge_refused_for_conflict_records_it_once_when_the_write_settles() {
     assert_eq!(conflicts.len(), 1);
     assert_eq!(conflicts[0].what, h::What::Conflict { with: h::With::Branch, files: 0, left: None });
     assert_eq!(conflicts[0].head, Some(translate::commit(world.branch(BRANCH))));
+    assert_eq!(conflicts[0].destination, Some(destination(b"main", None)));
     world.restart();
     step(&mut world, 81);
     let after: Vec<_> =

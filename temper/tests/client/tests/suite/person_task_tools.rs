@@ -323,7 +323,7 @@ pub(super) fn parked_role() -> (Joint, u64) {
     (ctl.front, task)
 }
 /// A printed link for a second person who may talk to the owner's standing role.
-pub(super) fn role_for_maintainer(limits: temper_client_domain::Limits) -> (Joint, u64) {
+pub(super) fn role_for_maintainer(limits: &temper_client_domain::Limits) -> (Joint, u64) {
     use jig_client_kit::harness::ClientId;
     const SUBJECT: u64 = 8;
     let (mut ctl, task) = parked_role_ctl();
@@ -332,7 +332,7 @@ pub(super) fn role_for_maintainer(limits: temper_client_domain::Limits) -> (Join
     let mut front = ctl.front;
     front.add_project_role(ClientId(0), maintainer, 1, jig_domain_people::Role::Maintainer);
     front.offer_printed_link_as(
-        limits,
+        *limits,
         &role_configuration(),
         jig_domain_people::Identity {
             key: temper_engine_domain_forge::user_key(1, SUBJECT),

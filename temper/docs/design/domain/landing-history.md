@@ -299,6 +299,12 @@ read through its index (4.1).
 - **Seen late is recorded late:** a run whose end is heard without its
   start having been recorded writes its `gate-ended` alone; no event is
   backdated or invented.
+- **Its destination:** for ready, conflict, its settlement and landed,
+  retain the branch named by the deciding step when known. A landed
+  event also says whether the step delivered to a landing branch rather
+  than to an enclosing work branch. An observed merge uses its observed
+  destination, never the current repository default as a substitute.
+  Older events default to no branch or classification.
 
 ## 4. Kept
 
@@ -479,6 +485,27 @@ history reads already in flight (`READS`), another is refused busy.
   section 1).
 - **The public projection shows none of it** (`../client/forge/README.md`,
   9.3).
+
+### 5.4 A change's wall-ordered history
+
+The Work page can ask `History` for one change in descending recorded
+wall order, ties by ascending event number. This is not a reversed
+`ctl` page: a wall correction can put a later write earlier in time.
+The ordinary history, lookup permissions and retention are unchanged.
+As in 5.1, at most eight reads are admitted at once, with at most 32
+events and 256 examined rows per page. A continuation pins the first
+page's upper event number and advances exclusively past the last examined
+wall/number. It binds to the mode, project and change. A swept cursor is
+`Gone`; a busy load does not move it. Cuts continue even without a row.
+
+A demand-loaded change index keys events by complemented wall then event
+number under the project and change. Writing and sweeping change the
+lookup and event together. The original index can name the wall key on
+erasure. Populate the index for already retained events as part of the
+layout upgrade in bounded pages without changing their numbers or
+walls. Until the indexed prefix is complete, it is not an authoritative
+empty history. No history is restored into the running forge just to
+show the page.
 
 ## 6. Settings and bounds
 

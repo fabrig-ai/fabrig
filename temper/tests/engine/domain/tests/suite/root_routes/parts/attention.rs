@@ -302,6 +302,7 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
     use temper_engine_domain_forge::{Stored, findings as f};
     let (mut world, piece, _, _) = repairing();
     let red = f::Finding {
+        filed_tests: None,
         escalation: None,
         holding: None,
         project: PROJECT,
@@ -323,6 +324,7 @@ fn a_repairing_change_outranks_a_red_blame_in_its_piece() {
         blame: Some(f::FindingBlame {
             strength: f::BlameStrength::Owned,
             landings: Box::new([f::BlamedLanding {
+                members: Box::new([]),
                 commit: [1; 32],
                 goals: Box::new([f::BlamedGoal { goal: piece.goal, milestone: Some(piece.milestone), person: None }]),
             }]),

@@ -70,6 +70,7 @@ pub(super) fn decided(
         | ReadValue::PersonTask(_)
         | ReadValue::Result(_)
         | ReadValue::EndedPage(_)
+        | ReadValue::Timeline(_)
         | ReadValue::History(_)
         | ReadValue::Activity(_)
         | ReadValue::Inbox(_)

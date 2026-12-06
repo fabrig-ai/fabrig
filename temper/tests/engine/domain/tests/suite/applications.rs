@@ -140,7 +140,7 @@ fn driver() -> Driver {
     driver.settle();
     driver
 }
-fn adopt(driver: &mut Driver, request: forge::Adoption, reply: u64) {
+pub(super) fn adopt(driver: &mut Driver, request: forge::Adoption, reply: u64) {
     driver.send(engine::Event::Party(engine::PartyInput::Application {
         scope: jig_domain_people::ApplicationScope::Project(request.project),
         reply_to: ReplyTo::new(Token::new(reply)),

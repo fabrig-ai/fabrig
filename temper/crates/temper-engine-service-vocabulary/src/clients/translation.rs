@@ -322,6 +322,37 @@ mod tests {
     }
 
     #[test]
+    fn a_timeline_page_crosses_the_temper_clients_boundary() {
+        use jig_domain_core::reads::{Answer, Read, Reader, TimelinePage};
+        use jig_domain_core::tasks::timeline::{TimelineEvent, TimelineKind, TimelineTask};
+        use skein_lib::{List, Wall};
+
+        let token = Token::new(1);
+        let read = Read::Timeline { task: 3, after: None };
+        let input =
+            party::In::Read { reader: Reader::Party { reply: ReplyTo::new(token), sign_in: 2 }, read: read.clone() };
+        let root::PartyInput::Read { reply_to, sign_in, read: asked } = to_root(input).expect("Jig client read") else {
+            panic!("a timeline is a Jig read, not a forge read")
+        };
+        assert_eq!((reply_to, sign_in, *asked), (ReplyTo::new(token), 2, read));
+
+        let fact = TimelineEvent {
+            number: 1,
+            at: Wall::from_nanos(10),
+            task: TimelineTask { task: 3, title: b"A part of the work".as_slice().into() },
+            kind: TimelineKind::FirstStart,
+        };
+        let answer =
+            Answer::Timeline(Box::new(TimelinePage { events: List::from_boxed(Box::new([fact])), next: None }));
+        let sent =
+            root::PartyRequest::Deliver(root::Delivery::Read { reply: ReplyTo::new(token), answer: answer.clone() });
+        let Some(kit::Event::Read { reply: received, answer: shown }) = to_component(sent) else {
+            panic!("deliver the Jig timeline to its read exchange")
+        };
+        assert_eq!((received, shown), (ReplyTo::new(token), answer));
+    }
+
+    #[test]
     fn a_client_cannot_send_an_internal_run_read() {
         // Settings commit is not expressible on this port. A forged run reader
         // uses the shared Reader type, but must still abort at the client entrance.

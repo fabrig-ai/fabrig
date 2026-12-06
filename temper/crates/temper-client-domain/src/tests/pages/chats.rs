@@ -26,15 +26,15 @@ pub(super) struct Page {
 
 impl Page {
     pub(super) fn new(me: Me, address: crate::Address) -> Self {
-        Self::with_limits(me, address, fixtures::limits())
+        Self::with_limits(me, address, &fixtures::limits())
     }
 
-    fn with_limits(me: Me, address: crate::Address, limits: crate::Limits) -> Self {
-        let mut root = crate::unlinked(&limits, fixtures::SEED);
+    fn with_limits(me: Me, address: crate::Address, limits: &crate::Limits) -> Self {
+        let mut root = crate::unlinked(limits, fixtures::SEED);
         let watch = fixtures::start(&mut root, List::with_capacity(0));
         crate::step(
             &mut root,
-            &fixtures::env(&limits),
+            &fixtures::env(limits),
             crate::Event::Client {
                 event: Event::Up {
                     up: jig_client::Up::Watched { watch, event: WatchEvent::Delivered(Delivery::Me(Box::new(me))) },
@@ -42,7 +42,7 @@ impl Page {
             },
             &mut Queue::uncapped(),
         );
-        let mut page = Self { root, limits, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
+        let mut page = Self { root, limits: *limits, pages: crate::pages::Pages::new(), out: Queue::uncapped() };
         crate::pages::project_changed(&mut page.pages, page.root.client());
         page.event(crate::pages::Event::Went { address });
         while page.out.pop().is_some() {}
@@ -281,7 +281,10 @@ fn llm(model: &[u8]) -> LlmChoice {
 
 #[test]
 fn a_start_from_ask_keeps_its_templates_models() {
-    use crate::{Address, pages::Act};
+    use crate::{
+        Address,
+        pages::{Act, chats::Question},
+    };
     let mut me = asking_me();
     let expected = llm(b"asking");
     for row in me.projects.get_mut(0).expect("project").templates.iter_mut() {
@@ -316,7 +319,7 @@ fn a_start_from_ask_keeps_its_templates_models() {
         (true, None, true),
         (true, Some(llm(b"unoffered")), false),
     ] {
-        for act in [Act::StartChat, Act::AskHow] {
+        for act in [Act::StartChat, Act::AskQuestion(Question::Explain), Act::AskQuestion(Question::Configure)] {
             let mut page = Page::new(me.clone(), Address::Ask { project: fixtures::PROJECT });
             page.words(b"My workflow");
             assert_eq!(page.pages.choice.requested, Some(expected.clone()));
@@ -802,6 +805,8 @@ pub(super) fn chat_line() -> TaskLine {
         phases: PhaseCounts::ZERO,
         delegates_done: 0,
         delegates_total: 0,
+        closer: false,
+        ordinary_delegates: OrdinaryDelegates::ZERO,
         held_below: 0,
         conversation: None,
     }
@@ -1222,89 +1227,103 @@ fn settings_selects_the_newest_open_asking_chat() {
 }
 
 #[test]
-fn asking_how_sends_once_without_touching_the_composer() {
-    use crate::{Address, pages::Act};
-    let fixed = b"Briefly, how does temper work, from my ask to main? And how do these three differ?";
-    assert_eq!(crate::pages::chat::document::HOW_TEMPER_WORKS, fixed);
-    for words in [b"".as_slice(), b"My way of working", &[b'x'; 1024]] {
-        let mut me = asking_me();
-        // An oversized composer must not bar this bounded first message.
-        me.words_bytes = u32::try_from(fixed.len()).unwrap();
-        let mut page = Page::new(me, Address::Ask { project: fixtures::PROJECT });
-        page.words(words);
-        let before = page.pages.chats().unwrap().words.clone();
-        let beyond = page.pages.chats().unwrap().beyond;
-        for _ in 0..PRESSES {
-            page.act(Act::AskHow);
+fn questions_send_once_without_touching_the_composer() {
+    use crate::{
+        Address,
+        pages::{Act, chats::Question},
+    };
+    for (question, fixed) in [
+        (Question::Explain, b"Briefly, how does temper work, from my ask to main?".as_slice()),
+        (
+            Question::Configure,
+            b"What can I configure through you, and what is set in Project-1's .temper/ files instead?".as_slice(),
+        ),
+    ] {
+        for words in [b"".as_slice(), b"My way of working", &[b'x'; 1024]] {
+            let mut me = asking_me();
+            // An oversized composer must not bar this bounded first message.
+            me.words_bytes = u32::try_from(fixed.len()).unwrap();
+            let mut page = Page::new(me, Address::Ask { project: fixtures::PROJECT });
+            page.words(words);
+            let before = page.pages.chats().unwrap().words.clone();
+            let beyond = page.pages.chats().unwrap().beyond;
+            for _ in 0..PRESSES {
+                page.act(Act::AskQuestion(question));
+            }
+            page.act(Act::StartChat);
+            let task = page.task();
+            assert_eq!(task.executor, Executor::Agent { charter: ASKING });
+            assert_eq!(task.spec.words.bytes(), fixed);
+            assert!(task.symbols.is_empty());
+            assert!(page.out.is_empty());
+            assert_eq!(page.pages.chats().unwrap().words, before);
+            let key = page.pages.chats().unwrap().start.unwrap();
+            page.event(crate::pages::Event::Told {
+                told: Told::Answered {
+                    key,
+                    outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
+                        what: Made::Tasks { tasks: List::from_boxed(Box::new([fixtures::acts::TASK])) },
+                    }))),
+                },
+            });
+            assert_eq!(page.out.pop(), Some(Request::Show { address: Address::Chat { task: fixtures::acts::TASK } }));
+            assert!(page.out.is_empty());
+            let chats = page.pages.chats().unwrap();
+            assert!(chats.start.is_none());
+            assert_eq!(chats.words, before);
+            assert_eq!(chats.beyond, beyond);
+            page.event(crate::pages::Event::Went { address: Address::Chat { task: fixtures::acts::TASK } });
+            assert_eq!(page.pages.chat().unwrap().composer_focus, 1);
         }
-        page.act(Act::StartChat);
-        let task = page.task();
-        assert_eq!(task.executor, Executor::Agent { charter: ASKING });
-        assert_eq!(task.spec.words.bytes(), fixed);
-        assert!(task.symbols.is_empty());
-        assert!(page.out.is_empty());
-        assert_eq!(page.pages.chats().unwrap().words, before);
-        let key = page.pages.chats().unwrap().start.unwrap();
-        page.event(crate::pages::Event::Told {
-            told: Told::Answered {
-                key,
-                outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Done(Outcome::Made {
-                    what: Made::Tasks { tasks: List::from_boxed(Box::new([fixtures::acts::TASK])) },
-                }))),
-            },
-        });
-        assert_eq!(page.out.pop(), Some(Request::Show { address: Address::Chat { task: fixtures::acts::TASK } }));
-        assert!(page.out.is_empty());
-        let chats = page.pages.chats().unwrap();
-        assert!(chats.start.is_none());
-        assert_eq!(chats.words, before);
-        assert_eq!(chats.beyond, beyond);
-        page.event(crate::pages::Event::Went { address: Address::Chat { task: fixtures::acts::TASK } });
-        assert_eq!(page.pages.chat().unwrap().composer_focus, 1);
     }
 }
 
 #[test]
-fn asking_how_keeps_start_guards_and_refusals() {
-    use crate::{Address, pages::Act};
-    for (me, address) in [
-        (fixtures::chats::me(), Address::Ask { project: fixtures::PROJECT }),
-        (asking_me(), Address::NewChat),
-        (asking_me(), Address::Home { project: fixtures::PROJECT }),
-    ] {
-        let mut page = Page::new(me, address);
+fn questions_keep_start_guards_and_refusals() {
+    use crate::{
+        Address,
+        pages::{Act, chats::Question},
+    };
+    for question in [Question::Explain, Question::Configure] {
+        for (me, address) in [
+            (fixtures::chats::me(), Address::Ask { project: fixtures::PROJECT }),
+            (asking_me(), Address::NewChat),
+            (asking_me(), Address::Home { project: fixtures::PROJECT }),
+        ] {
+            let mut page = Page::new(me, address);
+            page.words(b"Keep these words");
+            page.act(Act::AskQuestion(question));
+            assert!(page.out.is_empty());
+            assert!(page.pages.chats().unwrap().start.is_none());
+            assert_eq!(page.pages.chats().unwrap().words.as_ref(), b"Keep these words");
+        }
+        let mut me = asking_me();
+        me.projects.get_mut(0).unwrap().creating = None;
+        let mut page = Page::new(me, Address::Ask { project: fixtures::PROJECT });
         page.words(b"Keep these words");
-        page.act(Act::AskHow);
-        assert!(page.out.is_empty());
-        assert!(page.pages.chats().unwrap().start.is_none());
+        page.act(Act::AskQuestion(question));
+        assert_eq!(page.pages.chats().unwrap().refusal, Some(jig_client::shapes::NotOffered::Creating));
         assert_eq!(page.pages.chats().unwrap().words.as_ref(), b"Keep these words");
-    }
-    let mut me = asking_me();
-    me.projects.get_mut(0).unwrap().creating = None;
-    let mut page = Page::new(me, Address::Ask { project: fixtures::PROJECT });
-    page.words(b"Keep these words");
-    page.act(Act::AskHow);
-    assert_eq!(page.pages.chats().unwrap().refusal, Some(jig_client::shapes::NotOffered::Creating));
-    assert_eq!(page.pages.chats().unwrap().words.as_ref(), b"Keep these words");
-    assert!(page.out.is_empty());
+        assert!(page.out.is_empty());
 
-    let mut page = Page::new(asking_me(), Address::Ask { project: fixtures::PROJECT });
-    page.words(b"Keep these words");
-    page.act(Act::AskHow);
-    let key = page.pages.chats().unwrap().start.unwrap();
-    page.task();
-    let outcome = jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Refused {
-        refusal: Refusal::NotOffered,
-        at: None,
-    }));
-    page.event(crate::pages::Event::Told { told: Told::Answered { key, outcome: outcome.clone() } });
-    let chats = page.pages.chats().unwrap();
-    assert_eq!(chats.outcome, Some(outcome));
-    assert_eq!(chats.words.as_ref(), b"Keep these words");
-    assert!(chats.start.is_none());
-    assert!(page.out.is_empty());
-    page.act(Act::StartChat);
-    assert_eq!(page.task().spec.words.bytes(), b"Keep these words");
+        let mut page = Page::new(asking_me(), Address::Ask { project: fixtures::PROJECT });
+        page.words(b"Keep these words");
+        page.act(Act::AskQuestion(question));
+        let key = page.pages.chats().unwrap().start.unwrap();
+        page.task();
+        let outcome = jig_client::Outcome::Answered(jig_client::Answered::Jig(Answer::Refused {
+            refusal: Refusal::NotOffered,
+            at: None,
+        }));
+        page.event(crate::pages::Event::Told { told: Told::Answered { key, outcome: outcome.clone() } });
+        let chats = page.pages.chats().unwrap();
+        assert_eq!(chats.outcome, Some(outcome));
+        assert_eq!(chats.words.as_ref(), b"Keep these words");
+        assert!(chats.start.is_none());
+        assert!(page.out.is_empty());
+        page.act(Act::StartChat);
+        assert_eq!(page.task().spec.words.bytes(), b"Keep these words");
+    }
 }
 
 #[test]
@@ -1524,7 +1543,7 @@ fn goal_chips_cover_only_the_newest_rows_across_both_lists() {
 fn long_composer() -> Page {
     let mut me = fixtures::chats::me();
     me.words_bytes = super::composer::BOUND;
-    Page::with_limits(me, crate::Address::NewChat, super::composer::limits())
+    Page::with_limits(me, crate::Address::NewChat, &super::composer::limits())
 }
 
 #[test]

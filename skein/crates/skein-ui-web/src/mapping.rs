@@ -69,12 +69,13 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
     let a = &made.attribute;
     let mut e = base(a.role, made.id.0);
     override_element(&mut e, made, look);
+    decorative_text(&mut e, made, look);
     let wrapped =
         a.role == Role::Disclosure && a.styles.iter().any(|style| look.wrapped_disclosure_names.contains(style));
     if a.role == Role::Disclosure {
         e.append(disclosure_summary(made, wrapped));
     } else {
-        name(&mut e, made);
+        name(&mut e, made, look);
     }
     properties(&mut e, made);
     collection(&mut e, made);
@@ -159,6 +160,18 @@ fn core_element(made: &Made, look: &Look<'_>, prefix: &[u8], primary: Primary) -
         return menu_element(e, made);
     }
     e
+}
+
+fn decorative_text(e: &mut Element, made: &Made, look: &Look<'_>) {
+    let a = &made.attribute;
+    if a.role == Role::Text
+        && a.name.is_none()
+        && a.description.is_none()
+        && made.text.is_empty()
+        && a.styles.iter().any(|style| look.decorative_text.contains(style))
+    {
+        e.set("aria-hidden", "true");
+    }
 }
 
 fn menu_element(mut e: Element, made: &Made) -> Element {
@@ -489,10 +502,13 @@ fn disclosure_summary(made: &Made, wrapped: bool) -> Element {
     summary
 }
 
-fn name(e: &mut Element, made: &Made) {
+fn name(e: &mut Element, made: &Made, look: &Look<'_>) {
     let a = &made.attribute;
     if let Some(name) = &a.name {
         match a.role {
+            Role::Button if a.styles.iter().any(|style| look.button_labels.contains(style)) => {
+                e.set("aria-label", &words(name));
+            }
             Role::Button | Role::Tab | Role::Option => e.text(name),
             Role::MenuItem => {
                 if a.description.is_some() {

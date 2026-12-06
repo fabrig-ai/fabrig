@@ -257,7 +257,9 @@ its Chats tab open, the box holding the focus:
     cursor read of the roots past their window are reads, each handle
     given back at its answer, so they take none. The rest of the 17 is for the
     later reads that join them. A launchpad that would keep more than 17
-    is the user's to size, never a chat's room taken.
+    is the user's to size, never a chat's room taken. The chats read
+    ahead (below) take none of it: they hold no watch, only one read at
+    a time.
   - *Seen from the pages:* while another page stands, the root's page
     surface answers for that page as before: `Pages::home()` and
     `Pages::launchpad_status_tab()` are `None`, and what a chat or a talk
@@ -267,6 +269,11 @@ its Chats tab open, the box holding the focus:
   - *The browser unmoved:* no other shell gives `Event::Launchpad`, so a
     browser's Home leaves its reads on leaving, as every page does, and
     reads its status as it is entered.
+- **Chats read ahead** (`kept-chats.md`, 2): once the start's reads
+  have answered, and while the launchpad stands, the root reads the
+  first five open chats of Chats into its kept chats. It makes one read
+  at a time, and only while no other read is out, so that a chat opened
+  next draws at once.
 - **Other projects' needs** are counted by the session's own needs
   watch, unfiltered, which every page holds for the rail's count: for
   each of `me`'s projects, `Session::count(client, approvals,
@@ -516,7 +523,7 @@ between two of one time, in the window (1).
   on you", `tui-chat-waiting`; at work, the chat's run under way,
   "Working" or the run's other words the view gives while it goes,
   `tui-chat-working`, after a frame of the working row's moving mark
-  and a space, the same frames at the same pace (`chat.md`, 1, *Its
+  and a space, the same frames at the same pace (`working-row.md`, 1, *Its
   mark moves*), the launchpad ticking for it while such a row is
   drawn; any other, `tui-chat-idle`.
 - *Its last line,* in the window's (1): "↓ N more" where rows lie

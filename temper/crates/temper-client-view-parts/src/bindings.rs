@@ -251,9 +251,6 @@ impl Bindings {
                     (PageAct::DefaultName { .. }, skein_ui::Act::Submit) => PageAct::MakeDefault,
                     (PageAct::ChatWords { .. }, skein_ui::Act::Submit) => PageAct::StartChat,
                     (PageAct::MessageWords { .. }, skein_ui::Act::Submit) => PageAct::Send,
-                    (PageAct::WayStop { project, .. }, skein_ui::Act::Drawing { data }) => {
-                        PageAct::WayStop { project: *project, stop: crate::paths::pressed_stop(&data)? }
-                    }
                     (meaning, skein_ui::Act::Press) => meaning.clone(),
                     _ => return None,
                 };

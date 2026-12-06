@@ -76,6 +76,7 @@ pub fn client() -> client::Limits {
         row_uses: 8,
         window_bytes: None,
         opening: client::limits::Opening::Weight,
+        kept: client::limits::KeptChats::NONE,
     }
 }
 /// Bounds consumed by the generic tools.

@@ -2853,6 +2853,17 @@ pub fn work_recipes_to_record(value: &jig_domain_core_vocabulary::documents::tas
 }
 
 #[must_use]
+pub fn ordinary_delegates_to_record(value: &jig_domain_core_vocabulary::documents::OrdinaryDelegates) -> jig_client_protocol_wire::v44::OrdinaryDelegates {
+    let jig_domain_core_vocabulary::documents::OrdinaryDelegates { done: field_000000, running: field_000001, waiting: field_000002, total: field_000003 } = value;
+    jig_client_protocol_wire::v44::OrdinaryDelegates {
+        done: *field_000000,
+        running: *field_000001,
+        waiting: *field_000002,
+        total: *field_000003
+    }
+}
+
+#[must_use]
 pub fn note_author_to_record(value: &jig_domain_core_vocabulary::notes::Author) -> jig_client_protocol_wire::v44::NoteAuthor {
     match value {
         jig_domain_core_vocabulary::notes::Author::Party { party: field_000000 } => jig_client_protocol_wire::v44::NoteAuthor::Party(jig_client_protocol_wire::v44::NoteAuthorParty {

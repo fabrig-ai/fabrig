@@ -328,6 +328,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let work = crate::context::ending_work(domain, task);
     let mut ended = task.clone();
     let application_delegate = ended.application_delegate;
+    let generated_closer = ended.is_closer();
     ended.placed = None;
     if let Some(part) = ended.procedure_mut() {
         part.room_wait = None;
@@ -349,6 +350,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     }
     crate::person_proposals::ended(domain, env, number, out);
     crate::funders::end(domain, env, number, out);
+    crate::timeline::ended(&mut ended, env.wall, &ending, out);
     ended.phase = Phase::Ended(ending.clone());
     if let Some(agent) = ended.agent_mut() {
         agent.parked_result = None;
@@ -360,6 +362,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     crate::waits::remove(domain, number);
     crate::connector_holdings::end(&mut ended, out);
     ended.questions = Box::new([]);
+    crate::timeline::prune(&mut ended);
     ended.notice_credits = Box::new([]);
     crate::context::ended(domain, &ended, work, out);
     crate::questions::unindex(domain, number);
@@ -478,6 +481,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
             }
             task.record.delegates = remaining.into_boxed();
             crate::index::add_endings(&mut task.record.ended_below, endings);
+            task.record.count_ordinary_ending(status, generated_closer);
             if !application_delegate || !crate::gathering::executor(task.record.executor()) {
                 task.record.ended_delegates = crate::index::with_ending(task.record.ended_delegates, status);
             }

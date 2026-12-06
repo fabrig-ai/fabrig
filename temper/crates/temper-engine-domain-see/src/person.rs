@@ -94,6 +94,7 @@ fn goal_rows(mut part: Part) -> Part {
             | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
+            | Answer::Timeline(_)
             | Answer::Waits(_)
             | Answer::Processes(_)
             | Answer::Output(_)
@@ -259,6 +260,7 @@ fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
             | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
+            | Answer::Timeline(_)
             | Answer::Setting(_)
             | Answer::Revision(_)
             | Answer::Revisions(_)
@@ -317,6 +319,7 @@ fn refused(part: &Part) -> Option<SeeNotRead> {
             | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
+            | Answer::Timeline(_)
             | Answer::Setting(_)
             | Answer::Revision(_)
             | Answer::Revisions(_)
@@ -374,6 +377,7 @@ fn tracked(part: &Part) -> bool {
             | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
+            | Answer::Timeline(_)
             | Answer::Setting(_)
             | Answer::Revision(_)
             | Answer::Revisions(_)
@@ -451,6 +455,7 @@ fn forge(part: Option<Part>) -> Option<Box<forge::Document>> {
             | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
+            | Answer::Timeline(_)
             | Answer::Setting(_)
             | Answer::Revision(_)
             | Answer::Revisions(_)

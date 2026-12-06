@@ -34,6 +34,9 @@ fn owner_number(key: &core::Key) -> Result<u64, Failure> {
             | tasks::Key::DecidedProposal(_)
             | tasks::Key::History { .. }
             | tasks::Key::Attempt { .. }
+            | tasks::Key::Timeline { .. }
+            | tasks::Key::TimelineIndex { .. }
+            | tasks::Key::TimelineSeal(_)
             | tasks::Key::Hold { .. }
             | tasks::Key::Activity { .. }
             | tasks::Key::Result { .. }
@@ -59,6 +62,7 @@ fn selection(scope: &reads::Scope) -> Option<(reads::Group, reads::Filter)> {
         | reads::Scope::Reply { .. }
         | reads::Scope::Turn { .. }
         | reads::Scope::EndedDelegates { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::History { .. }
         | reads::Scope::Activity { .. }
         | reads::Scope::Tasks { .. }
@@ -89,6 +93,7 @@ fn history_root(scope: &reads::Scope) -> Option<u64> {
         | reads::Scope::Reply { .. }
         | reads::Scope::Turn { .. }
         | reads::Scope::EndedDelegates { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::History { subtree: false, .. }
         | reads::Scope::Inbox { .. }
         | reads::Scope::Activity { .. }
@@ -127,6 +132,9 @@ fn update(value: &core::Record) -> Option<tasks::Update> {
             | tasks::Stored::DecidedProposal(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Result(_)
@@ -163,6 +171,9 @@ fn delegate(value: &core::Record) -> Option<tasks::Edge> {
             | tasks::Stored::DecidedProposal(_)
             | tasks::Stored::History(_)
             | tasks::Stored::Attempt(_)
+            | tasks::Stored::Timeline(_)
+            | tasks::Stored::TimelineIndex(_)
+            | tasks::Stored::TimelineSeal(_)
             | tasks::Stored::Hold(_)
             | tasks::Stored::Activity(_)
             | tasks::Stored::Result(_)
@@ -454,7 +465,9 @@ fn resume(
         Some(reads::Position::Owner(core::Key::Tasks(
             tasks::Key::History { task, .. } | tasks::Key::Attempt { task, .. } | tasks::Key::Hold { task, .. },
         ))) => *task,
-        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. }) => return Err(Failure::Corrupt),
+        Some(reads::Position::Owner(_) | reads::Position::Inbox { .. } | reads::Position::Timeline(_)) => {
+            return Err(Failure::Corrupt);
+        }
         None => return Ok(0),
     };
     for (index, member) in members.iter().enumerate() {

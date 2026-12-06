@@ -5,7 +5,7 @@ use smith_transcript as s;
 use temper_client_protocol_wire::v1::Outcome;
 
 // The task and attempt of records::turn_line.
-const CHAT: u64 = 7;
+pub(super) const CHAT: u64 = 7;
 const ATTEMPT: u64 = 44;
 const REPLY: &str = "Hello has no goals yet. This chat is task 1.";
 const LONG_QUESTION: &str = "Give Hello a long answer";
@@ -43,7 +43,12 @@ fn deliver_task(host: &mut Host, watch: u64, number: u64, question: &str, positi
     deliver_chat(host, watch, chip, question, position)
 }
 
-fn deliver_chat(host: &mut Host, watch: u64, chip: w::Chip, question: &str, position: u64) -> Duties {
+pub(super) fn deliver_chat(host: &mut Host, watch: u64, chip: w::Chip, question: &str, position: u64) -> Duties {
+    let arrived = delivery(host, watch, &w::DeliveryValue::Task(Box::new(chat_document(chip, question, position))));
+    admit_watches(host, arrived)
+}
+
+pub(super) fn chat_document(chip: w::Chip, question: &str, position: u64) -> w::Task {
     let mut task = records::task_record();
     task.project = 3;
     task.chip = chip;
@@ -54,8 +59,7 @@ fn deliver_chat(host: &mut Host, watch: u64, chip: w::Chip, question: &str, posi
     task.delegates = Box::default();
     task.waits_on = w::WaitsOn::News;
     task.acts = message_offer();
-    let arrived = delivery(host, watch, &w::DeliveryValue::Task(Box::new(task)));
-    admit_watches(host, arrived)
+    task
 }
 
 fn assistant_text(words: &str) -> s::Message {
@@ -96,7 +100,12 @@ pub(super) fn read_activity(host: &mut Host, read: ReplySlot, rows: &[w::Decoded
     history_page(host, read, rows, None);
 }
 
-fn history_page(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine], before: Option<&[u8]>) -> Duties {
+pub(super) fn history_page(
+    host: &mut Host,
+    read: ReplySlot,
+    rows: &[w::DecodedActivityLine],
+    before: Option<&[u8]>,
+) -> Duties {
     let mut page = records::activity_rows(rows);
     page.after = None;
     page.before = before.map(|value| w::Cursor { value: value.into() });
@@ -104,7 +113,7 @@ fn history_page(host: &mut Host, read: ReplySlot, rows: &[w::DecodedActivityLine
     read_reply(host, read, &w::ReadValue::Activity(page))
 }
 
-fn history_reads(duties: &Duties) -> Vec<(ReplySlot, Option<w::Cursor>)> {
+pub(super) fn history_reads(duties: &Duties) -> Vec<(ReplySlot, Option<w::Cursor>)> {
     playground::messages(duties)
         .into_iter()
         .filter_map(|(slot, message)| {
@@ -144,7 +153,7 @@ fn before_worked(frame: &str) -> &str {
         .unwrap_or_else(|| panic!("no blank row above the completed turn's time:\n{frame}"))
 }
 
-fn paragraphs(count: u32, last: &str) -> String {
+pub(super) fn paragraphs(count: u32, last: &str) -> String {
     use std::fmt::Write as _;
     // The opening paragraph wraps to two rows at 80 columns.
     let mut answer = String::from(
@@ -228,7 +237,7 @@ fn append_reply(host: &mut Host, watch: u64, previous: w::DecodedActivityLine, n
     read_activity(host, read, &[previous, next]);
 }
 
-fn reply_line(position: u64, number: u32, answer: &str) -> w::DecodedActivityLine {
+pub(super) fn reply_line(position: u64, number: u32, answer: &str) -> w::DecodedActivityLine {
     records::turn_line(position, RUN_END, number, &turn(vec![assistant_text(answer)]))
 }
 
@@ -303,7 +312,7 @@ fn substantial_page(newest: u32) -> [w::DecodedActivityLine; 2] {
     [reply_line(u64::from(newest), newest, &reply), person_line(u64::from(newest - 1), &prompt)]
 }
 
-fn person_line(position: u64, prompt: &str) -> w::DecodedActivityLine {
+pub(super) fn person_line(position: u64, prompt: &str) -> w::DecodedActivityLine {
     w::DecodedActivityLine {
         source: w::ActivityLine {
             task: CHAT,
@@ -407,7 +416,7 @@ fn a_short_chat_waits_for_its_request_then_draws_it_first() {
     assert!(!shown.contains(LOADING_EARLIER), "{shown}");
 }
 
-fn refuse_read(host: &mut Host, read: ReplySlot) -> Duties {
+pub(super) fn refuse_read(host: &mut Host, read: ReplySlot) -> Duties {
     let answer = w::ReadAnswer::None(w::ReadAnswerNone { value: w::ReadNone::Refused });
     let mut out = Writer::new(usize::try_from(answer.measure(&w::CEILINGS).unwrap()).unwrap());
     answer.write(&w::CEILINGS, &mut out).unwrap();

@@ -1,0 +1,255 @@
+//! Lay a playground's base records before the engine opens (temper/docs/design/protocol/setup/playground-laying.md, 3).
+mod connector;
+mod question;
+mod tasks;
+#[cfg(test)]
+mod tests;
+
+use alloc::boxed::Box;
+use jig_domain_core_vocabulary::{
+    self as jig,
+    numbers::{Counters, Deployment, Family, fresh},
+};
+use skein_forge::api::Commit;
+use skein_lib::{Duration, List, Map, Wall};
+use temper_engine_domain_forge::{
+    self as forge,
+    playground_story::{Name, PieceState, Requester, Seed},
+};
+use temper_engine_domain_store::Record;
+
+/// A numbered seed, still independent of the fake forge. The composition supplies
+/// the kept project's settings before asking for the rows.
+#[must_use]
+#[derive(Debug)]
+pub struct Numbers {
+    previous: Deployment,
+    deployment: Deployment,
+    names: Map<Name, Numbered>,
+    site: Option<Site>,
+}
+
+#[derive(Debug)]
+struct Numbered {
+    task: u64,
+    attempt: Option<u64>,
+    question: Option<u64>,
+    decision: Option<u32>,
+    branch: Option<Box<[u8]>>,
+}
+
+/// The ordinary project and active settings the composition lays the seed into.
+/// None of these depend on the screenplay.
+#[derive(Debug)]
+pub struct Site {
+    pub repository: skein_forge::api::Repository,
+    pub project: u32,
+    pub landing: Box<[u8]>,
+    pub person: u64,
+    pub connector: u16,
+    pub settings: u32,
+    pub charters: u64,
+    pub authority: jig::tasks::Authority,
+    pub funding: jig::tasks::FundingRecord,
+    pub last_decision: u32,
+    pub ask: jig::Template,
+    /// Deployment endpoint used to render the seed's conversation windows.
+    pub transcript_endpoint: u32,
+    pub limits: jig::tasks::Limits,
+    pub ways: Box<[temper_engine_domain_ways::Resolved]>,
+    pub checking: Option<Box<forge::change_way::ChangeWay>>,
+    /// Deployment reviewer for the landing floor, as on ordinary change rows.
+    pub review_charter: u32,
+}
+
+/// The commits and pull identities returned by the forge.
+#[derive(Debug)]
+pub struct Forged {
+    pub home: Commit,
+    pub changes: Box<[ForgedChange]>,
+}
+
+#[derive(Debug)]
+pub struct ForgedChange {
+    pub name: Name,
+    pub head: Commit,
+    pub pull: u64,
+    pub base: Commit,
+}
+
+impl Numbers {
+    pub fn at_site(mut self, site: Site) -> Self {
+        self.site = Some(site);
+        self
+    }
+
+    /// The header read before allocation and the one that must commit with the rows.
+    #[must_use]
+    pub const fn deployments(&self) -> (Deployment, Deployment) {
+        (self.previous, self.deployment)
+    }
+
+    #[must_use]
+    pub fn task(&self, name: &[u8]) -> Option<u64> {
+        Some(self.names.get(name)?.task)
+    }
+
+    #[must_use]
+    pub fn branch(&self, name: &[u8]) -> Option<&[u8]> {
+        self.names.get(name)?.branch.as_deref()
+    }
+
+    /// Name an owned workspace branch before the site is adopted, for the forge's part.
+    #[must_use]
+    pub fn workspace_branch(&self, seed: &Seed, name: &[u8], marker: u8) -> Box<[u8]> {
+        branch(tree(seed, self, name).root, marker, self.get(name).task)
+    }
+
+    fn site(&self) -> &Site {
+        self.site.as_ref().expect("the composition supplied the kept project's settings")
+    }
+
+    fn get(&self, name: &[u8]) -> &Numbered {
+        self.names.get(name).expect("a seed reference names a numbered task")
+    }
+
+    fn insert(&mut self, name: &Name, entry: Numbered) {
+        let previous = self.names.insert(name.clone(), entry).expect("seed numbering has room for every name");
+        assert!(previous.is_none(), "seed names are unique");
+    }
+}
+
+/// Allocate in the seed's order, with exactly the same allocator as a writing decision.
+pub fn number(seed: &Seed, deployment: &Deployment) -> Numbers {
+    let mut counters = Counters::new(*deployment);
+    let mut numbers = Numbers { previous: *deployment, deployment: *deployment, names: Map::uncapped(), site: None };
+    for chat in &seed.chats {
+        let entry = take(&mut counters, !chat.conversation.is_empty());
+        numbers.insert(&chat.name, entry);
+    }
+    let mut decision = 0_u32;
+    for piece in &seed.pieces {
+        let mut entry = take(&mut counters, !piece.conversation.is_empty());
+        match &piece.state {
+            PieceState::Asking { .. } => {
+                entry.question = Some(next(&mut counters, Family::Message));
+                decision = decision.checked_add(1).expect("seed decision counter fits");
+                entry.decision = Some(decision);
+            }
+            PieceState::Checking { .. } | PieceState::Waiting | PieceState::Running => {}
+        }
+        numbers.insert(&piece.name, entry);
+    }
+    for piece in &seed.pieces {
+        match &piece.state {
+            PieceState::Checking { .. } => {
+                let tree = tree(seed, &numbers, &piece.name);
+                let entry = numbers.names.get_mut(piece.name.as_ref()).expect("numbered piece");
+                entry.branch = Some(branch(tree.root, b'c', entry.task));
+            }
+            PieceState::Asking { .. } | PieceState::Waiting | PieceState::Running => {}
+        }
+    }
+    numbers.deployment = counters.next_commit();
+    numbers
+}
+
+fn next(counters: &mut Counters, family: Family) -> u64 {
+    fresh(counters, family).expect("the offline deployment counters have room for the seed")
+}
+
+fn take(counters: &mut Counters, has_turn: bool) -> Numbered {
+    let task = next(counters, Family::Task);
+    let attempt = if has_turn { Some(next(counters, Family::Run)) } else { None };
+    Numbered { task, attempt, question: None, decision: None, branch: None }
+}
+
+struct Tree {
+    root: u64,
+    depth: u32,
+}
+
+fn tree(seed: &Seed, numbers: &Numbers, name: &[u8]) -> Tree {
+    let mut current = name;
+    let mut depth = 0_u32;
+    for _ in 0..=seed.pieces.len() {
+        let Some(piece) = piece(seed, current) else {
+            return Tree { root: numbers.get(current).task, depth };
+        };
+        match &piece.requester {
+            Requester::Person => return Tree { root: numbers.get(current).task, depth },
+            Requester::Chat(parent) | Requester::Piece(parent) => current = parent,
+        }
+        depth = depth.checked_add(1).expect("seed tree depth fits");
+    }
+    unreachable!("seed requesters form a tree")
+}
+
+#[expect(clippy::manual_find, reason = "the seed's order is scanned without a closure")]
+fn piece<'a>(seed: &'a Seed, name: &[u8]) -> Option<&'a forge::playground_story::SeedPiece> {
+    for piece in &seed.pieces {
+        if piece.name.as_ref() == name {
+            return Some(piece);
+        }
+    }
+    None
+}
+
+fn branch(root: u64, marker: u8, task: u64) -> Box<[u8]> {
+    // Prefix, two u64 decimal names, slash and marker.
+    const TREE_BRANCH_BYTES: u32 = 49;
+    forge::routing::tree_branch_with_prefix(super::BRANCH_PREFIX, root, marker, task, None, TREE_BRANCH_BYTES)
+        .expect("the playground names a bounded tree branch")
+}
+
+/// Build the records of one commit, including the moved deployment header.
+/// The project, person and adoption already exist in `site`.
+#[must_use]
+pub fn rows(seed: &Seed, numbers: &Numbers, forged: &Forged, now: Wall) -> Box<[Record]> {
+    let mut laying = Laying { now, records: List::uncapped(), reserved: 0 };
+    laying.core(jig::CoreRecord::Deployment(numbers.deployment));
+    for chat in &seed.chats {
+        tasks::chat(&mut laying, seed, numbers, chat, forged.home);
+    }
+    for piece in &seed.pieces {
+        tasks::piece(&mut laying, seed, numbers, piece, forged);
+    }
+    if laying.reserved != 0 {
+        let mut funding = numbers.site().funding;
+        funding.numbers.reserved = funding
+            .numbers
+            .reserved
+            .checked_add(laying.reserved)
+            .expect("the kept source has room for the seed allotments");
+        laying.task(jig::tasks::Stored::Ledger(funding));
+    }
+    laying.records.into_boxed()
+}
+
+struct Laying {
+    now: Wall,
+    records: List<Record>,
+    reserved: u64,
+}
+
+impl Laying {
+    fn before(&self, offset: Duration) -> Wall {
+        Wall::from_nanos(self.now.as_nanos().saturating_sub(offset.as_nanos()))
+    }
+
+    fn core(&mut self, row: jig::CoreRecord) {
+        self.save(Record::Core(jig::Record::Core(row)));
+    }
+
+    fn task(&mut self, row: jig::tasks::Stored) {
+        self.save(Record::Core(jig::Record::Tasks(row)));
+    }
+
+    fn forge(&mut self, row: forge::Stored) {
+        self.save(Record::Forge { row: Box::new(row) });
+    }
+
+    fn save(&mut self, row: Record) {
+        self.records.push(row).expect("room for the seed's base records");
+    }
+}

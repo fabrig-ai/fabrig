@@ -123,6 +123,7 @@ fn candidate(store: &Store, range: &reads::Range, value: &core::Record) -> Optio
         | reads::Scope::Escalation { .. }
         | reads::Scope::Question { .. }
         | reads::Scope::History { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::Inbox {
             group:
                 reads::Group::Needs
@@ -191,6 +192,7 @@ fn point(store: &Store, scope: &reads::Scope) -> Option<reads::Row> {
         | reads::Scope::Turn { .. }
         | reads::Scope::EndedDelegates { .. }
         | reads::Scope::History { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::Activity { .. }
         | reads::Scope::Inbox { .. }
         | reads::Scope::Tasks { .. }
@@ -252,9 +254,8 @@ pub fn page(store: &Store, range: &reads::Range, tree_tasks: u32) -> engine_stor
                 {
                     std::ops::Bound::Excluded(root::Key::Core(key.clone()))
                 }
-                Some(reads::Position::Owner(_) | reads::Position::Inbox { .. }) | None => {
-                    std::ops::Bound::Included(first)
-                }
+                Some(reads::Position::Owner(_) | reads::Position::Inbox { .. } | reads::Position::Timeline(_))
+                | None => std::ops::Bound::Included(first),
             };
             (first, std::ops::Bound::Included(last))
         }
@@ -344,6 +345,7 @@ fn index_bounds(range: &reads::Range) -> Option<(root::Key, root::Key)> {
         | reads::Scope::Reply { .. }
         | reads::Scope::Turn { .. }
         | reads::Scope::History { .. }
+        | reads::Scope::Timeline { .. }
         | reads::Scope::Activity { .. }
         | reads::Scope::Inbox {
             group:

@@ -60,7 +60,22 @@ impl ForgeStand {
         contexts: &[&[u8]],
         files: &[(u32, &[u8], &[u8])],
     ) -> ForgeStand {
-        Self::with_setup(
+        Self::with_files(repositories, contexts, files, temper_engine_forge_world::fake_config().limits.branches)
+    }
+
+    /// A stand whose capacity also admits branches that already exist at arrival.
+    #[must_use]
+    pub fn with_branch_room(repositories: &[(&[u8], &[u8], u32)], branches: u32) -> ForgeStand {
+        Self::with_files(repositories, &[], &[], branches)
+    }
+
+    fn with_files(
+        repositories: &[(&[u8], &[u8], u32)],
+        contexts: &[&[u8]],
+        files: &[(u32, &[u8], &[u8])],
+        branches: u32,
+    ) -> ForgeStand {
+        Self::with_setup_and_branches(
             repositories
                 .iter()
                 .map(|(owner, repository, id)| {
@@ -95,6 +110,7 @@ impl ForgeStand {
                     }
                 })
                 .collect(),
+            branches,
         )
     }
 

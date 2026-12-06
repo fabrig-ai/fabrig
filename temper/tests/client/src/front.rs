@@ -178,9 +178,9 @@ fn split_chat_allowance(config: &mut engine::Config, chats: u32) {
 }
 
 // Owned payload of the fixture's largest restored row, the named stock charter 11.
-const ASKING_CHARTER_RESTORE_BYTES: u32 = 10_777;
+const ASKING_CHARTER_RESTORE_BYTES: u32 = 10_800;
 // `run_policy_bound` for stock charter 11 and the fixture's run carriers.
-const ASKING_ASSIGNMENT_BYTES: u32 = 11_993;
+const ASKING_ASSIGNMENT_BYTES: u32 = 12_016;
 
 fn asking_limits(projects: u32, chats: u32) -> engine::Limits {
     let mut engine_limits = engine_limits();
@@ -774,7 +774,7 @@ impl Joint {
             &engine_limits,
             1,
         );
-        joint.offer_printed_link(limits);
+        joint.offer_printed_link(&limits);
         joint
     }
 
@@ -793,7 +793,7 @@ impl Joint {
         });
         let mut joint =
             Self::with_engine(seed, &limits, Store::with_limits(&engine_limits), configs, &engine_limits, 1);
-        joint.offer_printed_link(limits);
+        joint.offer_printed_link(&limits);
         joint
     }
 
@@ -853,7 +853,7 @@ impl Joint {
         });
         let mut joint =
             Self::with_engine(seed, &limits, Store::with_limits(&engine_limits), configs, &engine_limits, 1);
-        joint.offer_printed_link(limits);
+        joint.offer_printed_link(&limits);
         joint
     }
 
@@ -861,19 +861,19 @@ impl Joint {
     /// activity pages and the TUI's pasted-link sign-in (client/testing.md).
     #[must_use]
     pub fn with_asking_printed_link(seed: u64, limits: client::Limits) -> Self {
-        let mut joint = Self::asking_chats(seed, limits, false, 1, 4, false);
-        joint.offer_printed_link(limits);
+        let mut joint = Self::asking_chats(seed, &limits, false, 1, 4, false);
+        joint.offer_printed_link(&limits);
         joint
     }
 
     /// Replaces the fixture's client component, ending its setup clients first.
-    pub(crate) fn offer_printed_link(&mut self, limits: client::Limits) {
+    pub(crate) fn offer_printed_link(&mut self, limits: &client::Limits) {
         self.offer_printed_link_with(limits, &walking::config(self.seed));
     }
 
-    pub(crate) fn offer_printed_link_with(&mut self, limits: client::Limits, config: &engine::Config) {
+    pub(crate) fn offer_printed_link_with(&mut self, limits: &client::Limits, config: &engine::Config) {
         self.offer_printed_link_as(
-            limits,
+            *limits,
             config,
             jig_domain_people::Identity {
                 key: temper_engine_domain_forge::user_key(1, 7_u64),
@@ -1051,16 +1051,16 @@ impl Joint {
     /// Asking proposals read across this many seeded projects.
     #[must_use]
     pub fn with_asking_projects(seed: u64, limits: client::Limits, member: bool, projects: u32) -> Self {
-        Self::asking_chats(seed, limits, member, projects, 1, false)
+        Self::asking_chats(seed, &limits, member, projects, 1, false)
     }
 
     /// Two proposal runs sharing the allowance, with Work's forge documents served.
     #[must_use]
     pub fn with_asking_work(seed: u64, limits: client::Limits) -> Self {
-        Self::asking_chats(seed, limits, false, 1, 2, true)
+        Self::asking_chats(seed, &limits, false, 1, 2, true)
     }
 
-    fn asking_chats(seed: u64, limits: client::Limits, member: bool, projects: u32, chats: u32, work: bool) -> Self {
+    fn asking_chats(seed: u64, limits: &client::Limits, member: bool, projects: u32, chats: u32, work: bool) -> Self {
         let mut engine_limits = asking_limits(projects, chats);
         let connector = if work { fixtures::FORGE } else { 0 };
         let mut config = fixtures::asking_configuration(seed, member, connector);
@@ -1098,9 +1098,9 @@ impl Joint {
         }));
         driver.settle();
         let caller = if member { fixtures::asking_member(&mut driver) } else { fixtures::PARTY };
-        let (transport, component) = Self::client_parts(&walking::config(seed), &limits);
+        let (transport, component) = Self::client_parts(&walking::config(seed), limits);
         driver.forge = Some(temper_engine_domain_world::forge_stand::ForgeStand::with(fixtures::REPOSITORIES));
-        let mut joint = Self::with_driver(seed, &limits, driver, transport, component, false);
+        let mut joint = Self::with_driver(seed, limits, driver, transport, component, false);
         joint.caller = caller;
         // The worker offers stock charter 11's run bounds.
         let mut hello = temper_engine_domain_world::protocol::hello_slots(
@@ -1255,14 +1255,14 @@ impl Joint {
     /// Chats end only when their requester closes them.
     #[must_use]
     pub fn open_chats(seed: u64, limits: client::Limits) -> Joint {
-        Self::open_chats_with_refused_hello(seed, limits, false)
+        Self::open_chats_with_refused_hello(seed, &limits, false)
     }
     /// This worker names an unconfigured position, so the engine refuses its hello.
     #[must_use]
     pub fn open_chats_with_a_refused_hello(seed: u64, limits: client::Limits) -> Joint {
-        Self::open_chats_with_refused_hello(seed, limits, true)
+        Self::open_chats_with_refused_hello(seed, &limits, true)
     }
-    fn open_chats_with_refused_hello(seed: u64, limits: client::Limits, refuse_hello: bool) -> Joint {
+    fn open_chats_with_refused_hello(seed: u64, limits: &client::Limits, refuse_hello: bool) -> Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
@@ -1273,7 +1273,7 @@ impl Joint {
         });
         Self::with_engine_setup(
             seed,
-            &limits,
+            limits,
             Store::with_limits(&engine_limits),
             configs,
             &engine_limits,
@@ -1327,18 +1327,18 @@ impl Joint {
     }
     #[must_use]
     pub fn with_goal_proposals(seed: u64, limits: client::Limits) -> Self {
-        Self::with_two_conversations(seed, limits, false)
+        Self::with_two_conversations(seed, &limits, false)
     }
 
     /// Two copyless conversations, with the same templates offered after a cold restart.
     #[must_use]
     pub fn with_agent_recovery(seed: u64, limits: client::Limits) -> Self {
-        let mut joint = Self::with_two_conversations(seed, limits, true);
+        let mut joint = Self::with_two_conversations(seed, &limits, true);
         joint.restart_with_same_settings = true;
         joint
     }
 
-    fn with_two_conversations(seed: u64, limits: client::Limits, copyless_ask: bool) -> Self {
+    fn with_two_conversations(seed: u64, limits: &client::Limits, copyless_ask: bool) -> Self {
         let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
             let mut config = walking::config(seed);
             let rules = config.core.defaults.rules.clone();
@@ -1367,7 +1367,7 @@ impl Joint {
             engine_limits.journal.held = 192;
             (config, engine_limits)
         });
-        Self::with_engine(seed, &limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
+        Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
     }
     pub(crate) fn with_questions(seed: u64, limits: &client::Limits) -> Self {
         Self::with_question_text_bound(seed, limits, None, false)

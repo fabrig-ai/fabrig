@@ -486,7 +486,7 @@ fn open_in_three_pages(view: &mut crate::View, at_start: bool) -> (Domain, skein
         ]),
         ..Input::empty()
     };
-    let (mut root, watches) = root_watching(&input, chat_limits());
+    let (mut root, watches) = root_watching(&input, &chat_limits());
     let tui = back_tui();
     let mut focus = Focus { follow: true, ..Focus::default() };
     let waiting = back_frame(view, &root, &tui, &mut focus);

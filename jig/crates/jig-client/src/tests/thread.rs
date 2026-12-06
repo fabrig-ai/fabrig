@@ -1,7 +1,7 @@
 use super::fixtures::{self, thread::*};
 use crate::{
     contract::*,
-    thread::{Line, Thread, Words, window::Edge},
+    thread::{CallName, Fold, Line, Thread, Words, window::Edge},
 };
 use skein_lib::{List, Wall};
 
@@ -452,6 +452,215 @@ fn activity_document_movement_reads_only_new_lines_and_bridges_small_pages() {
     assert_eq!(c.accept(page(&[9, 8, 7], Some(b"overflow"), Some(b"back"))), None);
     assert_eq!(positions(&c).as_ref(), &[11, 10]);
     assert_eq!(c.lines.edges.after, Edge::More(cursor(b"remaining")));
+}
+
+// Two ten-line tail pages and ten held lines can all fit without a size cut.
+const TAIL_LINES: u32 = 30;
+const TAIL_BYTES: u64 = 65536;
+const CATCH_UP_PAGES: u32 = 2;
+const HELD_END: u64 = 10;
+const HELD: [u64; 10] = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const FAR_END: u64 = 100;
+const TAIL_FIRST: [u64; 10] = [100, 99, 98, 97, 96, 95, 94, 93, 92, 91];
+const TAIL_SECOND: [u64; 10] = [90, 89, 88, 87, 86, 85, 84, 83, 82, 81];
+
+fn held_tail(mut thread: Thread) -> Thread {
+    thread.moved(HELD_END).expect("initial read");
+    thread.page(page(&HELD, None, None));
+    thread
+}
+
+fn tail_read(before: Option<Cursor>, thinking: bool) -> Read {
+    Read::Activity { task: fixtures::SUBJECT_TASK, before, thinking }
+}
+
+#[test]
+fn a_resumed_thread_keeps_committed_facts_not_live_state() {
+    let initial = [6, 5];
+    let history = [4, 3];
+    let mut thread = bounded_window(TAIL_BYTES, TAIL_LINES);
+    let model = ModelEffort { model: text(b"named-model"), effort: Some(text(b"high")), speed: None };
+    let call = CallName { attempt: ATTEMPT, turn: 6, call: 1 };
+    let mut newest = used_page(&initial, None, Some(b"back"), None);
+    newest.cut = true;
+    let TurnRead::Decoded(turn) = &mut newest.rows.get_mut(0).unwrap().decoded.as_mut().unwrap().turn else {
+        panic!("decoded fixture")
+    };
+    turn.llm = Some(model.clone());
+    turn.messages.get_mut(0).unwrap().blocks = List::from_boxed(Box::new([Block::Call(Call {
+        number: call.call,
+        tool: text(b"read"),
+        input: text(b"file"),
+        outcome: None,
+        failed: false,
+        answer: None,
+        objects: List::with_capacity(0),
+        parts: List::with_capacity(0),
+    })]));
+    thread.moved(6).expect("initial read");
+    thread.page(newest);
+    thread.older().expect("earlier page");
+    thread.page(page(&history, Some(b"past"), Some(b"forward")));
+    thread.set_fold(call, Fold::Open, &[]).then_some(()).expect("open the committed call");
+    thread.run(&run(), Some(&provisional(7, b"writing")));
+    thread
+        .sending(ARCHIVE_WORDS, fixtures::SUBJECT_TASK, text(b"pending"), 0)
+        .then_some(())
+        .expect("pending words fit");
+    thread.chips_watch = Some(fixtures::TASK);
+
+    let thread = Thread::resume(thread.keep());
+    assert_eq!(thread.task, fixtures::SUBJECT_TASK);
+    assert_eq!(positions(&thread).as_ref(), &[6, 5, 4, 3]);
+    assert_eq!(thread.lines.edges.before, Edge::End);
+    assert_eq!(thread.lines.edges.after, Edge::More(cursor(b"past")));
+    assert_eq!((thread.loaded, thread.committed), (6, 6));
+    assert_eq!(thread.latest_llm, Some(model));
+    assert_eq!(thread.latest_usage().unwrap().input, 6);
+    assert!(thread.page_cut);
+    assert_eq!((thread.limits.lines, thread.limits.bytes), (TAIL_LINES, TAIL_BYTES));
+    assert!(thread.live.is_empty());
+    assert!(thread.opened.is_empty());
+    assert!(thread.words.rows.is_empty());
+    assert_eq!(thread.chips_watch, None);
+    assert!(thread.reading.is_none());
+}
+
+#[test]
+fn keeping_lets_an_outstanding_read_and_staging_go() {
+    let mut thread = held_tail(bounded_window(TAIL_BYTES, TAIL_LINES));
+    thread.moved(12).expect("unread tail");
+    thread.page(page(&[12], Some(b"bridge"), None)).expect("outstanding second page");
+
+    let mut thread = Thread::resume(thread.keep());
+    assert!(thread.reading.is_none());
+    assert!(thread.fresh.rows.is_empty());
+    assert_eq!(thread.fresh.edges.before, Edge::End);
+    assert_eq!(thread.fresh.edges.after, Edge::End);
+    assert_eq!(thread.accept(page(&[11, 10], None, Some(b"back"))), None);
+    assert_eq!(positions(&thread).as_ref(), &HELD);
+    assert_eq!((thread.loaded, thread.committed), (HELD_END, 12));
+}
+
+#[test]
+fn a_document_tail_joins_at_the_page_bound() {
+    // The overlap on the first and last allowed page wins over the bound.
+    const ONE_PAGE: u32 = 1;
+    let mut thread = Thread::resume(held_tail(bounded_window(TAIL_BYTES, TAIL_LINES).with_catch_up(ONE_PAGE)).keep());
+    assert_eq!(thread.moved(14), Some(tail_read(None, false)));
+    assert_eq!(thread.page(page(&[14, 13, 12, 11, 10, 9], Some(b"overlap"), None)), None);
+    assert!(positions(&thread).iter().copied().eq((1..=14).rev()));
+    assert_eq!(thread.loaded, 14);
+    assert_eq!(thread.lines.edges.after, Edge::End);
+}
+
+fn before_far_tail(thread: Thread, thinking: bool) -> Thread {
+    let mut thread = Thread::resume(held_tail(thread).keep());
+    assert_eq!(thread.moved(FAR_END), Some(tail_read(None, thinking)));
+    assert_eq!(thread.page(page(&TAIL_FIRST, Some(b"next"), None)), Some(tail_read(Some(cursor(b"next")), thinking)));
+    thread
+}
+
+#[test]
+fn the_page_bound_survives_resume_and_replaces_the_tail() {
+    let thread = bounded_window(TAIL_BYTES, TAIL_LINES).with_thinking().with_catch_up(CATCH_UP_PAGES);
+    let mut thread = before_far_tail(thread, true);
+    assert_eq!(thread.page(page(&TAIL_SECOND, Some(b"past"), Some(b"back"))), None);
+    assert!(positions(&thread).iter().copied().eq((81..=FAR_END).rev()));
+    assert_eq!(thread.loaded, FAR_END);
+    assert_eq!(thread.lines.edges.before, Edge::End);
+    assert_eq!(thread.lines.edges.after, Edge::More(cursor(b"past")));
+}
+
+#[test]
+fn an_unbounded_catch_up_can_read_a_third_page() {
+    let mut thread = before_far_tail(bounded_window(TAIL_BYTES, TAIL_LINES), false);
+    assert_eq!(
+        thread.page(page(&TAIL_SECOND, Some(b"past"), Some(b"back"))),
+        Some(tail_read(Some(cursor(b"past")), false))
+    );
+    assert_eq!(positions(&thread).as_ref(), &HELD);
+}
+
+#[test]
+fn a_catch_up_joins_without_a_new_document() {
+    let mut thread = held_tail(bounded_window(TAIL_BYTES, TAIL_LINES));
+    assert_eq!(thread.catch_up(), Some(tail_read(None, false)));
+    assert_eq!(thread.page(page(&[12, 11, 10, 9, 8], None, None)), None);
+    assert!(positions(&thread).iter().copied().eq((1..=12).rev()));
+    assert_eq!((thread.loaded, thread.committed), (12, HELD_END));
+}
+
+#[test]
+fn a_catch_up_waits_while_a_read_is_out() {
+    let mut thread = held_tail(bounded_window(TAIL_BYTES, TAIL_LINES));
+    thread.latest().expect("read out");
+    assert_eq!(thread.catch_up(), None);
+}
+
+#[test]
+fn a_catch_up_does_not_read_away_from_newest() {
+    let mut thread = window_at_end(&[6, 5], Some(b"older"));
+    thread.older().expect("read into history");
+    thread.page(sized_page(&[4, 3], None, Some(b"back")));
+    assert_eq!(thread.catch_up(), None);
+}
+
+// A sized line's line, message and block rooms, and one byte of text.
+const SIZED_LINE_BYTES: u64 = 193;
+const TWO_SIZED_LINES: u64 = 2 * SIZED_LINE_BYTES;
+
+#[test]
+fn cutting_keeps_newest_lines_and_older_reads_them_back() {
+    let mut kept = window_at_end(&[6, 5], None).keep();
+    kept.cut(TWO_SIZED_LINES - 1);
+    assert_eq!(kept.weight(), SIZED_LINE_BYTES);
+    let mut thread = Thread::resume(kept);
+    assert_eq!(positions(&thread).as_ref(), &[6]);
+    assert_eq!(thread.lines.edges.after, Edge::Dropped);
+    assert_eq!(
+        thread.older(),
+        Some(Read::ActivityBeside { task: fixtures::SUBJECT_TASK, position: 6, side: Side::Earlier, thinking: false })
+    );
+    assert_eq!(thread.page(sized_page(&[5], None, Some(b"back"))), None);
+    assert_eq!(positions(&thread).as_ref(), &[6, 5]);
+}
+
+#[test]
+fn cutting_to_enough_room_leaves_the_window_alone() {
+    for bytes in [TWO_SIZED_LINES, TWO_SIZED_LINES + 1] {
+        let mut kept = window_at_end(&[6, 5], Some(b"past")).keep();
+        kept.cut(bytes);
+        assert_eq!(kept.weight(), TWO_SIZED_LINES);
+        let thread = Thread::resume(kept);
+        assert_eq!(positions(&thread).as_ref(), &[6, 5]);
+        assert_eq!(thread.lines.edges.after, Edge::More(cursor(b"past")));
+    }
+}
+
+fn kept_thinking() -> crate::thread::Kept {
+    let mut thread = sized_window().with_thinking();
+    thread.latest().expect("initial read");
+    thread.page(thinking_page(&[6], None, None));
+    thread.keep()
+}
+
+#[test]
+fn cutting_below_the_newest_lines_weight_empties_it() {
+    let mut kept = kept_thinking();
+    // The ordinary text would fit, but the line is returned whole or not at all.
+    kept.cut(SIZED_LINE_BYTES);
+    assert_eq!(kept.weight(), 0);
+    let thread = Thread::resume(kept);
+    assert!(thread.lines.rows.is_empty());
+    assert_eq!(thread.lines.edges.after, Edge::Dropped);
+}
+
+#[test]
+fn the_kept_weight_counts_the_retained_thinking_block() {
+    // Thinking adds a block's room and 129 bytes, another 193 bytes.
+    const WITH_THINKING: u64 = SIZED_LINE_BYTES + 193;
+    assert_eq!(kept_thinking().weight(), WITH_THINKING);
 }
 
 const ARCHIVE_WORDS: crate::Key = crate::Key { asker: crate::Asker::JIG, number: 77 };

@@ -80,6 +80,15 @@ pub fn native() -> Limits {
                 row_uses: 8,
                 window_bytes: None,
                 opening: client::limits::Opening::Weight,
+                kept: client::KeptChats {
+                    bytes: 10_485_760,   // Total weight of kept windows.
+                    windows: 64,         // Kept windows.
+                    leaving: 262_144,    // Weight of one window kept on leaving.
+                    ahead: 5,            // Open chats read ahead.
+                    ahead_bytes: 32_768, // Weight of one window read ahead.
+                    ahead_pages: 4,      // Pages read ahead per chat.
+                    catch_up: 2,         // Catch-up pages before the tail replaces the window.
+                },
             }
         },
         connections: jig_client_shell_native::Limits {

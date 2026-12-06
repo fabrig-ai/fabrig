@@ -25,7 +25,35 @@ pub struct Limits {
     pub window_bytes: Option<u64>,
     /// How far a chat's opening reads earlier. `Weight` everywhere but the TUI's host.
     pub opening: Opening,
+    /// Chats kept and read ahead (client/tui/pages/kept-chats.md). `KeptChats::NONE` keeps none.
+    pub kept: KeptChats,
 }
+
+/// The kept chats' figures (temper/docs/design/protocol/configuration/limits-client.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeptChats {
+    /// The kept windows' total weight. The terminal's: `10_485_760`.
+    pub bytes: u64,
+    /// Windows kept. 64.
+    pub windows: u32,
+    /// One window's weight, kept on leaving. `262_144`.
+    pub leaving: u64,
+    /// Open chats read ahead. 5.
+    pub ahead: u32,
+    /// A chat read ahead until its window weighs this. `32_768`.
+    pub ahead_bytes: u64,
+    /// Or until it has taken this many pages. 4.
+    pub ahead_pages: u32,
+    /// A catch-up's pages before its tail replaces the window; zero is no bound. 2.
+    pub catch_up: u32,
+}
+
+impl KeptChats {
+    /// All zero: nothing kept, nothing read ahead, no catch-up bound.
+    pub const NONE: Self =
+        Self { bytes: 0, windows: 0, leaving: 0, ahead: 0, ahead_bytes: 0, ahead_pages: 0, catch_up: 0 };
+}
+
 /// Where a chat's opening reads stop (client/pages/chat/conversation.md, 2, *Opening history*).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {

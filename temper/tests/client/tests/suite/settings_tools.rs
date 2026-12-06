@@ -38,14 +38,14 @@ fn world() -> ClientWorld {
     configured_world([configuration(), configuration()])
 }
 fn configured_world(configs: [engine::Config; 2]) -> ClientWorld {
-    settings_world(configs, fixtures::domain_limits(), None)
+    settings_world(configs, &fixtures::domain_limits(), None)
 }
 fn settings_world(
     configs: [engine::Config; 2],
-    client: temper_client_domain::Limits,
+    client: &temper_client_domain::Limits,
     stored_policy_bytes: Option<u32>,
 ) -> ClientWorld {
-    let mut front = Joint::new(fixtures::SEED, client);
+    let mut front = Joint::new(fixtures::SEED, *client);
     let mut limits = front.engine.env.limits;
     limits.people.initial_owners = 2;
     limits.tasks.charters = u32::try_from(configs[0].core.defaults.charters.len()).expect("fixture charters");
@@ -645,7 +645,7 @@ fn a_settings_apply_past_64_kib_reports_the_stored_policy_bound_without_changes(
     let mut client = fixtures::domain_limits();
     client.client.domain.document_bytes = temper_client_tools::limits::client().client.domain.document_bytes;
     // The ctl transport and stored-policy bound are the shipped profile's, not the tiny world's.
-    let mut world = settings_world([configuration(), configuration()], client, Some(65_536));
+    let mut world = settings_world([configuration(), configuration()], &client, Some(65_536));
     let agent = fixtures::agent(&mut world);
     let mut charter = configuration().core.defaults.charters[0].clone();
     charter.number = 33;

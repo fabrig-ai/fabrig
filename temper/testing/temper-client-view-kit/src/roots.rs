@@ -319,7 +319,7 @@ fn root_at_with_documents(
         | temper_client_domain::Address::Inbox { .. }
         | temper_client_domain::Address::InboxDetail { .. }
         | temper_client_domain::Address::Home { .. }
-        | temper_client_domain::Address::Work { .. }
+        | temper_client_domain::Address::WorkOverview { .. }
         | temper_client_domain::Address::Changes { .. }
         | temper_client_domain::Address::Team { .. }
         | temper_client_domain::Address::Settings { .. }
@@ -336,6 +336,7 @@ fn root_at_with_documents(
         | temper_client_domain::Address::Chat { .. }
         | temper_client_domain::Address::Talk { .. }
         | temper_client_domain::Address::Task { .. }
+        | temper_client_domain::Address::Work { .. }
         | temper_client_domain::Address::ConnectModel { .. } => false,
     };
     if fresh {
@@ -601,6 +602,7 @@ fn root_at_with_documents(
                 w::Read::RevisionSetting(_)
                 | w::Read::Finding(_)
                 | w::Read::History(_)
+                | w::Read::RedHistory(_)
                 | w::Read::Milestone(_)
                 | w::Read::ProposalItems(_)
                 | w::Read::ProgramEnvironment

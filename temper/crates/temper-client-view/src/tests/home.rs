@@ -2256,6 +2256,7 @@ fn finding_home(address: Address, counts: [u32; 3], cut: bool, question: bool) -
                 }
             }
             let document = w::Findings {
+                reds_owed: 0,
                 project: subject.project,
                 rows,
                 areas: List::with_capacity(0),
@@ -3169,7 +3170,7 @@ fn dashboard_lists_work_below_tiles_without_an_extra_chart() {
         &mut browser,
         Role::Link,
         b"Live preferences",
-        d::pages::Act::Go { address: Address::Task { task: TILE_WORK } },
+        d::pages::Act::Go { address: Address::Work { task: TILE_WORK } },
     );
     assert_action(&mut browser, Role::Link, b"Changes", d::pages::Act::Go { address: QUEUE_ADDRESS });
     let terminal = home_view_at(&root, false, DASHBOARD_WALL);
@@ -3737,7 +3738,7 @@ fn check_work_styles(view: &crate::View, rows: &[(&str, &[skein_ui::Style])], ac
 }
 
 fn work_address() -> Address {
-    Address::Work { project: f::PROJECT }
+    Address::WorkOverview { project: f::PROJECT }
 }
 
 fn check_work_terminal(root: &d::Domain, count: &str, lines: &[&str]) {

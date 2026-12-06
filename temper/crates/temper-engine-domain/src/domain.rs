@@ -15,11 +15,13 @@ use jig_domain_core::start::{Failure, Linked};
 use jig_domain_core_vocabulary::authority;
 use jig_domain_core_vocabulary::people;
 use jig_domain_core_vocabulary::tasks;
-use skein_lib::{Duration, Env, List, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
+use skein_forge::api::{Commit, Repository};
+use skein_lib::{Duration, Env, List, Lru, Map, Queue, ReplyTo, Slab, Time, Token, Wall};
 use temper_engine_domain_calendar as calendar;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::worker_link::RunDiagnostics;
 use temper_engine_domain_reporting::briefs::planning::BriefConnector;
+use temper_engine_domain_views::copy_changes::{KEPT_WALKS, Walked};
 
 /// Time for a copy chat to judge before its person sees the question (domain/copies/following.md, 5).
 const CHAT_QUESTION_HOLD: Duration = Duration::from_secs(10 * 60);
@@ -168,6 +170,7 @@ pub struct Domain {
     pub(crate) task_forge_admitting: Map<Token, crate::route::documents_read::Admission>,
     pub(crate) publishing: crate::route::publication::Flights,
     pub(crate) task_forge_reading: Map<Token, crate::route::documents_read::Reading>,
+    pub(crate) copy_walks: Lru<(Repository, Commit, Commit), Walked>,
     pub(crate) copy_ways_waiting: crate::route::ways::copy_ways::Waiting,
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
@@ -182,8 +185,7 @@ pub struct Domain {
     pub(crate) making_replies: Map<Token, forge::MakingKey>,
     pub(crate) forge_subscribing: Map<Token, forge::Subscriber>,
     next_subscription_request: u64,
-    pub(crate) forge_reading:
-        Map<Token, (ReplyTo, CallKey, skein_forge::api::Repository, Option<skein_forge::api::Commit>)>,
+    pub(crate) forge_reading: Map<Token, (ReplyTo, CallKey, Repository, Option<Commit>)>,
     pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
     pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
@@ -240,11 +242,7 @@ impl Domain {
 
     /// The gates taken at the start, for the forge world's referee.
     #[must_use]
-    pub fn inspection_repository_gates(
-        &self,
-        project: u32,
-        repository: skein_forge::api::Repository,
-    ) -> Option<&forge::RepositoryGates> {
+    pub fn inspection_repository_gates(&self, project: u32, repository: Repository) -> Option<&forge::RepositoryGates> {
         self.forge.repository_gates(project, repository)
     }
 
@@ -920,6 +918,7 @@ impl Domain {
             copy_reads: Map::with_capacity(limits.loads.loads),
             task_forge_admitting: Map::with_capacity(limits.loads.loads),
             task_forge_reading: Map::with_capacity(limits.fleet.calls),
+            copy_walks: Lru::with_capacity(KEPT_WALKS),
             copy_ways_waiting: crate::route::ways::copy_ways::Waiting::new(limits.loads.loads),
             publishing: crate::route::publication::Flights::new(limits.forge.applications),
             approval_signers: Map::with_capacity(limits.people.projects),

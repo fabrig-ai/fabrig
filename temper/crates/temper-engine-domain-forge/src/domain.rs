@@ -326,6 +326,8 @@ pub struct Domain {
     pub(crate) dials: Map<(u64, u32), crate::Dial>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
+    pub(crate) red_history_marks: Map<(u32, u64), [u64; 2]>,
+    pub(crate) red_history_serial: u64,
     pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
     pub(crate) repairs_asked: Set<u64>,
@@ -1230,6 +1232,8 @@ impl Domain {
             dials: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
+            red_history_marks: Map::uncapped(),
+            red_history_serial: 0,
             holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(18))),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
@@ -3696,12 +3700,15 @@ fn outcome_facts(
                 None => Box::new([]),
             };
             if !turn {
-                if let Some(kept) = d.entries.get(&entry)
+                let branch = if let Some(kept) = d.entries.get(&entry)
                     && let skein_forge_client::Condition::Merge { base } = &kept.entry.effect.condition
                 {
                     let base = base.clone();
                     crate::landing_log::observe_goal_branch(d, task, &base, env.wall, out);
-                }
+                    Some(base)
+                } else {
+                    None
+                };
                 crate::landing_log::landed(d, env.wall, commit, task, signed, out);
                 if !d.releases.contains_key(&task) {
                     crate::verification::landed(d, commit, task, out);
@@ -3718,6 +3725,9 @@ fn outcome_facts(
                         crate::goal_plan::landed(d, &saved);
                         let mut event = crate::change_history::step(d, &saved, crate::history::What::Landed);
                         event.head = Some(commit);
+                        if let Some(branch) = branch {
+                            event.destination = crate::change_history::landed_destination(d, &saved, &branch);
+                        }
                         crate::change_history::write(d, env.wall, &mut saved, event, out);
                         wake_after_turn(d, &saved, owned);
                         save_change(d, out, saved);
@@ -5985,7 +5995,7 @@ fn judge_verified(
     if landed_commit(&prior.state).is_none() && landed_commit(&row.change.state).is_some() {
         reds::landed(d, &env.limits, &row, out);
     }
-    crate::change_history::advanced(d, env.wall, &mut row, &prior, out);
+    crate::change_history::advanced(d, env.wall, &mut row, &prior, None, out);
     d.changes.insert(task, row.clone()).expect("replaces change");
     save_change(d, out, row);
     emit(
@@ -8024,7 +8034,7 @@ fn decide_step(
                 if let Some(report) = pending.stall.take() {
                     d.stall_words.insert(row.task, report).expect("bounded tasks");
                 }
-                crate::change_history::advanced(d, env.wall, &mut row, &prior, out);
+                crate::change_history::advanced(d, env.wall, &mut row, &prior, pending.pull.as_ref(), out);
                 crate::landing::change_advanced(d, &row, &prior, out);
                 let withdrawn = take_landed_merge(d, &mut row);
                 d.changes.insert(row.task, row.clone()).expect("replaces change");
@@ -10298,7 +10308,7 @@ fn end_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Requ
     } else {
         reds::erase_passes(d, task, out);
     }
-    crate::change_history::advanced(d, env.wall, &mut saved, &prior, out);
+    crate::change_history::advanced(d, env.wall, &mut saved, &prior, None, out);
     d.changes.insert(task, saved.clone()).expect("retained change");
     if fresh && let Some(ending) = crate::readiness::ending_kind(saved.ending.as_ref().expect("ending set")) {
         crate::readiness::ending(d, env, &mut saved, ending, out);
@@ -12176,6 +12186,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored, out: &m
         | Stored::HistoryChange(_)
         | Stored::HistoryLanding(_)
         | Stored::HistoryLast(_)
+        | Stored::HistoryWall(_)
         | Stored::HandedPiece { .. }
         | Stored::LimitHold(_)
         // The store keeps family 41 until its removal job; the forge keeps no state for it.

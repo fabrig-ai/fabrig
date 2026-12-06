@@ -21,6 +21,7 @@ fn event(number: u64, what: w::HistoryWhat) -> w::HistoryEvent {
         operation: 99,
         attempt: 3,
         what,
+        destination: None,
     }
 }
 fn formed() -> w::HistoryWhat {
@@ -79,7 +80,7 @@ fn history_arguments_reach_the_forge_with_a_project_filter_range_and_cursor() {
                 assert_eq!(flag, "--landing");
                 assert_eq!(task.task, 51);
             }
-            w::HistoryOf::Project => panic!("filter"),
+            w::HistoryOf::Project | w::HistoryOf::ChangeWall(_) => panic!("filter"),
         }
         assert_eq!(query.since, Some(jig::argv::deadline(b"2026-10-24T17:00Z").unwrap().as_nanos()));
         assert_eq!(query.until, Some(jig::argv::deadline(b"2026-10-24T18:00Z").unwrap().as_nanos()));
