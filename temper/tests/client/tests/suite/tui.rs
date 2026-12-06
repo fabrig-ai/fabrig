@@ -791,7 +791,7 @@ fn a_playground_the_browser_starts_shows_in_the_tuis_header_and_quiet_line() {
     assert!(tui.status().ends_with("playground"));
     assert!(!text.contains("This is the playground"), "the banner belongs to Brief, not Chats: {text}");
 
-    tui.press(&mut world, vec![Key::BackTab]);
+    tui.press(&mut world, vec![Key::BackTab, Key::BackTab]);
     let text = tui.text();
     let words = text.lines().map(|line| line.trim_matches(['│', ' '])).collect::<Vec<_>>().join(" ");
     assert!(words.contains("This is the playground: a scripted model and in-memory forge. Set temper up in your browser when you're ready to leave it."), "{text}");
